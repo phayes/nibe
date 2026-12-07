@@ -10,11 +10,22 @@
 //!   easing, with their first and second derivatives.
 //! - `smootherstep` is a clamped `fade_quintic` between two edges, smoother
 //!   than WGSL's `smoothstep` at the edges.
+//! - `smoothstep_or_step` follows WGSL's `smoothstep` curve between two edges,
+//!   and becomes a hard step when the two edges are equal.
+//! - `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
+//!   animation progress to a power: the higher the power, the slower the start,
+//!   the end, or both.
+//! - `ease_in_back` and `ease_out_back` are easing curves that overshoot: they
+//!   pull back below `0` before starting, or run past `1` before settling.
+//!
+//! The easing curves map progress `t` from 0 to 1 onto a value that also runs
+//! from 0 to 1, apart from the overshoot of the back curves.
 //!
 //! `inverse_lerp`, `remap`, `bilinear` and `trilinear` accept values outside
-//! their ranges and extrapolate linearly. `inverse_lerp`, `remap` and
-//! `smootherstep` accept reversed ranges, where the first endpoint is the
-//! larger. Vector variants work component by component with vector endpoints.
+//! their ranges and extrapolate linearly. `inverse_lerp`, `remap`,
+//! `smootherstep` and `smoothstep_or_step` accept reversed ranges, where the
+//! first endpoint is the larger. Vector variants work component by component
+//! with vector endpoints.
 
 {% macro inverse_lerp_domain() -%}
 /// Requires `a` to differ from `b` in every component.
@@ -258,5 +269,189 @@ public fn fade_quintic_second_derivative_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.w
 public fn smootherstep_{{ t.name }}(edge0: {{ t.wgsl }}, edge1: {{ t.wgsl }}, x: {{ t.wgsl }}) -> {{ t.wgsl }} {
     let t = clamp(inverse_lerp_{{ t.name }}(edge0, edge1, x), {{ t.zero }}, {{ t.one }});
     return fade_quintic_{{ t.name }}(t);
+}
+{% endfor %}
+{% for t in types(kind="float") %}
+
+/// Returns WGSL's `smoothstep` curve from `0` at `edge0` to `1` at `edge1`, or a
+/// hard step at `edge0` when the edges are equal.
+{{- per_component(t) }}
+///
+/// When the edges differ, the result is `3t^2 - 2t^3` with
+/// `t = (x - edge0) / (edge1 - edge0)` clamped to [0, 1], as WGSL's
+/// `smoothstep` computes it. Values at or beyond either edge give exactly `0`
+/// or `1`. `edge0` may be larger than `edge1`; the result still runs from `0`
+/// at `edge0` to `1` at `edge1`, so it falls as `x` grows.
+///
+/// When the edges are equal, the result is `step(edge0, x)`: `0` for
+/// `x < edge0` and `1` for `x >= edge0`. Use this function when a computed
+/// transition width can shrink to zero, where WGSL's `smoothstep` gives an
+/// indeterminate result.
+///
+/// Follows WGSL `f32` evaluation. Inside the edges the division is within
+/// 2.5 ULP, which the curve scales by at most its largest slope, `1.5`.
+///
+{{ variant("smoothstep_or_step", type=t) }}
+@must_use
+public fn smoothstep_or_step_{{ t.name }}(edge0: {{ t.wgsl }}, edge1: {{ t.wgsl }}, x: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Divide by one in hard-step lanes, so no lane divides by zero.
+    let width = edge1 - edge0;
+    let hard = width == {{ t.zero }};
+    let t = clamp((x - edge0) / select(width, {{ t.one }}, hard), {{ t.zero }}, {{ t.one }});
+    return select(fade_cubic_{{ t.name }}(t), step(edge0, x), hard);
+}
+{% endfor %}
+{% macro power_domain() -%}
+/// Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
+/// values above `1` the result at `1`.
+///
+/// Requires `0 < power <= 64`.
+{%- endmacro %}
+{% macro power_accuracy() -%}
+/// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
+/// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
+/// largest allowed power. Results near `0` can therefore have a large relative
+/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
+/// equal, `0` and `1`.
+///
+/// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
+/// which is outside its finite-math rules. A result of `0` there has been
+/// confirmed on Metal only.
+{%- endmacro %}
+{% macro per_component_power(t) -%}
+{%- if t.lanes > 1 %}
+///
+/// Works on each component separately, with the matching component of `power`.
+{%- endif %}
+{%- endmacro %}
+{% for t in types(kind="float") %}
+
+/// Returns `t^power`, an easing curve that starts slowly and speeds up towards
+/// `1`.
+{{- per_component_power(t) }}
+///
+/// `power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
+/// cubic. Powers between `0` and `1` start fast and slow down instead, with an
+/// infinite slope at `t = 0`.
+///
+{{ power_domain() }}
+///
+{{ power_accuracy() }}
+///
+{{ variant("ease_in", type=t) }}
+@must_use
+public fn ease_in_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Clamping keeps the base of `pow` from going negative when the compiler
+    // fuses the caller's arithmetic, leaving a nominal `0` slightly below it.
+    return pow(saturate(t), power);
+}
+
+/// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
+/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+{{- per_component_power(t) }}
+///
+/// `power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
+/// cubic. Powers between `0` and `1` start slowly and speed up instead, with an
+/// infinite slope at `t = 1`.
+///
+{{ power_domain() }}
+///
+{{ power_accuracy() }}
+///
+{{ variant("ease_out", type=t) }}
+@must_use
+public fn ease_out_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Clamping keeps `1 - t` from going negative at `t = 1` when the compiler
+    // fuses it with the multiply that computed `t`.
+    return {{ t.one }} - pow({{ t.one }} - saturate(t), power);
+}
+
+/// Returns an easing curve that starts slowly, speeds up through the middle and
+/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
+/// and `ease_out` over the second half.
+{{- per_component_power(t) }}
+///
+/// The curve is `0.5 * (2t)^power` for `t <= 0.5` and
+/// `1 - 0.5 * (2 - 2t)^power` above, so it passes through `0.5` at `t = 0.5`
+/// and is symmetric about that point. `power` sets how sharp it is: `1` is
+/// linear.
+///
+/// The two halves meet at `t = 0.5` with the same slope, `power`, but the
+/// curvature jumps there from `2 * power * (power - 1)` to its negative, so the
+/// motion's acceleration changes abruptly unless `power` is `1`. Powers below
+/// `1` give an infinite slope at both ends.
+///
+{{ power_domain() }}
+///
+{{ power_accuracy() }}
+///
+{{ variant("ease_in_out", type=t) }}
+@must_use
+public fn ease_in_out_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Clamping keeps the base of `pow` from going negative at either end when
+    // the compiler fuses `t` or `1 - t` with the caller's arithmetic.
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * pow(2.0 * min(s, {{ t.one }} - s), power);
+    return select(half, {{ t.one }} - half, s > {{ literal(t, 0.5) }});
+}
+{% endfor %}
+{% macro back_domain() -%}
+/// Does not clamp: outside [0, 1] the cubic continues. Requires `|t| <= 2^24`
+/// and `|overshoot| <= 2^24`, so that every intermediate stays finite.
+{%- endmacro %}
+{% macro back_accuracy() -%}
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`, for any `overshoot`.
+/// Elsewhere, expect a few ULP of rounding error relative to the polynomial's
+/// largest term.
+{%- endmacro %}
+{% macro per_component_overshoot(t) -%}
+{%- if t.lanes > 1 %}
+///
+/// Works on each component separately, with the matching component of
+/// `overshoot`.
+{%- endif %}
+{%- endmacro %}
+{% for t in types(kind="float") %}
+
+/// Returns an easing curve that first pulls back below `0`, then accelerates
+/// to `1`: `t^2 * ((overshoot + 1) * t - overshoot)`.
+{{- per_component_overshoot(t) }}
+///
+/// `overshoot` sets how far the curve pulls back. `0` gives the plain cubic
+/// `t^3`; the conventional `1.70158` dips to about `-0.1`. Larger values dip
+/// further.
+///
+{{ back_domain() }}
+///
+{{ back_accuracy() }}
+///
+{{ variant("ease_in_back", type=t) }}
+@must_use
+public fn ease_in_back_{{ t.name }}(t: {{ t.wgsl }}, overshoot: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Written so that `t = 0` and `t = 1` give exact results.
+    return t * t * (t + overshoot * (t - {{ t.one }}));
+}
+
+/// Returns an easing curve that runs past `1`, then settles back to it:
+/// `ease_in_back` turned upside down and reversed in time,
+/// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
+{{- per_component_overshoot(t) }}
+///
+/// `overshoot` sets how far the curve runs past `1`. `0` gives the plain cubic
+/// `1 - (1 - t)^3`; the conventional `1.70158` peaks at about `1.1`. Larger
+/// values run further.
+///
+{{ back_domain() }}
+///
+{{ back_accuracy() }}
+///
+{{ variant("ease_out_back", type=t) }}
+@must_use
+public fn ease_out_back_{{ t.name }}(t: {{ t.wgsl }}, overshoot: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Written so that `t = 0` and `t = 1` give exact results.
+    let u = t - {{ t.one }};
+    return {{ t.one }} + u * u * (u + overshoot * t);
 }
 {% endfor %}
