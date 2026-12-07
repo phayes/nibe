@@ -32,7 +32,10 @@
 //!
 //! `box_contains_point` and `box_overlaps` count the boundary as part of the
 //! box. `box_point_side` tells points inside, on the boundary, and outside
-//! apart. To check whether a circle overlaps a box, use `circle_overlaps_box`
+//! apart. `box_ray_interval` may miss a box that a ray only grazes, by
+//! rounding; `box_ray_interval_conservative` never does, at the cost of
+//! sometimes hitting a box the ray passes very closely. To check whether a
+//! circle overlaps a box, use `circle_overlaps_box`
 //! from `nibe_gpu::geom::circle`. For a sphere, use `sphere_overlaps_box`
 //! from `nibe_gpu::geom::sphere`.
 
@@ -388,6 +391,84 @@ public fn box_ray_interval_{{ t.name }}(box: Box_{{ t.name }}, origin: {{ t.wgsl
     // The ray is inside the box where it is inside every slab.
     let t_enter = max(t_min, {{ max_component("near") }});
     let t_exit = min(t_max, {{ min_component("far") }});
+    let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
+    let hit = t_enter <= t_exit && !empty && !outside_parallel;
+    return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
+/// `origin + t * direction` is inside `box`, limited to `t_min` to `t_max`,
+/// widened just enough that rounding never makes a ray miss a box it touches.
+/// Use it where a false miss is worse than a false hit, such as when walking
+/// a tree of bounding boxes, where a missed box hides everything inside it.
+///
+/// The parameters and results are those of `box_ray_interval_{{ t.name }}`:
+/// the ray hits when `t_enter <= t_exit`, and every miss returns
+/// `vec2f(1.0, 0.0)`. The differences are in rounding:
+///
+/// - The result contains the exact interval. If the exact ray is inside the
+///   box at any `t` from `t_min` to `t_max`, even only at a single edge or
+///   corner, the result is a hit with `t_enter <= t` and `t <= t_exit`.
+/// - Each end is at most `2^-19` times its own magnitude beyond the exact
+///   end, about 2 parts in a million, and never beyond `t_min` or `t_max`.
+///   So a ray that passes the box by less than that margin can also hit.
+/// - A ray that misses by more than that margin still misses, as does any ray
+///   against an empty box, a ray parallel to an axis and outside the box on
+///   it, and any ray with `t_min` above `t_max`.
+///
+/// The guarantee covers only the rounding inside this function. `box`,
+/// `origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
+/// from earlier rounded calculations, widen them first so they cover that
+/// error, or the ray can still miss. For example, pad a box from
+/// `box_transform_{{ t.name }}` with `box_pad_{{ t.name }}`. Similarly, raise a
+/// `t_max` taken from an earlier hit by that hit test's error bound.
+///
+/// The guarantee also needs every `t` at which the ray crosses a face plane
+/// of `box` to be either zero or at least `2^-126` in magnitude. A smaller
+/// `t` can underflow to a subnormal or to zero, and the ray can then miss.
+/// Inputs within the library's supported range always meet this limit.
+///
+/// Known issue: on Metal through wgpu, fast math can rewrite the arithmetic so
+/// that the widening no longer covers the rounding, and a ray that touches a
+/// box can then miss it. See
+/// [known issues](../known_issues.md#fast-math-on-metal).
+///
+{{ variant("box_ray_interval_conservative", type=t) }}
+@must_use
+public fn box_ray_interval_conservative_{{ t.name }}(box: Box_{{ t.name }}, origin: {{ t.wgsl }}, direction: {{ t.wgsl }}, t_min: f32, t_max: f32) -> vec2f {
+    // Use a box at the origin when `box` is empty, so its corners can't
+    // overflow; the result is a miss either way.
+    let empty = box_is_empty_{{ t.name }}(box);
+    let low = select(box.low, origin, empty);
+    let high = select(box.high, origin, empty);
+
+    // Find where the ray enters and leaves each slab, dividing by one on axes
+    // the ray runs parallel to, exactly as `box_ray_interval` does.
+    let parallel = abs(direction) < {{ t.wgsl }}(5.421011e-20);
+    let divisor = select(direction, {{ t.one }}, parallel);
+    let t_low = (low - origin) / divisor;
+    let t_high = (high - origin) / divisor;
+    let near = select(min(t_low, t_high), {{ t.wgsl }}(t_min), parallel);
+    let far = select(max(t_low, t_high), {{ t.wgsl }}(t_max), parallel);
+    let entry = {{ max_component("near") }};
+    let exit = {{ min_component("far") }};
+
+    // Each slab value is within about 7 * 2^-24 of its magnitude of the exact
+    // value: one subtraction within 1 ULP and one division within 2.5 ULP.
+    // Move the latest entry down and the earliest exit up by 2^-20
+    // (16 * 2^-24) of their magnitude, which covers that error and the
+    // rounding of the product itself with room to spare. Widening is
+    // monotonic, so widening after `max` and `min` gives the same result as
+    // widening each slab. On parallel axes, `t_min` and `t_max` may be moved
+    // too, but the clipping below restores them.
+    let widen_up = 1.00000095367431640625;
+    let widen_down = 0.99999904632568359375;
+    let entry_low = entry * select(widen_up, widen_down, entry > 0.0);
+    let exit_high = exit * select(widen_down, widen_up, exit > 0.0);
+
+    // The ray is inside the box where it is inside every slab.
+    let t_enter = max(t_min, entry_low);
+    let t_exit = min(t_max, exit_high);
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
