@@ -1,9 +1,12 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::{scratch_4a, scratch_4b};
+{% from "testing/scratch.j2" import helpers %}
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types() if t.lanes > 1 %}
 import nibe_gpu::collectives::reduce::{reduce_sum_{{ t.name }}, reduce_min_{{ t.name }}, reduce_max_{{ t.name }}};
 {% endfor %}
+
+{{ helpers() }}
 
 // Expected values are closed forms in `u32`. Every component total stays below
 // 2^24 at the largest tested size of 1024 lanes, so the same values are exact
@@ -169,34 +172,15 @@ fn test_reduce_vector_ignores_poisoned_scratch(ctx: WorkgroupContext) -> bool {
     let lane = ctx.index;
     var correct = true;
     for (var repetition = 0u; repetition < 3u; repetition++) {
-        scratch_4a[lane] = vec4u(0xffffffffu);
+        store4(lane, vec4u(0xffffffffu));
         workgroupBarrier();
         correct &= all(reduce_sum_vec2u(vec2u(1u, 2u), ctx) == vec2u(1u, 2u) * WORKGROUP_SIZE);
-        scratch_4a[lane] = vec4u(0xffffffffu);
+        store4(lane, vec4u(0xffffffffu));
         workgroupBarrier();
         correct &= all(reduce_sum_vec3u(vec3u(1u, 2u, 3u), ctx) == vec3u(1u, 2u, 3u) * WORKGROUP_SIZE);
-        scratch_4a[lane] = vec4u(0xffffffffu);
+        store4(lane, vec4u(0xffffffffu));
         workgroupBarrier();
         correct &= all(reduce_min_vec4u(vec4u(lane + 1u, 2u, 3u, 4u), ctx) == vec4u(1u, 2u, 3u, 4u));
     }
     return correct;
-}
-
-@expects(true)
-fn test_reduce_vector_preserves_scratch_4b(ctx: WorkgroupContext) -> bool {
-    // A vector reduction must preserve a parent collective's state in
-    // `scratch_4b`. Read the next lane's slot to check shared storage, not a
-    // local copy.
-    let lane = ctx.index;
-    let marker = vec4u(0xa5000000u, 0xb6000000u, 0xc7000000u, 0xd8000000u);
-    scratch_4b[lane] = marker + lane;
-    workgroupBarrier();
-    let sum = reduce_sum_vec4f(vec4f(1.0, 2.0, 3.0, 4.0), ctx);
-    let maximum = reduce_max_vec3i(vec3i(i32(lane), -i32(lane), 9i), ctx);
-    let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = all(scratch_4b[neighbour] == marker + neighbour);
-    workgroupBarrier();
-    return all(sum == vec4f(1.0, 2.0, 3.0, 4.0) * f32(WORKGROUP_SIZE))
-        & all(maximum == vec3i(i32(WORKGROUP_SIZE - 1u), 0i, 9i))
-        & kept;
 }

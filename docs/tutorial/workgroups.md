@@ -4,7 +4,7 @@ Many Nibe functions need to know about the workgroup they run in. Some need
 the workgroup size, for example to size a shared array. Others need to know
 which lane is calling them.
 
-The `nibe_gpu::workgroup` module helps organize this information in two parts:
+The `nibe_gpu::workgroup::context` module helps organize this information in two parts:
 
 - `WORKGROUP_SIZE` is the number of lanes in each workgroup. The host sets it
   when it creates the pipeline, so it can pick the best size for the device.
@@ -22,8 +22,8 @@ function together, and they combine their values. Collectives take the
 This shader sums each block of `WORKGROUP_SIZE` values:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_f32;
 
 @group(0) @binding(0) var<storage, read> values: array<f32>;
@@ -81,7 +81,7 @@ use wesl::{Mangler, mangler::EscapeMangler};
 
 const WORKGROUP_SIZE: u32 = 128;
 
-let config_module = "nibe_gpu::workgroup".parse()?;
+let config_module = "nibe_gpu::workgroup::context".parse()?;
 let name = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE");
 
 let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

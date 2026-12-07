@@ -12,8 +12,9 @@
 //! `reduce_argmin` and `reduce_argmax` also return the lowest `ctx.index` of a
 //! lane that holds the result, as a `LaneValue`.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scratch::{scratch_1a, scratch_4a};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
 // In workgroups of up to 128 lanes, lane `0` stores the subgroup count here for
@@ -57,8 +58,21 @@ var<workgroup> subgroup_vector_result: vec4<u32>;
 ///
 /// @family reduce_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = reduce_sum_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -76,7 +90,7 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -85,7 +99,7 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0.0;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<f32>(scratch_1a[slot]);
+                let lower = bitcast<f32>(scratch[first + slot]);
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -98,7 +112,7 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             }
             let published = bitcast<f32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -111,7 +125,7 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -120,7 +134,7 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -142,9 +156,10 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<f32>(scratch_1a[lane]);
-            let upper = bitcast<f32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower + upper);
+            let lower = bitcast<f32>(scratch[first + lane]);
+            let upper = bitcast<f32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower + upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -155,8 +170,8 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<f32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<f32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -182,8 +197,21 @@ public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family reduce_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_sum_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -201,7 +229,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -210,7 +238,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -223,7 +251,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -236,7 +264,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -245,7 +273,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -267,9 +295,10 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower + upper);
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower + upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -280,8 +309,8 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -307,8 +336,21 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_sum_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -326,7 +368,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -335,7 +377,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -348,7 +390,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -361,7 +403,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -370,7 +412,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -392,9 +434,10 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower + upper);
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower + upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -405,8 +448,8 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -440,8 +483,21 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_sum
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = reduce_sum_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -459,7 +515,17 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -468,7 +534,9 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2f(0.0);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2f>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2f>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -481,7 +549,7 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             }
             let published = bitcast<vec2f>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -494,7 +562,17 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -503,7 +581,17 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -525,9 +613,27 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2f>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2f>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+            let lower = bitcast<vec2f>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -538,8 +644,13 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2f>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2f>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -568,8 +679,21 @@ public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
 ///
 /// @family reduce_sum
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = reduce_sum_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -587,7 +711,17 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -596,7 +730,9 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2i(0i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2i>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2i>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -609,7 +745,7 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             }
             let published = bitcast<vec2i>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -622,7 +758,17 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -631,7 +777,17 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -653,9 +809,27 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2i>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2i>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+            let lower = bitcast<vec2i>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -666,8 +840,13 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2i>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2i>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -696,8 +875,21 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
 ///
 /// @family reduce_sum
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = reduce_sum_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -715,7 +907,17 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -724,7 +926,9 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2u>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2u>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -737,7 +941,7 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             }
             let published = bitcast<vec2u>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -750,7 +954,17 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -759,7 +973,17 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -781,9 +1005,27 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2u>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2u>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+            let lower = bitcast<vec2u>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(lower + upper), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -794,8 +1036,13 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2u>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2u>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -829,8 +1076,21 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
 ///
 /// @family reduce_sum
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = reduce_sum_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -848,7 +1108,17 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -857,7 +1127,13 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3f(0.0);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3f>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3f>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -870,7 +1146,7 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             }
             let published = bitcast<vec3f>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -883,7 +1159,17 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -892,7 +1178,17 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -914,9 +1210,32 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3f>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3f>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(lower + upper), 0u);
+            let lower = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(lower + upper), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -927,8 +1246,14 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3f>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3f>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -957,8 +1282,21 @@ public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
 ///
 /// @family reduce_sum
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = reduce_sum_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -976,7 +1314,17 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -985,7 +1333,13 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3i(0i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3i>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3i>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -998,7 +1352,7 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             }
             let published = bitcast<vec3i>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1011,7 +1365,17 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1020,7 +1384,17 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1042,9 +1416,32 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3i>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3i>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(lower + upper), 0u);
+            let lower = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(lower + upper), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1055,8 +1452,14 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3i>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3i>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1085,8 +1488,21 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
 ///
 /// @family reduce_sum
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = reduce_sum_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1104,7 +1520,17 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1113,7 +1539,13 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3u>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3u>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -1126,7 +1558,7 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             }
             let published = bitcast<vec3u>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1139,7 +1571,17 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1148,7 +1590,17 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1170,9 +1622,32 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3u>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3u>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(lower + upper), 0u);
+            let lower = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(lower + upper), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1183,8 +1658,14 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3u>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3u>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1218,8 +1699,21 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
 ///
 /// @family reduce_sum
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = reduce_sum_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1237,7 +1731,17 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1246,7 +1750,14 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4f(0.0);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4f>(scratch_4a[slot]);
+                let lower = bitcast<vec4f>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -1259,7 +1770,7 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             }
             let published = bitcast<vec4f>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1272,7 +1783,17 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1281,7 +1802,17 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1303,9 +1834,34 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4f>(scratch_4a[lane]);
-            let upper = bitcast<vec4f>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(lower + upper);
+            let lower = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(lower + upper);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1316,8 +1872,15 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4f>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4f>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1346,8 +1909,21 @@ public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
 ///
 /// @family reduce_sum
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = reduce_sum_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1365,7 +1941,17 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1374,7 +1960,14 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4i(0i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4i>(scratch_4a[slot]);
+                let lower = bitcast<vec4i>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -1387,7 +1980,7 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             }
             let published = bitcast<vec4i>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1400,7 +1993,17 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1409,7 +2012,17 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1431,9 +2044,34 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4i>(scratch_4a[lane]);
-            let upper = bitcast<vec4i>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(lower + upper);
+            let lower = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(lower + upper);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1444,8 +2082,15 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4i>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4i>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1474,8 +2119,21 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
 ///
 /// @family reduce_sum
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = reduce_sum_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1493,7 +2151,17 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1502,7 +2170,14 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4u>(scratch_4a[slot]);
+                let lower = bitcast<vec4u>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = lower + upper;
             }
             let total = subgroupAdd(upper);
@@ -1515,7 +2190,7 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             }
             let published = bitcast<vec4u>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1528,7 +2203,17 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1537,7 +2222,17 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1559,9 +2254,34 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4u>(scratch_4a[lane]);
-            let upper = bitcast<vec4u>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(lower + upper);
+            let lower = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(lower + upper);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1572,8 +2292,15 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4u>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4u>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1604,8 +2331,21 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
 ///
 /// @family reduce_product
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = reduce_product_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1623,7 +2363,7 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1632,7 +2372,7 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 1.0;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<f32>(scratch_1a[slot]);
+                let lower = bitcast<f32>(scratch[first + slot]);
                 upper = lower * upper;
             }
             let total = subgroupMul(upper);
@@ -1645,7 +2385,7 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             }
             let published = bitcast<f32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1658,7 +2398,7 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1667,7 +2407,7 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1689,9 +2429,10 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<f32>(scratch_1a[lane]);
-            let upper = bitcast<f32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower * upper);
+            let lower = bitcast<f32>(scratch[first + lane]);
+            let upper = bitcast<f32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower * upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1702,8 +2443,8 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<f32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<f32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1729,8 +2470,21 @@ public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family reduce_product
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_product_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1748,7 +2502,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1757,7 +2511,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 1i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = lower * upper;
             }
             let total = subgroupMul(upper);
@@ -1770,7 +2524,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1783,7 +2537,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1792,7 +2546,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1814,9 +2568,10 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower * upper);
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower * upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1827,8 +2582,8 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1854,8 +2609,21 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_product
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_product_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1873,7 +2641,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -1882,7 +2650,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 1u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = lower * upper;
             }
             let total = subgroupMul(upper);
@@ -1895,7 +2663,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -1908,7 +2676,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -1917,7 +2685,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -1939,9 +2707,10 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower * upper);
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower * upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -1952,8 +2721,8 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -1977,8 +2746,21 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = reduce_min_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -1996,7 +2778,7 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2005,7 +2787,7 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = bitcast<f32>(0x7f7fffffu);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<f32>(scratch_1a[slot]);
+                let lower = bitcast<f32>(scratch[first + slot]);
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2018,7 +2800,7 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             }
             let published = bitcast<f32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2031,7 +2813,7 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2040,7 +2822,7 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2062,9 +2844,10 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<f32>(scratch_1a[lane]);
-            let upper = bitcast<f32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(min(lower, upper));
+            let lower = bitcast<f32>(scratch[first + lane]);
+            let upper = bitcast<f32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(min(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2075,8 +2858,8 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<f32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<f32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2102,8 +2885,21 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family reduce_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_min_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2121,7 +2917,7 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2130,7 +2926,7 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 2147483647i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2143,7 +2939,7 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2156,7 +2952,7 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2165,7 +2961,7 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2187,9 +2983,10 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(min(lower, upper));
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(min(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2200,8 +2997,8 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2227,8 +3024,21 @@ public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_min_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2246,7 +3056,7 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2255,7 +3065,7 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 4294967295u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2268,7 +3078,7 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2281,7 +3091,7 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2290,7 +3100,7 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2312,9 +3122,10 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(min(lower, upper));
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(min(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2325,8 +3136,8 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2353,8 +3164,21 @@ public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_min
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = reduce_min_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2372,7 +3196,17 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2381,7 +3215,9 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2f(bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2f>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2f>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2394,7 +3230,7 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             }
             let published = bitcast<vec2f>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2407,7 +3243,17 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2416,7 +3262,17 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2438,9 +3294,27 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2f>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2f>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2f>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2451,8 +3325,13 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2f>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2f>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2481,8 +3360,21 @@ public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
 ///
 /// @family reduce_min
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = reduce_min_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2500,7 +3392,17 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2509,7 +3411,9 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2i(2147483647i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2i>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2i>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2522,7 +3426,7 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             }
             let published = bitcast<vec2i>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2535,7 +3439,17 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2544,7 +3458,17 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2566,9 +3490,27 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2i>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2i>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2i>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2579,8 +3521,13 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2i>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2i>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2609,8 +3556,21 @@ public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
 ///
 /// @family reduce_min
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = reduce_min_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2628,7 +3588,17 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2637,7 +3607,9 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2u(4294967295u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2u>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2u>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2650,7 +3622,7 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             }
             let published = bitcast<vec2u>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2663,7 +3635,17 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2672,7 +3654,17 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2694,9 +3686,27 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2u>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2u>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2u>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(min(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2707,8 +3717,13 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2u>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2u>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2735,8 +3750,21 @@ public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
 ///
 /// @family reduce_min
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = reduce_min_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2754,7 +3782,17 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2763,7 +3801,13 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3f(bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3f>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3f>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2776,7 +3820,7 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             }
             let published = bitcast<vec3f>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2789,7 +3833,17 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2798,7 +3852,17 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2820,9 +3884,32 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3f>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3f>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+            let lower = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2833,8 +3920,14 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3f>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3f>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2863,8 +3956,21 @@ public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
 ///
 /// @family reduce_min
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = reduce_min_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -2882,7 +3988,17 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -2891,7 +4007,13 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3i(2147483647i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3i>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3i>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -2904,7 +4026,7 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             }
             let published = bitcast<vec3i>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -2917,7 +4039,17 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -2926,7 +4058,17 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -2948,9 +4090,32 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3i>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3i>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+            let lower = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -2961,8 +4126,14 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3i>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3i>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -2991,8 +4162,21 @@ public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
 ///
 /// @family reduce_min
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = reduce_min_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3010,7 +4194,17 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3019,7 +4213,13 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3u(4294967295u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3u>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3u>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -3032,7 +4232,7 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             }
             let published = bitcast<vec3u>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3045,7 +4245,17 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3054,7 +4264,17 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3076,9 +4296,32 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3u>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3u>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+            let lower = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(min(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3089,8 +4332,14 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3u>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3u>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3117,8 +4366,21 @@ public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
 ///
 /// @family reduce_min
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = reduce_min_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3136,7 +4398,17 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3145,7 +4417,14 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4f(bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4f>(scratch_4a[slot]);
+                let lower = bitcast<vec4f>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -3158,7 +4437,7 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             }
             let published = bitcast<vec4f>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3171,7 +4450,17 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3180,7 +4469,17 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3202,9 +4501,34 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4f>(scratch_4a[lane]);
-            let upper = bitcast<vec4f>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(min(lower, upper));
+            let lower = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(min(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3215,8 +4539,15 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4f>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4f>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3245,8 +4576,21 @@ public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
 ///
 /// @family reduce_min
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = reduce_min_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3264,7 +4608,17 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3273,7 +4627,14 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4i(2147483647i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4i>(scratch_4a[slot]);
+                let lower = bitcast<vec4i>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -3286,7 +4647,7 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             }
             let published = bitcast<vec4i>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3299,7 +4660,17 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3308,7 +4679,17 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3330,9 +4711,34 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4i>(scratch_4a[lane]);
-            let upper = bitcast<vec4i>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(min(lower, upper));
+            let lower = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(min(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3343,8 +4749,15 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4i>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4i>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3373,8 +4786,21 @@ public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
 ///
 /// @family reduce_min
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = reduce_min_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3392,7 +4818,17 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3401,7 +4837,14 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4u(4294967295u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4u>(scratch_4a[slot]);
+                let lower = bitcast<vec4u>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = min(lower, upper);
             }
             let total = subgroupMin(upper);
@@ -3414,7 +4857,7 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             }
             let published = bitcast<vec4u>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3427,7 +4870,17 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3436,7 +4889,17 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3458,9 +4921,34 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4u>(scratch_4a[lane]);
-            let upper = bitcast<vec4u>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(min(lower, upper));
+            let lower = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(min(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3471,8 +4959,15 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4u>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4u>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3496,8 +4991,21 @@ public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
 ///
 /// @family reduce_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = reduce_max_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3515,7 +5023,7 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3524,7 +5032,7 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = -bitcast<f32>(0x7f7fffffu);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<f32>(scratch_1a[slot]);
+                let lower = bitcast<f32>(scratch[first + slot]);
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -3537,7 +5045,7 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
             }
             let published = bitcast<f32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3550,7 +5058,7 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3559,7 +5067,7 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3581,9 +5089,10 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<f32>(scratch_1a[lane]);
-            let upper = bitcast<f32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(max(lower, upper));
+            let lower = bitcast<f32>(scratch[first + lane]);
+            let upper = bitcast<f32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(max(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3594,8 +5103,8 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<f32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<f32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3621,8 +5130,21 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family reduce_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_max_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3640,7 +5162,7 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3649,7 +5171,7 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = (-2147483647i - 1i);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -3662,7 +5184,7 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3675,7 +5197,7 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3684,7 +5206,7 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3706,9 +5228,10 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(max(lower, upper));
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(max(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3719,8 +5242,8 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3746,8 +5269,21 @@ public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_max_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3765,7 +5301,7 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3774,7 +5310,7 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -3787,7 +5323,7 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3800,7 +5336,7 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3809,7 +5345,7 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3831,9 +5367,10 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(max(lower, upper));
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(max(lower, upper));
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3844,8 +5381,8 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -3872,8 +5409,21 @@ public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_max
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = reduce_max_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -3891,7 +5441,17 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -3900,7 +5460,9 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2f(-bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2f>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2f>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -3913,7 +5475,7 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
             }
             let published = bitcast<vec2f>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -3926,7 +5488,17 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -3935,7 +5507,17 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -3957,9 +5539,27 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2f>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2f>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2f>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -3970,8 +5570,13 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2f>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2f>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4000,8 +5605,21 @@ public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
 ///
 /// @family reduce_max
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = reduce_max_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4019,7 +5637,17 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4028,7 +5656,9 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2i((-2147483647i - 1i));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2i>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2i>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4041,7 +5671,7 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
             }
             let published = bitcast<vec2i>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4054,7 +5684,17 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4063,7 +5703,17 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4085,9 +5735,27 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2i>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2i>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2i>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4098,8 +5766,13 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2i>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2i>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4128,8 +5801,21 @@ public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
 ///
 /// @family reduce_max
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = reduce_max_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4147,7 +5833,17 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+                {
+                    let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4156,7 +5852,9 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec2u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec2u>(scratch_4a[slot].xy);
+                let lower = bitcast<vec2u>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4169,7 +5867,7 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
             }
             let published = bitcast<vec2u>(workgroupUniformLoad(&subgroup_vector_result).xy);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4182,7 +5880,17 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+            {
+                let words = vec4u(bitcast<vec2u>(partial), 0u, 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4191,7 +5899,17 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4213,9 +5931,27 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec2u>(scratch_4a[lane].xy);
-            let upper = bitcast<vec2u>(scratch_4a[lane + remaining].xy);
-            scratch_4a[lane] = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+            let lower = bitcast<vec2u>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec2u>(max(lower, upper)), 0u, 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4226,8 +5962,13 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec2u>(workgroupUniformLoad(&scratch_4a[0]).xy);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec2u>(
+            vec2u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4254,8 +5995,21 @@ public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
 ///
 /// @family reduce_max
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = reduce_max_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4273,7 +6027,17 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4282,7 +6046,13 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3f(-bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3f>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3f>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4295,7 +6065,7 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
             }
             let published = bitcast<vec3f>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4308,7 +6078,17 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4317,7 +6097,17 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4339,9 +6129,32 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3f>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3f>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+            let lower = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4352,8 +6165,14 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3f>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3f>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4382,8 +6201,21 @@ public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
 ///
 /// @family reduce_max
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = reduce_max_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4401,7 +6233,17 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4410,7 +6252,13 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3i((-2147483647i - 1i));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3i>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3i>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4423,7 +6271,7 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
             }
             let published = bitcast<vec3i>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4436,7 +6284,17 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4445,7 +6303,17 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4467,9 +6335,32 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3i>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3i>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+            let lower = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4480,8 +6371,14 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3i>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3i>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4510,8 +6407,21 @@ public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
 ///
 /// @family reduce_max
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = reduce_max_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4529,7 +6439,17 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+                {
+                    let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4538,7 +6458,13 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec3u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec3u>(scratch_4a[slot].xyz);
+                let lower = bitcast<vec3u>(
+                        vec3u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4551,7 +6477,7 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
             }
             let published = bitcast<vec3u>(workgroupUniformLoad(&subgroup_vector_result).xyz);
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4564,7 +6490,17 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = vec4u(bitcast<vec3u>(partial), 0u);
+            {
+                let words = vec4u(bitcast<vec3u>(partial), 0u);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4573,7 +6509,17 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(value), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4595,9 +6541,32 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec3u>(scratch_4a[lane].xyz);
-            let upper = bitcast<vec3u>(scratch_4a[lane + remaining].xyz);
-            scratch_4a[lane] = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+            let lower = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                    ),
+                );
+            let upper = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                    ),
+                );
+
+            {
+                let words = vec4u(bitcast<vec3u>(max(lower, upper)), 0u);
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4608,8 +6577,14 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec3u>(workgroupUniformLoad(&scratch_4a[0]).xyz);
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec3u>(
+            vec3u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4636,8 +6611,21 @@ public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
 ///
 /// @family reduce_max
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = reduce_max_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4655,7 +6643,17 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4664,7 +6662,14 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4f(-bitcast<f32>(0x7f7fffffu));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4f>(scratch_4a[slot]);
+                let lower = bitcast<vec4f>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4677,7 +6682,7 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
             }
             let published = bitcast<vec4f>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4690,7 +6695,17 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4699,7 +6714,17 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4721,9 +6746,34 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4f>(scratch_4a[lane]);
-            let upper = bitcast<vec4f>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(max(lower, upper));
+            let lower = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(max(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4734,8 +6784,15 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4f>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4f>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4764,8 +6821,21 @@ public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
 ///
 /// @family reduce_max
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = reduce_max_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4783,7 +6853,17 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4792,7 +6872,14 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4i((-2147483647i - 1i));
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4i>(scratch_4a[slot]);
+                let lower = bitcast<vec4i>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4805,7 +6892,7 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
             }
             let published = bitcast<vec4i>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4818,7 +6905,17 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4827,7 +6924,17 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4849,9 +6956,34 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4i>(scratch_4a[lane]);
-            let upper = bitcast<vec4i>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(max(lower, upper));
+            let lower = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(max(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4862,8 +6994,15 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4i>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4i>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -4892,8 +7031,21 @@ public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
 ///
 /// @family reduce_max
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = reduce_max_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -4911,7 +7063,17 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+                {
+                    let words = bitcast<vec4u>(partial);
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+                }
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -4920,7 +7082,14 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             // combines its lanes, so every subgroup holds the full result.
             var upper = vec4u(0u);
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<vec4u>(scratch_4a[slot]);
+                let lower = bitcast<vec4u>(
+                        vec4u(
+                            scratch[first + 4u * (slot) + 0u],
+                            scratch[first + 4u * (slot) + 1u],
+                            scratch[first + 4u * (slot) + 2u],
+                            scratch[first + 4u * (slot) + 3u],
+                        ),
+                    );
                 upper = max(lower, upper);
             }
             let total = subgroupMax(upper);
@@ -4933,7 +7102,7 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
             }
             let published = bitcast<vec4u>(workgroupUniformLoad(&subgroup_vector_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_4a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -4946,7 +7115,17 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_4a[ctx.subgroup_id] = bitcast<vec4u>(partial);
+            {
+                let words = bitcast<vec4u>(partial);
+
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+            }
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -4955,7 +7134,17 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         }
     }
     @if(!subgroups) {
-        scratch_4a[lane] = bitcast<vec4u>(value);
+        {
+            let words = bitcast<vec4u>(value);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -4977,9 +7166,34 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<vec4u>(scratch_4a[lane]);
-            let upper = bitcast<vec4u>(scratch_4a[lane + remaining]);
-            scratch_4a[lane] = bitcast<vec4u>(max(lower, upper));
+            let lower = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane) + 0u],
+                        scratch[first + 4u * (lane) + 1u],
+                        scratch[first + 4u * (lane) + 2u],
+                        scratch[first + 4u * (lane) + 3u],
+                    ),
+                );
+            let upper = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+
+            {
+                let words = bitcast<vec4u>(max(lower, upper));
+
+                scratch[first + 4u * (lane) + 0u] = words.x;
+
+                scratch[first + 4u * (lane) + 1u] = words.y;
+
+                scratch[first + 4u * (lane) + 2u] = words.z;
+
+                scratch[first + 4u * (lane) + 3u] = words.w;
+            }
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -4990,8 +7204,15 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<vec4u>(workgroupUniformLoad(&scratch_4a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_4a`.
+    let result = bitcast<vec4u>(
+            vec4u(
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5015,8 +7236,21 @@ public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
 ///
 /// @family reduce_and
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_and_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5034,7 +7268,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5043,7 +7277,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = -1i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = lower & upper;
             }
             let total = subgroupAnd(upper);
@@ -5056,7 +7290,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5069,7 +7303,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5078,7 +7312,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5100,9 +7334,10 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower & upper);
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower & upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5113,8 +7348,8 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5138,8 +7373,21 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_and
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_and_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5157,7 +7405,7 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5166,7 +7414,7 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0xffffffffu;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = lower & upper;
             }
             let total = subgroupAnd(upper);
@@ -5179,7 +7427,7 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5192,7 +7440,7 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5201,7 +7449,7 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5223,9 +7471,10 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower & upper);
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower & upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5236,8 +7485,8 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5261,8 +7510,21 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_or
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_or_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5280,7 +7542,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5289,7 +7551,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = lower | upper;
             }
             let total = subgroupOr(upper);
@@ -5302,7 +7564,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5315,7 +7577,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5324,7 +7586,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5346,9 +7608,10 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower | upper);
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower | upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5359,8 +7622,8 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5384,8 +7647,21 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_or
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_or_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5403,7 +7679,7 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5412,7 +7688,7 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = lower | upper;
             }
             let total = subgroupOr(upper);
@@ -5425,7 +7701,7 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5438,7 +7714,7 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5447,7 +7723,7 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5469,9 +7745,10 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower | upper);
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower | upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5482,8 +7759,8 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5507,8 +7784,21 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family reduce_xor
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = reduce_xor_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5526,7 +7816,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5535,7 +7825,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0i;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<i32>(scratch_1a[slot]);
+                let lower = bitcast<i32>(scratch[first + slot]);
                 upper = lower ^ upper;
             }
             let total = subgroupXor(upper);
@@ -5548,7 +7838,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
             }
             let published = bitcast<i32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5561,7 +7851,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5570,7 +7860,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5592,9 +7882,10 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<i32>(scratch_1a[lane]);
-            let upper = bitcast<i32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower ^ upper);
+            let lower = bitcast<i32>(scratch[first + lane]);
+            let upper = bitcast<i32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower ^ upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5605,8 +7896,8 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<i32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<i32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5630,8 +7921,21 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family reduce_xor
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = reduce_xor_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
@@ -5649,7 +7953,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             let rank = subgroupExclusiveAdd(1u);
             let lanes = subgroupAdd(1u);
             if rank == 0u {
-                scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+                scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
             }
             // Every partial is stored before any lane reads them.
             workgroupBarrier();
@@ -5658,7 +7962,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             // combines its lanes, so every subgroup holds the full result.
             var upper = 0u;
             for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
-                let lower = bitcast<u32>(scratch_1a[slot]);
+                let lower = bitcast<u32>(scratch[first + slot]);
                 upper = lower ^ upper;
             }
             let total = subgroupXor(upper);
@@ -5671,7 +7975,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
             }
             let published = bitcast<u32>(workgroupUniformLoad(&subgroup_result));
             // Let every lane finish reading before another collective overwrites
-            // `scratch_1a` or another reduction overwrites the result.
+            // the borrowed region or another reduction overwrites the result.
             workgroupBarrier();
             return published;
         }
@@ -5684,7 +7988,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         // Naga 30 has no `subgroupElect`, so use the first active lane's index.
         let leader = subgroupBroadcastFirst(lane);
         if lane == leader {
-            scratch_1a[ctx.subgroup_id] = bitcast<u32>(partial);
+            scratch[first + ctx.subgroup_id] = bitcast<u32>(partial);
         }
         // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
         // its struct also holds per-lane values. Store it for a uniform read below.
@@ -5693,7 +7997,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         }
     }
     @if(!subgroups) {
-        scratch_1a[lane] = bitcast<u32>(value);
+        scratch[first + lane] = bitcast<u32>(value);
     }
 
     // Wait for contributions before combining them. `workgroupUniformLoad`
@@ -5715,9 +8019,10 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let pairs = remaining_count / 2u;
         let remaining = remaining_count - pairs;
         if lane < pairs {
-            let lower = bitcast<u32>(scratch_1a[lane]);
-            let upper = bitcast<u32>(scratch_1a[lane + remaining]);
-            scratch_1a[lane] = bitcast<u32>(lower ^ upper);
+            let lower = bitcast<u32>(scratch[first + lane]);
+            let upper = bitcast<u32>(scratch[first + lane + remaining]);
+
+            scratch[first + lane] = bitcast<u32>(lower ^ upper);
         }
         remaining_count = remaining;
         // Finish these writes before the next round reads them. The final round
@@ -5728,8 +8033,8 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
     }
 
     // Wait for the final write and read a workgroup-uniform result.
-    let result = bitcast<u32>(workgroupUniformLoad(&scratch_1a[0]));
-    // Let every lane finish reading before another collective overwrites `scratch_1a`.
+    let result = bitcast<u32>(workgroupUniformLoad(&scratch[first + 0u]));
+    // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
     return result;
 }
@@ -5774,7 +8079,7 @@ struct ArgKey {
 }
 
 // Returns the minimum of every lane's `key` and the lowest `ctx.index` holding
-// it. Both fields are workgroup-uniform. Uses `scratch_1a`; all lanes must call.
+// it. Both fields are workgroup-uniform. Uses the borrowed region; all lanes must call.
 fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
     // With subgroups, each subgroup finds its own winner, then every subgroup
     // combines all the winners itself, so key and index travel together and
@@ -5783,18 +8088,22 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
     // at pipeline creation, so each pipeline compiles only one path.
     @if(subgroups)
     if WORKGROUP_SIZE >= 128u {
+        let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+        if first == ARENA_EXHAUSTED {
+            return ArgKey(0x80000000u, 0u);
+        }
         let subgroup_key = subgroupMin(key);
         let subgroup_index = subgroupMin(select(0xffffffffu, ctx.index, key == subgroup_key));
 
-        // One lane per subgroup stores the key in `scratch_1a[subgroup_id]` and
+        // One lane per subgroup stores the key in `scratch[first + subgroup_id]` and
         // the index `num_subgroups` slots later, when both halves fit. Subgroups
         // need not be full, so there can be more than `WORKGROUP_SIZE / 2`.
         let count = ctx.num_subgroups;
         let fits = 2u * count <= WORKGROUP_SIZE;
         let leader = subgroupBroadcastFirst(ctx.index);
         if (ctx.index == leader) & fits {
-            scratch_1a[ctx.subgroup_id] = subgroup_key;
-            scratch_1a[count + ctx.subgroup_id] = subgroup_index;
+            scratch[first + ctx.subgroup_id] = subgroup_key;
+            scratch[first + count + ctx.subgroup_id] = subgroup_index;
         }
         // Read the count uniformly to choose how to combine the winners; the
         // load's barrier also stores every winner before any lane reads them.
@@ -5812,8 +8121,8 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
             var best_key = 0xffffffffu;
             var best_index = 0xffffffffu;
             for(var slot = rank; slot < count; slot += lanes) {
-                let slot_key = scratch_1a[slot];
-                let slot_index = scratch_1a[count + slot];
+                let slot_key = scratch[first + slot];
+                let slot_index = scratch[first + count + slot];
                 let better = (slot_key < best_key)
                     | ((slot_key == best_key) & (slot_index < best_index));
                 best_key = select(best_key, slot_key, better);
@@ -5824,20 +8133,20 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
         } else {
             // Too many subgroups for both halves: exchange the keys, then the
             // indices of the subgroups holding the winning key, one word per
-            // subgroup each time. No lane has read `scratch_1a` yet.
+            // subgroup each time. No lane has read the borrowed region yet.
             if ctx.index == leader {
-                scratch_1a[ctx.subgroup_id] = subgroup_key;
+                scratch[first + ctx.subgroup_id] = subgroup_key;
             }
             workgroupBarrier();
             var best_key = 0xffffffffu;
             for(var slot = rank; slot < count; slot += lanes) {
-                best_key = min(best_key, scratch_1a[slot]);
+                best_key = min(best_key, scratch[first + slot]);
             }
             total_key = subgroupMin(best_key);
             // Every lane reads the keys before they are overwritten.
             workgroupBarrier();
             if ctx.index == leader {
-                scratch_1a[ctx.subgroup_id] = select(
+                scratch[first + ctx.subgroup_id] = select(
                         0xffffffffu,
                         subgroup_index,
                         subgroup_key == total_key,
@@ -5846,7 +8155,7 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
             workgroupBarrier();
             var best_index = 0xffffffffu;
             for(var slot = rank; slot < count; slot += lanes) {
-                best_index = min(best_index, scratch_1a[slot]);
+                best_index = min(best_index, scratch[first + slot]);
             }
             total_index = subgroupMin(best_index);
         }
@@ -5860,8 +8169,9 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
         }
         let published = workgroupUniformLoad(&subgroup_vector_result);
         // Let every lane finish reading before another call overwrites
-        // `subgroup_vector_result`; the load's barrier released `scratch_1a`.
+        // `subgroup_vector_result`; the load's barrier released the borrowed region.
         workgroupBarrier();
+        scratch_release(first, ctx);
         return ArgKey(published.x, published.y);
     }
 
@@ -5872,7 +8182,7 @@ fn argmin_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
 }
 
 // Returns the maximum of every lane's `key` and the lowest `ctx.index` holding
-// it. Both fields are workgroup-uniform. Uses `scratch_1a`; all lanes must call.
+// it. Both fields are workgroup-uniform. Uses the borrowed region; all lanes must call.
 fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
     // With subgroups, each subgroup finds its own winner, then every subgroup
     // combines all the winners itself, so key and index travel together and
@@ -5881,18 +8191,22 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
     // at pipeline creation, so each pipeline compiles only one path.
     @if(subgroups)
     if WORKGROUP_SIZE >= 128u {
+        let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+        if first == ARENA_EXHAUSTED {
+            return ArgKey(0x80000000u, 0u);
+        }
         let subgroup_key = subgroupMax(key);
         let subgroup_index = subgroupMin(select(0xffffffffu, ctx.index, key == subgroup_key));
 
-        // One lane per subgroup stores the key in `scratch_1a[subgroup_id]` and
+        // One lane per subgroup stores the key in `scratch[first + subgroup_id]` and
         // the index `num_subgroups` slots later, when both halves fit. Subgroups
         // need not be full, so there can be more than `WORKGROUP_SIZE / 2`.
         let count = ctx.num_subgroups;
         let fits = 2u * count <= WORKGROUP_SIZE;
         let leader = subgroupBroadcastFirst(ctx.index);
         if (ctx.index == leader) & fits {
-            scratch_1a[ctx.subgroup_id] = subgroup_key;
-            scratch_1a[count + ctx.subgroup_id] = subgroup_index;
+            scratch[first + ctx.subgroup_id] = subgroup_key;
+            scratch[first + count + ctx.subgroup_id] = subgroup_index;
         }
         // Read the count uniformly to choose how to combine the winners; the
         // load's barrier also stores every winner before any lane reads them.
@@ -5910,8 +8224,8 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
             var best_key = 0u;
             var best_index = 0xffffffffu;
             for(var slot = rank; slot < count; slot += lanes) {
-                let slot_key = scratch_1a[slot];
-                let slot_index = scratch_1a[count + slot];
+                let slot_key = scratch[first + slot];
+                let slot_index = scratch[first + count + slot];
                 let better = (slot_key > best_key)
                     | ((slot_key == best_key) & (slot_index < best_index));
                 best_key = select(best_key, slot_key, better);
@@ -5922,20 +8236,20 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
         } else {
             // Too many subgroups for both halves: exchange the keys, then the
             // indices of the subgroups holding the winning key, one word per
-            // subgroup each time. No lane has read `scratch_1a` yet.
+            // subgroup each time. No lane has read the borrowed region yet.
             if ctx.index == leader {
-                scratch_1a[ctx.subgroup_id] = subgroup_key;
+                scratch[first + ctx.subgroup_id] = subgroup_key;
             }
             workgroupBarrier();
             var best_key = 0u;
             for(var slot = rank; slot < count; slot += lanes) {
-                best_key = max(best_key, scratch_1a[slot]);
+                best_key = max(best_key, scratch[first + slot]);
             }
             total_key = subgroupMax(best_key);
             // Every lane reads the keys before they are overwritten.
             workgroupBarrier();
             if ctx.index == leader {
-                scratch_1a[ctx.subgroup_id] = select(
+                scratch[first + ctx.subgroup_id] = select(
                         0xffffffffu,
                         subgroup_index,
                         subgroup_key == total_key,
@@ -5944,7 +8258,7 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
             workgroupBarrier();
             var best_index = 0xffffffffu;
             for(var slot = rank; slot < count; slot += lanes) {
-                best_index = min(best_index, scratch_1a[slot]);
+                best_index = min(best_index, scratch[first + slot]);
             }
             total_index = subgroupMin(best_index);
         }
@@ -5958,8 +8272,9 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
         }
         let published = workgroupUniformLoad(&subgroup_vector_result);
         // Let every lane finish reading before another call overwrites
-        // `subgroup_vector_result`; the load's barrier released `scratch_1a`.
+        // `subgroup_vector_result`; the load's barrier released the borrowed region.
         workgroupBarrier();
+        scratch_release(first, ctx);
         return ArgKey(published.x, published.y);
     }
 
@@ -6006,7 +8321,10 @@ fn argmax_key(key: u32, ctx: WorkgroupContext) -> ArgKey {
 ///
 /// @family reduce_argmin
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmin_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -6045,7 +8363,10 @@ public fn reduce_argmin_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32 
 ///
 /// @family reduce_argmin
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmin_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -6082,7 +8403,10 @@ public fn reduce_argmin_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32 
 ///
 /// @family reduce_argmin
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmin_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -6128,7 +8452,10 @@ public fn reduce_argmin_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32 
 ///
 /// @family reduce_argmax
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmax_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -6167,7 +8494,10 @@ public fn reduce_argmax_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32 
 ///
 /// @family reduce_argmax
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmax_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -6204,7 +8534,10 @@ public fn reduce_argmax_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32 
 ///
 /// @family reduce_argmax
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_argmax_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.

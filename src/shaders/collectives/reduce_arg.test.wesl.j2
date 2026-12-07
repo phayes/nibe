@@ -1,6 +1,6 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::{reduce_sum_u32, reduce_sum_vec4u, reduce_max_vec4u, LaneValue_u32};
-import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::{reduce_argmin_{{ t.name }}, reduce_argmax_{{ t.name }}};
 {% endfor %}
@@ -132,7 +132,7 @@ fn argmin_u32_many_subgroups(value: u32, ctx: WorkgroupContext) -> LaneValue_u32
     var context = ctx;
     @if(subgroups) {
         context.num_subgroups = max(ctx.num_subgroups, WORKGROUP_SIZE / 2u + 1u);
-        scratch_1a[ctx.index] = 0xffffffffu;
+        scratch[ctx.index] = 0xffffffffu;
         workgroupBarrier();
     }
     return reduce_argmin_u32(value, context);

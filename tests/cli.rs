@@ -12,8 +12,11 @@ fn fixture() -> TempDir {
         "Cargo.toml",
         "wesl.toml",
         "src/types.toml",
-        "src/shaders/workgroup.wesl.j2",
-        "src/shaders/collectives/scratch.wesl.j2",
+        "src/shaders/workgroup/context.wesl.j2",
+        "src/shaders/workgroup/scratch.wesl.j2",
+        "src/shaders/workgroup/arena.wesl.j2",
+        "src/shaders/workgroup/arena_impl.j2",
+        "src/shaders/testing/scratch.j2",
         "tests/shaders/workgroup.wesl",
         "tests/shaders/workgroup_dimensional.wesl",
         "tests/shaders/reduce_sum_dimensional.wesl",
@@ -145,7 +148,7 @@ fn test_runs_every_assertion_on_the_gpu() {
     success(run(repo.path(), &["test"]));
     fs::write(
         repo.path().join("src/shaders/math/mixed.test.wesl.j2"),
-        "import nibe_gpu::workgroup::WORKGROUP_SIZE;
+        "import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
          @expects(mat2x2f(vec2f(1.0), vec2f(1.0)))
          fn test_pass_matrix() -> mat2x2f { return mat2x2f(vec2f(1.0), vec2f(1.0)); }
          @expects(vec3<bool>(true)) fn test_fail_mask() -> vec3<bool> { return vec3(true, false, true); }
@@ -308,10 +311,10 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     let repo = fixture();
     let out = repo.path().join("out");
     let output = run(repo.path(), &["emit-wgsl", "out"]);
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 26 WGSL file(s)"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 28 WGSL file(s)"));
     success(output);
 
-    // Expect six library modules, three consumer fixtures, and four test
+    // Expect seven library modules, three consumer fixtures, and four test
     // modules in each mode. `div_ceil` tests include both single-invocation tests
     // and tests with a `lane` argument, so they produce one module of each kind.
     let files = wgsl_files(&out);
@@ -322,10 +325,11 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         "fixtures/workgroup_dimensional.wgsl",
         "library/bits/float/ordered.wgsl",
         "library/collectives/reduce.wgsl",
-        "library/collectives/scratch.wgsl",
         "library/math/float/comparison.wgsl",
         "library/math/integer/division.wgsl",
-        "library/workgroup.wgsl",
+        "library/workgroup/arena.wgsl",
+        "library/workgroup/context.wgsl",
+        "library/workgroup/scratch.wgsl",
         "tests/collectives/reduce.workgroup_size=64.wgsl",
         "tests/math/float/comparison.invocation.wgsl",
         "tests/math/integer/div_ceil.invocation.wgsl",

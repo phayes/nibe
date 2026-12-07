@@ -8,8 +8,8 @@
 //! samples in a buffer with one workgroup:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::stats::online::{
 //!     online_stats_init_f32,
 //!     online_stats_push_f32,
@@ -47,7 +47,7 @@
 //! - For a plain sum or mean of one value per lane, `reduce_sum` in
 //!   `nibe_gpu::collectives::reduce` is cheaper.
 
-import nibe_gpu::workgroup::WorkgroupContext;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types(kind="float") %}
 import nibe_gpu::collectives::reduce::reduce_sum_{{ t.name }};
@@ -104,13 +104,12 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 /// helps both.
 {%- endmacro %}
 
-{# The banks of the scalar count sum and of `t`'s sums. #}
-{% macro banks(t) -%}
-{% if t.lanes == 1 -%}
-{{ scratch("1a") }}
-{%- else -%}
-{{ scratch("1a", "4a") }}
-{%- endif %}
+{# Scalar count and vector sums reuse one region sequentially. #}
+{% macro scratch_requirement(t) -%}
+/// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+{{ scratch("bits") }}
 {%- endmacro %}
 
 {# The requirements of the stats reductions. #}
@@ -207,7 +206,7 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 // that order, to keep the precision the correction adds.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
-// The result is workgroup-uniform when `divisor` is. Uses `scratch_{{ "1a" if t.lanes == 1 else "4a" }}`.
+// The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_correction_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean: {{ t.wgsl }}, divisor: f32, ctx: WorkgroupContext) -> {{ t.wgsl }} {
     return reduce_sum_{{ t.name }}(weight * (lane_mean - rough_mean), ctx) / divisor;
 }
@@ -222,7 +221,7 @@ fn mean_correction_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean
 {{ result_contract("online_stats_merge", t) }}
 ///
 {{ variant("reduce_online_stats", type=t) }}
-{{ banks(t) }}
+{{ scratch_requirement(t) }}
 public fn reduce_online_stats_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx: WorkgroupContext) -> OnlineStats_{{ t.name }} {
 {{- stats_body(t, false) }}
 }
@@ -240,7 +239,7 @@ public fn reduce_online_stats_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx:
 {{ result_contract("online_stats_merge", t) }}
 ///
 {{ variant("reduce_online_stats_fast", type=t) }}
-{{ banks(t) }}
+{{ scratch_requirement(t) }}
 public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx: WorkgroupContext) -> OnlineStats_{{ t.name }} {
 {{- stats_body(t, true) }}
 }
@@ -255,7 +254,7 @@ public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }},
 {{ result_contract("online_covariance_merge", t) }}
 ///
 {{ variant("reduce_online_covariance", type=t) }}
-{{ banks(t) }}
+{{ scratch_requirement(t) }}
 public fn reduce_online_covariance_{{ t.name }}(cov: OnlineCovariance_{{ t.name }}, ctx: WorkgroupContext) -> OnlineCovariance_{{ t.name }} {
 {{- covariance_body(t, false) }}
 }
@@ -273,7 +272,7 @@ public fn reduce_online_covariance_{{ t.name }}(cov: OnlineCovariance_{{ t.name 
 {{ result_contract("online_covariance_merge", t) }}
 ///
 {{ variant("reduce_online_covariance_fast", type=t) }}
-{{ banks(t) }}
+{{ scratch_requirement(t) }}
 public fn reduce_online_covariance_fast_{{ t.name }}(cov: OnlineCovariance_{{ t.name }}, ctx: WorkgroupContext) -> OnlineCovariance_{{ t.name }} {
 {{- covariance_body(t, true) }}
 }
@@ -292,7 +291,7 @@ public fn reduce_online_covariance_fast_{{ t.name }}(cov: OnlineCovariance_{{ t.
 {{ result_contract("online_moments_merge", t) }}
 ///
 {{ variant("reduce_online_moments", type=t) }}
-{{ banks(t) }}
+{{ scratch_requirement(t) }}
 public fn reduce_online_moments_{{ t.name }}(moments: OnlineMoments_{{ t.name }}, ctx: WorkgroupContext) -> OnlineMoments_{{ t.name }} {
     // Zero the fields of an empty accumulator so its contents can't reach the sums.
     let has_samples = moments.count != 0u;

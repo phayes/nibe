@@ -9,8 +9,8 @@
 //! samples in a buffer with one workgroup:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::stats::online::{
 //!     online_stats_init_f32,
 //!     online_stats_push_f32,
@@ -48,7 +48,7 @@
 //! - For a plain sum or mean of one value per lane, `reduce_sum` in
 //!   `nibe_gpu::collectives::reduce` is cheaper.
 
-import nibe_gpu::workgroup::WorkgroupContext;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
 import nibe_gpu::collectives::reduce::reduce_sum_f32;
@@ -76,7 +76,7 @@ import nibe_gpu::stats::moments::OnlineMoments_vec4f;
 // that order, to keep the precision the correction adds.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
-// The result is workgroup-uniform when `divisor` is. Uses `scratch_1a`.
+// The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_correction_f32(
     lane_mean: f32,
     weight: f32,
@@ -125,7 +125,10 @@ fn mean_correction_f32(
 ///
 /// @family reduce_online_stats
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_f32(
     stats: OnlineStats_f32,
     ctx: WorkgroupContext,
@@ -195,7 +198,10 @@ public fn reduce_online_stats_f32(
 ///
 /// @family reduce_online_stats_fast
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_fast_f32(
     stats: OnlineStats_f32,
     ctx: WorkgroupContext,
@@ -258,7 +264,10 @@ public fn reduce_online_stats_fast_f32(
 ///
 /// @family reduce_online_covariance
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_f32(
     cov: OnlineCovariance_f32,
     ctx: WorkgroupContext,
@@ -334,7 +343,10 @@ public fn reduce_online_covariance_f32(
 ///
 /// @family reduce_online_covariance_fast
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_fast_f32(
     cov: OnlineCovariance_f32,
     ctx: WorkgroupContext,
@@ -400,7 +412,10 @@ public fn reduce_online_covariance_fast_f32(
 ///
 /// @family reduce_online_moments
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_moments_f32(
     moments: OnlineMoments_f32,
     ctx: WorkgroupContext,
@@ -442,7 +457,7 @@ public fn reduce_online_moments_f32(
 // that order, to keep the precision the correction adds.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
-// The result is workgroup-uniform when `divisor` is. Uses `scratch_4a`.
+// The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_correction_vec2f(
     lane_mean: vec2f,
     weight: f32,
@@ -493,7 +508,10 @@ fn mean_correction_vec2f(
 ///
 /// @family reduce_online_stats
 /// @variant type=vec2f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_vec2f(
     stats: OnlineStats_vec2f,
     ctx: WorkgroupContext,
@@ -565,7 +583,10 @@ public fn reduce_online_stats_vec2f(
 ///
 /// @family reduce_online_stats_fast
 /// @variant type=vec2f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_fast_vec2f(
     stats: OnlineStats_vec2f,
     ctx: WorkgroupContext,
@@ -630,7 +651,10 @@ public fn reduce_online_stats_fast_vec2f(
 ///
 /// @family reduce_online_covariance
 /// @variant type=vec2f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_vec2f(
     cov: OnlineCovariance_vec2f,
     ctx: WorkgroupContext,
@@ -708,7 +732,10 @@ public fn reduce_online_covariance_vec2f(
 ///
 /// @family reduce_online_covariance_fast
 /// @variant type=vec2f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_fast_vec2f(
     cov: OnlineCovariance_vec2f,
     ctx: WorkgroupContext,
@@ -776,7 +803,10 @@ public fn reduce_online_covariance_fast_vec2f(
 ///
 /// @family reduce_online_moments
 /// @variant type=vec2f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_moments_vec2f(
     moments: OnlineMoments_vec2f,
     ctx: WorkgroupContext,
@@ -821,7 +851,7 @@ public fn reduce_online_moments_vec2f(
 // that order, to keep the precision the correction adds.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
-// The result is workgroup-uniform when `divisor` is. Uses `scratch_4a`.
+// The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_correction_vec3f(
     lane_mean: vec3f,
     weight: f32,
@@ -872,7 +902,10 @@ fn mean_correction_vec3f(
 ///
 /// @family reduce_online_stats
 /// @variant type=vec3f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_vec3f(
     stats: OnlineStats_vec3f,
     ctx: WorkgroupContext,
@@ -944,7 +977,10 @@ public fn reduce_online_stats_vec3f(
 ///
 /// @family reduce_online_stats_fast
 /// @variant type=vec3f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_fast_vec3f(
     stats: OnlineStats_vec3f,
     ctx: WorkgroupContext,
@@ -1009,7 +1045,10 @@ public fn reduce_online_stats_fast_vec3f(
 ///
 /// @family reduce_online_covariance
 /// @variant type=vec3f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_vec3f(
     cov: OnlineCovariance_vec3f,
     ctx: WorkgroupContext,
@@ -1087,7 +1126,10 @@ public fn reduce_online_covariance_vec3f(
 ///
 /// @family reduce_online_covariance_fast
 /// @variant type=vec3f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_fast_vec3f(
     cov: OnlineCovariance_vec3f,
     ctx: WorkgroupContext,
@@ -1155,7 +1197,10 @@ public fn reduce_online_covariance_fast_vec3f(
 ///
 /// @family reduce_online_moments
 /// @variant type=vec3f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_moments_vec3f(
     moments: OnlineMoments_vec3f,
     ctx: WorkgroupContext,
@@ -1200,7 +1245,7 @@ public fn reduce_online_moments_vec3f(
 // that order, to keep the precision the correction adds.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
-// The result is workgroup-uniform when `divisor` is. Uses `scratch_4a`.
+// The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_correction_vec4f(
     lane_mean: vec4f,
     weight: f32,
@@ -1251,7 +1296,10 @@ fn mean_correction_vec4f(
 ///
 /// @family reduce_online_stats
 /// @variant type=vec4f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_vec4f(
     stats: OnlineStats_vec4f,
     ctx: WorkgroupContext,
@@ -1323,7 +1371,10 @@ public fn reduce_online_stats_vec4f(
 ///
 /// @family reduce_online_stats_fast
 /// @variant type=vec4f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_stats_fast_vec4f(
     stats: OnlineStats_vec4f,
     ctx: WorkgroupContext,
@@ -1388,7 +1439,10 @@ public fn reduce_online_stats_fast_vec4f(
 ///
 /// @family reduce_online_covariance
 /// @variant type=vec4f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_vec4f(
     cov: OnlineCovariance_vec4f,
     ctx: WorkgroupContext,
@@ -1466,7 +1520,10 @@ public fn reduce_online_covariance_vec4f(
 ///
 /// @family reduce_online_covariance_fast
 /// @variant type=vec4f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_covariance_fast_vec4f(
     cov: OnlineCovariance_vec4f,
     ctx: WorkgroupContext,
@@ -1534,7 +1591,10 @@ public fn reduce_online_covariance_fast_vec4f(
 ///
 /// @family reduce_online_moments
 /// @variant type=vec4f
-/// @scratch 1a 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn reduce_online_moments_vec4f(
     moments: OnlineMoments_vec4f,
     ctx: WorkgroupContext,

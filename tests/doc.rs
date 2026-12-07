@@ -82,6 +82,44 @@ fn generates_sections_families_and_parsed_signatures_from_current_templates() {
 }
 
 #[test]
+fn parent_module_introduces_its_own_section_before_children() {
+    let repo = fixture(SOURCE);
+    fs::write(
+        repo.path().join("src/shaders/math.wesl.j2"),
+        "//! Parent introduction.\n//!\n//! @unstable\n//!\n//! Package may move.\n",
+    )
+    .unwrap();
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    assert!(page.contains("# math (unstable)\n\nParent introduction.\n\nPackage may move."));
+    assert!(
+        page.find("Parent introduction.").unwrap() < page.find("## Module `math/example`").unwrap()
+    );
+    assert!(!page.contains("## Module `math`"));
+    assert!(!page.contains("@unstable"));
+    assert!(!repo.path().join("docs/lib/core.md").exists());
+}
+
+#[test]
+fn module_guide_headings_render_as_html_outside_code_fences() {
+    let repo = fixture(
+        "//! Introduction.\n//! ### Use `a<b` & more\n//! Body text with `code`.\n//!\n\
+         //! ```wesl\n//! ### not a heading\n//! ```\n//!\n//! #### Deeper\n\
+         public fn f() {}\n",
+    );
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    // Each heading becomes its own HTML block, so the following text stays Markdown.
+    assert!(page.contains(
+        "Introduction.\n\n<h3 id=\"math-example-use-a-b-more\">\
+         Use <code>a&lt;b</code> &amp; more</h3>\n\nBody text with `code`."
+    ));
+    assert!(page.contains("```wesl\n### not a heading\n```"));
+    assert!(page.contains("<h4 id=\"math-example-deeper\">Deeper</h4>"));
+    assert!(!page.contains("### Use"));
+}
+
+#[test]
 fn is_deterministic_and_removes_only_owned_stale_output() {
     let repo = fixture(SOURCE);
     fs::create_dir_all(repo.path().join("docs/lib")).unwrap();
@@ -123,24 +161,28 @@ fn invalid_metadata_or_syntax_leave_existing_output_untouched() {
         "/// @family sample\n/// @variant type=u32\n/// @variant type=f32\npublic fn f() {}",
         "/// @family sample\n/// @variant type=u32\npublic fn f() {}\n/// @family sample\n/// @variant type=u32\npublic fn g() {}",
         "{{ variant('sample', type='u32') }}\npublic fn f() {}\n{{ variant('sample', type='u32') }}\npublic fn g() {}",
-        "/// @scratch 1a\n/// @scratch 1b\npublic fn f() {}",
+        "/// @scratch bits\n/// @scratch atomic\npublic fn f() {}",
         "/// @scratch 3\npublic fn f() {}",
-        "/// @scratch 1a 1a\npublic fn f() {}",
+        "/// @scratch bits bits\npublic fn f() {}",
         "/// @scratch\npublic fn f() {}",
         "{{ scratch(3) }}\npublic fn f() {}",
-        "/// @scratch 1a\npublic const c = 1u;",
+        "/// @scratch bits\npublic const c = 1u;",
         "{{ variant('sample', type='u32') }}\npublic const c = 1u;",
-        "/// @scratch 1a\npublic struct S { a: u32 }",
+        "/// @scratch bits\npublic struct S { a: u32 }",
         "/// @family sample\npublic struct S { a: u32 }",
         "public struct S {\n/// @family sample\na: u32 }",
         "public struct S {\n/// @variant type=u32\na: u32 }",
-        "public struct S {\n/// @scratch 1a\na: u32 }",
+        "public struct S {\n/// @scratch bits\na: u32 }",
         "public struct S {\n/// @unstable\na: u32 }",
         "/// @unstable soon\npublic fn f() {}",
         "/// @unstable\n/// @unstable\npublic fn f() {}",
         "//! @unstable\n//! @unstable\npublic fn f() {}",
         "/// @family sample\n/// @variant type=u32\npublic struct S { a: u32 }\n/// @family sample\n/// @variant type=u32\npublic struct T { a: u32 }",
         "{{ variant('sample', type='u32') }}\npublic struct S { a: u32 }\n{{ variant('sample', type='f32') }}\npublic fn f() {}",
+        "//! ## Too shallow\npublic fn f() {}",
+        "//! ### Repeated\n//!\n//! ### Repeated\npublic fn f() {}",
+        "//! ### A *styled* heading\npublic fn f() {}",
+        "//! ### Unclosed `code\npublic fn f() {}",
         "public fn broken( {",
     ] {
         fs::write(repo.path().join("src/shaders/math/example.wesl.j2"), source).unwrap();
@@ -159,26 +201,20 @@ fn scratch_tags_render_one_shared_sentence_per_family() {
 {% for t in types(lanes=1) %}
 /// Shared description.
 {{ variant("sample", type=t) }}
-{{ scratch("1a") }}
+{{ scratch("bits") }}
 public fn sample_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} { return value; }
 {% endfor %}
 /// Wide description.
-{{ scratch("1a", "1b", "2b") }}
+{{ scratch("bits", "atomic") }}
 public fn wide() { }
 "#;
     let repo = fixture(source);
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
-    let one_word = "**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` \
-                    bytes per workgroup. Shared with other Nibe collectives \
-                    (`nibe_gpu::collectives::scratch::scratch_1a`).";
+    let one_word = "**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.";
     assert_eq!(page.matches(one_word).count(), 1);
     assert!(page.find(one_word).unwrap() < page.find("data-type=\"f32\"").unwrap());
-    assert!(page.contains(
-        "**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` \
-         bytes per workgroup. Shared with other Nibe collectives \
-         (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_1b`, `nibe_gpu::collectives::scratch::scratch_2b`)."
-    ));
+    assert!(page.contains("ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) pool"));
     assert!(!page.contains("@scratch"));
 }
 

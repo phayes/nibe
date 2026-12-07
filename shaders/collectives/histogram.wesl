@@ -43,26 +43,28 @@
 //! its declarations available.
 //!
 //! The histogram's storage, called the pool here, is the shared workgroup buffer
-//! of `nibe_gpu::core::arena`: an `array<atomic<u32>, ARENA_WORDS>`. Describe the
+//! of `nibe_gpu::workgroup::scratch`: an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`. Describe the
 //! part you want to use with `Histogram(first, bins)`. Both arguments are
 //! measured in words: `Histogram(0u, 16u)` uses words 0 through 15 for 16 bins.
 //! Choose the words yourself, as the examples below do, or take them from an
 //! arena with `arena_acquire` so the rest of the buffer stays free for other
 //! code. Declaring a descriptor does not initialize its storage; the counting
-//! functions do that.
+//! functions do that. For the library-owned `atomic_scratch` buffer, acquire
+//! regions with `atomic_scratch_acquire` and release them with
+//! `atomic_scratch_release`; both are in `workgroup::scratch`.
 //!
-//! The host must set two pipeline overrides, exposed by the examples below:
+//! Pipeline configuration, exposed by the examples below:
 //!
 //! - `WORKGROUP_SIZE`: the number of invocations in the workgroup, any positive
 //!   size supported by the device.
-//! - `ARENA_WORDS`: the number of words in the pool. It has no default.
+//! - `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to 32.
 //!   Allow one word per bin for counting, plus another word per bin for claims,
 //!   plus whatever else shares the pool.
 //!
-//! The pool uses `4 * ARENA_WORDS` bytes of workgroup storage, rounded
+//! The pool uses `4 * ATOMIC_SCRATCH_SIZE` bytes of workgroup storage, rounded
 //! up to a multiple of 16 for the device limit. With `subgroups` enabled, the module also uses a
 //! 4-byte workgroup variable that counts as 16 bytes toward that limit.
-//! See `nibe_gpu::workgroup` for workgroup configuration and subgroup setup.
+//! See `nibe_gpu::workgroup::context` for workgroup configuration and subgroup setup.
 //!
 //! ### Count one item per invocation
 //!
@@ -72,34 +74,39 @@
 //!
 //! This entry point counts the low four bits of up to `WORKGROUP_SIZE` keys and
 //! writes all 16 counts. Dispatch exactly one workgroup and set
-//! `ARENA_WORDS` to at least 16. Keys beyond the first workgroup's worth
+//! `ATOMIC_SCRATCH_SIZE` to at least 16. Keys beyond the first workgroup's worth
 //! are not processed.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! public import nibe_gpu::core::arena::ARENA_WORDS;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::histogram::{
 //!     Histogram, histogram, histogram_read,
 //! };
 //!
+//! import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+//! import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+//!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
 //! @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-//! var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
-//!     let digits = Histogram(0u, 16u);
+//!     let first = atomic_scratch_acquire(16u, ctx);
+//!     if first == ARENA_EXHAUSTED { return; }
+//!     let digits = Histogram(first, 16u);
 //!     var digit = 16u;
 //!     if ctx.index < arrayLength(&keys) {
 //!         digit = keys[ctx.index] & 15u;
 //!     }
-//!     let own_bin = histogram(&pool, digits, digit, digit, ctx);
+//!     let own_bin = histogram(&atomic_scratch, digits, digit, digit, ctx);
 //!
 //!     // Read every bin, including when there are fewer invocations than bins.
 //!     for (var bin = ctx.index; bin < 16u; bin += WORKGROUP_SIZE) {
-//!         counts[bin] = histogram_read(&pool, digits, bin).count;
+//!         counts[bin] = histogram_read(&atomic_scratch, digits, bin).count;
 //!     }
+//!     atomic_scratch_release(first, ctx);
 //! }
 //! ```
 //!
@@ -120,12 +127,12 @@
 //!
 //! This entry point counts the low four bits of every key in the buffer and
 //! writes all 16 counts. Dispatch exactly one workgroup and set
-//! `ARENA_WORDS` to at least 16.
+//! `ATOMIC_SCRATCH_SIZE` to at least 16.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! public import nibe_gpu::core::arena::ARENA_WORDS;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::histogram::{
 //!     Histogram,
 //!     histogram_begin,
@@ -136,7 +143,7 @@
 //!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
 //! @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-//! var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+//! var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -182,15 +189,15 @@
 //! The output uses compressed sparse row (CSR) storage: vertex `v`'s list runs
 //! from `row_starts[v]` up to, but excluding, `row_starts[v + 1]`.
 //!
-//! Dispatch exactly one workgroup. Set `ARENA_WORDS` to at least 512:
+//! Dispatch exactly one workgroup. Set `ATOMIC_SCRATCH_SIZE` to at least 512:
 //! 256 words for the histogram and 256 for the cursors. Allocate `neighbours`
 //! for at least two entries per edge, an upper bound on the number of counted
 //! endpoints, and keep that bound below $`2^{32}`$.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! public import nibe_gpu::core::arena::ARENA_WORDS;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::histogram::{
 //!     Histogram,
 //!     histogram_add,
@@ -205,7 +212,7 @@
 //! @group(0) @binding(1) var<storage, read_write> row_starts: array<u32, 257>;
 //! @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 //!
-//! var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+//! var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -267,9 +274,9 @@
 //!
 //! The pool may hold several histograms, and other data, at once. For each
 //! descriptor, require
-//! `1 <= bins <= ARENA_WORDS` and
-//! `first <= ARENA_WORDS - bins`. Claim cursors occupy `bins` words
-//! starting at `cursors`, with `cursors <= ARENA_WORDS - bins`.
+//! `1 <= bins <= ATOMIC_SCRATCH_SIZE` and
+//! `first <= ATOMIC_SCRATCH_SIZE - bins`. Claim cursors occupy `bins` words
+//! starting at `cursors`, with `cursors <= ATOMIC_SCRATCH_SIZE - bins`.
 //! Keep every live histogram and cursor range disjoint. Other collectives can
 //! run between phases or reads as long as they preserve these words.
 //!
@@ -286,9 +293,9 @@
 //! **Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
 
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 
 /// A histogram's place in the pool: `bins` words starting at word
 /// `first`, one per bin.
@@ -331,7 +338,7 @@ var<workgroup> histogram_chunk: u32;
 /// counts in `h`'s words can no longer be read.
 @if(unrestricted_pointer_parameters)
 public fn histogram_begin(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     ctx: WorkgroupContext,
 ) {
@@ -357,7 +364,7 @@ public fn histogram_begin(
 /// - Adds are atomic; adds from different lanes need no ordering.
 @if(unrestricted_pointer_parameters)
 public fn histogram_add(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     bin: u32,
 ) {
@@ -387,7 +394,7 @@ public fn histogram_add(
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 @if(unrestricted_pointer_parameters)
 public fn histogram_finish(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     ctx: WorkgroupContext,
 ) {
@@ -451,7 +458,7 @@ public fn histogram_finish(
 /// 2^32 adds in all.
 @if(unrestricted_pointer_parameters)
 public fn histogram_read(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     query: u32,
 ) -> BinRange {
@@ -485,7 +492,7 @@ public fn histogram_read(
 /// barriers: the first releases whatever last used the cursors' words.
 @if(unrestricted_pointer_parameters)
 public fn histogram_claim_start(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     cursors: u32,
     ctx: WorkgroupContext,
@@ -518,7 +525,7 @@ public fn histogram_claim_start(
 ///   adds.
 @if(unrestricted_pointer_parameters)
 public fn histogram_claim(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     cursors: u32,
     bin: u32,
@@ -566,7 +573,7 @@ public fn histogram_claim(
 /// `histogram_finish`, which counts as 16 bytes.
 @if(unrestricted_pointer_parameters)
 public fn histogram(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     bin: u32,
     query: u32,

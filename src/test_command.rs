@@ -98,7 +98,7 @@ pub fn compile_mode(
         })
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let key = wesl::mangler::EscapeMangler.mangle(
-        &format!("{}::workgroup", crate::LIBRARY_PACKAGE).parse()?,
+        &format!("{}::workgroup::context", crate::LIBRARY_PACKAGE).parse()?,
         "WORKGROUP_SIZE",
     );
     let configuration = |name: String, size| {

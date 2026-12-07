@@ -13,20 +13,18 @@ switching over:
 - [ ] **Packaging** (MOPMesh adoption A).
 - [ ] **Workgroup configuration migration guide** (MOPMesh adoption B).
 
-The workgroup sort is benchmarked on one Apple M1 Max (see the "which to use"
-note in `collectives::sort`). Up to 64 lanes the counting ranks
-(`count_sort_rank_u32`, `count_bucket_rank_u32`) are the fastest, and
-`distinct_keys` adds about 20% when keys are known to differ. From 128 lanes
-the crossover depends on key bits; the note gives the measured figures.
+The arena-backed workgroup sort needs fresh performance measurements after
+its scratch allocation and synchronization changes.
 
 High-value library work to start soon: items 1 to 3 under
 [Textures and grids](#textures-and-grids).
 
 ## Shared workgroup arenas
 
-`core::arena` provides collective stack allocation over caller-owned workgroup
+`workgroup::arena` provides collective stack allocation over caller-owned workgroup
 storage. The core checks capacity; callers currently enforce ownership and
-reverse-order release.
+reverse-order release. Arenas retain their largest allocation shortfall and can
+merge it into caller-owned storage atomics for host readback and retry.
 
 - [ ] **Host-side lifetime checking.** Define module contracts for claims,
   borrowing, and releases, then check composed entry points for overlapping live
@@ -35,7 +33,7 @@ reverse-order release.
   calls; explore assigning static offsets when sizes and lifetimes permit it.
 - [ ] **Optional runtime debug checks.** Track live claims and generations to
   diagnose double releases, wrong-arena releases, invalid release order, stale
-  handles, and exhaustion. Use checked or instrumented accesses for bounds and
+  handles. Use checked or instrumented accesses for bounds and
   use-after-release detection; raw buffer accesses bypass handle checks. Keep
   debug bookkeeping optional and preserve collective uniformity on failure.
 
@@ -242,7 +240,7 @@ mesh-specific and stay in MOPMesh.
 
 3. Workgroup configuration follow-ups:
 
-   - Extract `nibe_gpu::workgroup` into a standalone, dependency-free package
+   - Extract `nibe_gpu::workgroup::context` into a standalone, dependency-free package
      that independent compute libraries can share. Preserve one shared instance
      of its declarations across all consumers.
    - Extend subgroup-context coverage beyond the pinned Naga toolchain's 1D

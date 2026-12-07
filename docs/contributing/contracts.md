@@ -36,7 +36,7 @@ specially, such as a shift amount of `32` or more, describe that behavior.
 
 Collectives also don't restate:
 
-- scratch bank use, which the `scratch(...)` tag documents;
+- scratch pool use, which the `scratch(...)` tag documents;
 - that back-to-back calls are safe;
 - how to enable `subgroups` and its limits, which
   [workgroup configuration](../workgroup.md) documents. Mention the feature

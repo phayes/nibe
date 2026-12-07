@@ -49,7 +49,7 @@ Nibe is built around several principles:
 | [Collections](https://phayes.github.io/nibe/lib/collections.html) | Bitsets, hash maps, hash sets, queues, sparse arrays, and CSR structures. | 🚧 |
 | [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans, votes, broadcasts, sorting, histograms, and compaction. | ✅ |
 | [Colour](https://phayes.github.io/nibe/lib/colour.html) | Colour spaces, transfer functions, luminance, blending, and tone mapping. | 🚧 |
-| [Core](https://phayes.github.io/nibe/lib/core.html) | Workgroup configuration, dispatch indexing, and shared shader functionality. | ✅ |
+| [Workgroup](https://phayes.github.io/nibe/lib/workgroup.html) | Workgroup configuration, dispatch indexing, and shared shader functionality. | ✅ |
 | [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. | 🚧 |
 | Diff | Finite differences, gradients, Jacobians, divergence, curl, and Laplacians. |  |
 | Draw | Analytical shapes, strokes, fills, and antialiasing. |  |

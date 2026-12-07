@@ -1,0 +1,32 @@
+{# Shared by pointer-based arenas and module-owned scratch arenas. #}
+{% macro acquire(state, capacity) %}
+    require_workgroup_config();
+    // Finish earlier result reads before publishing another claim.
+    workgroupBarrier();
+    if ctx.index == 0u {
+        {{ state }}.result = ARENA_EXHAUSTED;
+        // Subtract first so oversized requests cannot wrap into the arena.
+        let remaining = {{ capacity }} - {{ state }}.top;
+        if length > remaining {
+            {{ state }}.max_missing = max({{ state }}.max_missing, length - remaining);
+        } else if length > 0u {
+            {{ state }}.result = {{ state }}.top;
+            {{ state }}.top += length;
+        }
+    }
+    return workgroupUniformLoad(&{{ state }}.result);
+{% endmacro %}
+
+{% macro max_missing(state) %}
+    require_workgroup_config();
+    return workgroupUniformLoad(&{{ state }}.max_missing);
+{% endmacro %}
+
+{% macro release(state) %}
+    require_workgroup_config();
+    workgroupBarrier();
+    if ctx.index == 0u {
+        {{ state }}.top = first;
+    }
+    workgroupBarrier();
+{% endmacro %}

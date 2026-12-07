@@ -44,6 +44,8 @@ It can be brief for modules that are merely collections of functions.
 
 When a module's functions only make sense in combination, such as creating a generator and drawing from it, or encoding and decoding, give the module introduction a short example in a `wesl` code block. 
 
+Split a long module guide into sections with `###` headings (or deeper levels for subsections). Use plain text and backticks only, and give each heading in a module a different title. Guide headings appear in the page but not in the book's sidebar, which lists only the reference entries. `nibe doc` and `nibe check` reject `#` or `##` headings, links, emphasis, and repeated titles.
+
 ## Private comments
 
 Use `//` for internal developer focused comments. For more complex functions, document the overall idea of how something is architected. On simple functions skip it. License notifications go here. 

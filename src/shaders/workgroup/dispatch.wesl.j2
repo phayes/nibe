@@ -1,6 +1,6 @@
 //! Distribute a one-dimensional list of items across a compute dispatch.
 //!
-//! Use `nibe_gpu::dispatch` to choose workgroup counts, give each invocation a
+//! Use `nibe_gpu::workgroup::dispatch` to choose workgroup counts, give each invocation a
 //! linear item index, or let a fixed number of invocations loop over a larger
 //! job. The helpers calculate sizes and indices; your application supplies the
 //! buffers and submits the dispatch.
@@ -34,8 +34,8 @@
 //! 128 and an item count of 1,000, dispatch `(8, 1, 1)` workgroups.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::dispatch::linear_invocation_index;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::dispatch::linear_invocation_index;
 //!
 //! @group(0) @binding(0) var<storage, read_write> items: array<u32>;
 //! @group(0) @binding(1) var<storage, read> item_count: u32;
@@ -61,7 +61,7 @@
 //!
 //! Pass the entry point's total invocations per workgroup as `workgroup_size`.
 //! The examples use the shared `WORKGROUP_SIZE` override from
-//! `nibe_gpu::workgroup`; a fixed size works too. For a workgroup shaped `(8, 8,
+//! `nibe_gpu::workgroup::context`; a fixed size works too. For a workgroup shaped `(8, 8,
 //! 1)`, pass `64`, not `8`. See [workgroup integration](../workgroup.md) for
 //! configuring the shared overrides.
 //!
@@ -76,7 +76,7 @@
 //! Add this sizing entry point and binding to the preceding example:
 //!
 //! ```wesl
-//! import nibe_gpu::dispatch::dispatch_size_1d;
+//! import nibe_gpu::workgroup::dispatch::dispatch_size_1d;
 //!
 //! @group(0) @binding(2) var<storage, read_write> indirect_args: array<u32, 3>;
 //!
@@ -125,8 +125,8 @@
 //! number of workgroups within your device's limits.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::dispatch::{
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::dispatch::{
 //!     dispatch_invocation_count,
 //!     grid_stride_next,
 //!     linear_invocation_index
@@ -290,20 +290,20 @@ public fn dispatch_invocation_count(num_workgroups: vec3u, workgroup_size: u32) 
 }
 
 /// Returns the next index of a grid-stride loop over `count` items:
-/// `index + stride` if that is below `count`, otherwise `count`.
+/// `current + stride` if that is below `count`, otherwise `count`.
 ///
-/// Use as the update of a loop that runs while `index < count`, with a positive
+/// Use as the update of a loop that runs while `current < count`, with a positive
 /// `stride` from `dispatch_invocation_count`. It never wraps past `4294967295`
 /// back to a small index, so a positive stride always ends the loop.
 ///
 /// Edge cases:
 ///
-/// - An `index` at or beyond `count` returns `count`.
-/// - A `stride` of `0` leaves `index` unchanged while `index < count`, so the
+/// - A `current` at or beyond `count` returns `count`.
+/// - A `stride` of `0` leaves `current` unchanged while `current < count`, so the
 ///   loop never ends.
 @must_use
-public fn grid_stride_next(index: u32, stride: u32, count: u32) -> u32 {
+public fn grid_stride_next(current: u32, stride: u32, count: u32) -> u32 {
     // Check the remaining distance so a wrapped sum is never chosen.
-    let in_range = index < count && stride < count - index;
-    return select(count, index + stride, in_range);
+    let in_range = current < count && stride < count - current;
+    return select(count, current + stride, in_range);
 }

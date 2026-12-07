@@ -1,0 +1,14 @@
+{# Avoid a parameter named index: Naga MSL zero-init naming issue; see
+   docs/dev/issues/naga-msl-workgroup-init-name/README.md. #}
+{# Test-only accessors for the flat pool; each vector uses four scalar words. #}
+{% macro helpers() %}
+fn store4(slot: u32, value: vec4u) {
+    scratch[4u * slot] = value.x;
+    scratch[4u * slot + 1u] = value.y;
+    scratch[4u * slot + 2u] = value.z;
+    scratch[4u * slot + 3u] = value.w;
+}
+fn load4(slot: u32) -> vec4u {
+    return vec4u(scratch[4u * slot], scratch[4u * slot + 1u], scratch[4u * slot + 2u], scratch[4u * slot + 3u]);
+}
+{% endmacro %}

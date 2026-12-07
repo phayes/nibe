@@ -10,7 +10,7 @@ use wesl::resolver::{FileResolver, Router};
 ///
 /// # fn main() -> anyhow::Result<()> {
 /// let linker = Linker::with_features(Path::new("shaders"), Path::new("tests/shaders"), &[])?;
-/// let wgsl = linker.link(Path::new("workgroup.wesl"))?;
+/// let wgsl = linker.link(Path::new("workgroup/context.wesl"))?;
 /// validate(&wgsl)?;
 /// # Ok(())
 /// # }

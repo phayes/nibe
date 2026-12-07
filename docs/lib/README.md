@@ -6,7 +6,7 @@
 | [Collections](collections.md) | Bitsets, hash maps, hash sets, queues, sparse arrays, and CSR structures. |
 | [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
 | [Colour](colour.md) | sRGB transfer curves, luminance, and colour palettes. |
-| [Core](core.md) | Workgroup configuration, dispatch indexing, and shared shader functionality. |
+| [Workgroup](workgroup.md) | Workgroup configuration, dispatch indexing, and shared shader functionality. |
 | [Curve](curve.md) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. |
 | [Encoding](encoding.md) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. |
 | [Geom](geom.md) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. |

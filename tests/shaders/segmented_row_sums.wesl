@@ -1,5 +1,5 @@
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 
 @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;

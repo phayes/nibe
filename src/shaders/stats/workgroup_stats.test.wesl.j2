@@ -1,5 +1,5 @@
 {% set functions = ["reduce_online_stats", "reduce_online_stats_fast"] %}
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::stats::online::{online_stats_init_f32, online_stats_push_f32, online_stats_population_variance_f32};
 {% for t in types(kind="float") %}
 import nibe_gpu::stats::online::OnlineStats_{{ t.name }};

@@ -20,7 +20,7 @@
 //! let cell = deinterleave_3d(code);
 //! ```
 //!
-//! ## 64-bit codes
+//! ### 64-bit codes
 //!
 //! Use `morton_code_3d_64` when the `1024` cells per axis of a 3D `u32`
 //! code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
@@ -52,7 +52,7 @@
 //! let cell = deinterleave_3d_64(code);
 //! ```
 //!
-//! ## Hierarchical cells
+//! ### Hierarchical cells
 //!
 //! Use hierarchical cells to search groups of nearby points in a sorted array
 //! of Morton codes. Level `0` covers the whole grid. Each next level halves
@@ -86,7 +86,7 @@
 //! `2097152` cells per axis. Encode its `low` and `high` cell coordinates
 //! with `interleave_3d_64` to get the first and last codes to search.
 //!
-//! ## Box queries on codes
+//! ### Box queries on codes
 //!
 //! Use these helpers to find grid cells inside a box using their Morton codes.
 //! Pass `low` and `high` as the codes of the box's lowest and highest corner
@@ -162,7 +162,7 @@
 //! For shifted codes, use the same shifted copy for the stored codes and
 //! the query's corner codes.
 //!
-//! ## Shifted codes
+//! ### Shifted codes
 //!
 //! Even a small query box can cross a boundary between large cells, forcing
 //! a search to include many unwanted points. Keeping several sorted copies

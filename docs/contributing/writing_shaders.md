@@ -8,8 +8,8 @@ ordinary WESL under `shaders/`; edit the templates and commit both.
 ## Choose a module
 
 Use `domain/topic/module.wesl.j2`, or `domain/module.wesl.j2` when a topic
-would add no useful grouping. Shared infrastructure such as
-`workgroup.wesl.j2` can live at the root.
+would add no useful grouping. Workgroup infrastructure lives in `workgroup/`, with separate context,
+arena, scratch and dispatch modules.
 
 For example, `math/integer/division.wesl.j2` groups ceiling, floor, and
 Euclidean division. Callers import its functions as
@@ -53,7 +53,7 @@ Use `@must_use` on pure functions to catch discarded results. Write the
 details in ordinary `//` comments.
 
 For workgroup operations, use the shared [workgroup configuration](../workgroup.md).
-Follow [writing collectives](collectives.md) when using Nibe's scratch banks.
+Follow [writing collectives](collectives.md) when using Nibe's scratch pools.
 
 ## Follow the geometry conventions
 
@@ -171,7 +171,7 @@ requirements that vary by type in separate paragraphs. See
 [type-specific paragraphs](style_guide.md#write-type-specific-paragraphs).
 
 Functions that use shared scratch also need a `scratch(...)` tag. See
-[declare scratch banks](collectives.md#declare-scratch-banks).
+[declare scratch resources](collectives.md#declare-scratch-resources).
 
 ### Document fields
 
@@ -196,6 +196,10 @@ cannot contain `variant(...)`, `scratch(...)` or `unstable(...)` tags. Scratch
 tags apply only to functions.
 
 ### Mark unstable APIs
+
+A parent module such as `src/shaders/workgroup.wesl.j2` can introduce the whole
+section. Its `//!` documentation appears before the child modules in the API
+reference, and its unstable marker applies to the section heading.
 
 Mark an API that may change incompatibly, for example because a planned WESL
 feature could give it a better design, with the `unstable` macro. Pass one

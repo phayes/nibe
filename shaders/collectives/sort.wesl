@@ -23,46 +23,19 @@
 //! `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 //! Ranks are stable: lanes with equal keys keep their `ctx.index` order.
 //!
-//! Which to use:
-//!
-//! - The counting functions take 2 workgroup barriers, and each lane loads all
-//!   `WORKGROUP_SIZE` keys: `WORKGROUP_SIZE * WORKGROUP_SIZE` loads per workgroup.
-//! - The radix functions take `2 * ceil(log2(WORKGROUP_SIZE)) + 6` barriers per
-//!   key bit, 2 fewer in all: 574 for a full `u32` key at 64 lanes. With
-//!   `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, they
-//!   take 7 per key bit, 2 fewer in all: 222 for a full `u32` key.
-//! - Counting cost grows with the square of `WORKGROUP_SIZE`; radix cost grows with
-//!   the number of key bits.
-//!
-//! Measured on one Apple M1 Max with Metal (other devices may differ). Without
-//! `subgroups`:
-//!
-//! - `count_sort_rank_u32` beat `sort_rank_u32` at 32 to 256 lanes, by about 5 times
-//!   at 64 lanes and 1.7 times at 256. At 1024 lanes it took 1.8 times as long.
-//! - The largest workgroup where counting still won grows with the radix key bits:
-//!   64 lanes for 6 bits (a tie), 128 for 10 bits (a tie), 128 for 16 bits and 256
-//!   for 32 bits.
-//! - `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32
-//!   lanes, tied at 64, and lost from 128 lanes up.
-//!
-//! With `subgroups`, the radix functions ran 1.3 to 2 times faster and the counting
-//! functions were unchanged:
-//!
-//! - `count_sort_rank_u32` beat `sort_rank_u32` at 32 to 256 lanes, by about 4 times
-//!   at 64 lanes and narrowly at 256. At 1024 lanes it took 3.7 times as long.
-//! - The largest workgroup where counting still won: 32 lanes for 6 bits, 64 for
-//!   10 bits, 128 for 16 bits (a tie) and 256 for 32 bits (narrowly).
-//! - `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32 lanes
-//!   and lost from 64 lanes up.
+//! Counting compares every pair of keys, with quadratic work in the number of
+//! lanes. Radix work grows with the number of key bits and uses repeated scans
+//! and exchanges. Both borrow ordinary scratch regions; benchmark the workload
+//! and device when choosing between them.
 //!
 //! This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 //! Another pass has already stored in `digit_offsets` where each digit's keys
-//! begin in `sorted`. The host sets `ARENA_WORDS` to at least 16:
+//! begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! public import nibe_gpu::core::arena::ARENA_WORDS;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::histogram::Histogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
 //!
@@ -70,7 +43,7 @@
 //! @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 //! @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 //!
-//! var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+//! var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -99,13 +72,14 @@
 //!   `4294967295u` and skip the write. When they come after every lane with a
 //!   key, as at the end of the input, they rank last.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::histogram::{Histogram, histogram};
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::core::arena::ARENA_WORDS;
-import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 
 /// Where a lane's key falls among the workgroup's keys sorted by bucket.
 public struct BucketRank {
@@ -121,7 +95,7 @@ public struct BucketRank {
 // comparing only its low `passes` bits. Pass the same `passes` on every lane,
 // from workgroup-uniform values.
 //
-// Cost per pass: one `allocate_ranges_ordered` and two one-word exchanges (4).
+// Cost per pass: one `allocate_ranges_ordered` and two one-word exchanges.
 // The last pass returns destinations with one exchange instead. With no passes,
 // only that exchange runs.
 //
@@ -129,7 +103,7 @@ public struct BucketRank {
 // order at the front, the rest follow in order. Lanes hold the key and its origin
 // lane for the position equal to `ctx.index`, moving them between passes; the
 // last pass sends each destination back to the lane it came from. All exchanges
-// go through `scratch_1a`, which `allocate_ranges_ordered` has released, and each
+// go through the borrowed region, which `allocate_ranges_ordered` has released, and each
 // ends with a barrier after its last read.
 fn split_sort_destination(value: u32, passes: u32, ctx: WorkgroupContext) -> u32 {
     let position = ctx.index;
@@ -145,31 +119,41 @@ fn split_sort_destination(value: u32, passes: u32, ctx: WorkgroupContext) -> u32
 
         // Move the key and its origin to their new position for the next pass.
         if bit + 1u < passes {
-            key = exchange(key, destination, position);
-            origin = exchange(origin, destination, position);
+            key = exchange(key, destination, position, ctx);
+            origin = exchange(origin, destination, position, ctx);
         }
     }
 
     // Return each destination to the lane that passed its value.
-    scratch_1a[origin] = destination;
-    workgroupBarrier();
-    let result = scratch_1a[position];
-    workgroupBarrier();
-    return result;
+    return exchange(destination, origin, position, ctx);
 }
 
 // Sends `word` to slot `destination` and returns the word sent to slot
 // `position`. Every lane must call it with distinct destinations covering every
-// position. Uses `scratch_1a` and ends with a barrier after its read.
+// position. Uses the borrowed region and ends with a barrier after its read.
 //
-// TODO: Exchange key and origin together through `scratch_2a` once Apple fixes
-// the torn two-word exchange in its Metal compiler. To check a macOS release, run
-// the reproductions in docs/dev/issues/metal-vec2-threadgroup-exchange/; they must
-// pass. Then remove the entry from docs/known_issues.md.
-fn exchange(word: u32, destination: u32, position: u32) -> u32 {
-    scratch_1a[destination] = word;
+// Key and origin use separate scalar exchanges. A combined exchange is a
+// separate optimization to validate against the Apple Silicon reproductions.
+fn exchange(word: u32, destination: u32, position: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return 0u;
+    }
+    let result = exchange_scratch(word, destination, position, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exchange_scratch(
+    word: u32,
+    destination: u32,
+    position: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
+    scratch[first + destination] = word;
     workgroupBarrier();
-    let received = scratch_1a[position];
+    let received = scratch[first + position];
     workgroupBarrier();
     return received;
 }
@@ -206,24 +190,17 @@ fn exchange(word: u32, destination: u32, position: u32) -> u32 {
 ///
 /// Results may differ between lanes and are not workgroup-uniform.
 ///
-/// Cost: one round per bit of `h.bins` (5 rounds for 16 buckets, 9 for 256) of
-/// `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all,
-/// plus 4 for the histogram: 92 in all for 16 buckets at 64 lanes. With
-/// `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-/// round takes 7: 37 in all. One lane also walks all `h.bins` buckets once (one
-/// subgroup with `subgroups`).
-///
-/// For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-/// `WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-///
 /// With `subgroups`, also uses the variables of the workgroup scans and of
 /// `histogram_finish`, which count as 16 bytes each toward the device's
 /// workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 @if(unrestricted_pointer_parameters)
 public fn bucket_rank(
-    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     h: Histogram,
     key: u32,
     ctx: WorkgroupContext,
@@ -257,17 +234,13 @@ public fn bucket_rank(
 /// Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
 /// Results are not workgroup-uniform.
 ///
-/// Cost: 32 rounds, one per key bit, of `2 * ceil(log2(WORKGROUP_SIZE)) + 6`
-/// workgroup barriers each, 2 fewer in all: 574 for 64 lanes. With `subgroups`,
-/// on a GPU that numbers subgroup lanes in `ctx.index` order, each round takes
-/// 7: 222 in all. For small workgroups,
-/// `count_sort_rank_u32` returns the same position with only 2 barriers and
-/// `WORKGROUP_SIZE` loads per lane.
-///
 /// With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     return split_sort_destination(key, 32u, ctx);
@@ -298,19 +271,13 @@ public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32 {
 /// Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
 /// Results are not workgroup-uniform.
 ///
-/// Cost: `min(bits, 32)` rounds, one per key bit, of
-/// `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all:
-/// 18 per bit for 64 lanes. With `subgroups`, on a GPU that numbers subgroup
-/// lanes in `ctx.index` order, each round takes 7. A `bits` of `0` takes 2
-/// barriers. For small workgroups,
-/// `count_sort_rank_u32` needs only 2 barriers and `WORKGROUP_SIZE` loads per
-/// lane. It compares all 32 bits, so clear the bits above `bits` first to get the
-/// same result.
-///
 /// With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     // Shift amounts wrap at 32 in WGSL, so stop at the key's width.
@@ -321,13 +288,28 @@ public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32 
 // `start` and the number of lanes before this one with an equal key as `rank`.
 // With `distinct_keys`, skips the equal keys and returns a `rank` of `0`.
 //
-// Each lane stores its key in `scratch_1a`, then reads every slot. Neither loop
+// Each lane stores its key in the borrowed region, then reads every slot. Neither loop
 // has an early exit or a barrier, so `distinct_keys` may differ between lanes and
 // the release barrier stays in uniform control flow. The branch sits outside the
 // loops so the distinct-keys loop does only one comparison per slot.
 fn count_lanes_before(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> BucketRank {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return BucketRank(0u, 0u);
+    }
+    let result = count_lanes_before_scratch(key, distinct_keys, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn count_lanes_before_scratch(
+    key: u32,
+    distinct_keys: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> BucketRank {
     let lane = ctx.index;
-    scratch_1a[lane] = key;
+    scratch[first + lane] = key;
     workgroupBarrier();
 
     var smaller = 0u;
@@ -335,12 +317,12 @@ fn count_lanes_before(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> B
     if distinct_keys {
         // Count the smaller keys only.
         for(var other = 0u; other < WORKGROUP_SIZE; other++) {
-            smaller += select(0u, 1u, scratch_1a[other] < key);
+            smaller += select(0u, 1u, scratch[first + other] < key);
         }
     } else {
         // Count the smaller keys, and the equal keys in lower lanes.
         for(var other = 0u; other < WORKGROUP_SIZE; other++) {
-            let other_key = scratch_1a[other];
+            let other_key = scratch[first + other];
             smaller += select(0u, 1u, other_key < key);
             equal_before += select(0u, 1u, other_key == key && other < lane);
         }
@@ -374,11 +356,12 @@ fn count_lanes_before(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> B
 /// `distinct_keys` as `true`, give them distinct keys above every active key
 /// instead, such as `4294967295u - ctx.index`.
 ///
-/// Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane.
-/// With `distinct_keys` as `true`, it ran about 20% faster in our measurements on
-/// one Apple M1 Max, at 32 to 256 lanes.
+/// Compares `WORKGROUP_SIZE` keys per lane.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     let counted = count_lanes_before(key, distinct_keys, ctx);
@@ -415,11 +398,12 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 ///
 /// Results may differ between lanes and are not workgroup-uniform.
 ///
-/// Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane. For
-/// large workgroups with keys below a small bucket count, `bucket_rank` may cost
-/// less; see the module introduction.
+/// Compares `WORKGROUP_SIZE` keys per lane.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank {
     require_workgroup_config();
     return count_lanes_before(key, false, ctx);

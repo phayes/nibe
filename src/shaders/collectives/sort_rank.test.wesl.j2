@@ -1,13 +1,13 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 import nibe_gpu::collectives::histogram::{Histogram, histogram};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{bucket_rank, sort_rank_bits_u32, sort_rank_u32};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 // A scrambled key for `lane` with few distinct values, set in both the high and
 // the low bits, so that many lanes share a key.
@@ -105,26 +105,29 @@ fn test_sort_rank_padding_after_real_keys(ctx: WorkgroupContext) -> bool {
 
 @expects(vec4<bool>(true))
 fn test_sort_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // A parent keeps per-lane state in `scratch_1b` and `scratch_2b` across two calls
+    let parent = scratch_acquire(3u * WORKGROUP_SIZE, ctx);
+    // A parent keeps per-lane state in `parent_region` and `parent_pairs` across two calls
     // and reads it back from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch_1b[lane] = 7u * lane + 3u;
-    scratch_2b[lane] = vec2u(5u * lane + 1u, 9u * lane + 2u);
+    scratch[parent + lane] = 7u * lane + 3u;
+    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let first = sort_rank_u32(~lane, ctx);
-    let first_kept = (scratch_1b[neighbour] == 7u * neighbour + 3u)
-        & all(scratch_2b[neighbour] == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
+    let first_kept = (scratch[parent + neighbour] == 7u * neighbour + 3u)
+        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
     workgroupBarrier();
-    scratch_1b[lane] = 11u * lane + 5u;
-    scratch_2b[lane] = vec2u(13u * lane + 4u, 3u * lane + 8u);
+    scratch[parent + lane] = 11u * lane + 5u;
+    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let second = sort_rank_u32(lane, ctx);
-    let second_kept = (scratch_1b[neighbour] == 11u * neighbour + 5u)
-        & all(scratch_2b[neighbour] == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
+    let second_kept = (scratch[parent + neighbour] == 11u * neighbour + 5u)
+        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
     workgroupBarrier();
-    return vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
+    let result = vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
+    scratch_release(parent, ctx);
+    return result;
 }
 
-@pipeline_override(ARENA_WORDS, 16u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the collectives that share its storage.

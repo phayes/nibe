@@ -1570,8 +1570,8 @@ accumulator. This example finds the mean and population variance of the
 samples in a buffer with one workgroup:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::stats::online::{
     online_stats_init_f32,
     online_stats_push_f32,
@@ -1642,6 +1642,8 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_online_covariance" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_f32">
@@ -1657,7 +1659,9 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1676,7 +1680,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1695,7 +1701,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1714,7 +1722,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1759,6 +1769,8 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_online_covariance_fast" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32">
@@ -1774,7 +1786,9 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1793,7 +1807,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1812,7 +1828,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1831,7 +1849,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1868,6 +1888,8 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_online_moments" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_f32">
@@ -1883,7 +1905,9 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1902,7 +1926,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1921,7 +1947,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1940,7 +1968,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1979,6 +2009,8 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_online_stats" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_f32">
@@ -1994,7 +2026,9 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2013,7 +2047,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2032,7 +2068,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2051,7 +2089,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2096,6 +2136,8 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_online_stats_fast" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32">
@@ -2111,7 +2153,9 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2130,7 +2174,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2149,7 +2195,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2168,7 +2216,9 @@ entry point, which count as 16 bytes each toward the device's workgroup storage 
 They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 entry point that also calls those reductions pays for them once.
 
-**Workgroup scratch:** 5 words (20 bytes) per invocation, 20 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, `nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 

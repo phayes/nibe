@@ -2,143 +2,119 @@
 
 [Contributor guide](index.md)
 
-Nibe workgroup collectives share scratch storage. Choose banks so nested
-calls preserve live state, and release each bank before another operation
-reuses it.
-
+Nibe collectives borrow temporary regions from `nibe_gpu::workgroup::scratch`.
 Use the shared [workgroup configuration](../workgroup.md) for dimensions,
-`WorkgroupContext`, and subgroup setup. Pass the entry-point context unchanged
-and compile it and the collective with the same `subgroups` flag. Document
-participation and result visibility in the [public contract](contracts.md).
+`WorkgroupContext`, and subgroup setup. Pass the entry-point context unchanged.
 
-## Choose scratch banks
+## Choose storage and capacity
 
-`nibe_gpu::collectives::scratch` provides three size classes, each with independent **A**/**B** banks:
+The scratch module owns two independent workgroup buffers and their arenas:
 
-- `scratch_1a` and `scratch_1b`: one `u32` per invocation.
-- `scratch_2a` and `scratch_2b`: one `vec2<u32>` per invocation.
-- `scratch_4a` and `scratch_4b`: one `vec4<u32>` per invocation.
+- `scratch`: ordinary `u32` words, sized by `SCRATCH_SIZE`, defaulting to
+  `4 * WORKGROUP_SIZE`.
+- `atomic_scratch`: `atomic<u32>` words, sized by `ATOMIC_SCRATCH_SIZE`,
+  defaulting to 32.
 
-Separate banks let a function keep intermediate values while its dependencies
-use scratch. If both used the same bank, a dependency could overwrite values
-the caller still needs.
+Both sizes are in 4-byte words. An unused pool is removed by linking. Each
+retained arena adds 16 bytes of metadata, including exhaustion tracking.
+Small algorithm-local counters, publication slots and persistent flags may stay
+in their owning modules; include them in the resource contract.
 
-Assign banks starting from the dependencies: leaf collectives use **A**. A
-function that keeps state while calling a dependency that uses **A** stores its
-own state in **B**. Check indirect dependencies too. Use **A** when no dependency
-needs that bank while your state is live; another call level alone does not
-require **B**.
+Scalar reductions, scans, segmented operations and ranking need
+`WORKGROUP_SIZE` free ordinary words. Vector reductions and scans need
+`4 * WORKGROUP_SIZE`, storing components in four consecutive scalar slots per
+lane. Two- and three-component vectors retain this four-word stride. No
+`vec2` workgroup array is used; see the
+[Apple Silicon exchange issue](../known_issues.md#two-word-workgroup-exchanges-on-apple-silicon).
 
-Adding **C** banks is optional. If a function needs to retain state while its
-dependencies use both **A** and **B**, we can add **C**. First consider whether finishing
-a phase or keeping a few values invocation-local would allow an existing bank
-to be reused.
+Document required **free** capacity, including nested calls. Sequential phases
+reuse capacity; overlapping live allocations add together. Resource tags name
+pools, not their peak capacity. Successful computation requires sufficient free
+space; failed acquisitions must take a uniform return path before indexing or
+releasing the failed region. Results from a failed operation must be discarded.
 
-Each array has `WORKGROUP_SIZE` elements. Choose the smallest class that fits;
-three-word values use the four-word class because `vec3<u32>` has a 16-byte
-array stride. Use `bitcast` to store other 32-bit types. For floating-point
-values, respect the [subnormal and signed-zero limits](contracts.md#subnormals-and-the-sign-of-zero).
+## Acquire, borrow and release
 
-Don't pass values between lanes through `scratch_2a` or `scratch_2b` for now.
-On Apple Silicon, a lane that reads a two-word element another lane wrote can get
-a wrong second word, in workgroups of 17 to 31 invocations; see
-[known issues](../known_issues.md#two-word-workgroup-exchanges-on-apple-silicon).
-Exchange such values one word at a time through a one-word bank instead, or pad
-them into a four-word bank: four-word elements are
-[not affected](../dev/issues/metal-vec2-threadgroup-exchange/README.md). Padding
-doubles the memory but needs no extra barriers; the vector reductions and scans
-use it. Each lane may still keep its own two-word value in its own slot.
+`scratch_acquire(length, ctx)` and `atomic_scratch_acquire(length, ctx)` reserve
+regions collectively and return workgroup-uniform offsets. A zero request or
+exhaustion returns `ARENA_EXHAUSTED` without changing existing claims. Both
+arenas start empty for every workgroup; no initialization call is needed.
 
-An entry point pays for each bank it statically uses once. Both banks of a
-class count separately. Device limits must cover these banks and any other
-workgroup storage; see [workgroup integration](../workgroup.md#workgroupcontext-and-subgroups)
-for subgroup storage costs and restrictions.
+Release successful claims with `scratch_release(first, ctx)` or
+`atomic_scratch_release(first, ctx)` in reverse acquisition order. All lanes
+must pass the same arguments in uniform control flow. Each acquire and release
+uses two workgroup barriers. Contents are uninitialized on acquisition.
 
-Banks are internal to Nibe. Application code allocates its own storage;
-public callers do not select banks.
+Each arena retains its largest failed nonzero request's shortfall. Releases
+do not clear it; zero-length requests do not record a failure. Read the ordinary
+and atomic values with `scratch_max_missing(ctx)` and
+`atomic_scratch_max_missing(ctx)`. These collective reads are workgroup-uniform,
+so callers can guard result use and still reach a common reporting path.
+Custom arenas expose the same operation through `arena_max_missing` and reset
+their record on `arena_init`.
 
-Public doc comments carry only the `scratch(...)` tag; see
-[state only what differs from the default](contracts.md#state-only-what-differs-from-the-default).
+The `*_report_exhaustion` helpers merge these values into caller-owned storage
+atomics using `atomicMax`. All lanes must reach them, including after a failed
+operation. Give each independently configured arena its own zero-initialized
+slot and read the buffer after dispatch completion. See
+[host reporting and retry](../workgroup.md#reporting-exhaustion-and-retrying).
 
-## Preserve state across calls
+A parent can retain a region across child collective calls; children allocate
+after it. Helpers working on the same operation receive a borrowed offset,
+so they reuse the parent's region rather than allocating again. Borrowers must
+finish before the owner releases it. Keep intermediate values invocation-local
+when that lets sequential phases reuse a region.
 
-Assign banks by simultaneous lifetimes, including transitive calls:
-
-- Helpers operating on their parent's state may share its bank.
-- Sequential phases and sibling calls may reuse a bank after its last read
-  and release barrier. Call depth alone does not consume a bank.
-
-For example, a parent can keep intermediate values in `scratch_1b`, call
-`reduce_sum_u32` using `scratch_1a`, then read those intermediate values.
-It declares `{{ scratch("1a", "1b") }}`. Keeping the parent values in
-`scratch_1a` would let the reduction overwrite them; barriers cannot preserve
-an overwritten value.
-
-To add a bank, extend the declarations in
-`src/shaders/collectives/scratch.wesl.j2`, the recognized banks in `src/scratch.rs`, and
-the allocation, validation, documentation, and composition tests. Regenerate
-shaders and the reference.
+Histograms may retain counts and claim cursors across several calls. Acquire
+those regions outside the invocation-local add, read and claim functions.
+They can also use a caller-owned atomic array and the general allocator in
+`workgroup::arena`.
 
 ## Synchronize access and reuse
 
-1. Call from workgroup-uniform control flow.
-2. Describe the layout for each stage. A per-invocation stage uses `ctx.index`;
-   a subgroup stage elects one writer for `ctx.subgroup_id`.
-3. Initialize every element that will be read. Separate cross-invocation reads
-   and writes with barriers, and never read the unused tail of an array.
-4. End every path that accesses scratch with `workgroupBarrier()` after the
-   last scratch read, including before handing the bank to an independent
-   callee. This release lets the next owner start without a leading barrier.
-5. Reinitialize a released bank before reading it again. State in a disjoint
-   bank may survive the call.
+1. Initialize every word that will be read.
+2. Separate cross-invocation writes and reads with workgroup barriers.
+3. Protect a phase's last reads before another phase overwrites the region.
+4. Finish every lane's accesses before releasing a region. Release synchronizes
+   workgroup memory, not storage-buffer writes.
 
-Helpers sharing an owner's state may rely on that owner's synchronization.
-The owning function must satisfy the complete protocol.
+Helpers borrowing an owner's region may rely on the owner's synchronization.
+Keep allocation and release outside divergent branches and balance every early
+return. Tests must cover repeated calls and preservation of parent state.
 
-### Read shared values with `workgroupUniformLoad`
+## Preserve uniform results
 
-A barrier may only run where the compiler can prove every invocation reaches
-it. A value read from workgroup memory with an ordinary load doesn't count as
-the same everywhere, even when it is. Neither does any member of
-`WorkgroupContext`.
+Use `workgroupUniformLoad` for published values that control branches or loops
+containing barriers. Ordinary loads do not establish workgroup uniformity.
+Scalar words can be loaded individually to reconstruct a vector; small vector
+publication variables may also stay local to an algorithm. Ensure every reader
+finishes before reuse.
 
-Read a value with `workgroupUniformLoad` when it decides whether a barrier runs:
+## Declare scratch resources
 
-- The result a collective returns, because callers branch and loop on it.
-- A count or flag that controls your own loop or branch around a barrier.
-  One invocation writes it to a workgroup variable; all read it back.
-
-Use an ordinary load for everything else.
-
-- Follow it with `workgroupBarrier()` before the storage is reused, as in rule 4.
-- Return the loaded value by itself. In a struct with per-invocation members,
-  or replaced by an input parameter, it stops counting as uniform.
-
-## Tune for 32-lane subgroups
-
-When a subgroup path's performance depends on the subgroup size, for example a
-cutoff between two algorithms, tune it for 32-lane subgroups, the size most GPUs
-use. Results must stay correct for every subgroup size from 4 to 128; only the
-speed may suffer at other sizes.
-
-## Declare scratch banks
-
-At the end of a public function's doc comment, list every bank it uses,
+At the end of each public function's doc comment, list the pools it reaches,
 including through callees:
 
 ```jinja2
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 {{ variant("reduce_sum", type=t) }}
-{{ scratch("1a") }}
+{{ scratch("bits") }}
 ```
 
-`scratch("1a")` emits `/// @scratch 1a`. The helper accepts `1a`, `1b`, `2a`,
-`2b`, `4a`, and `4b`, each at most once. Pass multiple banks as separate
-arguments, as in `scratch("1a", "1b")`.
+Use `scratch("atomic")` for the atomic pool, or `scratch("bits", "atomic")`
+for both. `nibe check` verifies exact resource reachability in both subgroup
+modes and with pointer parameters enabled and disabled. It recognizes both
+buffer accesses and allocator-state accesses. Pointer-taking helpers describe
+the caller's buffer in their contract instead of claiming a module-owned pool.
 
-`nibe doc` reports the arrays and their words and bytes per invocation;
-do not repeat these sizes by hand. `nibe check` requires tags to match the
-banks reached directly or through calls in both subgroup modes.
+This check does not prove capacity, lifetimes or barriers. Test nonzero offsets,
+exhaustion, reuse and nesting with independent expected values. Host-side
+lifetime and peak-capacity analysis remains planned in the
+[roadmap](../dev/roadmap.md#shared-workgroup-arenas).
 
-This check validates declarations, not lifetimes or barriers. Test repeated
-calls, shared-bank reuse, and preservation of parent state as described in
-[testing a workgroup](testing.md#testing-a-workgroup).
+## Tune for 32-lane subgroups
+
+Tune performance choices for 32-lane subgroups while keeping results correct
+for every subgroup size from 4 to 128, including partially populated subgroups.

@@ -9,7 +9,7 @@ This guide covers the development workflow. For details, read:
 
 - [Writing shaders](writing_shaders.md) for module organization, type
   specialization, and template helpers.
-- [Writing collectives](collectives.md) for scratch banks, nested calls, and
+- [Writing collectives](collectives.md) for scratch regions, nested calls, and
   synchronization.
 - [Writing shader contracts](contracts.md) for execution, resources, and
   numerical correctness.
@@ -84,8 +84,8 @@ library together.
 
 ## Compose algorithms that use scratch
 
-Follow [writing collectives](collectives.md) to choose scratch banks, preserve
-state across nested calls, and synchronize reuse. Declare the banks each
+Follow [writing collectives](collectives.md) to choose scratch regions, preserve
+state across nested calls, and synchronize reuse. Declare the pools each
 function reaches and test that parent state survives its callees.
 
 ## Check your change

@@ -18,7 +18,7 @@ The four main paths are:
 
 `wesl.toml` names `shaders/` as the WESL root. Specialization happens offline
 by type; workgroup sizes are supplied at pipeline creation through the shared
-`nibe_gpu::workgroup` module. See [writing templates](writing_shaders.md) for
+`nibe_gpu::workgroup::context` module. See [writing templates](writing_shaders.md) for
 module organization and helpers, and [workgroup integration](../workgroup.md)
 for the pipeline contract.
 
@@ -76,8 +76,8 @@ variants should remain visible without JavaScript and when printing.
 committed library and validates consumer fixtures and shader tests without a
 GPU. It also links each library module and uses Naga's analysis to confirm
 that every public function's `@scratch` tag lists exactly the shared scratch
-banks it reaches. [`src/scratch.rs`](../../src/scratch.rs) holds those
-banks and the `scratch(...)` template helper. [`src/shader.rs`](../../src/shader.rs)
+pools it reaches. [`src/scratch.rs`](../../src/scratch.rs) holds those
+pools and the `scratch(...)` template helper. [`src/shader.rs`](../../src/shader.rs)
 provides shared WESL linking and Naga validation. Fixtures under `tests/shaders/` exercise entry points,
 resource bindings, and consumer imports.
 

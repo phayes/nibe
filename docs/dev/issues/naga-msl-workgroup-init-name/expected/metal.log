@@ -1,0 +1,10 @@
+Device: Apple M1 Max
+repro: Error Domain=MTLLibraryErrorDomain Code=3 "program_source:25:9: error: use of undeclared identifier 'index'
+    if (index == 0u) {
+        ^
+" UserInfo={NSLocalizedDescription=program_source:25:9: error: use of undeclared identifier 'index'
+    if (index == 0u) {
+        ^
+}
+control: compiled
+Reproduced the naming defect; control passed.

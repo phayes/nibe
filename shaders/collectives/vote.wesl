@@ -5,8 +5,8 @@
 //! number of rounds that took:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::vote::all_true;
 //!
 //! @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -35,7 +35,7 @@
 //!   `nibe_gpu::collectives::reduce`.
 //! - To share one lane's value with every lane, use `nibe_gpu::collectives::broadcast`.
 
-import nibe_gpu::workgroup::WorkgroupContext;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::{reduce_max_u32, reduce_min_u32, reduce_sum_u32};
 
 /// Every lane receives `true` if at least one lane passes `true` as `predicate`.
@@ -54,7 +54,10 @@ import nibe_gpu::collectives::reduce::{reduce_max_u32, reduce_min_u32, reduce_su
 /// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 /// which count as 16 bytes each toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn any_true(predicate: bool, ctx: WorkgroupContext) -> bool {
     // Encode votes as `0` or `1`; the maximum detects any `true` vote.
     return reduce_max_u32(select(0u, 1u, predicate), ctx) == 1u;
@@ -76,7 +79,10 @@ public fn any_true(predicate: bool, ctx: WorkgroupContext) -> bool {
 /// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 /// which count as 16 bytes each toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn all_true(predicate: bool, ctx: WorkgroupContext) -> bool {
     // Encode votes as `0` or `1`; the minimum detects whether all votes are `true`.
     return reduce_min_u32(select(0u, 1u, predicate), ctx) == 1u;
@@ -99,7 +105,10 @@ public fn all_true(predicate: bool, ctx: WorkgroupContext) -> bool {
 /// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 /// which count as 16 bytes each toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn count_true(predicate: bool, ctx: WorkgroupContext) -> u32 {
     // Count `true` votes by adding `1` for each, and `0` for each `false` vote.
     return reduce_sum_u32(select(0u, 1u, predicate), ctx);

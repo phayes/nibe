@@ -10,8 +10,8 @@ This entry point packs the nonzero values of `input` into the start of `output`,
 in an unspecified order, and stores how many it kept:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::allocate::allocate_ranges;
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
@@ -163,7 +163,11 @@ Cost: that of `inclusive_scan_sum_total_u32`.
 With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="allocate_ranges_ordered" data-axes="">
 
@@ -186,8 +190,8 @@ Workgroup collectives that share one lane's value with every lane.
 This example overwrites every lane's value with the value the last lane read:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::broadcast::broadcast_u32;
 
 @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -397,7 +401,9 @@ You assign each item a `u32` bin number. Choose the interface to match your inpu
 Each workgroup has its own histogram. Combining counts across workgroups or
 assigning them disjoint output ranges is the application's responsibility.
 
-### Bins, counts, and ranges
+
+<h3 id="collectives-histogram-bins-counts-and-ranges">Bins, counts, and ranges</h3>
+
 
 Bins are numbered from zero to `bins - 1`. The module counts bin numbers;
 you decide how to map input values to them. For example, `key & 15u` maps
@@ -417,35 +423,41 @@ invocation with no item participate without changing the histogram. Querying
 such a bin returns `count = 0` and `start = total`, where `total` is the number
 of items counted. An empty histogram returns zero for both fields.
 
-### Set up the pool and pipeline
+
+<h3 id="collectives-histogram-set-up-the-pool-and-pipeline">Set up the pool and pipeline</h3>
+
 
 The module requires WGSL's `unrestricted_pointer_parameters` language feature
 and a compiler that supports it. Enable the WESL flag of the same name to make
 its declarations available.
 
 The histogram's storage, called the pool here, is the shared workgroup buffer
-of `nibe_gpu::core::arena`: an `array<atomic<u32>, ARENA_WORDS>`. Describe the
+of `nibe_gpu::workgroup::scratch`: an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`. Describe the
 part you want to use with `Histogram(first, bins)`. Both arguments are
 measured in words: `Histogram(0u, 16u)` uses words 0 through 15 for 16 bins.
 Choose the words yourself, as the examples below do, or take them from an
 arena with `arena_acquire` so the rest of the buffer stays free for other
 code. Declaring a descriptor does not initialize its storage; the counting
-functions do that.
+functions do that. For the library-owned `atomic_scratch` buffer, acquire
+regions with `atomic_scratch_acquire` and release them with
+`atomic_scratch_release`; both are in `workgroup::scratch`.
 
-The host must set two pipeline overrides, exposed by the examples below:
+Pipeline configuration, exposed by the examples below:
 
 - `WORKGROUP_SIZE`: the number of invocations in the workgroup, any positive
   size supported by the device.
-- `ARENA_WORDS`: the number of words in the pool. It has no default.
+- `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to 32.
   Allow one word per bin for counting, plus another word per bin for claims,
   plus whatever else shares the pool.
 
-The pool uses `4 * ARENA_WORDS` bytes of workgroup storage, rounded
+The pool uses `4 * ATOMIC_SCRATCH_SIZE` bytes of workgroup storage, rounded
 up to a multiple of 16 for the device limit. With `subgroups` enabled, the module also uses a
 4-byte workgroup variable that counts as 16 bytes toward that limit.
-See `nibe_gpu::workgroup` for workgroup configuration and subgroup setup.
+See `nibe_gpu::workgroup::context` for workgroup configuration and subgroup setup.
 
-### Count one item per invocation
+
+<h3 id="collectives-histogram-count-one-item-per-invocation">Count one item per invocation</h3>
+
 
 `histogram(pool, h, bin, query, ctx)` counts each invocation's `bin` and returns
 the range for its `query`. The two bin numbers can differ. Each call starts a
@@ -453,34 +465,39 @@ fresh count, and the completed histogram remains available to `histogram_read`.
 
 This entry point counts the low four bits of up to `WORKGROUP_SIZE` keys and
 writes all 16 counts. Dispatch exactly one workgroup and set
-`ARENA_WORDS` to at least 16. Keys beyond the first workgroup's worth
+`ATOMIC_SCRATCH_SIZE` to at least 16. Keys beyond the first workgroup's worth
 are not processed.
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::core::arena::ARENA_WORDS;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram, histogram, histogram_read,
 };
 
+import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
-    let digits = Histogram(0u, 16u);
+    let first = atomic_scratch_acquire(16u, ctx);
+    if first == ARENA_EXHAUSTED { return; }
+    let digits = Histogram(first, 16u);
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
         digit = keys[ctx.index] & 15u;
     }
-    let own_bin = histogram(&pool, digits, digit, digit, ctx);
+    let own_bin = histogram(&atomic_scratch, digits, digit, digit, ctx);
 
     // Read every bin, including when there are fewer invocations than bins.
     for (var bin = ctx.index; bin < 16u; bin += WORKGROUP_SIZE) {
-        counts[bin] = histogram_read(&pool, digits, bin).count;
+        counts[bin] = histogram_read(&atomic_scratch, digits, bin).count;
     }
+    atomic_scratch_release(first, ctx);
 }
 ```
 
@@ -489,7 +506,9 @@ returned `own_bin` describes the invocation's digit; this example only needs
 the later reads. Those reads can run independently, without recounting the
 input or requiring every invocation to read the same number of bins.
 
-### Count several items per invocation
+
+<h3 id="collectives-histogram-count-several-items-per-invocation">Count several items per invocation</h3>
+
 
 For an input larger than the workgroup, split counting into three phases:
 
@@ -501,12 +520,12 @@ For an input larger than the workgroup, split counting into three phases:
 
 This entry point counts the low four bits of every key in the buffer and
 writes all 16 counts. Dispatch exactly one workgroup and set
-`ARENA_WORDS` to at least 16.
+`ATOMIC_SCRATCH_SIZE` to at least 16.
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::core::arena::ARENA_WORDS;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram,
     histogram_begin,
@@ -517,7 +536,7 @@ import nibe_gpu::collectives::histogram::{
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -543,7 +562,9 @@ fewer than $`2^{32}`$ adds; a start is exact if the total in smaller bins is
 below that limit. Keep the overall total below that limit when using ranges
 as output indices.
 
-### Build lists with claims
+
+<h3 id="collectives-histogram-build-lists-with-claims">Build lists with claims</h3>
+
 
 Once counting is complete, `histogram_claim_start` initializes a separate set
 of cursors, one per bin. Call it once from every invocation, then call
@@ -563,15 +584,15 @@ above 255 have no list of their own, but can still appear as neighbours.
 The output uses compressed sparse row (CSR) storage: vertex `v`'s list runs
 from `row_starts[v]` up to, but excluding, `row_starts[v + 1]`.
 
-Dispatch exactly one workgroup. Set `ARENA_WORDS` to at least 512:
+Dispatch exactly one workgroup. Set `ATOMIC_SCRATCH_SIZE` to at least 512:
 256 words for the histogram and 256 for the cursors. Allocate `neighbours`
 for at least two entries per edge, an upper bound on the number of counted
 endpoints, and keep that bound below $`2^{32}`$.
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::core::arena::ARENA_WORDS;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram,
     histogram_add,
@@ -586,7 +607,7 @@ import nibe_gpu::collectives::histogram::{
 @group(0) @binding(1) var<storage, read_write> row_starts: array<u32, 257>;
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -625,7 +646,9 @@ a self-edge contributes two entries. Neighbours within a row have no defined
 order. Dispatching more workgroups with these bindings would make them write
 overlapping output ranges.
 
-### Participation and storage reuse
+
+<h3 id="collectives-histogram-participation-and-storage-reuse">Participation and storage reuse</h3>
+
 
 `histogram`, `histogram_begin`, `histogram_finish`, and `histogram_claim_start`
 are workgroup collectives. Every invocation must reach them in the same order,
@@ -648,9 +671,9 @@ output writes, synchronize those writes for the output's address space.
 
 The pool may hold several histograms, and other data, at once. For each
 descriptor, require
-`1 <= bins <= ARENA_WORDS` and
-`first <= ARENA_WORDS - bins`. Claim cursors occupy `bins` words
-starting at `cursors`, with `cursors <= ARENA_WORDS - bins`.
+`1 <= bins <= ATOMIC_SCRATCH_SIZE` and
+`first <= ATOMIC_SCRATCH_SIZE - bins`. Claim cursors occupy `bins` words
+starting at `cursors`, with `cursors <= ATOMIC_SCRATCH_SIZE - bins`.
 Keep every live histogram and cursor range disjoint. Other collectives can
 run between phases or reads as long as they preserve these words.
 
@@ -772,7 +795,7 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
@@ -798,7 +821,7 @@ Invocation-local; compute stage only.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, bin: u32)
+public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32)
 ```
 
 </div>
@@ -829,7 +852,7 @@ counts in `h`'s words can no longer be read.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -862,7 +885,7 @@ Invocation-local; compute stage only.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, cursors: u32, bin: u32) -> u32
+public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32
 ```
 
 </div>
@@ -896,7 +919,7 @@ barriers: the first releases whatever last used the cursors' words.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
+public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -932,7 +955,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -964,7 +987,7 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, query: u32) -> BinRange
+public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -1077,7 +1100,11 @@ calls more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_and" data-axes="type">
 
@@ -1136,7 +1163,11 @@ or loop that calls more collectives.
 With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
 entry point, which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_argmax" data-axes="type">
 
@@ -1221,7 +1252,11 @@ or loop that calls more collectives.
 With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
 entry point, which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_argmin" data-axes="type">
 
@@ -1295,6 +1330,8 @@ The caller must:
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_max" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_f32">
@@ -1314,7 +1351,9 @@ public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1337,7 +1376,9 @@ Compares integers exactly across the full input range.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1360,7 +1401,9 @@ Compares integers exactly across the full input range.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1384,7 +1427,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1410,7 +1455,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1436,7 +1483,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1460,7 +1509,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1486,7 +1537,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1512,7 +1565,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1536,7 +1591,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1562,7 +1619,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1588,7 +1647,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1603,6 +1664,8 @@ The caller must:
 
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_min" data-axes="type">
 
@@ -1623,7 +1686,9 @@ public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1646,7 +1711,9 @@ Compares integers exactly across the full input range.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1669,7 +1736,9 @@ Compares integers exactly across the full input range.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1693,7 +1762,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1719,7 +1790,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1745,7 +1818,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1769,7 +1844,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1795,7 +1872,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1821,7 +1900,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1845,7 +1926,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1871,7 +1954,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1897,7 +1982,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -1916,7 +2003,11 @@ calls more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_or" data-axes="type">
 
@@ -1967,7 +2058,11 @@ calls more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_product" data-axes="type">
 
@@ -2042,6 +2137,8 @@ The caller must:
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="reduce_sum" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_f32">
@@ -2068,7 +2165,9 @@ result may differ between settings.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2091,7 +2190,9 @@ Integer sums wrap modulo 2^32.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2114,7 +2215,9 @@ Integer sums wrap modulo 2^32.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2145,7 +2248,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2171,7 +2276,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2197,7 +2304,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2228,7 +2337,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2254,7 +2365,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2280,7 +2393,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2311,7 +2426,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2337,7 +2454,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2363,7 +2482,9 @@ With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
 storage limit.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2382,7 +2503,11 @@ calls more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_xor" data-axes="type">
 
@@ -2437,8 +2562,8 @@ This example turns per-lane item counts into starting offsets in a packed
 output buffer:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 
 @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -2472,14 +2597,9 @@ Usage notes:
   in `nibe_gpu::collectives::reduce`.
 - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-- Cost: an inclusive scan takes `2 * ceil(log2(WORKGROUP_SIZE))` workgroup
-  barriers, 12 at 64 lanes, and an exclusive scan up to 2 more. A one-lane
-  workgroup takes none.
-- With `subgroups`, a scan takes 2 barriers when the GPU numbers subgroup lanes
-  in `ctx.index` order, as Apple M1 Max does. Otherwise it falls back to the
-  cost above plus one barrier and the discarded subgroup work. Vector
-  minimums and maximums take this path only above 128 lanes, and cost the
-  same in both modes up to 128.
+- Temporary storage is acquired and released around each call, adding four
+  workgroup barriers. Subgroup paths reduce the cross-lane work when the
+  layout is compatible; otherwise the workgroup path is used.
 
 ### ScanTotal
 
@@ -2525,6 +2645,8 @@ The caller must:
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
 <div class="nibe-variants" data-family="exclusive_scan_max" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_f32">
@@ -2546,7 +2668,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `-bitcast<f32>(0x7f7fffffu)`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2569,7 +2693,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `(-2147483647i - 1i)`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2592,7 +2718,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0u`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2617,7 +2745,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2f(-bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2642,7 +2772,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2i((-2147483647i - 1i))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2667,7 +2799,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2692,7 +2826,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3f(-bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2717,7 +2853,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3i((-2147483647i - 1i))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2742,7 +2880,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2767,7 +2907,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4f(-bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2792,7 +2934,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4i((-2147483647i - 1i))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2817,7 +2961,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2833,6 +2979,8 @@ The caller must:
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_min" data-axes="type">
 
@@ -2855,7 +3003,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `bitcast<f32>(0x7f7fffffu)`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2878,7 +3028,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `2147483647i`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2901,7 +3053,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `4294967295u`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2926,7 +3080,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2f(bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2951,7 +3107,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2i(2147483647i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -2976,7 +3134,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2u(4294967295u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3001,7 +3161,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3f(bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3026,7 +3188,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3i(2147483647i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3051,7 +3215,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3u(4294967295u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3076,7 +3242,9 @@ Float comparisons are exact.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4f(bitcast<f32>(0x7f7fffffu))`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3101,7 +3269,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4i(2147483647i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3126,7 +3296,9 @@ Integer comparisons are exact across the full input range.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4u(4294967295u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3142,6 +3314,8 @@ The caller must:
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_sum" data-axes="type">
 
@@ -3168,7 +3342,9 @@ between `subgroups` settings; no error bound is promised.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0.0`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3191,7 +3367,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0i`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3214,7 +3392,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0u`.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3243,7 +3423,9 @@ between `subgroups` settings; no error bound is promised.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2f(0.0)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3268,7 +3450,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2i(0i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3293,7 +3477,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3322,7 +3508,9 @@ between `subgroups` settings; no error bound is promised.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3f(0.0)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3347,7 +3535,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3i(0i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3372,7 +3562,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3401,7 +3593,9 @@ between `subgroups` settings; no error bound is promised.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4f(0.0)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3426,7 +3620,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4i(0i)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3451,7 +3647,9 @@ Integer sums wrap modulo 2^32.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4u(0u)`.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3469,6 +3667,8 @@ With one invocation, returns `value` unchanged.
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_max" data-axes="type">
 
@@ -3489,7 +3689,9 @@ public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3510,7 +3712,9 @@ public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3531,7 +3735,9 @@ public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3554,7 +3760,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3577,7 +3785,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3600,7 +3810,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3623,7 +3835,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3646,7 +3860,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3669,7 +3885,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3692,7 +3910,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3715,7 +3935,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3738,7 +3960,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3756,6 +3980,8 @@ With one invocation, returns `value` unchanged.
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_min" data-axes="type">
 
@@ -3776,7 +4002,9 @@ public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3797,7 +4025,9 @@ public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3818,7 +4048,9 @@ public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3841,7 +4073,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3864,7 +4098,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3887,7 +4123,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3910,7 +4148,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3933,7 +4173,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3956,7 +4198,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -3979,7 +4223,9 @@ Scans each component separately.
 
 Float comparisons are exact.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4002,7 +4248,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4025,7 +4273,9 @@ Scans each component separately.
 
 Integer comparisons are exact across the full input range.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4043,6 +4293,8 @@ With one invocation, returns `value` unchanged.
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum" data-axes="type">
 
@@ -4067,7 +4319,9 @@ Additions are grouped in parallel, so results can differ from a
 left-to-right sum, from other workgroup sizes, from other backends and
 between `subgroups` settings; no error bound is promised.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4088,7 +4342,9 @@ public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4109,7 +4365,9 @@ public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4136,7 +4394,9 @@ Additions are grouped in parallel, so results can differ from a
 left-to-right sum, from other workgroup sizes, from other backends and
 between `subgroups` settings; no error bound is promised.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4159,7 +4419,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4182,7 +4444,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4209,7 +4473,9 @@ Additions are grouped in parallel, so results can differ from a
 left-to-right sum, from other workgroup sizes, from other backends and
 between `subgroups` settings; no error bound is promised.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4232,7 +4498,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4255,7 +4523,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4282,7 +4552,9 @@ Additions are grouped in parallel, so results can differ from a
 left-to-right sum, from other workgroup sizes, from other backends and
 between `subgroups` settings; no error bound is promised.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4305,7 +4577,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4328,7 +4602,9 @@ Scans each component separately.
 
 Integer sums wrap modulo 2^32.
 
-**Workgroup scratch:** 4 words (16 bytes) per invocation, 16 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_4a`).
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
@@ -4359,14 +4635,14 @@ To get each lane's range of slots, use `allocate_ranges_ordered` in
 `nibe_gpu::collectives::allocate`, which returns `through - value` as the
 offset.
 
-Cost: the barriers of `inclusive_scan_sum_u32`, plus 2 more on its workgroup
-path. With `subgroups`, when the GPU numbers subgroup lanes in `ctx.index`
-order, the total costs 1 more barrier: 3 in all.
-
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum_total_u32" data-axes="">
 
@@ -4381,22 +4657,6 @@ public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> Sca
 </div>
 
 </div>
-
-## Module `collectives/scratch`
-
-Workgroup scratch memory private to Nibe's collective implementations.
-
-Each size class has two independent banks, a and b: `scratch_1a` and `scratch_1b`
-hold one 32-bit word per invocation, `scratch_2a` and `scratch_2b` hold two, and
-`scratch_4a` and `scratch_4b` hold four. Every array has `WORKGROUP_SIZE` elements.
-Three-word values use the four-word class because `vec3<u32>` has a 16-byte
-array stride.
-
-Application code must use its own workgroup storage.
-
-Each retained bank costs `4 * words * WORKGROUP_SIZE` bytes. An entry point pays
-only for banks it statically uses, regardless of the number of functions or
-value types sharing them. Two live banks of the same class cost two arrays.
 
 ## Module `collectives/segmented`
 
@@ -4423,8 +4683,8 @@ This example sums each row of entries stored row by row, where
 `entry_rows[e]` is the row of entry `e`:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 
 @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;
@@ -4461,16 +4721,9 @@ Usage notes:
 - Results differ between segments, so they are not workgroup-uniform. For a
   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
   `nibe_gpu::collectives::scan`.
-- Cost: a scan takes `4 * ceil(log2(WORKGROUP_SIZE))` workgroup barriers, 24 at
-  64 lanes. An exclusive scan takes up to 2 more, and a reduction or
-  `segmented_inclusive_scan_sum_total_u32` 4 more. A one-lane workgroup takes
-  none.
-- With `subgroups`, a scan takes 2 barriers and a reduction or
-  `segmented_inclusive_scan_sum_total_u32` 4, when the GPU numbers subgroup
-  lanes in `ctx.index` order, as Apple M1 Max does. Otherwise they fall back
-  to the cost above plus two barriers, one for this check and one for the
-  rejected layout check inside the segment-start scan, and the discarded
-  subgroup work.
+- Temporary storage is acquired and released around each call, adding four
+  workgroup barriers. Subgroup paths reduce the cross-lane work when the
+  layout is compatible; otherwise the workgroup path is used.
 
 ### SegmentScanTotal
 
@@ -4515,10 +4768,14 @@ last lane. Lane `0` always starts a segment.
 
 The caller must:
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_max" data-axes="type">
 
@@ -4599,10 +4856,14 @@ last lane. Lane `0` always starts a segment.
 
 The caller must:
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_min" data-axes="type">
 
@@ -4683,10 +4944,14 @@ last lane. Lane `0` always starts a segment.
 
 The caller must:
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_sum" data-axes="type">
 
@@ -4772,10 +5037,14 @@ The caller must:
 
 A lane that is its own segment receives its `value` unchanged.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_max" data-axes="type">
 
@@ -4852,10 +5121,14 @@ The caller must:
 
 A lane that is its own segment receives its `value` unchanged.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_min" data-axes="type">
 
@@ -4932,10 +5205,14 @@ The caller must:
 
 A lane that is its own segment receives its `value` unchanged.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum" data-axes="type">
 
@@ -5025,10 +5302,14 @@ Sums wrap modulo 2^32. `through - value` is the sum before this lane, such
 as its offset within a row. `total` is the same on every lane of a segment
 but not workgroup-uniform.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum_total_u32" data-axes="">
 
@@ -5059,10 +5340,14 @@ The caller must:
 Every lane of a segment receives the same result, but the result is not
 workgroup-uniform.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_max" data-axes="type">
 
@@ -5140,10 +5425,14 @@ The caller must:
 Every lane of a segment receives the same result, but the result is not
 workgroup-uniform.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_min" data-axes="type">
 
@@ -5221,10 +5510,14 @@ The caller must:
 Every lane of a segment receives the same result, but the result is not
 workgroup-uniform.
 
-With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_sum" data-axes="type">
 
@@ -5316,46 +5609,19 @@ Counting functions compare every pair of keys:
 `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 Ranks are stable: lanes with equal keys keep their `ctx.index` order.
 
-Which to use:
-
-- The counting functions take 2 workgroup barriers, and each lane loads all
-  `WORKGROUP_SIZE` keys: `WORKGROUP_SIZE * WORKGROUP_SIZE` loads per workgroup.
-- The radix functions take `2 * ceil(log2(WORKGROUP_SIZE)) + 6` barriers per
-  key bit, 2 fewer in all: 574 for a full `u32` key at 64 lanes. With
-  `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, they
-  take 7 per key bit, 2 fewer in all: 222 for a full `u32` key.
-- Counting cost grows with the square of `WORKGROUP_SIZE`; radix cost grows with
-  the number of key bits.
-
-Measured on one Apple M1 Max with Metal (other devices may differ). Without
-`subgroups`:
-
-- `count_sort_rank_u32` beat `sort_rank_u32` at 32 to 256 lanes, by about 5 times
-  at 64 lanes and 1.7 times at 256. At 1024 lanes it took 1.8 times as long.
-- The largest workgroup where counting still won grows with the radix key bits:
-  64 lanes for 6 bits (a tie), 128 for 10 bits (a tie), 128 for 16 bits and 256
-  for 32 bits.
-- `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32
-  lanes, tied at 64, and lost from 128 lanes up.
-
-With `subgroups`, the radix functions ran 1.3 to 2 times faster and the counting
-functions were unchanged:
-
-- `count_sort_rank_u32` beat `sort_rank_u32` at 32 to 256 lanes, by about 4 times
-  at 64 lanes and narrowly at 256. At 1024 lanes it took 3.7 times as long.
-- The largest workgroup where counting still won: 32 lanes for 6 bits, 64 for
-  10 bits, 128 for 16 bits (a tie) and 256 for 32 bits (narrowly).
-- `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32 lanes
-  and lost from 64 lanes up.
+Counting compares every pair of keys, with quadratic work in the number of
+lanes. Radix work grows with the number of key bits and uses repeated scans
+and exchanges. Both borrow ordinary scratch regions; benchmark the workload
+and device when choosing between them.
 
 This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 Another pass has already stored in `digit_offsets` where each digit's keys
-begin in `sorted`. The host sets `ARENA_WORDS` to at least 16:
+begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::core::arena::ARENA_WORDS;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::histogram::Histogram;
 import nibe_gpu::collectives::sort::bucket_rank;
 
@@ -5363,7 +5629,7 @@ import nibe_gpu::collectives::sort::bucket_rank;
 @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -5457,21 +5723,15 @@ Keys of `h.bins` or more share one overflow bucket after every other bucket:
 
 Results may differ between lanes and are not workgroup-uniform.
 
-Cost: one round per bit of `h.bins` (5 rounds for 16 buckets, 9 for 256) of
-`2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all,
-plus 4 for the histogram: 92 in all for 16 buckets at 64 lanes. With
-`subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-round takes 7: 37 in all. One lane also walks all `h.bins` buckets once (one
-subgroup with `subgroups`).
-
-For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-`WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-
 With `subgroups`, also uses the variables of the workgroup scans and of
 `histogram_finish`, which count as 16 bytes each toward the device's
 workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="bucket_rank" data-axes="">
 
@@ -5481,7 +5741,7 @@ workgroup storage limit.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
+public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
 </div>
@@ -5520,11 +5780,13 @@ follow every active lane, they rank after it.
 
 Results may differ between lanes and are not workgroup-uniform.
 
-Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane. For
-large workgroups with keys below a small bucket count, `bucket_rank` may cost
-less; see the module introduction.
+Compares `WORKGROUP_SIZE` keys per lane.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_bucket_rank_u32" data-axes="">
 
@@ -5567,11 +5829,13 @@ writes; when they follow every active lane, they rank last. With
 `distinct_keys` as `true`, give them distinct keys above every active key
 instead, such as `4294967295u - ctx.index`.
 
-Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane.
-With `distinct_keys` as `true`, it ran about 20% faster in our measurements on
-one Apple M1 Max, at 32 to 256 lanes.
+Compares `WORKGROUP_SIZE` keys per lane.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_sort_rank_u32" data-axes="">
 
@@ -5614,19 +5878,14 @@ skip their writes; when they follow every active lane, they rank last.
 Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
 Results are not workgroup-uniform.
 
-Cost: `min(bits, 32)` rounds, one per key bit, of
-`2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all:
-18 per bit for 64 lanes. With `subgroups`, on a GPU that numbers subgroup
-lanes in `ctx.index` order, each round takes 7. A `bits` of `0` takes 2
-barriers. For small workgroups,
-`count_sort_rank_u32` needs only 2 barriers and `WORKGROUP_SIZE` loads per
-lane. It compares all 32 bits, so clear the bits above `bits` first to get the
-same result.
-
 With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_rank_bits_u32" data-axes="">
 
@@ -5660,17 +5919,14 @@ writes; when they follow every active lane, they rank last.
 Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
 Results are not workgroup-uniform.
 
-Cost: 32 rounds, one per key bit, of `2 * ceil(log2(WORKGROUP_SIZE)) + 6`
-workgroup barriers each, 2 fewer in all: 574 for 64 lanes. With `subgroups`,
-on a GPU that numbers subgroup lanes in `ctx.index` order, each round takes
-7: 222 in all. For small workgroups,
-`count_sort_rank_u32` returns the same position with only 2 barriers and
-`WORKGROUP_SIZE` loads per lane.
-
 With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_rank_u32" data-axes="">
 
@@ -5694,8 +5950,8 @@ This example halves every lane's value until all reach zero, then stores the
 number of rounds that took:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::vote::all_true;
 
 @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -5742,7 +5998,11 @@ contains more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="all_true" data-axes="">
 
@@ -5776,7 +6036,11 @@ contains more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="any_true" data-axes="">
 
@@ -5811,7 +6075,11 @@ contains more collectives.
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
 
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_true" data-axes="">
 

@@ -1,89 +1,69 @@
-//! Nibe's shared workgroup scratch banks and their `@scratch` doc tag.
+//! Scratch pool resource tags. These identify resources, not peak capacity.
 use anyhow::{Result, ensure};
 use minijinja::{Environment, Error, ErrorKind, value::Rest};
 use wesl::Mangler;
 
-/// Scratch bank names paired with their number of 32-bit words per invocation.
-/// Use distinct banks for scratch values whose lifetimes overlap.
-pub const ARRAYS: [(&str, u32); 6] = [
-    ("1a", 1),
-    ("1b", 1),
-    ("2a", 2),
-    ("2b", 2),
-    ("4a", 4),
-    ("4b", 4),
-];
+pub const POOLS: [&str; 2] = ["bits", "atomic"];
 
-/// Validates a nonempty list of known, distinct scratch bank names.
-/// Returns an error for unknown or repeated names, or an empty list.
-pub fn validate(banks: &[String]) -> Result<()> {
-    ensure!(!banks.is_empty(), "at least one scratch bank is required");
-    for (index, bank) in banks.iter().enumerate() {
+/// Validates a nonempty list of distinct pool names.
+pub fn validate(pools: &[String]) -> Result<()> {
+    ensure!(!pools.is_empty(), "at least one scratch pool is required");
+    for (index, pool) in pools.iter().enumerate() {
         ensure!(
-            ARRAYS.iter().any(|(name, _)| name == bank),
-            "unknown scratch bank {bank}; expected 1a, 1b, 2a, 2b, 4a, or 4b"
+            POOLS.contains(&pool.as_str()),
+            "unknown scratch pool {pool}; expected bits or atomic"
         );
         ensure!(
-            !banks[..index].contains(bank),
-            "duplicate scratch bank {bank}"
+            !pools[..index].contains(pool),
+            "duplicate scratch pool {pool}"
         );
     }
     Ok(())
 }
 
-/// Registers the `scratch(...)` template function. `{{ scratch("1a", "2b") }}` emits
-/// the doc line `/// @scratch 1a 2b`; invalid bank lists fail the render.
 pub fn register(env: &mut Environment<'_>) {
-    env.add_function("scratch", |banks: Rest<String>| {
-        validate(&banks).map_err(|error| {
+    env.add_function("scratch", |pools: Rest<String>| {
+        validate(&pools).map_err(|error| {
             Error::new(ErrorKind::InvalidOperation, format!("scratch: {error}"))
         })?;
-        Ok(format!("/// @scratch {}", banks.join(" ")))
+        Ok(format!("/// @scratch {}", pools.join(" ")))
     });
 }
 
-/// Parses exact bank identifiers after `@scratch`, such as `"1a 1b"`.
 pub fn parse_tag(value: &str) -> Result<Vec<String>> {
-    let banks: Vec<_> = value.split_whitespace().map(str::to_owned).collect();
-    validate(&banks)?;
-    Ok(banks)
+    let pools: Vec<_> = value.split_whitespace().map(str::to_owned).collect();
+    validate(&pools)?;
+    Ok(pools)
 }
 
-/// Describes the storage cost of already-validated `banks` for the API reference.
-/// Panics for unknown bank names. See [`validate`] for accepted names.
-pub fn sentence(banks: &[String]) -> String {
-    let words: u32 = banks
+/// Resource identity only: capacity depends on overlapping allocation lifetimes.
+pub fn sentence(pools: &[String]) -> String {
+    let resources: Vec<_> = pools
         .iter()
-        .map(|bank| {
-            ARRAYS
-                .iter()
-                .find(|(name, _)| name == bank)
-                .expect("validated scratch bank")
-                .1
+        .map(|pool| match pool.as_str() {
+            "bits" => "ordinary (`SCRATCH_SIZE`)",
+            "atomic" => "atomic (`ATOMIC_SCRATCH_SIZE`)",
+            _ => panic!("validated scratch pool"),
         })
-        .sum();
-    let bytes = words * 4;
-    let plural = if words == 1 { "word" } else { "words" };
-    let arrays: Vec<_> = banks
-        .iter()
-        .map(|bank| format!("`nibe_gpu::collectives::scratch::scratch_{bank}`"))
         .collect();
     format!(
-        "**Workgroup scratch:** {words} {plural} ({bytes} bytes) per invocation, \
-         {bytes} × `WORKGROUP_SIZE` bytes per workgroup. \
-         Shared with other Nibe collectives ({}).",
-        arrays.join(", ")
+        "**Workgroup scratch:** {} pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.",
+        resources.join(" and ")
     )
 }
 
-/// Returns the scratch bank a linked global belongs to, such as `"1a"`, or
-/// `None` for any other global. Recognizes only exact Nibe scratch globals
-/// under the default WESL mangler.
-pub fn linked_bank(name: &str) -> Option<String> {
-    let module = "nibe_gpu::collectives::scratch".parse().ok()?;
-    ARRAYS.iter().find_map(|(bank, _)| {
-        (wesl::mangler::EscapeMangler.mangle(&module, &format!("scratch_{bank}")) == name)
-            .then(|| (*bank).to_owned())
+/// Recognizes storage and allocation state, including functions that only reserve space.
+pub fn linked_pool(name: &str) -> Option<String> {
+    let module = "nibe_gpu::workgroup::scratch".parse().ok()?;
+    [
+        ("scratch", "bits"),
+        ("scratch_arena", "bits"),
+        ("atomic_scratch", "atomic"),
+        ("atomic_scratch_arena", "atomic"),
+    ]
+    .iter()
+    .find_map(|(global, pool)| {
+        (wesl::mangler::EscapeMangler.mangle(&module, global) == name).then(|| (*pool).to_owned())
     })
 }
 
@@ -92,74 +72,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn emits_exact_banks_including_both_of_one_class() {
+    fn emits_and_parses_pool_resources() {
         let mut env = Environment::new();
         register(&mut env);
-        let actual = env
-            .render_str(
-                "{{ scratch('1a') }}\n{{ scratch('1a', '1b') }}\n{{ scratch('4b', '2a') }}",
-                (),
-            )
-            .unwrap();
         assert_eq!(
-            actual,
-            "/// @scratch 1a\n/// @scratch 1a 1b\n/// @scratch 4b 2a"
+            env.render_str("{{ scratch('bits', 'atomic') }}", ())
+                .unwrap(),
+            "/// @scratch bits atomic"
         );
-    }
-
-    #[test]
-    fn rejects_unknown_repeated_or_missing_banks() {
+        assert_eq!(parse_tag("atomic bits").unwrap(), ["atomic", "bits"]);
+        for value in ["", "1a", "unknown", "bits bits", "bits,atomic"] {
+            assert!(parse_tag(value).is_err(), "{value}");
+        }
         for source in [
             "{{ scratch() }}",
-            "{{ scratch('3a') }}",
-            "{{ scratch('1c') }}",
-            "{{ scratch('1') }}",
-            "{{ scratch(1) }}",
-            "{{ scratch('1a', '1a') }}",
-            "{{ scratch('2a', '4b', '2a') }}",
-            "{{ scratch('1A') }}",
+            "{{ scratch('bits', 'bits') }}",
+            "{{ scratch('1a') }}",
         ] {
-            let mut env = Environment::new();
-            register(&mut env);
             assert!(env.render_str(source, ()).is_err(), "{source}");
         }
     }
 
     #[test]
-    fn parses_exact_bank_tags() {
-        assert_eq!(parse_tag("1a").unwrap(), ["1a"]);
-        assert_eq!(parse_tag("1a 1b 4b").unwrap(), ["1a", "1b", "4b"]);
-        for value in ["", "3a", "1c", "1", "1a 1a", "x", "1a,1b"] {
-            assert!(parse_tag(value).is_err(), "{value:?}");
+    fn recognizes_storage_and_allocator_but_not_other_modules() {
+        let module = "nibe_gpu::workgroup::scratch".parse().unwrap();
+        for (global, expected) in [
+            ("scratch", "bits"),
+            ("scratch_arena", "bits"),
+            ("atomic_scratch", "atomic"),
+            ("atomic_scratch_arena", "atomic"),
+        ] {
+            let name = wesl::mangler::EscapeMangler.mangle(&module, global);
+            assert_eq!(linked_pool(&name).as_deref(), Some(expected));
         }
-    }
-
-    #[test]
-    fn sentence_counts_both_banks_of_the_same_class() {
+        let other = "nibe_gpu::other".parse().unwrap();
         assert_eq!(
-            sentence(&["1a".into(), "1b".into(), "4b".into()]),
-            "**Workgroup scratch:** 6 words (24 bytes) per invocation, 24 × `WORKGROUP_SIZE` bytes \
-             per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`, \
-             `nibe_gpu::collectives::scratch::scratch_1b`, `nibe_gpu::collectives::scratch::scratch_4b`)."
-        );
-    }
-
-    #[test]
-    fn recognizes_only_linked_scratch_globals() {
-        let module = "nibe_gpu::collectives::scratch".parse().unwrap();
-        for bank in ["1a", "1b", "2a", "2b", "4a", "4b"] {
-            let mangled = wesl::mangler::EscapeMangler.mangle(&module, &format!("scratch_{bank}"));
-            assert_eq!(linked_bank(&mangled).as_deref(), Some(bank));
-        }
-        for name in ["scratch_1", "scratch_1c", "scratch_3a"] {
-            let mangled = wesl::mangler::EscapeMangler.mangle(&module, name);
-            assert_eq!(linked_bank(&mangled), None);
-        }
-        let other_module = "nibe_gpu::other".parse().unwrap();
-        assert_eq!(
-            linked_bank(&wesl::mangler::EscapeMangler.mangle(&other_module, "scratch_1a")),
+            linked_pool(&wesl::mangler::EscapeMangler.mangle(&other, "scratch")),
             None
         );
-        assert_eq!(linked_bank("scratch_1a"), None);
+        assert_eq!(linked_pool("scratch"), None);
     }
 }

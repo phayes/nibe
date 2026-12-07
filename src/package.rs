@@ -435,7 +435,7 @@ mod tests {
     #[test]
     fn cargo_lib_nests_modules_and_includes_sources() {
         let modules = [
-            "workgroup.wesl",
+            "workgroup/context.wesl",
             "math/float/comparison.wesl",
             "math/integer.wesl",
         ]
@@ -504,9 +504,19 @@ mod tests {
         /// Source of the WESL module `nibe_gpu::workgroup`.
         pub static MODULE: wesl::package::StaticPackageModule = wesl::package::StaticPackageModule {
             name: "workgroup",
-            source: include_str!("../shaders/workgroup.wesl"),
-            submodules: &[],
+            source: "",
+            submodules: &[&r#context::MODULE],
         };
+
+        /// The WESL module `nibe_gpu::workgroup::context`.
+        pub mod r#context {
+            /// Source of the WESL module `nibe_gpu::workgroup::context`.
+            pub static MODULE: wesl::package::StaticPackageModule = wesl::package::StaticPackageModule {
+                name: "context",
+                source: include_str!("../shaders/workgroup/context.wesl"),
+                submodules: &[],
+            };
+        }
     }
 }
 "#;
@@ -525,7 +535,7 @@ mod tests {
     #[test]
     fn strip_visibility_removes_keywords_from_declarations_only() {
         let source = "//! A public domain note: public fn in prose stays.\n\
-            public import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};\n\
+            public import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
             @if(subgroups)\n\
             public import nibe_gpu::bits::mask;\n\
             /// Keep public fn here too.\n\
@@ -537,7 +547,7 @@ mod tests {
             private alias Index = u32;\n\
             fn public_helper() {}\n";
         let expected = "//! A public domain note: public fn in prose stays.\n\
-            import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};\n\
+            import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
             @if(subgroups)\n\
             import nibe_gpu::bits::mask;\n\
             /// Keep public fn here too.\n\

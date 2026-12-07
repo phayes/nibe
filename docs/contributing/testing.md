@@ -221,7 +221,7 @@ identifies the adapter/backend and the workgroup sizes actually executed.
 Skipped configurations do not establish correctness at those sizes.
 
 ```wesl
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
 @expects(true)
@@ -248,17 +248,17 @@ Cover logically partial groups and result visibility on every promised lane.
 Use consumer fixtures under `tests/shaders/` when dimensions or resource
 bindings require an entry point that this test format cannot express.
 
-Tests start with fresh private and workgroup state. If you want to check that
-an operation can safely reuse scratch storage, call it more than once inside
-the same test, and call it back to back with other collectives that share its
-`nibe_gpu::collectives::scratch` bank. Do not rely on a previous test having run first.
+Tests start with fresh private and workgroup state. To test scratch reuse,
+call an operation repeatedly and interleave it with other collectives using
+the same pool. Do not rely on a previous test having run first.
 
-For nested algorithms, write distinctive parent state into bank **B**, call a real
-collective using bank **A**, and read the preserved state afterward, preferably
-from a neighbouring lane. Verify both the collective result and preserved
-state against independent expected values. Repeat the composed call to check
-reuse. A test must fail if the child accidentally uses the parent's bank;
-merely checking array sizes or calling two functions sequentially is insufficient.
+For nested algorithms, acquire a parent region, write distinctive values,
+call a real collective, and check the parent values from another lane against
+independent expectations. Check the child result too, release the parent, and
+repeat to exercise reuse. Size the pool for overlapping live allocations.
+A test must fail if a child writes at offset zero instead of its acquired base.
+Test the ordinary and atomic capacities independently, including zero requests,
+exhaustion, nonzero offsets and reverse-order release.
 
 Write ordinary functions, not `@compute` entry points. Test modules cannot
 declare resource bindings. See the [workgroup integration guide](../workgroup.md)

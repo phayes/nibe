@@ -753,7 +753,9 @@ let code = morton_code_3d(point, low, high);
 let cell = deinterleave_3d(code);
 ```
 
-## 64-bit codes
+
+<h3 id="spatial-morton-64-bit-codes">64-bit codes</h3>
+
 
 Use `morton_code_3d_64` when the `1024` cells per axis of a 3D `u32`
 code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
@@ -785,7 +787,9 @@ let code = morton_code_3d_64(point, low, high);
 let cell = deinterleave_3d_64(code);
 ```
 
-## Hierarchical cells
+
+<h3 id="spatial-morton-hierarchical-cells">Hierarchical cells</h3>
+
 
 Use hierarchical cells to search groups of nearby points in a sorted array
 of Morton codes. Level `0` covers the whole grid. Each next level halves
@@ -819,7 +823,9 @@ For a box query using 64-bit codes, call `grid_cell_range_3d` with
 `2097152` cells per axis. Encode its `low` and `high` cell coordinates
 with `interleave_3d_64` to get the first and last codes to search.
 
-## Box queries on codes
+
+<h3 id="spatial-morton-box-queries-on-codes">Box queries on codes</h3>
+
 
 Use these helpers to find grid cells inside a box using their Morton codes.
 Pass `low` and `high` as the codes of the box's lowest and highest corner
@@ -895,7 +901,9 @@ fn count_in_box(query_low: vec2f, query_high: vec2f, low: vec2f, high: vec2f, co
 For shifted codes, use the same shifted copy for the stored codes and
 the query's corner codes.
 
-## Shifted codes
+
+<h3 id="spatial-morton-shifted-codes">Shifted codes</h3>
+
 
 Even a small query box can cross a boundary between large cells, forcing
 a search to include many unwanted points. Keeping several sorted copies

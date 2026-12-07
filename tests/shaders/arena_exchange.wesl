@@ -1,10 +1,10 @@
 // The arena API requires the pointer feature.
 @if(unrestricted_pointer_parameters)
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::WorkgroupContext;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::core::arena::{
+import nibe_gpu::workgroup::arena::{
     Arena, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release,
 };
 

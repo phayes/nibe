@@ -90,7 +90,9 @@ pub fn run(root: &Path) -> Result<()> {
         let path = path.with_extension("").to_string_lossy().replace('\\', "/");
         let module =
             parse_module(&path, &source, &names).with_context(|| format!("documenting {path}"))?;
-        let section = path.split_once('/').map_or("core", |(section, _)| section);
+        let section = path
+            .split_once('/')
+            .map_or(path.as_str(), |(section, _)| section);
         ensure!(
             variant::identifier(section),
             "invalid section name {section:?}"
@@ -249,9 +251,10 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
     }
     description.extend(doc_lines(&source[previous_end..], "//!"));
     let (unstable, description) = take_unstable(path, &description.join("\n"))?;
+    let description = guide_headings(path, description.trim())?;
     Ok(Module {
         path: path.to_owned(),
-        description: description.trim().to_owned(),
+        description,
         unstable,
         constants,
         overrides,
@@ -385,6 +388,105 @@ fn untagged_paragraphs(name: &str, comments: &str, kind: &str) -> Result<Vec<Str
         );
     }
     Ok(paragraphs(comments))
+}
+
+/// Returns the Markdown introduction `text` of the module at `path` with each
+/// heading written as an HTML heading. These headings stay out of the book's
+/// sidebar, which lists only the generated reference headings.
+///
+/// Headings must use `###` to `######` and contain only plain text and code
+/// spans, and their texts must be distinct within the module. Headings inside
+/// fenced code blocks are left as they are.
+fn guide_headings(path: &str, text: &str) -> Result<String> {
+    let mut lines = Vec::new();
+    let mut ids = Vec::new();
+    let mut fence: Option<&str> = None;
+    for line in text.lines() {
+        // Track fenced code blocks so their contents are never treated as headings.
+        let trimmed = line.trim_start();
+        let marker = ["```", "~~~"]
+            .into_iter()
+            .find(|marker| trimmed.starts_with(marker));
+        match (fence, marker) {
+            (None, Some(marker)) => fence = Some(marker),
+            (Some(open), Some(marker)) if open == marker => fence = None,
+            _ => {}
+        }
+        let hashes = line.len() - line.trim_start_matches('#').len();
+        let in_prose = fence.is_none() && marker.is_none();
+        let heading = (in_prose && (1..=6).contains(&hashes))
+            .then(|| line[hashes..].strip_prefix(' '))
+            .flatten();
+        let Some(heading) = heading else {
+            lines.push(line.to_owned());
+            continue;
+        };
+
+        // Check the heading level and that its id is unique within the module.
+        let heading = heading.trim();
+        ensure!(
+            hashes >= 3,
+            "{path}: module guide heading {heading:?} must use ### or deeper, \
+             below the generated module heading"
+        );
+        let id = format!("{}-{}", path.replace('/', "-"), slug(heading));
+        ensure!(
+            !ids.contains(&id),
+            "{path}: module guide heading {heading:?} is repeated"
+        );
+
+        // Write the heading as an HTML block, separated from neighboring text by
+        // blank lines so the surrounding Markdown is still rendered.
+        let content = heading_html(path, heading)?;
+        lines.push(String::new());
+        lines.push(format!("<h{hashes} id=\"{id}\">{content}</h{hashes}>"));
+        lines.push(String::new());
+        ids.push(id);
+    }
+    Ok(lines.join("\n").trim().to_owned())
+}
+
+/// Returns the HTML for the module guide heading `heading` of the module at
+/// `path`, with code spans as `<code>` elements and other text escaped. Fails
+/// when the heading uses other Markdown formatting, such as emphasis or links.
+fn heading_html(path: &str, heading: &str) -> Result<String> {
+    let escape = |text: &str| {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    ensure!(
+        heading.matches('`').count().is_multiple_of(2),
+        "{path}: module guide heading {heading:?} has an unclosed code span"
+    );
+    let mut html = String::new();
+    // Odd-numbered pieces between backticks are code spans.
+    for (index, piece) in heading.split('`').enumerate() {
+        if index % 2 == 1 {
+            write!(html, "<code>{}</code>", escape(piece))?;
+            continue;
+        }
+        ensure!(
+            !piece.contains(['*', '_', '[', ']', '\\']),
+            "{path}: module guide heading {heading:?} may contain only plain text and code spans"
+        );
+        html.push_str(&escape(piece));
+    }
+    Ok(html)
+}
+
+/// Returns an HTML id fragment for `text`: lowercase letters and digits, with
+/// each run of other characters replaced by one hyphen.
+fn slug(text: &str) -> String {
+    let mut slug = String::new();
+    for c in text.chars() {
+        if c.is_alphanumeric() {
+            slug.extend(c.to_lowercase());
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    slug.trim_end_matches('-').to_owned()
 }
 
 /// Splits `text` at empty lines, trims whitespace around each paragraph, and
@@ -611,16 +713,23 @@ fn unstable_marker(unstable: bool) -> &'static str {
     if unstable { " (unstable)" } else { "" }
 }
 
-fn render_section(section: &str, modules: Vec<Module>, names: &[String]) -> Result<String> {
-    let mut output = format!("{HEADER}# {section}\n\n");
+fn render_section(section: &str, mut modules: Vec<Module>, names: &[String]) -> Result<String> {
+    // A parent module introduces its section before any child modules.
+    modules.sort_by_key(|module| module.path != section);
+    let unstable = modules
+        .iter()
+        .any(|module| module.path == section && module.unstable);
+    let mut output = format!("{HEADER}# {section}{}\n\n", unstable_marker(unstable));
     let mut family_modules = BTreeMap::new();
     for module in modules {
-        writeln!(
-            output,
-            "## Module `{}`{}\n",
-            module.path,
-            unstable_marker(module.unstable)
-        )?;
+        if module.path != section {
+            writeln!(
+                output,
+                "## Module `{}`{}\n",
+                module.path,
+                unstable_marker(module.unstable)
+            )?;
+        }
         let mut families: BTreeMap<(Kind, String), Vec<Entry>> = BTreeMap::new();
         if !module.description.is_empty() {
             writeln!(output, "{}\n", module.description)?;

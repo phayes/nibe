@@ -22,8 +22,8 @@
 //! `entry_rows[e]` is the row of entry `e`:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 //!
 //! @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;
@@ -60,20 +60,13 @@
 //! - Results differ between segments, so they are not workgroup-uniform. For a
 //!   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
 //!   `nibe_gpu::collectives::scan`.
-//! - Cost: a scan takes `4 * ceil(log2(WORKGROUP_SIZE))` workgroup barriers, 24 at
-//!   64 lanes. An exclusive scan takes up to 2 more, and a reduction or
-//!   `segmented_inclusive_scan_sum_total_u32` 4 more. A one-lane workgroup takes
-//!   none.
-//! - With `subgroups`, a scan takes 2 barriers and a reduction or
-//!   `segmented_inclusive_scan_sum_total_u32` 4, when the GPU numbers subgroup
-//!   lanes in `ctx.index` order, as Apple M1 Max does. Otherwise they fall back
-//!   to the cost above plus two barriers, one for this check and one for the
-//!   rejected layout check inside the segment-start scan, and the discarded
-//!   subgroup work.
+//! - Temporary storage is acquired and released around each call, adding four
+//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
+//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scratch::scratch_1a;
-import nibe_gpu::collectives::scan::inclusive_scan_max_u32;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 
 /// One lane's result from `segmented_inclusive_scan_sum_total_u32`.
 public struct SegmentScanTotal {
@@ -84,22 +77,28 @@ public struct SegmentScanTotal {
 }
 
 // Returns the `ctx.index` of the first lane of this lane's segment. All lanes
-// must call together. Uses `scratch_1a` and releases it.
-fn segment_start(starts_segment: bool, ctx: WorkgroupContext) -> u32 {
+// must call together. Uses the borrowed region and releases it.
+fn segment_start(starts_segment: bool, ctx: WorkgroupContext, first: u32) -> u32 {
     // Lane `0` contributes `0` whatever it passes, so it always starts a segment.
-    return inclusive_scan_max_u32(select(0u, ctx.index, starts_segment), ctx);
+    return segmented_scan_max_u32(
+            select(0u, ctx.index, starts_segment),
+            ctx.index,
+            0u,
+            WORKGROUP_SIZE,
+            first,
+        );
 }
 
 // Returns `true` on the last lane of each segment. All lanes must call
 // together, with `lane` equal to their local invocation index. Uses
-// `scratch_1a` and releases it.
-fn is_segment_end(starts_segment: bool, lane: u32) -> bool {
+// the borrowed region and releases it.
+fn is_segment_end(starts_segment: bool, lane: u32, first: u32) -> bool {
     // A lane ends its segment when the next lane starts one, or when it is the last lane.
-    scratch_1a[lane] = select(0u, 1u, starts_segment);
+    scratch[first + lane] = select(0u, 1u, starts_segment);
     workgroupBarrier();
     var is_end = true;
     if lane + 1u < WORKGROUP_SIZE {
-        is_end = scratch_1a[lane + 1u] != 0u;
+        is_end = scratch[first + lane + 1u] != 0u;
     }
     workgroupBarrier();
     return is_end;
@@ -107,16 +106,16 @@ fn is_segment_end(starts_segment: bool, lane: u32) -> bool {
 
 // Returns, on every lane, the bits `through` holds on the last lane of its
 // segment. `is_end` is `true` on that last lane, and `start` is the segment's
-// first lane. All lanes must call together. Uses `scratch_1a` and releases it;
+// first lane. All lanes must call together. Uses the borrowed region and releases it;
 // the caller must have released it before.
-fn share_segment_total(through: u32, is_end: bool, start: u32) -> u32 {
+fn share_segment_total(through: u32, is_end: bool, start: u32, first: u32) -> u32 {
     // Each segment's last lane stores its result in the slot of the segment's
     // first lane, which no other segment uses.
     if is_end {
-        scratch_1a[start] = through;
+        scratch[first + start] = through;
     }
     workgroupBarrier();
-    let total = scratch_1a[start];
+    let total = scratch[first + start];
     workgroupBarrier();
     return total;
 }
@@ -179,7 +178,7 @@ fn ballot_has(heads: vec4u, rank: u32) -> bool {
 // lane's `last_head_rank`, and `through` this lane's scan within its subgroup.
 //
 // When the subgroup is in order, its last lane stores `through` in
-// `scratch_1a[ctx.subgroup_id]`, and a head word in `scratch_1a[WORKGROUP_SIZE - 1 - ctx.subgroup_id]`: one
+// `scratch[first + ctx.subgroup_id]`, and a head word in `scratch[first + WORKGROUP_SIZE - 1 - ctx.subgroup_id]`: one
 // plus the `ctx.index` of the subgroup's last segment start, or `0` if it has
 // none, with bit 31 set when its first lane starts a segment.
 //
@@ -189,7 +188,7 @@ fn ballot_has(heads: vec4u, rank: u32) -> bool {
 // `ceil(WORKGROUP_SIZE / 4)` subgroups, so the two kinds of slot never
 // overlap from two lanes up. The result is workgroup-uniform. All lanes must
 // call together. Ends with the barrier in `workgroupUniformLoad`; the caller
-// must release `scratch_1a` after its last read.
+// must release the borrowed region after its last read.
 @if(subgroups)
 fn publish_segment_subgroup(
     through: u32,
@@ -198,6 +197,7 @@ fn publish_segment_subgroup(
     rank: u32,
     lanes: u32,
     ctx: WorkgroupContext,
+    first: u32,
 ) -> bool {
     let leading = active_lanes_lead_subgroup(lanes);
     let in_order = subgroupAll(leading && ctx.index == ctx.subgroup_id * ctx.subgroup_size + rank);
@@ -205,10 +205,10 @@ fn publish_segment_subgroup(
     // slots can coincide, and the stores would race.
     if rank == lanes - 1u {
         if in_order {
-            scratch_1a[ctx.subgroup_id] = through;
+            scratch[first + ctx.subgroup_id] = through;
             let last = select(ctx.index - rank + local_start + 1u, 0u, local_start == NO_HEAD);
-            let first = select(0u, 0x80000000u, ballot_has(heads, 0u));
-            scratch_1a[WORKGROUP_SIZE - 1u - ctx.subgroup_id] = last | first;
+            let head_bit = select(0u, 0x80000000u, ballot_has(heads, 0u));
+            scratch[first + WORKGROUP_SIZE - 1u - ctx.subgroup_id] = last | head_bit;
         } else {
             atomicStore(&segment_layout_mismatch, 1u);
         }
@@ -218,24 +218,30 @@ fn publish_segment_subgroup(
 
 // Returns the `ctx.index` of the latest segment start in a subgroup before
 // this one, or `0` in subgroup `0`. Call only after `publish_segment_subgroup`
-// returned `true`, with the same `rank` and `lanes`. Reads `scratch_1a`
+// returned `true`, with the same `rank` and `lanes`. Reads the borrowed region
 // without releasing it.
 @if(subgroups)
-fn earlier_segment_start(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn earlier_segment_start(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     // Each lane takes the latest of every `lanes`-th earlier head word, then
     // the subgroup takes the latest of its lanes.
     var latest = 0u;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        latest = max(latest, scratch_1a[WORKGROUP_SIZE - 1u - slot] & 0x7fffffffu);
+        latest = max(latest, scratch[first + WORKGROUP_SIZE - 1u - slot] & 0x7fffffffu);
     }
     return max(subgroupMax(latest), 1u) - 1u;
 }
 
 // Returns `true` on the last lane of each segment. Call only after
 // `publish_segment_subgroup` returned `true`, with the same `heads`, `rank`
-// and `lanes`. Reads `scratch_1a` without releasing it.
+// and `lanes`. Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupContext) -> bool {
+fn subgroup_segment_end(
+    heads: vec4u,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> bool {
     // A lane ends its segment when the next lane starts one, or when it is the
     // last lane. The next subgroup's head word says whether its first lane does.
     if ctx.index + 1u == WORKGROUP_SIZE {
@@ -244,27 +250,27 @@ fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupConte
     if rank + 1u < lanes {
         return ballot_has(heads, rank + 1u);
     }
-    return (scratch_1a[WORKGROUP_SIZE - 2u - ctx.subgroup_id] & 0x80000000u) != 0u;
+    return (scratch[first + WORKGROUP_SIZE - 2u - ctx.subgroup_id] & 0x80000000u) != 0u;
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_sum_f32(value: f32, lane: u32, start: u32, span: u32) -> f32 {
+fn segmented_scan_sum_f32(value: f32, lane: u32, start: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -339,17 +345,23 @@ fn subgroup_segmented_scan_sum_f32(value: f32, rank: u32, cut: u32) -> f32 {
     return running;
 }
 
-// Returns the sum of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the sum of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `0.0` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_sum_f32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_segment_carry_sum_f32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 0.0;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -379,16 +391,34 @@ fn subgroup_segment_carry_sum_f32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_sum_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_inclusive_scan_sum_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_sum_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -410,14 +440,23 @@ public fn segmented_inclusive_scan_sum_f32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -426,16 +465,16 @@ public fn segmented_inclusive_scan_sum_f32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_sum_f32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_sum_f32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every earlier lane of its segment.
@@ -462,16 +501,34 @@ public fn segmented_inclusive_scan_sum_f32(
 ///
 /// The first lane of each segment receives `0.0`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_sum_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_exclusive_scan_sum_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_sum_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -496,14 +553,23 @@ public fn segmented_exclusive_scan_sum_f32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(0.0, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -512,27 +578,27 @@ public fn segmented_exclusive_scan_sum_f32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 0.0;
     if lane > start {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_sum_f32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_sum_f32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the sum of `value` over every lane of this lane's segment.
@@ -560,13 +626,31 @@ public fn segmented_exclusive_scan_sum_f32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_sum_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_reduce_sum_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_sum_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -587,14 +671,23 @@ public fn segmented_reduce_sum_f32(value: f32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -603,42 +696,42 @@ public fn segmented_reduce_sum_f32(value: f32, starts_segment: bool, ctx: Workgr
                 result = earlier + running;
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<f32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_sum_f32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_sum_f32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_sum_i32(value: i32, lane: u32, start: u32, span: u32) -> i32 {
+fn segmented_scan_sum_i32(value: i32, lane: u32, start: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -713,17 +806,23 @@ fn subgroup_segmented_scan_sum_i32(value: i32, rank: u32, cut: u32) -> i32 {
     return running;
 }
 
-// Returns the sum of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the sum of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `0i` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_sum_i32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_segment_carry_sum_i32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 0i;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -750,16 +849,34 @@ fn subgroup_segment_carry_sum_i32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_sum_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_inclusive_scan_sum_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_sum_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -781,14 +898,23 @@ public fn segmented_inclusive_scan_sum_i32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -797,16 +923,16 @@ public fn segmented_inclusive_scan_sum_i32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_sum_i32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_sum_i32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every earlier lane of its segment.
@@ -830,16 +956,34 @@ public fn segmented_inclusive_scan_sum_i32(
 ///
 /// The first lane of each segment receives `0i`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_sum_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_exclusive_scan_sum_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_sum_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -864,14 +1008,23 @@ public fn segmented_exclusive_scan_sum_i32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(0i, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -880,27 +1033,27 @@ public fn segmented_exclusive_scan_sum_i32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 0i;
     if lane > start {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_sum_i32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_sum_i32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the sum of `value` over every lane of this lane's segment.
@@ -925,13 +1078,31 @@ public fn segmented_exclusive_scan_sum_i32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_reduce_sum_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_sum_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -952,14 +1123,23 @@ public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -968,42 +1148,42 @@ public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: Workgr
                 result = earlier + running;
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<i32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_sum_i32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_sum_i32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_sum_u32(value: u32, lane: u32, start: u32, span: u32) -> u32 {
+fn segmented_scan_sum_u32(value: u32, lane: u32, start: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1078,17 +1258,23 @@ fn subgroup_segmented_scan_sum_u32(value: u32, rank: u32, cut: u32) -> u32 {
     return running;
 }
 
-// Returns the sum of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the sum of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `0u` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_sum_u32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_segment_carry_sum_u32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 0u;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1115,16 +1301,34 @@ fn subgroup_segment_carry_sum_u32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_sum_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_inclusive_scan_sum_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_sum_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1146,14 +1350,23 @@ public fn segmented_inclusive_scan_sum_u32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1162,16 +1375,16 @@ public fn segmented_inclusive_scan_sum_u32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every earlier lane of its segment.
@@ -1195,16 +1408,34 @@ public fn segmented_inclusive_scan_sum_u32(
 ///
 /// The first lane of each segment receives `0u`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_sum_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_exclusive_scan_sum_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_sum_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1229,14 +1460,23 @@ public fn segmented_exclusive_scan_sum_u32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(0u, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1245,27 +1485,27 @@ public fn segmented_exclusive_scan_sum_u32(
                 result = earlier + running;
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 0u;
     if lane > start {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_sum_u32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_sum_u32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the sum of `value` over every lane of this lane's segment.
@@ -1290,13 +1530,31 @@ public fn segmented_exclusive_scan_sum_u32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_reduce_sum_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_sum_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1317,14 +1575,23 @@ public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1333,42 +1600,42 @@ public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: Workgr
                 result = earlier + running;
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<u32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_min_f32(value: f32, lane: u32, start: u32, span: u32) -> f32 {
+fn segmented_scan_min_f32(value: f32, lane: u32, start: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -1443,17 +1710,23 @@ fn subgroup_segmented_scan_min_f32(value: f32, rank: u32, cut: u32) -> f32 {
     return running;
 }
 
-// Returns the min of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the min of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `bitcast<f32>(0x7f7fffffu)` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_min_f32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_segment_carry_min_f32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = bitcast<f32>(0x7f7fffffu);
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -1480,16 +1753,34 @@ fn subgroup_segment_carry_min_f32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_min_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_inclusive_scan_min_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_min_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1511,14 +1802,23 @@ public fn segmented_inclusive_scan_min_f32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1527,16 +1827,16 @@ public fn segmented_inclusive_scan_min_f32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_min_f32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_min_f32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every earlier lane of its segment.
@@ -1560,16 +1860,34 @@ public fn segmented_inclusive_scan_min_f32(
 ///
 /// The first lane of each segment receives `bitcast<f32>(0x7f7fffffu)`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_min_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_exclusive_scan_min_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_min_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1594,14 +1912,23 @@ public fn segmented_exclusive_scan_min_f32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(bitcast<f32>(0x7f7fffffu), below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1610,27 +1937,27 @@ public fn segmented_exclusive_scan_min_f32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = bitcast<f32>(0x7f7fffffu);
     if lane > start {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_min_f32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_min_f32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the min of `value` over every lane of this lane's segment.
@@ -1655,13 +1982,31 @@ public fn segmented_exclusive_scan_min_f32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_min_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_reduce_min_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_min_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1682,14 +2027,23 @@ public fn segmented_reduce_min_f32(value: f32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1698,42 +2052,42 @@ public fn segmented_reduce_min_f32(value: f32, starts_segment: bool, ctx: Workgr
                 result = min(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<f32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_min_f32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_min_f32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_min_i32(value: i32, lane: u32, start: u32, span: u32) -> i32 {
+fn segmented_scan_min_i32(value: i32, lane: u32, start: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -1808,17 +2162,23 @@ fn subgroup_segmented_scan_min_i32(value: i32, rank: u32, cut: u32) -> i32 {
     return running;
 }
 
-// Returns the min of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the min of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `2147483647i` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_min_i32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_segment_carry_min_i32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 2147483647i;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -1845,16 +2205,34 @@ fn subgroup_segment_carry_min_i32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_min_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_inclusive_scan_min_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_min_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1876,14 +2254,23 @@ public fn segmented_inclusive_scan_min_i32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1892,16 +2279,16 @@ public fn segmented_inclusive_scan_min_i32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_min_i32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_min_i32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every earlier lane of its segment.
@@ -1925,16 +2312,34 @@ public fn segmented_inclusive_scan_min_i32(
 ///
 /// The first lane of each segment receives `2147483647i`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_min_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_exclusive_scan_min_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_min_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -1959,14 +2364,23 @@ public fn segmented_exclusive_scan_min_i32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(2147483647i, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -1975,27 +2389,27 @@ public fn segmented_exclusive_scan_min_i32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 2147483647i;
     if lane > start {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_min_i32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_min_i32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the min of `value` over every lane of this lane's segment.
@@ -2020,13 +2434,31 @@ public fn segmented_exclusive_scan_min_i32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_min_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_reduce_min_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_min_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2047,14 +2479,23 @@ public fn segmented_reduce_min_i32(value: i32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2063,42 +2504,42 @@ public fn segmented_reduce_min_i32(value: i32, starts_segment: bool, ctx: Workgr
                 result = min(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<i32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_min_i32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_min_i32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_min_u32(value: u32, lane: u32, start: u32, span: u32) -> u32 {
+fn segmented_scan_min_u32(value: u32, lane: u32, start: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -2173,17 +2614,23 @@ fn subgroup_segmented_scan_min_u32(value: u32, rank: u32, cut: u32) -> u32 {
     return running;
 }
 
-// Returns the min of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the min of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `4294967295u` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_min_u32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_segment_carry_min_u32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 4294967295u;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -2210,16 +2657,34 @@ fn subgroup_segment_carry_min_u32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_min_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_inclusive_scan_min_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_min_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -2241,14 +2706,23 @@ public fn segmented_inclusive_scan_min_u32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2257,16 +2731,16 @@ public fn segmented_inclusive_scan_min_u32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_min_u32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_min_u32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every earlier lane of its segment.
@@ -2290,16 +2764,34 @@ public fn segmented_inclusive_scan_min_u32(
 ///
 /// The first lane of each segment receives `4294967295u`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_min_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_exclusive_scan_min_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_min_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -2324,14 +2816,23 @@ public fn segmented_exclusive_scan_min_u32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(4294967295u, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2340,27 +2841,27 @@ public fn segmented_exclusive_scan_min_u32(
                 result = min(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 4294967295u;
     if lane > start {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_min_u32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_min_u32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the min of `value` over every lane of this lane's segment.
@@ -2385,13 +2886,31 @@ public fn segmented_exclusive_scan_min_u32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_min_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_reduce_min_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_min_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2412,14 +2931,23 @@ public fn segmented_reduce_min_u32(value: u32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_min_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2428,42 +2956,42 @@ public fn segmented_reduce_min_u32(value: u32, starts_segment: bool, ctx: Workgr
                 result = min(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<u32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_min_u32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_min_u32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_max_f32(value: f32, lane: u32, start: u32, span: u32) -> f32 {
+fn segmented_scan_max_f32(value: f32, lane: u32, start: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -2538,17 +3066,23 @@ fn subgroup_segmented_scan_max_f32(value: f32, rank: u32, cut: u32) -> f32 {
     return running;
 }
 
-// Returns the max of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the max of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `-bitcast<f32>(0x7f7fffffu)` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_max_f32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_segment_carry_max_f32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = -bitcast<f32>(0x7f7fffffu);
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -2575,16 +3109,34 @@ fn subgroup_segment_carry_max_f32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_max_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_inclusive_scan_max_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_max_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -2606,14 +3158,23 @@ public fn segmented_inclusive_scan_max_f32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2622,16 +3183,16 @@ public fn segmented_inclusive_scan_max_f32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_max_f32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_max_f32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every earlier lane of its segment.
@@ -2655,16 +3216,34 @@ public fn segmented_inclusive_scan_max_f32(
 ///
 /// The first lane of each segment receives `-bitcast<f32>(0x7f7fffffu)`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_max_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_exclusive_scan_max_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_max_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -2689,14 +3268,23 @@ public fn segmented_exclusive_scan_max_f32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(-bitcast<f32>(0x7f7fffffu), below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2705,27 +3293,27 @@ public fn segmented_exclusive_scan_max_f32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = -bitcast<f32>(0x7f7fffffu);
     if lane > start {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_max_f32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_max_f32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the max of `value` over every lane of this lane's segment.
@@ -2750,13 +3338,31 @@ public fn segmented_exclusive_scan_max_f32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_max_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = segmented_reduce_max_f32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_max_f32_scratch(
+    value: f32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2777,14 +3383,23 @@ public fn segmented_reduce_max_f32(value: f32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_f32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2793,42 +3408,42 @@ public fn segmented_reduce_max_f32(value: f32, starts_segment: bool, ctx: Workgr
                 result = max(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<f32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_max_f32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_max_f32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<f32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_max_i32(value: i32, lane: u32, start: u32, span: u32) -> i32 {
+fn segmented_scan_max_i32(value: i32, lane: u32, start: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -2903,17 +3518,23 @@ fn subgroup_segmented_scan_max_i32(value: i32, rank: u32, cut: u32) -> i32 {
     return running;
 }
 
-// Returns the max of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the max of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `(-2147483647i - 1i)` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_max_i32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_segment_carry_max_i32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = (-2147483647i - 1i);
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -2940,16 +3561,34 @@ fn subgroup_segment_carry_max_i32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_max_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_inclusive_scan_max_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_max_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -2971,14 +3610,23 @@ public fn segmented_inclusive_scan_max_i32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -2987,16 +3635,16 @@ public fn segmented_inclusive_scan_max_i32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_max_i32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_max_i32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every earlier lane of its segment.
@@ -3020,16 +3668,34 @@ public fn segmented_inclusive_scan_max_i32(
 ///
 /// The first lane of each segment receives `(-2147483647i - 1i)`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_max_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_exclusive_scan_max_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_max_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -3054,14 +3720,23 @@ public fn segmented_exclusive_scan_max_i32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select((-2147483647i - 1i), below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3070,27 +3745,27 @@ public fn segmented_exclusive_scan_max_i32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = (-2147483647i - 1i);
     if lane > start {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_max_i32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_max_i32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the max of `value` over every lane of this lane's segment.
@@ -3115,13 +3790,31 @@ public fn segmented_exclusive_scan_max_i32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_max_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = segmented_reduce_max_i32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_max_i32_scratch(
+    value: i32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3142,14 +3835,23 @@ public fn segmented_reduce_max_i32(value: i32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_i32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3158,42 +3860,42 @@ public fn segmented_reduce_max_i32(value: i32, starts_segment: bool, ctx: Workgr
                 result = max(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<i32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_max_i32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_max_i32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<i32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 // Computes an inclusive prefix within each segment, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_max_u32(value: u32, lane: u32, start: u32, span: u32) -> u32 {
+fn segmented_scan_max_u32(value: u32, lane: u32, start: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -3268,17 +3970,23 @@ fn subgroup_segmented_scan_max_u32(value: u32, rank: u32, cut: u32) -> u32 {
     return running;
 }
 
-// Returns the max of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the max of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `0u` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_max_u32(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_segment_carry_max_u32(
+    first_group: u32,
+    rank: u32,
+    lanes: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = 0u;
-    for(var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+    for(var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -3305,16 +4013,34 @@ fn subgroup_segment_carry_max_u32(first: u32, rank: u32, lanes: u32, ctx: Workgr
 ///
 /// A lane that is its own segment receives its `value` unchanged.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_inclusive_scan_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_max_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_inclusive_scan_max_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_max_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -3336,14 +4062,23 @@ public fn segmented_inclusive_scan_max_u32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3352,16 +4087,16 @@ public fn segmented_inclusive_scan_max_u32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    return segmented_scan_max_u32(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_max_u32(value, lane, start, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every earlier lane of its segment.
@@ -3385,16 +4120,34 @@ public fn segmented_inclusive_scan_max_u32(
 ///
 /// The first lane of each segment receives `0u`.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_exclusive_scan_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_exclusive_scan_max_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_exclusive_scan_max_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_exclusive_scan_max_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
@@ -3419,14 +4172,23 @@ public fn segmented_exclusive_scan_max_u32(
         let below = subgroupShuffleUp(within, 1u);
         let local = select(0u, below, rank > cut);
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3435,27 +4197,27 @@ public fn segmented_exclusive_scan_max_u32(
                 result = max(earlier, running);
             }
 
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = 0u;
     if lane > start {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_max_u32(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_max_u32(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the max of `value` over every lane of this lane's segment.
@@ -3480,13 +4242,31 @@ public fn segmented_exclusive_scan_max_u32(
 /// Every lane of a segment receives the same result, but the result is not
 /// workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 /// @family segmented_reduce_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = segmented_reduce_max_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_reduce_max_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3507,14 +4287,23 @@ public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: Workgr
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_max_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3523,22 +4312,22 @@ public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: Workgr
                 result = max(earlier, running);
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return bitcast<u32>(total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 
-    let through = segmented_scan_max_u32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_max_u32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<u32>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 }
 
 /// Returns the sum of `value` over this lane and every earlier lane of its
@@ -3563,14 +4352,32 @@ public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: Workgr
 /// as its offset within a row. `total` is the same on every lane of a segment
 /// but not workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn segmented_inclusive_scan_sum_total_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
+) -> SegmentScanTotal {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return SegmentScanTotal(0u, 0u);
+    }
+    let result = segmented_inclusive_scan_sum_total_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_sum_total_u32_scratch(
+    value: u32,
+    starts_segment: bool,
+    ctx: WorkgroupContext,
+    first: u32,
 ) -> SegmentScanTotal {
     require_workgroup_config();
     let lane = ctx.index;
@@ -3592,14 +4399,23 @@ public fn segmented_inclusive_scan_sum_total_u32(
 
         let local = within;
 
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(
+                bitcast<u32>(within),
+                heads,
+                local_start,
+                rank,
+                lanes,
+                ctx,
+                first,
+            ) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
             let carry = subgroup_segment_carry_sum_u32(
                     earlier_start / ctx.subgroup_size,
                     rank,
                     lanes,
                     ctx,
+                    first,
                 );
             var result = local;
             if local_start == NO_HEAD {
@@ -3608,20 +4424,20 @@ public fn segmented_inclusive_scan_sum_total_u32(
                 result = earlier + running;
             }
 
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 
             return SegmentScanTotal(result, total);
         }
         // Lanes are not in `ctx.index` order; use the workgroup path below.
     }
 
-    let start = segment_start(starts_segment, ctx);
-    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    let total = share_segment_total(through, is_end, start);
+    let start = segment_start(starts_segment, ctx, first);
+    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    let total = share_segment_total(through, is_end, start, first);
     return SegmentScanTotal(through, total);
 }

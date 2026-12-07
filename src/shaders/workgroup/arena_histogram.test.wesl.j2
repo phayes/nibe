@@ -1,11 +1,12 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::{Arena, ARENA_EXHAUSTED, ARENA_WORDS, arena_init, arena_acquire, arena_release};
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::arena::{Arena, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release};
 import nibe_gpu::collectives::histogram::{Histogram, histogram, histogram_read};
 
 var<workgroup> arena: Arena;
-var<workgroup> atomic_words: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> atomic_words: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
-@pipeline_override(ARENA_WORDS, 16u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> vec4<bool> {
     arena_init(&arena, 16u, ctx);
@@ -38,10 +39,10 @@ fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> 
 
 // Another user's `f32` data, stored as words in the shared buffer, survives a
 // histogram counted in the region after it.
-@pipeline_override(ARENA_WORDS, 1040u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 1040u)
 @expects(vec2<bool>(true))
 fn test_arena_data_survives_a_neighbouring_histogram(ctx: WorkgroupContext) -> vec2<bool> {
-    arena_init(&arena, ARENA_WORDS, ctx);
+    arena_init(&arena, ATOMIC_SCRATCH_SIZE, ctx);
     let data = arena_acquire(&arena, WORKGROUP_SIZE, ctx);
     var result = vec2<bool>(false);
     if data != ARENA_EXHAUSTED {

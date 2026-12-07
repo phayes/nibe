@@ -58,7 +58,7 @@ pub fn run(root: &Path) -> Result<()> {
 }
 
 /// Checks that every public function in the generated `library` carries an
-/// `@scratch` tag listing exactly the `nibe_gpu::collectives::scratch` banks it uses,
+/// `@scratch` tag listing exactly the `nibe_gpu::workgroup::scratch` pools it uses,
 /// directly or through calls. `names` lists the registered type names that
 /// `@variant` tags may use. Returns how many public functions were checked.
 ///
@@ -95,7 +95,8 @@ fn check_scratch_tags(library: &Path, names: &[String]) -> Result<usize> {
         for function in &documented.functions {
             let mut found = false;
             for (module, info) in &analyses {
-                let Some(used) = scratch_banks_used(module, info, &function.name) else {
+                let Some(used) = scratch_pools_used(module, info, &function.name, &module_path)
+                else {
                     continue;
                 };
                 found = true;
@@ -103,9 +104,9 @@ fn check_scratch_tags(library: &Path, names: &[String]) -> Result<usize> {
                 tagged.sort_unstable();
                 if used != tagged {
                     bail!(
-                        "{module_path}::{}: uses scratch banks {used:?} but its @scratch tag \
+                        "{module_path}::{}: uses scratch pools {used:?} but its @scratch tag \
                          lists {tagged:?}; tag it with {{{{ scratch(...) }}}} listing exactly \
-                         the banks it uses",
+                         the pools it uses",
                         function.name
                     );
                 }
@@ -121,27 +122,42 @@ fn check_scratch_tags(library: &Path, names: &[String]) -> Result<usize> {
     Ok(checked)
 }
 
-/// Returns the sorted scratch banks the named function uses, directly or
+/// Returns the sorted scratch pools the named function uses, directly or
 /// through calls, or `None` if the module has no function with that name.
-fn scratch_banks_used(
+fn scratch_pools_used(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
     function: &str,
+    module_path: &str,
 ) -> Option<Vec<String>> {
     let (handle, _) = module
         .functions
         .iter()
         .find(|(_, f)| f.name.as_deref() == Some(function))?;
-    let mut banks: Vec<_> = module
+    let mut pools: Vec<_> = module
         .global_variables
         .iter()
         .filter(|(global, variable)| {
             variable.space == naga::AddressSpace::WorkGroup && !info[handle][*global].is_empty()
         })
-        .filter_map(|(_, variable)| crate::scratch::linked_bank(variable.name.as_deref()?))
+        .filter_map(|(_, variable)| {
+            let name = variable.name.as_deref()?;
+            crate::scratch::linked_pool(name).or_else(|| {
+                if module_path == "workgroup/scratch" {
+                    match name {
+                        "scratch" | "scratch_arena" => Some("bits".to_owned()),
+                        "atomic_scratch" | "atomic_scratch_arena" => Some("atomic".to_owned()),
+                        _ => None,
+                    }
+                } else {
+                    None
+                }
+            })
+        })
         .collect();
-    banks.sort_unstable();
-    Some(banks)
+    pools.sort_unstable();
+    pools.dedup();
+    Some(pools)
 }
 
 #[cfg(test)]
@@ -159,17 +175,17 @@ mod tests {
         check_scratch_tags(library.path(), &crate::variant::type_names(&registry))
     }
 
-    const HEADER: &str = "import nibe_gpu::collectives::scratch::{scratch_1a, scratch_1b};\n";
+    const HEADER: &str = "import nibe_gpu::workgroup::scratch::{scratch, atomic_scratch};\n";
 
     #[test]
     fn accepts_tags_matching_direct_and_transitive_use() {
         let sample = format!(
             "{HEADER}
-            fn store(lane: u32) {{ scratch_1b[lane] = lane; }}
-            /// @scratch 1a
-            public fn direct(lane: u32) {{ scratch_1a[lane] = lane; workgroupBarrier(); }}
-            /// @scratch 1a 1b
-            public fn through_call(lane: u32) {{ store(lane); scratch_1a[lane] = lane; workgroupBarrier(); }}
+            fn store(lane: u32) {{ atomicStore(&atomic_scratch[lane], lane); }}
+            /// @scratch bits
+            public fn direct(lane: u32) {{ scratch[lane] = lane; workgroupBarrier(); }}
+            /// @scratch bits atomic
+            public fn through_call(lane: u32) {{ store(lane); scratch[lane] = lane; workgroupBarrier(); }}
             public fn none() {{ }}"
         );
         // The rest of the library is checked too, including the reductions.
@@ -179,37 +195,37 @@ mod tests {
     #[test]
     fn rejects_scratch_use_without_a_matching_tag() {
         for function in [
-            "public fn f(lane: u32) { scratch_1a[lane] = lane; workgroupBarrier(); }",
-            "fn helper(lane: u32) { scratch_1b[lane] = lane; }
-             /// @scratch 1a
-             public fn f(lane: u32) { helper(lane); scratch_1a[lane] = lane; }",
+            "public fn f(lane: u32) { scratch[lane] = lane; workgroupBarrier(); }",
+            "fn helper(lane: u32) { atomicStore(&atomic_scratch[lane], lane); }
+             /// @scratch bits
+             public fn f(lane: u32) { helper(lane); scratch[lane] = lane; }",
         ] {
             let error = format!(
                 "{:#}",
                 check_sample(&format!("{HEADER}{function}")).unwrap_err()
             );
             assert!(
-                error.contains("math/sample::f: uses scratch banks"),
+                error.contains("math/sample::f: uses scratch pools"),
                 "{error}"
             );
         }
     }
 
     #[test]
-    fn rejects_tags_for_banks_the_function_does_not_use() {
+    fn rejects_tags_for_pools_the_function_does_not_use() {
         for function in [
-            "/// @scratch 1b\npublic fn f() { }",
-            "/// @scratch 1a\npublic fn f(lane: u32) { scratch_1b[lane] = lane; }",
-            "fn helper(lane: u32) { scratch_1b[lane] = lane; }
-             /// @scratch 1a\npublic fn f(lane: u32) { helper(lane); }",
-            "/// @scratch 1a 1b\npublic fn f(lane: u32) { scratch_1a[lane] = lane; }",
+            "/// @scratch atomic\npublic fn f() { }",
+            "/// @scratch bits\npublic fn f(lane: u32) { atomicStore(&atomic_scratch[lane], lane); }",
+            "fn helper(lane: u32) { atomicStore(&atomic_scratch[lane], lane); }
+             /// @scratch bits\npublic fn f(lane: u32) { helper(lane); }",
+            "/// @scratch bits atomic\npublic fn f(lane: u32) { scratch[lane] = lane; }",
         ] {
             let error = format!(
                 "{:#}",
                 check_sample(&format!("{HEADER}{function}")).unwrap_err()
             );
             assert!(
-                error.contains("math/sample::f: uses scratch banks"),
+                error.contains("math/sample::f: uses scratch pools"),
                 "{error}"
             );
         }

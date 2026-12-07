@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::{Arena, BufferSlice, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::arena::{Arena, BufferSlice, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release, arena_max_missing};
 
 var<workgroup> arena: Arena;
 var<workgroup> other: Arena;
@@ -115,5 +115,50 @@ fn test_arena_independent_instances(ctx: WorkgroupContext) -> vec4<bool> {
     if c != ARENA_EXHAUSTED { arena_release(&other, c, ctx); }
     if b != ARENA_EXHAUSTED { arena_release(&other, b, ctx); }
     return vec4(a == 0u, b == 0u, c == 7u, d == 0u);
+}
+
+@expects(vec4u(0u, 0u, 6u, 0u))
+fn test_arena_shortfall_is_sticky_until_initialization(ctx: WorkgroupContext) -> vec4u {
+    arena_init(&arena, 10u, ctx);
+    let initial = arena_max_missing(&arena, ctx);
+    let zero = arena_acquire(&arena, 0u, ctx);
+    let after_zero = arena_max_missing(&arena, ctx);
+    let parent = arena_acquire(&arena, 7u, ctx);
+    let fail_two = arena_acquire(&arena, 5u, ctx);
+    let fail_six = arena_acquire(&arena, 9u, ctx);
+    let fail_one = arena_acquire(&arena, 4u, ctx);
+    if parent != ARENA_EXHAUSTED { arena_release(&arena, parent, ctx); }
+    let whole = arena_acquire(&arena, 10u, ctx);
+    if whole != ARENA_EXHAUSTED { arena_release(&arena, whole, ctx); }
+    let after_success = arena_max_missing(&arena, ctx);
+    arena_init(&arena, 10u, ctx);
+    return vec4u(initial, after_zero, after_success, arena_max_missing(&arena, ctx));
+}
+
+@expects(vec3u(4294967294u, 4294967295u, 0u))
+fn test_arena_shortfall_never_adds_capacity_to_request(ctx: WorkgroupContext) -> vec3u {
+    arena_init(&arena, 0xffffffffu, ctx);
+    let parent = arena_acquire(&arena, 0xfffffffeu, ctx);
+    let failed = arena_acquire(&arena, 0xffffffffu, ctx);
+    let near_limit = arena_max_missing(&arena, ctx);
+    if parent != ARENA_EXHAUSTED { arena_release(&arena, parent, ctx); }
+    arena_init(&arena, 0u, ctx);
+    let failed_empty = arena_acquire(&arena, 0xffffffffu, ctx);
+    let empty = arena_max_missing(&arena, ctx);
+    arena_init(&arena, 0u, ctx);
+    let zero = arena_acquire(&arena, 0u, ctx);
+    return vec3u(near_limit, empty, arena_max_missing(&arena, ctx));
+}
+
+@expects(vec4u(6u, 3u, 6u, 0u))
+fn test_arena_shortfalls_are_independent(ctx: WorkgroupContext) -> vec4u {
+    arena_init(&arena, 3u, ctx);
+    arena_init(&other, 5u, ctx);
+    let failed_a = arena_acquire(&arena, 9u, ctx);
+    let failed_b = arena_acquire(&other, 8u, ctx);
+    let a = arena_max_missing(&arena, ctx);
+    let b = arena_max_missing(&other, ctx);
+    arena_init(&other, 5u, ctx);
+    return vec4u(a, b, arena_max_missing(&arena, ctx), arena_max_missing(&other, ctx));
 }
 

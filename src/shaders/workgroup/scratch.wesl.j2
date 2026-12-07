@@ -1,0 +1,114 @@
+//! Share temporary workgroup storage with Nibe collectives.
+//!
+//! `scratch` holds ordinary 4-byte words; `atomic_scratch` holds atomic 4-byte
+//! words. Their capacities are independent pipeline overrides, measured in
+//! words, not bytes. Each buffer has its own stack allocator. Both start empty
+//! automatically for each workgroup; no initialization call is needed.
+//!
+//! Acquire a region collectively, initialize its contents, then release it in
+//! reverse acquisition order after every lane has finished using it. Pass the
+//! same length or first offset on every lane, in workgroup-uniform control flow,
+//! with the entry point's `ctx` unchanged. Acquisition returns `ARENA_EXHAUSTED`
+//! for zero length or insufficient space without changing existing claims.
+//! Regions are uninitialized. Synchronization within a region is the caller's job.
+//!
+//! Nibe collectives borrow ordinary words from the same arena. Leave their
+//! documented capacity free while retaining your own regions. On exhaustion,
+//! collectives skip accesses to the failed region and record the shortfall;
+//! their results must be discarded. Check `scratch_max_missing` before using
+//! those results for indexing, controlling execution or another operation's
+//! preconditions. Histograms can borrow regions of `atomic_scratch`
+//! through their buffer-pointer API, keeping counts and claim cursors live
+//! across calls. Small algorithm-local variables are separate from these pools.
+//!
+//! Each arena retains its largest shortfall for the workgroup's lifetime.
+//! Read it collectively with `scratch_max_missing` or `atomic_scratch_max_missing`.
+//! The matching `*_report_exhaustion` helpers merge it into caller-owned storage
+//! atomics for host readback. Use separate zero-initialized slots for the two
+//! pools; reporting and release never clear them. All lanes must reach reporting,
+//! including on failure paths. No storage bindings are declared by this module.
+//!
+//! ```wesl
+//! import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+//! import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+//! // Inside an entry point, with every lane participating:
+//! let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+//! if first != ARENA_EXHAUSTED {
+//!     scratch[first + ctx.index] = ctx.index;
+//!     // Use the region, with barriers for cross-lane reads.
+//!     scratch_release(first, ctx);
+//! }
+//! ```
+//!
+//! Each retained buffer costs four bytes per word, rounded up to 16 bytes for
+//! the device limit, plus 16 bytes for its arena metadata. Only statically used
+//! buffers and metadata are retained. At 1024 lanes the default ordinary buffer
+//! alone is 16 KiB: raise the device's workgroup-storage limit or override the
+//! capacity. Account separately for algorithm-local and application storage.
+
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::arena::{Arena, ARENA_EXHAUSTED};
+{% from "workgroup/arena_impl.j2" import acquire, release, max_missing %}
+
+/// Ordinary scratch capacity in 4-byte words. Defaults to four words per lane.
+public override SCRATCH_SIZE: u32 = 4u * WORKGROUP_SIZE;
+
+/// Atomic scratch capacity in 4-byte words. Fits 16 histogram bins plus 16 claim cursors.
+public override ATOMIC_SCRATCH_SIZE: u32 = 32u;
+
+/// Ordinary workgroup words. Access only inside a live acquired region.
+public var<workgroup> scratch: array<u32, SCRATCH_SIZE>;
+
+/// Atomic workgroup words. Access only inside a live acquired region, using atomic operations.
+public var<workgroup> atomic_scratch: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
+
+var<workgroup> scratch_arena: Arena;
+var<workgroup> atomic_scratch_arena: Arena;
+
+{% for prefix, size, tag in [("", "SCRATCH_SIZE", "bits"), ("atomic_", "ATOMIC_SCRATCH_SIZE", "atomic")] %}
+/// Reserves `length` contiguous {{ "atomic " if prefix else "" }}4-byte words, returning the first
+/// offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage only.
+/// All lanes pass the same length and entry-point `ctx`. Zero length or
+/// exhaustion leaves existing regions unchanged. Contents are uninitialized.
+/// Nonzero failures retain the largest shortfall; zero requests do not.
+/// Uses two workgroup barriers. Release successful claims in reverse order.
+{{ scratch(tag) }}
+public fn {{ prefix }}scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
+{{ acquire(prefix ~ "scratch_arena", size) }}
+}
+
+/// Releases the most recently acquired {{ "atomic " if prefix else "" }}region at `first`.
+/// Workgroup collective; compute stage only. All lanes pass the same successful,
+/// unreleased offset and entry-point `ctx`, after finishing their accesses.
+/// Uses two workgroup barriers. Does not clear storage or check ownership.
+{{ scratch(tag) }}
+public fn {{ prefix }}scratch_release(first: u32, ctx: WorkgroupContext) {
+{{ release(prefix ~ "scratch_arena") }}
+}
+
+/// Returns the largest {{ "atomic " if prefix else "ordinary " }}allocation shortfall in 4-byte words,
+/// or zero when no nonzero request has failed in this workgroup. Releases do
+/// not clear it. Workgroup collective; compute stage only. Every lane passes
+/// the entry-point `ctx` in uniform control flow. Uses one workgroup barrier;
+/// the result is workgroup-uniform and may guard a branch containing collectives.
+{{ scratch(tag) }}
+public fn {{ prefix }}scratch_max_missing(ctx: WorkgroupContext) -> u32 {
+{{ max_missing(prefix ~ "scratch_arena") }}
+}
+
+/// Merges the {{ "atomic " if prefix else "ordinary " }}pool's largest shortfall into `destination` with
+/// `atomicMax`. Workgroup collective; compute stage only. All lanes pass the
+/// same storage atomic and entry-point `ctx` in uniform control flow. Uses one
+/// workgroup barrier and at most one storage atomic operation. Initialize the
+/// destination to zero before dispatch; read it after GPU completion. Only
+/// reporters using the same pool capacity may share this slot. Repeatable;
+/// clears neither value and does not publish other storage writes or completion.
+{{ scratch(tag) }}
+@if(unrestricted_pointer_parameters)
+public fn {{ prefix }}scratch_report_exhaustion(destination: ptr<storage, atomic<u32>, read_write>, ctx: WorkgroupContext) {
+    let missing = {{ prefix }}scratch_max_missing(ctx);
+    if ctx.index == 0u && missing != 0u {
+        atomicMax(destination, missing);
+    }
+}
+{% endfor %}

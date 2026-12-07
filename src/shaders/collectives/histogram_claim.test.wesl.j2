@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{
     Histogram,
     histogram,
@@ -11,7 +11,7 @@ import nibe_gpu::collectives::histogram::{
     histogram_read,
 };
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 // How many times each slot was claimed, in tests whose total stays within
 // `WORKGROUP_SIZE` (at most 1024).
@@ -62,7 +62,7 @@ fn {{ test }}_fill_total() -> u32 {
     return total;
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_claims_fill_each_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` adds `j % 3` times, then claims once per add for the same bins,
@@ -102,7 +102,7 @@ fn test_{{ test }}_claims_fill_each_bin(ctx: WorkgroupContext) -> vec4<bool> {
     return vec4(in_range, past_ok, once, histogram_read(&pool, h, {{ size.n }}).start == total);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_claims_past_the_count(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane adds bin `0` once. Lane `0` alone then claims bin `0` two more
@@ -134,7 +134,7 @@ fn test_{{ test }}_claims_past_the_count(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_claims_restart_each_count(ctx: WorkgroupContext) -> vec4<bool> {
     // Two counts each add the last bin once per lane, with a one-shot count in the
@@ -168,7 +168,7 @@ fn test_{{ test }}_claims_restart_each_count(ctx: WorkgroupContext) -> vec4<bool
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_finished_count_becomes_cursors(ctx: WorkgroupContext) -> vec4<bool> {
     // A first count fills every bin of the histogram, and every lane reads it.

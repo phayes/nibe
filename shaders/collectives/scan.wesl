@@ -14,8 +14,8 @@
 //! output buffer:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 //!
 //! @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -49,17 +49,13 @@
 //!   in `nibe_gpu::collectives::reduce`.
 //! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
 //!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-//! - Cost: an inclusive scan takes `2 * ceil(log2(WORKGROUP_SIZE))` workgroup
-//!   barriers, 12 at 64 lanes, and an exclusive scan up to 2 more. A one-lane
-//!   workgroup takes none.
-//! - With `subgroups`, a scan takes 2 barriers when the GPU numbers subgroup lanes
-//!   in `ctx.index` order, as Apple M1 Max does. Otherwise it falls back to the
-//!   cost above plus one barrier and the discarded subgroup work. Vector
-//!   minimums and maximums take this path only above 128 lanes, and cost the
-//!   same in both modes up to 128.
+//! - Temporary storage is acquired and released around each call, adding four
+//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
+//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scratch::{scratch_1a, scratch_4a};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 
 /// One lane's result from `inclusive_scan_sum_total_u32`.
 public struct ScanTotal {
@@ -97,14 +93,14 @@ fn active_lanes_lead_subgroup(lanes: u32) -> bool {
 }
 
 // Checks that this subgroup's lanes follow `ctx.index` order, and stores
-// `through`, the subgroup's combined value, in `scratch_1a[ctx.subgroup_id]`.
+// `through`, the subgroup's combined value, in the region at slot `ctx.subgroup_id`.
 // `rank` is this lane's position among its subgroup's active lanes, and `lanes`
 // is their number. Pass `false` as `usable` from every lane of a subgroup whose
 // own result can't be used, to force the workgroup path. Returns `true` when
 // every subgroup in the workgroup is in order and usable; the result is
 // workgroup-uniform. All lanes must call together. Ends with the barrier in
 // `workgroupUniformLoad`, so every subgroup's value is visible; the caller
-// must release `scratch_1a` after its last read.
+// must release the borrowed region after its last read.
 @if(subgroups)
 fn publish_subgroup_total(
     through: u32,
@@ -112,12 +108,14 @@ fn publish_subgroup_total(
     lanes: u32,
     usable: bool,
     ctx: WorkgroupContext,
+    first: u32,
 ) -> bool {
     // In order means subgroups cover consecutive `ctx.index` ranges, one after another.
     let in_order = subgroupAll(usable && ctx.index == ctx.subgroup_id * ctx.subgroup_size + rank);
     // The last lane holds the combined value of its whole subgroup.
     if rank == lanes - 1u {
-        scratch_1a[ctx.subgroup_id] = through;
+        scratch[first + ctx.subgroup_id] = through;
+
         if !in_order {
             atomicStore(&subgroup_layout_mismatch, 1u);
         }
@@ -126,14 +124,14 @@ fn publish_subgroup_total(
 }
 
 // Checks that this subgroup's lanes follow `ctx.index` order, and stores
-// `through`, the subgroup's combined value, in `scratch_4a[ctx.subgroup_id]`.
+// `through`, the subgroup's combined value, in the region at slot `ctx.subgroup_id`.
 // `rank` is this lane's position among its subgroup's active lanes, and `lanes`
 // is their number. Pass `false` as `usable` from every lane of a subgroup whose
 // own result can't be used, to force the workgroup path. Returns `true` when
 // every subgroup in the workgroup is in order and usable; the result is
 // workgroup-uniform. All lanes must call together. Ends with the barrier in
 // `workgroupUniformLoad`, so every subgroup's value is visible; the caller
-// must release `scratch_4a` after its last read.
+// must release the borrowed region after its last read.
 @if(subgroups)
 fn publish_subgroup_total_vector(
     through: vec4<u32>,
@@ -141,12 +139,24 @@ fn publish_subgroup_total_vector(
     lanes: u32,
     usable: bool,
     ctx: WorkgroupContext,
+    first: u32,
 ) -> bool {
     // In order means subgroups cover consecutive `ctx.index` ranges, one after another.
     let in_order = subgroupAll(usable && ctx.index == ctx.subgroup_id * ctx.subgroup_size + rank);
     // The last lane holds the combined value of its whole subgroup.
     if rank == lanes - 1u {
-        scratch_4a[ctx.subgroup_id] = through;
+        {
+            let words = through;
+
+            scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+
+            scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+
+            scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.z;
+
+            scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.w;
+        }
+
         if !in_order {
             atomicStore(&subgroup_layout_mismatch, 1u);
         }
@@ -158,16 +168,17 @@ fn publish_subgroup_total_vector(
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_f32(value: f32, lane: u32, span: u32) -> f32 {
+fn scan_sum_f32(value: f32, lane: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -175,16 +186,16 @@ fn scan_sum_f32(value: f32, lane: u32, span: u32) -> f32 {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_1a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `0.0` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_f32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_prefix_sum_f32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> f32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 0.0;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -216,8 +227,21 @@ fn subgroup_prefix_sum_f32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 
 ///
 /// @family inclusive_scan_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = inclusive_scan_sum_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -235,17 +259,17 @@ public fn inclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_f32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_f32(value, lane, WORKGROUP_SIZE);
+    return scan_sum_f32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -274,8 +298,21 @@ public fn inclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family exclusive_scan_sum
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = exclusive_scan_sum_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -293,10 +330,10 @@ public fn exclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_f32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -305,31 +342,34 @@ public fn exclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 0.0;
     if lane > 0u {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_sum_f32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_f32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_i32(value: i32, lane: u32, span: u32) -> i32 {
+fn scan_sum_i32(value: i32, lane: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -337,16 +377,16 @@ fn scan_sum_i32(value: i32, lane: u32, span: u32) -> i32 {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_1a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `0i` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_i32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_prefix_sum_i32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> i32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 0i;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -374,8 +414,21 @@ fn subgroup_prefix_sum_i32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 
 ///
 /// @family inclusive_scan_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = inclusive_scan_sum_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -393,17 +446,17 @@ public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_i32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_i32(value, lane, WORKGROUP_SIZE);
+    return scan_sum_i32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -428,8 +481,21 @@ public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family exclusive_scan_sum
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = exclusive_scan_sum_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -447,10 +513,10 @@ public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_i32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -459,31 +525,34 @@ public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 0i;
     if lane > 0u {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_sum_i32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_i32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_u32(value: u32, lane: u32, span: u32) -> u32 {
+fn scan_sum_u32(value: u32, lane: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = earlier + running;
         }
         workgroupBarrier();
@@ -491,16 +560,16 @@ fn scan_sum_u32(value: u32, lane: u32, span: u32) -> u32 {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_1a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `0u` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_u32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_prefix_sum_u32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 0u;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -528,8 +597,21 @@ fn subgroup_prefix_sum_u32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 
 ///
 /// @family inclusive_scan_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = inclusive_scan_sum_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -547,17 +629,17 @@ public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_u32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_u32(value, lane, WORKGROUP_SIZE);
+    return scan_sum_u32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -582,8 +664,21 @@ public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family exclusive_scan_sum
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = exclusive_scan_sum_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -601,10 +696,10 @@ public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_u32(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -613,31 +708,49 @@ public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 0u;
     if lane > 0u {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_sum_u32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_u32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
+fn scan_sum_vec2f(value: vec2f, lane: u32, span: u32, first: u32) -> vec2f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2f>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -645,16 +758,18 @@ fn scan_sum_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2f(0.0)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2f {
+fn subgroup_prefix_sum_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2f(0.0);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2f>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2f>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -688,8 +803,21 @@ fn subgroup_prefix_sum_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = inclusive_scan_sum_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -713,17 +841,18 @@ public fn inclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2f(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec2f(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec2f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -754,8 +883,21 @@ public fn inclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = exclusive_scan_sum_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -779,10 +921,11 @@ public fn exclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2f(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -791,31 +934,64 @@ public fn exclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2f(0.0);
     if lane > 0u {
-        shifted = bitcast<vec2f>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2f>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec2f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec2f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
+fn scan_sum_vec2i(value: vec2i, lane: u32, span: u32, first: u32) -> vec2i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2i>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -823,16 +999,18 @@ fn scan_sum_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2i(0i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2i {
+fn subgroup_prefix_sum_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2i(0i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2i>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2i>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -862,8 +1040,21 @@ fn subgroup_prefix_sum_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = inclusive_scan_sum_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -887,17 +1078,18 @@ public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2i(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec2i(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec2i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -924,8 +1116,21 @@ public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = exclusive_scan_sum_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -949,10 +1154,11 @@ public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2i(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -961,31 +1167,64 @@ public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2i(0i);
     if lane > 0u {
-        shifted = bitcast<vec2i>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2i>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec2i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec2i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
+fn scan_sum_vec2u(value: vec2u, lane: u32, span: u32, first: u32) -> vec2u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2u>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -993,16 +1232,18 @@ fn scan_sum_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2u {
+fn subgroup_prefix_sum_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2u>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2u>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1032,8 +1273,21 @@ fn subgroup_prefix_sum_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = inclusive_scan_sum_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1057,17 +1311,18 @@ public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2u(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec2u(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec2u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1094,8 +1349,21 @@ public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = exclusive_scan_sum_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1119,10 +1387,11 @@ public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec2u(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec2u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1131,31 +1400,65 @@ public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2u(0u);
     if lane > 0u {
-        shifted = bitcast<vec2u>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2u>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec2u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec2u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
+fn scan_sum_vec3f(value: vec3f, lane: u32, span: u32, first: u32) -> vec3f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3f>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1163,16 +1466,22 @@ fn scan_sum_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3f(0.0)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3f {
+fn subgroup_prefix_sum_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3f(0.0);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3f>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1206,8 +1515,21 @@ fn subgroup_prefix_sum_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = inclusive_scan_sum_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1231,17 +1553,18 @@ public fn inclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3f(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec3f(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec3f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1272,8 +1595,21 @@ public fn inclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = exclusive_scan_sum_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1297,10 +1633,11 @@ public fn exclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3f(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1309,31 +1646,66 @@ public fn exclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3f(0.0);
     if lane > 0u {
-        shifted = bitcast<vec3f>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec3f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec3f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
+fn scan_sum_vec3i(value: vec3i, lane: u32, span: u32, first: u32) -> vec3i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3i>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1341,16 +1713,22 @@ fn scan_sum_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3i(0i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3i {
+fn subgroup_prefix_sum_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3i(0i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3i>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1380,8 +1758,21 @@ fn subgroup_prefix_sum_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = inclusive_scan_sum_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1405,17 +1796,18 @@ public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3i(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec3i(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec3i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1442,8 +1834,21 @@ public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = exclusive_scan_sum_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1467,10 +1872,11 @@ public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3i(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1479,31 +1885,66 @@ public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3i(0i);
     if lane > 0u {
-        shifted = bitcast<vec3i>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec3i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec3i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
+fn scan_sum_vec3u(value: vec3u, lane: u32, span: u32, first: u32) -> vec3u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3u>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1511,16 +1952,22 @@ fn scan_sum_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3u {
+fn subgroup_prefix_sum_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3u>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1550,8 +1997,21 @@ fn subgroup_prefix_sum_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = inclusive_scan_sum_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1575,17 +2035,18 @@ public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3u(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec3u(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec3u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1612,8 +2073,21 @@ public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = exclusive_scan_sum_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1637,10 +2111,11 @@ public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                 lanes,
                 usable,
                 ctx,
+                first,
             ) {
-            let earlier = subgroup_prefix_sum_vec3u(rank, lanes, ctx);
+            let earlier = subgroup_prefix_sum_vec3u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1649,31 +2124,67 @@ public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3u(0u);
     if lane > 0u {
-        shifted = bitcast<vec3u>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec3u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec3u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
+fn scan_sum_vec4f(value: vec4f, lane: u32, span: u32, first: u32) -> vec4f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4f>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1681,16 +2192,23 @@ fn scan_sum_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4f(0.0)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4f {
+fn subgroup_prefix_sum_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4f(0.0);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4f>(scratch_4a[slot]);
+        let earlier = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1724,8 +2242,21 @@ fn subgroup_prefix_sum_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = inclusive_scan_sum_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1743,17 +2274,17 @@ public fn inclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4f(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec4f(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec4f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1784,8 +2315,21 @@ public fn inclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = exclusive_scan_sum_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1803,10 +2347,10 @@ public fn exclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4f(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4f(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1815,31 +2359,68 @@ public fn exclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4f(0.0);
     if lane > 0u {
-        shifted = bitcast<vec4f>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec4f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec4f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
+fn scan_sum_vec4i(value: vec4i, lane: u32, span: u32, first: u32) -> vec4i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4i>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -1847,16 +2428,23 @@ fn scan_sum_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4i(0i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4i {
+fn subgroup_prefix_sum_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4i(0i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4i>(scratch_4a[slot]);
+        let earlier = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -1886,8 +2474,21 @@ fn subgroup_prefix_sum_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = inclusive_scan_sum_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1905,17 +2506,17 @@ public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4i(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec4i(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec4i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -1942,8 +2543,21 @@ public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = exclusive_scan_sum_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -1961,10 +2575,10 @@ public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4i(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4i(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -1973,31 +2587,68 @@ public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4i(0i);
     if lane > 0u {
-        shifted = bitcast<vec4i>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec4i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec4i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_sum_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
+fn scan_sum_vec4u(value: vec4u, lane: u32, span: u32, first: u32) -> vec4u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4u>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = earlier + running;
         }
         workgroupBarrier();
@@ -2005,16 +2656,23 @@ fn scan_sum_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
     return running;
 }
 
-// Returns the sum of the values that earlier subgroups stored in `scratch_4a`
+// Returns the sum of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_sum_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4u {
+fn subgroup_prefix_sum_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4u>(scratch_4a[slot]);
+        let earlier = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = earlier + running;
     }
     return subgroupAdd(running);
@@ -2044,8 +2702,21 @@ fn subgroup_prefix_sum_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> ve
 ///
 /// @family inclusive_scan_sum
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = inclusive_scan_sum_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2063,17 +2734,17 @@ public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
         let running = through;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4u(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_sum_vec4u(value, lane, WORKGROUP_SIZE);
+    return scan_sum_vec4u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the sum of `value` over every lane before this one in `ctx.index` order.
@@ -2100,8 +2771,21 @@ public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ///
 /// @family exclusive_scan_sum
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = exclusive_scan_sum_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2119,10 +2803,10 @@ public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
         let through = running + value;
         let usable = true;
 
-        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_sum_vec4u(rank, lanes, ctx);
+        if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_sum_vec4u(rank, lanes, ctx, first);
             let result = earlier + running;
-            // Every lane has read the stored values before another collective reuses `scratch_4a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -2131,31 +2815,51 @@ public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4u(0u);
     if lane > 0u {
-        shifted = bitcast<vec4u>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_sum_vec4u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_sum_vec4u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_f32(value: f32, lane: u32, span: u32) -> f32 {
+fn scan_min_f32(value: f32, lane: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -2163,16 +2867,16 @@ fn scan_min_f32(value: f32, lane: u32, span: u32) -> f32 {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_1a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `bitcast<f32>(0x7f7fffffu)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_f32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_prefix_min_f32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> f32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = bitcast<f32>(0x7f7fffffu);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -2272,8 +2976,21 @@ fn subgroup_inclusive_min_f32(value: f32, rank: u32) -> f32 {
 ///
 /// @family inclusive_scan_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = inclusive_scan_min_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2293,17 +3010,17 @@ public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_f32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_min_f32(value, lane, WORKGROUP_SIZE);
+    return scan_min_f32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -2328,8 +3045,21 @@ public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family exclusive_scan_min
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = exclusive_scan_min_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2350,10 +3080,10 @@ public fn exclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select(bitcast<f32>(0x7f7fffffu), below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_f32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -2362,31 +3092,34 @@ public fn exclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = bitcast<f32>(0x7f7fffffu);
     if lane > 0u {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_min_f32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_f32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_i32(value: i32, lane: u32, span: u32) -> i32 {
+fn scan_min_i32(value: i32, lane: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -2394,16 +3127,16 @@ fn scan_min_i32(value: i32, lane: u32, span: u32) -> i32 {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_1a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `2147483647i` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_i32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_prefix_min_i32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> i32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 2147483647i;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -2503,8 +3236,21 @@ fn subgroup_inclusive_min_i32(value: i32, rank: u32) -> i32 {
 ///
 /// @family inclusive_scan_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = inclusive_scan_min_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2524,17 +3270,17 @@ public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_i32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_min_i32(value, lane, WORKGROUP_SIZE);
+    return scan_min_i32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -2559,8 +3305,21 @@ public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family exclusive_scan_min
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = exclusive_scan_min_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2581,10 +3340,10 @@ public fn exclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select(2147483647i, below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_i32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -2593,31 +3352,34 @@ public fn exclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 2147483647i;
     if lane > 0u {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_min_i32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_i32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_u32(value: u32, lane: u32, span: u32) -> u32 {
+fn scan_min_u32(value: u32, lane: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -2625,16 +3387,16 @@ fn scan_min_u32(value: u32, lane: u32, span: u32) -> u32 {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_1a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `4294967295u` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_u32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_prefix_min_u32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 4294967295u;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -2734,8 +3496,21 @@ fn subgroup_inclusive_min_u32(value: u32, rank: u32) -> u32 {
 ///
 /// @family inclusive_scan_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = inclusive_scan_min_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2755,17 +3530,17 @@ public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_u32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_min_u32(value, lane, WORKGROUP_SIZE);
+    return scan_min_u32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -2790,8 +3565,21 @@ public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family exclusive_scan_min
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = exclusive_scan_min_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2812,10 +3600,10 @@ public fn exclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select(4294967295u, below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_min_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_min_u32(rank, lanes, ctx, first);
             let result = min(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -2824,31 +3612,49 @@ public fn exclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 4294967295u;
     if lane > 0u {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_min_u32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_u32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
+fn scan_min_vec2f(value: vec2f, lane: u32, span: u32, first: u32) -> vec2f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2f>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -2856,16 +3662,18 @@ fn scan_min_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2f(bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2f {
+fn subgroup_prefix_min_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2f(bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2f>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2f>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -2967,8 +3775,21 @@ fn subgroup_inclusive_min_vec2f(value: vec2f, rank: u32) -> vec2f {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = inclusive_scan_min_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -2999,10 +3820,11 @@ public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3010,7 +3832,7 @@ public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
         }
     }
 
-    return scan_min_vec2f(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec2f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -3037,8 +3859,21 @@ public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = exclusive_scan_min_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3070,10 +3905,11 @@ public fn exclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3083,31 +3919,64 @@ public fn exclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2f(bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec2f>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2f>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec2f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec2f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
+fn scan_min_vec2i(value: vec2i, lane: u32, span: u32, first: u32) -> vec2i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2i>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -3115,16 +3984,18 @@ fn scan_min_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2i(2147483647i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2i {
+fn subgroup_prefix_min_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2i(2147483647i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2i>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2i>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -3226,8 +4097,21 @@ fn subgroup_inclusive_min_vec2i(value: vec2i, rank: u32) -> vec2i {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = inclusive_scan_min_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3258,10 +4142,11 @@ public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3269,7 +4154,7 @@ public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
         }
     }
 
-    return scan_min_vec2i(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec2i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -3296,8 +4181,21 @@ public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = exclusive_scan_min_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3329,10 +4227,11 @@ public fn exclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3342,31 +4241,64 @@ public fn exclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2i(2147483647i);
     if lane > 0u {
-        shifted = bitcast<vec2i>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2i>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec2i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec2i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
+fn scan_min_vec2u(value: vec2u, lane: u32, span: u32, first: u32) -> vec2u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2u>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -3374,16 +4306,18 @@ fn scan_min_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2u(4294967295u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2u {
+fn subgroup_prefix_min_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2u(4294967295u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2u>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2u>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -3485,8 +4419,21 @@ fn subgroup_inclusive_min_vec2u(value: vec2u, rank: u32) -> vec2u {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = inclusive_scan_min_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3517,10 +4464,11 @@ public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3528,7 +4476,7 @@ public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
         }
     }
 
-    return scan_min_vec2u(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec2u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -3555,8 +4503,21 @@ public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = exclusive_scan_min_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3588,10 +4549,11 @@ public fn exclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec2u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec2u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3601,31 +4563,65 @@ public fn exclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2u(4294967295u);
     if lane > 0u {
-        shifted = bitcast<vec2u>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2u>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec2u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec2u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
+fn scan_min_vec3f(value: vec3f, lane: u32, span: u32, first: u32) -> vec3f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3f>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -3633,16 +4629,22 @@ fn scan_min_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3f(bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3f {
+fn subgroup_prefix_min_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3f(bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3f>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -3744,8 +4746,21 @@ fn subgroup_inclusive_min_vec3f(value: vec3f, rank: u32) -> vec3f {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = inclusive_scan_min_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3776,10 +4791,11 @@ public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3787,7 +4803,7 @@ public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
         }
     }
 
-    return scan_min_vec3f(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec3f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -3814,8 +4830,21 @@ public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = exclusive_scan_min_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -3847,10 +4876,11 @@ public fn exclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -3860,31 +4890,66 @@ public fn exclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3f(bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec3f>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec3f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec3f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
+fn scan_min_vec3i(value: vec3i, lane: u32, span: u32, first: u32) -> vec3i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3i>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -3892,16 +4957,22 @@ fn scan_min_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3i(2147483647i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3i {
+fn subgroup_prefix_min_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3i(2147483647i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3i>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -4003,8 +5074,21 @@ fn subgroup_inclusive_min_vec3i(value: vec3i, rank: u32) -> vec3i {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = inclusive_scan_min_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4035,10 +5119,11 @@ public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4046,7 +5131,7 @@ public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
         }
     }
 
-    return scan_min_vec3i(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec3i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -4073,8 +5158,21 @@ public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = exclusive_scan_min_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4106,10 +5204,11 @@ public fn exclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4119,31 +5218,66 @@ public fn exclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3i(2147483647i);
     if lane > 0u {
-        shifted = bitcast<vec3i>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec3i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec3i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
+fn scan_min_vec3u(value: vec3u, lane: u32, span: u32, first: u32) -> vec3u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3u>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -4151,16 +5285,22 @@ fn scan_min_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3u(4294967295u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3u {
+fn subgroup_prefix_min_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3u(4294967295u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3u>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -4262,8 +5402,21 @@ fn subgroup_inclusive_min_vec3u(value: vec3u, rank: u32) -> vec3u {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = inclusive_scan_min_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4294,10 +5447,11 @@ public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4305,7 +5459,7 @@ public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
         }
     }
 
-    return scan_min_vec3u(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec3u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -4332,8 +5486,21 @@ public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = exclusive_scan_min_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4365,10 +5532,11 @@ public fn exclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_min_vec3u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_min_vec3u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4378,31 +5546,67 @@ public fn exclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3u(4294967295u);
     if lane > 0u {
-        shifted = bitcast<vec3u>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec3u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec3u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
+fn scan_min_vec4f(value: vec4f, lane: u32, span: u32, first: u32) -> vec4f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4f>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -4410,16 +5614,23 @@ fn scan_min_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4f(bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4f {
+fn subgroup_prefix_min_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4f(bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4f>(scratch_4a[slot]);
+        let earlier = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -4521,8 +5732,21 @@ fn subgroup_inclusive_min_vec4f(value: vec4f, rank: u32) -> vec4f {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = inclusive_scan_min_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4547,10 +5771,17 @@ public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4f(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4558,7 +5789,7 @@ public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
         }
     }
 
-    return scan_min_vec4f(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec4f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -4585,8 +5816,21 @@ public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = exclusive_scan_min_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4612,10 +5856,17 @@ public fn exclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4f(bitcast<f32>(0x7f7fffffu)), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4f(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4f(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4625,31 +5876,68 @@ public fn exclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4f(bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec4f>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec4f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec4f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
+fn scan_min_vec4i(value: vec4i, lane: u32, span: u32, first: u32) -> vec4i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4i>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -4657,16 +5945,23 @@ fn scan_min_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4i(2147483647i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4i {
+fn subgroup_prefix_min_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4i(2147483647i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4i>(scratch_4a[slot]);
+        let earlier = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -4768,8 +6063,21 @@ fn subgroup_inclusive_min_vec4i(value: vec4i, rank: u32) -> vec4i {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = inclusive_scan_min_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4794,10 +6102,17 @@ public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4i(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4805,7 +6120,7 @@ public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
         }
     }
 
-    return scan_min_vec4i(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec4i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -4832,8 +6147,21 @@ public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = exclusive_scan_min_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -4859,10 +6187,17 @@ public fn exclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4i(2147483647i), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4i(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4i(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -4872,31 +6207,68 @@ public fn exclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4i(2147483647i);
     if lane > 0u {
-        shifted = bitcast<vec4i>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec4i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec4i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_min_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
+fn scan_min_vec4u(value: vec4u, lane: u32, span: u32, first: u32) -> vec4u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4u>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = min(earlier, running);
         }
         workgroupBarrier();
@@ -4904,16 +6276,23 @@ fn scan_min_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
     return running;
 }
 
-// Returns the min of the values that earlier subgroups stored in `scratch_4a`
+// Returns the min of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4u(4294967295u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_min_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4u {
+fn subgroup_prefix_min_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4u(4294967295u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4u>(scratch_4a[slot]);
+        let earlier = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = min(earlier, running);
     }
     return subgroupMin(running);
@@ -5015,8 +6394,21 @@ fn subgroup_inclusive_min_vec4u(value: vec4u, rank: u32) -> vec4u {
 ///
 /// @family inclusive_scan_min
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = inclusive_scan_min_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5041,10 +6433,17 @@ public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4u(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -5052,7 +6451,7 @@ public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
         }
     }
 
-    return scan_min_vec4u(value, lane, WORKGROUP_SIZE);
+    return scan_min_vec4u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the min of `value` over every lane before this one in `ctx.index` order.
@@ -5079,8 +6478,21 @@ public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ///
 /// @family exclusive_scan_min
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = exclusive_scan_min_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5106,10 +6518,17 @@ public fn exclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4u(4294967295u), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_min_vec4u(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_min_vec4u(rank, lanes, ctx, first);
                 let result = min(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -5119,31 +6538,51 @@ public fn exclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4u(4294967295u);
     if lane > 0u {
-        shifted = bitcast<vec4u>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_min_vec4u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_min_vec4u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_f32(value: f32, lane: u32, span: u32) -> f32 {
+fn scan_max_f32(value: f32, lane: u32, span: u32, first: u32) -> f32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<f32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<f32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -5151,16 +6590,16 @@ fn scan_max_f32(value: f32, lane: u32, span: u32) -> f32 {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_1a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `-bitcast<f32>(0x7f7fffffu)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_f32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> f32 {
+fn subgroup_prefix_max_f32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> f32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = -bitcast<f32>(0x7f7fffffu);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<f32>(scratch_1a[slot]);
+        let earlier = bitcast<f32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -5260,8 +6699,21 @@ fn subgroup_inclusive_max_f32(value: f32, rank: u32) -> f32 {
 ///
 /// @family inclusive_scan_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = inclusive_scan_max_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5281,17 +6733,17 @@ public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_f32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_max_f32(value, lane, WORKGROUP_SIZE);
+    return scan_max_f32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -5316,8 +6768,21 @@ public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 ///
 /// @family exclusive_scan_max
 /// @variant type=f32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return f32();
+    }
+    let result = exclusive_scan_max_f32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5338,10 +6803,10 @@ public fn exclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select(-bitcast<f32>(0x7f7fffffu), below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_f32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_f32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -5350,31 +6815,34 @@ public fn exclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = -bitcast<f32>(0x7f7fffffu);
     if lane > 0u {
-        shifted = bitcast<f32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<f32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_max_f32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_f32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_i32(value: i32, lane: u32, span: u32) -> i32 {
+fn scan_max_i32(value: i32, lane: u32, span: u32, first: u32) -> i32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<i32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<i32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -5382,16 +6850,16 @@ fn scan_max_i32(value: i32, lane: u32, span: u32) -> i32 {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_1a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `(-2147483647i - 1i)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_i32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> i32 {
+fn subgroup_prefix_max_i32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> i32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = (-2147483647i - 1i);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<i32>(scratch_1a[slot]);
+        let earlier = bitcast<i32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -5491,8 +6959,21 @@ fn subgroup_inclusive_max_i32(value: i32, rank: u32) -> i32 {
 ///
 /// @family inclusive_scan_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = inclusive_scan_max_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5512,17 +6993,17 @@ public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_i32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_max_i32(value, lane, WORKGROUP_SIZE);
+    return scan_max_i32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -5547,8 +7028,21 @@ public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 ///
 /// @family exclusive_scan_max
 /// @variant type=i32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return i32();
+    }
+    let result = exclusive_scan_max_i32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5569,10 +7063,10 @@ public fn exclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select((-2147483647i - 1i), below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_i32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_i32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -5581,31 +7075,34 @@ public fn exclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = (-2147483647i - 1i);
     if lane > 0u {
-        shifted = bitcast<i32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<i32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_max_i32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_i32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_1a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_u32(value: u32, lane: u32, span: u32) -> u32 {
+fn scan_max_u32(value: u32, lane: u32, span: u32, first: u32) -> u32 {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<u32>(scratch_1a[lane - offset]);
+            let earlier = bitcast<u32>(scratch[first + lane - offset]);
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -5613,16 +7110,16 @@ fn scan_max_u32(value: u32, lane: u32, span: u32) -> u32 {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_1a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total`, or `0u` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_1a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_u32(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn subgroup_prefix_max_u32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = 0u;
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<u32>(scratch_1a[slot]);
+        let earlier = bitcast<u32>(scratch[first + slot]);
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -5722,8 +7219,21 @@ fn subgroup_inclusive_max_u32(value: u32, rank: u32) -> u32 {
 ///
 /// @family inclusive_scan_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = inclusive_scan_max_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5743,17 +7253,17 @@ public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 
         let running = through;
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_u32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    return scan_max_u32(value, lane, WORKGROUP_SIZE);
+    return scan_max_u32(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -5778,8 +7288,21 @@ public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 ///
 /// @family exclusive_scan_max
 /// @variant type=u32
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return u32();
+    }
+    let result = exclusive_scan_max_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5800,10 +7323,10 @@ public fn exclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
         let below = subgroupShuffleUp(through, 1u);
         let running = select(0u, below, rank > 0u);
 
-        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_max_u32(rank, lanes, ctx);
+        if publish_subgroup_total(bitcast<u32>(through), rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_max_u32(rank, lanes, ctx, first);
             let result = max(earlier, running);
-            // Every lane has read the stored values before another collective reuses `scratch_1a`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -5812,31 +7335,49 @@ public fn exclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    scratch[first + lane] = bitcast<u32>(value);
+
     workgroupBarrier();
     var shifted = 0u;
     if lane > 0u {
-        shifted = bitcast<u32>(scratch_1a[lane - 1u]);
+        shifted = bitcast<u32>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return scan_max_u32(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_u32(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
+fn scan_max_vec2f(value: vec2f, lane: u32, span: u32, first: u32) -> vec2f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2f>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -5844,16 +7385,18 @@ fn scan_max_vec2f(value: vec2f, lane: u32, span: u32) -> vec2f {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2f(-bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2f {
+fn subgroup_prefix_max_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2f(-bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2f>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2f>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -5955,8 +7498,21 @@ fn subgroup_inclusive_max_vec2f(value: vec2f, rank: u32) -> vec2f {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = inclusive_scan_max_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -5987,10 +7543,11 @@ public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -5998,7 +7555,7 @@ public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
         }
     }
 
-    return scan_max_vec2f(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec2f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -6025,8 +7582,21 @@ public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec2f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2f();
+    }
+    let result = exclusive_scan_max_vec2f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6058,10 +7628,11 @@ public fn exclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6071,31 +7642,64 @@ public fn exclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2f(-bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec2f>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2f>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec2f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec2f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
+fn scan_max_vec2i(value: vec2i, lane: u32, span: u32, first: u32) -> vec2i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2i>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -6103,16 +7707,18 @@ fn scan_max_vec2i(value: vec2i, lane: u32, span: u32) -> vec2i {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2i((-2147483647i - 1i))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2i {
+fn subgroup_prefix_max_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2i((-2147483647i - 1i));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2i>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2i>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -6214,8 +7820,21 @@ fn subgroup_inclusive_max_vec2i(value: vec2i, rank: u32) -> vec2i {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = inclusive_scan_max_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6246,10 +7865,11 @@ public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6257,7 +7877,7 @@ public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
         }
     }
 
-    return scan_max_vec2i(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec2i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -6284,8 +7904,21 @@ public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec2i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2i();
+    }
+    let result = exclusive_scan_max_vec2i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6317,10 +7950,11 @@ public fn exclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6330,31 +7964,64 @@ public fn exclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2i((-2147483647i - 1i));
     if lane > 0u {
-        shifted = bitcast<vec2i>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2i>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec2i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec2i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
+fn scan_max_vec2u(value: vec2u, lane: u32, span: u32, first: u32) -> vec2u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec2u>(running), 0u, 0u);
+        {
+            let words = vec4u(bitcast<vec2u>(running), 0u, 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec2u>(scratch_4a[lane - offset].xy);
+            let earlier = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -6362,16 +8029,18 @@ fn scan_max_vec2u(value: vec2u, lane: u32, span: u32) -> vec2u {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec2u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec2u {
+fn subgroup_prefix_max_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec2u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec2u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec2u>(scratch_4a[slot].xy);
+        let earlier = bitcast<vec2u>(
+                vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -6473,8 +8142,21 @@ fn subgroup_inclusive_max_vec2u(value: vec2u, rank: u32) -> vec2u {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = inclusive_scan_max_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6505,10 +8187,11 @@ public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6516,7 +8199,7 @@ public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
         }
     }
 
-    return scan_max_vec2u(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec2u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -6543,8 +8226,21 @@ public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec2u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec2u();
+    }
+    let result = exclusive_scan_max_vec2u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6576,10 +8272,11 @@ public fn exclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec2u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec2u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6589,31 +8286,65 @@ public fn exclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec2u>(value), 0u, 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec2u>(value), 0u, 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec2u(0u);
     if lane > 0u {
-        shifted = bitcast<vec2u>(scratch_4a[lane - 1u].xy);
+        shifted = bitcast<vec2u>(
+                vec2u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec2u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec2u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
+fn scan_max_vec3f(value: vec3f, lane: u32, span: u32, first: u32) -> vec3f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3f>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -6621,16 +8352,22 @@ fn scan_max_vec3f(value: vec3f, lane: u32, span: u32) -> vec3f {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3f(-bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3f {
+fn subgroup_prefix_max_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3f(-bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3f>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -6732,8 +8469,21 @@ fn subgroup_inclusive_max_vec3f(value: vec3f, rank: u32) -> vec3f {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = inclusive_scan_max_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6764,10 +8514,11 @@ public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6775,7 +8526,7 @@ public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
         }
     }
 
-    return scan_max_vec3f(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec3f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -6802,8 +8553,21 @@ public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec3f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3f();
+    }
+    let result = exclusive_scan_max_vec3f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -6835,10 +8599,11 @@ public fn exclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3f(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -6848,31 +8613,66 @@ public fn exclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3f(-bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec3f>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3f>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec3f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec3f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
+fn scan_max_vec3i(value: vec3i, lane: u32, span: u32, first: u32) -> vec3i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3i>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -6880,16 +8680,22 @@ fn scan_max_vec3i(value: vec3i, lane: u32, span: u32) -> vec3i {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3i((-2147483647i - 1i))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3i {
+fn subgroup_prefix_max_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3i((-2147483647i - 1i));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3i>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -6991,8 +8797,21 @@ fn subgroup_inclusive_max_vec3i(value: vec3i, rank: u32) -> vec3i {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = inclusive_scan_max_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7023,10 +8842,11 @@ public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7034,7 +8854,7 @@ public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
         }
     }
 
-    return scan_max_vec3i(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec3i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -7061,8 +8881,21 @@ public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec3i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3i();
+    }
+    let result = exclusive_scan_max_vec3i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7094,10 +8927,11 @@ public fn exclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3i(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7107,31 +8941,66 @@ public fn exclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3i((-2147483647i - 1i));
     if lane > 0u {
-        shifted = bitcast<vec3i>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3i>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec3i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec3i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
+fn scan_max_vec3u(value: vec3u, lane: u32, span: u32, first: u32) -> vec3u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = vec4u(bitcast<vec3u>(running), 0u);
+        {
+            let words = vec4u(bitcast<vec3u>(running), 0u);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec3u>(scratch_4a[lane - offset].xyz);
+            let earlier = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -7139,16 +9008,22 @@ fn scan_max_vec3u(value: vec3u, lane: u32, span: u32) -> vec3u {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec3u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec3u {
+fn subgroup_prefix_max_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec3u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec3u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec3u>(scratch_4a[slot].xyz);
+        let earlier = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -7250,8 +9125,21 @@ fn subgroup_inclusive_max_vec3u(value: vec3u, rank: u32) -> vec3u {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = inclusive_scan_max_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7282,10 +9170,11 @@ public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7293,7 +9182,7 @@ public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
         }
     }
 
-    return scan_max_vec3u(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec3u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -7320,8 +9209,21 @@ public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec3u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec3u();
+    }
+    let result = exclusive_scan_max_vec3u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7353,10 +9255,11 @@ public fn exclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
                     lanes,
                     usable,
                     ctx,
+                    first,
                 ) {
-                let earlier = subgroup_prefix_max_vec3u(rank, lanes, ctx);
+                let earlier = subgroup_prefix_max_vec3u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7366,31 +9269,67 @@ public fn exclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = vec4u(bitcast<vec3u>(value), 0u);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = vec4u(bitcast<vec3u>(value), 0u);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec3u(0u);
     if lane > 0u {
-        shifted = bitcast<vec3u>(scratch_4a[lane - 1u].xyz);
+        shifted = bitcast<vec3u>(
+                vec3u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec3u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec3u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
+fn scan_max_vec4f(value: vec4f, lane: u32, span: u32, first: u32) -> vec4f {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4f>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -7398,16 +9337,23 @@ fn scan_max_vec4f(value: vec4f, lane: u32, span: u32) -> vec4f {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4f(-bitcast<f32>(0x7f7fffffu))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4f {
+fn subgroup_prefix_max_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4f {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4f(-bitcast<f32>(0x7f7fffffu));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4f>(scratch_4a[slot]);
+        let earlier = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -7509,8 +9455,21 @@ fn subgroup_inclusive_max_vec4f(value: vec4f, rank: u32) -> vec4f {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = inclusive_scan_max_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7535,10 +9494,17 @@ public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4f(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7546,7 +9512,7 @@ public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
         }
     }
 
-    return scan_max_vec4f(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec4f(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -7573,8 +9539,21 @@ public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec4f
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4f();
+    }
+    let result = exclusive_scan_max_vec4f_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7600,10 +9579,17 @@ public fn exclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4f(-bitcast<f32>(0x7f7fffffu)), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4f(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4f(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7613,31 +9599,68 @@ public fn exclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4f(-bitcast<f32>(0x7f7fffffu));
     if lane > 0u {
-        shifted = bitcast<vec4f>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4f>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec4f(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec4f(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
+fn scan_max_vec4i(value: vec4i, lane: u32, span: u32, first: u32) -> vec4i {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4i>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -7645,16 +9668,23 @@ fn scan_max_vec4i(value: vec4i, lane: u32, span: u32) -> vec4i {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4i((-2147483647i - 1i))` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4i {
+fn subgroup_prefix_max_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4i {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4i((-2147483647i - 1i));
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4i>(scratch_4a[slot]);
+        let earlier = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -7756,8 +9786,21 @@ fn subgroup_inclusive_max_vec4i(value: vec4i, rank: u32) -> vec4i {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = inclusive_scan_max_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7782,10 +9825,17 @@ public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4i(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7793,7 +9843,7 @@ public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
         }
     }
 
-    return scan_max_vec4i(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec4i(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -7820,8 +9870,21 @@ public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec4i
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4i();
+    }
+    let result = exclusive_scan_max_vec4i_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -7847,10 +9910,17 @@ public fn exclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4i((-2147483647i - 1i)), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4i(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4i(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -7860,31 +9930,68 @@ public fn exclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4i((-2147483647i - 1i));
     if lane > 0u {
-        shifted = bitcast<vec4i>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4i>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec4i(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec4i(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 // Computes an inclusive prefix for each `lane`, combining at most `span`
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `scratch_4a`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_max_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
+fn scan_max_vec4u(value: vec4u, lane: u32, span: u32, first: u32) -> vec4u {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for(var offset = 1u; offset < span; offset *= 2u) {
-        scratch_4a[lane] = bitcast<vec4u>(running);
+        {
+            let words = bitcast<vec4u>(running);
+
+            scratch[first + 4u * (lane) + 0u] = words.x;
+
+            scratch[first + 4u * (lane) + 1u] = words.y;
+
+            scratch[first + 4u * (lane) + 2u] = words.z;
+
+            scratch[first + 4u * (lane) + 3u] = words.w;
+        }
+
         workgroupBarrier();
         if lane >= offset {
-            let earlier = bitcast<vec4u>(scratch_4a[lane - offset]);
+            let earlier = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 4u * (lane - offset) + 0u],
+                        scratch[first + 4u * (lane - offset) + 1u],
+                        scratch[first + 4u * (lane - offset) + 2u],
+                        scratch[first + 4u * (lane - offset) + 3u],
+                    ),
+                );
             running = max(earlier, running);
         }
         workgroupBarrier();
@@ -7892,16 +9999,23 @@ fn scan_max_vec4u(value: vec4u, lane: u32, span: u32) -> vec4u {
     return running;
 }
 
-// Returns the max of the values that earlier subgroups stored in `scratch_4a`
+// Returns the max of the values that earlier subgroups stored in the borrowed region
 // through `publish_subgroup_total_vector`, or `vec4u(0u)` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `scratch_4a` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_max_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext) -> vec4u {
+fn subgroup_prefix_max_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> vec4u {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = vec4u(0u);
     for(var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<vec4u>(scratch_4a[slot]);
+        let earlier = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (slot) + 0u],
+                    scratch[first + 4u * (slot) + 1u],
+                    scratch[first + 4u * (slot) + 2u],
+                    scratch[first + 4u * (slot) + 3u],
+                ),
+            );
         running = max(earlier, running);
     }
     return subgroupMax(running);
@@ -8003,8 +10117,21 @@ fn subgroup_inclusive_max_vec4u(value: vec4u, rank: u32) -> vec4u {
 ///
 /// @family inclusive_scan_max
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = inclusive_scan_max_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -8029,10 +10156,17 @@ public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
             let running = through;
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4u(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -8040,7 +10174,7 @@ public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
         }
     }
 
-    return scan_max_vec4u(value, lane, WORKGROUP_SIZE);
+    return scan_max_vec4u(value, lane, WORKGROUP_SIZE, first);
 }
 
 /// Returns the max of `value` over every lane before this one in `ctx.index` order.
@@ -8067,8 +10201,21 @@ public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ///
 /// @family exclusive_scan_max
 /// @variant type=vec4u
-/// @scratch 4a
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return vec4u();
+    }
+    let result = exclusive_scan_max_vec4u_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn exclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -8094,10 +10241,17 @@ public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
             let below = subgroupShuffleUp(through, 1u);
             let running = select(vec4u(0u), below, rank > 0u);
 
-            if publish_subgroup_total_vector(bitcast<vec4u>(through), rank, lanes, usable, ctx) {
-                let earlier = subgroup_prefix_max_vec4u(rank, lanes, ctx);
+            if publish_subgroup_total_vector(
+                    bitcast<vec4u>(through),
+                    rank,
+                    lanes,
+                    usable,
+                    ctx,
+                    first,
+                ) {
+                let earlier = subgroup_prefix_max_vec4u(rank, lanes, ctx, first);
                 let result = max(earlier, running);
-                // Every lane has read the stored values before another collective reuses `scratch_4a`.
+                // Every lane has read the stored values before another collective reuses the borrowed region.
                 workgroupBarrier();
                 return result;
             }
@@ -8107,15 +10261,34 @@ public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    scratch_4a[lane] = bitcast<vec4u>(value);
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+
+    {
+        let words = bitcast<vec4u>(value);
+
+        scratch[first + 4u * (lane) + 0u] = words.x;
+
+        scratch[first + 4u * (lane) + 1u] = words.y;
+
+        scratch[first + 4u * (lane) + 2u] = words.z;
+
+        scratch[first + 4u * (lane) + 3u] = words.w;
+    }
+
     workgroupBarrier();
     var shifted = vec4u(0u);
     if lane > 0u {
-        shifted = bitcast<vec4u>(scratch_4a[lane - 1u]);
+        shifted = bitcast<vec4u>(
+                vec4u(
+                    scratch[first + 4u * (lane - 1u) + 0u],
+                    scratch[first + 4u * (lane - 1u) + 1u],
+                    scratch[first + 4u * (lane - 1u) + 2u],
+                    scratch[first + 4u * (lane - 1u) + 3u],
+                ),
+            );
     }
     workgroupBarrier();
-    return scan_max_vec4u(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_max_vec4u(shifted, lane, WORKGROUP_SIZE - 1u, first);
 }
 
 /// Returns the sum of `value` over this lane and every lane before it in
@@ -8141,15 +10314,28 @@ public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 /// `nibe_gpu::collectives::allocate`, which returns `through - value` as the
 /// offset.
 ///
-/// Cost: the barriers of `inclusive_scan_sum_u32`, plus 2 more on its workgroup
-/// path. With `subgroups`, when the GPU numbers subgroup lanes in `ctx.index`
-/// order, the total costs 1 more barrier: 3 in all.
-///
 /// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-/// @scratch 1a
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
 public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return ScanTotal(0u, 0u);
+    }
+    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_total_u32_scratch(
+    value: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> ScanTotal {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -8163,33 +10349,33 @@ public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> Sca
         let rank = subgroupExclusiveAdd(1u);
         let lanes = subgroupAdd(1u);
         let within = subgroupInclusiveAdd(value);
-        if publish_subgroup_total(within, rank, lanes, true, ctx) {
-            let through = subgroup_prefix_sum_u32(rank, lanes, ctx) + within;
+        if publish_subgroup_total(within, rank, lanes, true, ctx, first) {
+            let through = subgroup_prefix_sum_u32(rank, lanes, ctx, first) + within;
             // Lanes read only the totals of subgroups before their own, so the
             // last subgroup's slot is never read as a total. The last slot is
             // either that slot or one no subgroup uses, so lane
             // `WORKGROUP_SIZE - 1`, the last subgroup's writer, may reuse it.
             if lane == WORKGROUP_SIZE - 1u {
-                scratch_1a[WORKGROUP_SIZE - 1u] = through;
+                scratch[first + WORKGROUP_SIZE - 1u] = through;
             }
             // Every lane has read the subgroup totals, and the total is visible.
             workgroupBarrier();
-            let last = scratch_1a[WORKGROUP_SIZE - 1u];
-            // Every lane has read the total before another collective reuses `scratch_1a`.
+            let last = scratch[first + WORKGROUP_SIZE - 1u];
+            // Every lane has read the total before another collective reuses the borrowed region.
             workgroupBarrier();
             return ScanTotal(through, last);
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    // The last lane's running sum is the total; share it through `scratch_1a`,
+    // The last lane's running sum is the total; share it through the borrowed region,
     // which the scan has released.
-    let running = scan_sum_u32(value, lane, WORKGROUP_SIZE);
+    let running = scan_sum_u32(value, lane, WORKGROUP_SIZE, first);
     if lane == WORKGROUP_SIZE - 1u {
-        scratch_1a[0] = running;
+        scratch[first + 0] = running;
     }
     workgroupBarrier();
-    let total = scratch_1a[0];
+    let total = scratch[first + 0];
     workgroupBarrier();
     return ScanTotal(running, total);
 }

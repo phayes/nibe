@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::collectives::scan::inclusive_scan_sum_u32;
 import nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32;
@@ -227,7 +227,7 @@ fn test_segmented_out_of_order_subgroups_use_workgroup_path_{{ t.name }}(ctx: Wo
 }
 {% endfor %}
 
-// Fills `scratch_1a` with a marker, runs `segmented_inclusive_scan_sum_u32`
+// Fills `ordinary scratch` with a marker, runs `segmented_inclusive_scan_sum_u32`
 // with `scan_ctx`, and returns whether slot `ceil(WORKGROUP_SIZE / 4)` changed.
 // The scan's results are checked elsewhere.
 //
@@ -237,11 +237,11 @@ fn test_segmented_out_of_order_subgroups_use_workgroup_path_{{ t.name }}(ctx: Wo
 // probe keeps its marker on the subgroup path in a workgroup of 3 or more lanes.
 fn segmented_rewrites_probe(lane: u32, scan_ctx: WorkgroupContext) -> bool {
     let marker = 0xa5a5a5a5u;
-    scratch_1a[lane] = marker;
+    scratch[lane] = marker;
     workgroupBarrier();
     _ = segmented_inclusive_scan_sum_u32(1u, starts(GROWING, lane), scan_ctx);
     let probe = min((WORKGROUP_SIZE + 3u) / 4u, WORKGROUP_SIZE - 1u);
-    let rewritten = scratch_1a[probe] != marker;
+    let rewritten = scratch[probe] != marker;
     workgroupBarrier();
     return rewritten;
 }
@@ -306,7 +306,7 @@ fn test_segmented_sum_total_u32(ctx: WorkgroupContext) -> vec2<bool> {
 
 @expects(vec4<bool>(true))
 fn test_segmented_sequential_calls_reuse_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // Segmented calls share `scratch_1a` with other collectives. The second
+    // Segmented calls share `ordinary scratch` with other collectives. The second
     // segmented call scans the first call's results.
     let lane = ctx.index;
     let flag = starts(LONG_AND_SINGLE, lane);

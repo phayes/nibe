@@ -617,7 +617,7 @@ mod tests {
                 .map(|(name, value)| {
                     (
                         wesl::mangler::EscapeMangler
-                            .mangle(&"nibe_gpu::workgroup".parse().unwrap(), name),
+                            .mangle(&"nibe_gpu::workgroup::context".parse().unwrap(), name),
                         f64::from(value),
                     )
                 })

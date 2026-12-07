@@ -4,8 +4,8 @@
 //! This example overwrites every lane's value with the value the last lane read:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::broadcast::broadcast_u32;
 //!
 //! @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -24,7 +24,7 @@
 //!   contains more collectives.
 //! - To combine a `bool` from every lane, use `nibe_gpu::collectives::vote`.
 
-import nibe_gpu::workgroup::{WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::context::{WorkgroupContext, require_workgroup_config};
 
 // All `broadcast` variants share this slot, which holds up to four 32-bit words.
 var<workgroup> broadcast_slot: vec4<u32>;

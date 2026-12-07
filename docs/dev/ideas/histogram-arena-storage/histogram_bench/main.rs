@@ -81,8 +81,8 @@ impl Variant {
 }
 
 const PRELUDE: &str = r#"
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{
     Histogram, histogram_begin, histogram_add, histogram_finish,
     histogram_read, histogram_claim_start, histogram_claim,
@@ -102,15 +102,15 @@ override CLAIM: bool;
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> out: array<u32>;
 
-var<workgroup> atomic_pool: array<atomic<u32>, ARENA_WORDS>;
-var<workgroup> plain_pool: array<u32, ARENA_WORDS>;
+var<workgroup> atomic_pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
+var<workgroup> plain_pool: array<u32, ATOMIC_SCRATCH_SIZE>;
 
 // The atomic module's add and claim, with the collective signatures.
-fn atomic_add(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
+fn atomic_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
     histogram_add(pool, h, bin);
 }
 
-fn atomic_claim(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
+fn atomic_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
     return histogram_claim(pool, h, cursors, bin);
 }
 
@@ -191,8 +191,8 @@ fn @MODE_@VARIANT(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u) {
 // Workgroup storage an arena could manage, accessed as plain words, as atomic
 // words, or (for comparison) as a typed `vec4<u32>` array.
 const ACCESS_PRELUDE: &str = r#"
-var<workgroup> arena_plain: array<u32, ARENA_WORDS>;
-var<workgroup> arena_atomic: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> arena_plain: array<u32, ATOMIC_SCRATCH_SIZE>;
+var<workgroup> arena_atomic: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 var<workgroup> arena_vec: array<vec4<u32>, WORKGROUP_SIZE>;
 
 fn w_plain_load(i: u32) -> u32 { return arena_plain[i]; }
@@ -399,7 +399,7 @@ struct Config {
     rounds: u32,
     key_blocks: u32,
     claim: bool,
-    /// `ARENA_WORDS`: the size of every workgroup word array.
+    /// `ATOMIC_SCRATCH_SIZE`: the size of every workgroup word array.
     words: u32,
 }
 
@@ -476,11 +476,11 @@ impl Gpu {
         };
         let constants = [
             (
-                library("nibe_gpu::workgroup", "WORKGROUP_SIZE")?,
+                library("nibe_gpu::workgroup::context", "WORKGROUP_SIZE")?,
                 config.workgroup_size,
             ),
             (
-                library("nibe_gpu::core::arena", "ARENA_WORDS")?,
+                library("nibe_gpu::workgroup::scratch", "ATOMIC_SCRATCH_SIZE")?,
                 config.words,
             ),
             ("BINS".to_string(), config.bins),

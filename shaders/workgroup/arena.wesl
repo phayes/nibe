@@ -1,3 +1,4 @@
+// Generated from src/shaders/workgroup/arena.wesl.j2. Do not edit.
 //! Share workgroup buffer space between cooperating functions using a stack of
 //! temporary regions. Acquire a region, use it, then release it in reverse
 //! acquisition order. Nested calls can acquire their own space while preserving
@@ -11,7 +12,7 @@
 //! of `u32`, `atomic<u32>`, or another element type. Capacity and lengths are in
 //! elements of that array; allocation adds no alignment padding. Use separate
 //! arenas for separate buffers, and keep the metadata outside the managed space.
-//! An `Arena` occupies 12 bytes, counted as 16 toward the workgroup storage limit.
+//! An `Arena` occupies 16 bytes, including exhaustion tracking.
 //!
 //! All invocations must call initialization, acquisition, and release in the
 //! same order, in workgroup-uniform control flow. Each call receives the same
@@ -34,6 +35,20 @@
 //! The allocator does not check ownership, release order, or accesses to the
 //! backing buffer. It does not allocate independently for individual lanes.
 //!
+//! ### Exhaustion reporting
+//!
+//! Each arena retains the largest shortfall from a failed nonzero acquisition,
+//! in backing-array elements. `arena_max_missing` reads it collectively;
+//! `arena_report_exhaustion` merges it into a caller-owned storage atomic for
+//! host readback. Zero means no exhaustion since initialization. Releases and
+//! reporting do not clear it; `arena_init` does. Report before reinitializing.
+//! Zero-length requests return `ARENA_EXHAUSTED` without recording exhaustion.
+//!
+//! Give each independently sized arena its own report slot, initialized to zero
+//! before dispatch. Reports from workgroups using the same capacity and element
+//! units may share a slot. Read it after GPU completion. It measures the largest
+//! observed shortfall, not allocations skipped because of a previous failure.
+//!
 //! ### Use a region
 //!
 //! This entry point exchanges one value per invocation through a temporary
@@ -41,9 +56,9 @@
 //! The host sets `WORKGROUP_SIZE`; no arena-specific override is needed.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
-//! import nibe_gpu::core::arena::{
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! import nibe_gpu::workgroup::arena::{
 //!     Arena, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release,
 //! };
 //!
@@ -70,40 +85,7 @@
 //! Release synchronizes workgroup memory, not storage-buffer writes. Arenas do
 //! not coordinate different workgroups or manage device-wide storage lifetimes.
 //!
-//! ### Share one buffer with library functions
-//!
-//! Library functions that take workgroup storage, such as
-//! `nibe_gpu::collectives::histogram`, take a pointer to one buffer type:
-//! `array<atomic<u32>, ARENA_WORDS>`. Declare one buffer of that type and
-//! manage it with an arena, so those functions and your own code can take
-//! regions of the same storage:
-//!
-//! ```wesl
-//! public import nibe_gpu::core::arena::ARENA_WORDS;
-//! var<workgroup> arena: Arena;
-//! var<workgroup> words: array<atomic<u32>, ARENA_WORDS>;
-//! ```
-//!
-//! Then call `arena_init(&arena, ARENA_WORDS, ctx)`. The host sets
-//! `ARENA_WORDS` when it creates the pipeline; it has no default. The buffer
-//! uses `4 * ARENA_WORDS` bytes of workgroup storage, rounded up to a multiple
-//! of 16 for the device limit. Write the array type out in full, not through an
-//! alias: Naga treats an alias as a different type when it is passed by pointer.
-//!
-//! In your own regions, read and write the words with `atomicLoad` and
-//! `atomicStore`. They need no atomic read-modify-write unless lanes update the
-//! same word, and still need barriers between one lane's write and another's
-//! read. Store other 32-bit types with `bitcast`, and vectors one component
-//! per word.
-
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::{WorkgroupContext, require_workgroup_config};
-
-/// The number of words in the shared workgroup buffer,
-/// `array<atomic<u32>, ARENA_WORDS>`, that library functions taking workgroup
-/// storage use. The host must set it when it creates the pipeline; it has no
-/// default.
-public override ARENA_WORDS: u32;
+import nibe_gpu::workgroup::context::{WorkgroupContext, require_workgroup_config};
 
 /// A contiguous region of a caller-owned buffer, measured in elements.
 /// This descriptor holds no buffer reference and performs no bounds checks.
@@ -127,6 +109,8 @@ public struct Arena {
     top: u32,
     /// Internal publication slot for the collective acquisition result.
     result: u32,
+    /// Largest failed nonzero request's shortfall, in backing-buffer elements.
+    max_missing: u32,
 }
 
 /// Initializes an empty arena of `capacity` elements, which may be zero.
@@ -148,6 +132,7 @@ public fn arena_init(arena: ptr<workgroup, Arena>, capacity: u32, ctx: Workgroup
         (*arena).capacity = capacity;
         (*arena).top = 0u;
         (*arena).result = ARENA_EXHAUSTED;
+        (*arena).max_missing = 0u;
     }
     workgroupBarrier();
 }
@@ -155,6 +140,8 @@ public fn arena_init(arena: ptr<workgroup, Arena>, capacity: u32, ctx: Workgroup
 /// Reserves `length` contiguous elements and returns their first index, or
 /// `ARENA_EXHAUSTED` if `length` is zero or exceeds the remaining capacity.
 /// Failure leaves all existing claims and the allocation cursor unchanged.
+/// Records the largest nonzero request's shortfall for exhaustion reporting;
+/// zero-length requests do not change that report.
 /// Workgroup collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same initialized
@@ -174,7 +161,10 @@ public fn arena_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: Workgrou
     if ctx.index == 0u {
         (*arena).result = ARENA_EXHAUSTED;
         // Subtract first so oversized requests cannot wrap into the arena.
-        if length > 0u && length <= (*arena).capacity - (*arena).top {
+        let remaining = (*arena).capacity - (*arena).top;
+        if length > remaining {
+            (*arena).max_missing = max((*arena).max_missing, length - remaining);
+        } else if length > 0u {
             (*arena).result = (*arena).top;
             (*arena).top += length;
         }
@@ -203,4 +193,35 @@ public fn arena_release(arena: ptr<workgroup, Arena>, first: u32, ctx: Workgroup
         (*arena).top = first;
     }
     workgroupBarrier();
+}
+
+/// Returns the largest allocation shortfall since `arena_init`, or zero when
+/// no nonzero request has failed. Measured in backing-buffer elements.
+/// Workgroup collective; compute stage only. Every lane passes the same
+/// initialized arena and entry-point `ctx`, in uniform control flow.
+/// Uses one workgroup barrier; the result is workgroup-uniform. Does not clear it.
+@if(unrestricted_pointer_parameters)
+public fn arena_max_missing(arena: ptr<workgroup, Arena>, ctx: WorkgroupContext) -> u32 {
+    require_workgroup_config();
+    return workgroupUniformLoad(&(*arena).max_missing);
+}
+
+/// Merges this arena's largest shortfall into `destination` with `atomicMax`.
+/// Workgroup collective; compute stage only. Every lane passes the same
+/// initialized arena, storage atomic and entry-point `ctx` in uniform control
+/// flow. Uses one workgroup barrier and at most one storage atomic operation.
+/// Initialize the destination to zero before dispatch and read it after GPU
+/// completion. Concurrent reporters must use the same capacity and element
+/// units. Reporting is repeatable and clears neither value. It does not publish
+/// other storage writes or signal dispatch completion.
+@if(unrestricted_pointer_parameters)
+public fn arena_report_exhaustion(
+    arena: ptr<workgroup, Arena>,
+    destination: ptr<storage, atomic<u32>, read_write>,
+    ctx: WorkgroupContext,
+) {
+    let missing = arena_max_missing(arena, ctx);
+    if ctx.index == 0u && missing != 0u {
+        atomicMax(destination, missing);
+    }
 }

@@ -1,3 +1,4 @@
+{% from "collectives/scratch_words.j2" import pack_words, unpack_words, store_words, load_words %}
 //! [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 //! Each invocation (lane) receives the running value at its own position.
 //!
@@ -13,8 +14,8 @@
 //! output buffer:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 //!
 //! @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -48,17 +49,14 @@
 //!   in `nibe_gpu::collectives::reduce`.
 //! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
 //!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-//! - Cost: an inclusive scan takes `2 * ceil(log2(WORKGROUP_SIZE))` workgroup
-//!   barriers, 12 at 64 lanes, and an exclusive scan up to 2 more. A one-lane
-//!   workgroup takes none.
-//! - With `subgroups`, a scan takes 2 barriers when the GPU numbers subgroup lanes
-//!   in `ctx.index` order, as Apple M1 Max does. Otherwise it falls back to the
-//!   cost above plus one barrier and the discarded subgroup work. Vector
-//!   minimums and maximums take this path only above 128 lanes, and cost the
-//!   same in both modes up to 128.
+//! - Temporary storage is acquired and released around each call, adding four
+//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
+//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scratch::{scratch_1a, scratch_4a};
+
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 
 /// One lane's result from `inclusive_scan_sum_total_u32`.
 public struct ScanTotal {
@@ -77,28 +75,32 @@ var<workgroup> subgroup_layout_mismatch: atomic<u32>;
 {% from "collectives/ops.j2" import ballot_helpers %}
 {{ ballot_helpers() }}
 {#
-  `publish_subgroup_total` stores scalar bits in `scratch_1a`;
+  `publish_subgroup_total` stores scalar bits in the borrowed region;
   `publish_subgroup_total_vector` stores vector bits, padded to four words, in
-  `scratch_4a`.
+  four consecutive scalar words per slot.
 #}
-{% for suffix, bank, word in [("", "scratch_1a", "u32"), ("_vector", "scratch_4a", "vec4<u32>")] %}
+{% for suffix, word in [("", "u32"), ("_vector", "vec4<u32>")] %}
 
 // Checks that this subgroup's lanes follow `ctx.index` order, and stores
-// `through`, the subgroup's combined value, in `{{ bank }}[ctx.subgroup_id]`.
+// `through`, the subgroup's combined value, in the region at slot `ctx.subgroup_id`.
 // `rank` is this lane's position among its subgroup's active lanes, and `lanes`
 // is their number. Pass `false` as `usable` from every lane of a subgroup whose
 // own result can't be used, to force the workgroup path. Returns `true` when
 // every subgroup in the workgroup is in order and usable; the result is
 // workgroup-uniform. All lanes must call together. Ends with the barrier in
 // `workgroupUniformLoad`, so every subgroup's value is visible; the caller
-// must release `{{ bank }}` after its last read.
+// must release the borrowed region after its last read.
 @if(subgroups)
-fn publish_subgroup_total{{ suffix }}(through: {{ word }}, rank: u32, lanes: u32, usable: bool, ctx: WorkgroupContext) -> bool {
+fn publish_subgroup_total{{ suffix }}(through: {{ word }}, rank: u32, lanes: u32, usable: bool, ctx: WorkgroupContext, first: u32) -> bool {
     // In order means subgroups cover consecutive `ctx.index` ranges, one after another.
     let in_order = subgroupAll(usable && ctx.index == ctx.subgroup_id * ctx.subgroup_size + rank);
     // The last lane holds the combined value of its whole subgroup.
     if rank == lanes - 1u {
-        {{ bank }}[ctx.subgroup_id] = through;
+        {% if suffix == "" %}
+        scratch[first + ctx.subgroup_id] = through;
+{% else %}
+        {{ store_words({"lanes": 4}, "ctx.subgroup_id", "through", true) }}
+{% endif %}
         if !in_order {
             atomicStore(&subgroup_layout_mismatch, 1u);
         }
@@ -108,17 +110,17 @@ fn publish_subgroup_total{{ suffix }}(through: {{ word }}, rank: u32, lanes: u32
 {% endfor %}
 
 {% from "identity.j2" import collective_identity %}
-{% from "collectives/scratch_words.j2" import scratch_bank, pack_words, unpack_words %}
+
 {% from "collectives/ops.j2" import combine, subgroup_builtin %}
 {% for op in ["sum", "min", "max"] %}
 {% for t in types() %}
 {#
   `identity` is the scan result when there are no preceding values (an empty
   prefix). `combined` applies the selected operation to `earlier` and `running`.
-  `bank` holds one value per lane, and `publish` stores a subgroup's value in it.
+  The region holds one value per lane, and `publish` stores a subgroup's value in it.
 #}
 {% set identity = collective_identity(op, t) %}
-{% set bank = scratch_bank(t) %}
+
 {% set publish = "publish_subgroup_total" if t.lanes == 1 else "publish_subgroup_total_vector" %}
 {% set combined = combine(op, "earlier", "running") %}
 {% set subgroup_op = subgroup_builtin(op) %}
@@ -127,16 +129,16 @@ fn publish_subgroup_total{{ suffix }}(through: {{ word }}, rank: u32, lanes: u32
 // values: each lane covers itself and up to `span - 1` lanes below it. Pass
 // `WORKGROUP_SIZE` to cover every lane. All lanes must call together, with
 // `lane` equal to their local invocation index and the same `span`. Uses
-// `{{ bank }}`. When `span` is above one, the last round ends with a workgroup
+// the borrowed region. When `span` is above one, the last round ends with a workgroup
 // barrier after the final scratch read; otherwise no scratch is touched.
-fn scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, lane: u32, span: u32) -> {{ t.wgsl }} {
+fn scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, lane: u32, span: u32, first: u32) -> {{ t.wgsl }} {
     var running = value;
     // Double the covered range; barriers protect scratch reads and reuse.
     for (var offset = 1u; offset < span; offset *= 2u) {
-        {{ bank }}[lane] = {{ pack_words(t, "running") }};
+        {{ store_words(t, "lane", "running") }}
         workgroupBarrier();
         if lane >= offset {
-            let earlier = {{ unpack_words(t, bank ~ "[lane - offset]") }};
+            let earlier = {{ load_words(t, "lane - offset") }};
             running = {{ combined }};
         }
         workgroupBarrier();
@@ -144,16 +146,16 @@ fn scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, lane: u32, span: u32) -> {{ t
     return running;
 }
 
-// Returns the {{ op }} of the values that earlier subgroups stored in `{{ bank }}`
+// Returns the {{ op }} of the values that earlier subgroups stored in the borrowed region
 // through `{{ publish }}`, or `{{ identity }}` in subgroup `0`. Call only
 // after it returned `true`; `rank` and `lanes` are the values passed to it.
-// Reads `{{ bank }}` without releasing it.
+// Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_prefix_{{ op }}_{{ t.name }}(rank: u32, lanes: u32, ctx: WorkgroupContext) -> {{ t.wgsl }} {
+fn subgroup_prefix_{{ op }}_{{ t.name }}(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> {{ t.wgsl }} {
     // Each lane combines every `lanes`-th earlier value, then the subgroup combines its lanes.
     var running = {{ identity }};
     for (var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = {{ unpack_words(t, bank ~ "[slot]") }};
+        let earlier = {{ load_words(t, "slot") }};
         running = {{ combined }};
     }
     return {{ subgroup_op }}(running);
@@ -232,8 +234,21 @@ fn subgroup_inclusive_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, rank: u32) -> {
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 {{ variant(kind ~ "_scan_" ~ op, type=t) }}
-{{ scratch("1a" if t.lanes == 1 else "4a") }}
+/// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+{{ scratch("bits") }}
 public fn {{ kind }}_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: WorkgroupContext) -> {{ t.wgsl }} {
+    let first = scratch_acquire({{ "WORKGROUP_SIZE" if t.lanes == 1 else "4u * WORKGROUP_SIZE" }}, ctx);
+    if first == ARENA_EXHAUSTED {
+        return {{ t.wgsl }}();
+    }
+    let result = {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, ctx: WorkgroupContext, first: u32) -> {{ t.wgsl }} {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -273,10 +288,10 @@ public fn {{ kind }}_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: Workgr
         let running = select({{ identity }}, below, rank > 0u);
 {% endif %}
 {% endif %}
-        if {{ publish }}({{ pack_words(t, "through") }}, rank, lanes, usable, ctx) {
-            let earlier = subgroup_prefix_{{ op }}_{{ t.name }}(rank, lanes, ctx);
+        if {{ publish }}({{ pack_words(t, "through") }}, rank, lanes, usable, ctx, first) {
+            let earlier = subgroup_prefix_{{ op }}_{{ t.name }}(rank, lanes, ctx, first);
             let result = {{ combined }};
-            // Every lane has read the stored values before another collective reuses `{{ bank }}`.
+            // Every lane has read the stored values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
         }
@@ -286,20 +301,20 @@ public fn {{ kind }}_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: Workgr
 {% endif %}
     }
 {% if kind == "inclusive" %}
-    return scan_{{ op }}_{{ t.name }}(value, lane, WORKGROUP_SIZE);
+    return scan_{{ op }}_{{ t.name }}(value, lane, WORKGROUP_SIZE, first);
 {% else %}
 
     // Shift inputs by one lane, with the identity in lane `0`, then scan.
     // Only `WORKGROUP_SIZE - 1` shifted values are needed above the identity.
-    // Finish scratch reads before the helper reuses the bank, even with no rounds.
-    {{ bank }}[lane] = {{ pack_words(t, "value") }};
+    // Finish scratch reads before the helper reuses the region, even with no rounds.
+    {{ store_words(t, "lane", "value") }}
     workgroupBarrier();
     var shifted = {{ identity }};
     if lane > 0u {
-        shifted = {{ unpack_words(t, bank ~ "[lane - 1u]") }};
+        shifted = {{ load_words(t, "lane - 1u") }};
     }
     workgroupBarrier();
-    return scan_{{ op }}_{{ t.name }}(shifted, lane, WORKGROUP_SIZE - 1u);
+    return scan_{{ op }}_{{ t.name }}(shifted, lane, WORKGROUP_SIZE - 1u, first);
 {% endif %}
 }
 {% endfor %}
@@ -329,15 +344,24 @@ public fn {{ kind }}_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: Workgr
 /// `nibe_gpu::collectives::allocate`, which returns `through - value` as the
 /// offset.
 ///
-/// Cost: the barriers of `inclusive_scan_sum_u32`, plus 2 more on its workgroup
-/// path. With `subgroups`, when the GPU numbers subgroup lanes in `ctx.index`
-/// order, the total costs 1 more barrier: 3 in all.
-///
 /// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-{{ scratch("1a") }}
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+{{ scratch("bits") }}
 public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return ScanTotal(0u, 0u);
+    }
+    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn inclusive_scan_sum_total_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> ScanTotal {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -351,33 +375,33 @@ public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> Sca
         let rank = subgroupExclusiveAdd(1u);
         let lanes = subgroupAdd(1u);
         let within = subgroupInclusiveAdd(value);
-        if publish_subgroup_total(within, rank, lanes, true, ctx) {
-            let through = subgroup_prefix_sum_u32(rank, lanes, ctx) + within;
+        if publish_subgroup_total(within, rank, lanes, true, ctx, first) {
+            let through = subgroup_prefix_sum_u32(rank, lanes, ctx, first) + within;
             // Lanes read only the totals of subgroups before their own, so the
             // last subgroup's slot is never read as a total. The last slot is
             // either that slot or one no subgroup uses, so lane
             // `WORKGROUP_SIZE - 1`, the last subgroup's writer, may reuse it.
             if lane == WORKGROUP_SIZE - 1u {
-                scratch_1a[WORKGROUP_SIZE - 1u] = through;
+                scratch[first + WORKGROUP_SIZE - 1u] = through;
             }
             // Every lane has read the subgroup totals, and the total is visible.
             workgroupBarrier();
-            let last = scratch_1a[WORKGROUP_SIZE - 1u];
-            // Every lane has read the total before another collective reuses `scratch_1a`.
+            let last = scratch[first + WORKGROUP_SIZE - 1u];
+            // Every lane has read the total before another collective reuses the borrowed region.
             workgroupBarrier();
             return ScanTotal(through, last);
         }
         // Lanes are not in `ctx.index` order; use the workgroup scan below.
     }
 
-    // The last lane's running sum is the total; share it through `scratch_1a`,
+    // The last lane's running sum is the total; share it through the borrowed region,
     // which the scan has released.
-    let running = scan_sum_u32(value, lane, WORKGROUP_SIZE);
+    let running = scan_sum_u32(value, lane, WORKGROUP_SIZE, first);
     if lane == WORKGROUP_SIZE - 1u {
-        scratch_1a[0] = running;
+        scratch[first + 0] = running;
     }
     workgroupBarrier();
-    let total = scratch_1a[0];
+    let total = scratch[first + 0];
     workgroupBarrier();
     return ScanTotal(running, total);
 }

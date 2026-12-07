@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::{scratch_1a, scratch_1b};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::scan::{inclusive_scan_sum_{{ t.name }}, exclusive_scan_sum_{{ t.name }}, inclusive_scan_min_{{ t.name }}, exclusive_scan_min_{{ t.name }}, inclusive_scan_max_{{ t.name }}, exclusive_scan_max_{{ t.name }}};
@@ -58,7 +58,7 @@ fn test_scan_sum_inactive_lanes_pass_zero_{{ t.name }}(ctx: WorkgroupContext) ->
 
 @expects(true)
 fn test_scan_sum_sequential_calls_reuse_scratch_{{ t.name }}(ctx: WorkgroupContext) -> bool {
-    // Check repeated scans and a reduction that share `scratch_1a`.
+    // Check repeated scans and a reduction that share `ordinary scratch`.
     // The exclusive scan uses the first scan's result as its input.
     let lane = ctx.index;
     let counted = inclusive_scan_sum_{{ t.name }}({{ t.one }}, ctx);
@@ -278,7 +278,7 @@ const PROBE_SUM_TOTAL = 1u;
 const PROBE_MIN = 2u;
 const PROBE_MAX_EXCLUSIVE = 3u;
 
-// Fills `scratch_1a` with a marker, runs one `u32` scan with `scan_ctx`, and
+// Fills `ordinary scratch` with a marker, runs one `u32` scan with `scan_ctx`, and
 // returns whether a probed slot changed. `scan` picks the scan:
 // `inclusive_scan_sum_u32`, `inclusive_scan_sum_total_u32`,
 // `inclusive_scan_min_u32` or `exclusive_scan_max_u32`. The probe is slot
@@ -292,7 +292,7 @@ const PROBE_MAX_EXCLUSIVE = 3u;
 // workgroup of 2 or more lanes, or of 3 or more for the total.
 fn scan_rewrites_probe(lane: u32, scan_ctx: WorkgroupContext, scan: u32) -> bool {
     let marker = 0xa5a5a5a5u;
-    scratch_1a[lane] = marker;
+    scratch[lane] = marker;
     workgroupBarrier();
     var probe = WORKGROUP_SIZE - 1u;
     switch scan {
@@ -310,7 +310,7 @@ fn scan_rewrites_probe(lane: u32, scan_ctx: WorkgroupContext, scan: u32) -> bool
             _ = inclusive_scan_sum_u32(1u, scan_ctx);
         }
     }
-    let rewritten = scratch_1a[probe] != marker;
+    let rewritten = scratch[probe] != marker;
     workgroupBarrier();
     return rewritten;
 }
@@ -341,16 +341,19 @@ fn test_scan_sum_total_wraps(ctx: WorkgroupContext) -> bool {
 }
 
 @expects(true)
-fn test_scan_sum_total_preserves_scratch_1b(ctx: WorkgroupContext) -> bool {
+fn test_scan_sum_total_preserves_parent_region(ctx: WorkgroupContext) -> bool {
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
     // Read the next lane's slot to check shared storage, not a local copy.
     let lane = ctx.index;
-    scratch_1b[lane] = 0xa5000000u + lane;
+    scratch[parent + lane] = 0xa5000000u + lane;
     workgroupBarrier();
     let sums = inclusive_scan_sum_total_u32(lane + 1u, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch_1b[neighbour] == 0xa5000000u + neighbour;
+    let kept = scratch[parent + neighbour] == 0xa5000000u + neighbour;
     workgroupBarrier();
-    return (sums.through == triangle(lane + 2u)) & kept;
+    let result = (sums.through == triangle(lane + 2u)) & kept;
+    scratch_release(parent, ctx);
+    return result;
 }
 
 @expects(true)
@@ -416,7 +419,7 @@ fn test_scan_uses_subgroups_when_lanes_are_in_order(ids: LayoutContext) -> bool 
 @expects(true)
 fn test_scan_sum_mixed_types_reuse_shared_scratch(ctx: WorkgroupContext) -> bool {
     // Check that switching between `f32`, `u32`, and `i32` scans safely reuses
-    // their shared `scratch_1a` storage.
+    // their shared `ordinary scratch` storage.
     let lane = ctx.index;
     let float_sum = inclusive_scan_sum_f32(f32(lane + 1u), ctx);
     let unsigned_sum = exclusive_scan_sum_u32(2u * lane + 1u, ctx);
@@ -428,18 +431,21 @@ fn test_scan_sum_mixed_types_reuse_shared_scratch(ctx: WorkgroupContext) -> bool
 }
 
 @expects(true)
-fn test_scan_sum_preserves_scratch_1b(ctx: WorkgroupContext) -> bool {
-    // A scan must preserve a parent collective's state in `scratch_1b`.
+fn test_scan_sum_preserves_parent_region(ctx: WorkgroupContext) -> bool {
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    // A scan must preserve a parent collective's state in `parent_region`.
     // Read the next lane's slot to check shared storage, rather than a local
     // copy of the value written by this lane.
     let lane = ctx.index;
-    scratch_1b[lane] = 0xa5000000u + lane;
+    scratch[parent + lane] = 0xa5000000u + lane;
     workgroupBarrier();
     let sum = inclusive_scan_sum_u32(lane + 1u, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch_1b[neighbour] == 0xa5000000u + neighbour;
+    let kept = scratch[parent + neighbour] == 0xa5000000u + neighbour;
     workgroupBarrier();
-    return (sum == triangle(lane + 2u)) & kept;
+    let result = (sum == triangle(lane + 2u)) & kept;
+    scratch_release(parent, ctx);
+    return result;
 }
 
 @expects(true)
@@ -449,10 +455,10 @@ fn test_scan_sum_ignores_poisoned_scratch(ctx: WorkgroupContext) -> bool {
     let lane = ctx.index;
     var correct = true;
     for (var repetition = 0u; repetition < 3u; repetition++) {
-        scratch_1a[lane] = 0xffffffffu;
+        scratch[lane] = 0xffffffffu;
         workgroupBarrier();
         correct &= exclusive_scan_sum_u32(1u, ctx) == lane;
-        scratch_1a[lane] = 0xffffffffu;
+        scratch[lane] = 0xffffffffu;
         workgroupBarrier();
         correct &= inclusive_scan_sum_u32(1u, ctx) == lane + 1u;
     }

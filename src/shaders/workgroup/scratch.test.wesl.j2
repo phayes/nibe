@@ -1,0 +1,127 @@
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::collectives::reduce::reduce_sum_u32;
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import nibe_gpu::workgroup::dispatch::grid_stride_next;
+import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, ATOMIC_SCRATCH_SIZE, atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+import nibe_gpu::collectives::reduce::reduce_sum_vec4u;
+import nibe_gpu::collectives::scan::inclusive_scan_sum_vec4u;
+import nibe_gpu::collectives::histogram::{Histogram, histogram, histogram_claim_start, histogram_claim, histogram_read};
+
+// A parent retains a region while its child temporarily acquires another.
+fn nested_sum_with_saved_state(value: u32, ctx: WorkgroupContext) -> vec2u {
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    scratch[parent + ctx.index] = 1000u + ctx.index;
+    workgroupBarrier();
+    let total = reduce_sum_u32(value, ctx);
+    let saved = scratch[parent + (ctx.index + 1u) % WORKGROUP_SIZE];
+    workgroupBarrier();
+    let result = vec2u(total, saved);
+    scratch_release(parent, ctx);
+    return result;
+}
+
+@expects(true)
+fn test_nested_reduction_preserves_parent_region(ctx: WorkgroupContext) -> bool {
+    let first = nested_sum_with_saved_state(ctx.index, ctx);
+    let second = nested_sum_with_saved_state(2u, ctx);
+    let saved = 1000u + (ctx.index + 1u) % WORKGROUP_SIZE;
+    return all(first == vec2u(WORKGROUP_SIZE * (WORKGROUP_SIZE - 1u) / 2u, saved))
+        & all(second == vec2u(2u * WORKGROUP_SIZE, saved));
+}
+
+
+@pipeline_override(SCRATCH_SIZE, 23u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 11u)
+@expects(vec4<bool>(true))
+fn test_pool_exhaustion_and_independent_lifo_reuse(ctx: WorkgroupContext) -> vec4<bool> {
+    let ordinary = scratch_acquire(7u, ctx);
+    let atomic = atomic_scratch_acquire(11u, ctx);
+    var result = vec4<bool>(false);
+    if ordinary != ARENA_EXHAUSTED && atomic != ARENA_EXHAUSTED {
+        if ctx.index == 0u {
+            scratch[ordinary] = 79u;
+            atomicStore(&atomic_scratch[atomic], 113u);
+        }
+        let zero = scratch_acquire(0u, ctx);
+        let too_big = scratch_acquire(17u, ctx);
+        let atomic_full = atomic_scratch_acquire(1u, ctx);
+        let tail = scratch_acquire(16u, ctx);
+        if tail != ARENA_EXHAUSTED {
+            result.x = ordinary == 0u && tail == 7u && atomic == 0u;
+            result.y = zero == ARENA_EXHAUSTED && too_big == ARENA_EXHAUSTED && atomic_full == ARENA_EXHAUSTED;
+            result.z = scratch[ordinary] == 79u && atomicLoad(&atomic_scratch[atomic]) == 113u;
+            scratch_release(tail, ctx);
+        }
+        atomic_scratch_release(atomic, ctx);
+        scratch_release(ordinary, ctx);
+        let whole = scratch_acquire(23u, ctx);
+        let atomic_whole = atomic_scratch_acquire(11u, ctx);
+        result.w = whole == 0u && atomic_whole == 0u;
+        if whole != ARENA_EXHAUSTED { scratch_release(whole, ctx); }
+        if atomic_whole != ARENA_EXHAUSTED { atomic_scratch_release(atomic_whole, ctx); }
+    }
+    return result;
+}
+
+// N parent words plus 4N child words, for all tested sizes up to 1024.
+@pipeline_override(SCRATCH_SIZE, 5120u)
+@expects(vec4<bool>(true))
+fn test_vector_collectives_borrow_after_live_parent(ctx: WorkgroupContext) -> vec4<bool> {
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    var result = vec4<bool>(false);
+    if parent != ARENA_EXHAUSTED {
+        scratch[parent + ctx.index] = 701u + 3u * ctx.index;
+        let n = WORKGROUP_SIZE;
+        let v = vec4u(ctx.index, 2u, 3u * ctx.index + 1u, 7u);
+        let sum = reduce_sum_vec4u(v, ctx);
+        let count = ctx.index + 1u;
+        let prefix = inclusive_scan_sum_vec4u(v, ctx);
+        let sum_again = reduce_sum_vec4u(vec4u(11u, 13u, 17u, 19u), ctx);
+        let triangle = n * (n - 1u) / 2u;
+        let partial = count * (count - 1u) / 2u;
+        result.x = all(sum == vec4u(triangle, 2u * n, 3u * triangle + n, 7u * n));
+        result.y = all(prefix == vec4u(partial, 2u * count, 3u * partial + count, 7u * count));
+        result.z = all(sum_again == vec4u(11u, 13u, 17u, 19u) * n);
+        let next = (ctx.index + 1u) % n;
+        result.w = scratch[parent + next] == 701u + 3u * next;
+        scratch_release(parent, ctx);
+    }
+    return result;
+}
+
+@expects(vec4<bool>(true))
+fn test_default_atomic_pool_holds_histogram_and_claims(ctx: WorkgroupContext) -> vec4<bool> {
+    let bins = atomic_scratch_acquire(16u, ctx);
+    let cursors = atomic_scratch_acquire(16u, ctx);
+    var result = vec4<bool>(false);
+    if bins != ARENA_EXHAUSTED && cursors != ARENA_EXHAUSTED {
+        let digit = ctx.index % 16u;
+        let h = Histogram(bins, 16u);
+        let counted = histogram(&atomic_scratch, h, digit, digit, ctx);
+        histogram_claim_start(&atomic_scratch, h, cursors, ctx);
+        let slot = histogram_claim(&atomic_scratch, h, cursors, digit);
+        // Keep atomic data live across an ordinary-pool collective. Cursor totals
+        // detect missing claims without relying on lane ordering.
+        let counts = (WORKGROUP_SIZE - digit + 15u) / 16u;
+        let total = reduce_sum_u32(1u, ctx);
+        workgroupBarrier();
+        let kept = histogram_read(&atomic_scratch, h, digit);
+        result.x = bins == 0u && cursors == 16u;
+        result.y = counted.count == counts && kept.count == counts && kept.start == counted.start;
+        result.z = slot >= counted.start && slot < counted.start + counts;
+        result.w = atomicLoad(&atomic_scratch[cursors + digit]) == counts && total == WORKGROUP_SIZE;
+        atomic_scratch_release(cursors, ctx);
+        atomic_scratch_release(bins, ctx);
+    }
+    return result;
+}
+
+// Exercise dispatch/collective composition; a parameter named index in the
+// dispatch helper can trigger Naga's MSL workgroup-init name collision.
+@expects(true)
+fn test_grid_stride_composes_with_scratch_collective(ctx: WorkgroupContext) -> bool {
+    let next = grid_stride_next(ctx.index, WORKGROUP_SIZE, 2u * WORKGROUP_SIZE);
+    let total = reduce_sum_u32(next, ctx);
+    return total == WORKGROUP_SIZE * (3u * WORKGROUP_SIZE - 1u) / 2u;
+}

@@ -1,12 +1,12 @@
 # Workgroup integration
 
-`nibe_gpu::workgroup` gives an entry point and its libraries a shared workgroup and
+`nibe_gpu::workgroup::context` gives an entry point and its libraries a shared workgroup and
 subgroup context. The application sets workgroup sizes at pipeline creation;
 libraries use them to size scratch memory and declare algorithm requirements.
 `WorkgroupContext` carries actual invocation and subgroup IDs from the entry
 point to library functions.
 
-Import it from `nibe_gpu::workgroup`. All configuration imports must resolve
+Import it from `nibe_gpu::workgroup::context`. All configuration imports must resolve
 to the same module instance.
 
 ## Shader authors
@@ -20,7 +20,7 @@ Choose one mode per pipeline. Changing its values requires a new pipeline.
 For a one-dimensional workgroup, use `WORKGROUP_SIZE`:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main() {
@@ -33,7 +33,7 @@ fn main() {
 For a workgroup with a shape, use the three dimensions:
 
 ```wesl
-public import nibe_gpu::workgroup::{
+public import nibe_gpu::workgroup::context::{
     WORKGROUP_SIZE_X,
     WORKGROUP_SIZE_Y,
     WORKGROUP_SIZE_Z
@@ -62,17 +62,24 @@ application’s configuration and reject incompatible settings at pipeline creat
 A library that only needs the total can work with either mode:
 
 ```wesl
-import nibe_gpu::workgroup::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 
 var<workgroup> scratch: array<f32, WORKGROUP_SIZE>;
 ```
 
-Nibe's own collectives do not declare arrays like this. They share the
-one-, two-, and four-word size classes in `nibe_gpu::collectives::scratch`, each sized by
-`WORKGROUP_SIZE`, with independent **A**/**B** banks. An entry point pays for each
-bank it uses once, however many Nibe collectives it calls. See
-[synchronization and scratch reuse](contributing/collectives.md#synchronize-access-and-reuse)
-for the rules every scratch user follows.
+Nibe's collectives borrow regions from the ordinary buffer in
+`nibe_gpu::workgroup::scratch`. `SCRATCH_SIZE` defaults to
+`4 * WORKGROUP_SIZE` words; `ATOMIC_SCRATCH_SIZE` independently defaults to 32
+words. Both are measured in 4-byte words. User code may acquire regions from
+these same pools and retain them across library calls, leaving enough free
+capacity for each callee. See [scratch allocation and borrowing](contributing/collectives.md).
+For host configuration, see [resizing the built-in scratch buffers](#resizing-the-built-in-scratch-buffers).
+
+The four modules under `nibe_gpu::workgroup` are `context` (configuration and
+builtins), `arena` (general allocation over caller-owned arrays), `scratch`
+(the library's two buffers and arenas), and `dispatch` (dispatch sizing and
+indexing). The general arena measures capacity in backing-array elements;
+the scratch pools always measure it in four-byte words.
 
 Libraries that need X/Y/Z should call `require_dimensional_config()`.
 Expose host-configurable values through `public import` in the entry point;
@@ -89,7 +96,7 @@ The module provides three helpers:
 Call helpers wherever their guarantees are needed:
 
 ```wesl
-import nibe_gpu::workgroup::{
+import nibe_gpu::workgroup::context::{
     require_dimensional_config,
     require_power_of_two_workgroup
 };
@@ -115,8 +122,8 @@ to Nibe's workgroup collectives. The implementation supplies its builtin
 members; the application does not construct subgroup IDs or counts.
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::WorkgroupContext;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
 @group(0) @binding(0) var<storage, read_write> output: array<u32>;
@@ -159,31 +166,61 @@ and fall back to their workgroup path when it does not match.
 all invocations must reach a workgroup collective in uniform control flow, so
 all those subgroups participate. Logical padding contributes an identity value.
 
-Both modes use `scratch_1a`, still allocated with `WORKGROUP_SIZE` elements;
-vector reductions and scans use `scratch_4a` instead. At 1024 lanes,
-`scratch_4a` alone takes 16384 bytes, the WebGPU default
-`maxComputeWorkgroupStorageSize`. Vector collectives at that size need a raised
-storage limit, not just a raised invocation limit, or a smaller workgroup.
-A parent collective can retain state in `scratch_1b` across a reduction call.
-Even a workgroup with one invocation uses scratch storage and barriers.
-Floating-point operations may run in a different order in each mode, so their
-results can differ.
+Scalar collectives require `WORKGROUP_SIZE` free ordinary words. Vector
+reductions and scans require `4 * WORKGROUP_SIZE` free words, stored as scalar
+components with a four-word stride. Sequential scalar and vector calls reuse
+one buffer. Nested live regions add to the required capacity.
 
-Every invocation receives the same reduction result, and WGSL's uniformity
-analysis accepts it as workgroup-uniform, so it can control a branch or loop
-that calls more collectives.
+At 1024 lanes, the default ordinary pool alone uses 16384 bytes. Its arena
+metadata and any algorithm-local variables require additional storage, so use
+a device with a higher `maxComputeWorkgroupStorageSize`, reduce the workgroup
+size, or override the pool capacity for algorithms needing fewer words. The
+GPU test runner requests the adapter's supported storage limit, including
+32 KiB where available, and reports optional configurations that do not fit.
 
-With `subgroups`, reductions also use two 4-byte variables of private workgroup
-storage per entry point, separate from `nibe_gpu::collectives::scratch` banks.
-Vector reductions use one of those and a 16-byte variable. `reduce_argmin` and
-`reduce_argmax` use both 4-byte variables and the same 16-byte variable, so an
-entry point that calls both kinds pays for it once. The workgroup scans,
-and the collectives built on them, use another 4-byte variable. The segmented
-scans and reductions use that one and a 4-byte variable of their own. WebGPU
-rounds each workgroup variable up to a multiple of 16 bytes when it checks the
-device's `maxComputeWorkgroupStorageSize` limit, so count each as 16 bytes.
+Small workgroup variables remain separate: broadcasts use a four-word slot;
+unordered range allocation uses an atomic counter; subgroup reductions use
+count/result publication slots; scans and segmented operations retain atomic
+layout flags; subgroup histogram finishing uses a chunk-size slot. Each
+workgroup variable is rounded up to 16 bytes for the device storage limit.
+Only statically reachable resources are retained.
+
+Every lane receives the same reduction result, accepted as workgroup-uniform
+for branches and loops containing more collectives. Floating-point operations
+may run in a different order in each subgroup mode, so results can differ.
 
 See the [Rust subgroup example](#setting-up-subgroups-in-rust).
+
+## Built-in scratch buffers
+
+`nibe_gpu::workgroup::scratch` provides two buffers that applications and
+libraries can share within each workgroup:
+
+- `scratch` is an `array<u32, SCRATCH_SIZE>` for ordinary values, including
+  floating-point values stored through bitcasts. `SCRATCH_SIZE` defaults to
+  `4 * WORKGROUP_SIZE`.
+- `atomic_scratch` is an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` for atomic
+  operations. `ATOMIC_SCRATCH_SIZE` defaults to 32, enough for 16 histogram bins
+  and 16 claim cursors.
+
+Both capacities are in **4-byte words**, and each buffer has its own arena.
+All lanes cooperatively reserve regions with `scratch_acquire` or
+`atomic_scratch_acquire`, then release them in reverse acquisition order with
+the corresponding release function. The arenas start empty for each workgroup;
+initialize a region's contents before reading them.
+
+Nibe's reductions, scans and sorting functions borrow ordinary scratch regions.
+Applications can keep their own regions live across those calls if they leave
+enough free capacity for the callee. Histograms accept a buffer pointer, so they
+can use regions of `atomic_scratch` or application-owned storage. Releasing a
+region lets later calls reuse the same memory, reducing the need for separate
+per-library buffers. Small algorithm-local variables remain separate.
+
+These buffers are workgroup memory allocated by the shader. They are not host
+`wgpu::Buffer` objects and need no bind-group entries. Their capacities are
+pipeline overrides: changing them requires creating a pipeline with the new
+values. Unused buffers are removed by linking; use positive capacities for
+buffers that remain in the shader.
 
 ## Host applications
 
@@ -200,7 +237,7 @@ Pipeline creation and dispatch share one `WORKGROUP_SIZE` constant. This wgpu 30
 example writes each invocation's index, skipping excess lanes in the last workgroup:
 
 ```wesl
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 
 @group(0) @binding(0)
 var<storage, read_write> output: array<u32>;
@@ -225,7 +262,7 @@ fn create_compute_pipeline(
     linked_wgsl: &str,
 ) -> wgpu::ComputePipeline {
     // Use the declaration's defining module, not the entry point's module.
-    let config_module = "nibe_gpu::workgroup".parse().unwrap();
+    let config_module = "nibe_gpu::workgroup::context".parse().unwrap();
     let workgroup_size = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE");
     let constants = [(workgroup_size.as_str(), f64::from(WORKGROUP_SIZE))];
 
@@ -306,7 +343,7 @@ check skips 24 excess lanes. Dispatch must use the same size as pipeline creatio
 For the dimensional entry point, replace the scalar constant setup with:
 
 ```rust
-let config_module = "nibe_gpu::workgroup".parse().unwrap();
+let config_module = "nibe_gpu::workgroup::context".parse().unwrap();
 let size_x = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE_X");
 let size_y = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE_Y");
 let constants = [(size_x.as_str(), 16.0), (size_y.as_str(), 8.0)];
@@ -314,6 +351,194 @@ let constants = [(size_x.as_str(), 16.0), (size_y.as_str(), 8.0)];
 
 Z defaults to one and the total derives to 128. Adapt the shader indexing and
 dispatch counts to the dimensions; the launch example above is one-dimensional.
+
+### Resizing the built-in scratch buffers
+
+Grow or shrink the two pools independently by setting `SCRATCH_SIZE` and
+`ATOMIC_SCRATCH_SIZE` at pipeline creation. Omitting an override keeps its
+default. Expose the overrides in the entry-point shader:
+
+```wesl
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, ATOMIC_SCRATCH_SIZE};
+```
+
+For a linked shader that uses both pools, this variant of the pipeline helper
+above accepts their capacities in words. It uses the same WESL name mapping:
+
+```rust
+use wesl::{Mangler, mangler::EscapeMangler};
+
+fn create_scratch_pipeline(
+    device: &wgpu::Device,
+    linked_wgsl: &str,
+    scratch_words: u32,
+    atomic_scratch_words: u32,
+) -> wgpu::ComputePipeline {
+    let context_module = "nibe_gpu::workgroup::context".parse().unwrap();
+    let scratch_module = "nibe_gpu::workgroup::scratch".parse().unwrap();
+    let workgroup_size = EscapeMangler.mangle(&context_module, "WORKGROUP_SIZE");
+    let scratch_size = EscapeMangler.mangle(&scratch_module, "SCRATCH_SIZE");
+    let atomic_size = EscapeMangler.mangle(&scratch_module, "ATOMIC_SCRATCH_SIZE");
+    let constants = [
+        (workgroup_size.as_str(), 128.0),
+        (scratch_size.as_str(), f64::from(scratch_words)),
+        (atomic_size.as_str(), f64::from(atomic_scratch_words)),
+    ];
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("scratch shader"),
+        source: wgpu::ShaderSource::Wgsl(linked_wgsl.into()),
+    });
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("128-lane pipeline with custom scratch"),
+        layout: None,
+        module: &shader,
+        entry_point: Some("main"),
+        compilation_options: wgpu::PipelineCompilationOptions {
+            constants: &constants,
+            ..Default::default()
+        },
+        cache: None,
+    })
+}
+```
+
+For 128 lanes, the defaults are 512 ordinary words (2048 bytes) and 32 atomic
+words (128 bytes). These examples create larger and smaller configurations:
+
+```rust
+// Grow to 1024 ordinary words (4096 bytes) and 64 atomic words (256 bytes).
+let roomy = create_scratch_pipeline(&device, &linked_wgsl, 1024, 64);
+
+// Shrink to 128 ordinary words (512 bytes) and 16 atomic words (64 bytes).
+let compact = create_scratch_pipeline(&device, &linked_wgsl, 128, 16);
+```
+
+Choose capacities for the shader's peak simultaneous usage. The compact
+configuration can fit a scalar collective's 128-word region, but cannot fit a
+vector reduction or scan, or a live parent region alongside that scalar
+collective. Its atomic pool can hold 16 histogram bins without a separate
+16-word claim-cursor region. A direct acquisition reports `ARENA_EXHAUSTED`
+when it cannot fit. Nibe collectives record exhaustion and skip accesses to the
+failed region; their results must be discarded. Check the report before using
+those results for indexing, controlling execution or another operation's
+preconditions, as shown below.
+
+The byte counts above cover the arrays only. Include each used arena's metadata
+(16 bytes, including exhaustion tracking), algorithm-local variables,
+and application workgroup storage when checking
+`device.limits().max_compute_workgroup_storage_size`. Request a sufficient
+supported limit when creating the device; increasing a pipeline override does
+not increase the device limit.
+
+### Reporting exhaustion and retrying
+
+Every arena records its largest failed nonzero acquisition's **shortfall**:
+requested elements minus remaining capacity. The ordinary and atomic scratch
+pools record it independently in 4-byte words. Custom arenas use their backing
+array's element units. Zero means no exhaustion; zero-length requests do not
+change this value even though they return `ARENA_EXHAUSTED`.
+
+For example, a 512-word arena with 480 words live has 32 words left. A request
+for 96 words fails and records a shortfall of 64. Later failures keep the maximum,
+and releases do not clear it. Built-in reports last for the workgroup's lifetime;
+`arena_init` resets a custom arena's report, so publish it before reinitializing.
+
+Read the local value collectively with `scratch_max_missing(ctx)`,
+`atomic_scratch_max_missing(ctx)`, or `arena_max_missing(&custom, ctx)`. These
+return workgroup-uniform values. Keep result-dependent work behind a check and
+ensure all lanes still reach reporting:
+
+```wesl
+import nibe_gpu::workgroup::scratch::{
+    scratch_max_missing, scratch_report_exhaustion,
+    atomic_scratch_report_exhaustion,
+};
+
+// The application owns this binding and assigns each arena its own slot.
+@group(0) @binding(1)
+var<storage, read_write> arena_reports: array<atomic<u32>, 3>;
+
+// Inside a compute entry point, with every lane participating:
+let sum = reduce_sum_u32(value, ctx);
+if scratch_max_missing(ctx) == 0u {
+    output[global_index] = sum;
+}
+scratch_report_exhaustion(&arena_reports[0], ctx);
+atomic_scratch_report_exhaustion(&arena_reports[1], ctx);
+```
+
+For a custom arena, use the same protocol and another slot:
+
+```wesl
+arena_report_exhaustion(&custom, &arena_reports[2], ctx);
+```
+
+The reporting helpers require `unrestricted_pointer_parameters`. They perform
+one workgroup barrier and, when the shortfall is nonzero, one `atomicMax` from
+the workgroup leader. Repeated reports are harmless and clear neither the local
+record nor the destination. Without the pointer feature, built-in scratch
+getters still work: have lane zero apply `atomicMax` to your storage buffer
+directly after the collective getter returns.
+
+The host can read storage buffers, not workgroup memory. Allocate the three
+report words (12 bytes) and a readback buffer:
+
+```rust
+let reports = device.create_buffer(&wgpu::BufferDescriptor {
+    label: Some("arena exhaustion reports"),
+    size: 12,
+    usage: wgpu::BufferUsages::STORAGE
+        | wgpu::BufferUsages::COPY_DST
+        | wgpu::BufferUsages::COPY_SRC,
+    mapped_at_creation: false,
+});
+let readback = device.create_buffer(&wgpu::BufferDescriptor {
+    label: Some("arena exhaustion readback"),
+    size: 12,
+    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+    mapped_at_creation: false,
+});
+```
+
+Bind `reports` at the shader's chosen binding. Before each attempt, call
+`encoder.clear_buffer(&reports, 0, None)` before opening the compute pass.
+After ending that pass, copy the reports and wait for readback:
+
+```rust
+encoder.copy_buffer_to_buffer(&reports, 0, &readback, 0, 12);
+let submission = queue.submit([encoder.finish()]);
+let (send, receive) = std::sync::mpsc::channel();
+readback.map_async(wgpu::MapMode::Read, .., move |result| {
+    let _ = send.send(result);
+});
+device.poll(wgpu::PollType::Wait {
+    submission_index: submission,
+    timeout: None,
+})?;
+receive.recv()??;
+let missing: Vec<u32> = {
+    let bytes = readback.get_mapped_range(..)?;
+    bytes.as_chunks::<4>().0.iter()
+        .map(|word| u32::from_le_bytes(*word))
+        .collect()
+};
+readback.unmap();
+// missing[0]: ordinary words; missing[1]: atomic words; missing[2]: custom elements.
+```
+
+Workgroups sharing a report slot must use the same capacity and element units.
+A nonzero slot gives the largest observed shortfall across those workgroups.
+Discard the attempt's output and recreate the affected pipeline with more
+capacity, then clear the report and rerun. Add capacity and shortfall using
+host-side wide arithmetic, and check representability and the device's total
+workgroup-storage limit. A successful retry reports zero in every slot.
+
+The reported shortfall is a lower bound for the next attempt: failure may have
+skipped later allocations. Retrying can reveal a larger requirement. Also reset
+any application state the failed attempt modified before retrying; the reporting
+helpers do not roll back storage writes. A report is not a completion flag—wait
+for the dispatch and readback, as above.
 
 ### Setting up subgroups in Rust
 
@@ -372,7 +597,7 @@ async fn create_subgroup_pipeline(
         .map_err(|error| anyhow::anyhow!("{error}"))?;
     let wgsl = linked.syntax.to_string();
 
-    let config_module = "nibe_gpu::workgroup".parse()?;
+    let config_module = "nibe_gpu::workgroup::context".parse()?;
     let workgroup_key = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE");
     let constants = [(workgroup_key.as_str(), f64::from(workgroup_size))];
 

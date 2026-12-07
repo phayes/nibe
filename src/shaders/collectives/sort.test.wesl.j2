@@ -1,13 +1,13 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 import nibe_gpu::collectives::histogram::{Histogram, histogram};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 {#
   Each size has a test-name suffix, WESL expressions for where its histogram
@@ -28,7 +28,7 @@ fn {{ test }}_histogram() -> Histogram {
     return Histogram({{ size.first }}, {{ size.n }});
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_lane_modulo_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` passes key `j % n` for `n` buckets. Bucket `k` holds every full round
@@ -42,7 +42,7 @@ fn test_{{ test }}_lane_modulo_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == key * rounds + min(key, rest), placed.rank == lane / {{ size.n }});
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_descending_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` passes key `last - j % n`, so the lowest lanes take the highest buckets.
@@ -59,7 +59,7 @@ fn test_{{ test }}_descending_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == start, placed.rank == lane / {{ size.n }});
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec4<bool>(true))
 fn test_{{ test }}_equal_keys_keep_lane_order(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes bucket `0`, then the last bucket.
@@ -69,7 +69,7 @@ fn test_{{ test }}_equal_keys_keep_lane_order(ctx: WorkgroupContext) -> vec4<boo
     return vec4(low.start == 0u, low.rank == lane, high.start == 0u, high.rank == lane);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_parity(ctx: WorkgroupContext) -> vec2<bool> {
     // Even lanes pass key `0` and odd lanes key `1`: evens come first, each group
@@ -80,7 +80,7 @@ fn test_{{ test }}_parity(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == select(0u, evens, lane % 2u == 1u), placed.rank == lane / 2u);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_overflow_keys_share_one_bucket(ctx: WorkgroupContext) -> vec2<bool> {
     // Every third lane from lane `1` passes a key past the last bucket, alternating
@@ -97,7 +97,7 @@ fn test_{{ test }}_overflow_keys_share_one_bucket(ctx: WorkgroupContext) -> vec2
     return vec2(placed.start == start, placed.rank == rank);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_overflow_after_last_bucket(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `0` passes key `n`, just past the last bucket; every other lane passes the
@@ -111,37 +111,40 @@ fn test_{{ test }}_overflow_after_last_bucket(ctx: WorkgroupContext) -> vec2<boo
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_all_overflow(ctx: WorkgroupContext) -> vec2<bool> {
     let placed = bucket_rank(&pool, {{ test }}_histogram(), 4294967295u, ctx);
     return vec2(placed.start == 0u, placed.rank == ctx.index);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }})
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
 @expects(vec4<bool>(true))
 fn test_{{ test }}_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // A parent keeps per-lane state in `scratch_1b` and `scratch_2b` across two calls
+    let parent = scratch_acquire(3u * WORKGROUP_SIZE, ctx);
+    // A parent keeps per-lane state in `parent_region` and `parent_pairs` across two calls
     // and reads it back from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch_1b[lane] = 7u * lane + 3u;
-    scratch_2b[lane] = vec2u(5u * lane + 1u, 9u * lane + 2u);
+    scratch[parent + lane] = 7u * lane + 3u;
+    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let first = bucket_rank(&pool, {{ test }}_histogram(), lane % 2u, ctx);
-    let first_kept = (scratch_1b[neighbour] == 7u * neighbour + 3u)
-        & all(scratch_2b[neighbour] == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
+    let first_kept = (scratch[parent + neighbour] == 7u * neighbour + 3u)
+        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
     workgroupBarrier();
-    scratch_1b[lane] = 11u * lane + 5u;
-    scratch_2b[lane] = vec2u(13u * lane + 4u, 3u * lane + 8u);
+    scratch[parent + lane] = 11u * lane + 5u;
+    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let second = bucket_rank(&pool, {{ test }}_histogram(), 0u, ctx);
-    let second_kept = (scratch_1b[neighbour] == 11u * neighbour + 5u)
-        & all(scratch_2b[neighbour] == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
+    let second_kept = (scratch[parent + neighbour] == 11u * neighbour + 5u)
+        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
     workgroupBarrier();
-    return vec4(first.rank == lane / 2u, first_kept, second.rank == lane, second_kept);
+    let result = vec4(first.rank == lane / 2u, first_kept, second.rank == lane, second_kept);
+    scratch_release(parent, ctx);
+    return result;
 }
 {% endfor %}
 
-@pipeline_override(ARENA_WORDS, 1024u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 1024u)
 @expects(vec4<bool>(true))
 fn test_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix bucket counts and pool ranges with the histogram, allocation, scan and

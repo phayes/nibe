@@ -1,10 +1,10 @@
 // Needs the `unrestricted_pointer_parameters` flag; without it, this fixture is empty.
 @if(unrestricted_pointer_parameters)
-public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 @if(unrestricted_pointer_parameters)
-public import nibe_gpu::core::arena::ARENA_WORDS;
+public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::WorkgroupContext;
+import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::histogram::Histogram;
 @if(unrestricted_pointer_parameters)
@@ -18,7 +18,7 @@ import nibe_gpu::collectives::sort::bucket_rank;
 @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 
 @if(unrestricted_pointer_parameters)
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)

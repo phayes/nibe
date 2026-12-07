@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::scratch_1b;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::{allocate_ranges, allocate_ranges_ordered};
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
@@ -82,7 +82,7 @@ fn test_allocate_ordered_overflow_wraps(ctx: WorkgroupContext) -> vec2<bool> {
 
 @expects(vec4<bool>(true))
 fn test_allocate_ordered_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
-    // Mix with the unordered allocator, a reduction and a scan sharing `scratch_1a`,
+    // Mix with the unordered allocator, a reduction and a scan sharing `ordinary scratch`,
     // then repeat with different counts.
     let lane = ctx.index;
     let first = allocate_ranges_ordered(1u, ctx);
@@ -100,22 +100,25 @@ fn test_allocate_ordered_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
 
 @expects(vec4<bool>(true))
 fn test_allocate_ordered_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // A parent keeps per-lane state in `scratch_1b` across two calls and reads it back
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    // A parent keeps per-lane state in `parent_region` across two calls and reads it back
     // from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch_1b[lane] = 7u * lane + 3u;
+    scratch[parent + lane] = 7u * lane + 3u;
     let first = allocate_ranges_ordered(lane, ctx);
-    let first_kept = scratch_1b[neighbour] == 7u * neighbour + 3u;
+    let first_kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
-    scratch_1b[lane] = 11u * lane + 5u;
+    scratch[parent + lane] = 11u * lane + 5u;
     let second = allocate_ranges_ordered(2u, ctx);
-    let second_kept = scratch_1b[neighbour] == 11u * neighbour + 5u;
+    let second_kept = scratch[parent + neighbour] == 11u * neighbour + 5u;
     workgroupBarrier();
-    return vec4(
+    let result = vec4(
         first.offset == triangle(lane),
         first_kept,
         second.offset == 2u * lane,
         second_kept,
     );
+    scratch_release(parent, ctx);
+    return result;
 }

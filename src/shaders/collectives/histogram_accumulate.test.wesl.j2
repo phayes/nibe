@@ -1,6 +1,6 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::scratch_1a;
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{
     Histogram,
     histogram,
@@ -11,7 +11,7 @@ import nibe_gpu::collectives::histogram::{
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 {#
   Each size has a test-name suffix, WESL expressions for where its histogram
@@ -65,7 +65,7 @@ fn {{ test }}_varying_expected(query: u32) -> vec2<u32> {
     return vec2(below, at);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_varying_adds(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` adds `j % 4` times, so some lanes add nothing; each lane also adds
@@ -91,7 +91,7 @@ fn test_{{ test }}_varying_adds(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(first_ok, again_ok);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_totals_above_lanes(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` adds bin `j % n` five times and bin `n` once. Bin `b` then holds
@@ -116,7 +116,7 @@ fn test_{{ test }}_totals_above_lanes(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(bins_ok, (past.count == 0u) & (past.start == 5u * WORKGROUP_SIZE));
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_begin_clears_earlier_count(ctx: WorkgroupContext) -> vec4<bool> {
     // The first count leaves nonzero running totals in every bin. A second count
@@ -146,7 +146,7 @@ fn test_{{ test }}_begin_clears_earlier_count(ctx: WorkgroupContext) -> vec4<boo
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_counts_in_sequence(ctx: WorkgroupContext) -> vec4<bool> {
     // The first count adds the last bin three times per lane. The second adds bin
@@ -179,7 +179,7 @@ fn test_{{ test }}_counts_in_sequence(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_mixed_with_collectives(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` adds bin `j % n` before and after a reduction and a one-shot count in
@@ -215,27 +215,27 @@ fn test_{{ test }}_mixed_with_collectives(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_steps_preserve_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // A parent keeps per-lane state in `scratch_1a` through every step and reads it
+    // A parent keeps per-lane state in `ordinary scratch` through every step and reads it
     // back from the neighbouring lane after adding and after reading.
     let lane = ctx.index;
     let h = {{ test }}_histogram();
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch_1a[lane] = 7u * lane + 3u;
+    scratch[lane] = 7u * lane + 3u;
     histogram_begin(&pool, h, ctx);
     histogram_add(&pool, h, 0u);
     histogram_finish(&pool, h, ctx);
-    let after_add = scratch_1a[neighbour] == 7u * neighbour + 3u;
+    let after_add = scratch[neighbour] == 7u * neighbour + 3u;
     let range = histogram_read(&pool, h, 0u);
-    let after_read = scratch_1a[neighbour] == 7u * neighbour + 3u;
-    // Release `scratch_1a` for any later collective.
+    let after_read = scratch[neighbour] == 7u * neighbour + 3u;
+    // Release `ordinary scratch` for any later collective.
     workgroupBarrier();
     return vec4(range.count == WORKGROUP_SIZE, range.start == 0u, after_add, after_read);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<bool> {
     // Two counts in adjacent ranges run side by side: both begin, lanes add to each

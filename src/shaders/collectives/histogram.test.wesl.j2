@@ -1,11 +1,11 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 import nibe_gpu::collectives::histogram::{Histogram, histogram};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
+var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 // A value no count reaches, for pool words outside the histogram under test.
 const UNTOUCHED: u32 = 0xdeadbeefu;
@@ -30,7 +30,7 @@ fn {{ test }}_histogram() -> Histogram {
     return Histogram({{ size.first }}, {{ size.n }});
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` counts toward bin `j % n` for `n` bins. Bin `b` then holds every full
@@ -56,7 +56,7 @@ fn test_{{ test }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(counts_ok, starts_ok);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_inactive_lanes(ctx: WorkgroupContext) -> vec4<bool> {
     // Every third lane from lane `1`, and the last three lanes, pass bins past the
@@ -82,7 +82,7 @@ fn test_{{ test }}_inactive_lanes(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_all_inactive(ctx: WorkgroupContext) -> vec2<bool> {
     let first = histogram(&pool, {{ test }}_histogram(), {{ size.n }}, 0u, ctx);
@@ -93,7 +93,7 @@ fn test_{{ test }}_all_inactive(ctx: WorkgroupContext) -> vec2<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_bucket_starts_from_ordered_allocation(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` passes bin `j / 3`. Lane `b` then turns bin `b`'s count into its start
@@ -112,26 +112,26 @@ fn test_{{ test }}_bucket_starts_from_ordered_allocation(ctx: WorkgroupContext) 
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_preserves_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    // A parent keeps per-lane state in `scratch_1a` across two calls and reads it
+    // A parent keeps per-lane state in `ordinary scratch` across two calls and reads it
     // back from the neighbouring lane each time. The second call's bin `1` is past
     // the end when there is only one bin.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch_1a[lane] = 7u * lane + 3u;
+    scratch[lane] = 7u * lane + 3u;
     let first = histogram(&pool, {{ test }}_histogram(), 0u, 0u, ctx);
-    let first_kept = scratch_1a[neighbour] == 7u * neighbour + 3u;
+    let first_kept = scratch[neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
-    scratch_1a[lane] = 11u * lane + 5u;
+    scratch[lane] = 11u * lane + 5u;
     let second = histogram(&pool, {{ test }}_histogram(), 1u, 0u, ctx);
-    let second_kept = scratch_1a[neighbour] == 11u * neighbour + 5u;
+    let second_kept = scratch[neighbour] == 11u * neighbour + 5u;
     workgroupBarrier();
     return vec4(first.count == WORKGROUP_SIZE, first_kept, second.count == 0u, second_kept);
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool + 3 }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool + 3 }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool> {
     // Every pool word starts as `UNTOUCHED`. Counting into the histogram, with bins
@@ -139,7 +139,7 @@ fn test_{{ test }}_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool>
     // and the three after the last bin as they were.
     let lane = ctx.index;
     let h = {{ test }}_histogram();
-    for (var w = lane; w < ARENA_WORDS; w += WORKGROUP_SIZE) {
+    for (var w = lane; w < ATOMIC_SCRATCH_SIZE; w += WORKGROUP_SIZE) {
         atomicStore(&pool[w], UNTOUCHED);
     }
     workgroupBarrier();
@@ -150,7 +150,7 @@ fn test_{{ test }}_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool>
     }
     workgroupBarrier();
     var others_ok = true;
-    for (var w = lane; w < ARENA_WORDS; w += WORKGROUP_SIZE) {
+    for (var w = lane; w < ATOMIC_SCRATCH_SIZE; w += WORKGROUP_SIZE) {
         if w < h.first || w >= h.first + h.bins {
             others_ok &= atomicLoad(&pool[w]) == UNTOUCHED;
         }
@@ -159,7 +159,7 @@ fn test_{{ test }}_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool>
 }
 {% if size.wide %}
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_all_lanes_one_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes bin `5` and asks about bins `4`, `5` and `6` in turn.
@@ -174,7 +174,7 @@ fn test_{{ test }}_all_lanes_one_bin(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_later_call_starts_empty(ctx: WorkgroupContext) -> vec4<bool> {
     // The first call fills bin `3`; the second fills the top bin. Bin `3` must
@@ -191,7 +191,7 @@ fn test_{{ test }}_later_call_starts_empty(ctx: WorkgroupContext) -> vec4<bool> 
     );
 }
 
-@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
     // Even lanes pass bin `2` and odd lanes bin `1`. Each lane asks about its own
@@ -212,7 +212,7 @@ fn test_{{ test }}_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
 {% endif %}
 {% endfor %}
 
-@pipeline_override(ARENA_WORDS, 1024u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 1024u)
 @expects(vec4<bool>(true))
 fn test_histogram_lanes_pairs(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` passes bin `j / 2`, filling the lower half of the bins with pairs and
@@ -233,7 +233,7 @@ fn test_histogram_lanes_pairs(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, 1024u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 1024u)
 @expects(vec4<bool>(true))
 fn test_histogram_lanes_top_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes the top bin. Each lane asks about its own bin; then the
@@ -253,7 +253,7 @@ fn test_histogram_lanes_top_bin(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(ARENA_WORDS, 1300u)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 1300u)
 @expects(vec4<bool>(true))
 fn test_histogram_sizes_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Alternate bin counts and pool ranges, some overlapping finished counts, with

@@ -1,7 +1,7 @@
 // Prototype: a workgroup histogram over plain `u32` storage, with no atomics.
 //
 // Counts and claim cursors use the same layout as
-// `nibe_gpu::collectives::histogram`, but in an `array<u32, ARENA_WORDS>`
+// `nibe_gpu::collectives::histogram`, but in an `array<u32, ATOMIC_SCRATCH_SIZE>`
 // that could come from an arena. Adds and claims are workgroup collectives: each
 // call stages at most one item per lane (a bin of `h.bins` or more means "no
 // item"), and every lane must make every call, in workgroup-uniform control flow.
@@ -13,15 +13,15 @@
 //
 // Claims hand out each bin's slots in (round, `ctx.index`) order.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::ARENA_WORDS;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{Histogram, BinRange};
 
 // One word per lane: a round's staged bins, then (for `chunks`) its count table.
 var<workgroup> plain_stage: array<u32, WORKGROUP_SIZE>;
 
 // Starts a count in `h` with every bin at zero. Workgroup collective.
-fn plain_begin(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext) {
+fn plain_begin(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext) {
     // Every lane has finished with these words before any is cleared.
     workgroupBarrier();
     for (var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
@@ -32,7 +32,7 @@ fn plain_begin(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, ctx:
 
 // Turns `h`'s counts into running totals, as the atomic module's non-subgroup
 // path does. Workgroup collective.
-fn plain_finish(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext) {
+fn plain_finish(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext) {
     // Every lane's last count has landed before lane 0 totals them.
     workgroupBarrier();
     if ctx.index == 0u {
@@ -46,7 +46,7 @@ fn plain_finish(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, ctx
 }
 
 // Returns bin `query`'s range after `plain_finish`. Invocation-local.
-fn plain_read(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, query: u32) -> BinRange {
+fn plain_read(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange {
     let through = (*pool)[h.first + min(query, h.bins - 1u)];
     var before = through;
     if query < h.bins {
@@ -60,7 +60,7 @@ fn plain_read(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, query
 
 // Zeroes the `h.bins` claim cursors starting at word `cursors`. Cursors count
 // claims relative to each bin's start. Workgroup collective.
-fn plain_claim_start(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, cursors: u32, ctx: WorkgroupContext) {
+fn plain_claim_start(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext) {
     workgroupBarrier();
     for (var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
         (*pool)[cursors + b] = 0u;
@@ -89,7 +89,7 @@ fn plain_pairs(bin: u32, ctx: WorkgroupContext) -> vec2u {
 }
 
 // Adds one item per lane to `h`. Workgroup collective; 2 barriers.
-fn plain_add_pairs(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
+fn plain_add_pairs(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
     let pairs = plain_pairs(bin, ctx);
     // Releases `plain_stage`.
     workgroupBarrier();
@@ -101,7 +101,7 @@ fn plain_add_pairs(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, 
 
 // Claims one slot per lane in `h`; a bin of `h.bins` or more gets the total.
 // Workgroup collective; 2 barriers.
-fn plain_claim_pairs(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
+fn plain_claim_pairs(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
     let pairs = plain_pairs(bin, ctx);
     let range = plain_read(pool, h, bin);
     var slot = range.start;
@@ -160,7 +160,7 @@ fn plain_table(h: Histogram, bin: u32, ranked: bool, ctx: WorkgroupContext) -> u
 }
 
 // Adds one item per lane to `h`. Workgroup collective; 4 barriers.
-fn plain_add_chunks(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
+fn plain_add_chunks(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, ctx: WorkgroupContext) {
     _ = plain_table(h, bin, false, ctx);
     // Lane `b` sums bin `b`'s column.
     if ctx.index < h.bins {
@@ -177,7 +177,7 @@ fn plain_add_chunks(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram,
 
 // Claims one slot per lane in `h`; a bin of `h.bins` or more gets the total.
 // Workgroup collective; 5 barriers.
-fn plain_claim_chunks(pool: ptr<workgroup, array<u32, ARENA_WORDS>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
+fn plain_claim_chunks(pool: ptr<workgroup, array<u32, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32, ctx: WorkgroupContext) -> u32 {
     let rank = plain_table(h, bin, true, ctx);
     let rows = WORKGROUP_SIZE / h.bins;
     let span = (WORKGROUP_SIZE + rows - 1u) / rows;

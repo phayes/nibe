@@ -21,8 +21,8 @@
 //! `entry_rows[e]` is the row of entry `e`:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::WorkgroupContext;
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 //!
 //! @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;
@@ -59,20 +59,15 @@
 //! - Results differ between segments, so they are not workgroup-uniform. For a
 //!   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
 //!   `nibe_gpu::collectives::scan`.
-//! - Cost: a scan takes `4 * ceil(log2(WORKGROUP_SIZE))` workgroup barriers, 24 at
-//!   64 lanes. An exclusive scan takes up to 2 more, and a reduction or
-//!   `segmented_inclusive_scan_sum_total_u32` 4 more. A one-lane workgroup takes
-//!   none.
-//! - With `subgroups`, a scan takes 2 barriers and a reduction or
-//!   `segmented_inclusive_scan_sum_total_u32` 4, when the GPU numbers subgroup
-//!   lanes in `ctx.index` order, as Apple M1 Max does. Otherwise they fall back
-//!   to the cost above plus two barriers, one for this check and one for the
-//!   rejected layout check inside the segment-start scan, and the discarded
-//!   subgroup work.
+//! - Temporary storage is acquired and released around each call, adding four
+//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
+//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scratch::scratch_1a;
-import nibe_gpu::collectives::scan::inclusive_scan_max_u32;
+
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+
 
 /// One lane's result from `segmented_inclusive_scan_sum_total_u32`.
 public struct SegmentScanTotal {
@@ -83,22 +78,22 @@ public struct SegmentScanTotal {
 }
 
 // Returns the `ctx.index` of the first lane of this lane's segment. All lanes
-// must call together. Uses `scratch_1a` and releases it.
-fn segment_start(starts_segment: bool, ctx: WorkgroupContext) -> u32 {
+// must call together. Uses the borrowed region and releases it.
+fn segment_start(starts_segment: bool, ctx: WorkgroupContext, first: u32) -> u32 {
     // Lane `0` contributes `0` whatever it passes, so it always starts a segment.
-    return inclusive_scan_max_u32(select(0u, ctx.index, starts_segment), ctx);
+    return segmented_scan_max_u32(select(0u, ctx.index, starts_segment), ctx.index, 0u, WORKGROUP_SIZE, first);
 }
 
 // Returns `true` on the last lane of each segment. All lanes must call
 // together, with `lane` equal to their local invocation index. Uses
-// `scratch_1a` and releases it.
-fn is_segment_end(starts_segment: bool, lane: u32) -> bool {
+// the borrowed region and releases it.
+fn is_segment_end(starts_segment: bool, lane: u32, first: u32) -> bool {
     // A lane ends its segment when the next lane starts one, or when it is the last lane.
-    scratch_1a[lane] = select(0u, 1u, starts_segment);
+    scratch[first + lane] = select(0u, 1u, starts_segment);
     workgroupBarrier();
     var is_end = true;
     if lane + 1u < WORKGROUP_SIZE {
-        is_end = scratch_1a[lane + 1u] != 0u;
+        is_end = scratch[first + lane + 1u] != 0u;
     }
     workgroupBarrier();
     return is_end;
@@ -106,16 +101,16 @@ fn is_segment_end(starts_segment: bool, lane: u32) -> bool {
 
 // Returns, on every lane, the bits `through` holds on the last lane of its
 // segment. `is_end` is `true` on that last lane, and `start` is the segment's
-// first lane. All lanes must call together. Uses `scratch_1a` and releases it;
+// first lane. All lanes must call together. Uses the borrowed region and releases it;
 // the caller must have released it before.
-fn share_segment_total(through: u32, is_end: bool, start: u32) -> u32 {
+fn share_segment_total(through: u32, is_end: bool, start: u32, first: u32) -> u32 {
     // Each segment's last lane stores its result in the slot of the segment's
     // first lane, which no other segment uses.
     if is_end {
-        scratch_1a[start] = through;
+        scratch[first + start] = through;
     }
     workgroupBarrier();
-    let total = scratch_1a[start];
+    let total = scratch[first + start];
     workgroupBarrier();
     return total;
 }
@@ -159,7 +154,7 @@ fn ballot_has(heads: vec4u, rank: u32) -> bool {
 // lane's `last_head_rank`, and `through` this lane's scan within its subgroup.
 //
 // When the subgroup is in order, its last lane stores `through` in
-// `scratch_1a[ctx.subgroup_id]`, and a head word in `scratch_1a[WORKGROUP_SIZE - 1 - ctx.subgroup_id]`: one
+// `scratch[first + ctx.subgroup_id]`, and a head word in `scratch[first + WORKGROUP_SIZE - 1 - ctx.subgroup_id]`: one
 // plus the `ctx.index` of the subgroup's last segment start, or `0` if it has
 // none, with bit 31 set when its first lane starts a segment.
 //
@@ -169,19 +164,19 @@ fn ballot_has(heads: vec4u, rank: u32) -> bool {
 // `ceil(WORKGROUP_SIZE / 4)` subgroups, so the two kinds of slot never
 // overlap from two lanes up. The result is workgroup-uniform. All lanes must
 // call together. Ends with the barrier in `workgroupUniformLoad`; the caller
-// must release `scratch_1a` after its last read.
+// must release the borrowed region after its last read.
 @if(subgroups)
-fn publish_segment_subgroup(through: u32, heads: vec4u, local_start: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> bool {
+fn publish_segment_subgroup(through: u32, heads: vec4u, local_start: u32, rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> bool {
     let leading = active_lanes_lead_subgroup(lanes);
     let in_order = subgroupAll(leading &&ctx.index == ctx.subgroup_id * ctx.subgroup_size + rank);
     // Store only from in-order subgroups: in other layouts two subgroups'
     // slots can coincide, and the stores would race.
     if rank == lanes - 1u {
         if in_order {
-            scratch_1a[ctx.subgroup_id] = through;
+            scratch[first + ctx.subgroup_id] = through;
             let last = select(ctx.index - rank + local_start + 1u, 0u, local_start == NO_HEAD);
-            let first = select(0u, 0x80000000u, ballot_has(heads, 0u));
-            scratch_1a[WORKGROUP_SIZE - 1u - ctx.subgroup_id] = last | first;
+            let head_bit = select(0u, 0x80000000u, ballot_has(heads, 0u));
+            scratch[first + WORKGROUP_SIZE - 1u - ctx.subgroup_id] = last | head_bit;
         } else {
             atomicStore(&segment_layout_mismatch, 1u);
         }
@@ -191,24 +186,24 @@ fn publish_segment_subgroup(through: u32, heads: vec4u, local_start: u32, rank: 
 
 // Returns the `ctx.index` of the latest segment start in a subgroup before
 // this one, or `0` in subgroup `0`. Call only after `publish_segment_subgroup`
-// returned `true`, with the same `rank` and `lanes`. Reads `scratch_1a`
+// returned `true`, with the same `rank` and `lanes`. Reads the borrowed region
 // without releasing it.
 @if(subgroups)
-fn earlier_segment_start(rank: u32, lanes: u32, ctx: WorkgroupContext) -> u32 {
+fn earlier_segment_start(rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     // Each lane takes the latest of every `lanes`-th earlier head word, then
     // the subgroup takes the latest of its lanes.
     var latest = 0u;
     for (var slot = rank; slot < ctx.subgroup_id; slot += lanes) {
-        latest = max(latest, scratch_1a[WORKGROUP_SIZE - 1u - slot] & 0x7fffffffu);
+        latest = max(latest, scratch[first + WORKGROUP_SIZE - 1u - slot] & 0x7fffffffu);
     }
     return max(subgroupMax(latest), 1u) - 1u;
 }
 
 // Returns `true` on the last lane of each segment. Call only after
 // `publish_segment_subgroup` returned `true`, with the same `heads`, `rank`
-// and `lanes`. Reads `scratch_1a` without releasing it.
+// and `lanes`. Reads the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupContext) -> bool {
+fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> bool {
     // A lane ends its segment when the next lane starts one, or when it is the
     // last lane. The next subgroup's head word says whether its first lane does.
     if ctx.index + 1u == WORKGROUP_SIZE {
@@ -217,7 +212,7 @@ fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupConte
     if rank + 1u < lanes {
         return ballot_has(heads, rank + 1u);
     }
-    return (scratch_1a[WORKGROUP_SIZE - 2u - ctx.subgroup_id] & 0x80000000u) != 0u;
+    return (scratch[first + WORKGROUP_SIZE - 2u - ctx.subgroup_id] & 0x80000000u) != 0u;
 }
 
 {#
@@ -245,10 +240,10 @@ fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupConte
 {% else %}
         let local = within;
 {% endif %}
-        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx) {
+        if publish_segment_subgroup(bitcast<u32>(within), heads, local_start, rank, lanes, ctx, first) {
             // The carry is subgroup-uniform, so every lane computes it.
-            let earlier_start = earlier_segment_start(rank, lanes, ctx);
-            let carry = subgroup_segment_carry_{{ op }}_{{ t.name }}(earlier_start / ctx.subgroup_size, rank, lanes, ctx);
+            let earlier_start = earlier_segment_start(rank, lanes, ctx, first);
+            let carry = subgroup_segment_carry_{{ op }}_{{ t.name }}(earlier_start / ctx.subgroup_size, rank, lanes, ctx, first);
             var result = local;
             if local_start == NO_HEAD {
                 let earlier = carry;
@@ -256,18 +251,18 @@ fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupConte
                 result = {{ combined }};
             }
 {% if kind in ["reduce", "total"] %}
-            let is_end = subgroup_segment_end(heads, rank, lanes, ctx);
+            let is_end = subgroup_segment_end(heads, rank, lanes, ctx, first);
             let start = select(lane - rank + local_start, earlier_start, local_start == NO_HEAD);
-            // Every lane has read the published values before the total reuses `scratch_1a`.
+            // Every lane has read the published values before the total reuses the borrowed region.
             workgroupBarrier();
-            let total = share_segment_total(bitcast<u32>(result), is_end, start);
+            let total = share_segment_total(bitcast<u32>(result), is_end, start, first);
 {% if kind == "total" %}
             return SegmentScanTotal(result, total);
 {% else %}
             return bitcast<{{ t.wgsl }}>(total);
 {% endif %}
 {% else %}
-            // Every lane has read the published values before another collective reuses `scratch_1a`.
+            // Every lane has read the published values before another collective reuses the borrowed region.
             workgroupBarrier();
             return result;
 {% endif %}
@@ -289,20 +284,20 @@ fn subgroup_segment_end(heads: vec4u, rank: u32, lanes: u32, ctx: WorkgroupConte
 // values: each lane covers itself and up to `span - 1` lanes below it, but
 // none before `start`, the first lane of its segment. Pass `WORKGROUP_SIZE` to
 // cover every lane. All lanes must call together, with `lane` equal to their
-// local invocation index and the same `span`. Uses `scratch_1a`. When `span`
+// local invocation index and the same `span`. Uses the borrowed region. When `span`
 // is above one, the last round ends with a workgroup barrier after the final
 // scratch read; otherwise no scratch is touched.
-fn segmented_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, lane: u32, start: u32, span: u32) -> {{ t.wgsl }} {
+fn segmented_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, lane: u32, start: u32, span: u32, first: u32) -> {{ t.wgsl }} {
     var running = value;
     // After the round with `offset`, `running` covers up to `2 * offset` lanes
     // ending at `lane`, cut off at `start`. A lane takes the value `offset`
     // lanes below only when that lane is in the same segment; that value is
     // then cut off at the same `start`.
     for (var offset = 1u; offset < span; offset *= 2u) {
-        scratch_1a[lane] = bitcast<u32>(running);
+        scratch[first + lane] = bitcast<u32>(running);
         workgroupBarrier();
         if lane >= start + offset {
-            let earlier = bitcast<{{ t.wgsl }}>(scratch_1a[lane - offset]);
+            let earlier = bitcast<{{ t.wgsl }}>(scratch[first + lane - offset]);
             running = {{ combined }};
         }
         workgroupBarrier();
@@ -335,17 +330,17 @@ fn subgroup_segmented_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, rank: u32,
     return running;
 }
 
-// Returns the {{ op }} of the values that the subgroups from `first` up to,
-// but not including, this one stored in `scratch_1a` through
+// Returns the {{ op }} of the values that the subgroups from `first_group` up to,
+// but not including, this one stored in the borrowed region through
 // `publish_segment_subgroup`, or `{{ identity }}` when there are none. Call
 // only after it returned `true`, with the same `rank` and `lanes`. Reads
-// `scratch_1a` without releasing it.
+// the borrowed region without releasing it.
 @if(subgroups)
-fn subgroup_segment_carry_{{ op }}_{{ t.name }}(first: u32, rank: u32, lanes: u32, ctx: WorkgroupContext) -> {{ t.wgsl }} {
+fn subgroup_segment_carry_{{ op }}_{{ t.name }}(first_group: u32, rank: u32, lanes: u32, ctx: WorkgroupContext, first: u32) -> {{ t.wgsl }} {
     // Each lane combines every `lanes`-th value, then the subgroup combines its lanes.
     var running = {{ identity }};
-    for (var slot = first + rank; slot < ctx.subgroup_id; slot += lanes) {
-        let earlier = bitcast<{{ t.wgsl }}>(scratch_1a[slot]);
+    for (var slot = first_group + rank; slot < ctx.subgroup_id; slot += lanes) {
+        let earlier = bitcast<{{ t.wgsl }}>(scratch[first + slot]);
         running = {{ combined }};
     }
     return {{ subgroup_builtin(op) }}(running);
@@ -398,12 +393,25 @@ fn subgroup_segment_carry_{{ op }}_{{ t.name }}(first: u32, rank: u32, lanes: u3
 /// workgroup-uniform.
 {% endif -%}
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
 {{ variant(("segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ "_scan_") ~ op, type=t) }}
-{{ scratch("1a") }}
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+{{ scratch("bits") }}
 public fn {{ "segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ "_scan_" }}{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, starts_segment: bool, ctx: WorkgroupContext) -> {{ t.wgsl }} {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return {{ t.wgsl }}();
+    }
+    let result = {{ "segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ "_scan_" }}{{ op }}_{{ t.name }}_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn {{ "segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ "_scan_" }}{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, starts_segment: bool, ctx: WorkgroupContext, first: u32) -> {{ t.wgsl }} {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -412,27 +420,27 @@ public fn {{ "segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ 
     }
 {{ subgroup_path(op, t, kind, identity, combined) }}
 
-    let start = segment_start(starts_segment, ctx);
+    let start = segment_start(starts_segment, ctx, first);
 {% if kind == "inclusive" %}
-    return segmented_scan_{{ op }}_{{ t.name }}(value, lane, start, WORKGROUP_SIZE);
+    return segmented_scan_{{ op }}_{{ t.name }}(value, lane, start, WORKGROUP_SIZE, first);
 {% elif kind == "reduce" %}
-    let through = segmented_scan_{{ op }}_{{ t.name }}(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    return bitcast<{{ t.wgsl }}>(share_segment_total(bitcast<u32>(through), is_end, start));
+    let through = segmented_scan_{{ op }}_{{ t.name }}(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    return bitcast<{{ t.wgsl }}>(share_segment_total(bitcast<u32>(through), is_end, start, first));
 {% else %}
 
     // Shift inputs by one lane, with the identity on each segment's first
     // lane, then scan. Only `WORKGROUP_SIZE - 1` shifted values are needed
     // above the identity. Finish scratch reads before the helper reuses the
-    // bank, even with no rounds.
-    scratch_1a[lane] = bitcast<u32>(value);
+    // region, even with no rounds.
+    scratch[first + lane] = bitcast<u32>(value);
     workgroupBarrier();
     var shifted = {{ identity }};
     if lane > start {
-        shifted = bitcast<{{ t.wgsl }}>(scratch_1a[lane - 1u]);
+        shifted = bitcast<{{ t.wgsl }}>(scratch[first + lane - 1u]);
     }
     workgroupBarrier();
-    return segmented_scan_{{ op }}_{{ t.name }}(shifted, lane, start, WORKGROUP_SIZE - 1u);
+    return segmented_scan_{{ op }}_{{ t.name }}(shifted, lane, start, WORKGROUP_SIZE - 1u, first);
 {% endif %}
 }
 {% endfor %}
@@ -461,11 +469,24 @@ public fn {{ "segmented_reduce_" if kind == "reduce" else "segmented_" ~ kind ~ 
 /// as its offset within a row. `total` is the same on every lane of a segment
 /// but not workgroup-uniform.
 ///
-/// With `subgroups`, also uses two 4-byte workgroup variables per entry point,
-/// which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
+/// which counts as 16 bytes toward the device's workgroup storage limit.
 ///
-{{ scratch("1a") }}
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+{{ scratch("bits") }}
 public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> SegmentScanTotal {
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return SegmentScanTotal(0u, 0u);
+    }
+    let result = segmented_inclusive_scan_sum_total_u32_scratch(value, starts_segment, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn segmented_inclusive_scan_sum_total_u32_scratch(value: u32, starts_segment: bool, ctx: WorkgroupContext, first: u32) -> SegmentScanTotal {
     require_workgroup_config();
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
@@ -474,9 +495,9 @@ public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: boo
     }
 {{ subgroup_path("sum", {"name": "u32", "wgsl": "u32"}, "total", "0u", combine("sum", "earlier", "running")) }}
 
-    let start = segment_start(starts_segment, ctx);
-    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE);
-    let is_end = is_segment_end(starts_segment, lane);
-    let total = share_segment_total(through, is_end, start);
+    let start = segment_start(starts_segment, ctx, first);
+    let through = segmented_scan_sum_u32(value, lane, start, WORKGROUP_SIZE, first);
+    let is_end = is_segment_end(starts_segment, lane, first);
+    let total = share_segment_total(through, is_end, start, first);
     return SegmentScanTotal(through, total);
 }

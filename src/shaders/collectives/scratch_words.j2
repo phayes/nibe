@@ -1,24 +1,5 @@
 {#
-  Macros for storing one lane's 32-bit scalar or vector value in a collective
-  scratch bank. Import them where a template stores values of type `t`, a
-  numeric record from the registry:
-
-      {% from "collectives/scratch_words.j2" import scratch_bank, pack_words, unpack_words %}
-
-  Scalars use the one-word bank `scratch_1a`. Vectors of two to four components
-  all use the four-word bank `scratch_4a`: `vec3<u32>` has a 16-byte array
-  stride, and lanes must not exchange two-word elements (see the two-word
-  exchange entry in `docs/known_issues.md`).
-#}
-
-{# Emits the name of the bank `A` scratch array that holds values of type `t`. #}
-{% macro scratch_bank(t) -%}
-{{ "scratch_1a" if t.lanes == 1 else "scratch_4a" }}
-{%- endmacro %}
-
-{#
-  Emits an expression that converts `expr`, of type `t`, to the element type of
-  `scratch_bank(t)`. Unused words of a four-word element are zero.
+  Emits an expression that converts `expr`, of type `t`, to ordinary words. Unused words of a four-word element are zero.
 #}
 {% macro pack_words(t, expr) -%}
 {%- if t.lanes == 1 -%}
@@ -33,8 +14,7 @@ bitcast<vec4u>({{ expr }})
 {%- endmacro %}
 
 {#
-  Emits an expression that converts `expr`, an element made by
-  `pack_words(t, ...)`, back to type `t`. `expr` must be a variable, index or
+  Emits an expression that converts `expr`, a value made by `pack_words(t, ...)`, back to type `t`. `expr` must be a variable, index or
   call expression, so that a component swizzle can follow it.
 #}
 {% macro unpack_words(t, expr) -%}
@@ -43,4 +23,25 @@ bitcast<{{ t.wgsl }}>({{ expr }})
 {%- else -%}
 bitcast<{{ t.wgsl }}>({{ expr }}.{{ "xy" if t.lanes == 2 else "xyz" }})
 {%- endif -%}
+{%- endmacro %}
+
+{% macro store_words(t, index, value, packed=false) %}
+{% if t.lanes == 1 %}
+scratch[first + {{ index }}] = bitcast<u32>({{ value }});
+{% else %}
+{
+    let words = {{ value if packed else pack_words(t, value) }};
+{% for c in range(4) %}
+    scratch[first + 4u * ({{ index }}) + {{ c }}u] = words.{{ "xyzw"[c] }};
+{% endfor %}
+}
+{% endif %}
+{% endmacro %}
+
+{% macro load_words(t, index, uniform=false) -%}
+bitcast<{{ t.wgsl }}>({% if t.lanes > 1 %}vec{{ t.lanes }}u({% endif %}
+{%- for c in range(t.lanes) -%}
+{{ ", " if c else "" }}{{ "workgroupUniformLoad(&" if uniform else "" }}scratch[first + {{ index if t.lanes == 1 else "4u * (" ~ index ~ ") + " ~ c ~ "u" }}]{{ ")" if uniform else "" }}
+{%- endfor -%}
+{{ ")" if t.lanes > 1 else "" }})
 {%- endmacro %}

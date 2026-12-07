@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::{reduce_sum_{{ t.name }}, reduce_product_{{ t.name }}, reduce_min_{{ t.name }}, reduce_max_{{ t.name }}};
 {% endfor %}
@@ -57,7 +57,7 @@ fn test_reduce_sum_integer_overflow_wraps_{{ t.name }}(ctx: WorkgroupContext) ->
 @expects(true)
 fn test_reduce_sum_mixed_types_reuse_shared_scratch(ctx: WorkgroupContext) -> bool {
     let lane = ctx.index;
-    // All three types share `scratch_1a`; each call must leave it ready for the next.
+    // All three types share `ordinary scratch`; each call must leave it ready for the next.
     // Every total stays below 2^24, so the `f32` sum is exact.
     let lane_total = WORKGROUP_SIZE * (WORKGROUP_SIZE - 1u) / 2u;
     let float_sum = reduce_sum_f32(f32(lane), ctx);
@@ -159,7 +159,7 @@ fn test_reduce_sum_ignores_poisoned_scratch(ctx: WorkgroupContext) -> bool {
     // Poison every slot: stale or unused scratch must never enter the reduction.
     var correct = true;
     for (var repetition = 0u; repetition < 3u; repetition++) {
-        scratch_1a[ctx.index] = 0xffffffffu;
+        scratch[ctx.index] = 0xffffffffu;
         workgroupBarrier();
         let sum = reduce_sum_u32(1u, ctx);
         correct &= sum == WORKGROUP_SIZE;
