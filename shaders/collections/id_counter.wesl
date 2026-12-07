@@ -9,8 +9,10 @@
 //!
 //! For kernel-wide uniqueness (across all workgroups in a dispatch), use one
 //! `IdCounter` backed by the same storage-buffer words for every caller. All
-//! three allocation functions in this module draw from that counter, including
+//! three `IdCounter` functions in this module draw from that counter, including
 //! `id_counter_take_batch`. Separate counters can issue the same numeric IDs.
+//! To take IDs from several counters together, such as a vertex, an edge and a
+//! face counter, see "Take IDs from several counters at once".
 //!
 //! For workgroup-wide allocation, use `allocate_ranges` or
 //! `allocate_ranges_ordered` in `nibe_gpu::collectives::allocate`. They give each
@@ -190,6 +192,85 @@
 //! if only 20 remain. Use independent requests or partial grants when filling
 //! that remaining space matters more than batching.
 //!
+//! ### Take IDs from several counters at once
+//!
+//! Some operations need IDs from several counters, all or nothing. Splitting a
+//! mesh edge, for example, might need 1 new vertex, 3 new edges and 2 new
+//! faces, each numbered by its own counter. Taking from each counter in turn
+//! can fail partway, leaving the IDs already taken unused. The
+//! `id_counter_set_take` functions avoid this: they decide how much every
+//! counter can hand out before any counter hands out IDs.
+//!
+//! Describe the counters with `IdCounterSet_vec2u`, `IdCounterSet_vec3u` or
+//! `IdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
+//! belongs to counter `k`. Each counter needs a third word besides the two of
+//! an `IdCounter`:
+//!
+//! - The next word and refused word work as for `IdCounter`.
+//! - The reserved word counts the IDs handed out plus room held for calls in
+//!   progress. Initialize it to the same value as the next word, which must be
+//!   at most the counter's capacity.
+//!
+//! A request is a number of units, each of `per_unit[k]` consecutive IDs from
+//! counter `k`. A grant gives the number of units granted and each counter's
+//! first ID. Use `id_counter_set_take` for all or nothing, and
+//! `id_counter_set_take_up_to` to accept as many units as fit in every counter.
+//! The batch forms combine a workgroup's requests, as `id_counter_take_batch`
+//! does.
+//!
+//! This helper takes IDs for as many edge splits as fit. Its nine-word
+//! `counters` buffer holds the next words in words 0 to 2, the reserved words
+//! in words 3 to 5, and the refused words in words 6 to 8. Initialize words 3
+//! to 5 to the same values as words 0 to 2.
+//!
+//! ```wesl
+//! import nibe_gpu::collections::id_counter::{IdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
+//!
+//! @group(0) @binding(0) var<storage, read_write> counters: array<atomic<u32>>;
+//!
+//! // Vertex, edge and face capacities.
+//! const element_capacity = vec3u(4096u, 12288u, 8192u);
+//!
+//! fn take_split_ids(splits: u32) -> IdCounterSetGrant_vec3u {
+//!     let split_ids = IdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
+//!     return id_counter_set_take_up_to_vec3u(&counters, split_ids, vec3u(1u, 3u, 2u), splits);
+//! }
+//! ```
+//!
+//! Split `i`, below `grant.units`, uses vertex `grant.first.x + i`, edges from
+//! `grant.first.y + 3 * i` and faces from `grant.first.z + 2 * i`. Splits from
+//! `grant.units` on were refused; each counter's refused word counts its IDs for
+//! them.
+//!
+//! When calls run at the same time, these functions guarantee:
+//!
+//! - No IDs are left unused. A counter hands out IDs only to calls that every
+//!   counter has room for, and a call that is granted units gets its IDs from
+//!   every counter. Every ID below a counter's next word belongs to a grant.
+//! - The counters never pass their capacities.
+//! - Once all calls have finished, each reserved word equals its next word.
+//! - A call can be refused, or granted fewer units, because of room that
+//!   another call holds for a moment and then gives back. Counters can then
+//!   finish with room left even though a call was refused.
+//!
+//! A take is not one atomic step across the counters. While calls are in
+//! progress, another invocation can see one counter's next word advanced and
+//! another's not yet, or a reserved word above its next word. Read the words
+//! after the producing dispatch has finished.
+//!
+//! Refusals are counted in IDs for each counter, as for `IdCounter`. To retry
+//! the refused work after a dispatch, give each counter a capacity of at least
+//! its next value plus its refused count, computed on the host in 64 bits,
+//! and clear the refused words. The "Handle exhaustion and ordering" section
+//! describes the rest of the retry.
+//!
+//! While any call is in progress, take from these counters only through the
+//! `id_counter_set_take` functions. A counter may belong to several sets at
+//! once, such as a vertex counter shared by two sets, as long as every set uses
+//! the same three words and capacity for it. Between dispatches, you can also
+//! use a counter's next and refused words as an `IdCounter`. Afterwards, set
+//! its reserved word to its next word before using the set functions again.
+//!
 //! ### Read results and reuse the counter
 //!
 //! An allocation reserves IDs; the invocation still has to write the associated
@@ -208,14 +289,16 @@
 //! IDs remain unique across calls and dispatches until you reset the counter.
 //! Reset only between uses, after earlier allocations and accesses have finished.
 //! Set the next ID to zero to start over, or to the end of the retained items to
-//! append; clear the refused count for the next attempt. Resetting can issue old
+//! append; clear the refused count for the next attempt. For a counter in an
+//! `IdCounterSet`, set its reserved word to the new next ID too. Resetting can issue old
 //! IDs again, so callers must no longer rely on their previous ownership.
 //!
 //! The counter never releases individual IDs. A successful reservation stays
-//! allocated even if its caller later abandons the item. If an operation needs
-//! IDs from two counters and the second reservation fails, the first remains
-//! allocated. Such cases can leave unwritten slots below the next ID; track them
-//! in your application or reserve capacity for the whole operation beforehand.
+//! allocated even if its caller later abandons the item. If an operation takes
+//! IDs from two counters with `id_counter_take` and the second take fails, the
+//! first remains allocated. Such cases can leave unwritten slots below the next
+//! ID. Take from both with the `id_counter_set_take` functions instead, or track
+//! the unused IDs in your application.
 //!
 //! ### Handle exhaustion and ordering
 //!
@@ -254,7 +337,12 @@ import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::allocate::allocate_ranges;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::broadcast::broadcast_u32;
+import nibe_gpu::collectives::broadcast::{
+    broadcast_u32,
+    broadcast_vec2u,
+    broadcast_vec3u,
+    broadcast_vec4u
+};
 
 /// Buffer indices of an ID counter's state words and its ID capacity.
 ///
@@ -426,6 +514,1059 @@ public fn id_counter_take_batch(
         return id_counter_none;
     }
     return base + range.offset;
+}
+
+/// Buffer indices of the state words of 2 ID counters that hand out IDs
+/// together, and their ID capacities. Component `k` of each field belongs to
+/// counter `k`.
+///
+/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// and a `reserved_words` word. All the words of all the counters must be
+/// different words inside the buffer. See the module's "Take IDs from several
+/// counters at once" section.
+/// @family IdCounterSet
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec2u {
+    /// Buffer index of each counter's word holding the lowest ID not yet
+    /// handed out, as in `IdCounter`.
+    next_words: vec2u,
+
+    /// Buffer index of each counter's word holding the IDs handed out plus
+    /// those held for calls still in progress. Initialize it to the same
+    /// value as the next word, which must be at most `capacity`.
+    reserved_words: vec2u,
+
+    /// Buffer index of each counter's word that adds up refused IDs,
+    /// saturating at `0xffffffff`, as in `IdCounter`.
+    refused_words: vec2u,
+
+    /// Each counter's number of IDs: every ID it hands out is below it. At
+    /// most `0xffffffff`.
+    capacity: vec2u,
+}
+
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec2u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec2u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// Takes `units` units from the counters `counters` in `buffer`, all or none,
+/// where each unit is `per_unit[k]` consecutive IDs from counter `k`.
+///
+/// Either every counter hands out its share, or none does: a refusal leaves
+/// no IDs taken. A grant's `units` is `units` on success and `0` on refusal.
+/// On refusal, every counter's `next_words` word is unchanged, and
+/// `units * per_unit[k]` is added to counter `k`'s refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+) -> IdCounterSetGrant_vec2u {
+    return take_set_vec2u(buffer, counters, per_unit, units, true);
+}
+
+/// Takes as many as `units` units from the counters `counters` in `buffer` as
+/// fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
+/// counter `k`.
+///
+/// Every counter hands out the same number of units, possibly none, so no
+/// counter is left with IDs that the others could not match. For each
+/// counter, the ungranted `(units - granted) * per_unit[k]` IDs are added to
+/// its refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take_up_to
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+) -> IdCounterSetGrant_vec2u {
+    return take_set_vec2u(buffer, counters, per_unit, units, false);
+}
+
+/// Every lane takes `units` units from the counters `counters` in `buffer`,
+/// in one request for the whole workgroup, where each unit is `per_unit[k]`
+/// consecutive IDs from counter `k`. Either every lane gets its units or none
+/// does.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter. Which lane gets the
+/// lower IDs is unspecified. When the counters can't hand out every lane's
+/// units, every lane gets a grant of `0` units, every `next_words` word is
+/// unchanged, and `total * per_unit[k]` is added to counter `k`'s refused
+/// word.
+///
+/// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
+/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// While calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_batch
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec2u {
+    return take_set_batch_vec2u(buffer, counters, per_unit, units, true, ctx);
+}
+
+/// Every lane takes up to `units` units from the counters `counters` in
+/// `buffer`, in one request for the whole workgroup, where each unit is
+/// `per_unit[k]` consecutive IDs from counter `k`. The workgroup gets as many
+/// units as fit in all the counters, shared out among the lanes.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// units, and refused units are recorded the same way. The granted units are
+/// shared out among the asking lanes: some lanes get all of their units, at
+/// most one lane gets only part of them, and the other lanes get `0`. Which
+/// lanes those are is unspecified.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter.
+///
+/// Lanes that ask for `0` units get `0` units. The result may differ between
+/// lanes. While calls are in progress, take from these counters only through
+/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// IDs from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_up_to_batch
+/// @variant type=vec2u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec2u {
+    return take_set_batch_vec2u(buffer, counters, per_unit, units, false, ctx);
+}
+
+// Takes `units` units, or with `exact` false as many as fit, from every
+// counter of `counters`.
+//
+// Room is reserved on each counter's reserved word first. Reserved room is a
+// count, not a range of IDs, so reserving more than the final grant can be
+// undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
+// once every counter holds room for the grant does each next word advance,
+// and those `atomicAdd`s cannot exceed capacity: a next word never passes its
+// reserved word.
+//
+// Counters are reserved in order of the units they had room for when first
+// read, fewest first. The counter most likely to lower the grant is then
+// reserved before the others, so they rarely hold room they must give back.
+@if(unrestricted_pointer_parameters)
+fn take_set_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+    exact: bool,
+) -> IdCounterSetGrant_vec2u {
+    // Estimate the grant from the room every counter has now, so that a
+    // counter with little room doesn't make the others over-reserve.
+    var granted = units;
+    var room = vec2u(0u);
+    for(var k = 0u; k < 2u; k++) {
+        if per_unit[k] != 0u {
+            let reserved = atomicLoad(&(*buffer)[counters.reserved_words[k]]);
+            room[k] = (counters.capacity[k] - reserved) / per_unit[k];
+            granted = min(granted, room[k]);
+        }
+    }
+    if exact && granted < units {
+        granted = 0u;
+    }
+
+    // Reserve room counter by counter, the one with the least room first. A
+    // counter with less room than the grant so far lowers it for the
+    // counters after it.
+    var held = vec2u(0u);
+    var done = per_unit == vec2u(0u);
+    for(var step = 0u; step < 2u && granted != 0u; step++) {
+        // Pick the counter not yet reserved with the least room.
+        var k = 2u;
+        for(var j = 0u; j < 2u; j++) {
+            if !done[j] && (k == 2u || room[j] < room[k]) {
+                k = j;
+            }
+        }
+        if k == 2u {
+            break;
+        }
+        done[k] = true;
+        let word = counters.reserved_words[k];
+        var reserved = atomicLoad(&(*buffer)[word]);
+        loop {
+            var fit = min(granted, (counters.capacity[k] - reserved) / per_unit[k]);
+            if exact && fit < granted {
+                fit = 0u;
+            }
+            if fit == 0u {
+                granted = 0u;
+                break;
+            }
+            let claim = atomicCompareExchangeWeak(
+                    &(*buffer)[word],
+                    reserved,
+                    reserved + fit * per_unit[k],
+                );
+            if claim.exchanged {
+                granted = fit;
+                held[k] = fit;
+                break;
+            }
+            reserved = claim.old_value;
+        }
+    }
+
+    // Give back room reserved beyond the final grant.
+    for(var k = 0u; k < 2u; k++) {
+        if held[k] > granted {
+            atomicSub(&(*buffer)[counters.reserved_words[k]], (held[k] - granted) * per_unit[k]);
+        }
+    }
+
+    // Hand out the IDs and record what was refused.
+    var first = vec2u(id_counter_none);
+    for(var k = 0u; k < 2u; k++) {
+        if per_unit[k] == 0u {
+            continue;
+        }
+        if granted != 0u {
+            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+        }
+        if granted < units {
+            let counter = IdCounter(
+                    counters.next_words[k],
+                    counters.refused_words[k],
+                    counters.capacity[k],
+                );
+            add_refused(buffer, counter, (units - granted) * per_unit[k]);
+        }
+    }
+    if granted == 0u {
+        return IdCounterSetGrant_vec2u(vec2u(id_counter_none), 0u);
+    }
+    return IdCounterSetGrant_vec2u(first, granted);
+}
+
+// The workgroup collective behind both batch forms.
+@if(unrestricted_pointer_parameters)
+fn take_set_batch_vec2u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec2u,
+    per_unit: vec2u,
+    units: u32,
+    exact: bool,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec2u {
+    // Share out the workgroup's total, then one lane takes it from the counters.
+    let range = allocate_ranges(units, ctx);
+    var grant = IdCounterSetGrant_vec2u(vec2u(id_counter_none), 0u);
+    if ctx.index == 0u {
+        grant = take_set_vec2u(buffer, counters, per_unit, range.total, exact);
+    }
+    let base = broadcast_vec2u(grant.first, 0u, ctx);
+    let granted = broadcast_u32(grant.units, 0u, ctx);
+
+    // This lane's units are those of its range that fall within the grant.
+    let lane_units = min(units, granted - min(range.offset, granted));
+    if lane_units == 0u {
+        return IdCounterSetGrant_vec2u(vec2u(id_counter_none), 0u);
+    }
+    // Counters with no IDs per unit have `id_counter_none` as their base and
+    // add nothing to it.
+    return IdCounterSetGrant_vec2u(base + range.offset * per_unit, lane_units);
+}
+
+/// Buffer indices of the state words of 3 ID counters that hand out IDs
+/// together, and their ID capacities. Component `k` of each field belongs to
+/// counter `k`.
+///
+/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// and a `reserved_words` word. All the words of all the counters must be
+/// different words inside the buffer. See the module's "Take IDs from several
+/// counters at once" section.
+/// @family IdCounterSet
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec3u {
+    /// Buffer index of each counter's word holding the lowest ID not yet
+    /// handed out, as in `IdCounter`.
+    next_words: vec3u,
+
+    /// Buffer index of each counter's word holding the IDs handed out plus
+    /// those held for calls still in progress. Initialize it to the same
+    /// value as the next word, which must be at most `capacity`.
+    reserved_words: vec3u,
+
+    /// Buffer index of each counter's word that adds up refused IDs,
+    /// saturating at `0xffffffff`, as in `IdCounter`.
+    refused_words: vec3u,
+
+    /// Each counter's number of IDs: every ID it hands out is below it. At
+    /// most `0xffffffff`.
+    capacity: vec3u,
+}
+
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec3u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec3u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// Takes `units` units from the counters `counters` in `buffer`, all or none,
+/// where each unit is `per_unit[k]` consecutive IDs from counter `k`.
+///
+/// Either every counter hands out its share, or none does: a refusal leaves
+/// no IDs taken. A grant's `units` is `units` on success and `0` on refusal.
+/// On refusal, every counter's `next_words` word is unchanged, and
+/// `units * per_unit[k]` is added to counter `k`'s refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+) -> IdCounterSetGrant_vec3u {
+    return take_set_vec3u(buffer, counters, per_unit, units, true);
+}
+
+/// Takes as many as `units` units from the counters `counters` in `buffer` as
+/// fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
+/// counter `k`.
+///
+/// Every counter hands out the same number of units, possibly none, so no
+/// counter is left with IDs that the others could not match. For each
+/// counter, the ungranted `(units - granted) * per_unit[k]` IDs are added to
+/// its refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take_up_to
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+) -> IdCounterSetGrant_vec3u {
+    return take_set_vec3u(buffer, counters, per_unit, units, false);
+}
+
+/// Every lane takes `units` units from the counters `counters` in `buffer`,
+/// in one request for the whole workgroup, where each unit is `per_unit[k]`
+/// consecutive IDs from counter `k`. Either every lane gets its units or none
+/// does.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter. Which lane gets the
+/// lower IDs is unspecified. When the counters can't hand out every lane's
+/// units, every lane gets a grant of `0` units, every `next_words` word is
+/// unchanged, and `total * per_unit[k]` is added to counter `k`'s refused
+/// word.
+///
+/// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
+/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// While calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_batch
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec3u {
+    return take_set_batch_vec3u(buffer, counters, per_unit, units, true, ctx);
+}
+
+/// Every lane takes up to `units` units from the counters `counters` in
+/// `buffer`, in one request for the whole workgroup, where each unit is
+/// `per_unit[k]` consecutive IDs from counter `k`. The workgroup gets as many
+/// units as fit in all the counters, shared out among the lanes.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// units, and refused units are recorded the same way. The granted units are
+/// shared out among the asking lanes: some lanes get all of their units, at
+/// most one lane gets only part of them, and the other lanes get `0`. Which
+/// lanes those are is unspecified.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter.
+///
+/// Lanes that ask for `0` units get `0` units. The result may differ between
+/// lanes. While calls are in progress, take from these counters only through
+/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// IDs from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_up_to_batch
+/// @variant type=vec3u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec3u {
+    return take_set_batch_vec3u(buffer, counters, per_unit, units, false, ctx);
+}
+
+// Takes `units` units, or with `exact` false as many as fit, from every
+// counter of `counters`.
+//
+// Room is reserved on each counter's reserved word first. Reserved room is a
+// count, not a range of IDs, so reserving more than the final grant can be
+// undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
+// once every counter holds room for the grant does each next word advance,
+// and those `atomicAdd`s cannot exceed capacity: a next word never passes its
+// reserved word.
+//
+// Counters are reserved in order of the units they had room for when first
+// read, fewest first. The counter most likely to lower the grant is then
+// reserved before the others, so they rarely hold room they must give back.
+@if(unrestricted_pointer_parameters)
+fn take_set_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+    exact: bool,
+) -> IdCounterSetGrant_vec3u {
+    // Estimate the grant from the room every counter has now, so that a
+    // counter with little room doesn't make the others over-reserve.
+    var granted = units;
+    var room = vec3u(0u);
+    for(var k = 0u; k < 3u; k++) {
+        if per_unit[k] != 0u {
+            let reserved = atomicLoad(&(*buffer)[counters.reserved_words[k]]);
+            room[k] = (counters.capacity[k] - reserved) / per_unit[k];
+            granted = min(granted, room[k]);
+        }
+    }
+    if exact && granted < units {
+        granted = 0u;
+    }
+
+    // Reserve room counter by counter, the one with the least room first. A
+    // counter with less room than the grant so far lowers it for the
+    // counters after it.
+    var held = vec3u(0u);
+    var done = per_unit == vec3u(0u);
+    for(var step = 0u; step < 3u && granted != 0u; step++) {
+        // Pick the counter not yet reserved with the least room.
+        var k = 3u;
+        for(var j = 0u; j < 3u; j++) {
+            if !done[j] && (k == 3u || room[j] < room[k]) {
+                k = j;
+            }
+        }
+        if k == 3u {
+            break;
+        }
+        done[k] = true;
+        let word = counters.reserved_words[k];
+        var reserved = atomicLoad(&(*buffer)[word]);
+        loop {
+            var fit = min(granted, (counters.capacity[k] - reserved) / per_unit[k]);
+            if exact && fit < granted {
+                fit = 0u;
+            }
+            if fit == 0u {
+                granted = 0u;
+                break;
+            }
+            let claim = atomicCompareExchangeWeak(
+                    &(*buffer)[word],
+                    reserved,
+                    reserved + fit * per_unit[k],
+                );
+            if claim.exchanged {
+                granted = fit;
+                held[k] = fit;
+                break;
+            }
+            reserved = claim.old_value;
+        }
+    }
+
+    // Give back room reserved beyond the final grant.
+    for(var k = 0u; k < 3u; k++) {
+        if held[k] > granted {
+            atomicSub(&(*buffer)[counters.reserved_words[k]], (held[k] - granted) * per_unit[k]);
+        }
+    }
+
+    // Hand out the IDs and record what was refused.
+    var first = vec3u(id_counter_none);
+    for(var k = 0u; k < 3u; k++) {
+        if per_unit[k] == 0u {
+            continue;
+        }
+        if granted != 0u {
+            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+        }
+        if granted < units {
+            let counter = IdCounter(
+                    counters.next_words[k],
+                    counters.refused_words[k],
+                    counters.capacity[k],
+                );
+            add_refused(buffer, counter, (units - granted) * per_unit[k]);
+        }
+    }
+    if granted == 0u {
+        return IdCounterSetGrant_vec3u(vec3u(id_counter_none), 0u);
+    }
+    return IdCounterSetGrant_vec3u(first, granted);
+}
+
+// The workgroup collective behind both batch forms.
+@if(unrestricted_pointer_parameters)
+fn take_set_batch_vec3u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec3u,
+    per_unit: vec3u,
+    units: u32,
+    exact: bool,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec3u {
+    // Share out the workgroup's total, then one lane takes it from the counters.
+    let range = allocate_ranges(units, ctx);
+    var grant = IdCounterSetGrant_vec3u(vec3u(id_counter_none), 0u);
+    if ctx.index == 0u {
+        grant = take_set_vec3u(buffer, counters, per_unit, range.total, exact);
+    }
+    let base = broadcast_vec3u(grant.first, 0u, ctx);
+    let granted = broadcast_u32(grant.units, 0u, ctx);
+
+    // This lane's units are those of its range that fall within the grant.
+    let lane_units = min(units, granted - min(range.offset, granted));
+    if lane_units == 0u {
+        return IdCounterSetGrant_vec3u(vec3u(id_counter_none), 0u);
+    }
+    // Counters with no IDs per unit have `id_counter_none` as their base and
+    // add nothing to it.
+    return IdCounterSetGrant_vec3u(base + range.offset * per_unit, lane_units);
+}
+
+/// Buffer indices of the state words of 4 ID counters that hand out IDs
+/// together, and their ID capacities. Component `k` of each field belongs to
+/// counter `k`.
+///
+/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// and a `reserved_words` word. All the words of all the counters must be
+/// different words inside the buffer. See the module's "Take IDs from several
+/// counters at once" section.
+/// @family IdCounterSet
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec4u {
+    /// Buffer index of each counter's word holding the lowest ID not yet
+    /// handed out, as in `IdCounter`.
+    next_words: vec4u,
+
+    /// Buffer index of each counter's word holding the IDs handed out plus
+    /// those held for calls still in progress. Initialize it to the same
+    /// value as the next word, which must be at most `capacity`.
+    reserved_words: vec4u,
+
+    /// Buffer index of each counter's word that adds up refused IDs,
+    /// saturating at `0xffffffff`, as in `IdCounter`.
+    refused_words: vec4u,
+
+    /// Each counter's number of IDs: every ID it hands out is below it. At
+    /// most `0xffffffff`.
+    capacity: vec4u,
+}
+
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec4u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec4u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// Takes `units` units from the counters `counters` in `buffer`, all or none,
+/// where each unit is `per_unit[k]` consecutive IDs from counter `k`.
+///
+/// Either every counter hands out its share, or none does: a refusal leaves
+/// no IDs taken. A grant's `units` is `units` on success and `0` on refusal.
+/// On refusal, every counter's `next_words` word is unchanged, and
+/// `units * per_unit[k]` is added to counter `k`'s refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+) -> IdCounterSetGrant_vec4u {
+    return take_set_vec4u(buffer, counters, per_unit, units, true);
+}
+
+/// Takes as many as `units` units from the counters `counters` in `buffer` as
+/// fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
+/// counter `k`.
+///
+/// Every counter hands out the same number of units, possibly none, so no
+/// counter is left with IDs that the others could not match. For each
+/// counter, the ungranted `(units - granted) * per_unit[k]` IDs are added to
+/// its refused word.
+///
+/// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+/// grants none and changes nothing. If every `per_unit` is `0`, every unit is
+/// granted, with every `first` set to `id_counter_none`.
+///
+/// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+/// counter.
+///
+/// Any invocation may call this independently, in any control flow. While
+/// calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+/// @family id_counter_set_take_up_to
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+) -> IdCounterSetGrant_vec4u {
+    return take_set_vec4u(buffer, counters, per_unit, units, false);
+}
+
+/// Every lane takes `units` units from the counters `counters` in `buffer`,
+/// in one request for the whole workgroup, where each unit is `per_unit[k]`
+/// consecutive IDs from counter `k`. Either every lane gets its units or none
+/// does.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter. Which lane gets the
+/// lower IDs is unspecified. When the counters can't hand out every lane's
+/// units, every lane gets a grant of `0` units, every `next_words` word is
+/// unchanged, and `total * per_unit[k]` is added to counter `k`'s refused
+/// word.
+///
+/// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
+/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// While calls are in progress, take from these counters only through the
+/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_batch
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec4u {
+    return take_set_batch_vec4u(buffer, counters, per_unit, units, true, ctx);
+}
+
+/// Every lane takes up to `units` units from the counters `counters` in
+/// `buffer`, in one request for the whole workgroup, where each unit is
+/// `per_unit[k]` consecutive IDs from counter `k`. The workgroup gets as many
+/// units as fit in all the counters, shared out among the lanes.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same `buffer`, `counters` and `per_unit` on every lane;
+/// - pass `units` of `0` from lanes that need no IDs;
+/// - keep the sum `total` of all lanes' `units` below 2^32, and
+///   `total * per_unit[k]` at most `0xffffffff` for every counter.
+///
+/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// units, and refused units are recorded the same way. The granted units are
+/// shared out among the asking lanes: some lanes get all of their units, at
+/// most one lane gets only part of them, and the other lanes get `0`. Which
+/// lanes those are is unspecified.
+///
+/// The workgroup's IDs from each counter are consecutive, and each lane's are
+/// consecutive within them. Lanes take their units in the same order from
+/// every counter: the lane whose IDs come `j` units into the workgroup's IDs
+/// of one counter starts `j` units in for every counter.
+///
+/// Lanes that ask for `0` units get `0` units. The result may differ between
+/// lanes. While calls are in progress, take from these counters only through
+/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// IDs from several counters at once" and the WESL flag
+/// `unrestricted_pointer_parameters`. That section also states what is
+/// guaranteed when calls run at the same time.
+///
+/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+/// `broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+/// with other calls to them: a 4-byte one (16 bytes toward the device's
+/// workgroup storage limit) and a 16-byte one used by both broadcasts.
+/// @family id_counter_set_take_up_to_batch
+/// @variant type=vec4u
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec4u {
+    return take_set_batch_vec4u(buffer, counters, per_unit, units, false, ctx);
+}
+
+// Takes `units` units, or with `exact` false as many as fit, from every
+// counter of `counters`.
+//
+// Room is reserved on each counter's reserved word first. Reserved room is a
+// count, not a range of IDs, so reserving more than the final grant can be
+// undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
+// once every counter holds room for the grant does each next word advance,
+// and those `atomicAdd`s cannot exceed capacity: a next word never passes its
+// reserved word.
+//
+// Counters are reserved in order of the units they had room for when first
+// read, fewest first. The counter most likely to lower the grant is then
+// reserved before the others, so they rarely hold room they must give back.
+@if(unrestricted_pointer_parameters)
+fn take_set_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+    exact: bool,
+) -> IdCounterSetGrant_vec4u {
+    // Estimate the grant from the room every counter has now, so that a
+    // counter with little room doesn't make the others over-reserve.
+    var granted = units;
+    var room = vec4u(0u);
+    for(var k = 0u; k < 4u; k++) {
+        if per_unit[k] != 0u {
+            let reserved = atomicLoad(&(*buffer)[counters.reserved_words[k]]);
+            room[k] = (counters.capacity[k] - reserved) / per_unit[k];
+            granted = min(granted, room[k]);
+        }
+    }
+    if exact && granted < units {
+        granted = 0u;
+    }
+
+    // Reserve room counter by counter, the one with the least room first. A
+    // counter with less room than the grant so far lowers it for the
+    // counters after it.
+    var held = vec4u(0u);
+    var done = per_unit == vec4u(0u);
+    for(var step = 0u; step < 4u && granted != 0u; step++) {
+        // Pick the counter not yet reserved with the least room.
+        var k = 4u;
+        for(var j = 0u; j < 4u; j++) {
+            if !done[j] && (k == 4u || room[j] < room[k]) {
+                k = j;
+            }
+        }
+        if k == 4u {
+            break;
+        }
+        done[k] = true;
+        let word = counters.reserved_words[k];
+        var reserved = atomicLoad(&(*buffer)[word]);
+        loop {
+            var fit = min(granted, (counters.capacity[k] - reserved) / per_unit[k]);
+            if exact && fit < granted {
+                fit = 0u;
+            }
+            if fit == 0u {
+                granted = 0u;
+                break;
+            }
+            let claim = atomicCompareExchangeWeak(
+                    &(*buffer)[word],
+                    reserved,
+                    reserved + fit * per_unit[k],
+                );
+            if claim.exchanged {
+                granted = fit;
+                held[k] = fit;
+                break;
+            }
+            reserved = claim.old_value;
+        }
+    }
+
+    // Give back room reserved beyond the final grant.
+    for(var k = 0u; k < 4u; k++) {
+        if held[k] > granted {
+            atomicSub(&(*buffer)[counters.reserved_words[k]], (held[k] - granted) * per_unit[k]);
+        }
+    }
+
+    // Hand out the IDs and record what was refused.
+    var first = vec4u(id_counter_none);
+    for(var k = 0u; k < 4u; k++) {
+        if per_unit[k] == 0u {
+            continue;
+        }
+        if granted != 0u {
+            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+        }
+        if granted < units {
+            let counter = IdCounter(
+                    counters.next_words[k],
+                    counters.refused_words[k],
+                    counters.capacity[k],
+                );
+            add_refused(buffer, counter, (units - granted) * per_unit[k]);
+        }
+    }
+    if granted == 0u {
+        return IdCounterSetGrant_vec4u(vec4u(id_counter_none), 0u);
+    }
+    return IdCounterSetGrant_vec4u(first, granted);
+}
+
+// The workgroup collective behind both batch forms.
+@if(unrestricted_pointer_parameters)
+fn take_set_batch_vec4u(
+    buffer: ptr<storage, array<atomic<u32>>, read_write>,
+    counters: IdCounterSet_vec4u,
+    per_unit: vec4u,
+    units: u32,
+    exact: bool,
+    ctx: WorkgroupContext,
+) -> IdCounterSetGrant_vec4u {
+    // Share out the workgroup's total, then one lane takes it from the counters.
+    let range = allocate_ranges(units, ctx);
+    var grant = IdCounterSetGrant_vec4u(vec4u(id_counter_none), 0u);
+    if ctx.index == 0u {
+        grant = take_set_vec4u(buffer, counters, per_unit, range.total, exact);
+    }
+    let base = broadcast_vec4u(grant.first, 0u, ctx);
+    let granted = broadcast_u32(grant.units, 0u, ctx);
+
+    // This lane's units are those of its range that fall within the grant.
+    let lane_units = min(units, granted - min(range.offset, granted));
+    if lane_units == 0u {
+        return IdCounterSetGrant_vec4u(vec4u(id_counter_none), 0u);
+    }
+    // Counters with no IDs per unit have `id_counter_none` as their base and
+    // add nothing to it.
+    return IdCounterSetGrant_vec4u(base + range.offset * per_unit, lane_units);
 }
 
 // Adds `count` to the counter's refused word, stopping at 0xffffffff.

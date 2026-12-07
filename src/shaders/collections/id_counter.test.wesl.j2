@@ -5,6 +5,16 @@ import nibe_gpu::collections::id_counter::{
     id_counter_take_batch,
     id_counter_take_up_to,
 };
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+import nibe_gpu::collections::id_counter::{
+    IdCounterSet_{{ t.name }},
+    IdCounterSetGrant_{{ t.name }},
+    id_counter_set_take_{{ t.name }},
+    id_counter_set_take_batch_{{ t.name }},
+    id_counter_set_take_up_to_{{ t.name }},
+    id_counter_set_take_up_to_batch_{{ t.name }},
+};
+{% endfor %}
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 
 // `ids` holds the counter's words: `next` at word 1 and `refused` at word 2,
@@ -513,4 +523,693 @@ fn take_empty_batch(ctx: WorkgroupContext) {
 @expects(vec3u(0xffffffffu, 0u, 0u))
 fn test_take_batch_of_nothing(lane: u32) -> vec3u {
     return vec3u(atomicLoad(&records[lane]), next(), refused());
+}
+
+// ---------------------------------------------------------------------------
+// Counter sets
+//
+// In `ids`, counter `k` of a set has its next word at `1 + k`, its reserved
+// word at `5 + k` and its refused word at `9 + k`. The other words of the
+// 16-word buffer are guards.
+//
+// `set_records` holds 8 words per lane: a grant's first IDs from word 0 and
+// its units at word 4. Tallies follow from word 8192: units granted, a
+// second units tally or a count of partial grants, then from word 8196 the
+// IDs granted by each counter and from word 8200 the IDs asked of each.
+// `set_marks` holds one mark word per ID of counter `k` from word
+// `k * set_mark_stride`.
+@group(1) @binding(2) var<storage, read_write> set_records: array<atomic<u32>>;
+@group(1) @binding(3) var<storage, read_write> set_marks: array<atomic<u32>>;
+
+const set_mark_stride = 8192u;
+const set_units_tally = 8192u;
+const set_partial_tally = 8193u;
+const set_second_units_tally = 8193u;
+const set_granted_ids = 8196u;
+const set_asked_ids = 8200u;
+const large_capacity = 8000u;
+
+// Adds 1 to the mark of each ID of counter `k` from `first` up to
+// `first + count`.
+fn mark_ids(k: u32, first: u32, count: u32) {
+    for (var id = first; id < first + count; id++) {
+        atomicAdd(&set_marks[k * set_mark_stride + id], 1u);
+    }
+}
+
+// Sets counter `k` to start at `start`, with nothing reserved or refused.
+fn start_counter(k: u32, start: u32) {
+    atomicStore(&ids[1u + k], start);
+    atomicStore(&ids[5u + k], start);
+    atomicStore(&ids[9u + k], 0u);
+}
+
+// True if every word of `ids` that the first `n` counters don't use still
+// holds the guard.
+fn set_guards_intact(n: u32) -> bool {
+    var ok = true;
+    for (var i = 0u; i < 16u; i++) {
+        let used = i >= 1u && i < 13u && (i - 1u) % 4u < n;
+        ok &= used || atomicLoad(&ids[i]) == guard;
+    }
+    return ok;
+}
+
+// The units lane `lane` asks for: 1 on even lanes and 2 on odd ones.
+fn set_ask(lane: u32) -> u32 {
+    return lane % 2u + 1u;
+}
+
+// The sum of `set_ask` over every lane.
+fn set_ask_total() -> u32 {
+    return WORKGROUP_SIZE + WORKGROUP_SIZE / 2u;
+}
+
+// Lanes `lane % 4 == 0` ask for nothing; the rest ask for `set_ask`.
+fn set_sparse_ask(lane: u32) -> u32 {
+    return select(set_ask(lane), 0u, lane % 4u == 0u);
+}
+
+// Half of `set_ask_total`, rounded down.
+fn set_half_units() -> u32 {
+    return set_ask_total() / 2u;
+}
+
+fn set_sparse_total() -> u32 {
+    var total = 0u;
+    for (var lane = 0u; lane < WORKGROUP_SIZE; lane++) {
+        total += set_sparse_ask(lane);
+    }
+    return total;
+}
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+{% set n = t.lanes %}
+{% set g = "IdCounterSetGrant_" ~ t.name %}
+
+// --- {{ n }} counters
+
+// IDs per unit: 1 vertex, 3 edges, 2 faces, 4 of a fourth kind.
+const set_per_unit_{{ t.name }} = {{ literal(t, [1, 3, 2, 4][:n]) }};
+
+// Words 5, 0, 10 and 20 onward in the single-invocation tests.
+const set_start_{{ t.name }} = {{ literal(t, [5, 0, 10, 20][:n]) }};
+
+fn set_of_{{ t.name }}(capacity: {{ t.wgsl }}) -> IdCounterSet_{{ t.name }} {
+    return IdCounterSet_{{ t.name }}({{ literal(t, [1, 2, 3, 4][:n]) }}, {{ literal(t, [5, 6, 7, 8][:n]) }}, {{ literal(t, [9, 10, 11, 12][:n]) }}, capacity);
+}
+
+fn start_set_{{ t.name }}(start: {{ t.wgsl }}) {
+    for (var k = 0u; k < {{ n }}u; k++) {
+        start_counter(k, start[k]);
+    }
+}
+
+// The next, reserved or refused words of every counter: `role` 0, 1 or 2.
+fn set_words_{{ t.name }}(role: u32) -> {{ t.wgsl }} {
+    var words = {{ t.wgsl }}(0u);
+    for (var k = 0u; k < {{ n }}u; k++) {
+        words[k] = atomicLoad(&ids[1u + 4u * role + k]);
+    }
+    return words;
+}
+
+fn set_nexts_{{ t.name }}() -> {{ t.wgsl }} {
+    return set_words_{{ t.name }}(0u);
+}
+
+fn set_reserveds_{{ t.name }}() -> {{ t.wgsl }} {
+    return set_words_{{ t.name }}(1u);
+}
+
+fn set_refuseds_{{ t.name }}() -> {{ t.wgsl }} {
+    return set_words_{{ t.name }}(2u);
+}
+
+// Two grants, then the next, refused and reserved words, then 1 if the
+// guards are intact.
+fn set_results_{{ t.name }}(a: {{ g }}, b: {{ g }}) -> array<u32, {{ 5 * n + 3 }}> {
+    var r = array<u32, {{ 5 * n + 3 }}>();
+    let next = set_nexts_{{ t.name }}();
+    let refused = set_refuseds_{{ t.name }}();
+    let reserved = set_reserveds_{{ t.name }}();
+    for (var k = 0u; k < {{ n }}u; k++) {
+        r[k] = a.first[k];
+        r[{{ n + 1 }}u + k] = b.first[k];
+        r[{{ 2 * n + 2 }}u + k] = next[k];
+        r[{{ 3 * n + 2 }}u + k] = refused[k];
+        r[{{ 4 * n + 2 }}u + k] = reserved[k];
+    }
+    r[{{ n }}u] = a.units;
+    r[{{ 2 * n + 1 }}u] = b.units;
+    r[{{ 5 * n + 2 }}u] = select(0u, 1u, set_guards_intact({{ n }}u));
+    return r;
+}
+
+// Records lane `lane`'s grant in `set_records`, adds its units to the tally
+// and marks its IDs.
+fn record_set_{{ t.name }}(lane: u32, grant: {{ g }}) {
+    for (var k = 0u; k < {{ n }}u; k++) {
+        atomicStore(&set_records[lane * 8u + k], grant.first[k]);
+    }
+    atomicStore(&set_records[lane * 8u + 4u], grant.units);
+    atomicAdd(&set_records[set_units_tally], grant.units);
+    if grant.units == 0u {
+        return;
+    }
+    for (var k = 0u; k < {{ n }}u; k++) {
+        let end = grant.first[k] + grant.units * set_per_unit_{{ t.name }}[k];
+        for (var id = grant.first[k]; id < end; id++) {
+            atomicAdd(&set_marks[k * set_mark_stride + id], 1u);
+        }
+    }
+}
+
+fn recorded_set_{{ t.name }}(lane: u32) -> {{ g }} {
+    var first = {{ t.wgsl }}(0u);
+    for (var k = 0u; k < {{ n }}u; k++) {
+        first[k] = atomicLoad(&set_records[lane * 8u + k]);
+    }
+    return {{ g }}(first, atomicLoad(&set_records[lane * 8u + 4u]));
+}
+
+// True if, for every counter `k`, among IDs `lane`, `lane + WORKGROUP_SIZE`,
+// ... below `set_mark_stride`, every ID from `start[k]` up to `end[k]` was
+// marked once and every other ID not at all.
+fn set_marked_once_between_{{ t.name }}(start: {{ t.wgsl }}, end: {{ t.wgsl }}, lane: u32) -> bool {
+    var ok = true;
+    for (var k = 0u; k < {{ n }}u; k++) {
+        for (var id = lane; id < set_mark_stride; id += WORKGROUP_SIZE) {
+            let inside = id >= start[k] && id < end[k];
+            ok &= atomicLoad(&set_marks[k * set_mark_stride + id]) == select(0u, 1u, inside);
+        }
+    }
+    return ok;
+}
+
+// True if a nonzero grant's IDs start the same number of whole units past
+// `start` in every counter, and a grant of nothing has no IDs.
+fn set_grant_aligned_{{ t.name }}(grant: {{ g }}, start: {{ t.wgsl }}) -> bool {
+    if grant.units == 0u {
+        return all(grant.first == {{ t.wgsl }}(none));
+    }
+    let offset = grant.first - start;
+    let units_in = offset / set_per_unit_{{ t.name }};
+    return all(offset % set_per_unit_{{ t.name }} == {{ t.wgsl }}(0u)) && all(units_in == {{ t.wgsl }}(units_in.x));
+}
+
+// A grant of nothing has no IDs; a nonzero one has every first ID.
+fn set_grant_well_formed_{{ t.name }}(grant: {{ g }}) -> bool {
+    if grant.units == 0u {
+        return all(grant.first == {{ t.wgsl }}(none));
+    }
+    return all(grant.first != {{ t.wgsl }}(none));
+}
+
+// Counter 1 has room for 2 units; the next take of 1 unit is refused, and
+// adds one unit's IDs to every counter's refused word.
+@buffer(ids, 16u, 0x5a5a5a5au)
+{% if n == 2 %}
+@expects(array<u32, 13>(5u, 0u, 2u, 0xffffffffu, 0xffffffffu, 0u, 7u, 6u, 1u, 3u, 7u, 6u, 1u))
+{% elif n == 3 %}
+@expects(array<u32, 18>(
+    5u, 0u, 10u, 2u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    7u, 6u, 14u, 1u, 3u, 2u, 7u, 6u, 14u, 1u,
+))
+{% else %}
+@expects(array<u32, 23>(
+    5u, 0u, 10u, 20u, 2u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    7u, 6u, 14u, 28u, 1u, 3u, 2u, 4u, 7u, 6u, 14u, 28u, 1u,
+))
+{% endif %}
+fn test_set_take_is_all_or_nothing_{{ t.name }}() -> array<u32, {{ 5 * n + 3 }}> {
+    start_set_{{ t.name }}(set_start_{{ t.name }});
+    let counters = set_of_{{ t.name }}({{ literal(t, [100, 6, 100, 100][:n]) }});
+    let a = id_counter_set_take_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, 2u);
+    let b = id_counter_set_take_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, 1u);
+    return set_results_{{ t.name }}(a, b);
+}
+
+// The last counter has room for 2 units and part of a third. Asking for 5
+// grants 2; asking for 1 more grants none. Every counter refuses 4 units.
+@buffer(ids, 16u, 0x5a5a5a5au)
+{% if n == 2 %}
+@expects(array<u32, 13>(5u, 0u, 2u, 0xffffffffu, 0xffffffffu, 0u, 7u, 6u, 4u, 12u, 7u, 6u, 1u))
+{% elif n == 3 %}
+@expects(array<u32, 18>(
+    5u, 0u, 10u, 2u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    7u, 6u, 14u, 4u, 12u, 8u, 7u, 6u, 14u, 1u,
+))
+{% else %}
+@expects(array<u32, 23>(
+    5u, 0u, 10u, 20u, 2u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    7u, 6u, 14u, 28u, 4u, 12u, 8u, 16u, 7u, 6u, 14u, 28u, 1u,
+))
+{% endif %}
+fn test_set_take_up_to_grants_what_fits_everywhere_{{ t.name }}() -> array<u32, {{ 5 * n + 3 }}> {
+    start_set_{{ t.name }}(set_start_{{ t.name }});
+    let counters = set_of_{{ t.name }}({{ literal(t, [100, 100, 100][:n - 1] + [[8, 15, 31][n - 2]]) }});
+    let a = id_counter_set_take_up_to_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, 5u);
+    let b = id_counter_set_take_up_to_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, 1u);
+    return set_results_{{ t.name }}(a, b);
+}
+
+// Setup steps for the lane tests.
+fn start_set_at_zero_{{ t.name }}(lane: u32) {
+    if lane == 0u {
+        start_set_{{ t.name }}({{ t.wgsl }}(0u));
+    }
+}
+
+fn start_set_at_start_{{ t.name }}(lane: u32) {
+    if lane == 0u {
+        start_set_{{ t.name }}(set_start_{{ t.name }});
+    }
+}
+
+// Lanes taking IDs at once with `id_counter_set_take` and room for all.
+fn take_set_with_room_{{ t.name }}(lane: u32) {
+    let counters = set_of_{{ t.name }}({{ t.wgsl }}(large_capacity));
+    record_set_{{ t.name }}(lane, id_counter_set_take_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, set_ask(lane)));
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_zero_{{ t.name }})
+@setup(take_set_with_room_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_concurrent_with_room_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let end = set_ask_total() * set_per_unit_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    return vec4(
+        grant.units == set_ask(lane) && set_grant_well_formed_{{ t.name }}(grant),
+        all(set_nexts_{{ t.name }}() == end) && all(set_reserveds_{{ t.name }}() == end) && all(set_refuseds_{{ t.name }}() == {{ t.wgsl }}(0u)),
+        set_marked_once_between_{{ t.name }}({{ t.wgsl }}(0u), end, lane),
+        set_guards_intact({{ n }}u),
+    );
+}
+
+// Counter 1 has room for about half the units the lanes ask for, plus one
+// ID too few for another unit. Each lane takes all or nothing; the other
+// counters must hand out exactly as many units as counter 1.
+fn set_tight_capacity_{{ t.name }}() -> {{ t.wgsl }} {
+    var capacity = {{ t.wgsl }}(large_capacity);
+    capacity[1] = 3u * (set_ask_total() / 2u) + 1u;
+    return capacity;
+}
+
+fn take_set_tight_{{ t.name }}(lane: u32) {
+    let counters = set_of_{{ t.name }}(set_tight_capacity_{{ t.name }}());
+    record_set_{{ t.name }}(lane, id_counter_set_take_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, set_ask(lane)));
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_zero_{{ t.name }})
+@setup(take_set_tight_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_concurrent_leaves_no_unused_ids_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let granted = atomicLoad(&set_records[set_units_tally]);
+    let end = granted * set_per_unit_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    let next = set_nexts_{{ t.name }}();
+    return vec4(
+        (grant.units == 0u || grant.units == set_ask(lane)) && set_grant_well_formed_{{ t.name }}(grant),
+        all(next == end) && all(set_reserveds_{{ t.name }}() == end) && next[1] <= set_tight_capacity_{{ t.name }}()[1],
+        all(set_refuseds_{{ t.name }}() == (set_ask_total() - granted) * set_per_unit_{{ t.name }}),
+        set_marked_once_between_{{ t.name }}({{ t.wgsl }}(0u), end, lane),
+    );
+}
+
+// Every lane asks for up to 3 units. The last counter has room for
+// WORKGROUP_SIZE units and part of another, and the others have no limit, so
+// the lanes must get exactly WORKGROUP_SIZE units between them.
+fn set_last_capacity_{{ t.name }}() -> {{ t.wgsl }} {
+    var capacity = {{ t.wgsl }}(0xffffffffu);
+    let per_unit = set_per_unit_{{ t.name }}[{{ n - 1 }}];
+    capacity[{{ n - 1 }}] = per_unit * WORKGROUP_SIZE + per_unit - 1u;
+    return capacity;
+}
+
+fn take_set_up_to_three_{{ t.name }}(lane: u32) {
+    let counters = set_of_{{ t.name }}(set_last_capacity_{{ t.name }}());
+    record_set_{{ t.name }}(lane, id_counter_set_take_up_to_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, 3u));
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_zero_{{ t.name }})
+@setup(take_set_up_to_three_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_up_to_concurrent_fills_capacity_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let end = WORKGROUP_SIZE * set_per_unit_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    return vec4(
+        grant.units <= 3u && set_grant_well_formed_{{ t.name }}(grant),
+        atomicLoad(&set_records[set_units_tally]) == WORKGROUP_SIZE && all(set_nexts_{{ t.name }}() == end) && all(set_reserveds_{{ t.name }}() == end),
+        all(set_refuseds_{{ t.name }}() == 2u * end),
+        set_marked_once_between_{{ t.name }}({{ t.wgsl }}(0u), end, lane),
+    );
+}
+
+// A batch with room: every asking lane gets its units, at the same place in
+// every counter.
+fn take_set_batch_with_room_{{ t.name }}(ctx: WorkgroupContext) {
+    let counters = set_of_{{ t.name }}({{ t.wgsl }}(large_capacity));
+    let grant = id_counter_set_take_batch_{{ t.name }}(&ids, counters, set_per_unit_{{ t.name }}, set_sparse_ask(ctx.index), ctx);
+    record_set_{{ t.name }}(ctx.index, grant);
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_start_{{ t.name }})
+@setup(take_set_batch_with_room_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_batch_with_room_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let start = set_start_{{ t.name }};
+    let end = start + set_sparse_total() * set_per_unit_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    return vec4(
+        grant.units == set_sparse_ask(lane) && set_grant_aligned_{{ t.name }}(grant, start),
+        all(set_nexts_{{ t.name }}() == end) && all(set_reserveds_{{ t.name }}() == end) && all(set_refuseds_{{ t.name }}() == {{ t.wgsl }}(0u)),
+        set_marked_once_between_{{ t.name }}(start, end, lane),
+        set_guards_intact({{ n }}u),
+    );
+}
+
+// Counter 1 is one ID short of the workgroup's total: nobody gets any.
+fn take_set_batch_short_{{ t.name }}(ctx: WorkgroupContext) {
+    var capacity = {{ t.wgsl }}(large_capacity);
+    capacity[1] = 3u * set_ask_total() - 1u;
+    let grant = id_counter_set_take_batch_{{ t.name }}(&ids, set_of_{{ t.name }}(capacity), set_per_unit_{{ t.name }}, set_ask(ctx.index), ctx);
+    record_set_{{ t.name }}(ctx.index, grant);
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_start_{{ t.name }})
+@setup(take_set_batch_short_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_batch_refuses_whole_workgroup_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let start = set_start_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    return vec4(
+        grant.units == 0u && all(grant.first == {{ t.wgsl }}(none)),
+        all(set_nexts_{{ t.name }}() == start) && all(set_reserveds_{{ t.name }}() == start),
+        all(set_refuseds_{{ t.name }}() == set_ask_total() * set_per_unit_{{ t.name }}),
+        set_guards_intact({{ n }}u),
+    );
+}
+
+// Counter 1 has room for half the workgroup's units, rounded down, and part
+// of another. The grant is shared out: at most one lane gets part of its
+// request.
+fn take_set_up_to_batch_{{ t.name }}(ctx: WorkgroupContext) {
+    var capacity = {{ t.wgsl }}(large_capacity);
+    capacity[1] = 3u * set_half_units() + 2u;
+    let ask = set_ask(ctx.index);
+    let grant = id_counter_set_take_up_to_batch_{{ t.name }}(&ids, set_of_{{ t.name }}(capacity), set_per_unit_{{ t.name }}, ask, ctx);
+    record_set_{{ t.name }}(ctx.index, grant);
+    if grant.units != 0u && grant.units < ask {
+        atomicAdd(&set_records[set_partial_tally], 1u);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_set_at_start_{{ t.name }})
+@setup(take_set_up_to_batch_{{ t.name }})
+@expects(vec4<bool>(true))
+fn test_set_take_up_to_batch_shares_grant_{{ t.name }}(lane: u32) -> vec4<bool> {
+    let start = set_start_{{ t.name }};
+    let granted = set_half_units();
+    let end = start + granted * set_per_unit_{{ t.name }};
+    let grant = recorded_set_{{ t.name }}(lane);
+    return vec4(
+        grant.units <= set_ask(lane) && set_grant_aligned_{{ t.name }}(grant, start),
+        atomicLoad(&set_records[set_units_tally]) == granted && atomicLoad(&set_records[set_partial_tally]) <= 1u && all(set_nexts_{{ t.name }}() == end) && all(set_reserveds_{{ t.name }}() == end),
+        all(set_refuseds_{{ t.name }}() == (set_ask_total() - granted) * set_per_unit_{{ t.name }}),
+        set_marked_once_between_{{ t.name }}(start, end, lane),
+    );
+}
+{% endfor %}
+
+// ---------------------------------------------------------------------------
+// Counter set edge cases, with three counters
+
+// Asking for no units changes nothing, even with no room left.
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(array<u32, 18>(
+    0xffffffffu, 0xffffffffu, 0xffffffffu, 0u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    4u, 5u, 6u, 7u, 7u, 7u, 4u, 5u, 6u, 1u,
+))
+fn test_set_take_zero_units() -> array<u32, 18> {
+    start_set_vec3u(vec3u(4u, 5u, 6u));
+    for (var k = 0u; k < 3u; k++) {
+        atomicStore(&ids[9u + k], 7u);
+    }
+    let counters = set_of_vec3u(vec3u(4u, 5u, 6u));
+    let a = id_counter_set_take_vec3u(&ids, counters, set_per_unit_vec3u, 0u);
+    let b = id_counter_set_take_up_to_vec3u(&ids, counters, set_per_unit_vec3u, 0u);
+    return set_results_vec3u(a, b);
+}
+
+// Counter 1 asks for no IDs per unit, so its words, left as guards, are
+// never read or written and its first ID is `none`. Asking for 200 units
+// then grants the 43 that fit in counter 2.
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(array<u32, 18>(
+    5u, 0xffffffffu, 10u, 2u, 7u, 0xffffffffu, 14u, 43u,
+    50u, 0x5a5a5a5au, 100u, 157u, 0x5a5a5a5au, 314u, 50u, 0x5a5a5a5au, 100u, 1u,
+))
+fn test_set_take_skips_counters_with_no_ids_per_unit() -> array<u32, 18> {
+    start_counter(0u, 5u);
+    start_counter(2u, 10u);
+    let counters = set_of_vec3u(vec3u(100u, 0u, 100u));
+    let per_unit = vec3u(1u, 0u, 2u);
+    let a = id_counter_set_take_vec3u(&ids, counters, per_unit, 2u);
+    let b = id_counter_set_take_up_to_vec3u(&ids, counters, per_unit, 200u);
+    return set_results_vec3u(a, b);
+}
+
+// At the largest capacity, counter 1 has room for 5 units of 3. Asking past
+// the end must not wrap around to small IDs.
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(array<u32, 18>(
+    0xfffffff0u, 0xfffffff0u, 0xfffffff0u, 5u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0u,
+    0xfffffff5u, 0xffffffffu, 0xfffffff5u, 6u, 18u, 6u, 0xfffffff5u, 0xffffffffu, 0xfffffff5u, 1u,
+))
+fn test_set_take_at_largest_capacity() -> array<u32, 18> {
+    start_set_vec3u(vec3u(0xfffffff0u));
+    let counters = set_of_vec3u(vec3u(0xffffffffu));
+    let per_unit = vec3u(1u, 3u, 1u);
+    let a = id_counter_set_take_up_to_vec3u(&ids, counters, per_unit, 10u);
+    let b = id_counter_set_take_vec3u(&ids, counters, per_unit, 1u);
+    return set_results_vec3u(a, b);
+}
+
+// Every ID of the largest counters in one request. Ends with whether every
+// next word reached the end and every reserved word equals it.
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(vec4u(0xffffffffu, 0u, 0xffffffffu, 1u))
+fn test_set_take_every_id_at_once() -> vec4u {
+    start_set_vec3u(vec3u(0u));
+    let grant = id_counter_set_take_vec3u(&ids, set_of_vec3u(vec3u(0xffffffffu)), vec3u(1u), 0xffffffffu);
+    let next = set_nexts_vec3u();
+    let settled = all(next == vec3u(0xffffffffu)) && all(set_reserveds_vec3u() == next);
+    return vec4u(grant.units, grant.first.y, next.z, select(0u, 1u, settled));
+}
+
+// Each counter's refused word stops at 0xffffffff instead of wrapping.
+// Refusals reserve nothing: the reserved and next words stay at 0.
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(array<u32, 7>(0xfffffff8u, 24u, 0xffffffffu, 0xffffffffu, 120u, 0xffffffffu, 1u))
+fn test_set_refused_saturates() -> array<u32, 7> {
+    start_set_vec3u(vec3u(0u));
+    atomicStore(&ids[9u], 0xfffffff0u);
+    atomicStore(&ids[11u], 0xfffffffeu);
+    let counters = set_of_vec3u(vec3u(0u));
+    _ = id_counter_set_take_vec3u(&ids, counters, set_per_unit_vec3u, 8u);
+    let below = set_refuseds_vec3u();
+    _ = id_counter_set_take_up_to_vec3u(&ids, counters, set_per_unit_vec3u, 0x20u);
+    let after = set_refuseds_vec3u();
+    let settled = all(set_nexts_vec3u() == vec3u(0u)) && all(set_reserveds_vec3u() == vec3u(0u));
+    return array(below.x, below.y, below.z, after.x, after.y, after.z, select(0u, 1u, settled));
+}
+
+// ---------------------------------------------------------------------------
+// Counter sets taken from at once in different ways
+
+// A grant from a set whose IDs per unit are `per_unit` is well formed: a
+// counter with no IDs per unit, or a grant of nothing, has no first ID, and
+// every other counter has one.
+fn shaped_grant_ok_vec3u(grant: IdCounterSetGrant_vec3u, per_unit: vec3u) -> bool {
+    let expect_none = (per_unit == vec3u(0u)) | vec3<bool>(grant.units == 0u);
+    return all((grant.first == vec3u(none)) == expect_none);
+}
+
+// Records a lane's grant from a set whose counters are `which` in `ids`:
+// whether it is well formed, its units in `tally`, the IDs each counter
+// granted and was asked for, and marks for its IDs.
+fn record_shaped_vec3u(lane: u32, grant: IdCounterSetGrant_vec3u, which: vec3u, per_unit: vec3u, asked: u32, ok: bool, tally: u32) {
+    atomicStore(&set_records[lane * 8u], select(0u, 1u, ok));
+    atomicAdd(&set_records[tally], grant.units);
+    for (var k = 0u; k < 3u; k++) {
+        if per_unit[k] == 0u {
+            continue;
+        }
+        atomicAdd(&set_records[set_granted_ids + which[k]], grant.units * per_unit[k]);
+        atomicAdd(&set_records[set_asked_ids + which[k]], asked * per_unit[k]);
+        if grant.units != 0u {
+            mark_ids(which[k], grant.first[k], grant.units * per_unit[k]);
+        }
+    }
+}
+
+// The IDs each of the four counters granted, or was asked for.
+fn tallied_ids(word: u32) -> vec4u {
+    return vec4u(
+        atomicLoad(&set_records[word]),
+        atomicLoad(&set_records[word + 1u]),
+        atomicLoad(&set_records[word + 2u]),
+        atomicLoad(&set_records[word + 3u]),
+    );
+}
+
+// In the next two tests, even lanes ask counter 0 for 1 ID and odd lanes
+// for 4. Its capacity is half of the total, rounded down.
+fn counter_zero_capacity() -> u32 {
+    return ((WORKGROUP_SIZE + 1u) / 2u + 4u * (WORKGROUP_SIZE / 2u)) / 2u;
+}
+
+fn start_four_counters_at_zero(lane: u32) {
+    if lane == 0u {
+        start_set_vec4u(vec4u(0u));
+    }
+}
+
+// True if each lane's grant was well formed, every counter's next and
+// reserved words equal the IDs it granted, the refused words equal the IDs
+// asked for but not granted, and every granted ID was marked once.
+fn counters_settled(lane: u32) -> vec4<bool> {
+    let granted = tallied_ids(set_granted_ids);
+    let next = set_nexts_vec4u();
+    return vec4(
+        atomicLoad(&set_records[lane * 8u]) == 1u,
+        all(next == granted) && all(set_reserveds_vec4u() == granted),
+        all(set_refuseds_vec4u() == tallied_ids(set_asked_ids) - granted),
+        set_marked_once_between_vec4u(vec4u(0u), next, lane),
+    );
+}
+
+// Two sets share counter 0, with different IDs per unit: even lanes take 1
+// unit of (1, 3, 2) from counters 0, 1 and 2, all or nothing; odd lanes take
+// up to 2 units of (2, 1) from counters 0 and 3. Counter 0 has room for
+// about half of what is asked of it.
+fn take_from_sets_sharing_a_counter(lane: u32) {
+    let capacity = counter_zero_capacity();
+    if lane % 2u == 0u {
+        let counters = set_of_vec3u(vec3u(capacity, large_capacity, large_capacity));
+        let grant = id_counter_set_take_vec3u(&ids, counters, set_per_unit_vec3u, 1u);
+        let ok = grant.units <= 1u && shaped_grant_ok_vec3u(grant, set_per_unit_vec3u);
+        record_shaped_vec3u(lane, grant, vec3u(0u, 1u, 2u), set_per_unit_vec3u, 1u, ok, set_units_tally);
+    } else {
+        let counters = IdCounterSet_vec2u(vec2u(1u, 4u), vec2u(5u, 8u), vec2u(9u, 12u), vec2u(capacity, large_capacity));
+        let grant = id_counter_set_take_up_to_vec2u(&ids, counters, vec2u(2u, 1u), 2u);
+        // Record it as a three-counter grant whose third counter takes no IDs.
+        let as_three = IdCounterSetGrant_vec3u(vec3u(grant.first, none), grant.units);
+        let ok = grant.units <= 2u && shaped_grant_ok_vec3u(as_three, vec3u(2u, 1u, 0u));
+        record_shaped_vec3u(lane, as_three, vec3u(0u, 3u, 0u), vec3u(2u, 1u, 0u), 2u, ok, set_second_units_tally);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8204u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_four_counters_at_zero)
+@setup(take_from_sets_sharing_a_counter)
+@expects(vec4<bool>(true))
+fn test_set_take_sets_sharing_a_counter(lane: u32) -> vec4<bool> {
+    // The tallies must also agree with the units each set granted.
+    let a = atomicLoad(&set_records[set_units_tally]);
+    let b = atomicLoad(&set_records[set_second_units_tally]);
+    let units_agree = all(tallied_ids(set_granted_ids) == vec4u(a + 2u * b, 3u * a, 2u * a, b));
+    var settled = counters_settled(lane);
+    settled.y &= units_agree && set_nexts_vec4u().x <= counter_zero_capacity();
+    return settled;
+}
+
+// One set taken from with different IDs per unit at once: even lanes take 1
+// unit of (1, 3, 2), all or nothing; odd lanes take up to 2 units of
+// (2, 0, 1), which takes nothing from counter 1. Counter 0 has room for
+// about half of what is asked of it.
+fn take_mixed_shapes(lane: u32) {
+    let counters = set_of_vec3u(vec3u(counter_zero_capacity(), large_capacity, large_capacity));
+    if lane % 2u == 0u {
+        let grant = id_counter_set_take_vec3u(&ids, counters, set_per_unit_vec3u, 1u);
+        let ok = grant.units <= 1u && shaped_grant_ok_vec3u(grant, set_per_unit_vec3u);
+        record_shaped_vec3u(lane, grant, vec3u(0u, 1u, 2u), set_per_unit_vec3u, 1u, ok, set_units_tally);
+    } else {
+        let per_unit = vec3u(2u, 0u, 1u);
+        let grant = id_counter_set_take_up_to_vec3u(&ids, counters, per_unit, 2u);
+        let ok = grant.units <= 2u && shaped_grant_ok_vec3u(grant, per_unit);
+        record_shaped_vec3u(lane, grant, vec3u(0u, 1u, 2u), per_unit, 2u, ok, set_second_units_tally);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8204u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_four_counters_at_zero)
+@setup(take_mixed_shapes)
+@expects(vec4<bool>(true))
+fn test_set_take_mixed_ids_per_unit(lane: u32) -> vec4<bool> {
+    let a = atomicLoad(&set_records[set_units_tally]);
+    let b = atomicLoad(&set_records[set_second_units_tally]);
+    let units_agree = all(tallied_ids(set_granted_ids) == vec4u(a + 2u * b, 3u * a, 2u * a + b, 0u));
+    var settled = counters_settled(lane);
+    settled.y &= units_agree && set_nexts_vec4u().x <= counter_zero_capacity();
+    return settled;
+}
+
+// Lanes that find different counters scarce: even lanes take 1 unit of
+// (4, 1, 0) and odd lanes 1 unit of (1, 4, 0), all or nothing. Counters 0
+// and 1 each have room for half of what is asked of them, so a lane can hold
+// room on its first counter and then find its second full, and must give
+// the first back.
+fn crossed_capacity() -> vec3u {
+    let even_lanes = (WORKGROUP_SIZE + 1u) / 2u;
+    let odd_lanes = WORKGROUP_SIZE / 2u;
+    return vec3u((4u * even_lanes + odd_lanes) / 2u, (even_lanes + 4u * odd_lanes) / 2u, 0u);
+}
+
+fn take_crossed_shapes(lane: u32) {
+    let counters = set_of_vec3u(crossed_capacity());
+    let per_unit = select(vec3u(1u, 4u, 0u), vec3u(4u, 1u, 0u), lane % 2u == 0u);
+    let grant = id_counter_set_take_vec3u(&ids, counters, per_unit, 1u);
+    let ok = grant.units <= 1u && shaped_grant_ok_vec3u(grant, per_unit);
+    let tally = select(set_second_units_tally, set_units_tally, lane % 2u == 0u);
+    record_shaped_vec3u(lane, grant, vec3u(0u, 1u, 2u), per_unit, 1u, ok, tally);
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8204u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@setup(start_four_counters_at_zero)
+@setup(take_crossed_shapes)
+@expects(vec4<bool>(true))
+fn test_set_take_crossed_scarcity(lane: u32) -> vec4<bool> {
+    let a = atomicLoad(&set_records[set_units_tally]);
+    let b = atomicLoad(&set_records[set_second_units_tally]);
+    let units_agree = all(tallied_ids(set_granted_ids) == vec4u(4u * a + b, a + 4u * b, 0u, 0u));
+    let next = set_nexts_vec4u();
+    let capacity = crossed_capacity();
+    var settled = counters_settled(lane);
+    settled.y &= units_agree && next.x <= capacity.x && next.y <= capacity.y;
+    return settled;
 }
