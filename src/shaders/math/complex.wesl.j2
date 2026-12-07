@@ -150,6 +150,11 @@ public fn complex_div_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ t.wgs
 {% set part = named_types.f32 if t.name == "vec2f" else named_types["vec" ~ t.columns ~ "f"] %}
 
 /// Returns |z|, the distance of `z` from zero{% if t.name != "vec2f" %}, for each column{% endif %}.
+{%- if t.name == "vec2f" %}
+///
+/// Not the same as WGSL's `abs(z)`, which returns the absolute value of each
+/// component separately.
+{%- endif %}
 ///
 /// Unlike `length`, avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`

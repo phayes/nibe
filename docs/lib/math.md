@@ -58,6 +58,9 @@ public fn complex_abs_vec2f(z: vec2f) -> f32
 
 Returns |z|, the distance of `z` from zero.
 
+Not the same as WGSL's `abs(z)`, which returns the absolute value of each
+component separately.
+
 </div>
 
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat2x2f">

@@ -371,6 +371,9 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 
 /// Returns |z|, the distance of `z` from zero.
 ///
+/// Not the same as WGSL's `abs(z)`, which returns the absolute value of each
+/// component separately.
+///
 /// Unlike `length`, avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
