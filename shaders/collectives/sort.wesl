@@ -20,6 +20,11 @@
 //! - `count_bucket_rank_u32`: a `BucketRank` for any `u32` key, with each distinct
 //!   key as its own bucket.
 //!
+//! To sort more keys than the workgroup has lanes, `sort_segment_u32` sorts a
+//! segment of a storage buffer into another buffer. It takes pointers to the
+//! caller's buffers, so it exists only when the WESL flag
+//! `unrestricted_pointer_parameters` is set.
+//!
 //! `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 //! Ranks are stable: lanes with equal keys keep their `ctx.index` order.
 //!
@@ -80,6 +85,14 @@ import nibe_gpu::collectives::histogram::{Histogram, histogram};
 import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collections::search::{
+    sorted_search_begin,
+    sorted_search_done,
+    sorted_search_probe,
+    sorted_search_result,
+    sorted_search_step
+};
 
 /// Where a lane's key falls among the workgroup's keys sorted by bucket.
 public struct BucketRank {
@@ -407,4 +420,153 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank {
     require_workgroup_config();
     return count_lanes_before(key, false, ctx);
+}
+
+// Returns how many of the `length` sorted keys starting at `first` come before
+// `value`: keys below it, plus equal keys when `after_equal` is true. A binary
+// search with no barriers.
+@if(unrestricted_pointer_parameters)
+fn count_tile_before(
+    keys: ptr<storage, array<u32>, read_write>,
+    first: u32,
+    length: u32,
+    value: u32,
+    after_equal: bool,
+) -> u32 {
+    var search = sorted_search_begin(first, first + length);
+    while !sorted_search_done(search) {
+        let key = (*keys)[sorted_search_probe(search)];
+        search = sorted_search_step(search, key < value || (after_equal && key == value));
+    }
+    return sorted_search_result(search) - first;
+}
+
+/// Writes the `length` keys of `src` starting at `src_first` to `dst` starting at
+/// `dst_first`, sorted in ascending order. Use it for rows longer than the
+/// workgroup; for one key per lane, `sort_rank_u32` and `count_sort_rank_u32`
+/// return each lane's position instead.
+/// Workgroup collective; compute stage only.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass the same pointers, offsets and `length` on every lane, with `length`
+///   workgroup-uniform as the compiler sees it: a constant, an override, a
+///   uniform-buffer value or a `workgroupUniformLoad` result. Shader creation
+///   fails for a value WGSL can't prove uniform;
+/// - pass `src` and `dst` pointing to different buffers;
+/// - keep both segments inside their buffers, counted in `u32` elements:
+///   `length <= arrayLength(src)` and `src_first <= arrayLength(src) - length`,
+///   and the same for `dst` with `dst_first`;
+/// - give each workgroup segments that no other invocation accesses during the
+///   call.
+///
+/// Any `u32` keys work, including duplicates and `4294967295u`. A `length` of
+/// `0` writes nothing. The order of equal keys is unobservable, since only
+/// keys are sorted, and is not specified.
+///
+/// When it returns:
+///
+/// - `dst[dst_first]` to `dst[dst_first + length - 1u]` hold the sorted keys,
+///   visible to every lane of the workgroup;
+/// - the `src` segment holds the same keys in an unspecified order;
+/// - words outside both segments are unchanged.
+///
+/// To count its cost, let $`r = \lceil \text{length} / \text{WORKGROUP\_SIZE} \rceil`$ be the number
+/// of runs: consecutive groups of `WORKGROUP_SIZE` keys, the last one shorter.
+///
+/// - For each run, each lane reads at most one key of `src`, compares
+///   `WORKGROUP_SIZE` keys in scratch, and writes at most one key.
+/// - With one run, that write goes to `dst` and nothing more is read.
+/// - With several runs, each lane then places the keys at its index in each
+///   run. For each key it reads the key once, plus
+///   `sorted_search_probe_count(m)` keys of every other run of `m` keys: that is
+///   $`\lceil \log_2 m \rceil + 1`$. It then writes the key once to `dst`.
+/// - It uses $`2r + 4`$ workgroup barriers and $`r + 3`$ storage barriers.
+///
+/// The work per key therefore grows with $`r`$. Measured on an Apple M1 Max:
+///
+/// - 64 lanes suited rows of up to about 1,000 keys;
+/// - 128 lanes was faster from about 2,000 keys;
+/// - a workgroup wider than the row wasted lanes: 128 lanes on rows of 64 keys
+///   took 3.4 times as long as 64 lanes.
+///
+/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall and returns without accessing either
+/// segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+@if(unrestricted_pointer_parameters)
+public fn sort_segment_u32(
+    src: ptr<storage, array<u32>, read_write>,
+    src_first: u32,
+    dst: ptr<storage, array<u32>, read_write>,
+    dst_first: u32,
+    length: u32,
+    ctx: WorkgroupContext,
+) {
+    require_workgroup_config();
+    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return;
+    }
+    let lane = ctx.index;
+    let tiles = length / WORKGROUP_SIZE + select(0u, 1u, length % WORKGROUP_SIZE != 0u);
+
+    // Make the caller's earlier writes to `src` visible before reading it.
+    storageBarrier();
+
+    // Sort each tile of `src` in place. Lanes past a tile's end rank last with
+    // the largest key and write nothing. A single tile is already in its final
+    // order, so it goes straight to `dst`.
+    for(var tile = 0u; tile < tiles; tile++) {
+        let base = tile * WORKGROUP_SIZE;
+        let in_tile = lane < length - base;
+        var key = 4294967295u;
+        if in_tile {
+            key = (*src)[src_first + base + lane];
+        }
+        let counted = count_lanes_before_scratch(key, false, ctx, first);
+        // Every lane has read the tile before any lane overwrites it.
+        storageBarrier();
+        if in_tile {
+            let position = counted.start + counted.rank;
+            if tiles == 1u {
+                (*dst)[dst_first + position] = key;
+            } else {
+                (*src)[src_first + base + position] = key;
+            }
+        }
+    }
+    scratch_release(first, ctx);
+    storageBarrier();
+
+    // Place each key at its position in its own sorted tile plus the number of
+    // keys before it in every other tile. Equal keys in earlier tiles count as
+    // before, so equal keys land in distinct slots in input-tile order.
+    for(var tile = 0u; tile < select(tiles, 0u, tiles == 1u); tile++) {
+        let base = tile * WORKGROUP_SIZE;
+        if lane < length - base {
+            let key = (*src)[src_first + base + lane];
+            var destination = lane;
+            for(var other = 0u; other < tiles; other++) {
+                if other != tile {
+                    let other_base = other * WORKGROUP_SIZE;
+                    let other_length = min(WORKGROUP_SIZE, length - other_base);
+                    destination += count_tile_before(
+                            src,
+                            src_first + other_base,
+                            other_length,
+                            key,
+                            other < tile,
+                        );
+                }
+            }
+            (*dst)[dst_first + destination] = key;
+        }
+    }
+
+    // Make `dst` visible to every lane.
+    storageBarrier();
 }

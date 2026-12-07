@@ -6,6 +6,9 @@ import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
+import nibe_gpu::collectives::sort::sort_segment_u32;
+import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, scratch_max_missing};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
@@ -163,5 +166,270 @@ fn test_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
         (counted.count == WORKGROUP_SIZE) & (placed.offset == 2u * lane),
         (large.rank == lane / 256u) & (scanned == lane) & (lanes == WORKGROUP_SIZE),
         (per_lane.start == 0u) & (per_lane.rank == lane),
+    );
+}
+
+// `sort_segment_u32` tests. Each sorts segments of `segment_src` into
+// `segment_dst`, both filled with a distinct value outside the segments, and
+// checks every word of both buffers against closed-form expectations.
+//
+// Patterns, by number. `p` is a permutation of `0` to `n - 1`, scattered across
+// the segment's runs, and `k` is a sorted position:
+// - 0: keys `p`, sorted to `k`;
+// - 1: keys `p / 3`, sorted to `k / 3`, so most keys have equal keys in other runs;
+// - 2: keys `p` shifted so the largest is `0xffffffffu`, sorted to `k` shifted the same;
+// - 3: keys `p`, with the upper half replaced by `0xffffffffu`;
+// - 4: keys `(3W - i) / 2` for `n = 2W + 1`, in descending order, where `W` is
+//   `WORKGROUP_SIZE`. Keys `W - 1` and `W`, the last of run 0 and the first of
+//   run 1, are equal. Sorted to `(W + k) / 2`;
+// - 5: every key `0xffffffffu`.
+
+@group(1) @binding(0) var<storage, read_write> segment_src: array<u32>;
+@group(1) @binding(1) var<storage, read_write> segment_dst: array<u32>;
+
+// Buffer size in words: room for a `2 * 1024 + 1` segment and a `1024 + 1` segment
+// at 1024 lanes, after the offsets below.
+const SEGMENT_WORDS: u32 = 3200u;
+const SRC_FILL: u32 = 0x5a5a5a5au;
+const DST_FILL: u32 = 0xa5a5a5a5u;
+const SRC_FIRST: u32 = 5u;
+const DST_FIRST: u32 = 17u;
+// Gap between the two segments of a test that sorts twice.
+const SEGMENT_GAP: u32 = 3u;
+
+// Returns the position-`i` key of pattern `pattern` for a segment of `n` keys.
+fn segment_key(pattern: u32, i: u32, n: u32) -> u32 {
+    // 1000003 is prime and so coprime with every length used, so `p` is a permutation.
+    let p = (i * 1000003u) % n;
+    switch pattern {
+        case 0u: { return p; }
+        case 1u: { return p / 3u; }
+        case 2u: { return p + (0xffffffffu - (n - 1u)); }
+        case 3u: { return select(p, 0xffffffffu, p >= n / 2u); }
+        case 4u: { return (3u * WORKGROUP_SIZE - i) / 2u; }
+        default: { return 0xffffffffu; }
+    }
+}
+
+// Returns the key that pattern `pattern` puts at sorted position `k`.
+fn segment_sorted(pattern: u32, k: u32, n: u32) -> u32 {
+    switch pattern {
+        case 0u: { return k; }
+        case 1u: { return k / 3u; }
+        case 2u: { return k + (0xffffffffu - (n - 1u)); }
+        case 3u: { return select(k, 0xffffffffu, k >= n / 2u); }
+        case 4u: { return (WORKGROUP_SIZE + k) / 2u; }
+        default: { return 0xffffffffu; }
+    }
+}
+
+// Writes the keys of a segment of `n` keys of `pattern` at `first` in `segment_src`.
+fn fill_segment(lane: u32, first: u32, n: u32, pattern: u32) {
+    for (var i = lane; i < n; i += WORKGROUP_SIZE) {
+        segment_src[first + i] = segment_key(pattern, i, n);
+    }
+}
+
+// Returns whether every word this lane checks in `segment_dst` holds the sorted
+// segment `a` (at `DST_FIRST`), the sorted segment `b` (after `a` and a gap),
+// or the fill. Lanes check words written by other lanes.
+fn dst_holds(lane: u32, n_a: u32, pattern_a: u32, n_b: u32, pattern_b: u32) -> bool {
+    let first_b = DST_FIRST + n_a + SEGMENT_GAP;
+    var ok = true;
+    for (var j = lane; j < SEGMENT_WORDS; j += WORKGROUP_SIZE) {
+        var expected = DST_FILL;
+        if j >= DST_FIRST && j - DST_FIRST < n_a {
+            expected = segment_sorted(pattern_a, j - DST_FIRST, n_a);
+        } else if j >= first_b && j - first_b < n_b {
+            expected = segment_sorted(pattern_b, j - first_b, n_b);
+        }
+        ok &= segment_dst[j] == expected;
+    }
+    return ok;
+}
+
+// Returns whether every word this lane checks in `segment_src` outside the
+// segments still holds the fill and, when `unread` is true, whether every word
+// inside them still holds its unsorted key.
+fn src_holds(lane: u32, n_a: u32, pattern_a: u32, n_b: u32, pattern_b: u32, unread: bool) -> bool {
+    let first_b = SRC_FIRST + n_a + SEGMENT_GAP;
+    var ok = true;
+    for (var j = lane; j < SEGMENT_WORDS; j += WORKGROUP_SIZE) {
+        if j >= SRC_FIRST && j - SRC_FIRST < n_a {
+            ok &= !unread || segment_src[j] == segment_key(pattern_a, j - SRC_FIRST, n_a);
+        } else if j >= first_b && j - first_b < n_b {
+            ok &= !unread || segment_src[j] == segment_key(pattern_b, j - first_b, n_b);
+        } else {
+            ok &= segment_src[j] == SRC_FILL;
+        }
+    }
+    return ok;
+}
+
+{#
+  One sort of `length` keys of pattern `pattern`. Lengths are WESL expressions
+  in `WORKGROUP_SIZE`, so every workgroup size hits the run boundaries.
+#}
+{% for case in [
+    {"name": "empty", "length": "0u", "pattern": "0u"},
+    {"name": "one_key", "length": "1u", "pattern": "0u"},
+    {"name": "one_short_of_a_run", "length": "(WORKGROUP_SIZE - 1u)", "pattern": "0u"},
+    {"name": "one_run", "length": "WORKGROUP_SIZE", "pattern": "0u"},
+    {"name": "one_past_a_run", "length": "(WORKGROUP_SIZE + 1u)", "pattern": "0u"},
+    {"name": "two_runs_and_one", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "0u"},
+    {"name": "duplicates_one_past_a_run", "length": "(WORKGROUP_SIZE + 1u)", "pattern": "1u"},
+    {"name": "duplicates_two_runs_and_one", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "1u"},
+    {"name": "largest_keys_one_run", "length": "WORKGROUP_SIZE", "pattern": "2u"},
+    {"name": "largest_keys_two_runs_and_one", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "2u"},
+    {"name": "many_max_keys_one_past_a_run", "length": "(WORKGROUP_SIZE + 1u)", "pattern": "3u"},
+    {"name": "many_max_keys_two_runs_and_one", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "3u"},
+    {"name": "equal_keys_across_a_run_boundary", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "4u"},
+    {"name": "every_key_max_two_runs_and_one", "length": "(2u * WORKGROUP_SIZE + 1u)", "pattern": "5u"},
+] %}
+
+fn fill_segment_{{ case.name }}(lane: u32) {
+    fill_segment(lane, SRC_FIRST, {{ case.length }}, {{ case.pattern }});
+}
+
+@buffer(segment_src, 3200u, 0x5a5a5a5au)
+@buffer(segment_dst, 3200u, 0xa5a5a5a5u)
+@setup(fill_segment_{{ case.name }})
+@expects(vec3<bool>(true))
+fn test_sort_segment_u32_{{ case.name }}(ctx: WorkgroupContext) -> vec3<bool> {
+    let n = {{ case.length }};
+    sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n, ctx);
+    // Read `dst` before any other collective adds synchronization.
+    let sorted = dst_holds(ctx.index, n, {{ case.pattern }}, 0u, 0u);
+    let missing = scratch_max_missing(ctx);
+    return vec3(
+        sorted,
+        src_holds(ctx.index, n, {{ case.pattern }}, 0u, 0u, false),
+        missing == 0u,
+    );
+}
+{% endfor %}
+
+fn fill_segments_back_to_back(lane: u32) {
+    let n_a = WORKGROUP_SIZE + 1u;
+    fill_segment(lane, SRC_FIRST, n_a, 0u);
+    fill_segment(lane, SRC_FIRST + n_a + SEGMENT_GAP, 2u * WORKGROUP_SIZE + 1u, 1u);
+}
+
+@buffer(segment_src, 3200u, 0x5a5a5a5au)
+@buffer(segment_dst, 3200u, 0xa5a5a5a5u)
+@setup(fill_segments_back_to_back)
+@expects(vec4<bool>(true))
+fn test_sort_segment_u32_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
+    // Two sorts with a reduction between them, so the second reuses the scratch
+    // the first released.
+    let n_a = WORKGROUP_SIZE + 1u;
+    let n_b = 2u * WORKGROUP_SIZE + 1u;
+    sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n_a, ctx);
+    let lanes = reduce_sum_u32(1u, ctx);
+    let gap = n_a + SEGMENT_GAP;
+    sort_segment_u32(&segment_src, SRC_FIRST + gap, &segment_dst, DST_FIRST + gap, n_b, ctx);
+    // Read `dst` before any other collective adds synchronization.
+    let sorted = dst_holds(ctx.index, n_a, 0u, n_b, 1u);
+    let missing = scratch_max_missing(ctx);
+    // Both sorts released their scratch only if the whole pool is free again.
+    let whole = scratch_acquire(SCRATCH_SIZE, ctx);
+    let released = whole != ARENA_EXHAUSTED;
+    if released {
+        scratch_release(whole, ctx);
+    }
+    return vec4(
+        sorted & src_holds(ctx.index, n_a, 0u, n_b, 1u, false),
+        lanes == WORKGROUP_SIZE,
+        missing == 0u,
+        released,
+    );
+}
+
+fn fill_segment_exhausted(lane: u32) {
+    fill_segment(lane, SRC_FIRST, 2u * WORKGROUP_SIZE + 1u, 0u);
+}
+
+@pipeline_override(SCRATCH_SIZE, 1u)
+@buffer(segment_src, 3200u, 0x5a5a5a5au)
+@buffer(segment_dst, 3200u, 0xa5a5a5a5u)
+@setup(fill_segment_exhausted)
+@expects(vec3<bool>(true))
+fn test_sort_segment_u32_exhaustion_touches_neither_segment(ctx: WorkgroupContext) -> vec3<bool> {
+    // One scratch word is enough only for a single lane. Otherwise the sort
+    // returns before reading or writing, and records the missing words.
+    let n = 2u * WORKGROUP_SIZE + 1u;
+    sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n, ctx);
+    let sorts = WORKGROUP_SIZE == 1u;
+    // Read both buffers before any other collective adds synchronization.
+    let dst_ok = dst_holds(ctx.index, select(0u, n, sorts), 0u, 0u, 0u);
+    let src_ok = src_holds(ctx.index, n, 0u, 0u, 0u, !sorts);
+    let missing = scratch_max_missing(ctx);
+    return vec3(dst_ok, src_ok, missing == select(WORKGROUP_SIZE - 1u, 0u, sorts));
+}
+
+fn fill_segment_exhausted_under_parent(lane: u32) {
+    fill_segment(lane, SRC_FIRST, 2u * WORKGROUP_SIZE + 1u, 1u);
+}
+
+@buffer(segment_src, 3200u, 0x5a5a5a5au)
+@buffer(segment_dst, 3200u, 0xa5a5a5a5u)
+@setup(fill_segment_exhausted_under_parent)
+@expects(vec4<bool>(true))
+fn test_sort_segment_u32_exhaustion_under_a_parent(ctx: WorkgroupContext) -> vec4<bool> {
+    // A live parent leaves `WORKGROUP_SIZE - 1` of the default
+    // `4 * WORKGROUP_SIZE` words free, one short of what the sort needs. The
+    // sort must fail without touching the parent or either buffer.
+    let lane = ctx.index;
+    let parent_words = SCRATCH_SIZE - WORKGROUP_SIZE + 1u;
+    let parent = scratch_acquire(parent_words, ctx);
+    for (var slot = lane; slot < parent_words; slot += WORKGROUP_SIZE) {
+        scratch[parent + slot] = 7u * slot + 3u;
+    }
+    workgroupBarrier();
+    let n = 2u * WORKGROUP_SIZE + 1u;
+    sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n, ctx);
+    // Read both buffers before any other collective adds synchronization.
+    let buffers_kept = dst_holds(lane, 0u, 0u, 0u, 0u) & src_holds(lane, n, 1u, 0u, 0u, true);
+    // Check words written by other lanes.
+    var parent_kept = parent != ARENA_EXHAUSTED;
+    for (var slot = lane; slot < parent_words; slot += WORKGROUP_SIZE) {
+        let other = (slot + 1u) % parent_words;
+        parent_kept &= scratch[parent + other] == 7u * other + 3u;
+    }
+    workgroupBarrier();
+    scratch_release(parent, ctx);
+    let missing = scratch_max_missing(ctx);
+    return vec4(buffers_kept, parent_kept, missing == 1u, parent_words == 3u * WORKGROUP_SIZE + 1u);
+}
+
+fn fill_segment_under_parent(lane: u32) {
+    fill_segment(lane, SRC_FIRST, 2u * WORKGROUP_SIZE + 1u, 1u);
+}
+
+@buffer(segment_src, 3200u, 0x5a5a5a5au)
+@buffer(segment_dst, 3200u, 0xa5a5a5a5u)
+@setup(fill_segment_under_parent)
+@expects(vec4<bool>(true))
+fn test_sort_segment_u32_keeps_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> {
+    // A parent region stays live across the sort, which must take its scratch
+    // after it. Each lane checks a word another lane wrote.
+    let lane = ctx.index;
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    scratch[parent + lane] = 7u * lane + 3u;
+    workgroupBarrier();
+    let n = 2u * WORKGROUP_SIZE + 1u;
+    sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n, ctx);
+    // Read `dst` before any other collective adds synchronization.
+    let sorted = dst_holds(lane, n, 1u, 0u, 0u);
+    let neighbour = (lane + 1u) % WORKGROUP_SIZE;
+    let kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
+    workgroupBarrier();
+    scratch_release(parent, ctx);
+    let missing = scratch_max_missing(ctx);
+    return vec4(
+        sorted & src_holds(lane, n, 1u, 0u, 0u, false),
+        kept,
+        missing == 0u,
+        parent != ARENA_EXHAUSTED,
     );
 }

@@ -5606,6 +5606,11 @@ Counting functions compare every pair of keys:
 - `count_bucket_rank_u32`: a `BucketRank` for any `u32` key, with each distinct
   key as its own bucket.
 
+To sort more keys than the workgroup has lanes, `sort_segment_u32` sorts a
+segment of a storage buffer into another buffer. It takes pointers to the
+caller's buffers, so it exists only when the WESL flag
+`unrestricted_pointer_parameters` is set.
+
 `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 Ranks are stable: lanes with equal keys keep their `ctx.index` order.
 
@@ -5936,6 +5941,81 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ```wgsl
 public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
+### sort_segment_u32
+
+Writes the `length` keys of `src` starting at `src_first` to `dst` starting at
+`dst_first`, sorted in ascending order. Use it for rows longer than the
+workgroup; for one key per lane, `sort_rank_u32` and `count_sort_rank_u32`
+return each lane's position instead.
+Workgroup collective; compute stage only.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass the same pointers, offsets and `length` on every lane, with `length`
+  workgroup-uniform as the compiler sees it: a constant, an override, a
+  uniform-buffer value or a `workgroupUniformLoad` result. Shader creation
+  fails for a value WGSL can't prove uniform;
+- pass `src` and `dst` pointing to different buffers;
+- keep both segments inside their buffers, counted in `u32` elements:
+  `length <= arrayLength(src)` and `src_first <= arrayLength(src) - length`,
+  and the same for `dst` with `dst_first`;
+- give each workgroup segments that no other invocation accesses during the
+  call.
+
+Any `u32` keys work, including duplicates and `4294967295u`. A `length` of
+`0` writes nothing. The order of equal keys is unobservable, since only
+keys are sorted, and is not specified.
+
+When it returns:
+
+- `dst[dst_first]` to `dst[dst_first + length - 1u]` hold the sorted keys,
+  visible to every lane of the workgroup;
+- the `src` segment holds the same keys in an unspecified order;
+- words outside both segments are unchanged.
+
+To count its cost, let $`r = \lceil \text{length} / \text{WORKGROUP\_SIZE} \rceil`$ be the number
+of runs: consecutive groups of `WORKGROUP_SIZE` keys, the last one shorter.
+
+- For each run, each lane reads at most one key of `src`, compares
+  `WORKGROUP_SIZE` keys in scratch, and writes at most one key.
+- With one run, that write goes to `dst` and nothing more is read.
+- With several runs, each lane then places the keys at its index in each
+  run. For each key it reads the key once, plus
+  `sorted_search_probe_count(m)` keys of every other run of `m` keys: that is
+  $`\lceil \log_2 m \rceil + 1`$. It then writes the key once to `dst`.
+- It uses $`2r + 4`$ workgroup barriers and $`r + 3`$ storage barriers.
+
+The work per key therefore grows with $`r`$. Measured on an Apple M1 Max:
+
+- 64 lanes suited rows of up to about 1,000 keys;
+- 128 lanes was faster from about 2,000 keys;
+- a workgroup wider than the row wasted lanes: 128 lanes on rows of 64 keys
+  took 3.4 times as long as 64 lanes.
+
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall and returns without accessing either
+segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="sort_segment_u32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_segment_u32">
+
+#### `nibe_gpu::collectives::sort::sort_segment_u32`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn sort_segment_u32(src: ptr<storage, array<u32>, read_write>, src_first: u32, dst: ptr<storage, array<u32>, read_write>, dst_first: u32, length: u32, ctx: WorkgroupContext)
 ```
 
 </div>
