@@ -1,10 +1,11 @@
 import nibe_gpu::bits::interleave::{spread_bits_2d_64, compact_bits_2d_64, spread_bits_3d_64, compact_bits_3d_64};
 import nibe_gpu::bits::interleave::{interleave_2d_64, deinterleave_2d_64, interleave_3d_64, deinterleave_3d_64};
-import nibe_gpu::math::integer::wide::cmp_u64;
+import nibe_gpu::math::integer::wide::{cmp_u64, U64};
 
 // Expected results come from the documented bit positions, independently of
-// the functions under test. Each 64-bit value is `vec2u(low word, high word)`:
-// the low word holds bits `0` to `31`, and the high word holds bits `32` to `63`.
+// the functions under test. Each 64-bit value is written as its `U64` words,
+// `vec2u(low word, high word)`: the low word holds bits `0` to `31`, and the
+// high word holds bits `32` to `63`.
 
 {# Build a 64-bit test value with only bit `p` set, low word first. #}
 {% macro bit64(p) -%}
@@ -15,18 +16,18 @@ vec2u({{ 2 ** p if p < 32 else 0 }}u, {{ 2 ** (p - 32) if p >= 32 else 0 }}u)
 
 @expects({{ bit64(2 * i) }})
 fn test_spread_bits_2d_64_bit_{{ i }}() -> vec2u {
-    return spread_bits_2d_64({{ 2 ** i }}u);
+    return spread_bits_2d_64({{ 2 ** i }}u).words;
 }
 
 @expects({{ 2 ** i }}u)
 fn test_compact_bits_2d_64_bit_{{ 2 * i }}() -> u32 {
-    return compact_bits_2d_64({{ bit64(2 * i) }});
+    return compact_bits_2d_64(U64({{ bit64(2 * i) }}));
 }
 
 // Compacting discards odd bits, so this input must produce zero.
 @expects(0u)
 fn test_compact_bits_2d_64_ignores_bit_{{ 2 * i + 1 }}() -> u32 {
-    return compact_bits_2d_64({{ bit64(2 * i + 1) }});
+    return compact_bits_2d_64(U64({{ bit64(2 * i + 1) }}));
 }
 {% endfor %}
 {# Test all 21 bit positions when spreading and compacting, including the gaps between used bits. #}
@@ -34,32 +35,32 @@ fn test_compact_bits_2d_64_ignores_bit_{{ 2 * i + 1 }}() -> u32 {
 
 @expects({{ bit64(3 * i) }})
 fn test_spread_bits_3d_64_bit_{{ i }}() -> vec2u {
-    return spread_bits_3d_64({{ 2 ** i }}u);
+    return spread_bits_3d_64({{ 2 ** i }}u).words;
 }
 
 @expects({{ 2 ** i }}u)
 fn test_compact_bits_3d_64_bit_{{ 3 * i }}() -> u32 {
-    return compact_bits_3d_64({{ bit64(3 * i) }});
+    return compact_bits_3d_64(U64({{ bit64(3 * i) }}));
 }
 
 // Each bit in the two-position gap must be ignored on its own.
 @expects(vec2u(0u))
 fn test_compact_bits_3d_64_ignores_bits_{{ 3 * i + 1 }}_{{ 3 * i + 2 }}() -> vec2u {
-    return vec2u(compact_bits_3d_64({{ bit64(3 * i + 1) }}), compact_bits_3d_64({{ bit64(3 * i + 2) }}));
+    return vec2u(compact_bits_3d_64(U64({{ bit64(3 * i + 1) }})), compact_bits_3d_64(U64({{ bit64(3 * i + 2) }})));
 }
 {% endfor %}
 
 // Compacting uses bits only through `60`; bit `63` must also be ignored.
 @expects(0u)
 fn test_compact_bits_3d_64_ignores_bit_63() -> u32 {
-    return compact_bits_3d_64({{ bit64(63) }});
+    return compact_bits_3d_64(U64({{ bit64(63) }}));
 }
 {# Verify that spreading discards each input bit from `21` to `31`. #}
 {% for i in range(21, 32) %}
 
 @expects(vec2u(0u))
 fn test_spread_bits_3d_64_ignores_bit_{{ i }}() -> vec2u {
-    return spread_bits_3d_64({{ 2 ** i }}u);
+    return spread_bits_3d_64({{ 2 ** i }}u).words;
 }
 {% endfor %}
 
@@ -76,7 +77,7 @@ fn test_spread_bits_3d_64_ignores_bit_{{ i }}() -> vec2u {
 
 @expects({{ result }})
 fn test_spread_bits_2d_64_{{ name }}() -> vec2u {
-    return spread_bits_2d_64({{ value }});
+    return spread_bits_2d_64({{ value }}).words;
 }
 {% endfor %}
 
@@ -95,7 +96,7 @@ fn test_spread_bits_2d_64_{{ name }}() -> vec2u {
 
 @expects({{ result }})
 fn test_compact_bits_2d_64_{{ name }}() -> u32 {
-    return compact_bits_2d_64({{ value }});
+    return compact_bits_2d_64(U64({{ value }}));
 }
 {% endfor %}
 
@@ -114,7 +115,7 @@ fn test_compact_bits_2d_64_{{ name }}() -> u32 {
 
 @expects({{ result }})
 fn test_spread_bits_3d_64_{{ name }}() -> vec2u {
-    return spread_bits_3d_64({{ value }});
+    return spread_bits_3d_64({{ value }}).words;
 }
 {% endfor %}
 
@@ -133,7 +134,7 @@ fn test_spread_bits_3d_64_{{ name }}() -> vec2u {
 
 @expects({{ result }})
 fn test_compact_bits_3d_64_{{ name }}() -> u32 {
-    return compact_bits_3d_64({{ value }});
+    return compact_bits_3d_64(U64({{ value }}));
 }
 {% endfor %}
 
@@ -143,12 +144,12 @@ fn test_compact_bits_3d_64_{{ name }}() -> u32 {
 
 @expects({{ bit64(2 * i + k) }})
 fn test_interleave_2d_64_{{ axis }}_bit_{{ i }}() -> vec2u {
-    return interleave_2d_64(vec2u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u));
+    return interleave_2d_64(vec2u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u)).words;
 }
 
 @expects(vec2u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u))
 fn test_deinterleave_2d_64_bit_{{ 2 * i + k }}() -> vec2u {
-    return deinterleave_2d_64({{ bit64(2 * i + k) }});
+    return deinterleave_2d_64(U64({{ bit64(2 * i + k) }}));
 }
 {% endfor %}
 {% endfor %}
@@ -168,19 +169,19 @@ fn test_deinterleave_2d_64_bit_{{ 2 * i + k }}() -> vec2u {
 
 @expects({{ code }})
 fn test_interleave_2d_64_{{ name }}() -> vec2u {
-    return interleave_2d_64(vec2u({{ x }}, {{ y }}));
+    return interleave_2d_64(vec2u({{ x }}, {{ y }})).words;
 }
 
 @expects(vec2u({{ x }}, {{ y }}))
 fn test_deinterleave_2d_64_{{ name }}() -> vec2u {
-    return deinterleave_2d_64({{ code }});
+    return deinterleave_2d_64(U64({{ code }}));
 }
 {% endfor %}
 
 // Check both recovered components against fixed values for a mixed bit pattern.
 @expects(vec2u(0xEE44EE44u, 0xFAFA5050u))
 fn test_deinterleave_2d_64_dense() -> vec2u {
-    return deinterleave_2d_64(vec2u(0x76543210u, 0xFEDCBA98u));
+    return deinterleave_2d_64(U64(vec2u(0x76543210u, 0xFEDCBA98u)));
 }
 
 {# Verify where every retained bit of `x`, `y`, and `z` goes in both directions.
@@ -191,12 +192,12 @@ fn test_deinterleave_2d_64_dense() -> vec2u {
 
 @expects({{ bit64(3 * i + k) }})
 fn test_interleave_3d_64_{{ axis }}_bit_{{ i }}() -> vec2u {
-    return interleave_3d_64(vec3u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u, {{ 2 ** i if k == 2 else 0 }}u));
+    return interleave_3d_64(vec3u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u, {{ 2 ** i if k == 2 else 0 }}u)).words;
 }
 
 @expects(vec3u({{ 2 ** i if k == 0 else 0 }}u, {{ 2 ** i if k == 1 else 0 }}u, {{ 2 ** i if k == 2 else 0 }}u))
 fn test_deinterleave_3d_64_bit_{{ 3 * i + k }}() -> vec3u {
-    return deinterleave_3d_64({{ bit64(3 * i + k) }});
+    return deinterleave_3d_64(U64({{ bit64(3 * i + k) }}));
 }
 {% endfor %}
 {% endfor %}
@@ -218,12 +219,12 @@ fn test_deinterleave_3d_64_bit_{{ 3 * i + k }}() -> vec3u {
 
 @expects({{ code }})
 fn test_interleave_3d_64_{{ name }}() -> vec2u {
-    return interleave_3d_64(vec3u({{ x }}, {{ y }}, {{ z }}));
+    return interleave_3d_64(vec3u({{ x }}, {{ y }}, {{ z }})).words;
 }
 
 @expects(vec3u({{ x }}, {{ y }}, {{ z }}))
 fn test_deinterleave_3d_64_{{ name }}() -> vec3u {
-    return deinterleave_3d_64({{ code }});
+    return deinterleave_3d_64(U64({{ code }}));
 }
 {% endfor %}
 
@@ -232,24 +233,24 @@ fn test_deinterleave_3d_64_{{ name }}() -> vec3u {
 fn test_interleave_3d_64_ignores_high_bits() -> vec4u {
     let unused = interleave_3d_64(vec3u(0xFFE00000u, 0xFFE00000u, 0xFFE00000u));
     let irregular = interleave_3d_64(vec3u(0xABC12345u, 0x1220ABCDu, 0xFFE1F00Fu));
-    return vec4u(unused, irregular);
+    return vec4u(unused.words, irregular.words);
 }
 
 // Even with every input bit set, output bit `63` must be zero.
 @expects(vec2u(0xFFFFFFFFu, 0x7FFFFFFFu))
 fn test_interleave_3d_64_all_ones() -> vec2u {
-    return interleave_3d_64(vec3u(0xFFFFFFFFu));
+    return interleave_3d_64(vec3u(0xFFFFFFFFu)).words;
 }
 
 // Bit `63` must not affect the three recovered components.
 @expects(vec3u(0x1EB458u, 0x1E4392u, 0x19EB40u))
 fn test_deinterleave_3d_64_dense_with_bit_63() -> vec3u {
-    return deinterleave_3d_64(vec2u(0x76543210u, 0xFEDCBA98u));
+    return deinterleave_3d_64(U64(vec2u(0x76543210u, 0xFEDCBA98u)));
 }
 
 @expects(vec3u(0x1FFFFFu))
 fn test_deinterleave_3d_64_all_ones() -> vec3u {
-    return deinterleave_3d_64(vec2u(0xFFFFFFFFu));
+    return deinterleave_3d_64(U64(vec2u(0xFFFFFFFFu)));
 }
 
 // A value with only bit `32` set is greater than one with bits `0` to `31`

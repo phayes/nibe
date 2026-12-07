@@ -38,6 +38,7 @@ A hash gives one value per input. When an invocation needs many values, use a
 This shader writes four random points per invocation:
 
 ```wesl
+import nibe_gpu::math::integer::wide::u64_from_u32;
 import nibe_gpu::rand::pcg::{pcg32_from_seed_stream, pcg32_next_range_f32};
 
 @group(0) @binding(0) var<storage, read_write> points: array<vec2f>;
@@ -48,7 +49,7 @@ const SEED: u32 = 1234u;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     // One generator per invocation. The stream keeps the sequences independent.
-    var rng = pcg32_from_seed_stream(vec2u(SEED, 0u), vec2u(id.x, 0u));
+    var rng = pcg32_from_seed_stream(u64_from_u32(SEED), u64_from_u32(id.x));
     for (var i = 0u; i < POINTS_PER_INVOCATION; i++) {
         let slot = id.x * POINTS_PER_INVOCATION + i;
         if slot >= arrayLength(&points) {
@@ -61,9 +62,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
-Seeds and streams are 64-bit values, passed as two `u32` words. For a 32-bit
-value, set the second word to `0u`. Change `SEED` to get a different set of
-points.
+Seeds and streams are 64-bit `U64` values from `math::integer::wide`.
+`u64_from_u32` turns a 32-bit value into one. Change `SEED` to get a different
+set of points.
 
 ## Noise in a fragment shader
 

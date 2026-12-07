@@ -3,142 +3,145 @@
 // word is `p & 0xFFFFFFFF` and the high word is `(p >> 32) & 0xFFFFFFFF`. Small cases were
 // also checked by hand. Carry and borrow references were computed the same way: for
 // `t = a + b + c` the result is `(t mod 2^32, floor(t / 2^32))`, and for `t = a - b - c` it is
-// `(t mod 2^32, -floor(t / 2^32))`. Unsigned inputs were chosen so that, between them, omitting any
-// term of the 16x16-bit decomposition (`p0 >> 16`, `p1 >> 16`, `p2 >> 16`, or a middle carry of
-// `1` or `2`), confusing `p1` with `p2`, or swapping `lo` and `hi` changes some expected value.
+// `(t mod 2^32, -floor(t / 2^32))`; `add_wide_u32` uses the carry formula with `c = 0`. Tests
+// of `U64` and `I64` results return `.words`, because test results cannot be structs. Unsigned
+// inputs were chosen so that, between them, omitting any term of the 16x16-bit decomposition
+// (`p0 >> 16`, `p1 >> 16`, `p2 >> 16`, or a middle carry of `1` or `2`), confusing `p1` with
+// `p2`, or swapping `lo` and `hi` changes some expected value.
 {% for t in types(kind="integer") %}
 import nibe_gpu::math::integer::wide::mul_hi_{{ t.name }};
 {% endfor %}
 import nibe_gpu::math::integer::wide::mul_wide_u32;
 import nibe_gpu::math::integer::wide::mul_wide_i32;
 import nibe_gpu::math::integer::wide::add_carry_u32;
+import nibe_gpu::math::integer::wide::add_wide_u32;
 import nibe_gpu::math::integer::wide::sub_borrow_u32;
 
 // `mul_wide_u32`
 
 @expects(vec2u(0u, 0u))
 fn test_mul_wide_u32_zero() -> vec2u {
-    return mul_wide_u32(0u, 0xFFFFFFFFu);
+    return mul_wide_u32(0u, 0xFFFFFFFFu).words;
 }
 
 @expects(vec2u(0xFFFFFFFFu, 0u))
 fn test_mul_wide_u32_one() -> vec2u {
-    return mul_wide_u32(1u, 0xFFFFFFFFu);
+    return mul_wide_u32(1u, 0xFFFFFFFFu).words;
 }
 
 // `(2^32 - 1)^2 = 2^64 - 2^33 + 1`.
 @expects(vec2u(1u, 0xFFFFFFFEu))
 fn test_mul_wide_u32_max_squared() -> vec2u {
-    return mul_wide_u32(0xFFFFFFFFu, 0xFFFFFFFFu);
+    return mul_wide_u32(0xFFFFFFFFu, 0xFFFFFFFFu).words;
 }
 
 // `2^16 * 2^16 = 2^32`: only the high-half product is nonzero.
 @expects(vec2u(0u, 1u))
 fn test_mul_wide_u32_half_word_squared() -> vec2u {
-    return mul_wide_u32(0x10000u, 0x10000u);
+    return mul_wide_u32(0x10000u, 0x10000u).words;
 }
 
 // `0xFFFF * 0xFFFF = 0xFFFE0001` fits in the low word.
 @expects(vec2u(0xFFFE0001u, 0u))
 fn test_mul_wide_u32_low_halves_only() -> vec2u {
-    return mul_wide_u32(0xFFFFu, 0xFFFFu);
+    return mul_wide_u32(0xFFFFu, 0xFFFFu).words;
 }
 
 // `(2^17 - 1)^2 = 0x3_FFFC_0001`; the middle sum carries `2` into the high word.
 @expects(vec2u(0xFFFC0001u, 3u))
 fn test_mul_wide_u32_middle_carry_two() -> vec2u {
-    return mul_wide_u32(0x0001FFFFu, 0x0001FFFFu);
+    return mul_wide_u32(0x0001FFFFu, 0x0001FFFFu).words;
 }
 
 // The cross products `a_lo * b_hi` and `a_hi * b_lo` differ.
 @expects(vec2u(0x242D2080u, 0x0B00EA4Eu))
 fn test_mul_wide_u32_mixed() -> vec2u {
-    return mul_wide_u32(0x12345678u, 0x9ABCDEF0u);
+    return mul_wide_u32(0x12345678u, 0x9ABCDEF0u).words;
 }
 
 // Only `a_hi * b_lo` is nonzero.
 @expects(vec2u(0x00010000u, 0x0000FFFEu))
 fn test_mul_wide_u32_one_cross_product() -> vec2u {
-    return mul_wide_u32(0xFFFF0000u, 0x0000FFFFu);
+    return mul_wide_u32(0xFFFF0000u, 0x0000FFFFu).words;
 }
 
 // `a_hi = 0`, so only `a_lo * b_lo` and `a_lo * b_hi` contribute.
 @expects(vec2u(0x80017FFFu, 0x0000FFFEu))
 fn test_mul_wide_u32_other_cross_product() -> vec2u {
-    return mul_wide_u32(0x0000FFFFu, 0xFFFF8001u);
+    return mul_wide_u32(0x0000FFFFu, 0xFFFF8001u).words;
 }
 
 // `mul_wide_i32`; words are raw two's-complement bits.
 
 @expects(vec2u(0u, 0u))
 fn test_mul_wide_i32_zero_min() -> vec2u {
-    return mul_wide_i32(0i, -2147483647i - 1i);
+    return mul_wide_i32(0i, -2147483647i - 1i).words;
 }
 
 // `-1 * -1 = 1`.
 @expects(vec2u(1u, 0u))
 fn test_mul_wide_i32_neg_one_squared() -> vec2u {
-    return mul_wide_i32(-1i, -1i);
+    return mul_wide_i32(-1i, -1i).words;
 }
 
 // `-1 * 1 = -1`, all 64 bits set.
 @expects(vec2u(0xFFFFFFFFu, 0xFFFFFFFFu))
 fn test_mul_wide_i32_neg_one_times_one() -> vec2u {
-    return mul_wide_i32(-1i, 1i);
+    return mul_wide_i32(-1i, 1i).words;
 }
 
 // `-2^31 * -1 = 2^31`, which does not fit in `i32` but fits in 64 bits.
 @expects(vec2u(0x80000000u, 0u))
 fn test_mul_wide_i32_min_times_neg_one() -> vec2u {
-    return mul_wide_i32(-2147483647i - 1i, -1i);
+    return mul_wide_i32(-2147483647i - 1i, -1i).words;
 }
 
 // `-2^31 * 1 = -2^31`, sign-extended into the high word.
 @expects(vec2u(0x80000000u, 0xFFFFFFFFu))
 fn test_mul_wide_i32_min_times_one() -> vec2u {
-    return mul_wide_i32(-2147483647i - 1i, 1i);
+    return mul_wide_i32(-2147483647i - 1i, 1i).words;
 }
 
 // `(-2^31)^2 = 2^62`.
 @expects(vec2u(0u, 0x40000000u))
 fn test_mul_wide_i32_min_squared() -> vec2u {
-    return mul_wide_i32(-2147483647i - 1i, -2147483647i - 1i);
+    return mul_wide_i32(-2147483647i - 1i, -2147483647i - 1i).words;
 }
 
 // `-2^31 * (2^31 - 1) = -2^62 + 2^31`.
 @expects(vec2u(0x80000000u, 0xC0000000u))
 fn test_mul_wide_i32_min_times_max() -> vec2u {
-    return mul_wide_i32(-2147483647i - 1i, 2147483647i);
+    return mul_wide_i32(-2147483647i - 1i, 2147483647i).words;
 }
 
 // `(2^31 - 1)^2 = 2^62 - 2^32 + 1`.
 @expects(vec2u(1u, 0x3FFFFFFFu))
 fn test_mul_wide_i32_max_squared() -> vec2u {
-    return mul_wide_i32(2147483647i, 2147483647i);
+    return mul_wide_i32(2147483647i, 2147483647i).words;
 }
 
 // `-3 * 5 = -15`.
 @expects(vec2u(0xFFFFFFF1u, 0xFFFFFFFFu))
 fn test_mul_wide_i32_neg_times_pos() -> vec2u {
-    return mul_wide_i32(-3i, 5i);
+    return mul_wide_i32(-3i, 5i).words;
 }
 
 // `7 * -11 = -77`.
 @expects(vec2u(0xFFFFFFB3u, 0xFFFFFFFFu))
 fn test_mul_wide_i32_pos_times_neg() -> vec2u {
-    return mul_wide_i32(7i, -11i);
+    return mul_wide_i32(7i, -11i).words;
 }
 
 // `-123456789 * -987654321 = 121932631112635269 = 0x0_1B13114_FBFF5385`.
 @expects(vec2u(0xFBFF5385u, 0x01B13114u))
 fn test_mul_wide_i32_neg_times_neg() -> vec2u {
-    return mul_wide_i32(-123456789i, -987654321i);
+    return mul_wide_i32(-123456789i, -987654321i).words;
 }
 
 // `305419896 * -38177486 = -11660163803661456`.
 @expects(vec2u(0x8E75BB70u, 0xFFD69324u))
 fn test_mul_wide_i32_large_mixed_signs() -> vec2u {
-    return mul_wide_i32(0x12345678i, -38177486i);
+    return mul_wide_i32(0x12345678i, -38177486i).words;
 }
 
 // `mul_hi`: each lane gets different inputs, so a lane mix-up fails. Scalars use the first lane.
@@ -229,6 +232,20 @@ fn test_add_carry_two_word_chain() -> vec2u {
     let low = add_carry_u32(0xFFFFFFFFu, 1u, 0u);
     let high = add_carry_u32(1u, 0u, low.y);
     return vec2u(low.x, high.x);
+}
+
+// `add_wide_u32`
+
+// `1 + 2 = 3` and `2^31 + 2^31 = 2^32`: the high word is the carry out, `0` or `1`.
+@expects(vec4u(3u, 0u, 0u, 1u))
+fn test_add_wide_u32_carry_out() -> vec4u {
+    return vec4u(add_wide_u32(1u, 2u).words, add_wide_u32(0x80000000u, 0x80000000u).words);
+}
+
+// `(2^32 - 1) + (2^32 - 1) = 2^33 - 2`, the largest sum.
+@expects(vec2u(0xFFFFFFFEu, 1u))
+fn test_add_wide_u32_max_plus_max() -> vec2u {
+    return add_wide_u32(0xFFFFFFFFu, 0xFFFFFFFFu).words;
 }
 
 // `sub_borrow_u32`

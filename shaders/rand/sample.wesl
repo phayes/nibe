@@ -25,11 +25,12 @@
 //! ```wesl
 //! import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
 //! import nibe_gpu::hash::integer::pcg3d_vec3u;
+//! import nibe_gpu::math::integer::wide::U64;
 //! import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
 //! import nibe_gpu::rand::sample::{sphere_direction_vec3f, triangle_point_vec3f};
 //!
 //! fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
-//!     var rng = pcg32_from_seed(vec2u(seed, index));
+//!     var rng = pcg32_from_seed(U64(vec2u(seed, index)));
 //!     let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
 //!     let point = triangle_point_vec3f(u, a, b, c);
 //!

@@ -1,3 +1,4 @@
+import nibe_gpu::math::integer::wide::U64;
 import nibe_gpu::spatial::lbvh::{
     lbvh_common_prefix_64,
     lbvh_search_begin,
@@ -12,8 +13,8 @@ import nibe_gpu::spatial::lbvh::{
 @expects(vec2u(0u, 31u))
 fn test_lbvh_common_prefix_64_high_word() -> vec2u {
     return vec2u(
-        lbvh_common_prefix_64(vec2u(0u, 0u), 0u, vec2u(0u, 0x80000000u), 1u),
-        lbvh_common_prefix_64(vec2u(0u, 6u), 0u, vec2u(0x80000000u, 7u), 1u),
+        lbvh_common_prefix_64(U64(vec2u(0u, 0u)), 0u, U64(vec2u(0u, 0x80000000u)), 1u),
+        lbvh_common_prefix_64(U64(vec2u(0u, 6u)), 0u, U64(vec2u(0x80000000u, 7u)), 1u),
     );
 }
 
@@ -22,9 +23,9 @@ fn test_lbvh_common_prefix_64_high_word() -> vec2u {
 @expects(vec3u(32u, 34u, 63u))
 fn test_lbvh_common_prefix_64_low_word() -> vec3u {
     return vec3u(
-        lbvh_common_prefix_64(vec2u(0u, 9u), 0u, vec2u(0x80000000u, 9u), 1u),
-        lbvh_common_prefix_64(vec2u(0x40000000u, 9u), 0u, vec2u(0x60000000u, 9u), 1u),
-        lbvh_common_prefix_64(vec2u(4u, 9u), 2u, vec2u(5u, 9u), 3u),
+        lbvh_common_prefix_64(U64(vec2u(0u, 9u)), 0u, U64(vec2u(0x80000000u, 9u)), 1u),
+        lbvh_common_prefix_64(U64(vec2u(0x40000000u, 9u)), 0u, U64(vec2u(0x60000000u, 9u)), 1u),
+        lbvh_common_prefix_64(U64(vec2u(4u, 9u)), 2u, U64(vec2u(5u, 9u)), 3u),
     );
 }
 
@@ -32,7 +33,7 @@ fn test_lbvh_common_prefix_64_low_word() -> vec3u {
 // adds `31`, `29`, and `0` bits, so duplicate keys remain distinguishable.
 @expects(vec3u(95u, 93u, 64u))
 fn test_lbvh_common_prefix_64_equal_codes() -> vec3u {
-    let code = vec2u(0x12345678u, 0x9abcdef0u);
+    let code = U64(vec2u(0x12345678u, 0x9abcdef0u));
     return vec3u(
         lbvh_common_prefix_64(code, 0u, code, 1u),
         lbvh_common_prefix_64(code, 0u, code, 4u),
@@ -45,8 +46,8 @@ fn test_lbvh_common_prefix_64_equal_codes() -> vec3u {
 @expects(vec2u(31u, 63u))
 fn test_lbvh_common_prefix_64_word_order() -> vec2u {
     return vec2u(
-        lbvh_common_prefix_64(vec2u(0u, 0u), 0u, vec2u(0u, 1u), 1u),
-        lbvh_common_prefix_64(vec2u(0u, 0u), 0u, vec2u(1u, 0u), 1u),
+        lbvh_common_prefix_64(U64(vec2u(0u, 0u)), 0u, U64(vec2u(0u, 1u)), 1u),
+        lbvh_common_prefix_64(U64(vec2u(0u, 0u)), 0u, U64(vec2u(1u, 0u)), 1u),
     );
 }
 
@@ -65,15 +66,15 @@ fn test_lbvh_common_prefix_64_word_order() -> vec2u {
 ] %}
 {% for name, codes, nodes in cases %}
 
-fn code_{{ name }}(key: u32) -> vec2u {
+fn code_{{ name }}(key: u32) -> U64 {
     switch key {
         {% for code in codes %}
         case {{ loop.index0 }}u: {
-            return vec2u({{ code[0] }}u, {{ code[1] }}u);
+            return U64(vec2u({{ code[0] }}u, {{ code[1] }}u));
         }
         {% endfor %}
         default: {
-            return vec2u(0u);
+            return U64(vec2u(0u));
         }
     }
 }
@@ -116,14 +117,14 @@ fn test_lbvh_search_64_{{ name }}_node_{{ loop.index0 }}() -> vec3u {
 // node's own key, or a search that has not finished after `128` steps.
 fn search_largest(node: u32, duplicates: bool) -> vec3u {
     let count = 0x80000000u;
-    let code = select(vec2u(5u, node), vec2u(5u, 7u), duplicates);
+    let code = U64(select(vec2u(5u, node), vec2u(5u, 7u), duplicates));
     var search = lbvh_search_begin(node, count);
     for (var steps = 0u; steps < 128u && !lbvh_search_done(search); steps++) {
         let other = lbvh_search_probe(search);
         if (other >= count || other == node) {
             return vec3u(0xffffffffu);
         }
-        let other_code = select(vec2u(5u, other), vec2u(5u, 7u), duplicates);
+        let other_code = U64(select(vec2u(5u, other), vec2u(5u, 7u), duplicates));
         search = lbvh_search_step(search, lbvh_common_prefix_64(code, node, other_code, other));
     }
     if (!lbvh_search_done(search)) {

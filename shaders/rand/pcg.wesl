@@ -14,6 +14,7 @@
 //!
 //! ```wesl
 //! import nibe_gpu::hash::integer::hash_combine_u32;
+//! import nibe_gpu::math::integer::wide::u64_from_u32;
 //! import nibe_gpu::rand::pcg::{
 //!     pcg32_from_seed,
 //!     pcg32_next_normal_pair_vec2f,
@@ -22,7 +23,7 @@
 //! };
 //!
 //! fn sample(index: u32, user_seed: u32) -> vec4f {
-//!     var rng = pcg32_from_seed(vec2u(hash_combine_u32(user_seed, index), 0u));
+//!     var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
 //!     let id = pcg32_next_u32(&rng);
 //!     let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
 //!     let offset = pcg32_next_normal_pair_vec2f(&rng);
@@ -52,7 +53,7 @@
 
 import nibe_gpu::bits::mask::rotate_right_u32;
 import nibe_gpu::hash::float::hash_to_unit_f32;
-import nibe_gpu::math::integer::wide::{add_carry_u32, mul_wide_u32};
+import nibe_gpu::math::integer::wide::{U64, add_u64, mul_u64, mul_wide_u32};
 import nibe_gpu::rand::distribution::{normal_pair_vec2f, uniform_range_f32};
 
 /// A PCG32 generator. Create it with `pcg32_from_seed` or `pcg32_from_seed_stream`,
@@ -61,47 +62,35 @@ import nibe_gpu::rand::distribution::{normal_pair_vec2f, uniform_range_f32};
 /// the sequence.
 public struct Pcg32 {
     /// Position in the sequence. Every draw moves it forward.
-    state: vec2u,
+    state: U64,
     /// Which stream the generator follows.
-    increment: vec2u,
+    increment: U64,
 }
 
-// PCG's 64-bit state multiplier, `6364136223846793005`, stored as `vec2u(lo, hi)`.
-const pcg32_multiplier = vec2u(0x4c957f2du, 0x5851f42du);
-
-// Adds the 64-bit numbers `a` and `b`, stored as `vec2u(lo, hi)`, modulo 2^64.
-fn add_u64(a: vec2u, b: vec2u) -> vec2u {
-    let lo = add_carry_u32(a.x, b.x, 0u);
-    return vec2u(lo.x, a.y + b.y + lo.y);
-}
-
-// Multiplies the 64-bit numbers `a` and `b`, stored as `vec2u(lo, hi)`, modulo 2^64.
-fn mul_u64(a: vec2u, b: vec2u) -> vec2u {
-    // Only the low 32 bits of each cross product contribute to bits `32` to `63`.
-    let lo = mul_wide_u32(a.x, b.x);
-    return vec2u(lo.x, lo.y + a.x * b.y + a.y * b.x);
-}
+// PCG's 64-bit state multiplier, `6364136223846793005`.
+const pcg32_multiplier = U64(vec2u(0x4c957f2du, 0x5851f42du));
 
 // Returns the next 64-bit `state`, multiplying then adding `increment` modulo 2^64.
-fn pcg32_step(state: vec2u, increment: vec2u) -> vec2u {
+fn pcg32_step(state: U64, increment: U64) -> U64 {
     return add_u64(mul_u64(state, pcg32_multiplier), increment);
 }
 
 /// Returns a generator for `seed` on stream `stream`.
 ///
 /// - `seed` picks the starting point and `stream` picks one of 2^63 independent
-///   sequences. Both are 64-bit values passed as `vec2u(low_word, high_word)`; for a
-///   32-bit value, pass `vec2u(value, 0u)`.
+///   sequences. For a 32-bit value, pass `u64_from_u32(value)` from
+///   `math::integer::wide`.
 /// - For independent generators per invocation, give each its own `stream`, such as
 ///   its global index.
-/// - The top bit of `stream` (bit `31` of `stream.y`) is ignored.
+/// - The top bit of `stream` is ignored.
 ///
-/// Seed `vec2u(42u, 0u)` on stream `vec2u(54u, 0u)` first draws `0xa15c02b7`, as
-/// the reference `pcg32` demonstration program does.
+/// Seed `42` on stream `54` first draws `0xa15c02b7`, as the reference `pcg32`
+/// demonstration program does.
 ///
-@must_use public fn pcg32_from_seed_stream(seed: vec2u, stream: vec2u) -> Pcg32 {
+@must_use public fn pcg32_from_seed_stream(seed: U64, stream: U64) -> Pcg32 {
     // Shift `stream` left one bit and set bit `0` to make `increment` odd.
-    let increment = vec2u((stream.x << 1u) | 1u, (stream.y << 1u) | (stream.x >> 31u));
+    let words = stream.words;
+    let increment = U64(vec2u((words.x << 1u) | 1u, (words.y << 1u) | (words.x >> 31u)));
     let state = pcg32_step(add_u64(increment, seed), increment);
     return Pcg32(state, increment);
 }
@@ -109,14 +98,13 @@ fn pcg32_step(state: vec2u, increment: vec2u) -> vec2u {
 /// Returns a generator for `seed` on the default stream, matching the reference C++
 /// `pcg32(seed)`.
 ///
-/// `seed` is a 64-bit value passed as `vec2u(low_word, high_word)`; for a 32-bit
-/// value, pass `vec2u(value, 0u)`. Equivalent to
-/// `pcg32_from_seed_stream(seed, vec2u(0x7bb3c0a7u, 0x0a02bdbfu))`. Generators with
-/// different seeds share one sequence and only start at different points in it. For
-/// independent generators, use `pcg32_from_seed_stream`.
+/// For a 32-bit seed, pass `u64_from_u32(value)` from `math::integer::wide`.
+/// Equivalent to `pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)))`.
+/// Generators with different seeds share one sequence and only start at different
+/// points in it. For independent generators, use `pcg32_from_seed_stream`.
 ///
-@must_use public fn pcg32_from_seed(seed: vec2u) -> Pcg32 {
-    return pcg32_from_seed_stream(seed, vec2u(0x7bb3c0a7u, 0x0a02bdbfu));
+@must_use public fn pcg32_from_seed(seed: U64) -> Pcg32 {
+    return pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)));
 }
 
 /// Returns the next `u32` from `rng`, using one step. Over the generator's full period,
@@ -125,8 +113,8 @@ fn pcg32_step(state: vec2u, increment: vec2u) -> vec2u {
 /// `rng` must point to a generator created by `pcg32_from_seed` or `pcg32_from_seed_stream`.
 ///
 @must_use public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32 {
-    let old = (*rng).state;
-    (*rng).state = pcg32_step(old, (*rng).increment);
+    let old = (*rng).state.words;
+    (*rng).state = pcg32_step((*rng).state, (*rng).increment);
 
     // The XSH-RR permutation mixes high bits into lower bits with an exclusive OR,
     // takes bits `27` to `58`, then rotates right by the original top five bits.
@@ -190,7 +178,7 @@ fn pcg32_step(state: vec2u, increment: vec2u) -> vec2u {
 @must_use public fn pcg32_next_bounded_u32(rng: ptr<function, Pcg32>, bound: u32) -> u32 {
     // The high word of the 64-bit product selects a value from `0` to `bound - 1`.
     // The low word determines whether that draw needs to be rejected.
-    var product = mul_wide_u32(pcg32_next_u32(rng), bound);
+    var product = mul_wide_u32(pcg32_next_u32(rng), bound).words;
 
     // Reject `2^32 mod bound` positions to give each output the same number of
     // possible inputs. Only compute this threshold when the low word is below
@@ -198,7 +186,7 @@ fn pcg32_step(state: vec2u, increment: vec2u) -> vec2u {
     if product.x < bound {
         let threshold = (0u - bound) % bound;
         while product.x < threshold {
-            product = mul_wide_u32(pcg32_next_u32(rng), bound);
+            product = mul_wide_u32(pcg32_next_u32(rng), bound).words;
         }
     }
     return product.y;
@@ -220,8 +208,8 @@ public fn pcg32_advance(rng: ptr<function, Pcg32>, steps: u32) {
     // Repeated squaring combines updates of the form `state * m + c`. After bit
     // `k` of `steps`, `cur_mult` and `cur_plus` describe `2^(k + 1)` steps.
     // The selected steps accumulate into `state * acc_mult + acc_plus`.
-    var acc_mult = vec2u(1u, 0u);
-    var acc_plus = vec2u(0u, 0u);
+    var acc_mult = U64(vec2u(1u, 0u));
+    var acc_plus = U64(vec2u(0u, 0u));
     var cur_mult = pcg32_multiplier;
     var cur_plus = (*rng).increment;
     var remaining = steps;
@@ -230,7 +218,7 @@ public fn pcg32_advance(rng: ptr<function, Pcg32>, steps: u32) {
             acc_mult = mul_u64(acc_mult, cur_mult);
             acc_plus = add_u64(mul_u64(acc_plus, cur_mult), cur_plus);
         }
-        cur_plus = mul_u64(add_u64(cur_mult, vec2u(1u, 0u)), cur_plus);
+        cur_plus = mul_u64(add_u64(cur_mult, U64(vec2u(1u, 0u))), cur_plus);
         cur_mult = mul_u64(cur_mult, cur_mult);
         remaining >>= 1u;
     }

@@ -1,4 +1,5 @@
 import nibe_gpu::hash::integer::hash_combine_u32;
+import nibe_gpu::math::integer::wide::{U64, u64_from_u32};
 import nibe_gpu::rand::pcg::{
     Pcg32,
     pcg32_advance,
@@ -26,13 +27,13 @@ import nibe_gpu::rand::pcg::{
 // Creates the demonstration generator when called with seed `42` and stream `54`.
 // Parameters ensure that seeding runs at runtime rather than during constant evaluation.
 fn demo_rng(seed: u32, stream: u32) -> Pcg32 {
-    return pcg32_from_seed_stream(vec2u(seed, 0u), vec2u(stream, 0u));
+    return pcg32_from_seed_stream(u64_from_u32(seed), u64_from_u32(stream));
 }
 
 @expects(vec4u(0x2c2e03f8u, 0x185706b8u, 0x0000006du, 0x00000000u))
 fn test_pcg32_from_seed_stream_demo_state() -> vec4u {
     let rng = demo_rng(42u, 54u);
-    return vec4u(rng.state, rng.increment);
+    return vec4u(rng.state.words, rng.increment.words);
 }
 
 @expects(vec3u(0xa15c02b7u, 0x7b47f409u, 0xba1d3330u))
@@ -60,13 +61,13 @@ fn test_pcg32_next_u32_demo_next_three() -> vec3u {
 // from `stream.x` to `increment.y` and the discarded top bit of `stream.y`.
 @expects(vec4u(0xfacd5e2au, 0xaeb9c18cu, 0x13579bdfu, 0x02468acfu))
 fn test_pcg32_from_seed_stream_wide_state() -> vec4u {
-    let rng = pcg32_from_seed_stream(vec2u(0x12345678u, 0xdeadbeefu), vec2u(0x89abcdefu, 0x81234567u));
-    return vec4u(rng.state, rng.increment);
+    let rng = pcg32_from_seed_stream(U64(vec2u(0x12345678u, 0xdeadbeefu)), U64(vec2u(0x89abcdefu, 0x81234567u)));
+    return vec4u(rng.state.words, rng.increment.words);
 }
 
 @expects(vec3u(0xea228eb9u, 0xe3884c8du, 0xe38560a6u))
 fn test_pcg32_next_u32_wide_seed_and_stream() -> vec3u {
-    var rng = pcg32_from_seed_stream(vec2u(0x12345678u, 0xdeadbeefu), vec2u(0x89abcdefu, 0x01234567u));
+    var rng = pcg32_from_seed_stream(U64(vec2u(0x12345678u, 0xdeadbeefu)), U64(vec2u(0x89abcdefu, 0x01234567u)));
     let a = pcg32_next_u32(&rng);
     let b = pcg32_next_u32(&rng);
     let c = pcg32_next_u32(&rng);
@@ -77,13 +78,13 @@ fn test_pcg32_next_u32_wide_seed_and_stream() -> vec3u {
 // stream, whose increment is pcg-cpp's `default_increment`, `0x14057b7ef767814f`.
 @expects(vec4u(0x15414a94u, 0x977afd80u, 0xf767814fu, 0x14057b7eu))
 fn test_pcg32_from_seed_default_stream_state() -> vec4u {
-    let rng = pcg32_from_seed(vec2u(42u, 0u));
-    return vec4u(rng.state, rng.increment);
+    let rng = pcg32_from_seed(u64_from_u32(42u));
+    return vec4u(rng.state.words, rng.increment.words);
 }
 
 @expects(vec3u(0xc2f57bd6u, 0x6b07c4a9u, 0x72b7b29bu))
 fn test_pcg32_from_seed_default_stream_values() -> vec3u {
-    var rng = pcg32_from_seed(vec2u(42u, 0u));
+    var rng = pcg32_from_seed(u64_from_u32(42u));
     let a = pcg32_next_u32(&rng);
     let b = pcg32_next_u32(&rng);
     let c = pcg32_next_u32(&rng);
@@ -117,7 +118,7 @@ fn test_pcg32_next_f32_demo() -> vec2f {
 fn test_pcg32_advance_{{ name }}() -> vec2u {
     var rng = demo_rng(42u, 54u);
     pcg32_advance(&rng, {{ c[0] }}u);
-    return rng.state;
+    return rng.state.words;
 }
 {% endfor %}
 
@@ -129,7 +130,7 @@ fn test_pcg32_next_u32_thousand_steps() -> vec4u {
     for (var i = 0u; i < 1000u; i++) {
         _ = pcg32_next_u32(&rng);
     }
-    return vec4u(rng.state, rng.increment);
+    return vec4u(rng.state.words, rng.increment.words);
 }
 
 // Skipping three draws must leave the fourth demonstration output as the next value.
@@ -164,7 +165,7 @@ fn test_pcg32_advance_then_next() -> u32 {
 fn test_pcg32_next_bounded_u32_{{ name }}() -> vec2u {
     var rng = demo_rng(42u, 54u);
     let value = pcg32_next_bounded_u32(&rng, {{ c[0] }});
-    return vec2u(value, rng.state.x);
+    return vec2u(value, rng.state.words.x);
 }
 {% endfor %}
 
@@ -175,7 +176,7 @@ fn test_pcg32_next_bounded_u32_{{ name }}() -> vec2u {
 fn test_pcg32_next_range_f32_demo() -> vec2<bool> {
     var rng = demo_rng(42u, 54u);
     let value = pcg32_next_range_f32(&rng, -1.0, 1.0);
-    return vec2(value == 0.2606203556060791015625, rng.state.x == 0x8766bb05u);
+    return vec2(value == 0.2606203556060791015625, rng.state.words.x == 0x8766bb05u);
 }
 
 // The first two demonstration outputs, `0xa15c02b7` then `0x7b47f409`, become the
@@ -192,7 +193,7 @@ fn test_pcg32_next_normal_pair_vec2f_demo() -> vec3<bool> {
     return vec3(
         x >= 0x3fb346bbu && x <= 0x3fb373fdu,
         y >= 0xbe263bd6u && y <= 0xbe27a519u,
-        rng.state.x == 0x19bf5b4eu,
+        rng.state.words.x == 0x19bf5b4eu,
     );
 }
 
@@ -202,7 +203,7 @@ fn test_pcg32_next_normal_pair_vec2f_demo() -> vec3<bool> {
 // `0x49ff7397`. The normal pair's ranges come from the same WGSL accuracy rules as
 // the `normal_pair` tests; its exact value is (0.55432988, -2.21350424).
 fn sample(index: u32, user_seed: u32) -> vec4f {
-    var rng = pcg32_from_seed(vec2u(hash_combine_u32(user_seed, index), 0u));
+    var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
     let id = pcg32_next_u32(&rng);
     let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
     let offset = pcg32_next_normal_pair_vec2f(&rng);

@@ -135,6 +135,7 @@ of normal values:
 
 ```wesl
 import nibe_gpu::hash::integer::hash_combine_u32;
+import nibe_gpu::math::integer::wide::u64_from_u32;
 import nibe_gpu::rand::pcg::{
     pcg32_from_seed,
     pcg32_next_normal_pair_vec2f,
@@ -143,7 +144,7 @@ import nibe_gpu::rand::pcg::{
 };
 
 fn sample(index: u32, user_seed: u32) -> vec4f {
-    var rng = pcg32_from_seed(vec2u(hash_combine_u32(user_seed, index), 0u));
+    var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
     let id = pcg32_next_u32(&rng);
     let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
     let offset = pcg32_next_normal_pair_vec2f(&rng);
@@ -166,18 +167,18 @@ the sequence.
 
 ```wgsl
 public struct Pcg32 {
-    state: vec2u,
-    increment: vec2u,
+    state: U64,
+    increment: U64,
 }
 ```
 
 Fields:
 
-- `state: vec2u`
+- `state: U64`
 
   Position in the sequence. Every draw moves it forward.
 
-- `increment: vec2u`
+- `increment: U64`
 
   Which stream the generator follows.
 
@@ -218,11 +219,10 @@ public fn pcg32_advance(rng: ptr<function, Pcg32>, steps: u32)
 Returns a generator for `seed` on the default stream, matching the reference C++
 `pcg32(seed)`.
 
-`seed` is a 64-bit value passed as `vec2u(low_word, high_word)`; for a 32-bit
-value, pass `vec2u(value, 0u)`. Equivalent to
-`pcg32_from_seed_stream(seed, vec2u(0x7bb3c0a7u, 0x0a02bdbfu))`. Generators with
-different seeds share one sequence and only start at different points in it. For
-independent generators, use `pcg32_from_seed_stream`.
+For a 32-bit seed, pass `u64_from_u32(value)` from `math::integer::wide`.
+Equivalent to `pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)))`.
+Generators with different seeds share one sequence and only start at different
+points in it. For independent generators, use `pcg32_from_seed_stream`.
 
 <div class="nibe-variants" data-family="pcg32_from_seed" data-axes="">
 
@@ -232,7 +232,7 @@ independent generators, use `pcg32_from_seed_stream`.
 
 ```wgsl
 @must_use
-public fn pcg32_from_seed(seed: vec2u) -> Pcg32
+public fn pcg32_from_seed(seed: U64) -> Pcg32
 ```
 
 </div>
@@ -244,14 +244,14 @@ public fn pcg32_from_seed(seed: vec2u) -> Pcg32
 Returns a generator for `seed` on stream `stream`.
 
 - `seed` picks the starting point and `stream` picks one of 2^63 independent
-  sequences. Both are 64-bit values passed as `vec2u(low_word, high_word)`; for a
-  32-bit value, pass `vec2u(value, 0u)`.
+  sequences. For a 32-bit value, pass `u64_from_u32(value)` from
+  `math::integer::wide`.
 - For independent generators per invocation, give each its own `stream`, such as
   its global index.
-- The top bit of `stream` (bit `31` of `stream.y`) is ignored.
+- The top bit of `stream` is ignored.
 
-Seed `vec2u(42u, 0u)` on stream `vec2u(54u, 0u)` first draws `0xa15c02b7`, as
-the reference `pcg32` demonstration program does.
+Seed `42` on stream `54` first draws `0xa15c02b7`, as the reference `pcg32`
+demonstration program does.
 
 <div class="nibe-variants" data-family="pcg32_from_seed_stream" data-axes="">
 
@@ -261,7 +261,7 @@ the reference `pcg32` demonstration program does.
 
 ```wgsl
 @must_use
-public fn pcg32_from_seed_stream(seed: vec2u, stream: vec2u) -> Pcg32
+public fn pcg32_from_seed_stream(seed: U64, stream: U64) -> Pcg32
 ```
 
 </div>
@@ -424,11 +424,12 @@ nudges it in a random direction chosen by a hash of the index and seed:
 ```wesl
 import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
 import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::math::integer::wide::U64;
 import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
 import nibe_gpu::rand::sample::{sphere_direction_vec3f, triangle_point_vec3f};
 
 fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
-    var rng = pcg32_from_seed(vec2u(seed, index));
+    var rng = pcg32_from_seed(U64(vec2u(seed, index)));
     let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
     let point = triangle_point_vec3f(u, a, b, c);
 

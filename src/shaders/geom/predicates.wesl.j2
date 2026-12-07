@@ -40,6 +40,8 @@
 import nibe_gpu::math::integer::wide::{
     add_i128,
     add_i64,
+    I128,
+    I64,
     i64_from_i32,
     mul_wide_i32,
     mul_wide_i64,
@@ -47,18 +49,18 @@ import nibe_gpu::math::integer::wide::{
     sign_i64,
     sub_i64,
 };
-import nibe_gpu::math::integer::wide::{add_i192, Int192, mul_wide_i128_i64, neg_i128, sign_i192};
+import nibe_gpu::math::integer::wide::{add_i192, I192, mul_wide_i128_i64, neg_i128, sign_i192};
 
 // Returns `p.x * q.y - p.y * q.x` exactly as a signed 64-bit number. Requires
 // components no larger than 2^31 - 1 in magnitude, so the result fits.
-fn cross_i64(p: vec2i, q: vec2i) -> vec2u {
+fn cross_i64(p: vec2i, q: vec2i) -> I64 {
     return sub_i64(mul_wide_i32(p.x, q.y), mul_wide_i32(p.y, q.x));
 }
 
 // Returns `dot(cross(u, v), w)` exactly as a signed 128-bit number. Requires
 // components no larger than 2^31 - 1 in magnitude and a result below 2^127 in
 // magnitude.
-fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> vec4u {
+fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
     // Each cross-product component fits in 64 bits.
     let x_term = mul_wide_i64(cross_i64(u.yz, v.yz), i64_from_i32(w.x));
     let y_term = mul_wide_i64(cross_i64(u.zx, v.zx), i64_from_i32(w.y));
@@ -152,7 +154,7 @@ public fn orient3d_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32 {
 // Returns `lift * minor` as a 192-bit number, where the 64-bit `lift_x` and
 // `lift_yz` sum to `lift`. Splitting the lift lets each part fit a signed
 // 64-bit number.
-fn lifted_term(lift_x: vec2u, lift_yz: vec2u, minor: vec4u) -> Int192 {
+fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
     return add_i192(mul_wide_i128_i64(minor, lift_x), mul_wide_i128_i64(minor, lift_yz));
 }
 

@@ -1,4 +1,5 @@
 import nibe_gpu::bits::interleave::deinterleave_3d_64;
+import nibe_gpu::math::integer::wide::U64;
 import nibe_gpu::spatial::morton::{
     morton_cell_range_3d_64,
     morton_code_3d_64,
@@ -7,7 +8,7 @@ import nibe_gpu::spatial::morton::{
     morton_common_level_3d_64,
 };
 
-// Codes use `vec2u(low word, high word)`. Expected values were calculated
+// Codes are written as their `U64` words, `vec2u(low word, high word)`. Expected values were calculated
 // independently of Nibe with exact rational arithmetic. After finding the
 // cell, place bit `i` of `x`, `y`, and `z` at code bits `3i`, `3i + 1`, and
 // `3i + 2`, respectively.
@@ -54,7 +55,7 @@ import nibe_gpu::spatial::morton::{
 
 @expects({{ expected }})
 fn test_morton_code_3d_64_{{ name }}() -> vec2u {
-    return morton_code_3d_64({{ point }}, {{ low }}, {{ high }});
+    return morton_code_3d_64({{ point }}, {{ low }}, {{ high }}).words;
 }
 {% endfor %}
 
@@ -83,11 +84,11 @@ fn test_morton_code_3d_64_{{ name }}() -> vec2u {
 
 @expects({{ expected }})
 fn test_morton_common_level_3d_64_{{ name }}() -> u32 {
-    return morton_common_level_3d_64({{ a }}, {{ b }});
+    return morton_common_level_3d_64(U64({{ a }}), U64({{ b }}));
 }
 {% endfor %}
 
-// Rows contain a name, a code, a level, and the expected range as
+// Rows contain a name, a code, a level, and the expected range's words as
 // `vec4u(first low, first high, last low, last high)`.
 // Endpoints clear or set the lowest `3 * (21 - level)` bits for levels
 // `0` through `21`. Levels `11`, `10`, and `9` vary `30`, `33`, and `36`
@@ -109,7 +110,8 @@ fn test_morton_common_level_3d_64_{{ name }}() -> u32 {
 
 @expects({{ expected }})
 fn test_morton_cell_range_3d_64_{{ name }}() -> vec4u {
-    return morton_cell_range_3d_64({{ code }}, {{ level }});
+    let range = morton_cell_range_3d_64(U64({{ code }}), {{ level }});
+    return vec4u(range.first.words, range.last.words);
 }
 {% endfor %}
 
@@ -126,12 +128,12 @@ fn test_morton_cell_range_3d_64_{{ name }}() -> vec4u {
 
 @expects({{ first }})
 fn test_morton_cell_range_3d_64_first_corner_{{ name }}() -> vec3u {
-    return deinterleave_3d_64(morton_cell_range_3d_64({{ code }}, {{ level }}).xy);
+    return deinterleave_3d_64(morton_cell_range_3d_64(U64({{ code }}), {{ level }}).first);
 }
 
 @expects({{ last }})
 fn test_morton_cell_range_3d_64_last_corner_{{ name }}() -> vec3u {
-    return deinterleave_3d_64(morton_cell_range_3d_64({{ code }}, {{ level }}).zw);
+    return deinterleave_3d_64(morton_cell_range_3d_64(U64({{ code }}), {{ level }}).last);
 }
 {% endfor %}
 
@@ -139,7 +141,9 @@ fn test_morton_cell_range_3d_64_last_corner_{{ name }}() -> vec3u {
 // The tests below check that the reported cell contains both codes and
 // that the next finer cell excludes the second code, unless already at
 // level `21`.
-fn le_64(a: vec2u, b: vec2u) -> bool {
+fn le_64(a_code: U64, b_code: U64) -> bool {
+    let a = a_code.words;
+    let b = b_code.words;
     return a.y < b.y || (a.y == b.y && a.x <= b.x);
 }
 {% for a, b in [
@@ -150,13 +154,14 @@ fn le_64(a: vec2u, b: vec2u) -> bool {
 
 @expects(vec2<bool>(true))
 fn test_morton_common_level_3d_64_cell_holds_both_codes_{{ loop.index }}() -> vec2<bool> {
-    let b = {{ b }};
-    let level = morton_common_level_3d_64({{ a }}, b);
-    let range = morton_cell_range_3d_64({{ a }}, level);
-    let deeper = morton_cell_range_3d_64({{ a }}, level + 1u);
+    let a = U64({{ a }});
+    let b = U64({{ b }});
+    let level = morton_common_level_3d_64(a, b);
+    let range = morton_cell_range_3d_64(a, level);
+    let deeper = morton_cell_range_3d_64(a, level + 1u);
     return vec2(
-        le_64(range.xy, b) && le_64(b, range.zw),
-        level == 21u || !le_64(deeper.xy, b) || !le_64(b, deeper.zw),
+        le_64(range.first, b) && le_64(b, range.last),
+        level == 21u || !le_64(deeper.first, b) || !le_64(b, deeper.last),
     );
 }
 {% endfor %}
@@ -181,7 +186,7 @@ fn test_morton_common_level_3d_64_cell_holds_both_codes_{{ loop.index }}() -> ve
 
 @expects({{ expected }})
 fn test_morton_code_shifted_cell_3d_64_{{ name }}() -> vec2u {
-    return morton_code_shifted_cell_3d_64({{ cell }}, {{ shift }}, {{ count }});
+    return morton_code_shifted_cell_3d_64({{ cell }}, {{ shift }}, {{ count }}).words;
 }
 {% endfor %}
 
@@ -198,7 +203,7 @@ fn test_morton_code_shifted_cell_3d_64_{{ name }}() -> vec2u {
 
 @expects({{ expected }})
 fn test_morton_code_shifted_3d_64_{{ name }}() -> vec2u {
-    return morton_code_shifted_3d_64({{ point }}, vec3f(0.0), vec3f(1048576.0), {{ shift }}, {{ count }});
+    return morton_code_shifted_3d_64({{ point }}, vec3f(0.0), vec3f(1048576.0), {{ shift }}, {{ count }}).words;
 }
 {% endfor %}
 

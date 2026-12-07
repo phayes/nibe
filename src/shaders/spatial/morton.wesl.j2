@@ -26,9 +26,10 @@
 //! code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
 //! per axis. Use `deinterleave_3d_64` to recover a point's cell coordinates.
 //!
-//! Each code is stored in two `u32` words as `vec2u(low word, high word)`.
-//! WGSL has no 64-bit integer type. This layout matches `bits::interleave`
-//! and `math::integer::wide`.
+//! WGSL has no 64-bit integer type, so each code is a `U64` from
+//! `math::integer::wide`, holding two `u32` words as
+//! `vec2u(low word, high word)`. To keep codes in a buffer, store `code.words`
+//! in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
 //!
 //! - To sort codes, compare the high words first, then the low words. Treat
 //!   both as unsigned. For two 32-bit sorting passes, sort by the low word
@@ -66,7 +67,8 @@
 //!   and return its level.
 //! - `morton_cell_range_2d`, `morton_cell_range_3d`, and
 //!   `morton_cell_range_3d_64` return a cell's first and last codes, both
-//!   included. Pass a code inside the cell and the level to search.
+//!   included. Pass a code inside the cell and the level to search. The
+//!   64-bit version returns them in a `MortonCellRange64`.
 //!
 //! All codes in a cell are consecutive, so its entries are together in a
 //! sorted array. To search a query box, find the smallest cell containing its
@@ -274,7 +276,7 @@
 
 import nibe_gpu::bits::interleave::{interleave_2d, interleave_3d, interleave_3d_64};
 import nibe_gpu::bits::mask::{low_mask_u32, low_mask_vec2u, low_mask_vec3u};
-import nibe_gpu::math::integer::wide::count_leading_zeros_u64;
+import nibe_gpu::math::integer::wide::{count_leading_zeros_u64, U64};
 import nibe_gpu::spatial::grid::{grid_cell_2d, grid_cell_3d};
 
 /// Number of cells per axis before applying a shift: `32768`.
@@ -659,9 +661,8 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 /// coordinates with `interleave_3d_64`, with `x` in the least significant bit.
 /// Use `deinterleave_3d_64` to recover the cell coordinates.
 ///
-/// The result is `vec2u(low word, high word)`, with the code in bits `0`
-/// through `62` and bit `63` zero. Compare codes with
-/// `math::integer::wide::cmp_u64`, which compares the high words first.
+/// The code is in bits `0` through `62`, and bit `63` is zero. Compare codes
+/// with `math::integer::wide::cmp_u64`.
 ///
 /// Cell selection follows `grid_cell_3d` with `2097152` cells per axis;
 /// see that function for rounding limits and handling of box boundaries
@@ -681,13 +682,12 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 ///
 {{ variant("morton_code_64", type="vec3f") }}
 @must_use
-public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> vec2u {
+public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64 {
     return interleave_3d_64(grid_cell_3d(point, low, high, 2097152u));
 }
 
 /// Returns the level of the smallest grid cell shared by codes `a` and `b`.
 ///
-/// Pass each 64-bit code as `vec2u(low word, high word)`.
 /// The returned level is from `0` to `21`, inclusive:
 ///
 /// - Level `0` covers the whole grid.
@@ -700,21 +700,29 @@ public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> vec2u {
 ///
 {{ variant("morton_common_level_64", type="vec3u") }}
 @must_use
-public fn morton_common_level_3d_64(a: vec2u, b: vec2u) -> u32 {
+public fn morton_common_level_3d_64(a: U64, b: U64) -> u32 {
     // Find the highest bit where the codes differ, ignoring bit `63`.
     // Each level uses three bits, so discard whole groups of three until
     // only the shared prefix remains.
-    let differ = (a ^ b) & morton_used_mask_3d_64;
+    let differ = U64((a.words ^ b.words) & morton_used_mask_3d_64);
     let differing_bits = 64u - count_leading_zeros_u64(differ);
     return 21u - (differing_bits + 2u) / 3u;
 }
 
+/// The first and last 64-bit Morton codes in a cell, both included, as
+/// returned by `morton_cell_range_3d_64`.
+public struct MortonCellRange64 {
+    /// The smallest code in the cell.
+    first: U64,
+
+    /// The largest code in the cell.
+    last: U64,
+}
+
 /// Returns the first and last codes in the cell containing `code` at `level`.
-/// Both endpoints are included. Pass `code` as `vec2u(low word, high word)`.
-/// The result's `xy` holds the first code; `zw` holds the last in the same layout.
+/// Both endpoints are included.
 ///
-/// - Level `0` covers the whole grid: `vec2u(0u, 0u)` through
-///   `vec2u(0xFFFFFFFFu, 0x7FFFFFFFu)`.
+/// - Level `0` covers the whole grid: `0` through $`2^{63} - 1`$.
 /// - Level `21` returns a single code. Larger levels are treated as `21`.
 /// - Bit `63` of the input is ignored and is zero in both endpoints.
 ///
@@ -725,14 +733,14 @@ public fn morton_common_level_3d_64(a: vec2u, b: vec2u) -> u32 {
 ///
 {{ variant("morton_cell_range_64", type="vec3u") }}
 @must_use
-public fn morton_cell_range_3d_64(code: vec2u, level: u32) -> vec4u {
+public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64 {
     // The high bits identify the cell; the remaining bits vary within it.
     // Mask those varying bits across both words, up to 63 bits in total.
     // Clearing them gives the first code; setting them gives the last.
     let free_bits = 3u * (21u - min(level, 21u));
     let below = low_mask_vec2u(vec2u(free_bits, max(free_bits, 32u) - 32u));
-    let first = code & morton_used_mask_3d_64 & ~below;
-    return vec4u(first, first | below);
+    let first = code.words & morton_used_mask_3d_64 & ~below;
+    return MortonCellRange64(U64(first), U64(first | below));
 }
 
 /// Returns a 64-bit Morton code for `cell` in shifted grid copy `shift`.
@@ -744,7 +752,7 @@ public fn morton_cell_range_3d_64(code: vec2u, level: u32) -> vec4u {
 /// Each coordinate gets the offset `shift * 1048576 / shift_count`, rounded
 /// down. Copy `0` leaves the cell coordinates unchanged.
 ///
-/// The result is `vec2u(low word, high word)`, using bits `0` to `62`.
+/// The result uses bits `0` to `62`.
 /// Bit `63` is always zero. The input grid has half the resolution of
 /// `morton_code_3d_64`, so copy `0` also uses a different grid from that encoder.
 ///
@@ -756,7 +764,7 @@ public fn morton_cell_range_3d_64(code: vec2u, level: u32) -> vec4u {
 ///
 {{ variant("morton_code_shifted_cell_64", type="vec3u") }}
 @must_use
-public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> vec2u {
+public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> U64 {
     // With `shift < 4096`, the offset calculation cannot overflow `u32`.
     // Each coordinate and the offset are below 1048576, so their sum fits
     // in the 21 bits available for each axis.
@@ -796,7 +804,7 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 ///
 {{ variant("morton_code_shifted_64", type="vec3f") }}
 @must_use
-public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift: u32, shift_count: u32) -> vec2u {
+public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift: u32, shift_count: u32) -> U64 {
     let cell = grid_cell_3d(point, low, high, morton_shifted_cells_3d_64);
     return morton_code_shifted_cell_3d_64(cell, shift, shift_count);
 }

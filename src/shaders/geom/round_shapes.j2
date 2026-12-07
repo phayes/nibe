@@ -102,7 +102,7 @@
 import nibe_gpu::geom::box::{Box_{{ t.name }}, box_is_empty_{{ t.name }}{% if t.kind == "float" %}, box_distance_squared_{{ t.name }}{% endif %}};
 {% endfor %}
 import nibe_gpu::math::integer::arith::abs_diff_{{ vi }};
-import nibe_gpu::math::integer::wide::{add_carry_u32, add_i128, mul_wide_u32, mul_wide_u64, sign_i128, sub_i128};
+import nibe_gpu::math::integer::wide::{add_u128, add_wide_u32, cmp_u128, mul_wide_u32, mul_wide_u64, U128, u128_from_u64};
 {% for t in types(signed=true) if t.lanes == n %}
 {% set axes = "xyz"[:n] %}
 {% set u = types(kind="integer", signed=false, lanes=n)[0] %}
@@ -113,11 +113,11 @@ import nibe_gpu::math::integer::wide::{add_carry_u32, add_i128, mul_wide_u32, mu
 // Returns the squared distance between `a` and `b` as a nonnegative 128-bit
 // integer. Each squared coordinate difference is below 2^64, so the sum is
 // below 2^66.
-fn distance_squared_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> vec4u {
+fn distance_squared_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> U128 {
     let offset = abs_diff_{{ t.name }}(a, b);
-    var sum = vec4u(mul_wide_u32(offset.x, offset.x), 0u, 0u);
+    var sum = u128_from_u64(mul_wide_u32(offset.x, offset.x));
     {%- for axis in axes[1:] %}
-    sum = add_i128(sum, vec4u(mul_wide_u32(offset.{{ axis }}, offset.{{ axis }}), 0u, 0u));
+    sum = add_u128(sum, u128_from_u64(mul_wide_u32(offset.{{ axis }}, offset.{{ axis }})));
     {%- endfor %}
     return sum;
 }
@@ -139,9 +139,9 @@ fn distance_squared_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> vec4u {
 public fn {{ many }}_gap_sign_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: u32, centre_b: {{ t.wgsl }}, radius_b: u32) -> i32 {
     // The radius sum is below 2^33 and its square below 2^66. Squaring keeps
     // the comparison because both sides are nonnegative.
-    let reach = add_carry_u32(radius_a, radius_b, 0u);
+    let reach = add_wide_u32(radius_a, radius_b);
     let reach2 = mul_wide_u64(reach, reach);
-    return sign_i128(sub_i128(distance_squared_{{ t.name }}(centre_a, centre_b), reach2));
+    return cmp_u128(distance_squared_{{ t.name }}(centre_a, centre_b), reach2);
 }
 
 /// Returns `-1` if `point` is strictly inside the {{ one }} with the given
@@ -234,8 +234,8 @@ public fn {{ one }}_overlaps_box_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r
     // Compare the squared distance to the nearest point of the box with the
     // squared radius, both exactly.
     let nearest = clamp(centre, box.low, box.high);
-    let radius2 = vec4u(mul_wide_u32(radius, radius), 0u, 0u);
-    return sign_i128(sub_i128(distance_squared_{{ t.name }}(centre, nearest), radius2)) < 0i;
+    let radius2 = u128_from_u64(mul_wide_u32(radius, radius));
+    return cmp_u128(distance_squared_{{ t.name }}(centre, nearest), radius2) < 0i;
     {%- else -%}
     return box_distance_squared_{{ t.name }}(box, centre) < radius * radius;
     {%- endif %}

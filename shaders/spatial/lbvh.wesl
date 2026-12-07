@@ -28,10 +28,11 @@
 //! For a single key, use leaf `0` as the whole tree: there are no internal
 //! nodes, so no search is needed.
 //!
-//! For 64-bit codes, store each code as `vec2u(low word, high word)` and sort
-//! by the high word first, then the low word, both unsigned. The `_64`
-//! functions in `nibe_gpu::bits::interleave` already return this layout.
-//! Use `lbvh_common_prefix_64` in the search loop; the other steps are unchanged.
+//! For 64-bit codes, such as those from `morton_code_3d_64`, store each code's
+//! `words` as `vec2u(low word, high word)` and sort by the high word first, then
+//! the low word, both unsigned. Use `lbvh_common_prefix_64` in the search loop,
+//! wrapping each loaded code as `U64(codes[i])` from `math::integer::wide`; the
+//! other steps are unchanged.
 //!
 //! ```wesl
 //! import nibe_gpu::spatial::lbvh::{
@@ -72,7 +73,7 @@
 // and k-d Trees" (HPG 2012), as a state machine, so that the caller does every
 // load.
 
-import nibe_gpu::math::integer::wide::count_leading_zeros_u64;
+import nibe_gpu::math::integer::wide::{U64, count_leading_zeros_u64};
 
 // Phases, in order. Each phase that needs a code probes one key; probes that
 // would fall outside the keys are resolved here as a failed comparison
@@ -153,21 +154,19 @@ public fn lbvh_common_prefix(code_a: u32, index_a: u32, code_b: u32, index_b: u3
 /// Returns the number of matching leading bits in two sorted keys with
 /// 64-bit codes, from `0` to `95`.
 ///
-/// Each code is a `vec2u(low word, high word)`, as returned by the `_64`
-/// functions in `nibe_gpu::bits::interleave`. Compare codes as unsigned
-/// numbers: high word first, then low word. When both words match, compare
-/// the indices to distinguish keys with duplicate codes. The result is then
-/// `64` plus the number of matching leading bits in the indices.
+/// Keys are sorted by code, as unsigned numbers. When the codes are equal,
+/// the indices distinguish keys with duplicate codes, and the result is `64`
+/// plus the number of matching leading bits in the indices.
 ///
 /// Requires `index_a` and `index_b` to differ. They are the keys' positions in
 /// the sorted order.
 ///
 @must_use
-public fn lbvh_common_prefix_64(code_a: vec2u, index_a: u32, code_b: vec2u, index_b: u32) -> u32 {
-    let differ = code_a ^ code_b;
+public fn lbvh_common_prefix_64(code_a: U64, index_a: u32, code_b: U64, index_b: u32) -> u32 {
+    let differ = code_a.words ^ code_b.words;
     return select(
             64u + countLeadingZeros(index_a ^ index_b),
-            count_leading_zeros_u64(differ),
+            count_leading_zeros_u64(U64(differ)),
             any(differ != vec2u(0u)),
         );
 }

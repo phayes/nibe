@@ -453,10 +453,11 @@ Use `lbvh_search_begin` with `count` from `2` to $`2^{31}`$, inclusive.
 For a single key, use leaf `0` as the whole tree: there are no internal
 nodes, so no search is needed.
 
-For 64-bit codes, store each code as `vec2u(low word, high word)` and sort
-by the high word first, then the low word, both unsigned. The `_64`
-functions in `nibe_gpu::bits::interleave` already return this layout.
-Use `lbvh_common_prefix_64` in the search loop; the other steps are unchanged.
+For 64-bit codes, such as those from `morton_code_3d_64`, store each code's
+`words` as `vec2u(low word, high word)` and sort by the high word first, then
+the low word, both unsigned. Use `lbvh_common_prefix_64` in the search loop,
+wrapping each loaded code as `U64(codes[i])` from `math::integer::wide`; the
+other steps are unchanged.
 
 ```wesl
 import nibe_gpu::spatial::lbvh::{
@@ -592,11 +593,9 @@ public fn lbvh_common_prefix(code_a: u32, index_a: u32, code_b: u32, index_b: u3
 Returns the number of matching leading bits in two sorted keys with
 64-bit codes, from `0` to `95`.
 
-Each code is a `vec2u(low word, high word)`, as returned by the `_64`
-functions in `nibe_gpu::bits::interleave`. Compare codes as unsigned
-numbers: high word first, then low word. When both words match, compare
-the indices to distinguish keys with duplicate codes. The result is then
-`64` plus the number of matching leading bits in the indices.
+Keys are sorted by code, as unsigned numbers. When the codes are equal,
+the indices distinguish keys with duplicate codes, and the result is `64`
+plus the number of matching leading bits in the indices.
 
 Requires `index_a` and `index_b` to differ. They are the keys' positions in
 the sorted order.
@@ -609,7 +608,7 @@ the sorted order.
 
 ```wgsl
 @must_use
-public fn lbvh_common_prefix_64(code_a: vec2u, index_a: u32, code_b: vec2u, index_b: u32) -> u32
+public fn lbvh_common_prefix_64(code_a: U64, index_a: u32, code_b: U64, index_b: u32) -> u32
 ```
 
 </div>
@@ -761,9 +760,10 @@ Use `morton_code_3d_64` when the `1024` cells per axis of a 3D `u32`
 code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
 per axis. Use `deinterleave_3d_64` to recover a point's cell coordinates.
 
-Each code is stored in two `u32` words as `vec2u(low word, high word)`.
-WGSL has no 64-bit integer type. This layout matches `bits::interleave`
-and `math::integer::wide`.
+WGSL has no 64-bit integer type, so each code is a `U64` from
+`math::integer::wide`, holding two `u32` words as
+`vec2u(low word, high word)`. To keep codes in a buffer, store `code.words`
+in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
 
 - To sort codes, compare the high words first, then the low words. Treat
   both as unsigned. For two 32-bit sorting passes, sort by the low word
@@ -803,7 +803,8 @@ or an octree in 3D.
   and return its level.
 - `morton_cell_range_2d`, `morton_cell_range_3d`, and
   `morton_cell_range_3d_64` return a cell's first and last codes, both
-  included. Pass a code inside the cell and the level to search.
+  included. Pass a code inside the cell and the level to search. The
+  64-bit version returns them in a `MortonCellRange64`.
 
 All codes in a cell are consecutive, so its entries are together in a
 sorted array. To search a query box, find the smallest cell containing its
@@ -1050,6 +1051,38 @@ Pass this as `cells_per_axis` to `grid_cell_3d` or `grid_cell_range_3d`
 when preparing cells for `morton_code_shifted_cell_3d_64`.
 `morton_code_shifted_3d_64` uses this count automatically.
 
+### MortonCellRange64
+
+The first and last 64-bit Morton codes in a cell, both included, as
+returned by `morton_cell_range_3d_64`.
+
+<div class="nibe-variants" data-family="MortonCellRange64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::morton::MortonCellRange64">
+
+#### `nibe_gpu::spatial::morton::MortonCellRange64`
+
+```wgsl
+public struct MortonCellRange64 {
+    first: U64,
+    last: U64,
+}
+```
+
+Fields:
+
+- `first: U64`
+
+  The smallest code in the cell.
+
+- `last: U64`
+
+  The largest code in the cell.
+
+</div>
+
+</div>
+
 ### morton_add
 
 <div class="nibe-variants" data-family="morton_add" data-axes="type">
@@ -1153,11 +1186,9 @@ Bits `30` and `31` of `code` are ignored and are zero in both endpoints.
 ### morton_cell_range_64
 
 Returns the first and last codes in the cell containing `code` at `level`.
-Both endpoints are included. Pass `code` as `vec2u(low word, high word)`.
-The result's `xy` holds the first code; `zw` holds the last in the same layout.
+Both endpoints are included.
 
-- Level `0` covers the whole grid: `vec2u(0u, 0u)` through
-  `vec2u(0xFFFFFFFFu, 0x7FFFFFFFu)`.
+- Level `0` covers the whole grid: `0` through $`2^{63} - 1`$.
 - Level `21` returns a single code. Larger levels are treated as `21`.
 - Bit `63` of the input is ignored and is zero in both endpoints.
 
@@ -1174,7 +1205,7 @@ all duplicates of either endpoint.
 
 ```wgsl
 @must_use
-public fn morton_cell_range_3d_64(code: vec2u, level: u32) -> vec4u
+public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64
 ```
 
 </div>
@@ -1250,9 +1281,8 @@ Each axis has `2097152` ($`2^{21}`$) cells. The code interleaves the cell
 coordinates with `interleave_3d_64`, with `x` in the least significant bit.
 Use `deinterleave_3d_64` to recover the cell coordinates.
 
-The result is `vec2u(low word, high word)`, with the code in bits `0`
-through `62` and bit `63` zero. Compare codes with
-`math::integer::wide::cmp_u64`, which compares the high words first.
+The code is in bits `0` through `62`, and bit `63` is zero. Compare codes
+with `math::integer::wide::cmp_u64`.
 
 Cell selection follows `grid_cell_3d` with `2097152` cells per axis;
 see that function for rounding limits and handling of box boundaries
@@ -1278,7 +1308,7 @@ and `high`, and on flat axes, are unaffected. See
 
 ```wgsl
 @must_use
-public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> vec2u
+public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64
 ```
 
 </div>
@@ -1395,7 +1425,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 ```wgsl
 @must_use
-public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift: u32, shift_count: u32) -> vec2u
+public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift: u32, shift_count: u32) -> U64
 ```
 
 </div>
@@ -1477,7 +1507,7 @@ Prepare `cell` with `grid_cell_3d` or `grid_cell_range_3d`, using
 Each coordinate gets the offset `shift * 1048576 / shift_count`, rounded
 down. Copy `0` leaves the cell coordinates unchanged.
 
-The result is `vec2u(low word, high word)`, using bits `0` to `62`.
+The result uses bits `0` to `62`.
 Bit `63` is always zero. The input grid has half the resolution of
 `morton_code_3d_64`, so copy `0` also uses a different grid from that encoder.
 
@@ -1495,7 +1525,7 @@ Requires:
 
 ```wgsl
 @must_use
-public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> vec2u
+public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> U64
 ```
 
 </div>
@@ -1549,7 +1579,6 @@ Bits `30` and `31` are ignored, including when comparing codes for equality.
 
 Returns the level of the smallest grid cell shared by codes `a` and `b`.
 
-Pass each 64-bit code as `vec2u(low word, high word)`.
 The returned level is from `0` to `21`, inclusive:
 
 - Level `0` covers the whole grid.
@@ -1568,7 +1597,7 @@ also use the same `shift` and `shift_count`.
 
 ```wgsl
 @must_use
-public fn morton_common_level_3d_64(a: vec2u, b: vec2u) -> u32
+public fn morton_common_level_3d_64(a: U64, b: U64) -> u32
 ```
 
 </div>

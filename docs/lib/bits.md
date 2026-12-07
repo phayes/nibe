@@ -1369,15 +1369,15 @@ Use `interleave_2d_64` to keep all 32 bits of each component, or
 `interleave_3d_64` to keep 21 bits per component. Their matching
 `deinterleave` functions recover the retained bits.
 
-WGSL has no 64-bit integer type. These functions represent a 64-bit value
-as `vec2u(low word, high word)`, matching `math::integer::wide`.
-Each word holds 32 bits: `x` holds bits `0` to `31`, and `y` holds bits
-`32` to `63`. These two words store the combined value, not the original
-coordinate components.
+WGSL has no 64-bit integer type. These functions use `U64` from
+`math::integer::wide`, which holds a 64-bit value in a `vec2u` of two
+32-bit words, `words`: `words.x` holds bits `0` to `31`, and `words.y`
+holds bits `32` to `63`. These two words store the combined value, not the
+original coordinate components.
 
 Compare these values with `math::integer::wide::cmp_u64`, which checks
-the high word first. `cmp_lexicographic_vec2u` checks the low word first
-and can give the wrong numerical order.
+the high word first. `cmp_lexicographic_vec2u` on `words` checks the low
+word first and can give the wrong numerical order.
 For sorting in two 32-bit passes, sort by the low word first, then by the
 high word. The second sort must be stable: it must preserve the order of
 values whose high words are equal.
@@ -1413,9 +1413,9 @@ public fn compact_bits_2d(value: u32) -> u32
 ### compact_bits_2d_64
 
 Returns the even bits of a 64-bit `value` packed into a `u32`.
-Pass `value` as `vec2u(low word, high word)`. Input bits `0`, `2`, ..., `62`
-become output bits `0` to `31`, in order. Odd input bits are ignored.
-For example, `vec2u(0x5u, 0u)` becomes `0x3`.
+Input bits `0`, `2`, ..., `62` become output bits `0` to `31`, in order.
+Odd input bits are ignored. For example, `U64(vec2u(0x5u, 0u))` becomes
+`0x3`.
 
 This extracts the `x` component of an `interleave_2d_64` result.
 It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
@@ -1428,7 +1428,7 @@ It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
 
 ```wgsl
 @must_use
-public fn compact_bits_2d_64(value: vec2u) -> u32
+public fn compact_bits_2d_64(value: U64) -> u32
 ```
 
 </div>
@@ -1467,10 +1467,9 @@ public fn compact_bits_3d(value: u32) -> u32
 ### compact_bits_3d_64
 
 Returns bits `0`, `3`, ..., `60` of a 64-bit `value` packed into a `u32`.
-Pass `value` as `vec2u(low word, high word)`. The selected bits become
-output bits `0` to `20`, in order; higher output bits are zero.
-All other input bits, including bits `61` to `63`, are ignored.
-For example, `vec2u(0x9u, 0u)` becomes `0x3`.
+The selected bits become output bits `0` to `20`, in order; higher output
+bits are zero. All other input bits, including bits `61` to `63`, are
+ignored. For example, `U64(vec2u(0x9u, 0u))` becomes `0x3`.
 
 This extracts the `x` component of an `interleave_3d_64` result.
 It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
@@ -1483,7 +1482,7 @@ It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
 
 ```wgsl
 @must_use
-public fn compact_bits_3d_64(value: vec2u) -> u32
+public fn compact_bits_3d_64(value: U64) -> u32
 ```
 
 </div>
@@ -1552,14 +1551,13 @@ only bits `0` to `29` of `value`.
 
 ```wgsl
 @must_use
-public fn deinterleave_2d_64(value: vec2u) -> vec2u
+public fn deinterleave_2d_64(value: U64) -> vec2u
 ```
 
 Returns two 32-bit components by separating the alternating bits of a
-64-bit `value`. Pass `value` as `vec2u(low word, high word)`.
-Input bit `2 * i` becomes bit `i` of `x`, and input bit `2 * i + 1`
-becomes bit `i` of `y`. All 64 input bits are used.
-For example, `vec2u(0x27u, 0u)` becomes `vec2u(3u, 5u)`.
+64-bit `value`. Input bit `2 * i` becomes bit `i` of `x`, and input bit
+`2 * i + 1` becomes bit `i` of `y`. All 64 input bits are used.
+For example, `U64(vec2u(0x27u, 0u))` becomes `vec2u(3u, 5u)`.
 
 This reverses `interleave_2d_64`, recovering both original components.
 Calling `interleave_2d_64` on this result recovers `value` unchanged.
@@ -1572,15 +1570,14 @@ Calling `interleave_2d_64` on this result recovers `value` unchanged.
 
 ```wgsl
 @must_use
-public fn deinterleave_3d_64(value: vec2u) -> vec3u
+public fn deinterleave_3d_64(value: U64) -> vec3u
 ```
 
 Returns three 21-bit components by separating the alternating bits of a
-64-bit `value`. Pass `value` as `vec2u(low word, high word)`.
-Input bits `3 * i`, `3 * i + 1`, and `3 * i + 2` become bit `i` of `x`,
-`y`, and `z`, respectively. Input bit `63` is ignored, and bits `21`
-to `31` of each output component are zero.
-For example, `vec2u(0x1ABu, 0u)` becomes `vec3u(3u, 5u, 6u)`.
+64-bit `value`. Input bits `3 * i`, `3 * i + 1`, and `3 * i + 2` become bit
+`i` of `x`, `y`, and `z`, respectively. Input bit `63` is ignored, and bits
+`21` to `31` of each output component are zero.
+For example, `U64(vec2u(0x1ABu, 0u))` becomes `vec3u(3u, 5u, 6u)`.
 
 This reverses `interleave_3d_64`, recovering the low 21 bits of each
 original component. Calling `interleave_3d_64` on this result recovers
@@ -1645,15 +1642,15 @@ are always zero.
 
 ```wgsl
 @must_use
-public fn interleave_2d_64(value: vec2u) -> vec2u
+public fn interleave_2d_64(value: vec2u) -> U64
 ```
 
 Returns a 64-bit value containing alternating bits from `value.x` and
 `value.y`. All 32 bits of each component are kept: bit `i` of `x` becomes
 bit `2 * i`, and bit `i` of `y` becomes bit `2 * i + 1`.
 
-The result is `vec2u(low word, high word)`, and any of its 64 bits can be
-set. For example, `vec2u(3u, 5u)` becomes `vec2u(0x27u, 0u)`.
+Any of the result's 64 bits can be set. For example, `vec2u(3u, 5u)`
+becomes `U64(vec2u(0x27u, 0u))`.
 Use `deinterleave_2d_64` to recover both original components.
 
 </div>
@@ -1664,7 +1661,7 @@ Use `deinterleave_2d_64` to recover both original components.
 
 ```wgsl
 @must_use
-public fn interleave_3d_64(value: vec3u) -> vec2u
+public fn interleave_3d_64(value: vec3u) -> U64
 ```
 
 Returns a 64-bit value containing alternating bits from `value.x`,
@@ -1672,9 +1669,8 @@ Returns a 64-bit value containing alternating bits from `value.x`,
 `3 * i + 1`, and `3 * i + 2`, respectively.
 
 Only the low 21 bits of each component are kept; bits `21` to `31` are
-ignored. The result is `vec2u(low word, high word)`. Bits `0` to `62`
-can be set, and bit `63` is always zero.
-For example, `vec3u(3u, 5u, 6u)` becomes `vec2u(0x1ABu, 0u)`.
+ignored. Bits `0` to `62` of the result can be set, and bit `63` is always
+zero. For example, `vec3u(3u, 5u, 6u)` becomes `U64(vec2u(0x1ABu, 0u))`.
 Use `deinterleave_3d_64` to recover the low 21 bits of each component.
 
 </div>
@@ -1710,11 +1706,10 @@ public fn spread_bits_2d(value: u32) -> u32
 
 Returns a 64-bit value with one zero between each of the 32 bits of `value`.
 Bit `i` moves to bit `2 * i`, leaving the odd bits zero. For example,
-`0x3` becomes `vec2u(0x5u, 0u)`.
+`0x3` becomes `U64(vec2u(0x5u, 0u))`.
 
-The result is `vec2u(low word, high word)`. Only bits `0`, `2`, ..., `62`
-can be set. These are the positions used for `x` by `interleave_2d_64`.
-Use `compact_bits_2d_64` to recover `value`.
+Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
+`x` by `interleave_2d_64`. Use `compact_bits_2d_64` to recover `value`.
 
 <div class="nibe-variants" data-family="spread_bits_2d_64" data-axes="">
 
@@ -1724,7 +1719,7 @@ Use `compact_bits_2d_64` to recover `value`.
 
 ```wgsl
 @must_use
-public fn spread_bits_2d_64(value: u32) -> vec2u
+public fn spread_bits_2d_64(value: u32) -> U64
 ```
 
 </div>
@@ -1760,12 +1755,12 @@ public fn spread_bits_3d(value: u32) -> u32
 
 Returns a 64-bit value with two zeros between each of the low 21 bits
 of `value`. Bit `i` moves to bit `3 * i`; all other output bits are zero.
-For example, `0x3` becomes `vec2u(0x9u, 0u)`.
+For example, `0x3` becomes `U64(vec2u(0x9u, 0u))`.
 
-Input bits `21` to `31` are ignored. The result is
-`vec2u(low word, high word)`, with only bits `0`, `3`, ..., `60` used.
-These are the positions used for `x` by `interleave_3d_64`.
-Use `compact_bits_3d_64` to recover the original low 21 bits.
+Input bits `21` to `31` are ignored. Only bits `0`, `3`, ..., `60` of the
+result are used. These are the positions used for `x` by
+`interleave_3d_64`. Use `compact_bits_3d_64` to recover the original low
+21 bits.
 
 <div class="nibe-variants" data-family="spread_bits_3d_64" data-axes="">
 
@@ -1775,7 +1770,7 @@ Use `compact_bits_3d_64` to recover the original low 21 bits.
 
 ```wgsl
 @must_use
-public fn spread_bits_3d_64(value: u32) -> vec2u
+public fn spread_bits_3d_64(value: u32) -> U64
 ```
 
 </div>

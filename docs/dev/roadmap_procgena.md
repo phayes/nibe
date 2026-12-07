@@ -241,10 +241,10 @@ Close relatives:
 
 Enablers, all must, in `math::integer::wide`:
 
-- Signed 64-bit numbers as `vec2u` (two's complement, low word first):
+- Signed 64-bit numbers as `I64` (two's complement, low word first):
   `add_i64`, `sub_i64`, `neg_i64`, `cmp_i64`, `sign_i64`.
 - `mul_wide_i64` and unsigned 64×64→128 multiply; sign extension.
-- 128-bit numbers as `vec4u`: add, subtract, negate, sign.
+- 128-bit numbers as `I128` and `U128`: add, subtract, negate, sign.
 
 Bit budget, where coordinates span fewer than 2^b grid steps on each axis:
 `orient2d` fits signed 64 bits for b ≤ 31. `incircle` needs at most 4b + 5

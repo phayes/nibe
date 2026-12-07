@@ -4679,7 +4679,9 @@ bits it drops, which is what you need for 64-bit counters, [fixed-point](https:/
 multiply-high random generators such as [Philox](https://en.wikipedia.org/wiki/Counter-based_random_number_generator), exact geometric predicates, and
 overflow-free test references.
 
-**Word-level helpers**
+
+<h3 id="math-integer-wide-word-level-helpers">Word-level helpers</h3>
+
 
 - `mul_hi` returns only the high 32 bits of a 32-bit product. Vectors are supported here;
   combine it with WGSL's own `a * b`, which already gives the low word.
@@ -4688,25 +4690,40 @@ overflow-free test references.
   result is `vec2u(word, carry)`, where `y` is the carry or borrow count to pass to the
   next word, not a high word.
 
-**64-bit and 128-bit numbers**
 
-A 64-bit number is a `vec2u` and a 128-bit number is a `vec4u`, least significant word
-first: `x` holds bits 0 to 31. Signed numbers use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement), so the sign is the top
-bit of the last word.
+<h3 id="math-integer-wide-wide-integer-types">Wide integer types</h3>
 
-- `mul_wide` returns the full product of two 32-bit or two 64-bit numbers, in twice as
-  many words.
-- `add`, `sub`, and `neg` wrap modulo 2^64 or 2^128. Wrapping arithmetic gives the same
-  bits for signed and unsigned numbers, so the `_i64` and `_i128` versions also serve
-  unsigned ones.
-- `cmp` and `sign` return `-1`, `0`, or `1`, and depend on signedness.
+
+WGSL has no integer type wider than 32 bits, so this module defines its own:
+
+- `U64` and `I64` hold unsigned and signed 64-bit numbers in a `vec2u`.
+- `U128` and `I128` hold unsigned and signed 128-bit numbers in a `vec4u`.
+- `I192` holds a signed 192-bit number, the product of an `I128` and an `I64`.
+
+Words are stored least significant first: `words.x` holds bits 0 to 31. Signed numbers use
+[two's complement](https://en.wikipedia.org/wiki/Two%27s_complement), so the sign is the top bit of the last word.
+
+The types keep signed and unsigned numbers apart, and keep wide numbers apart from other
+`vec2u` and `vec4u` values. Build one from its words with a constructor, such as
+`U64(vec2u(low, high))`, and read the words back with `.words`. Building a signed type from an
+unsigned one's words, such as `I64(value.words)`, reinterprets the same bits.
+
+WGSL operators, `select`, and `==` don't work on these types. Use the functions below, or
+apply WGSL operations to `.words`, for example `all(a.words == b.words)` to test equality.
+To keep numbers in a buffer, store `.words` and wrap each value on load.
+
+
+<h3 id="math-integer-wide-wide-integer-arithmetic">Wide integer arithmetic</h3>
+
+
+- `mul_wide` returns the full product of two 32-bit or two 64-bit numbers, in a type twice as
+  wide. `add_wide_u32` returns the full sum of two `u32` values.
+- `add`, `sub`, `neg`, and the 64-bit `mul` wrap around, as WGSL's 32-bit operators do.
+- `cmp` and `sign` return `-1`, `0`, or `1`.
 - `count_leading_zeros_u64` counts zeros before the first `1` in a 64-bit number's
   binary representation, starting at the most significant bit.
-- `i64_from_i32` and `i128_from_i64` [sign-extend](https://en.wikipedia.org/wiki/Sign_extension) to the next size.
-
-A 192-bit number is an `Int192`, with a `vec4u` low part and a `vec2u` high part. It
-holds the product of a 128-bit and a 64-bit number, from `mul_wide_i128_i64`, and sums of
-such products, from `add_i192`; `sign_i192` reads the result.
+- `u64_from_u32`, `i64_from_i32`, `u128_from_u64`, and `i128_from_i64` widen a number
+  to the next size, keeping its value.
 
 For example, this returns the sign of `a * b - c * d` exactly for every `i32` input. The
 products lie in [-2^62, 2^62], so their difference cannot wrap:
@@ -4719,18 +4736,49 @@ fn sign_of_difference(a: i32, b: i32, c: i32, d: i32) -> i32 {
 }
 ```
 
-### Int192
+### I128
 
-A signed 192-bit two's-complement number.
+A signed 128-bit integer.
 
-<div class="nibe-variants" data-family="Int192" data-axes="">
+Negative numbers use two's complement.
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::Int192">
+<div class="nibe-variants" data-family="I128" data-axes="">
 
-#### `nibe_gpu::math::integer::wide::Int192`
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I128">
+
+#### `nibe_gpu::math::integer::wide::I128`
 
 ```wgsl
-public struct Int192 {
+public struct I128 {
+    words: vec4u,
+}
+```
+
+Fields:
+
+- `words: vec4u`
+
+  The number's bits, least significant word first: `x` holds bits 0 to 31 and `w` holds
+  bits 96 to 127.
+
+</div>
+
+</div>
+
+### I192
+
+A signed 192-bit integer, wide enough for the product of an `I128` and an `I64`.
+
+Negative numbers use two's complement.
+
+<div class="nibe-variants" data-family="I192" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I192">
+
+#### `nibe_gpu::math::integer::wide::I192`
+
+```wgsl
+public struct I192 {
     low: vec4u,
     high: vec2u,
 }
@@ -4750,6 +4798,89 @@ Fields:
 
 </div>
 
+### I64
+
+A signed 64-bit integer.
+
+Negative numbers use two's complement.
+
+<div class="nibe-variants" data-family="I64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I64">
+
+#### `nibe_gpu::math::integer::wide::I64`
+
+```wgsl
+public struct I64 {
+    words: vec2u,
+}
+```
+
+Fields:
+
+- `words: vec2u`
+
+  The number's bits, least significant word first: `x` holds bits 0 to 31 and `y` holds
+  bits 32 to 63.
+
+</div>
+
+</div>
+
+### U128
+
+An unsigned 128-bit integer.
+
+<div class="nibe-variants" data-family="U128" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::U128">
+
+#### `nibe_gpu::math::integer::wide::U128`
+
+```wgsl
+public struct U128 {
+    words: vec4u,
+}
+```
+
+Fields:
+
+- `words: vec4u`
+
+  The number's bits, least significant word first: `x` holds bits 0 to 31 and `w` holds
+  bits 96 to 127.
+
+</div>
+
+</div>
+
+### U64
+
+An unsigned 64-bit integer.
+
+<div class="nibe-variants" data-family="U64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::U64">
+
+#### `nibe_gpu::math::integer::wide::U64`
+
+```wgsl
+public struct U64 {
+    words: vec2u,
+}
+```
+
+Fields:
+
+- `words: vec2u`
+
+  The number's bits, least significant word first: `x` holds bits 0 to 31 and `y` holds
+  bits 32 to 63.
+
+</div>
+
+</div>
+
 ### add_carry
 
 Returns `a + b + carry_in` as `vec2u(sum, carry_out)`, where `sum` is the low 32 bits of the
@@ -4757,6 +4888,7 @@ total and `carry_out` is the number of times it wrapped past 2^32.
 
 To add multi-word numbers, call this once per word, least significant first, passing
 each call's `carry_out` as the next call's `carry_in`, and `0` for the first word.
+Use `add_wide_u32` for the full sum of two `u32` values as a `U64`.
 
 `carry_out` is `0` or `1` when `carry_in` is `0` or `1`, and at most `2` for larger
 `carry_in` values.
@@ -4778,10 +4910,9 @@ public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u
 
 ### add_i128
 
-Returns `a + b` for 128-bit numbers, wrapping modulo 2^128.
+Returns `a + b`, wrapping modulo 2^128.
 
-Gives the same bits for signed and unsigned operands. A signed sum outside
-[-2^127, 2^127) wraps to the other end of the range.
+A sum outside [-2^127, 2^127) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i128" data-axes="">
 
@@ -4791,7 +4922,7 @@ Gives the same bits for signed and unsigned operands. A signed sum outside
 
 ```wgsl
 @must_use
-public fn add_i128(a: vec4u, b: vec4u) -> vec4u
+public fn add_i128(a: I128, b: I128) -> I128
 ```
 
 </div>
@@ -4800,10 +4931,9 @@ public fn add_i128(a: vec4u, b: vec4u) -> vec4u
 
 ### add_i192
 
-Returns `a + b` for 192-bit numbers, wrapping modulo 2^192.
+Returns `a + b`, wrapping modulo 2^192.
 
-Gives the same bits for signed and unsigned operands. A signed sum outside
-[-2^191, 2^191) wraps to the other end of the range.
+A sum outside [-2^191, 2^191) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i192" data-axes="">
 
@@ -4813,7 +4943,7 @@ Gives the same bits for signed and unsigned operands. A signed sum outside
 
 ```wgsl
 @must_use
-public fn add_i192(a: Int192, b: Int192) -> Int192
+public fn add_i192(a: I192, b: I192) -> I192
 ```
 
 </div>
@@ -4822,10 +4952,9 @@ public fn add_i192(a: Int192, b: Int192) -> Int192
 
 ### add_i64
 
-Returns `a + b` for 64-bit numbers, wrapping modulo 2^64.
+Returns `a + b`, wrapping modulo 2^64.
 
-Gives the same bits for signed and unsigned operands. A signed sum outside
-[-2^63, 2^63) wraps to the other end of the range.
+A sum outside [-2^63, 2^63) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i64" data-axes="">
 
@@ -4835,7 +4964,87 @@ Gives the same bits for signed and unsigned operands. A signed sum outside
 
 ```wgsl
 @must_use
-public fn add_i64(a: vec2u, b: vec2u) -> vec2u
+public fn add_i64(a: I64, b: I64) -> I64
+```
+
+</div>
+
+</div>
+
+### add_u128
+
+Returns `a + b`, wrapping modulo 2^128.
+
+A sum of 2^128 or more wraps around to a smaller number.
+
+<div class="nibe-variants" data-family="add_u128" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_u128">
+
+#### `nibe_gpu::math::integer::wide::add_u128`
+
+```wgsl
+@must_use
+public fn add_u128(a: U128, b: U128) -> U128
+```
+
+</div>
+
+</div>
+
+### add_u64
+
+Returns `a + b`, wrapping modulo 2^64.
+
+A sum of 2^64 or more wraps around to a smaller number.
+
+<div class="nibe-variants" data-family="add_u64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_u64">
+
+#### `nibe_gpu::math::integer::wide::add_u64`
+
+```wgsl
+@must_use
+public fn add_u64(a: U64, b: U64) -> U64
+```
+
+</div>
+
+</div>
+
+### add_wide_u32
+
+Returns the full sum `a + b` as a `U64`. The high word is `0` or `1`.
+
+<div class="nibe-variants" data-family="add_wide_u32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_wide_u32">
+
+#### `nibe_gpu::math::integer::wide::add_wide_u32`
+
+```wgsl
+@must_use
+public fn add_wide_u32(a: u32, b: u32) -> U64
+```
+
+</div>
+
+</div>
+
+### cmp_i128
+
+Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
+
+<div class="nibe-variants" data-family="cmp_i128" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_i128">
+
+#### `nibe_gpu::math::integer::wide::cmp_i128`
+
+```wgsl
+@must_use
+public fn cmp_i128(a: I128, b: I128) -> i32
 ```
 
 </div>
@@ -4844,10 +5053,7 @@ public fn add_i64(a: vec2u, b: vec2u) -> vec2u
 
 ### cmp_i64
 
-Returns `-1`, `0`, or `1` as the signed 64-bit `a` is less than, equal to,
-or greater than `b`.
-
-Use `cmp_u64` for unsigned numbers.
+Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_i64" data-axes="">
 
@@ -4857,7 +5063,26 @@ Use `cmp_u64` for unsigned numbers.
 
 ```wgsl
 @must_use
-public fn cmp_i64(a: vec2u, b: vec2u) -> i32
+public fn cmp_i64(a: I64, b: I64) -> i32
+```
+
+</div>
+
+</div>
+
+### cmp_u128
+
+Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
+
+<div class="nibe-variants" data-family="cmp_u128" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_u128">
+
+#### `nibe_gpu::math::integer::wide::cmp_u128`
+
+```wgsl
+@must_use
+public fn cmp_u128(a: U128, b: U128) -> i32
 ```
 
 </div>
@@ -4866,10 +5091,7 @@ public fn cmp_i64(a: vec2u, b: vec2u) -> i32
 
 ### cmp_u64
 
-Returns `-1`, `0`, or `1` as the unsigned 64-bit `a` is less than, equal to,
-or greater than `b`.
-
-Use `cmp_i64` for signed numbers.
+Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_u64" data-axes="">
 
@@ -4879,7 +5101,7 @@ Use `cmp_i64` for signed numbers.
 
 ```wgsl
 @must_use
-public fn cmp_u64(a: vec2u, b: vec2u) -> i32
+public fn cmp_u64(a: U64, b: U64) -> i32
 ```
 
 </div>
@@ -4889,11 +5111,10 @@ public fn cmp_u64(a: vec2u, b: vec2u) -> i32
 ### count_leading_zeros_u64
 
 Returns the number of consecutive zero bits before the first `1`, starting
-at the most significant bit of the unsigned 64-bit `value`.
+at the most significant bit of `value`.
 
-Pass the low 32 bits in `value.x` and the high 32 bits in `value.y`.
 The result ranges from `0` to `64`; zero gives `64`.
-For example, `vec2u(1u, 0u)` gives `63` and `vec2u(0u, 1u)` gives `31`.
+For example, `1` gives `63` and `2^32` gives `31`.
 Use WGSL's `countLeadingZeros` for a single 32-bit number.
 
 <div class="nibe-variants" data-family="count_leading_zeros_u64" data-axes="">
@@ -4904,7 +5125,7 @@ Use WGSL's `countLeadingZeros` for a single 32-bit number.
 
 ```wgsl
 @must_use
-public fn count_leading_zeros_u64(value: vec2u) -> u32
+public fn count_leading_zeros_u64(value: U64) -> u32
 ```
 
 </div>
@@ -4913,7 +5134,7 @@ public fn count_leading_zeros_u64(value: vec2u) -> u32
 
 ### i128_from_i64
 
-Returns the signed 64-bit `value` sign-extended to a signed 128-bit `vec4u`.
+Returns `value` as an `I128`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 
 <div class="nibe-variants" data-family="i128_from_i64" data-axes="">
 
@@ -4923,7 +5144,7 @@ Returns the signed 64-bit `value` sign-extended to a signed 128-bit `vec4u`.
 
 ```wgsl
 @must_use
-public fn i128_from_i64(value: vec2u) -> vec4u
+public fn i128_from_i64(value: I64) -> I128
 ```
 
 </div>
@@ -4932,7 +5153,7 @@ public fn i128_from_i64(value: vec2u) -> vec4u
 
 ### i64_from_i32
 
-Returns the signed 64-bit value of `value`, sign-extended to `vec2u(lo, hi)`.
+Returns `value` as an `I64`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 
 <div class="nibe-variants" data-family="i64_from_i32" data-axes="">
 
@@ -4942,7 +5163,7 @@ Returns the signed 64-bit value of `value`, sign-extended to `vec2u(lo, hi)`.
 
 ```wgsl
 @must_use
-public fn i64_from_i32(value: i32) -> vec2u
+public fn i64_from_i32(value: i32) -> I64
 ```
 
 </div>
@@ -5069,6 +5290,48 @@ Works on each component separately.
 
 </div>
 
+### mul_i64
+
+Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
+
+Use `mul_wide_i64` for the full 128-bit product.
+
+<div class="nibe-variants" data-family="mul_i64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_i64">
+
+#### `nibe_gpu::math::integer::wide::mul_i64`
+
+```wgsl
+@must_use
+public fn mul_i64(a: I64, b: I64) -> I64
+```
+
+</div>
+
+</div>
+
+### mul_u64
+
+Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
+
+Use `mul_wide_u64` for the full 128-bit product.
+
+<div class="nibe-variants" data-family="mul_u64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_u64">
+
+#### `nibe_gpu::math::integer::wide::mul_u64`
+
+```wgsl
+@must_use
+public fn mul_u64(a: U64, b: U64) -> U64
+```
+
+</div>
+
+</div>
+
 ### mul_wide
 
 <div class="nibe-variants" data-family="mul_wide" data-axes="type">
@@ -5079,15 +5342,15 @@ Works on each component separately.
 
 ```wgsl
 @must_use
-public fn mul_wide_i32(a: i32, b: i32) -> vec2u
+public fn mul_wide_i32(a: i32, b: i32) -> I64
 ```
 
-Returns the full 64-bit two's-complement product `a * b` as `vec2u(lo, hi)`, where `lo` is
-the low 32 bits and `hi` is the high 32 bits.
+Returns the full product `a * b` as an `I64`.
 
-Both words are returned as raw bits in a `vec2u`. Use `bitcast<i32>(result.y)` to read the
-signed high word, which is negative exactly when the product is negative. For example,
-`-1 * 1` returns `vec2u(0xFFFFFFFF, 0xFFFFFFFF)`, the 64-bit pattern of `-1`.
+The words hold raw bits: the low word has the same bits as WGSL's `a * b`, and
+`bitcast<i32>(result.words.y)` is negative exactly when the product is. Use `sign_i64` to
+read the sign directly. For example, `-1 * 1` returns `I64(vec2u(0xFFFFFFFFu, 0xFFFFFFFFu))`,
+the 64-bit pattern of `-1`.
 
 </div>
 
@@ -5097,11 +5360,12 @@ signed high word, which is negative exactly when the product is negative. For ex
 
 ```wgsl
 @must_use
-public fn mul_wide_u32(a: u32, b: u32) -> vec2u
+public fn mul_wide_u32(a: u32, b: u32) -> U64
 ```
 
-Returns the full 64-bit product `a * b` as `vec2u(lo, hi)`, where `lo` is the low 32 bits
-(the same as `a * b`) and `hi` is the high 32 bits.
+Returns the full product `a * b` as a `U64`.
+
+The low word equals WGSL's `a * b`.
 
 </div>
 
@@ -5109,8 +5373,7 @@ Returns the full 64-bit product `a * b` as `vec2u(lo, hi)`, where `lo` is the lo
 
 ### mul_wide_i128_i64
 
-Returns the full 192-bit two's-complement product of the signed 128-bit `a`
-and the signed 64-bit `b`.
+Returns the full 192-bit product `a * b`.
 
 The product is exact for every input: it lies within [-2^190, 2^190].
 
@@ -5122,7 +5385,7 @@ The product is exact for every input: it lies within [-2^190, 2^190].
 
 ```wgsl
 @must_use
-public fn mul_wide_i128_i64(a: vec4u, b: vec2u) -> Int192
+public fn mul_wide_i128_i64(a: I128, b: I64) -> I192
 ```
 
 </div>
@@ -5131,8 +5394,7 @@ public fn mul_wide_i128_i64(a: vec4u, b: vec2u) -> Int192
 
 ### mul_wide_i64
 
-Returns the full 128-bit two's-complement product of the signed 64-bit `a`
-and `b`.
+Returns the full 128-bit product `a * b`.
 
 The product is exact for every input: it lies in [-2^126 + 2^63, 2^126].
 
@@ -5144,7 +5406,7 @@ The product is exact for every input: it lies in [-2^126 + 2^63, 2^126].
 
 ```wgsl
 @must_use
-public fn mul_wide_i64(a: vec2u, b: vec2u) -> vec4u
+public fn mul_wide_i64(a: I64, b: I64) -> I128
 ```
 
 </div>
@@ -5153,7 +5415,7 @@ public fn mul_wide_i64(a: vec2u, b: vec2u) -> vec4u
 
 ### mul_wide_u64
 
-Returns the full 128-bit product of the unsigned 64-bit `a` and `b`.
+Returns the full 128-bit product `a * b`.
 
 <div class="nibe-variants" data-family="mul_wide_u64" data-axes="">
 
@@ -5163,7 +5425,7 @@ Returns the full 128-bit product of the unsigned 64-bit `a` and `b`.
 
 ```wgsl
 @must_use
-public fn mul_wide_u64(a: vec2u, b: vec2u) -> vec4u
+public fn mul_wide_u64(a: U64, b: U64) -> U128
 ```
 
 </div>
@@ -5172,7 +5434,7 @@ public fn mul_wide_u64(a: vec2u, b: vec2u) -> vec4u
 
 ### neg_i128
 
-Returns `-value` for a signed 128-bit number, wrapping modulo 2^128.
+Returns `-value`, wrapping modulo 2^128.
 
 The minimum, -2^127, has no positive counterpart and is returned unchanged.
 
@@ -5184,7 +5446,7 @@ The minimum, -2^127, has no positive counterpart and is returned unchanged.
 
 ```wgsl
 @must_use
-public fn neg_i128(value: vec4u) -> vec4u
+public fn neg_i128(value: I128) -> I128
 ```
 
 </div>
@@ -5193,7 +5455,7 @@ public fn neg_i128(value: vec4u) -> vec4u
 
 ### neg_i64
 
-Returns `-value` for a signed 64-bit number, wrapping modulo 2^64.
+Returns `-value`, wrapping modulo 2^64.
 
 The minimum, -2^63, has no positive counterpart and is returned unchanged.
 
@@ -5205,7 +5467,7 @@ The minimum, -2^63, has no positive counterpart and is returned unchanged.
 
 ```wgsl
 @must_use
-public fn neg_i64(value: vec2u) -> vec2u
+public fn neg_i64(value: I64) -> I64
 ```
 
 </div>
@@ -5214,8 +5476,7 @@ public fn neg_i64(value: vec2u) -> vec2u
 
 ### sign_i128
 
-Returns `-1`, `0`, or `1` as the signed 128-bit `value` is negative, zero,
-or positive.
+Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i128" data-axes="">
 
@@ -5225,7 +5486,7 @@ or positive.
 
 ```wgsl
 @must_use
-public fn sign_i128(value: vec4u) -> i32
+public fn sign_i128(value: I128) -> i32
 ```
 
 </div>
@@ -5234,8 +5495,7 @@ public fn sign_i128(value: vec4u) -> i32
 
 ### sign_i192
 
-Returns `-1`, `0`, or `1` as the signed 192-bit `value` is negative, zero,
-or positive.
+Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i192" data-axes="">
 
@@ -5245,7 +5505,7 @@ or positive.
 
 ```wgsl
 @must_use
-public fn sign_i192(value: Int192) -> i32
+public fn sign_i192(value: I192) -> i32
 ```
 
 </div>
@@ -5254,8 +5514,7 @@ public fn sign_i192(value: Int192) -> i32
 
 ### sign_i64
 
-Returns `-1`, `0`, or `1` as the signed 64-bit `value` is negative, zero,
-or positive.
+Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i64" data-axes="">
 
@@ -5265,7 +5524,7 @@ or positive.
 
 ```wgsl
 @must_use
-public fn sign_i64(value: vec2u) -> i32
+public fn sign_i64(value: I64) -> i32
 ```
 
 </div>
@@ -5301,10 +5560,9 @@ public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u
 
 ### sub_i128
 
-Returns `a - b` for 128-bit numbers, wrapping modulo 2^128.
+Returns `a - b`, wrapping modulo 2^128.
 
-Gives the same bits for signed and unsigned operands. A signed difference
-outside [-2^127, 2^127) wraps to the other end of the range.
+A difference outside [-2^127, 2^127) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="sub_i128" data-axes="">
 
@@ -5314,7 +5572,7 @@ outside [-2^127, 2^127) wraps to the other end of the range.
 
 ```wgsl
 @must_use
-public fn sub_i128(a: vec4u, b: vec4u) -> vec4u
+public fn sub_i128(a: I128, b: I128) -> I128
 ```
 
 </div>
@@ -5323,10 +5581,9 @@ public fn sub_i128(a: vec4u, b: vec4u) -> vec4u
 
 ### sub_i64
 
-Returns `a - b` for 64-bit numbers, wrapping modulo 2^64.
+Returns `a - b`, wrapping modulo 2^64.
 
-Gives the same bits for signed and unsigned operands. A signed difference
-outside [-2^63, 2^63) wraps to the other end of the range.
+A difference outside [-2^63, 2^63) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="sub_i64" data-axes="">
 
@@ -5336,7 +5593,87 @@ outside [-2^63, 2^63) wraps to the other end of the range.
 
 ```wgsl
 @must_use
-public fn sub_i64(a: vec2u, b: vec2u) -> vec2u
+public fn sub_i64(a: I64, b: I64) -> I64
+```
+
+</div>
+
+</div>
+
+### sub_u128
+
+Returns `a - b`, wrapping modulo 2^128.
+
+When `b` is greater than `a`, the difference wraps around to a large number.
+
+<div class="nibe-variants" data-family="sub_u128" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_u128">
+
+#### `nibe_gpu::math::integer::wide::sub_u128`
+
+```wgsl
+@must_use
+public fn sub_u128(a: U128, b: U128) -> U128
+```
+
+</div>
+
+</div>
+
+### sub_u64
+
+Returns `a - b`, wrapping modulo 2^64.
+
+When `b` is greater than `a`, the difference wraps around to a large number.
+
+<div class="nibe-variants" data-family="sub_u64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_u64">
+
+#### `nibe_gpu::math::integer::wide::sub_u64`
+
+```wgsl
+@must_use
+public fn sub_u64(a: U64, b: U64) -> U64
+```
+
+</div>
+
+</div>
+
+### u128_from_u64
+
+Returns `value` as a `U128`.
+
+<div class="nibe-variants" data-family="u128_from_u64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::u128_from_u64">
+
+#### `nibe_gpu::math::integer::wide::u128_from_u64`
+
+```wgsl
+@must_use
+public fn u128_from_u64(value: U64) -> U128
+```
+
+</div>
+
+</div>
+
+### u64_from_u32
+
+Returns `value` as a `U64`.
+
+<div class="nibe-variants" data-family="u64_from_u32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::u64_from_u32">
+
+#### `nibe_gpu::math::integer::wide::u64_from_u32`
+
+```wgsl
+@must_use
+public fn u64_from_u32(value: u32) -> U64
 ```
 
 </div>

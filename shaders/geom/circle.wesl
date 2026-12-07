@@ -79,12 +79,13 @@ import nibe_gpu::geom::box::{Box_vec2i, box_is_empty_vec2i};
 
 import nibe_gpu::math::integer::arith::abs_diff_vec2i;
 import nibe_gpu::math::integer::wide::{
-    add_carry_u32,
-    add_i128,
+    U128,
+    add_u128,
+    add_wide_u32,
+    cmp_u128,
     mul_wide_u32,
     mul_wide_u64,
-    sign_i128,
-    sub_i128
+    u128_from_u64
 };
 
 /// Returns whether two circles overlap: whether the distance between
@@ -244,10 +245,10 @@ public fn circle_ray_interval_vec2f(
 // Returns the squared distance between `a` and `b` as a nonnegative 128-bit
 // integer. Each squared coordinate difference is below 2^64, so the sum is
 // below 2^66.
-fn distance_squared_vec2i(a: vec2i, b: vec2i) -> vec4u {
+fn distance_squared_vec2i(a: vec2i, b: vec2i) -> U128 {
     let offset = abs_diff_vec2i(a, b);
-    var sum = vec4u(mul_wide_u32(offset.x, offset.x), 0u, 0u);
-    sum = add_i128(sum, vec4u(mul_wide_u32(offset.y, offset.y), 0u, 0u));
+    var sum = u128_from_u64(mul_wide_u32(offset.x, offset.x));
+    sum = add_u128(sum, u128_from_u64(mul_wide_u32(offset.y, offset.y)));
     return sum;
 }
 
@@ -274,9 +275,9 @@ public fn circles_gap_sign_vec2i(
 ) -> i32 {
     // The radius sum is below 2^33 and its square below 2^66. Squaring keeps
     // the comparison because both sides are nonnegative.
-    let reach = add_carry_u32(radius_a, radius_b, 0u);
+    let reach = add_wide_u32(radius_a, radius_b);
     let reach2 = mul_wide_u64(reach, reach);
-    return sign_i128(sub_i128(distance_squared_vec2i(centre_a, centre_b), reach2));
+    return cmp_u128(distance_squared_vec2i(centre_a, centre_b), reach2);
 }
 
 /// Returns `-1` if `point` is strictly inside the circle with the given
@@ -347,8 +348,8 @@ public fn circles_overlap_vec2i(
     // Compare the squared distance to the nearest point of the box with the
     // squared radius, both exactly.
     let nearest = clamp(centre, box.low, box.high);
-    let radius2 = vec4u(mul_wide_u32(radius, radius), 0u, 0u);
-    return sign_i128(sub_i128(distance_squared_vec2i(centre, nearest), radius2)) < 0i;
+    let radius2 = u128_from_u64(mul_wide_u32(radius, radius));
+    return cmp_u128(distance_squared_vec2i(centre, nearest), radius2) < 0i;
 }
 
 /// Returns the smallest box containing the circle with the given `centre`
