@@ -11,9 +11,14 @@
 //! fastest, followed by `y`, `z`, then `w`. That module converts between grid
 //! coordinates and array indices.
 //!
-//! For coordinates outside the grid, `wrap_index` treats opposite edges as
-//! connected, while `clamp_index` uses the nearest edge coordinate. Both accept
-//! negative coordinates and handle each axis independently.
+//! For coordinates outside the grid:
+//!
+//! - `wrap_index` treats opposite edges as connected.
+//! - `clamp_index` uses the nearest edge coordinate.
+//! - `mirror_index` reflects back and forth across the grid, like a sampler's
+//!   mirror-repeat addressing.
+//!
+//! All three accept negative coordinates and handle each axis independently.
 //!
 //! Inputs are not checked.
 
@@ -148,4 +153,70 @@
 @must_use public fn clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     let nonnegative = bitcast<vec3u>(max(coord, vec3i(0i)));
     return min(nonnegative, dims - vec3u(1u));
+}
+
+/// Returns `coord` mirrored back and forth across the grid of size `dims`,
+/// matching a sampler's mirror-repeat addressing on integer texel indices.
+/// On each axis, indices run forwards from zero to `dims - 1`, then backwards
+/// from `dims - 1` to zero, and the pattern repeats every `2 * dims` indices
+/// in both directions.
+///
+/// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
+/// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
+/// mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
+/// form, which skips the repeated edge texel.
+///
+/// `textureLoad` applies no sampler addressing, so use this function to get
+/// mirror-repeat for texture loads and for grids stored in buffers.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range. Each returned component is in the range from zero to `dims - 1`.
+///
+/// @family mirror_index
+/// @variant type=vec2i
+@must_use public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
+    // Indices `-1 - k` and `k` land on the same texel, so fold negative
+    // components onto nonnegative ones. The complement gives `-1 - coord`
+    // without negating the minimum `i32` value, which would overflow.
+    let folded = bitcast<vec2u>(select(coord, ~coord, coord < vec2i(0i)));
+
+    // Each run of `dims` indices covers the grid once; odd-numbered runs go
+    // backwards. Working per run avoids forming `2 * dims`, which can overflow.
+    let run = folded / dims;
+    let offset = folded - run * dims;
+    return select(offset, dims - vec2u(1u) - offset, (run & vec2u(1u)) == vec2u(1u));
+}
+
+/// Returns `coord` mirrored back and forth across the grid of size `dims`,
+/// matching a sampler's mirror-repeat addressing on integer texel indices.
+/// On each axis, indices run forwards from zero to `dims - 1`, then backwards
+/// from `dims - 1` to zero, and the pattern repeats every `2 * dims` indices
+/// in both directions.
+///
+/// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
+/// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
+/// mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
+/// form, which skips the repeated edge texel.
+///
+/// `textureLoad` applies no sampler addressing, so use this function to get
+/// mirror-repeat for texture loads and for grids stored in buffers.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range. Each returned component is in the range from zero to `dims - 1`.
+///
+/// @family mirror_index
+/// @variant type=vec3i
+@must_use public fn mirror_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
+    // Indices `-1 - k` and `k` land on the same texel, so fold negative
+    // components onto nonnegative ones. The complement gives `-1 - coord`
+    // without negating the minimum `i32` value, which would overflow.
+    let folded = bitcast<vec3u>(select(coord, ~coord, coord < vec3i(0i)));
+
+    // Each run of `dims` indices covers the grid once; odd-numbered runs go
+    // backwards. Working per run avoids forming `2 * dims`, which can overflow.
+    let run = folded / dims;
+    let offset = folded - run * dims;
+    return select(offset, dims - vec3u(1u) - offset, (run & vec3u(1u)) == vec3u(1u));
 }

@@ -2,6 +2,7 @@ import nibe_gpu::memory::stride::{
     strides_2d, strides_3d, strides_4d,
     wrap_index_2d, wrap_index_3d,
     clamp_index_2d, clamp_index_3d,
+    mirror_index_2d, mirror_index_3d,
 };
 
 // Each case gives a name, grid sizes (`dims`), and expected `strides`.
@@ -156,3 +157,117 @@ fn test_clamp_index_{{ name }}() -> vec{{ n }}u {
     return clamp_index_{{ n }}d({{ literal("vec" ~ n ~ "i", coord) }}, {{ literal("vec" ~ n ~ "u", dims) }});
 }
 {% endfor %}
+
+// Cases contain a name, signed `coord`, `dims`, and expected mirrored
+// coordinate, all worked out by hand. With `dims` of 5 and 3, the `x` axis
+// repeats every 10 indices and the `y` axis every 6. Cases beyond the first
+// edge (`minus_two`, `past_extent`, the `period` cases and `mixed_parity`)
+// separate mirroring from clamping and wrapping. The `mixed_parity` cases put
+// each axis on a run with a different direction. The `huge` cases use grid
+// sizes above the `i32` range and runs next to the `u32` limit.
+{% set mirror_cases = [
+    ("2d_origin", [0, 0], [5, 3], [0, 0]),
+    ("2d_last", [4, 2], [5, 3], [4, 2]),
+    ("2d_minus_one", [-1, -1], [5, 3], [0, 0]),
+    ("2d_minus_two", [-2, -2], [5, 3], [1, 1]),
+    ("2d_at_extent", [5, 3], [5, 3], [4, 2]),
+    ("2d_past_extent", [6, 4], [5, 3], [3, 1]),
+    ("2d_period_end", [9, 5], [5, 3], [0, 0]),
+    ("2d_period", [10, 6], [5, 3], [0, 0]),
+    ("2d_period_next", [11, 7], [5, 3], [1, 1]),
+    ("2d_minus_extent", [-5, -3], [5, 3], [4, 2]),
+    ("2d_below_minus_extent", [-6, -4], [5, 3], [4, 2]),
+    ("2d_minus_period", [-10, -6], [5, 3], [0, 0]),
+    ("2d_below_minus_period", [-11, -7], [5, 3], [0, 0]),
+    ("2d_mixed_parity", [6, -1], [5, 3], [3, 0]),
+    ("2d_mixed_parity_swapped", [-6, 4], [5, 3], [4, 1]),
+    ("2d_far", [1234567, -1234567], [5, 3], [2, 0]),
+    ("2d_i32_limits", [2147483647, -2147483648], [5, 3], [2, 1]),
+    ("2d_i32_limits_swapped", [-2147483648, 2147483647], [7, 4], [1, 0]),
+    ("2d_unit_all", [-7, 9], [1, 1], [0, 0]),
+    ("2d_unit_x", [-1, -2], [1, 7], [0, 1]),
+    ("2d_huge", [-1, -2147483648], [4294967295, 2147483648], [0, 2147483647]),
+    ("2d_huge_backwards", [2147483647, -2147483648], [2147483647, 2147483647], [2147483646, 2147483646]),
+    ("2d_huge_inside", [2147483647, 5], [4294967295, 3000000000], [2147483647, 5]),
+    ("3d_origin", [0, 0, 0], [5, 3, 4], [0, 0, 0]),
+    ("3d_last", [4, 2, 3], [5, 3, 4], [4, 2, 3]),
+    ("3d_minus_one", [-1, -1, -1], [5, 3, 4], [0, 0, 0]),
+    ("3d_minus_two", [-2, -2, -2], [5, 3, 4], [1, 1, 1]),
+    ("3d_at_extent", [5, 3, 4], [5, 3, 4], [4, 2, 3]),
+    ("3d_past_extent", [6, 4, 5], [5, 3, 4], [3, 1, 2]),
+    ("3d_period_end", [9, 5, 7], [5, 3, 4], [0, 0, 0]),
+    ("3d_period", [10, 6, 8], [5, 3, 4], [0, 0, 0]),
+    ("3d_minus_extent", [-5, -3, -4], [5, 3, 4], [4, 2, 3]),
+    ("3d_mixed_parity", [-6, 7, 4], [5, 3, 4], [4, 1, 3]),
+    ("3d_i32_limits", [2147483647, -2147483648, -2147483648], [5, 3, 4], [2, 1, 0]),
+    ("3d_unit_all", [-7, 9, -2147483648], [1, 1, 1], [0, 0, 0]),
+    ("3d_unit_z", [-2, 5, -1], [6, 7, 1], [1, 5, 0]),
+    ("3d_huge", [-1, -2147483648, 2147483647], [4294967295, 4294967295, 2147483647], [0, 2147483647, 2147483646]),
+] %}
+
+{% for name, coord, dims, mirrored in mirror_cases %}
+{% set n = coord | length %}
+
+@expects({{ literal("vec" ~ n ~ "u", mirrored) }})
+fn test_mirror_index_{{ name }}() -> vec{{ n }}u {
+    return mirror_index_{{ n }}d({{ literal("vec" ~ n ~ "i", coord) }}, {{ literal("vec" ~ n ~ "u", dims) }});
+}
+{% endfor %}
+
+// Each lane tests different coordinates, including values far outside the grid.
+// Mirror-repeat addressing repeats every `2 * dims` indices, and within one
+// repeat index `i` and index `2 * dims - 1 - i` land on the same texel. So a
+// correct result `r` lies inside the grid, and either `coord - r` or
+// `coord + r + 1` is a whole multiple of `2 * dims` on each axis. Together,
+// these checks identify exactly one valid result.
+//
+// Each result is also compared with the Vulkan specification's mirrored-repeat
+// formula, `(size - 1) - mirror((i mod 2 * size) - size)`, where `mod` is
+// nonnegative and `mirror(n)` is `n` for `n >= 0` and `-(1 + n)` otherwise.
+// The sizes are small, so `2 * size` and every intermediate value fit in `i32`.
+@expects(vec4<bool>(true))
+fn test_mirror_index_lane_sweep(lane: u32) -> vec4<bool> {
+    let step = i32(lane);
+
+    let a_coord = vec2i(step - 500i, 300i - 3i * step);
+    let a_dims = vec2i(7i, 13i);
+    let a = vec2i(mirror_index_2d(a_coord, vec2u(a_dims)));
+    let a_period = 2i * a_dims;
+    let a_ok = all(a < a_dims) && all(a >= vec2i(0i))
+        && all(((a_coord - a) % a_period == vec2i(0i)) | ((a_coord + a + 1i) % a_period == vec2i(0i)));
+    let a_vulkan = all(a == vulkan_mirrored_repeat_2d(a_coord, a_dims));
+
+    let b_coord = vec3i(step - 500i, 300i - 3i * step, 5i * step - 2000i);
+    let b_dims = vec3i(7i, 13i, 4i);
+    let b = vec3i(mirror_index_3d(b_coord, vec3u(b_dims)));
+    let b_period = 2i * b_dims;
+    let b_ok = all(b < b_dims) && all(b >= vec3i(0i))
+        && all(((b_coord - b) % b_period == vec3i(0i)) | ((b_coord + b + 1i) % b_period == vec3i(0i)));
+    let b_vulkan = all(b == vulkan_mirrored_repeat_3d(b_coord, b_dims));
+
+    return vec4(a_ok, a_vulkan, b_ok, b_vulkan);
+}
+
+// Vulkan's mirrored-repeat wrapping for one axis, for `size` up to 2^30.
+fn vulkan_mirrored_repeat(i: i32, size: i32) -> i32 {
+    // Nonnegative remainder of `i` by `2 * size`.
+    let period = 2i * size;
+    let m = ((i % period) + period) % period;
+
+    // Vulkan's `mirror` helper applied to `m - size`.
+    let n = m - size;
+    let mirrored = select(-(1i + n), n, n >= 0i);
+    return (size - 1i) - mirrored;
+}
+
+fn vulkan_mirrored_repeat_2d(coord: vec2i, size: vec2i) -> vec2i {
+    return vec2i(vulkan_mirrored_repeat(coord.x, size.x), vulkan_mirrored_repeat(coord.y, size.y));
+}
+
+fn vulkan_mirrored_repeat_3d(coord: vec3i, size: vec3i) -> vec3i {
+    return vec3i(
+        vulkan_mirrored_repeat(coord.x, size.x),
+        vulkan_mirrored_repeat(coord.y, size.y),
+        vulkan_mirrored_repeat(coord.z, size.z),
+    );
+}
