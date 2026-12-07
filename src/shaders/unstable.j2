@@ -1,0 +1,19 @@
+{#
+  Marks an API as unstable: it may change incompatibly in any release. Import
+  the macro and call it inside the item's doc comment, or the module's:
+
+      {% from "unstable.j2" import unstable %}
+      {{ unstable("Why, and what may replace it.") }}
+      public fn example() { }
+
+  Pass `"//!"` as `prefix` to mark a whole module from its introduction.
+
+  It writes an `@unstable` tag line, which `nibe doc` hides and turns into a
+  heading marker, followed by a paragraph that starts with the standard warning
+  and ends with `reason`.
+#}
+{% macro unstable(reason, prefix="///") -%}
+{{ prefix }} @unstable
+{{ prefix }}
+{{ prefix }} **Unstable API:** may change incompatibly in any release. {{ reason }}
+{%- endmacro %}

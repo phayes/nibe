@@ -114,7 +114,8 @@ Decisions to revisit. None blocks the work above.
 ## MOPMesh adoption
 
 MOPMesh (`/opt/mopmesh`) is the first intended consumer. It uses the same WESL
-and wgpu versions as Nibe but does not import Nibe yet. These are the
+version as Nibe and wgpu 30.0.2 from crates.io (Nibe's tooling builds against
+a fork; see C below), but does not import Nibe yet. These are the
 preconditions for bringing its utility functions into Nibe and switching
 MOPMesh over, in order:
 
@@ -144,6 +145,19 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    Once Naga supports the feature, add functions that take a storage pointer
    and do the loads, stores and atomics themselves (for example a complete
    hash-map insert or float atomic add), built on the value-level helpers.
+
+   In progress: to try these before upstream support lands, Nibe's tooling
+   builds against `phayes/wgpu` branch `nibe/inline-pass`, pinned in
+   `Cargo.toml` to the head of the draft Naga inline pass
+   ([gfx-rs/wgpu#10355](https://github.com/gfx-rs/wgpu/pull/10355)), which
+   implements the feature. Code that needs it sits behind the WESL flag
+   `unrestricted_pointer_parameters` (named after the WGSL feature), so the
+   default build still works on stock Naga. Nibe's own checks and tests build
+   with the flag on, and `nibe check` also links the library and fixtures
+   without it. The first user is `collectives::histogram`, which now takes
+   the caller's workgroup storage as a pool, together with `sort::bucket_rank`:
+   consumers that build without the flag no longer get either. Return to a
+   crates.io wgpu once the feature ships in a release.
 
    Done: the pattern is in the
    [contract guide](../contributing/contracts.md#storage-the-caller-owns), and
@@ -177,11 +191,11 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `free_bit` (`flip.wesl`) | `collections::bitset` `bitset_first_clear` |
 | `flip_priority` | `hash::integer` `lowbias32_u32(index ^ seed)` |
 | `is_finite_position` | `all(is_finite_bits_vec3u(bits))` from `bits::float::classify` |
-| `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` `histogram_256_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` |
+| `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` `histogram_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` with 256 bins (needs the `unrestricted_pointer_parameters` flag) |
 | `CsrRow`, `row_from_count`, `row_length` | `collections::csr` |
 | Probe sequence and entry offsets in `patch_map.wesl` | `collections::hash_probe` (the caller keeps its loads and atomics) |
-| `count_digits` (`radix_sort.wesl`) | `collectives::histogram` `histogram_16` |
-| `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank_u32` up to 64 lanes, `bucket_rank_16` above |
+| `count_digits` (`radix_sort.wesl`) | `collectives::histogram` `histogram` with 16 bins (needs the flag) |
+| `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank_u32` up to 64 lanes, `bucket_rank` with 16 buckets above (needs the flag) |
 | `sort_rows` (`build_patch_rows.wesl`), for rows that fit one workgroup | `collectives::sort` `count_sort_rank_u32` (`distinct_keys` when keys differ), or the radix ranks for large workgroups; see the module's "which to use" note |
 | The opposite-angle rule in `examples/shaders/delaunay.wesl` | `geom::delaunay` `delaunay_flip_needed` (takes tan of the tolerance) |
 

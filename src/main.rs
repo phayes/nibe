@@ -28,6 +28,12 @@ use cli::{Cli, Command};
 /// published under this name on crates.io and npm.
 const LIBRARY_PACKAGE: &str = "nibe_gpu";
 
+/// The WESL flag for library code that needs WGSL's
+/// `unrestricted_pointer_parameters` language feature, such as functions taking
+/// a pointer to workgroup storage. Shaders built without it lack that code but
+/// compile on WGSL compilers without the feature.
+const POINTERS_FEATURE: &str = "unrestricted_pointer_parameters";
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let root = repository::discover(&std::env::current_dir()?)?;

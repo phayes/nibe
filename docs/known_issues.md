@@ -25,7 +25,7 @@ themselves that close to zero.
 ## Fast math on Metal
 
 **Platforms:** Metal, when shaders are compiled through wgpu. Checked against
-wgpu 30.0.2, the version pinned in `Cargo.lock`.
+wgpu 30.0.2.
 
 **Status:** open. There is no setting in Nibe that avoids it.
 
@@ -249,7 +249,7 @@ through one-word workgroup arrays.
 
 | Function | Module | Status |
 | --- | --- | --- |
-| `bucket_rank_16`, `bucket_rank_256`, `bucket_rank_lanes` | `collectives::sort` | Worked around. With a two-word exchange, `bucket_rank_lanes` gave a wrong rank at 31 invocations. |
+| `bucket_rank` | `collectives::sort` | Worked around. With a two-word exchange, ranking into `WORKGROUP_SIZE` buckets gave a wrong rank at 31 invocations. |
 | `sort_rank_u32`, `sort_rank_bits_u32` | `collectives::sort` | Worked around, with the same exchange as `bucket_rank`. |
 
 The [investigation](dev/issues/metal-vec2-threadgroup-exchange/README.md) has the
@@ -258,8 +258,7 @@ reproductions and the probe results.
 ## `select` on an override `let` in Naga
 
 **Platforms:** every backend, when Naga specializes pipeline overrides, as wgpu
-does when it creates a pipeline. Found in Naga 30.0.2, the version pinned in
-`Cargo.lock`. No fixed version is known.
+does when it creates a pipeline. Found in Naga 30.0.2. No fixed version is known.
 
 **Status:** open in Naga, as part of
 [gfx-rs/wgpu#7793](https://github.com/gfx-rs/wgpu/issues/7793). Nibe's library
@@ -293,8 +292,7 @@ reduced shader and the cases that fail.
 ## Constant struct field passed to a function in Naga `process_overrides`
 
 **Platforms:** every backend, when Naga specializes pipeline overrides, as wgpu
-does when it creates a pipeline. Found in Naga 30.0.2, the version pinned in
-`Cargo.lock`. No fixed version is known.
+does when it creates a pipeline. Found in Naga 30.0.2. No fixed version is known.
 
 **Status:** open in Naga, as
 [gfx-rs/wgpu#7793](https://github.com/gfx-rs/wgpu/issues/7793), the same issue
@@ -325,3 +323,38 @@ it to a function.
 
 The [investigation](dev/issues/naga-struct-field-override/README.md) has the
 reduced shader and the cases that fail.
+
+## Pointers to aliased arrays in Naga
+
+**Platforms:** every backend, when Naga reads the shader. Found in Naga 30.0.2,
+and in Naga 30.0.0 at commit `2227b0f` of the draft inline pass that Nibe's
+tooling builds against. No fixed version is known.
+
+**Status:** open in Naga. The cause is tracked as
+[gfx-rs/wgpu#7501](https://github.com/gfx-rs/wgpu/issues/7501); this symptom is
+not reported separately.
+
+Naga treats an alias of an array as a different type from the same array
+written out, or from another alias of it, when it compares pointer types, although
+WGSL makes them the same type. Passing a pointer to one where a function
+expects a pointer to the other fails:
+
+```wgsl
+override BINS: u32 = 16u;
+alias Bins = array<atomic<u32>, BINS>;
+fn add(bins: ptr<workgroup, Bins>, bin: u32) { atomicAdd(&(*bins)[bin], 1u); }
+var<workgroup> b: array<atomic<u32>, BINS>;
+// error: expected `ptr<workgroup, array<BINS>>`, found `ptr<workgroup, array<BINS>>`
+fn use_it() { add(&b, 0u); }
+```
+
+The draft inline pass reports this while parsing; Naga 30.0.2 reports it in
+validation, as `Argument 0 value ... doesn't match the type ...`. Arrays passed
+by value, and aliases of structs and vectors, are not affected.
+
+**What callers can do.** Declare the storage with the alias the function uses.
+For `collectives::histogram`, declare pools as `var<workgroup> pool:
+HistogramPool;`.
+
+The [investigation](dev/issues/naga-array-alias-pointer/README.md) has the
+reproduction and the shapes that fail.

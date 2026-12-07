@@ -256,6 +256,44 @@ describe actual execution and require no subgroup-size override. The current
 Naga toolchain supports subgroup contexts only for one-dimensional workgroups.
 See `docs/workgroup.md` for a guide.
 
+### Pipeline overrides
+
+Module: `nibe_gpu::workgroup`
+
+#### `WORKGROUP_SIZE_X`
+
+```wgsl
+public override WORKGROUP_SIZE_X: u32 = 0u;
+```
+
+Workgroup width in dimensional mode. The host must supply a positive value.
+The zero default deliberately rejects missing dimensional configuration.
+
+#### `WORKGROUP_SIZE_Y`
+
+```wgsl
+public override WORKGROUP_SIZE_Y: u32 = 1u;
+```
+
+Workgroup height in dimensional mode. Defaults to one.
+
+#### `WORKGROUP_SIZE_Z`
+
+```wgsl
+public override WORKGROUP_SIZE_Z: u32 = 1u;
+```
+
+Workgroup depth in dimensional mode. Defaults to one.
+
+#### `WORKGROUP_SIZE`
+
+```wgsl
+public override WORKGROUP_SIZE: u32 = WORKGROUP_SIZE_X * WORKGROUP_SIZE_Y * WORKGROUP_SIZE_Z;
+```
+
+Total invocations per workgroup. Supply this directly in scalar mode.
+In dimensional mode, leave it unset so it derives the total from `X`, `Y` and `Z`.
+
 ### WorkgroupContext
 
 Runtime compute inputs shared by entry points and workgroup collectives.

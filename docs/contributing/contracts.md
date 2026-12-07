@@ -116,9 +116,11 @@ how concurrent accesses remain safe. Do not leave overlap behavior implicit.
 ## Storage the caller owns
 
 Some data structures, such as bitsets and hash tables, live in buffers that
-the caller declares. Nibe functions can't take a pointer to storage until
-Naga supports WGSL's `unrestricted_pointer_parameters` language feature. Until
-then, Nibe offers value-level helpers for these structures:
+the caller declares. A function can take a pointer to such storage only with
+WGSL's `unrestricted_pointer_parameters` language feature, which released Naga
+does not support yet. Put such functions behind the WESL flag of the same name,
+as [functions that take workgroup storage](#workgroup-storage-the-caller-provides)
+describes. The default build offers value-level helpers instead:
 
 - Helpers take and return plain values: buffer indices, masks, probe
   positions, row ranges, or the next value to try in a compare-exchange loop.
@@ -179,6 +181,40 @@ fn insert(offset: u32, capacity: u32, key: u32) -> bool {
 
 The helpers compute where to look; the loop owns the atomics, the retry on a
 spurious failure, and the bound on probes.
+
+### Workgroup storage the caller provides
+
+A collective that needs workgroup storage can take a pointer to storage the
+caller declares, instead of declaring its own variable. Then several calls can
+use separate storage at the same time, and the caller can reuse it between
+calls. `nibe_gpu::collectives::histogram` works this way.
+
+- **Gate it.** Put every declaration that takes or names such a pointer behind
+  `@if(unrestricted_pointer_parameters)`, including the imports only they use.
+  Nibe's tests always build with the flag; `nibe check` also links the library
+  and fixtures without it.
+- **Publish the type.** A workgroup array's length must be fixed when the
+  pipeline is created, so declare a `public override` for it, with no default
+  when no length suits most callers, and a `public alias` for the array. Tell
+  callers to declare their storage with the alias: Naga treats the alias and
+  the written-out array as different types; see
+  [known issues](../known_issues.md#pointers-to-aliased-arrays-in-naga).
+- **Describe regions with values.** A struct of offsets and lengths lets one
+  array hold several regions, of lengths chosen at runtime. State the bounds
+  as preconditions that can't overflow, such as `first <= SIZE - length`, and
+  which regions must not overlap while in use.
+- **Require uniform descriptors.** A length that bounds a loop containing a
+  barrier or subgroup operation must be workgroup-uniform as the compiler sees
+  it. Say so, and name the sources that qualify: constants, uniform buffers and
+  `workgroupUniformLoad`. Naga doesn't check this; Tint does.
+- **Release with a leading barrier.** A function that clears or rewrites the
+  caller's storage starts with `workgroupBarrier()`, since another call may
+  still be reading it. Say when the caller itself needs a barrier before
+  writing the storage.
+- **Test it** at nonzero offsets, with words around the region set to a value
+  the code never writes, with two regions in use at once, and with storage
+  reused for another purpose. Tests set the override with
+  [`@pipeline_override`](testing.md#setting-pipeline-overrides).
 
 ## Define numerical behavior precisely
 

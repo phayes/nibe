@@ -1,22 +1,37 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::scratch_1a;
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{histogram_16, histogram_256, histogram_lanes};
+import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, HistogramPool, histogram};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
+var<workgroup> pool: HistogramPool;
+
+// A value no count reaches, for pool words outside the histogram under test.
+const UNTOUCHED: u32 = 0xdeadbeefu;
+
 {#
-  Each size has a function-name suffix, a WESL expression for its bin count (`n`)
-  and one for its last bin (`last`).
+  Each size has a test-name suffix, WESL expressions for where its histogram
+  starts in the pool (`first`), its bin count (`n`) and its last bin (`last`),
+  the pool size its tests set (`pool`), which leaves no spare word after the
+  histogram, and whether it has at least 7 bins (`wide`).
 #}
 {% for size in [
-    {"suffix": "16", "n": "16u", "last": "15u"},
-    {"suffix": "256", "n": "256u", "last": "255u"},
-    {"suffix": "lanes", "n": "WORKGROUP_SIZE", "last": "(WORKGROUP_SIZE - 1u)"},
+    {"suffix": "16", "first": "0u", "n": "16u", "last": "15u", "pool": 16, "wide": true},
+    {"suffix": "257", "first": "5u", "n": "257u", "last": "256u", "pool": 262, "wide": true},
+    {"suffix": "33", "first": "2u", "n": "33u", "last": "32u", "pool": 35, "wide": true},
+    {"suffix": "1", "first": "0u", "n": "1u", "last": "0u", "pool": 1, "wide": false},
+    {"suffix": "lanes", "first": "3u", "n": "WORKGROUP_SIZE", "last": "(WORKGROUP_SIZE - 1u)", "pool": 1027, "wide": false},
 ] %}
-{% set histogram = "histogram_" ~ size.suffix %}
+{% set test = "histogram_" ~ size.suffix %}
 
+// The histogram that the `{{ test }}` tests count in.
+fn {{ test }}_histogram() -> Histogram {
+    return Histogram({{ size.first }}, {{ size.n }});
+}
+
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
-fn test_{{ histogram }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
+fn test_{{ test }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` counts toward bin `j % n` for `n` bins. Bin `b` then holds every full
     // round of `n` lanes, plus one more if `b` is below the remainder. Each round
     // asks about up to `WORKGROUP_SIZE` bins, so every bin is checked at every
@@ -28,7 +43,7 @@ fn test_{{ histogram }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
     var starts_ok = true;
     for (var first = 0u; first < {{ size.n }}; first += WORKGROUP_SIZE) {
         let query = first + lane;
-        let range = {{ histogram }}(lane % {{ size.n }}, query, ctx);
+        let range = histogram(&pool, {{ test }}_histogram(), lane % {{ size.n }}, query, ctx);
         if query < {{ size.n }} {
             counts_ok &= range.count == rounds + select(0u, 1u, query < rest);
             starts_ok &= range.start == query * rounds + min(query, rest);
@@ -40,20 +55,22 @@ fn test_{{ histogram }}_lane_modulo_bins(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(counts_ok, starts_ok);
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_inactive_lanes(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_inactive_lanes(ctx: WorkgroupContext) -> vec4<bool> {
     // Every third lane from lane `1`, and the last three lanes, pass bins past the
     // end; the rest count toward the top bin.
     let lane = ctx.index;
+    let h = {{ test }}_histogram();
     let counted = (lane % 3u != 1u) && (lane + 3u < WORKGROUP_SIZE);
     let skip = select({{ size.n }}, 4294967295u, lane % 2u == 0u);
     let bin = select(skip, {{ size.last }}, counted);
     let live = WORKGROUP_SIZE - min(3u, WORKGROUP_SIZE);
     let expected = live - (live + 1u) / 3u;
-    let top = {{ histogram }}(bin, {{ size.last }}, ctx);
-    let past = {{ histogram }}(bin, {{ size.n }}, ctx);
-    let far = {{ histogram }}(bin, 4294967295u, ctx);
-    let bottom = {{ histogram }}(bin, 0u, ctx);
+    let top = histogram(&pool, h, bin, {{ size.last }}, ctx);
+    let past = histogram(&pool, h, bin, {{ size.n }}, ctx);
+    let far = histogram(&pool, h, bin, 4294967295u, ctx);
+    let bottom = histogram(&pool, h, bin, 0u, ctx);
     // With one bin, the bottom bin is the top bin.
     let bottom_count = select(0u, expected, {{ size.last }} == 0u);
     return vec4(
@@ -64,23 +81,25 @@ fn test_{{ histogram }}_inactive_lanes(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec2<bool>(true))
-fn test_{{ histogram }}_all_inactive(ctx: WorkgroupContext) -> vec2<bool> {
-    let first = {{ histogram }}({{ size.n }}, 0u, ctx);
-    let last = {{ histogram }}(4294967295u, {{ size.n }}, ctx);
+fn test_{{ test }}_all_inactive(ctx: WorkgroupContext) -> vec2<bool> {
+    let first = histogram(&pool, {{ test }}_histogram(), {{ size.n }}, 0u, ctx);
+    let last = histogram(&pool, {{ test }}_histogram(), 4294967295u, {{ size.n }}, ctx);
     return vec2(
         (first.count == 0u) & (first.start == 0u),
         (last.count == 0u) & (last.start == 0u),
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_bucket_starts_from_ordered_allocation(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_bucket_starts_from_ordered_allocation(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` passes bin `j / 3`. Lane `b` then turns bin `b`'s count into its start
     // with `allocate_ranges_ordered`, as a radix pass does with its counts.
     let lane = ctx.index;
     let bin = lane / 3u;
-    let counted = {{ histogram }}(bin, lane, ctx);
+    let counted = histogram(&pool, {{ test }}_histogram(), bin, lane, ctx);
     let placed = allocate_ranges_ordered(counted.count, ctx);
     let counted_lanes = min(WORKGROUP_SIZE, 3u * {{ size.n }});
     let expected_start = min(3u * lane, counted_lanes);
@@ -92,31 +111,60 @@ fn test_{{ histogram }}_bucket_starts_from_ordered_allocation(ctx: WorkgroupCont
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_preserves_scratch(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_preserves_scratch(ctx: WorkgroupContext) -> vec4<bool> {
     // A parent keeps per-lane state in `scratch_1a` across two calls and reads it
     // back from the neighbouring lane each time. The second call's bin `1` is past
     // the end when there is only one bin.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
     scratch_1a[lane] = 7u * lane + 3u;
-    let first = {{ histogram }}(0u, 0u, ctx);
+    let first = histogram(&pool, {{ test }}_histogram(), 0u, 0u, ctx);
     let first_kept = scratch_1a[neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
     scratch_1a[lane] = 11u * lane + 5u;
-    let second = {{ histogram }}(1u, 0u, ctx);
+    let second = histogram(&pool, {{ test }}_histogram(), 1u, 0u, ctx);
     let second_kept = scratch_1a[neighbour] == 11u * neighbour + 5u;
     workgroupBarrier();
     return vec4(first.count == WORKGROUP_SIZE, first_kept, second.count == 0u, second_kept);
 }
-{% if size.suffix != "lanes" %}
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool + 3 }}u)
+@expects(vec2<bool>(true))
+fn test_{{ test }}_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool> {
+    // Every pool word starts as `UNTOUCHED`. Counting into the histogram, with bins
+    // past the end and a read of every bin, must leave the words before `first`
+    // and the three after the last bin as they were.
+    let lane = ctx.index;
+    let h = {{ test }}_histogram();
+    for (var w = lane; w < HISTOGRAM_POOL_SIZE; w += WORKGROUP_SIZE) {
+        atomicStore(&pool[w], UNTOUCHED);
+    }
+    workgroupBarrier();
+    var counted_ok = true;
+    for (var first = 0u; first <= {{ size.n }}; first += WORKGROUP_SIZE) {
+        let range = histogram(&pool, h, lane % ({{ size.n }} + 2u), first + lane, ctx);
+        counted_ok &= range.start <= WORKGROUP_SIZE;
+    }
+    workgroupBarrier();
+    var others_ok = true;
+    for (var w = lane; w < HISTOGRAM_POOL_SIZE; w += WORKGROUP_SIZE) {
+        if w < h.first || w >= h.first + h.bins {
+            others_ok &= atomicLoad(&pool[w]) == UNTOUCHED;
+        }
+    }
+    return vec2(counted_ok, others_ok);
+}
+{% if size.wide %}
+
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_all_lanes_one_bin(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_all_lanes_one_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes bin `5` and asks about bins `4`, `5` and `6` in turn.
-    let below = {{ histogram }}(5u, 4u, ctx);
-    let at = {{ histogram }}(5u, 5u, ctx);
-    let above = {{ histogram }}(5u, 6u, ctx);
+    let below = histogram(&pool, {{ test }}_histogram(), 5u, 4u, ctx);
+    let at = histogram(&pool, {{ test }}_histogram(), 5u, 5u, ctx);
+    let above = histogram(&pool, {{ test }}_histogram(), 5u, 6u, ctx);
     return vec4(
         (below.count == 0u) & (below.start == 0u),
         at.count == WORKGROUP_SIZE,
@@ -125,13 +173,15 @@ fn test_{{ histogram }}_all_lanes_one_bin(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_later_call_starts_empty(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_later_call_starts_empty(ctx: WorkgroupContext) -> vec4<bool> {
     // The first call fills bin `3`; the second fills the top bin. Bin `3` must
     // read empty in the second call, even with fewer lanes than bins.
-    let first = {{ histogram }}(3u, 3u, ctx);
-    let second_old = {{ histogram }}({{ size.last }}, 3u, ctx);
-    let second_new = {{ histogram }}({{ size.last }}, {{ size.last }}, ctx);
+    let h = {{ test }}_histogram();
+    let first = histogram(&pool, h, 3u, 3u, ctx);
+    let second_old = histogram(&pool, h, {{ size.last }}, 3u, ctx);
+    let second_new = histogram(&pool, h, {{ size.last }}, {{ size.last }}, ctx);
     return vec4(
         first.count == WORKGROUP_SIZE,
         (second_old.count == 0u) & (second_old.start == 0u),
@@ -140,14 +190,15 @@ fn test_{{ histogram }}_later_call_starts_empty(ctx: WorkgroupContext) -> vec4<b
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
 @expects(vec4<bool>(true))
-fn test_{{ histogram }}_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
+fn test_{{ test }}_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
     // Even lanes pass bin `2` and odd lanes bin `1`. Each lane asks about its own
     // bin: odd lanes start at zero, even lanes after every odd lane.
     let lane = ctx.index;
     let odd = lane % 2u == 1u;
     let bin = select(2u, 1u, odd);
-    let range = {{ histogram }}(bin, bin, ctx);
+    let range = histogram(&pool, {{ test }}_histogram(), bin, bin, ctx);
     let odd_lanes = WORKGROUP_SIZE / 2u;
     let even_lanes = WORKGROUP_SIZE - odd_lanes;
     return vec4(
@@ -160,16 +211,18 @@ fn test_{{ histogram }}_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
 {% endif %}
 {% endfor %}
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 1024u)
 @expects(vec4<bool>(true))
 fn test_histogram_lanes_pairs(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` passes bin `j / 2`, filling the lower half of the bins with pairs and
     // leaving the upper half empty. Lane `b` asks about bin `b`.
     let lane = ctx.index;
-    let range = histogram_lanes(lane / 2u, lane, ctx);
+    let h = Histogram(0u, WORKGROUP_SIZE);
+    let range = histogram(&pool, h, lane / 2u, lane, ctx);
     let start = min(2u * lane, WORKGROUP_SIZE);
     // An odd workgroup's last pair is a single lane.
     let count = min(WORKGROUP_SIZE - start, 2u);
-    let top = histogram_lanes(lane / 2u, WORKGROUP_SIZE - 1u, ctx);
+    let top = histogram(&pool, h, lane / 2u, WORKGROUP_SIZE - 1u, ctx);
     let top_count = select(0u, 1u, WORKGROUP_SIZE == 1u);
     return vec4(
         range.start == start,
@@ -179,14 +232,16 @@ fn test_histogram_lanes_pairs(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 1024u)
 @expects(vec4<bool>(true))
 fn test_histogram_lanes_top_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes the top bin. Each lane asks about its own bin; then the
     // second call moves everything to bin `0`, and the top bin must read empty.
     let lane = ctx.index;
+    let h = Histogram(0u, WORKGROUP_SIZE);
     let top = WORKGROUP_SIZE - 1u;
-    let own = histogram_lanes(top, lane, ctx);
-    let moved = histogram_lanes(0u, top, ctx);
+    let own = histogram(&pool, h, top, lane, ctx);
+    let moved = histogram(&pool, h, 0u, top, ctx);
     let is_top = lane == top;
     let one_bin = WORKGROUP_SIZE == 1u;
     return vec4(
@@ -197,16 +252,18 @@ fn test_histogram_lanes_top_bin(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 1300u)
 @expects(vec4<bool>(true))
 fn test_histogram_sizes_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
-    // Alternate the sizes with other collectives between calls.
+    // Alternate bin counts and pool ranges, some overlapping finished counts, with
+    // other collectives between calls.
     let lane = ctx.index;
-    let small = histogram_16(lane % 16u, 15u, ctx);
-    let large = histogram_256(200u, 200u, ctx);
+    let small = histogram(&pool, Histogram(0u, 16u), lane % 16u, 15u, ctx);
+    let large = histogram(&pool, Histogram(16u, 256u), 200u, 200u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
-    let per_lane = histogram_lanes(lane, lane, ctx);
+    let per_lane = histogram(&pool, Histogram(272u, WORKGROUP_SIZE), lane, lane, ctx);
     let placed = allocate_ranges_ordered(1u, ctx);
-    let small_again = histogram_16(9u, 9u, ctx);
+    let small_again = histogram(&pool, Histogram(8u, 16u), 9u, 9u, ctx);
     return vec4(
         // Bin `15` is the last of each round of 16 lanes, so no partial round reaches it.
         (small.count == WORKGROUP_SIZE / 16u) & (small.start == WORKGROUP_SIZE - WORKGROUP_SIZE / 16u),

@@ -130,11 +130,12 @@ impl Runner {
     /// }
     /// ```
     pub fn run(&self, plan: &TestPlan) -> std::result::Result<TestReport, RunError> {
-        // Group adjacent tests that share shader source and override values
-        // so each batch can reuse a shader module. Run batches in parallel.
+        // Group adjacent tests that share shader source so each batch can reuse
+        // a shader module. Override values apply per pipeline, so tests with
+        // different values still share a batch. Run batches in parallel.
         let batches: Vec<_> = plan
             .tests()
-            .chunk_by(|a, b| Arc::ptr_eq(&a.wgsl, &b.wgsl) && a.constants == b.constants)
+            .chunk_by(|a, b| Arc::ptr_eq(&a.wgsl, &b.wgsl))
             .collect();
         let results: Vec<_> = batches
             .into_par_iter()
@@ -157,7 +158,7 @@ impl Runner {
         Ok(report)
     }
 
-    // Run a batch whose tests share shader source and override values.
+    // Run a batch whose tests share shader source.
     // Return outcomes in batch order, stopping before the first error. Also
     // return the affected test and its error, if any.
     async fn run_batch<'a>(
@@ -178,6 +179,7 @@ impl Runner {
             .iter()
             .map(|test| Dispatch {
                 entry_point: test.entry_point(),
+                constants: test.constants(),
                 workgroup_size: test.workgroup_size(),
                 slots: test.slots(),
             })
@@ -189,9 +191,7 @@ impl Runner {
         if let Some(first) = batch.first()
             && !dispatches.is_empty()
         {
-            let (results, error) = self
-                .execute(first.wgsl(), first.constants(), &dispatches)
-                .await;
+            let (results, error) = self.execute(first.wgsl(), &dispatches).await;
             slots = results;
             if error.is_some() {
                 stop = error;
@@ -206,8 +206,8 @@ impl Runner {
     }
 
     // Run each entry point in `dispatches` as one workgroup, using `wgsl`
-    // and the supplied override values. Each dispatch has a separate, initially
-    // zeroed result buffer.
+    // and each dispatch's override values. Each dispatch has a separate,
+    // initially zeroed result buffer.
     //
     // Submit only dispatches before the first preparation error. Return their
     // result words in order, plus the failing dispatch's index and error.
@@ -215,14 +215,8 @@ impl Runner {
     async fn execute(
         &self,
         wgsl: &str,
-        constants: &[(String, f64)],
         dispatches: &[Dispatch<'_>],
     ) -> (Vec<Vec<u32>>, Option<(usize, anyhow::Error)>) {
-        let constants: Vec<_> = constants
-            .iter()
-            .map(|(key, value)| (key.as_str(), *value))
-            .collect();
-
         // Create one shader module shared by all dispatches.
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = self
@@ -242,7 +236,7 @@ impl Runner {
         // preparation error, preserving their input order.
         let attempts: Vec<_> = dispatches
             .par_iter()
-            .map(|dispatch| pollster::block_on(self.prepare(&module, &constants, dispatch)))
+            .map(|dispatch| pollster::block_on(self.prepare(&module, dispatch)))
             .collect();
         let mut prepared = Vec::new();
         let mut stop = None;
@@ -263,14 +257,19 @@ impl Runner {
     }
 
     // Create the GPU resources for one dispatch of `module`, applying the
-    // supplied override values. Return an error if device limits are exceeded
+    // dispatch's override values. Return an error if device limits are exceeded
     // or validation rejects the pipeline, buffers, or their bindings.
     async fn prepare(
         &self,
         module: &wgpu::ShaderModule,
-        constants: &[(&str, f64)],
         dispatch: &Dispatch<'_>,
     ) -> Result<Prepared> {
+        let constants: Vec<_> = dispatch
+            .constants
+            .iter()
+            .map(|(key, value)| (key.as_str(), *value))
+            .collect();
+
         // Check that the workgroup and result buffer fit the device limits.
         let size = (dispatch.slots * size_of::<u32>()) as u64;
         let limits = self.device.limits();
@@ -295,7 +294,7 @@ impl Runner {
                 module,
                 entry_point: Some(dispatch.entry_point),
                 compilation_options: wgpu::PipelineCompilationOptions {
-                    constants,
+                    constants: &constants,
                     ..Default::default()
                 },
                 cache: None,
@@ -375,7 +374,7 @@ impl Runner {
         }
         drop(sender);
         self.device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
+            submission_index: submission,
             timeout: None,
         })?;
         for _ in prepared {
@@ -403,6 +402,8 @@ impl Runner {
 struct Dispatch<'a> {
     // Name of the compute function to run in the supplied shader.
     entry_point: &'a str,
+    // Pipeline override values for this entry point, keyed by name or `@id`.
+    constants: &'a [(String, f64)],
     // Total number of lanes in the workgroup, used to check device limits.
     workgroup_size: u32,
     // Number of 32-bit words to allocate for all lanes' results.
@@ -624,10 +625,11 @@ mod tests {
                 let size = x * y * z;
                 let dispatch = Dispatch {
                     entry_point: "main",
+                    constants: &constants,
                     workgroup_size: size,
                     slots: size as usize,
                 };
-                let (results, error) = runner.execute(&wgsl, &constants, &[dispatch]).await;
+                let (results, error) = runner.execute(&wgsl, &[dispatch]).await;
                 assert!(error.is_none(), "{:?}", error.map(|(_, e)| e));
                 assert_eq!(results, vec![vec![size * (size - 1) / 2; size as usize]]);
             }

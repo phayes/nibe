@@ -9,7 +9,7 @@ use wesl::resolver::{FileResolver, Router};
 /// use std::path::Path;
 ///
 /// # fn main() -> anyhow::Result<()> {
-/// let linker = Linker::new(Path::new("shaders"), Path::new("tests/shaders"))?;
+/// let linker = Linker::with_features(Path::new("shaders"), Path::new("tests/shaders"), &[])?;
 /// let wgsl = linker.link(Path::new("workgroup.wesl"))?;
 /// validate(&wgsl)?;
 /// # Ok(())
@@ -21,13 +21,8 @@ pub struct Linker {
 
 impl Linker {
     /// Creates a linker where `nibe_gpu::...` imports come from `library` and
-    /// `package::...` imports come from `package`.
-    pub fn new(library: &Path, package: &Path) -> Result<Self> {
-        Self::with_features(library, package, &[])
-    }
-
-    /// Creates a linker with the same import roots as [`Self::new`] and explicit
-    /// WESL flags, such as `&[("subgroups", true)]` for `@if(subgroups)`.
+    /// `package::...` imports come from `package`, with explicit WESL flags, such
+    /// as `&[("subgroups", true)]` for `@if(subgroups)`. Flags not listed are off.
     pub fn with_features(
         library: &Path,
         package: &Path,

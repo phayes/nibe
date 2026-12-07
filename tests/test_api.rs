@@ -326,3 +326,186 @@ fn context_requires_builtins_and_a_local_index() {
         assert!(compile(&source).is_err(), "accepted {members}");
     }
 }
+
+// A module whose tests need a workgroup array sized by a no-default override.
+const CAPACITY_SOURCE: &str = "override CAPACITY: u32;
+    var<workgroup> items: array<u32, CAPACITY>;
+    fn fill() -> u32 { items[CAPACITY - 1u] = CAPACITY; workgroupBarrier(); return items[CAPACITY - 1u]; }";
+
+#[test]
+fn pipeline_overrides_apply_to_their_own_test() {
+    let source = format!(
+        "{CAPACITY_SOURCE}
+        @pipeline_override(CAPACITY, 4u) @expects(4u) fn test_small() -> u32 {{ return fill(); }}
+        @expects(600u) @pipeline_override(CAPACITY, 600) fn test_large(lane: u32) -> u32 {{ return fill(); }}
+        @expects(true) fn test_unrelated() -> bool {{ return true; }}"
+    );
+    let plan = compile(&source).unwrap();
+    let test = |name: &str| {
+        plan.tests()
+            .iter()
+            .find(|t| t.id().function == name)
+            .unwrap()
+    };
+    assert_eq!(test("test_small").constants(), &[("CAPACITY".into(), 4.0)]);
+    assert_eq!(
+        test("test_large").constants(),
+        &[("CAPACITY".into(), 600.0)]
+    );
+    assert!(test("test_unrelated").constants().is_empty());
+    // Storage follows each test's own value: 4 and 600 four-byte words.
+    assert_eq!(test("test_small").workgroup_storage_bytes(), 16);
+    assert_eq!(test("test_large").workgroup_storage_bytes(), 2400);
+    assert_eq!(test("test_unrelated").workgroup_storage_bytes(), 0);
+}
+
+#[test]
+fn pipeline_overrides_resolve_imports_ids_and_types() {
+    let mut resolver = VirtualResolver::new();
+    resolver.add_module(
+        "package::lib".parse().unwrap(),
+        "public override POOL: u32; @id(7) public override SCALE: f32; public override FLAG: bool;
+         public fn read() -> f32 { return f32(POOL) * SCALE * select(0.0, 1.0, FLAG); }"
+            .into(),
+    );
+    resolver.add_module(
+        "package::root".parse().unwrap(),
+        "import package::lib::{POOL, SCALE, FLAG, read};
+         @pipeline_override(POOL, 8u) @pipeline_override(SCALE, -0.5) @pipeline_override(FLAG, true)
+         @expects(-4.0) fn test_read() -> f32 { return read(); }"
+            .into(),
+    );
+    let plan = shader_test::compile(
+        &TestInput {
+            resolver: &resolver,
+            modules: vec!["package::root".parse().unwrap()],
+        },
+        &CompileOptions::default(),
+    )
+    .unwrap();
+    let pool = wesl::Mangler::mangle(
+        &wesl::mangler::EscapeMangler,
+        &"package::lib".parse().unwrap(),
+        "POOL",
+    );
+    let flag = wesl::Mangler::mangle(
+        &wesl::mangler::EscapeMangler,
+        &"package::lib".parse().unwrap(),
+        "FLAG",
+    );
+    let mut constants = plan.tests()[0].constants().to_vec();
+    constants.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut expected = vec![(pool, 8.0), ("7".to_owned(), -0.5), (flag, 1.0)];
+    expected.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(constants, expected);
+}
+
+#[test]
+fn pipeline_override_misuse_fails_during_compilation() {
+    let fill = "fn test_bad() -> u32 { return fill(); }";
+    for (attributes, message) in [
+        ("@expects(1u)", "has no value"),
+        (
+            "@pipeline_override(CAPACITY, 4u) @pipeline_override(CAPACITY, 5u) @expects(4u)",
+            "sets `CAPACITY` a second time",
+        ),
+        (
+            "@pipeline_override(OTHER, 4u) @expects(4u)",
+            "`OTHER` is not a pipeline override",
+        ),
+        (
+            "@pipeline_override(LIMIT, 4u) @expects(4u)",
+            "`LIMIT` is not a pipeline override",
+        ),
+        (
+            "@pipeline_override(CAPACITY, 2u + 2u) @expects(4u)",
+            "the value must be a literal",
+        ),
+        (
+            "@pipeline_override(CAPACITY, -1i) @expects(4u)",
+            "expected to be `u32`",
+        ),
+        (
+            "@pipeline_override(CAPACITY) @expects(4u)",
+            "expected two arguments",
+        ),
+        (
+            "@pipeline_override(4u, CAPACITY) @expects(4u)",
+            "must name a pipeline override",
+        ),
+    ] {
+        let source = format!("const LIMIT = 4u; {CAPACITY_SOURCE} {attributes} {fill}");
+        let error = compile(&source).unwrap_err();
+        assert!(
+            error.diagnostic.contains("test_bad") && error.diagnostic.contains(message),
+            "{attributes}: {error}"
+        );
+    }
+
+    // Only tests may carry the attribute.
+    let source = format!(
+        "{CAPACITY_SOURCE} @pipeline_override(CAPACITY, 4u) fn helper() -> u32 {{ return fill(); }}
+        @expects(4u) fn test_ok() -> u32 {{ return helper(); }}"
+    );
+    assert!(
+        compile(&source)
+            .unwrap_err()
+            .diagnostic
+            .contains("only allowed on test_ functions")
+    );
+
+    // A configuration and a test cannot both set the same override.
+    let mut options = CompileOptions::default();
+    options.invocation.constants.insert("CAPACITY".into(), 4.0);
+    let source = format!("{CAPACITY_SOURCE} @pipeline_override(CAPACITY, 4u) @expects(4u) {fill}");
+    let error = compile_with(&source, &options).unwrap_err();
+    assert!(
+        error
+            .diagnostic
+            .contains("which configuration `invocation` already sets"),
+        "{error}"
+    );
+}
+
+#[test]
+fn modules_without_tests_are_listed_only_when_allowed() {
+    let source = "@if(extra) @expects(1u) fn test_extra() -> u32 { return 1u; }";
+    assert!(
+        compile(source)
+            .unwrap_err()
+            .diagnostic
+            .contains("has no test_ functions")
+    );
+    let mut options = CompileOptions {
+        allow_modules_without_tests: true,
+        ..Default::default()
+    };
+    let plan = compile_with(source, &options).unwrap();
+    assert!(plan.tests().is_empty());
+    assert_eq!(plan.modules_without_tests(), ["package::tests"]);
+    options.features.insert("extra".into(), true);
+    let plan = compile_with(source, &options).unwrap();
+    assert_eq!(plan.tests().len(), 1);
+    assert!(plan.modules_without_tests().is_empty());
+}
+
+#[test]
+fn gpu_applies_each_tests_override_values() {
+    let source = format!(
+        "{CAPACITY_SOURCE}
+        @pipeline_override(CAPACITY, 3u) @expects(3u) fn test_three() -> u32 {{ return fill(); }}
+        @pipeline_override(CAPACITY, 600u) @expects(600u) fn test_large() -> u32 {{ return fill(); }}
+        @pipeline_override(CAPACITY, 5u) @expects(5u) fn test_lanes(lane: u32) -> u32 {{ return fill(); }}"
+    );
+    let options = CompileOptions {
+        workgroups: vec![Configuration::new("four", 4)],
+        ..Default::default()
+    };
+    let plan = compile_with(&source, &options).unwrap();
+    let report = pollster::block_on(shader_test::Runner::new())
+        .unwrap()
+        .run(&plan)
+        .unwrap();
+    assert_eq!(report.passed(), 3, "{report:#?}");
+    assert!(report.is_success());
+}

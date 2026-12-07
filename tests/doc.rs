@@ -135,6 +135,10 @@ fn invalid_metadata_or_syntax_leave_existing_output_untouched() {
         "public struct S {\n/// @family sample\na: u32 }",
         "public struct S {\n/// @variant type=u32\na: u32 }",
         "public struct S {\n/// @scratch 1a\na: u32 }",
+        "public struct S {\n/// @unstable\na: u32 }",
+        "/// @unstable soon\npublic fn f() {}",
+        "/// @unstable\n/// @unstable\npublic fn f() {}",
+        "//! @unstable\n//! @unstable\npublic fn f() {}",
         "/// @family sample\n/// @variant type=u32\npublic struct S { a: u32 }\n/// @family sample\n/// @variant type=u32\npublic struct T { a: u32 }",
         "{{ variant('sample', type='u32') }}\npublic struct S { a: u32 }\n{{ variant('sample', type='f32') }}\npublic fn f() {}",
         "public fn broken( {",
@@ -206,7 +210,7 @@ public fn documented() {
 }
 
 #[test]
-fn public_constants_are_listed_with_their_source_text_and_docs() {
+fn public_constants_overrides_and_aliases_are_listed_with_their_source_text_and_docs() {
     let repo = fixture(
         r#"//! Module introduction.
 
@@ -220,6 +224,12 @@ public const bare: u32 = 7u;
 const hidden = 2u;
 /// Override documentation.
 public override tunable: u32 = 1u;
+/// Private override documentation.
+override secret: u32 = 1u;
+/// Alias documentation.
+public alias Buffer = array<u32, tunable>;
+/// Private alias documentation.
+alias Hidden = u32;
 /// Function documentation.
 public fn after() { }
 "#,
@@ -240,17 +250,87 @@ public fn after() { }
     assert!(constants < page.find("### after\n").unwrap());
     assert!(!page.contains("hidden"));
     assert!(!page.contains("Private documentation"));
-    assert!(!page.contains("tunable"));
-    assert!(!page.contains("Override documentation"));
     assert!(page.contains("Function documentation."));
+
+    // Overrides and aliases get their own sections, in that order, after the
+    // constants and before the functions. Private ones are left out.
+    assert!(page.contains(
+        "### Pipeline overrides\n\nModule: `nibe_gpu::math::example`\n\n\
+         #### `tunable`\n\n```wgsl\npublic override tunable: u32 = 1u;\n```\n\n\
+         Override documentation.\n"
+    ));
+    assert!(page.contains(
+        "### Type aliases\n\nModule: `nibe_gpu::math::example`\n\n\
+         #### `Buffer`\n\n```wgsl\npublic alias Buffer = array<u32, tunable>;\n```\n\n\
+         Alias documentation.\n"
+    ));
+    let overrides = page.find("### Pipeline overrides").unwrap();
+    let aliases = page.find("### Type aliases").unwrap();
+    assert!(constants < overrides && overrides < aliases);
+    assert!(aliases < page.find("### after\n").unwrap());
+    assert!(!page.contains("secret") && !page.contains("Private override documentation"));
+    assert!(!page.contains("Hidden") && !page.contains("Private alias documentation"));
 }
 
 #[test]
-fn modules_without_public_constants_have_no_constants_heading() {
-    let repo = fixture("const hidden = 2u;\npublic fn only() { }");
+fn the_unstable_macro_marks_modules_and_items_and_hides_its_tag() {
+    let repo = fixture(
+        r#"{% from "unstable.j2" import unstable -%}
+//! Module introduction.
+//!
+{{ unstable("Module reason.", "//!") }}
+//!
+//! More introduction.
+
+/// Returns one.
+///
+{{ unstable("Function reason.") }}
+public fn shaky() -> u32 { return 1u; }
+
+{{ unstable("Struct reason.") }}
+public struct Shaky { a: u32 }
+
+{{ unstable("Override reason.") }}
+public override shaky_size: u32 = 1u;
+
+/// Returns two.
+public fn steady() -> u32 { return 2u; }
+"#,
+    );
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shaders/unstable.j2"),
+        repo.path().join("src/shaders/unstable.j2"),
+    )
+    .unwrap();
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    let warning = "**Unstable API:** may change incompatibly in any release.";
+    // The tag line and the blank line after it are gone; the warning stays.
+    assert!(!page.contains("@unstable"));
+    assert!(page.contains(&format!(
+        "## Module `math/example` (unstable)\n\nModule introduction.\n\n{warning} Module reason.\n\nMore introduction.\n"
+    )));
+    assert!(page.contains(&format!(
+        "### shaky (unstable)\n\nReturns one.\n\n{warning} Function reason.\n"
+    )));
+    assert!(page.contains(&format!(
+        "### Shaky (unstable)\n\n{warning} Struct reason.\n"
+    )));
+    assert!(page.contains("#### `shaky_size` (unstable)\n"));
+    assert!(page.contains(&format!("{warning} Override reason.\n")));
+    assert!(page.contains("### steady\n\nReturns two.\n"));
+}
+
+#[test]
+fn modules_without_public_constants_overrides_or_aliases_have_no_headings_for_them() {
+    let repo = fixture(
+        "const hidden = 2u;\noverride secret: u32 = 1u;\nalias Hidden = u32;\npublic fn only() { }",
+    );
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
     assert!(!page.contains("Constants"));
+    assert!(!page.contains("Pipeline overrides"));
+    assert!(!page.contains("Type aliases"));
 }
 
 #[test]

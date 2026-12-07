@@ -378,38 +378,55 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-## Module `collectives/histogram`
+## Module `collectives/histogram` (unstable)
 
-Workgroup [histograms](https://en.wikipedia.org/wiki/Histogram): count how many values fall into each of a fixed number of bins.
+Workgroup [histograms](https://en.wikipedia.org/wiki/Histogram): count how many values fall into each of a number of bins.
 
-- `histogram_16`, `histogram_256`, `histogram_lanes`: 16, 256 or
-  `WORKGROUP_SIZE` bins. Every lane contributes one bin and asks about one bin;
-  each receives a `BinRange`.
-- `_begin`, `_add`, `_finish` and `_read` of each size: the same count in
-  steps, so that each lane can add any number of values.
-- `_claim_start` and `_claim` of each size: hand out the slots of each bin's
-  range one at a time, to fill per-bin lists after counting.
-- Each bin count has its own workgroup storage; an entry point pays only for
-  the counts it calls. The one-shot function and the steps of one size share
-  the same storage. `_claim_start` and `_claim` use a second variable of the
-  same size, so an entry point pays for it only if it claims. With
-  `subgroups`, every size's `_finish` also shares one 16-byte variable.
+**Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
+
+The caller provides the storage. It declares a `HistogramPool`, a workgroup
+array of `HISTOGRAM_POOL_SIZE` atomic words, and describes each histogram with
+a `Histogram`: a range of `bins` words starting at word `first` of the pool.
+A pool can hold several histograms, of any sizes, at the same time.
+
+- `histogram`: every lane contributes one bin and asks about one bin; each
+  receives a `BinRange`.
+- `histogram_begin`, `_add`, `_finish` and `_read`: the same count in steps, so
+  that each lane can add any number of values.
+- `histogram_claim_start` and `histogram_claim`: hand out the slots of each
+  bin's range one at a time, to fill per-bin lists after counting.
 - `BinRange`: the asked-about bin's `count` and `start`, the number of values in
   lower bins.
 
+These functions take a pointer to the pool, so they need WGSL's
+`unrestricted_pointer_parameters` language feature. They exist only when the
+WESL flag `unrestricted_pointer_parameters` is set.
+
+The host sets `HISTOGRAM_POOL_SIZE` when it creates the pipeline; it has no
+default. Re-export it from the entry point with `public import`, as for
+`WORKGROUP_SIZE` (see `nibe_gpu::workgroup`). Each pool uses
+`4 * HISTOGRAM_POOL_SIZE` bytes of workgroup storage, rounded up to a multiple
+of 16. Declare pools with the `HistogramPool` alias, not an `array` type
+written out: Naga treats the two as different types.
+
 This entry point counts the low four bits of each key and stores all 16 counts,
-as one block of a [radix sort](https://en.wikipedia.org/wiki/Radix_sort) does:
+as one block of a [radix sort](https://en.wikipedia.org/wiki/Radix_sort) does.
+The host sets `HISTOGRAM_POOL_SIZE` to at least 16:
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 import nibe_gpu::workgroup::WorkgroupContext;
-import nibe_gpu::collectives::histogram::histogram_16;
+import nibe_gpu::collectives::histogram::{Histogram, HistogramPool, histogram};
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
 
+var<workgroup> pool: HistogramPool;
+
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
+    let digits = Histogram(0u, 16u);
     // Lanes past the end of `keys` pass bin `16`, which is not counted.
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
@@ -419,7 +436,7 @@ fn main(ctx: WorkgroupContext) {
     // call again for the remaining bins; every lane runs the same rounds.
     for (var first = 0u; first < 16u; first += WORKGROUP_SIZE) {
         let bin = first + ctx.index;
-        let range = histogram_16(digit, bin, ctx);
+        let range = histogram(&pool, digits, digit, bin, ctx);
         if bin < 16u {
             counts[bin] = range.count;
         }
@@ -428,61 +445,71 @@ fn main(ctx: WorkgroupContext) {
 ```
 
 - Dispatch one workgroup. Only the first `WORKGROUP_SIZE` keys are counted.
-- Every lane must call each one-shot function, in the same order, passing its
-  entry point's `ctx`. Lanes with nothing to count pass a bin past the last one.
-  The rules for the steps are listed below.
+- Every lane must call `histogram`, in the same order, passing its entry
+  point's `ctx`. Lanes with nothing to count pass a bin past the last one.
 - To place each lane among the others grouped by bin, ask about the lane's own
-  bin: `histogram_16(digit, digit, ctx).start` is where that bin begins.
+  bin: `histogram(&pool, digits, digit, digit, ctx).start` is where that bin
+  begins.
 
 To count a varying number of values per lane, accumulate in steps. With
-`_claim`, the same steps group items by bin, as a [counting sort](https://en.wikipedia.org/wiki/Counting_sort) does: count
+claims, the same steps group items by bin, as a [counting sort](https://en.wikipedia.org/wiki/Counting_sort) does: count
 the items in each bin, lay the bins out one after another, then fill each
 bin's range. This entry point builds a list of neighbours for each vertex
-below 256, in [compressed sparse row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29) (CSR) form:
+below 256, in [compressed sparse row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29) (CSR) form.
+The host sets `HISTOGRAM_POOL_SIZE` to at least 512, for the counts and the
+claim cursors:
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 import nibe_gpu::workgroup::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
-    histogram_256_add,
-    histogram_256_begin,
-    histogram_256_claim,
-    histogram_256_claim_start,
-    histogram_256_finish,
-    histogram_256_read,
+    Histogram,
+    HistogramPool,
+    histogram_add,
+    histogram_begin,
+    histogram_claim,
+    histogram_claim_start,
+    histogram_finish,
+    histogram_read,
 };
 
 @group(0) @binding(0) var<storage, read> edges: array<vec2<u32>>;
 @group(0) @binding(1) var<storage, read_write> row_starts: array<u32, 257>;
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
+var<workgroup> pool: HistogramPool;
+
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
+    // Words 0 to 255 hold the counts; words 256 to 511 the claim cursors.
+    let degrees = Histogram(0u, 256u);
+    let cursors = 256u;
     // Count: each lane counts both endpoints of every `WORKGROUP_SIZE`th edge.
     // Vertices from 256 up are past the last bin and not counted.
-    histogram_256_begin(ctx);
+    histogram_begin(&pool, degrees, ctx);
     for (var e = ctx.index; e < arrayLength(&edges); e += WORKGROUP_SIZE) {
-        histogram_256_add(edges[e].x);
-        histogram_256_add(edges[e].y);
+        histogram_add(&pool, degrees, edges[e].x);
+        histogram_add(&pool, degrees, edges[e].y);
     }
     // Plan: give each vertex a row of `neighbours` as long as its count.
-    histogram_256_finish(ctx);
+    histogram_finish(&pool, degrees, ctx);
     // Fill: each endpoint claims a slot in its own row for the other endpoint.
-    histogram_256_claim_start(ctx);
+    histogram_claim_start(&pool, degrees, cursors, ctx);
     for (var e = ctx.index; e < arrayLength(&edges); e += WORKGROUP_SIZE) {
         let edge = edges[e];
         if edge.x < 256u {
-            neighbours[histogram_256_claim(edge.x)] = edge.y;
+            neighbours[histogram_claim(&pool, degrees, cursors, edge.x)] = edge.y;
         }
         if edge.y < 256u {
-            neighbours[histogram_256_claim(edge.y)] = edge.x;
+            neighbours[histogram_claim(&pool, degrees, cursors, edge.y)] = edge.x;
         }
     }
     // Vertex `v`'s neighbours are `neighbours[row_starts[v]]` up to
     // `neighbours[row_starts[v + 1]]`, in no particular order. Bin 256 is past
     // the last, so its start is the total.
     for (var v = ctx.index; v <= 256u; v += WORKGROUP_SIZE) {
-        row_starts[v] = histogram_256_read(v).start;
+        row_starts[v] = histogram_read(&pool, degrees, v).start;
     }
 }
 ```
@@ -493,29 +520,69 @@ fn main(ctx: WorkgroupContext) {
 - `neighbours` needs at least `row_starts[256]` elements: one for each
   endpoint below 256, so at most two per edge.
 
-An accumulation of one size runs these steps in order:
+A count runs these steps in order:
 
-1. `_begin(ctx)` sets every bin to zero.
-2. `_add(bin)` adds one to `bin`. Any lane may call it any number of times,
-   including none.
-3. `_finish(ctx)` turns the counts into running totals. From here until the
-   next count of the same size begins, `_read(query)` returns bin `query`'s
+1. `histogram_begin` sets every bin to zero.
+2. `histogram_add` adds one to a bin. Any lane may call it any number of
+   times, including none.
+3. `histogram_finish` turns the counts into running totals. From here until
+   the histogram's words are used again, `histogram_read` returns a bin's
    `BinRange`. Any lane may call it any number of times.
-4. Optionally, `_claim_start(ctx)`, once. After it, `_claim(bin)` returns the
-   next unclaimed slot of bin `bin`'s range. Any lane may call it any number
-   of times, mixed with reads.
+4. Optionally, `histogram_claim_start`, once. After it, `histogram_claim`
+   returns the next unclaimed slot of a bin's range. Any lane may call it any
+   number of times, mixed with reads.
 
-- `_begin`, `_finish` and `_claim_start` are workgroup collectives. They
-  include every barrier the steps need, so adds, reads and claims need none of
-  their own, and one count may follow another directly. Claiming costs one
-  more barrier, in `_claim_start`.
-- `_add`, `_read` and `_claim` are invocation-local and may run in non-uniform
-  control flow.
-- Other collectives, including counts of another size, may run between the steps.
-- Each size has one set of bins per entry point, so counts of the same size
-  can't overlap. Finish every read of one count before beginning the next:
-  another accumulation, the one-shot function, or a function that uses it,
-  such as `bucket_rank_16` in `nibe_gpu::collectives::sort`.
+Every function takes the pool and the `Histogram` that describes the count:
+
+- Pass the same pool and the same `Histogram` values to every step of a count.
+- `bins` must be at least `1`, and `first` at most `HISTOGRAM_POOL_SIZE - bins`.
+- Histograms whose counts are in use at the same time must not share words.
+  Each count is in use from its `histogram_begin` until the workgroup's next
+  barrier after its last read or claim.
+- `histogram_begin`, `histogram_finish`, `histogram_claim_start` and
+  `histogram` are workgroup collectives. Their `Histogram` and cursor offset
+  must be workgroup-uniform as the WGSL compiler sees it: constants, values
+  from a uniform buffer, or values read with `workgroupUniformLoad`. A value
+  loaded from a read-write storage buffer or with an ordinary workgroup load
+  is not, even when every lane loads the same value.
+- These collectives include every barrier the steps need, so adds, reads and
+  claims need none of their own, and one count may follow another directly.
+  Claiming costs one more barrier, in `histogram_claim_start`.
+- `histogram_add`, `histogram_read` and `histogram_claim` are invocation-local
+  and may run in non-uniform control flow.
+- Other collectives, including counts in other ranges, may run between the
+  steps.
+- Before writing a histogram's words with anything other than
+  `histogram_begin` or `histogram_claim_start`, every lane must pass a
+  `workgroupBarrier()` after its last read or claim of that count.
+
+### Pipeline overrides
+
+Module: `nibe_gpu::collectives::histogram`
+
+#### `HISTOGRAM_POOL_SIZE`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public override HISTOGRAM_POOL_SIZE: u32;
+```
+
+The number of atomic words in a `HistogramPool`. The host must set it when
+it creates the pipeline; it has no default.
+
+### Type aliases
+
+Module: `nibe_gpu::collectives::histogram`
+
+#### `HistogramPool`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public alias HistogramPool = array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+```
+
+Workgroup storage for histograms: `HISTOGRAM_POOL_SIZE` atomic words. Declare
+it as `var<workgroup> pool: HistogramPool;`.
 
 ### BinRange
 
@@ -528,6 +595,7 @@ The result of a histogram query for one bin.
 #### `nibe_gpu::collectives::histogram::BinRange`
 
 ```wgsl
+@if(unrestricted_pointer_parameters)
 public struct BinRange {
     start: u32,
     count: u32,
@@ -549,697 +617,274 @@ Fields:
 
 </div>
 
-### histogram_16
+### Histogram
 
-Counts how many lanes pass each `bin` from `0` to `15`, and
-returns the range of bin `query`.
+A histogram's place in a `HistogramPool`: `bins` words starting at word
+`first`, one per bin.
+
+<div class="nibe-variants" data-family="Histogram" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::Histogram">
+
+#### `nibe_gpu::collectives::histogram::Histogram`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct Histogram {
+    first: u32,
+    bins: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  The pool word that holds bin `0`.
+
+- `bins: u32`
+
+  The number of bins, at least `1`. Bin numbers from `bins` up are past the
+  last bin.
+
+</div>
+
+</div>
+
+### histogram
+
+Counts how many lanes pass each `bin` below `h.bins` into histogram `h` of
+`pool`, and returns the range of bin `query`.
 Workgroup collective; compute stage only.
 
 The caller must:
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
+- call from every lane, in workgroup-uniform control flow and in the same order,
+  with the same workgroup-uniform `h`;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass a `bin` of `16` or more from inactive lanes. Such lanes are not counted;
-- call it only after every read of the previous `histogram_16_begin` count.
+- give `h` at least one bin, lying entirely within the pool;
+- pass a `bin` of `h.bins` or more from inactive lanes. Such lanes are not counted.
 
 Each lane may pass a different `query`:
 
-- Below `16`: `count` is the number of lanes that passed `query` as `bin`,
+- Below `h.bins`: `count` is the number of lanes that passed `query` as `bin`,
   and `start` is the number that passed a smaller bin.
-- `16` or more: `count` is `0` and `start` is the number of counted lanes.
+- `h.bins` or more: `count` is `0` and `start` is the number of counted lanes.
 
 Counts never exceed `WORKGROUP_SIZE`. Each call counts afresh; earlier calls
-don't contribute. To count several values per lane, use `histogram_16_begin`
-and the steps after it.
+don't contribute. To count several values per lane, use `histogram_begin`
+and the steps after it. To read every bin when `WORKGROUP_SIZE` is below
+`h.bins`, call again with other queries, as the first module example does.
 
-To read every bin when `WORKGROUP_SIZE` is below `16`, call again
-with other queries, as the first module example does.
+Results may differ between lanes and are not workgroup-uniform. The count
+stays in `h`'s words: before writing them other than with `histogram_begin`
+or `histogram_claim_start`, every lane must pass a `workgroupBarrier()`.
 
-Results may differ between lanes and are not workgroup-uniform.
-
-Uses one 64-byte workgroup variable per entry point,
-shared with the other `histogram_16` functions.
 With `subgroups`, also uses the 4-byte workgroup variable of
-`histogram_16_finish`, which counts as 16 bytes.
+`histogram_finish`, which counts as 16 bytes.
 
-<div class="nibe-variants" data-family="histogram_16" data-axes="">
+<div class="nibe-variants" data-family="histogram" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram">
 
-#### `nibe_gpu::collectives::histogram::histogram_16`
+#### `nibe_gpu::collectives::histogram::histogram`
 
 ```wgsl
-public fn histogram_16(bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+@if(unrestricted_pointer_parameters)
+public fn histogram(pool: ptr<workgroup, HistogramPool>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
 
 </div>
 
-### histogram_16_add
+### histogram_add
 
-Adds one to `bin` of the count started by `histogram_16_begin`.
+Adds one to `bin` of the count in histogram `h` of `pool` started by
+`histogram_begin`.
 Invocation-local; compute stage only.
 
 - Any lane may call it any number of times, in any control flow, until the
-  workgroup calls `histogram_16_finish`.
-- A `bin` of `16` or more is ignored.
+  workgroup calls `histogram_finish`.
+- A `bin` of `h.bins` or more is ignored.
 - Adds are atomic; adds from different lanes need no ordering.
 
-<div class="nibe-variants" data-family="histogram_16_add" data-axes="">
+<div class="nibe-variants" data-family="histogram_add" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_add">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_add">
 
-#### `nibe_gpu::collectives::histogram::histogram_16_add`
+#### `nibe_gpu::collectives::histogram::histogram_add`
 
 ```wgsl
-public fn histogram_16_add(bin: u32)
+@if(unrestricted_pointer_parameters)
+public fn histogram_add(pool: ptr<workgroup, HistogramPool>, h: Histogram, bin: u32)
 ```
 
 </div>
 
 </div>
 
-### histogram_16_begin
+### histogram_begin
 
-Starts a count over bins `0` to `15`, with every bin at zero.
+Starts a count in histogram `h` of `pool`, with every bin at zero.
 Workgroup collective; compute stage only.
 
 The caller must:
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_16` count.
+- call from every lane, in workgroup-uniform control flow, with the same
+  workgroup-uniform `h`, passing the entry point's `WorkgroupContext`
+  unchanged as `ctx`;
+- give `h` at least one bin, lying entirely within the pool.
 
-When it returns, any lane may call `histogram_16_add`, and earlier counts
-of this size can no longer be read.
+When it returns, any lane may call `histogram_add` with `h`, and earlier
+counts in `h`'s words can no longer be read.
 
-Uses the 64-byte workgroup variable of `histogram_16`.
+<div class="nibe-variants" data-family="histogram_begin" data-axes="">
 
-<div class="nibe-variants" data-family="histogram_16_begin" data-axes="">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_begin">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_begin">
-
-#### `nibe_gpu::collectives::histogram::histogram_16_begin`
+#### `nibe_gpu::collectives::histogram::histogram_begin`
 
 ```wgsl
-public fn histogram_16_begin(ctx: WorkgroupContext)
+@if(unrestricted_pointer_parameters)
+public fn histogram_begin(pool: ptr<workgroup, HistogramPool>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
 
 </div>
 
-### histogram_16_claim
+### histogram_claim
 
-Returns the next unclaimed slot of bin `bin`'s range in the count ended by
-`histogram_16_finish`: `start` for the first claim, then `start + 1`, and so on.
+Returns the next unclaimed slot of bin `bin`'s range in the count in histogram
+`h` of `pool`: `start` for the first claim, then `start + 1`, and so on.
 Invocation-local; compute stage only.
 
-- Call it only after the workgroup's `histogram_16_claim_start` for this
-  count.
-- Any lane may call it any number of times, in any control flow, until the
-  next `histogram_16` count begins. Claims are atomic and come in no
+- Call it only after the workgroup's `histogram_claim_start` for this count,
+  with the same `h` and `cursors`.
+- Any lane may call it any number of times, in any control flow, until `h`'s
+  or the cursors' words are used again. Claims are atomic and come in no
   particular order between lanes.
-- Claiming leaves `histogram_16_read`'s results unchanged.
+- Claiming leaves `histogram_read`'s results unchanged.
 - The first `count` claims of a bin return each slot from `start` up to
   `start + count - 1` exactly once. Further claims keep counting up, into the
   next bins' ranges and past the total, wrapping modulo 2^32.
-- A `bin` of `16` or more claims nothing and returns the number
-  of counted adds.
+- A `bin` of `h.bins` or more claims nothing and returns the number of counted
+  adds.
 
-<div class="nibe-variants" data-family="histogram_16_claim" data-axes="">
+<div class="nibe-variants" data-family="histogram_claim" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_claim">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim">
 
-#### `nibe_gpu::collectives::histogram::histogram_16_claim`
+#### `nibe_gpu::collectives::histogram::histogram_claim`
 
 ```wgsl
-public fn histogram_16_claim(bin: u32) -> u32
+@if(unrestricted_pointer_parameters)
+public fn histogram_claim(pool: ptr<workgroup, HistogramPool>, h: Histogram, cursors: u32, bin: u32) -> u32
 ```
 
 </div>
 
 </div>
 
-### histogram_16_claim_start
+### histogram_claim_start
 
-Prepares to hand out the slots of each bin's range with `histogram_16_claim`,
-with no slot claimed yet.
+Prepares to hand out the slots of each bin's range in histogram `h` of `pool`
+with `histogram_claim`, with no slot claimed yet. The claim cursors are the
+`h.bins` pool words starting at word `cursors`.
 Workgroup collective; compute stage only.
 
 The caller must:
 
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it at most once per count, after `histogram_16_finish`.
+- call from every lane, in workgroup-uniform control flow, with the same
+  workgroup-uniform `h` as `histogram_finish` and the same workgroup-uniform
+  `cursors`, passing the entry point's `WorkgroupContext` unchanged as `ctx`;
+- call it at most once per count, after `histogram_finish`;
+- place the cursors entirely within the pool, sharing no words with `h` or
+  with any other count in use.
 
-Reads may come before it, during it and after it. It costs one workgroup barrier.
+Reads may come before it, during it and after it. It costs two workgroup
+barriers: the first releases whatever last used the cursors' words.
 
-Uses a second 64-byte workgroup variable, shared with
-`histogram_16_claim`. Entry points that don't claim don't pay for it.
+<div class="nibe-variants" data-family="histogram_claim_start" data-axes="">
 
-<div class="nibe-variants" data-family="histogram_16_claim_start" data-axes="">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim_start">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_claim_start">
-
-#### `nibe_gpu::collectives::histogram::histogram_16_claim_start`
+#### `nibe_gpu::collectives::histogram::histogram_claim_start`
 
 ```wgsl
-public fn histogram_16_claim_start(ctx: WorkgroupContext)
+@if(unrestricted_pointer_parameters)
+public fn histogram_claim_start(pool: ptr<workgroup, HistogramPool>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
 ```
 
 </div>
 
 </div>
 
-### histogram_16_finish
+### histogram_finish
 
-Ends the adds of the count started by `histogram_16_begin`, so that
-`histogram_16_read` can return each bin's range.
+Ends the adds of the count in histogram `h` of `pool`, so that
+`histogram_read` can return each bin's range.
 Workgroup collective; compute stage only.
 
 The caller must:
 
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it once per count, after `histogram_16_begin`.
+- call from every lane, in workgroup-uniform control flow, with the same
+  workgroup-uniform `h` as `histogram_begin`, passing the entry point's
+  `WorkgroupContext` unchanged as `ctx`;
+- call it once per count, after `histogram_begin`.
 
 When it returns, every lane's adds are counted.
 
-Cost: 2 workgroup barriers, with one lane walking all 16 bins
-between them (one subgroup with `subgroups`).
+Cost: 2 workgroup barriers, with one lane walking all `h.bins` bins between
+them (one subgroup with `subgroups`).
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
-shared by every histogram size, which counts as 16 bytes toward the device's
-workgroup storage limit.
+which counts as 16 bytes toward the device's workgroup storage limit.
 
-<div class="nibe-variants" data-family="histogram_16_finish" data-axes="">
+<div class="nibe-variants" data-family="histogram_finish" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_finish">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_finish">
 
-#### `nibe_gpu::collectives::histogram::histogram_16_finish`
+#### `nibe_gpu::collectives::histogram::histogram_finish`
 
 ```wgsl
-public fn histogram_16_finish(ctx: WorkgroupContext)
+@if(unrestricted_pointer_parameters)
+public fn histogram_finish(pool: ptr<workgroup, HistogramPool>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
 
 </div>
 
-### histogram_16_read
+### histogram_read
 
-Returns the range of bin `query` in the count ended by `histogram_16_finish`.
+Returns the range of bin `query` in the count in histogram `h` of `pool`
+ended by `histogram_finish`.
 Invocation-local; compute stage only.
 
-Any lane may call it any number of times, in any control flow, until the next
-`histogram_16` count begins. Other collectives may run between reads.
+Any lane may call it any number of times, in any control flow, until `h`'s
+words are used again. Other collectives may run between reads.
 
-- Below `16`: `count` is the number of adds to bin `query`, and
-  `start` is the number of adds to smaller bins.
-- `16` or more: `count` is `0` and `start` is the number of
-  counted adds.
+- Below `h.bins`: `count` is the number of adds to bin `query`, and `start` is
+  the number of adds to smaller bins.
+- `h.bins` or more: `count` is `0` and `start` is the number of counted adds.
 
 Both fields wrap modulo 2^32. `count` is exact while its bin receives fewer
 than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 2^32 adds in all.
 
-<div class="nibe-variants" data-family="histogram_16_read" data-axes="">
+<div class="nibe-variants" data-family="histogram_read" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_16_read">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_read">
 
-#### `nibe_gpu::collectives::histogram::histogram_16_read`
-
-```wgsl
-public fn histogram_16_read(query: u32) -> BinRange
-```
-
-</div>
-
-</div>
-
-### histogram_256
-
-Counts how many lanes pass each `bin` from `0` to `255`, and
-returns the range of bin `query`.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
-- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass a `bin` of `256` or more from inactive lanes. Such lanes are not counted;
-- call it only after every read of the previous `histogram_256_begin` count.
-
-Each lane may pass a different `query`:
-
-- Below `256`: `count` is the number of lanes that passed `query` as `bin`,
-  and `start` is the number that passed a smaller bin.
-- `256` or more: `count` is `0` and `start` is the number of counted lanes.
-
-Counts never exceed `WORKGROUP_SIZE`. Each call counts afresh; earlier calls
-don't contribute. To count several values per lane, use `histogram_256_begin`
-and the steps after it.
-
-To read every bin when `WORKGROUP_SIZE` is below `256`, call again
-with other queries, as the first module example does.
-
-Results may differ between lanes and are not workgroup-uniform.
-
-Uses one 1024-byte workgroup variable per entry point,
-shared with the other `histogram_256` functions.
-With `subgroups`, also uses the 4-byte workgroup variable of
-`histogram_256_finish`, which counts as 16 bytes.
-
-<div class="nibe-variants" data-family="histogram_256" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256">
-
-#### `nibe_gpu::collectives::histogram::histogram_256`
+#### `nibe_gpu::collectives::histogram::histogram_read`
 
 ```wgsl
-public fn histogram_256(bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
-```
-
-</div>
-
-</div>
-
-### histogram_256_add
-
-Adds one to `bin` of the count started by `histogram_256_begin`.
-Invocation-local; compute stage only.
-
-- Any lane may call it any number of times, in any control flow, until the
-  workgroup calls `histogram_256_finish`.
-- A `bin` of `256` or more is ignored.
-- Adds are atomic; adds from different lanes need no ordering.
-
-<div class="nibe-variants" data-family="histogram_256_add" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_add">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_add`
-
-```wgsl
-public fn histogram_256_add(bin: u32)
-```
-
-</div>
-
-</div>
-
-### histogram_256_begin
-
-Starts a count over bins `0` to `255`, with every bin at zero.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_256` count.
-
-When it returns, any lane may call `histogram_256_add`, and earlier counts
-of this size can no longer be read.
-
-Uses the 1024-byte workgroup variable of `histogram_256`.
-
-<div class="nibe-variants" data-family="histogram_256_begin" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_begin">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_begin`
-
-```wgsl
-public fn histogram_256_begin(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_256_claim
-
-Returns the next unclaimed slot of bin `bin`'s range in the count ended by
-`histogram_256_finish`: `start` for the first claim, then `start + 1`, and so on.
-Invocation-local; compute stage only.
-
-- Call it only after the workgroup's `histogram_256_claim_start` for this
-  count.
-- Any lane may call it any number of times, in any control flow, until the
-  next `histogram_256` count begins. Claims are atomic and come in no
-  particular order between lanes.
-- Claiming leaves `histogram_256_read`'s results unchanged.
-- The first `count` claims of a bin return each slot from `start` up to
-  `start + count - 1` exactly once. Further claims keep counting up, into the
-  next bins' ranges and past the total, wrapping modulo 2^32.
-- A `bin` of `256` or more claims nothing and returns the number
-  of counted adds.
-
-<div class="nibe-variants" data-family="histogram_256_claim" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_claim">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_claim`
-
-```wgsl
-public fn histogram_256_claim(bin: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### histogram_256_claim_start
-
-Prepares to hand out the slots of each bin's range with `histogram_256_claim`,
-with no slot claimed yet.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it at most once per count, after `histogram_256_finish`.
-
-Reads may come before it, during it and after it. It costs one workgroup barrier.
-
-Uses a second 1024-byte workgroup variable, shared with
-`histogram_256_claim`. Entry points that don't claim don't pay for it.
-
-<div class="nibe-variants" data-family="histogram_256_claim_start" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_claim_start">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_claim_start`
-
-```wgsl
-public fn histogram_256_claim_start(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_256_finish
-
-Ends the adds of the count started by `histogram_256_begin`, so that
-`histogram_256_read` can return each bin's range.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it once per count, after `histogram_256_begin`.
-
-When it returns, every lane's adds are counted.
-
-Cost: 2 workgroup barriers, with one lane walking all 256 bins
-between them (one subgroup with `subgroups`).
-
-With `subgroups`, also uses one 4-byte workgroup variable per entry point,
-shared by every histogram size, which counts as 16 bytes toward the device's
-workgroup storage limit.
-
-<div class="nibe-variants" data-family="histogram_256_finish" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_finish">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_finish`
-
-```wgsl
-public fn histogram_256_finish(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_256_read
-
-Returns the range of bin `query` in the count ended by `histogram_256_finish`.
-Invocation-local; compute stage only.
-
-Any lane may call it any number of times, in any control flow, until the next
-`histogram_256` count begins. Other collectives may run between reads.
-
-- Below `256`: `count` is the number of adds to bin `query`, and
-  `start` is the number of adds to smaller bins.
-- `256` or more: `count` is `0` and `start` is the number of
-  counted adds.
-
-Both fields wrap modulo 2^32. `count` is exact while its bin receives fewer
-than 2^32 adds; `start` is exact while the bins it covers receive fewer than
-2^32 adds in all.
-
-<div class="nibe-variants" data-family="histogram_256_read" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_256_read">
-
-#### `nibe_gpu::collectives::histogram::histogram_256_read`
-
-```wgsl
-public fn histogram_256_read(query: u32) -> BinRange
-```
-
-</div>
-
-</div>
-
-### histogram_lanes
-
-Counts how many lanes pass each `bin` from `0` to `WORKGROUP_SIZE - 1`, and
-returns the range of bin `query`.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
-- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass a `bin` of `WORKGROUP_SIZE` or more from inactive lanes. Such lanes are not counted;
-- call it only after every read of the previous `histogram_lanes_begin` count.
-
-Each lane may pass a different `query`:
-
-- Below `WORKGROUP_SIZE`: `count` is the number of lanes that passed `query` as `bin`,
-  and `start` is the number that passed a smaller bin.
-- `WORKGROUP_SIZE` or more: `count` is `0` and `start` is the number of counted lanes.
-
-Counts never exceed `WORKGROUP_SIZE`. Each call counts afresh; earlier calls
-don't contribute. To count several values per lane, use `histogram_lanes_begin`
-and the steps after it.
-
-There is one bin per lane, so passing `ctx.index` as `query` gives every bin to
-the lane with the same index.
-
-Results may differ between lanes and are not workgroup-uniform.
-
-Uses one workgroup variable of `4 * WORKGROUP_SIZE` bytes per entry point,
-shared with the other `histogram_lanes` functions. It counts toward the
-device's workgroup storage limit rounded up to a multiple of 16 bytes.
-With `subgroups`, also uses the 4-byte workgroup variable of
-`histogram_lanes_finish`, which counts as 16 bytes.
-
-<div class="nibe-variants" data-family="histogram_lanes" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes`
-
-```wgsl
-public fn histogram_lanes(bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_add
-
-Adds one to `bin` of the count started by `histogram_lanes_begin`.
-Invocation-local; compute stage only.
-
-- Any lane may call it any number of times, in any control flow, until the
-  workgroup calls `histogram_lanes_finish`.
-- A `bin` of `WORKGROUP_SIZE` or more is ignored.
-- Adds are atomic; adds from different lanes need no ordering.
-
-<div class="nibe-variants" data-family="histogram_lanes_add" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_add">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_add`
-
-```wgsl
-public fn histogram_lanes_add(bin: u32)
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_begin
-
-Starts a count over bins `0` to `WORKGROUP_SIZE - 1`, with every bin at zero.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_lanes` count.
-
-When it returns, any lane may call `histogram_lanes_add`, and earlier counts
-of this size can no longer be read.
-
-Uses the `4 * WORKGROUP_SIZE`-byte workgroup variable of `histogram_lanes`.
-
-<div class="nibe-variants" data-family="histogram_lanes_begin" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_begin">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_begin`
-
-```wgsl
-public fn histogram_lanes_begin(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_claim
-
-Returns the next unclaimed slot of bin `bin`'s range in the count ended by
-`histogram_lanes_finish`: `start` for the first claim, then `start + 1`, and so on.
-Invocation-local; compute stage only.
-
-- Call it only after the workgroup's `histogram_lanes_claim_start` for this
-  count.
-- Any lane may call it any number of times, in any control flow, until the
-  next `histogram_lanes` count begins. Claims are atomic and come in no
-  particular order between lanes.
-- Claiming leaves `histogram_lanes_read`'s results unchanged.
-- The first `count` claims of a bin return each slot from `start` up to
-  `start + count - 1` exactly once. Further claims keep counting up, into the
-  next bins' ranges and past the total, wrapping modulo 2^32.
-- A `bin` of `WORKGROUP_SIZE` or more claims nothing and returns the number
-  of counted adds.
-
-<div class="nibe-variants" data-family="histogram_lanes_claim" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_claim">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_claim`
-
-```wgsl
-public fn histogram_lanes_claim(bin: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_claim_start
-
-Prepares to hand out the slots of each bin's range with `histogram_lanes_claim`,
-with no slot claimed yet.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it at most once per count, after `histogram_lanes_finish`.
-
-Reads may come before it, during it and after it. It costs one workgroup barrier.
-
-Uses a second workgroup variable of `4 * WORKGROUP_SIZE` bytes, shared with
-`histogram_lanes_claim`. Entry points that don't claim don't pay for it.
-
-<div class="nibe-variants" data-family="histogram_lanes_claim_start" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_claim_start">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_claim_start`
-
-```wgsl
-public fn histogram_lanes_claim_start(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_finish
-
-Ends the adds of the count started by `histogram_lanes_begin`, so that
-`histogram_lanes_read` can return each bin's range.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- call from every lane, in workgroup-uniform control flow, passing the entry
-  point's `WorkgroupContext` unchanged as `ctx`;
-- call it once per count, after `histogram_lanes_begin`.
-
-When it returns, every lane's adds are counted.
-
-Cost: 2 workgroup barriers, with one lane walking all WORKGROUP_SIZE bins
-between them (one subgroup with `subgroups`).
-
-With `subgroups`, also uses one 4-byte workgroup variable per entry point,
-shared by every histogram size, which counts as 16 bytes toward the device's
-workgroup storage limit.
-
-<div class="nibe-variants" data-family="histogram_lanes_finish" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_finish">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_finish`
-
-```wgsl
-public fn histogram_lanes_finish(ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### histogram_lanes_read
-
-Returns the range of bin `query` in the count ended by `histogram_lanes_finish`.
-Invocation-local; compute stage only.
-
-Any lane may call it any number of times, in any control flow, until the next
-`histogram_lanes` count begins. Other collectives may run between reads.
-
-- Below `WORKGROUP_SIZE`: `count` is the number of adds to bin `query`, and
-  `start` is the number of adds to smaller bins.
-- `WORKGROUP_SIZE` or more: `count` is `0` and `start` is the number of
-  counted adds.
-
-Both fields wrap modulo 2^32. `count` is exact while its bin receives fewer
-than 2^32 adds; `start` is exact while the bins it covers receive fewer than
-2^32 adds in all.
-
-<div class="nibe-variants" data-family="histogram_lanes_read" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_lanes_read">
-
-#### `nibe_gpu::collectives::histogram::histogram_lanes_read`
-
-```wgsl
-public fn histogram_lanes_read(query: u32) -> BinRange
+@if(unrestricted_pointer_parameters)
+public fn histogram_read(pool: ptr<workgroup, HistogramPool>, h: Histogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -5576,9 +5221,11 @@ Radix functions sort one key bit per round:
 - `sort_rank_u32`: the lane's position when every lane's `u32` key is sorted.
 - `sort_rank_bits_u32`: the same, comparing only a key's low bits, for keys known
   to be small.
-- `bucket_rank_16`, `bucket_rank_256`, `bucket_rank_lanes`: for keys below 16,
-  256 or `WORKGROUP_SIZE`, where the key's bucket starts and the lane's rank
-  among lanes with the same key; each returns a `BucketRank`.
+- `bucket_rank`: for keys below a bucket count, where the key's bucket starts
+  and the lane's rank among lanes with the same key, as a `BucketRank`. It
+  counts the buckets in a histogram whose storage the caller provides (see
+  `nibe_gpu::collectives::histogram`), so it exists only when the WESL flag
+  `unrestricted_pointer_parameters` is set.
 
 Counting functions compare every pair of keys:
 
@@ -5608,8 +5255,8 @@ Measured on one Apple M1 Max with Metal (other devices may differ). Without
 - The largest workgroup where counting still won grows with the radix key bits:
   64 lanes for 6 bits (a tie), 128 for 10 bits (a tie), 128 for 16 bits and 256
   for 32 bits.
-- `count_bucket_rank_u32` against `bucket_rank_16` won at 32 lanes, tied at 64,
-  and lost from 128 lanes up.
+- `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32
+  lanes, tied at 64, and lost from 128 lanes up.
 
 With `subgroups`, the radix functions ran 1.3 to 2 times faster and the counting
 functions were unchanged:
@@ -5618,21 +5265,25 @@ functions were unchanged:
   at 64 lanes and narrowly at 256. At 1024 lanes it took 3.7 times as long.
 - The largest workgroup where counting still won: 32 lanes for 6 bits, 64 for
   10 bits, 128 for 16 bits (a tie) and 256 for 32 bits (narrowly).
-- `count_bucket_rank_u32` against `bucket_rank_16` won at 32 lanes and lost from
-  64 lanes up.
+- `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32 lanes
+  and lost from 64 lanes up.
 
 This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 Another pass has already stored in `digit_offsets` where each digit's keys
-begin in `sorted`:
+begin in `sorted`. The host sets `HISTOGRAM_POOL_SIZE` to at least 16:
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 import nibe_gpu::workgroup::WorkgroupContext;
-import nibe_gpu::collectives::sort::bucket_rank_16;
+import nibe_gpu::collectives::histogram::{Histogram, HistogramPool};
+import nibe_gpu::collectives::sort::bucket_rank;
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
+
+var<workgroup> pool: HistogramPool;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -5644,8 +5295,8 @@ fn main(ctx: WorkgroupContext) {
         key = keys[ctx.index];
         digit = key & 15u;
     }
-    // Every lane calls `bucket_rank_16`; only lanes with a key write one.
-    let placed = bucket_rank_16(digit, ctx);
+    // Every lane calls `bucket_rank`; only lanes with a key write one.
+    let placed = bucket_rank(&pool, Histogram(0u, 16u), digit, ctx);
     if in_range {
         sorted[digit_offsets[digit] + placed.rank] = key;
     }
@@ -5694,169 +5345,63 @@ Fields:
 
 </div>
 
-### bucket_rank_16
+### bucket_rank (unstable)
 
 Returns where this lane's `key` falls when the workgroup's keys are sorted
-into buckets `0` to `15`, keeping lanes with equal keys in
-`ctx.index` order.
+into buckets `0` to `h.bins - 1`, keeping lanes with equal keys in `ctx.index`
+order. Counts the buckets in histogram `h` of `pool`; see
+`nibe_gpu::collectives::histogram` for the pool and its rules.
 Workgroup collective; compute stage only.
+
+**Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
 
 The caller must:
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
+- call from every lane, in workgroup-uniform control flow and in the same order,
+  with the same workgroup-uniform `h`;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_16_begin` count.
+- give `h` at least one bin, lying entirely within the pool and sharing no
+  words with any count in use.
 
-Keys of `16` or more share one overflow bucket after every other
-bucket:
+When it returns, `h`'s words hold the bucket counts' running totals, and every
+lane has passed a barrier since reading them, so the caller may reuse them.
 
-- Its `start` is the number of lanes with a key below `16`.
+Keys of `h.bins` or more share one overflow bucket after every other bucket:
+
+- Its `start` is the number of lanes with a key below `h.bins`.
 - Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-  `16` and `4294967295u` share the bucket.
+  `h.bins` and `4294967295u` share the bucket.
 - Pass such a key from inactive lanes and skip their writes, as the module
   example does.
 
 Results may differ between lanes and are not workgroup-uniform.
 
-Cost: 5 rounds of `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each,
-2 fewer in all, plus 4 for the histogram: 92 in all for 64 lanes. With
-`subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-round takes 7: 37 in all.
-One lane also walks all 16 buckets once (one subgroup with
-`subgroups`).
-
-For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-`WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-
-Also uses the 64-byte workgroup variable of `histogram_16`. With
-`subgroups`, also uses the variables of the workgroup scans and of
-`histogram_16_finish`, which count as 16 bytes each toward the device's
-workgroup storage limit.
-
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
-
-<div class="nibe-variants" data-family="bucket_rank_16" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::bucket_rank_16">
-
-#### `nibe_gpu::collectives::sort::bucket_rank_16`
-
-```wgsl
-public fn bucket_rank_16(key: u32, ctx: WorkgroupContext) -> BucketRank
-```
-
-</div>
-
-</div>
-
-### bucket_rank_256
-
-Returns where this lane's `key` falls when the workgroup's keys are sorted
-into buckets `0` to `255`, keeping lanes with equal keys in
-`ctx.index` order.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
-- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_256_begin` count.
-
-Keys of `256` or more share one overflow bucket after every other
-bucket:
-
-- Its `start` is the number of lanes with a key below `256`.
-- Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-  `256` and `4294967295u` share the bucket.
-- Pass such a key from inactive lanes and skip their writes, as the module
-  example does.
-
-Results may differ between lanes and are not workgroup-uniform.
-
-Cost: 9 rounds of `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each,
-2 fewer in all, plus 4 for the histogram: 164 in all for 64 lanes. With
-`subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-round takes 7: 65 in all.
-One lane also walks all 256 buckets once (one subgroup with
-`subgroups`).
-
-For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-`WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-
-Also uses the 1024-byte workgroup variable of `histogram_256`. With
-`subgroups`, also uses the variables of the workgroup scans and of
-`histogram_256_finish`, which count as 16 bytes each toward the device's
-workgroup storage limit.
-
-**Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
-
-<div class="nibe-variants" data-family="bucket_rank_256" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::bucket_rank_256">
-
-#### `nibe_gpu::collectives::sort::bucket_rank_256`
-
-```wgsl
-public fn bucket_rank_256(key: u32, ctx: WorkgroupContext) -> BucketRank
-```
-
-</div>
-
-</div>
-
-### bucket_rank_lanes
-
-Returns where this lane's `key` falls when the workgroup's keys are sorted
-into buckets `0` to `WORKGROUP_SIZE - 1`, keeping lanes with equal keys in
-`ctx.index` order.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
-- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- call it only after every read of the previous `histogram_lanes_begin` count.
-
-Keys of `WORKGROUP_SIZE` or more share one overflow bucket after every other
-bucket:
-
-- Its `start` is the number of lanes with a key below `WORKGROUP_SIZE`.
-- Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-  `WORKGROUP_SIZE` and `4294967295u` share the bucket.
-- Pass such a key from inactive lanes and skip their writes, as the module
-  example does.
-
-Results may differ between lanes and are not workgroup-uniform.
-
-Cost: one round per bit of `WORKGROUP_SIZE` (7 rounds for 64 lanes) of
+Cost: one round per bit of `h.bins` (5 rounds for 16 buckets, 9 for 256) of
 `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all,
-plus 4 for the histogram: 128 in all for 64 lanes. With `subgroups`, on a GPU
-that numbers subgroup lanes in `ctx.index` order, each round takes 7: 51 in
-all. One lane also walks all `WORKGROUP_SIZE` buckets once (one subgroup with
-`subgroups`).
+plus 4 for the histogram: 92 in all for 16 buckets at 64 lanes. With
+`subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
+round takes 7: 37 in all. One lane also walks all `h.bins` buckets once (one
+subgroup with `subgroups`).
 
 For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
 `WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
 
-Also uses the workgroup variable of `histogram_lanes` (`4 * WORKGROUP_SIZE`
-bytes). With the scratch bank, the total is `8 * WORKGROUP_SIZE` bytes,
-rounding each variable up to a multiple of 16 bytes toward the device's
-workgroup storage limit. With `subgroups`, the variables of the workgroup
-scans and of `histogram_lanes_finish` add 16 bytes each.
+With `subgroups`, also uses the variables of the workgroup scans and of
+`histogram_finish`, which count as 16 bytes each toward the device's
+workgroup storage limit.
 
 **Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
 
-<div class="nibe-variants" data-family="bucket_rank_lanes" data-axes="">
+<div class="nibe-variants" data-family="bucket_rank" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::bucket_rank_lanes">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::bucket_rank">
 
-#### `nibe_gpu::collectives::sort::bucket_rank_lanes`
+#### `nibe_gpu::collectives::sort::bucket_rank`
 
 ```wgsl
-public fn bucket_rank_lanes(key: u32, ctx: WorkgroupContext) -> BucketRank
+@if(unrestricted_pointer_parameters)
+public fn bucket_rank(pool: ptr<workgroup, HistogramPool>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
 </div>
@@ -5884,8 +5429,8 @@ The result's fields:
 - `start + rank` is the position `count_sort_rank_u32` returns with
   `distinct_keys` as `false`.
 
-Any `u32` key works. `bucket_rank_16`, `bucket_rank_256` and `bucket_rank_lanes`
-return the same result for keys below their bucket count, but pool larger keys
+Any `u32` key works. `bucket_rank` returns the same result for keys below its
+bucket count, but pools larger keys
 into one overflow bucket ranked in lane order. Here those keys stay apart: keys
 `16` and `4294967295u` get different starts.
 
@@ -5896,8 +5441,8 @@ follow every active lane, they rank after it.
 Results may differ between lanes and are not workgroup-uniform.
 
 Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane. For
-large workgroups with keys below 16 or 256, `bucket_rank_16` or `bucket_rank_256`
-may cost less; see the module introduction.
+large workgroups with keys below a small bucket count, `bucket_rank` may cost
+less; see the module introduction.
 
 **Workgroup scratch:** 1 word (4 bytes) per invocation, 4 × `WORKGROUP_SIZE` bytes per workgroup. Shared with other Nibe collectives (`nibe_gpu::collectives::scratch::scratch_1a`).
 

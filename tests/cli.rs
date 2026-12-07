@@ -107,10 +107,7 @@ fn check_and_test_reject_unsupported_signatures_without_a_gpu() {
             "struct S { x: u32 }\n@expects(1u) fn test_struct() -> S { return S(1u); }",
             "unsupported test return type",
         ),
-        (
-            "fn helper() -> bool { return true; }",
-            "has no test_ functions",
-        ),
+        ("fn helper() -> bool { return true; }", "no test_ functions"),
     ] {
         fs::write(repo.path().join("src/shaders/math/bad.test.wesl.j2"), body).unwrap();
         for command in ["check", "test"] {

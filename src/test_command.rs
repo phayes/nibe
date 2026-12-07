@@ -38,6 +38,31 @@ pub fn compile_subgroups(root: &Path, library: &Path) -> Result<TestPlan> {
     compile_mode(root, library, WORKGROUP_SIZES, true)
 }
 
+/// Checks that every test module has tests in at least one of `plans`.
+///
+/// Pass plans compiled from the same modules under different WESL flags, such
+/// as the results of [`compile`] and [`compile_subgroups`]. A module may lose
+/// all its tests under some flags, but a module with tests under none of them
+/// is an error, such as one whose `@if` names a flag that is never set.
+pub fn ensure_every_module_tested(plans: &[&TestPlan]) -> Result<()> {
+    let untested: Vec<_> = plans
+        .first()
+        .map(|plan| plan.modules_without_tests())
+        .unwrap_or_default()
+        .iter()
+        .filter(|module| {
+            plans
+                .iter()
+                .all(|plan| plan.modules_without_tests().contains(module))
+        })
+        .collect();
+    ensure!(
+        untested.is_empty(),
+        "test module(s) {untested:?} have no test_ functions under any feature combination"
+    );
+    Ok(())
+}
+
 /// Returns a compiled test plan for the requested workgroup `sizes`.
 ///
 /// As in [`compile`], `root` supplies test templates and `library` supplies
@@ -47,7 +72,9 @@ pub fn compile_subgroups(root: &Path, library: &Path) -> Result<TestPlan> {
 /// size 1, independently of `sizes`.
 ///
 /// `subgroups` enables both the WESL `subgroups` feature and validation of
-/// subgroup operations. Compilation requires no GPU and does not run assertions.
+/// subgroup operations. The WESL `unrestricted_pointer_parameters` flag is always
+/// enabled: it only adds library code, so these tests also cover builds without
+/// it. Compilation requires no GPU and does not run assertions.
 pub fn compile_mode(
     root: &Path,
     library: &Path,
@@ -85,8 +112,14 @@ pub fn compile_mode(
             .iter()
             .map(|&size| configuration(format!("workgroup_size={size}"), size))
             .collect(),
-        features: [("subgroups".to_owned(), subgroups)].into(),
+        features: [
+            ("subgroups".to_owned(), subgroups),
+            (crate::POINTERS_FEATURE.to_owned(), true),
+        ]
+        .into(),
         enable_subgroups: subgroups,
+        // A module may have tests only under some flags; see `ensure_every_module_tested`.
+        allow_modules_without_tests: true,
     };
     Ok(test::compile(
         &TestInput {
@@ -110,6 +143,7 @@ pub fn run(root: &Path, filters: &[String], verbose: bool) -> Result<()> {
     let library = generate::render(root, Templates::Library)?;
     let plan = compile(root, library.path())?;
     let subgroup_plan = compile_subgroups(root, library.path())?;
+    ensure_every_module_tested(&[&plan, &subgroup_plan])?;
     // Compile the portable suite before adapter discovery, so missing hardware
     // cannot hide source errors. Larger configurations are adapter-dependent.
     let runner = pollster::block_on(test::Runner::new())?;
@@ -303,6 +337,35 @@ mod tests {
         assert_eq!(omitted.len(), 1);
         assert_eq!(omitted[0].0.configuration, "optional");
         assert_eq!(omitted[0].1, "scratch limit");
+    }
+
+    #[test]
+    fn every_module_needs_tests_under_some_flag_combination() {
+        let mut resolver = wesl::resolver::VirtualResolver::new();
+        resolver.add_module(
+            "package::gated".parse().unwrap(),
+            "@if(extra) @expects(1u) fn test_extra() -> u32 { return 1u; }"
+                .to_owned()
+                .into(),
+        );
+        let plan = |extra: bool| {
+            test::compile(
+                &TestInput {
+                    resolver: &resolver,
+                    modules: vec!["package::gated".parse().unwrap()],
+                },
+                &CompileOptions {
+                    features: [("extra".to_owned(), extra)].into(),
+                    allow_modules_without_tests: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        let (off, on) = (plan(false), plan(true));
+        assert!(ensure_every_module_tested(&[&off, &on]).is_ok());
+        let error = ensure_every_module_tested(&[&off, &off]).unwrap_err();
+        assert!(error.to_string().contains("package::gated"), "{error:#}");
     }
 
     #[test]

@@ -2,14 +2,14 @@ use super::{
     CompileError, CompileOptions, PlannedTest, ScalarValue, TestId, TestInput, TestPlan, Value,
     ValueShape, expectation,
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
     sync::Arc,
 };
-use wesl::syntax::{Attribute, ExpressionNode, GlobalDeclaration};
+use wesl::syntax::{Attribute, Expression as WExpression, ExpressionNode, GlobalDeclaration};
 
 /// Compiles the requested test modules into a plan without using a GPU.
 ///
@@ -60,17 +60,27 @@ pub fn compile(input: &TestInput<'_>, options: &CompileOptions) -> Result<TestPl
         .into_par_iter()
         .map(|(name, syntax, roots)| {
             let result = compile_module(syntax, &name, &roots, options);
-            result.map_err(|e| error(name, e))
+            result
+                .map(|tests| (name.clone(), tests))
+                .map_err(|e| error(name, e))
         })
         .collect();
     let mut tests = Vec::new();
+    let mut modules_without_tests = Vec::new();
     for result in compiled {
-        tests.extend(result?);
+        let (name, module_tests) = result?;
+        if module_tests.is_empty() {
+            modules_without_tests.push(name);
+        }
+        tests.extend(module_tests);
     }
     if let Some(e) = link_error {
         return Err(e);
     }
-    Ok(TestPlan { tests })
+    Ok(TestPlan {
+        tests,
+        modules_without_tests,
+    })
 }
 
 // Combine a test module with its imports into one parsed shader. Also return
@@ -137,6 +147,67 @@ struct Case {
     name: String,
     argument: Argument,
     expected: Value,
+    // Values from the test's `@pipeline_override` attributes, keyed as in
+    // `PlannedTest::constants`.
+    overrides: Vec<(String, f64)>,
+}
+
+// Name of the test attribute that sets a pipeline override for one test.
+const PIPELINE_OVERRIDE: &str = "pipeline_override";
+
+// One `@pipeline_override(target, value)` attribute, before its target is
+// resolved against the linked module.
+struct Assignment {
+    // Linked name of the override, as the attribute's first argument names it.
+    target: String,
+    // Literal value, checked against the override's type once it is resolved.
+    value: ExpressionNode,
+    // Where the attribute appears in the linked source, for error messages.
+    location: String,
+}
+
+// Splits `@pipeline_override` arguments into the target's name and its value.
+// The target must be a plain identifier and the value a scalar literal.
+fn assignment_arguments(arguments: &[ExpressionNode]) -> Result<(String, ExpressionNode)> {
+    let [target, value] = arguments else {
+        bail!("expected two arguments: an override name and a literal value");
+    };
+    let WExpression::TypeOrIdentifier(name) = target.node() else {
+        bail!("the first argument must name a pipeline override");
+    };
+    ensure!(
+        name.path.is_none() && name.template_args.is_none(),
+        "the first argument must name a pipeline override; import it rather than writing a path"
+    );
+    expectation::check_literal(value)?;
+    Ok((name.ident.to_string(), value.clone()))
+}
+
+// Returns the pipeline key and numeric value for `assignment`. The target must
+// be an override declared in `module`; the value must fit the override's type.
+fn resolve_assignment(module: &naga::Module, assignment: &Assignment) -> Result<(String, f64)> {
+    let (_, target) = module
+        .overrides
+        .iter()
+        .find(|(_, o)| o.name.as_deref() == Some(assignment.target.as_str()))
+        .with_context(|| {
+            format!(
+                "`{}` is not a pipeline override in the linked module",
+                assignment.target
+            )
+        })?;
+    let key = target
+        .id
+        .map_or_else(|| assignment.target.clone(), |id| id.to_string());
+    let value = expectation::expected(&module.types[target.ty].inner, &assignment.value)?;
+    let number = match value.components.as_slice() {
+        [ScalarValue::Bool(v)] => f64::from(u8::from(*v)),
+        [ScalarValue::I32(v)] => f64::from(*v),
+        [ScalarValue::U32(v)] => f64::from(*v),
+        [ScalarValue::F32(v)] => f64::from(*v),
+        _ => bail!("pipeline overrides must have a scalar type"),
+    };
+    Ok((key, number))
 }
 
 enum Argument {
@@ -183,11 +254,36 @@ fn compile_module(
     options: &CompileOptions,
 ) -> Result<Vec<PlannedTest>> {
     let mut expectations: BTreeMap<String, ExpressionNode> = BTreeMap::new();
+    let mut assignments: BTreeMap<String, Vec<Assignment>> = BTreeMap::new();
     for declaration in &mut syntax.global_declarations {
         if let GlobalDeclaration::Function(function) = declaration.node_mut() {
             let name = function.ident.to_string();
             // The main module retains original names; imported functions are mangled.
             for attr in &function.attributes {
+                if let Attribute::Custom(custom) = attr.node()
+                    && custom.name == PIPELINE_OVERRIDE
+                {
+                    ensure!(
+                        !roots.contains_key(&name) || name.starts_with("test_"),
+                        "{name}: @{PIPELINE_OVERRIDE} is only allowed on test_ functions"
+                    );
+                    let location = format!("bytes {}..{}", attr.span().start, attr.span().end);
+                    let (target, value) =
+                        assignment_arguments(custom.arguments.as_deref().unwrap_or_default())
+                            .with_context(|| {
+                                format!("{name}: @{PIPELINE_OVERRIDE} at {location}")
+                            })?;
+                    let assigned = assignments.entry(name.clone()).or_default();
+                    ensure!(
+                        assigned.iter().all(|a| a.target != target),
+                        "{name}: @{PIPELINE_OVERRIDE} at {location} sets `{target}` a second time"
+                    );
+                    assigned.push(Assignment {
+                        target,
+                        value,
+                        location,
+                    });
+                }
                 if let Attribute::Custom(custom) = attr.node()
                     && custom.name == "expects"
                 {
@@ -217,9 +313,9 @@ fn compile_module(
                     );
                 }
             }
-            function
-                .attributes
-                .retain(|a| !matches!(a.node(), Attribute::Custom(c) if c.name == "expects"));
+            function.attributes.retain(|a| {
+                !matches!(a.node(), Attribute::Custom(c) if c.name == "expects" || c.name == PIPELINE_OVERRIDE)
+            });
         }
     }
     let linked = syntax.to_string();
@@ -269,11 +365,26 @@ fn compile_module(
             .with_context(|| format!("{name}: test functions require @expects(...)"))?;
         let expected = expectation::expected(ty, expression)
             .with_context(|| format!("{name}: invalid expectation"))?;
+        let overrides = assignments
+            .get(name)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .map(|assignment| {
+                resolve_assignment(&module, assignment).with_context(|| {
+                    format!("{name}: @{PIPELINE_OVERRIDE} at {}", assignment.location)
+                })
+            })
+            .collect::<Result<_>>()?;
         cases.push(Case {
             name: name.into(),
             argument,
             expected,
+            overrides,
         });
+    }
+    if cases.is_empty() && options.allow_modules_without_tests {
+        return Ok(Vec::new());
     }
     ensure!(
         !cases.is_empty(),
@@ -309,8 +420,19 @@ fn compile_module(
             })
             .map(|(k, &v)| (k.clone(), v))
             .collect();
-        let values = constants.iter().cloned().collect();
         for (index, case) in selected.iter().enumerate() {
+            // Add the test's own override values to the configuration's.
+            let mut test_constants = constants.clone();
+            for (key, value) in &case.overrides {
+                ensure!(
+                    constants.iter().all(|(set, _)| set != key),
+                    "{}: @{PIPELINE_OVERRIDE} sets `{key}`, which configuration `{}` already sets",
+                    case.name,
+                    config.name
+                );
+                test_constants.push((key.clone(), *value));
+            }
+            let values = test_constants.iter().cloned().collect();
             let entry_point = entry_point(index, &linked);
             let (specialized, specialized_info) =
                 naga::back::pipeline_constants::process_overrides(
@@ -319,6 +441,15 @@ fn compile_module(
                     Some((naga::ShaderStage::Compute, &entry_point)),
                     &values,
                 )
+                .map_err(|error| match error {
+                    naga::back::pipeline_constants::PipelineConstantError::MissingValue(id) => {
+                        anyhow::anyhow!(
+                            "pipeline override `{id}` has no value; give the test a \
+                             @{PIPELINE_OVERRIDE}(NAME, value) attribute naming it"
+                        )
+                    }
+                    other => other.into(),
+                })
                 .with_context(|| {
                     format!(
                         "specializing {module_name}::{} [{}]",
@@ -355,7 +486,7 @@ fn compile_module(
                 expected: case.expected.clone(),
                 wgsl: wgsl.clone(),
                 entry_point,
-                constants: constants.clone(),
+                constants: test_constants,
             });
         }
     }

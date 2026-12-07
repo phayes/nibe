@@ -55,11 +55,12 @@ or concurrent generators. Template and output trees cannot contain symlinks.
 ## Library documentation
 
 `nibe doc` renders the current library templates and parses the WESL to
-extract public constants, struct declarations, and function signatures. It
+extract public constants, pipeline overrides, type aliases, struct
+declarations, and function signatures. It
 combines source `///` and `//!` comments with family/type metadata emitted by
 the `variant()` template helper, then writes a deterministic Markdown reference
-under `docs/lib/`. Each module lists its constants, then its structs, then its
-functions. Common paragraphs appear once per family; type-specific paragraphs
+under `docs/lib/`. Each module lists its constants, pipeline overrides and type
+aliases, then its structs, then its functions. Common paragraphs appear once per family; type-specific paragraphs
 remain with their variants.
 See [documenting function families](writing_shaders.md#group-variants)
 and [documenting structs](writing_shaders.md#document-fields) for authoring
@@ -88,6 +89,10 @@ struct; the harness receives contexts directly as entry-point parameters
 and passes them unchanged to tests. Subgroup validation
 and device requirements are explicit compile options. Repository checks compile
 both subgroup modes, and GPU runs report unsupported subgroup coverage as skipped.
+Tests always build with the WESL flag `unrestricted_pointer_parameters`, which
+enables library functions that take pointers to storage. `nibe check` also
+links every library module and fixture without it, so the default build stays
+valid on Naga releases that lack the feature.
 It remains a module in the binary target.
 
 [`src/test_command.rs`](../../src/test_command.rs) is the API's repository-specific
@@ -117,7 +122,8 @@ shader with Tint to catch these. It only compiles; it does not run shaders.
 - `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) writes linked
   WGSL for every library module, consumer fixture, and shader test. It writes
   each once without the `subgroups` feature, under `plain/`, and once with it,
-  under `subgroups/`. Test modules are written for one workgroup size.
+  under `subgroups/`. Both enable the `unrestricted_pointer_parameters` flag.
+  Test modules are written for one workgroup size.
 - [`tools/tint-check/check.py`](../../tools/tint-check/check.py) compiles each
   file in headless Chrome, using a software adapter, so no GPU is needed. It
   adds the `enable subgroups;` directive to files under `subgroups/`, which

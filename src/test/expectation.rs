@@ -44,6 +44,21 @@ pub(super) fn check_expression(expr: &ExpressionNode) -> Result<()> {
     }
 }
 
+/// Rejects expressions other than a literal, optionally negated, such as `600u`,
+/// `-1i`, `0.5f` or `true`.
+pub(super) fn check_literal(expr: &ExpressionNode) -> Result<()> {
+    match expr.node() {
+        WExpression::Literal(_) => Ok(()),
+        WExpression::Unary(e)
+            if e.operator == UnaryOperator::Negation
+                && matches!(e.operand.node(), WExpression::Literal(_)) =>
+        {
+            Ok(())
+        }
+        _ => bail!("the value must be a literal, such as `600u`"),
+    }
+}
+
 /// Returns the supported result shape, a zero scalar of its type, and its WGSL name.
 /// Returns an error for unsupported component types or shapes.
 pub(super) fn shape(ty: &TypeInner) -> Result<(ValueShape, ScalarValue, String)> {

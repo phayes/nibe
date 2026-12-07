@@ -8,9 +8,11 @@
 //! - `sort_rank_u32`: the lane's position when every lane's `u32` key is sorted.
 //! - `sort_rank_bits_u32`: the same, comparing only a key's low bits, for keys known
 //!   to be small.
-//! - `bucket_rank_16`, `bucket_rank_256`, `bucket_rank_lanes`: for keys below 16,
-//!   256 or `WORKGROUP_SIZE`, where the key's bucket starts and the lane's rank
-//!   among lanes with the same key; each returns a `BucketRank`.
+//! - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
+//!   and the lane's rank among lanes with the same key, as a `BucketRank`. It
+//!   counts the buckets in a histogram whose storage the caller provides (see
+//!   `nibe_gpu::collectives::histogram`), so it exists only when the WESL flag
+//!   `unrestricted_pointer_parameters` is set.
 //!
 //! Counting functions compare every pair of keys:
 //!
@@ -40,8 +42,8 @@
 //! - The largest workgroup where counting still won grows with the radix key bits:
 //!   64 lanes for 6 bits (a tie), 128 for 10 bits (a tie), 128 for 16 bits and 256
 //!   for 32 bits.
-//! - `count_bucket_rank_u32` against `bucket_rank_16` won at 32 lanes, tied at 64,
-//!   and lost from 128 lanes up.
+//! - `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32
+//!   lanes, tied at 64, and lost from 128 lanes up.
 //!
 //! With `subgroups`, the radix functions ran 1.3 to 2 times faster and the counting
 //! functions were unchanged:
@@ -50,21 +52,25 @@
 //!   at 64 lanes and narrowly at 256. At 1024 lanes it took 3.7 times as long.
 //! - The largest workgroup where counting still won: 32 lanes for 6 bits, 64 for
 //!   10 bits, 128 for 16 bits (a tie) and 256 for 32 bits (narrowly).
-//! - `count_bucket_rank_u32` against `bucket_rank_16` won at 32 lanes and lost from
-//!   64 lanes up.
+//! - `count_bucket_rank_u32` against `bucket_rank` with 16 buckets won at 32 lanes
+//!   and lost from 64 lanes up.
 //!
 //! This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 //! Another pass has already stored in `digit_offsets` where each digit's keys
-//! begin in `sorted`:
+//! begin in `sorted`. The host sets `HISTOGRAM_POOL_SIZE` to at least 16:
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+//! public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 //! import nibe_gpu::workgroup::WorkgroupContext;
-//! import nibe_gpu::collectives::sort::bucket_rank_16;
+//! import nibe_gpu::collectives::histogram::{Histogram, HistogramPool};
+//! import nibe_gpu::collectives::sort::bucket_rank;
 //!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
 //! @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 //! @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
+//!
+//! var<workgroup> pool: HistogramPool;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -76,8 +82,8 @@
 //!         key = keys[ctx.index];
 //!         digit = key & 15u;
 //!     }
-//!     // Every lane calls `bucket_rank_16`; only lanes with a key write one.
-//!     let placed = bucket_rank_16(digit, ctx);
+//!     // Every lane calls `bucket_rank`; only lanes with a key write one.
+//!     let placed = bucket_rank(&pool, Histogram(0u, 16u), digit, ctx);
 //!     if in_range {
 //!         sorted[digit_offsets[digit] + placed.rank] = key;
 //!     }
@@ -95,7 +101,8 @@
 
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{histogram_16, histogram_256, histogram_lanes};
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collectives::histogram::{Histogram, HistogramPool, histogram};
 import nibe_gpu::collectives::scratch::scratch_1a;
 
 /// Where a lane's key falls among the workgroup's keys sorted by bucket.
@@ -166,160 +173,69 @@ fn exchange(word: u32, destination: u32, position: u32) -> u32 {
 }
 
 /// Returns where this lane's `key` falls when the workgroup's keys are sorted
-/// into buckets `0` to `15`, keeping lanes with equal keys in
-/// `ctx.index` order.
+/// into buckets `0` to `h.bins - 1`, keeping lanes with equal keys in `ctx.index`
+/// order. Counts the buckets in histogram `h` of `pool`; see
+/// `nibe_gpu::collectives::histogram` for the pool and its rules.
 /// Workgroup collective; compute stage only.
+///
+/// @unstable
+///
+/// **Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
 ///
 /// The caller must:
 ///
 /// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - call from every lane, in workgroup-uniform control flow and in the same order,
+///   with the same workgroup-uniform `h`;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-/// - call it only after every read of the previous `histogram_16_begin` count.
+/// - give `h` at least one bin, lying entirely within the pool and sharing no
+///   words with any count in use.
 ///
-/// Keys of `16` or more share one overflow bucket after every other
-/// bucket:
+/// When it returns, `h`'s words hold the bucket counts' running totals, and every
+/// lane has passed a barrier since reading them, so the caller may reuse them.
 ///
-/// - Its `start` is the number of lanes with a key below `16`.
+/// Keys of `h.bins` or more share one overflow bucket after every other bucket:
+///
+/// - Its `start` is the number of lanes with a key below `h.bins`.
 /// - Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-///   `16` and `4294967295u` share the bucket.
+///   `h.bins` and `4294967295u` share the bucket.
 /// - Pass such a key from inactive lanes and skip their writes, as the module
 ///   example does.
 ///
 /// Results may differ between lanes and are not workgroup-uniform.
 ///
-/// Cost: 5 rounds of `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each,
-/// 2 fewer in all, plus 4 for the histogram: 92 in all for 64 lanes. With
-/// `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-/// round takes 7: 37 in all.
-/// One lane also walks all 16 buckets once (one subgroup with
-/// `subgroups`).
-///
-/// For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-/// `WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-///
-/// Also uses the 64-byte workgroup variable of `histogram_16`. With
-/// `subgroups`, also uses the variables of the workgroup scans and of
-/// `histogram_16_finish`, which count as 16 bytes each toward the device's
-/// workgroup storage limit.
-///
-/// @scratch 1a
-public fn bucket_rank_16(key: u32, ctx: WorkgroupContext) -> BucketRank {
-    require_workgroup_config();
-    // The bucket starts where the histogram's range for the key starts; keys past
-    // the last bucket get the number of counted lanes. The histogram's lane `0`
-    // walks every bucket once to turn counts into starts.
-    let start = histogram_16(key, key, ctx).start;
-    // Sorting with every overflow key clamped to `16` gives each lane its
-    // position; the rank is how far it lies past the bucket's start.
-    let position = split_sort_destination(min(key, 16u), 5u, ctx);
-    return BucketRank(start, position - start);
-}
-
-/// Returns where this lane's `key` falls when the workgroup's keys are sorted
-/// into buckets `0` to `255`, keeping lanes with equal keys in
-/// `ctx.index` order.
-/// Workgroup collective; compute stage only.
-///
-/// The caller must:
-///
-/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-/// - call from every lane, in workgroup-uniform control flow and in the same order;
-/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-/// - call it only after every read of the previous `histogram_256_begin` count.
-///
-/// Keys of `256` or more share one overflow bucket after every other
-/// bucket:
-///
-/// - Its `start` is the number of lanes with a key below `256`.
-/// - Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-///   `256` and `4294967295u` share the bucket.
-/// - Pass such a key from inactive lanes and skip their writes, as the module
-///   example does.
-///
-/// Results may differ between lanes and are not workgroup-uniform.
-///
-/// Cost: 9 rounds of `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each,
-/// 2 fewer in all, plus 4 for the histogram: 164 in all for 64 lanes. With
-/// `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
-/// round takes 7: 65 in all.
-/// One lane also walks all 256 buckets once (one subgroup with
-/// `subgroups`).
-///
-/// For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
-/// `WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
-///
-/// Also uses the 1024-byte workgroup variable of `histogram_256`. With
-/// `subgroups`, also uses the variables of the workgroup scans and of
-/// `histogram_256_finish`, which count as 16 bytes each toward the device's
-/// workgroup storage limit.
-///
-/// @scratch 1a
-public fn bucket_rank_256(key: u32, ctx: WorkgroupContext) -> BucketRank {
-    require_workgroup_config();
-    // The bucket starts where the histogram's range for the key starts; keys past
-    // the last bucket get the number of counted lanes. The histogram's lane `0`
-    // walks every bucket once to turn counts into starts.
-    let start = histogram_256(key, key, ctx).start;
-    // Sorting with every overflow key clamped to `256` gives each lane its
-    // position; the rank is how far it lies past the bucket's start.
-    let position = split_sort_destination(min(key, 256u), 9u, ctx);
-    return BucketRank(start, position - start);
-}
-
-/// Returns where this lane's `key` falls when the workgroup's keys are sorted
-/// into buckets `0` to `WORKGROUP_SIZE - 1`, keeping lanes with equal keys in
-/// `ctx.index` order.
-/// Workgroup collective; compute stage only.
-///
-/// The caller must:
-///
-/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-/// - call from every lane, in workgroup-uniform control flow and in the same order;
-/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-/// - call it only after every read of the previous `histogram_lanes_begin` count.
-///
-/// Keys of `WORKGROUP_SIZE` or more share one overflow bucket after every other
-/// bucket:
-///
-/// - Its `start` is the number of lanes with a key below `WORKGROUP_SIZE`.
-/// - Its lanes rank in `ctx.index` order, whatever their key. For example, keys
-///   `WORKGROUP_SIZE` and `4294967295u` share the bucket.
-/// - Pass such a key from inactive lanes and skip their writes, as the module
-///   example does.
-///
-/// Results may differ between lanes and are not workgroup-uniform.
-///
-/// Cost: one round per bit of `WORKGROUP_SIZE` (7 rounds for 64 lanes) of
+/// Cost: one round per bit of `h.bins` (5 rounds for 16 buckets, 9 for 256) of
 /// `2 * ceil(log2(WORKGROUP_SIZE)) + 6` workgroup barriers each, 2 fewer in all,
-/// plus 4 for the histogram: 128 in all for 64 lanes. With `subgroups`, on a GPU
-/// that numbers subgroup lanes in `ctx.index` order, each round takes 7: 51 in
-/// all. One lane also walks all `WORKGROUP_SIZE` buckets once (one subgroup with
-/// `subgroups`).
+/// plus 4 for the histogram: 92 in all for 16 buckets at 64 lanes. With
+/// `subgroups`, on a GPU that numbers subgroup lanes in `ctx.index` order, each
+/// round takes 7: 37 in all. One lane also walks all `h.bins` buckets once (one
+/// subgroup with `subgroups`).
 ///
 /// For small workgroups, `count_bucket_rank_u32` needs only 2 barriers and
 /// `WORKGROUP_SIZE` loads per lane, and keeps every key in its own bucket.
 ///
-/// Also uses the workgroup variable of `histogram_lanes` (`4 * WORKGROUP_SIZE`
-/// bytes). With the scratch bank, the total is `8 * WORKGROUP_SIZE` bytes,
-/// rounding each variable up to a multiple of 16 bytes toward the device's
-/// workgroup storage limit. With `subgroups`, the variables of the workgroup
-/// scans and of `histogram_lanes_finish` add 16 bytes each.
+/// With `subgroups`, also uses the variables of the workgroup scans and of
+/// `histogram_finish`, which count as 16 bytes each toward the device's
+/// workgroup storage limit.
 ///
 /// @scratch 1a
-public fn bucket_rank_lanes(key: u32, ctx: WorkgroupContext) -> BucketRank {
+@if(unrestricted_pointer_parameters)
+public fn bucket_rank(
+    pool: ptr<workgroup, HistogramPool>,
+    h: Histogram,
+    key: u32,
+    ctx: WorkgroupContext,
+) -> BucketRank {
     require_workgroup_config();
     // The bucket starts where the histogram's range for the key starts; keys past
     // the last bucket get the number of counted lanes. The histogram's lane `0`
     // walks every bucket once to turn counts into starts.
-    let start = histogram_lanes(key, key, ctx).start;
-    // Sorting with every overflow key clamped to `WORKGROUP_SIZE` gives each lane its
-    // position; the rank is how far it lies past the bucket's start.
-    let position = split_sort_destination(
-            min(key, WORKGROUP_SIZE),
-            32u - countLeadingZeros(WORKGROUP_SIZE),
-            ctx,
-        );
+    let start = histogram(pool, h, key, key, ctx).start;
+    // Sorting with every overflow key clamped to `h.bins` gives each lane its
+    // position; the rank is how far it lies past the bucket's start. Sorting the
+    // bits that hold every value up to `h.bins` keeps the overflow bucket last.
+    let passes = 32u - countLeadingZeros(h.bins);
+    let position = split_sort_destination(min(key, h.bins), passes, ctx);
     return BucketRank(start, position - start);
 }
 
@@ -486,8 +402,8 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 /// - `start + rank` is the position `count_sort_rank_u32` returns with
 ///   `distinct_keys` as `false`.
 ///
-/// Any `u32` key works. `bucket_rank_16`, `bucket_rank_256` and `bucket_rank_lanes`
-/// return the same result for keys below their bucket count, but pool larger keys
+/// Any `u32` key works. `bucket_rank` returns the same result for keys below its
+/// bucket count, but pools larger keys
 /// into one overflow bucket ranked in lane order. Here those keys stay apart: keys
 /// `16` and `4294967295u` get different starts.
 ///
@@ -498,8 +414,8 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 /// Results may differ between lanes and are not workgroup-uniform.
 ///
 /// Cost: 2 workgroup barriers, and `WORKGROUP_SIZE` workgroup loads per lane. For
-/// large workgroups with keys below 16 or 256, `bucket_rank_16` or `bucket_rank_256`
-/// may cost less; see the module introduction.
+/// large workgroups with keys below a small bucket count, `bucket_rank` may cost
+/// less; see the module introduction.
 ///
 /// @scratch 1a
 public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank {

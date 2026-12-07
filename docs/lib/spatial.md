@@ -31,9 +31,10 @@ sortable key, use `morton_code_2d` or `morton_code_3d` in
 
 To group points by cell within one workgroup, count each point's flattened
 cell with the accumulating steps of `nibe_gpu::collectives::histogram`,
-then fill each cell's list with its `_claim` step; that module's example
-builds such lists. This fits grids of up to 256 cells, or up to
-`WORKGROUP_SIZE` cells with the `histogram_lanes` steps.
+then fill each cell's list with `histogram_claim`; that module's example
+builds such lists. Each cell takes two words of the histogram's pool: one for
+its count and one for its claim cursor. The histogram functions need the WESL
+flag `unrestricted_pointer_parameters`.
 
 ### grid_cell
 

@@ -17,14 +17,19 @@ pub struct Function {
     ty: Option<String>,
     /// Exact banks from the function's `@scratch` tag; empty when it has none.
     pub scratch: Vec<String>,
+    /// Whether the function's docs carry an `@unstable` tag.
+    pub unstable: bool,
     paragraphs: Vec<String>,
 }
 
-/// A documented public constant of a library module.
+/// A documented public constant, pipeline override or type alias of a library
+/// module.
 #[derive(Debug)]
-pub struct Constant {
-    /// Constant name as declared in WESL.
+pub struct Item {
+    /// Name as declared in WESL.
     pub name: String,
+    /// Whether the item's docs carry an `@unstable` tag.
+    pub unstable: bool,
     declaration: String,
     paragraphs: Vec<String>,
 }
@@ -37,6 +42,8 @@ pub struct Struct {
     declaration: String,
     family: String,
     ty: Option<String>,
+    /// Whether the struct's docs carry an `@unstable` tag.
+    pub unstable: bool,
     paragraphs: Vec<String>,
     fields: Vec<Field>,
 }
@@ -49,13 +56,20 @@ struct Field {
     paragraphs: Vec<String>,
 }
 
-/// Documentation for a library module and its public constants, structs, and functions.
-/// Each collection preserves the order of declarations in the source.
+/// Documentation for a library module and its public constants, pipeline
+/// overrides, type aliases, structs, and functions. Each collection preserves
+/// the order of declarations in the source.
 pub struct Module {
     path: String,
     description: String,
+    /// Whether the module introduction carries an `@unstable` tag.
+    pub unstable: bool,
     /// Public constants in source order.
-    pub constants: Vec<Constant>,
+    pub constants: Vec<Item>,
+    /// Public pipeline overrides in source order.
+    pub overrides: Vec<Item>,
+    /// Public type aliases in source order.
+    pub aliases: Vec<Item>,
     /// Public structs and their documentation, in the order they appear in the source.
     pub structs: Vec<Struct>,
     /// Public functions in source order.
@@ -142,6 +156,8 @@ pub fn run(root: &Path) -> Result<()> {
 pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module> {
     let syntax: TranslationUnit = source.parse().map_err(|error| anyhow::anyhow!("{error}"))?;
     let mut constants = Vec::new();
+    let mut overrides = Vec::new();
+    let mut aliases = Vec::new();
     let mut structs = Vec::new();
     let mut functions = Vec::new();
     // Module documentation is extracted only outside declaration bodies.
@@ -152,17 +168,36 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
         let prefix = &source[previous_end..start];
         description.extend(doc_lines(prefix, "//!"));
         previous_end = declaration.span().end;
-        if let GlobalDeclaration::Declaration(constant) = declaration.node()
-            && constant.kind == DeclarationKind::Const
-            && constant.visibility == Visibility::Public
-        {
-            let name = constant.ident.to_string();
-            // Quote the source text so literals keep every digit as written.
-            let declaration = source[start..previous_end].trim().to_owned();
-            constants.push(Constant {
-                paragraphs: untagged_paragraphs(&name, &attached_docs(prefix), "a constant")?,
+        // Constants, overrides and aliases are listed with their source text, so
+        // literals keep every digit as written.
+        let listed = match declaration.node() {
+            GlobalDeclaration::Declaration(item)
+                if item.kind == DeclarationKind::Const && item.visibility == Visibility::Public =>
+            {
+                Some((&mut constants, "a constant", item.ident.to_string()))
+            }
+            GlobalDeclaration::Declaration(item)
+                if item.kind == DeclarationKind::Override
+                    && item.visibility == Visibility::Public =>
+            {
+                Some((
+                    &mut overrides,
+                    "a pipeline override",
+                    item.ident.to_string(),
+                ))
+            }
+            GlobalDeclaration::TypeAlias(item) if item.visibility == Visibility::Public => {
+                Some((&mut aliases, "a type alias", item.ident.to_string()))
+            }
+            _ => None,
+        };
+        if let Some((list, kind, name)) = listed {
+            let (unstable, comments) = take_unstable(&name, &attached_docs(prefix))?;
+            list.push(Item {
+                paragraphs: untagged_paragraphs(&name, &comments, kind)?,
+                declaration: source[start..previous_end].trim().to_owned(),
+                unstable,
                 name,
-                declaration,
             });
             continue;
         }
@@ -190,6 +225,7 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
             family,
             ty,
             scratch,
+            unstable,
             paragraphs,
         } = metadata(&name, &comments, names)?;
         // Display the parsed declaration so parameter and return attributes remain
@@ -207,14 +243,19 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
             family,
             ty,
             scratch,
+            unstable,
             paragraphs,
         });
     }
     description.extend(doc_lines(&source[previous_end..], "//!"));
+    let (unstable, description) = take_unstable(path, &description.join("\n"))?;
     Ok(Module {
         path: path.to_owned(),
-        description: description.join("\n").trim().to_owned(),
+        description: description.trim().to_owned(),
+        unstable,
         constants,
+        overrides,
+        aliases,
         structs,
         functions,
     })
@@ -244,6 +285,7 @@ fn parse_struct(
     let Metadata {
         family,
         ty,
+        unstable,
         paragraphs,
         ..
     } = metadata(&name, comments, names)?;
@@ -286,6 +328,7 @@ fn parse_struct(
         declaration,
         family,
         ty,
+        unstable,
         paragraphs,
         fields,
     })
@@ -298,15 +341,44 @@ fn attribute_list(attributes: &[wesl::syntax::AttributeNode]) -> String {
     attributes.join(" ")
 }
 
+/// Splits an `@unstable` tag line out of `comments`, with the blank line after
+/// it. Returns whether there was one, and the comments without it. Fails,
+/// naming `name`, if the tag appears more than once or has anything after it on
+/// its line.
+fn take_unstable(name: &str, comments: &str) -> Result<(bool, String)> {
+    let mut unstable = false;
+    let mut after_tag = false;
+    let mut rest = Vec::new();
+    for line in comments.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("@unstable") {
+            ensure!(
+                trimmed == "@unstable",
+                "{name}: @unstable takes no arguments; put the reason in the paragraph after it"
+            );
+            ensure!(!unstable, "{name}: duplicate @unstable");
+            unstable = true;
+            after_tag = true;
+            continue;
+        }
+        // The macro separates the tag from its paragraph with a blank line.
+        if !(after_tag && trimmed.is_empty()) {
+            rest.push(line);
+        }
+        after_tag = false;
+    }
+    Ok((unstable, rest.join("\n")))
+}
+
 /// Returns documentation paragraphs for a constant or struct field.
-/// Rejects `@family`, `@variant`, and `@scratch` tags in `comments`.
+/// Rejects `@family`, `@variant`, `@scratch` and `@unstable` tags in `comments`.
 /// For error messages, pass the item's name as `name` and a description such as
 /// `"a constant"` as `kind`.
 fn untagged_paragraphs(name: &str, comments: &str, kind: &str) -> Result<Vec<String>> {
     for line in comments.lines() {
         let tag = line.trim();
         ensure!(
-            !["@family", "@variant", "@scratch"]
+            !["@family", "@variant", "@scratch", "@unstable"]
                 .iter()
                 .any(|prefix| tag.starts_with(prefix)),
             "{name}: {tag:?} is not allowed on {kind}"
@@ -380,10 +452,12 @@ struct Metadata {
     family: String,
     ty: Option<String>,
     scratch: Vec<String>,
+    unstable: bool,
     paragraphs: Vec<String>,
 }
 
 fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
+    let (unstable, comments) = take_unstable(name, comments)?;
     let mut family = None;
     let mut ty = None;
     let mut scratch = None;
@@ -438,6 +512,7 @@ fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
         family: family.unwrap_or_else(|| name.to_owned()),
         ty,
         scratch,
+        unstable,
         paragraphs,
     })
 }
@@ -468,6 +543,7 @@ struct Entry {
     declaration: String,
     family: String,
     ty: Option<String>,
+    unstable: bool,
     paragraphs: Vec<String>,
     fields: Vec<Field>,
 }
@@ -480,6 +556,7 @@ impl From<Struct> for Entry {
             declaration: item.declaration,
             family: item.family,
             ty: item.ty,
+            unstable: item.unstable,
             paragraphs: item.paragraphs,
             fields: item.fields,
         }
@@ -494,38 +571,66 @@ impl From<Function> for Entry {
             declaration: function.signature,
             family: function.family,
             ty: function.ty,
+            unstable: function.unstable,
             paragraphs: function.paragraphs,
             fields: Vec::new(),
         }
     }
 }
 
+// Appends a `heading` section listing `items` of the module at `path`, each with
+// its declaration and paragraphs. Appends nothing when `items` is empty.
+fn render_items(output: &mut String, heading: &str, path: &str, items: &[Item]) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    writeln!(
+        output,
+        "### {heading}\n\nModule: `{}::{}`\n",
+        crate::LIBRARY_PACKAGE,
+        path.replace('/', "::")
+    )?;
+    for item in items {
+        writeln!(
+            output,
+            "#### `{}`{}\n\n```wgsl\n{}\n```\n",
+            item.name,
+            unstable_marker(item.unstable),
+            item.declaration
+        )?;
+        for paragraph in &item.paragraphs {
+            writeln!(output, "{paragraph}\n")?;
+        }
+    }
+    Ok(())
+}
+
+// Returns the text that follows the heading of an item whose docs carry an
+// `@unstable` tag, or nothing for a stable item.
+fn unstable_marker(unstable: bool) -> &'static str {
+    if unstable { " (unstable)" } else { "" }
+}
+
 fn render_section(section: &str, modules: Vec<Module>, names: &[String]) -> Result<String> {
     let mut output = format!("{HEADER}# {section}\n\n");
     let mut family_modules = BTreeMap::new();
     for module in modules {
-        writeln!(output, "## Module `{}`\n", module.path)?;
+        writeln!(
+            output,
+            "## Module `{}`{}\n",
+            module.path,
+            unstable_marker(module.unstable)
+        )?;
         let mut families: BTreeMap<(Kind, String), Vec<Entry>> = BTreeMap::new();
         if !module.description.is_empty() {
             writeln!(output, "{}\n", module.description)?;
         }
-        if !module.constants.is_empty() {
-            writeln!(
-                output,
-                "### Constants\n\nModule: `{}::{}`\n",
-                crate::LIBRARY_PACKAGE,
-                module.path.replace('/', "::")
-            )?;
-        }
-        for constant in module.constants {
-            writeln!(
-                output,
-                "#### `{}`\n\n```wgsl\n{}\n```\n",
-                constant.name, constant.declaration
-            )?;
-            for paragraph in &constant.paragraphs {
-                writeln!(output, "{paragraph}\n")?;
-            }
+        for (heading, items) in [
+            ("Constants", &module.constants),
+            ("Pipeline overrides", &module.overrides),
+            ("Type aliases", &module.aliases),
+        ] {
+            render_items(&mut output, heading, &module.path, items)?;
         }
         let entries = module
             .structs
@@ -591,7 +696,9 @@ fn render_section(section: &str, modules: Vec<Module>, names: &[String]) -> Resu
                 v.ty.as_ref()
                     .and_then(|ty| names.iter().position(|name| name == ty))
             });
-            writeln!(output, "### {family}\n")?;
+            // A family is unstable when any of its versions is.
+            let unstable = variants.iter().any(|v| v.unstable);
+            writeln!(output, "### {family}{}\n", unstable_marker(unstable))?;
             let shared: Vec<_> = variants[0]
                 .paragraphs
                 .iter()

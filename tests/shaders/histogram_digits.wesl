@@ -1,12 +1,25 @@
+// Needs the `unrestricted_pointer_parameters` flag; without it, this fixture is empty.
+@if(unrestricted_pointer_parameters)
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
+@if(unrestricted_pointer_parameters)
+public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+@if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::WorkgroupContext;
-import nibe_gpu::collectives::histogram::histogram_16;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collectives::histogram::{Histogram, HistogramPool, histogram};
 
+@if(unrestricted_pointer_parameters)
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
+@if(unrestricted_pointer_parameters)
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
 
+@if(unrestricted_pointer_parameters)
+var<workgroup> pool: HistogramPool;
+
+@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
+    let digits = Histogram(0u, 16u);
     // Lanes past the end of `keys` pass bin `16`, which is not counted.
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
@@ -16,7 +29,7 @@ fn main(ctx: WorkgroupContext) {
     // call again for the remaining bins; every lane runs the same rounds.
     for (var first = 0u; first < 16u; first += WORKGROUP_SIZE) {
         let bin = first + ctx.index;
-        let range = histogram_16(digit, bin, ctx);
+        let range = histogram(&pool, digits, digit, bin, ctx);
         if bin < 16u {
             counts[bin] = range.count;
         }

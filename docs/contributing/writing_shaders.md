@@ -192,8 +192,36 @@ public struct Total_{{ t.name }} {
 ```
 
 Describe fields here rather than in the module introduction. Field comments
-cannot contain `variant(...)` or `scratch(...)` tags. Scratch tags apply only
-to functions.
+cannot contain `variant(...)`, `scratch(...)` or `unstable(...)` tags. Scratch
+tags apply only to functions.
+
+### Mark unstable APIs
+
+Mark an API that may change incompatibly, for example because a planned WESL
+feature could give it a better design, with the `unstable` macro. Pass one
+string saying why and what may replace it:
+
+```jinja2
+{% from "unstable.j2" import unstable %}
+
+/// Returns the next value.
+///
+{{ unstable("A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).") }}
+public fn next() -> u32 { ... }
+```
+
+- Put it in the doc comment of a public function, struct, constant, override
+  or alias, or pass `"//!"` as a second argument to mark a whole module from
+  its introduction. Mark a module when all of it may change, and leave its
+  items untagged.
+- It writes an `@unstable` tag line and a paragraph that starts with the
+  standard warning. `nibe doc` hides the tag and adds "(unstable)" to the
+  heading.
+- Nothing checks that stable code avoids unstable code. Mark a stable-looking
+  function unstable too when its signature or behavior depends on an unstable
+  API, as `collectives::sort::bucket_rank` does.
+- Remove the macro once the API is settled; the style guide asks for current
+  behavior only.
 
 ## Format and generate
 

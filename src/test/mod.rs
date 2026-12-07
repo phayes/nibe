@@ -10,7 +10,8 @@
 //!
 //! Name test functions with a `test_` prefix and give each one an
 //! `@expects(...)` attribute. Helpers use other names and have no expectation.
-//! Every module listed in [`TestInput::modules`] must contain at least one test.
+//! Every module listed in [`TestInput::modules`] must contain at least one test,
+//! unless [`CompileOptions::allow_modules_without_tests`] is set.
 //! Imported functions are callable helpers, not additional discovered tests.
 //!
 //! ```wesl
@@ -103,6 +104,35 @@
 //! set [`CompileOptions::enable_subgroups`] and enable any WESL conditional flags
 //! separately through [`CompileOptions::features`]. The execution device must
 //! have `wgpu::Features::SUBGROUP` enabled.
+//!
+//! # Pipeline overrides
+//!
+//! Give a test `@pipeline_override(NAME, value)` to set a pipeline-overridable
+//! constant for that test only. `NAME` is the override as the test module sees
+//! it, usually imported from a library; `value` is a literal of the override's
+//! type. Repeat the attribute to set several overrides.
+//!
+//! ```wesl
+//! override CAPACITY: u32;
+//! var<workgroup> items: array<u32, CAPACITY>;
+//!
+//! @pipeline_override(CAPACITY, 600u)
+//! @expects(600u)
+//! fn test_capacity() -> u32 {
+//!     return arrayLength(&items);
+//! }
+//! ```
+//!
+//! Compilation fails, naming the test, when:
+//!
+//! - `NAME` is not an override in the linked module;
+//! - the test sets the same override twice;
+//! - the value is not a literal of the override's type;
+//! - the test sets an override its [`Configuration::constants`] already set;
+//! - an override the test uses has no value: no default, and nothing sets it.
+//!
+//! Tests with different values still share one shader module; each test's
+//! values apply only to its own pipeline.
 //!
 //! # Compiling and running from Rust
 //!
@@ -230,6 +260,12 @@ pub struct CompileOptions {
     /// Allows subgroup operations and requires `wgpu::Features::SUBGROUP` on
     /// the device. Does not set any WESL conditional-compilation flags.
     pub enable_subgroups: bool,
+    /// Accepts modules with no `test_` functions, such as modules whose tests
+    /// are all behind a disabled `@if` flag, and lists them in
+    /// [`TestPlan::modules_without_tests`] instead of failing. Use this when
+    /// compiling under several flag combinations, and check that each module
+    /// has tests under at least one of them.
+    pub allow_modules_without_tests: bool,
 }
 
 impl Default for CompileOptions {
@@ -239,6 +275,7 @@ impl Default for CompileOptions {
             workgroups: vec![Configuration::new("workgroup_size=1", 1)],
             features: BTreeMap::new(),
             enable_subgroups: false,
+            allow_modules_without_tests: false,
         }
     }
 }
@@ -298,7 +335,9 @@ impl PlannedTest {
     pub fn entry_point(&self) -> &str {
         &self.entry_point
     }
-    /// Pipeline overrides present in this shader, keyed by name or numeric `@id`.
+    /// Pipeline override values for this test's pipeline, keyed by name or
+    /// numeric `@id`: its configuration's values for overrides the shader
+    /// declares, then the test's own `@pipeline_override` values.
     pub fn constants(&self) -> &[(String, f64)] {
         &self.constants
     }
@@ -312,6 +351,7 @@ impl PlannedTest {
 #[derive(Clone, Debug)]
 pub struct TestPlan {
     tests: Vec<PlannedTest>,
+    modules_without_tests: Vec<String>,
 }
 
 impl TestPlan {
@@ -324,6 +364,13 @@ impl TestPlan {
     /// Tests in execution order, including each selected configuration.
     pub fn tests(&self) -> &[PlannedTest] {
         &self.tests
+    }
+
+    /// Modules that compiled with no `test_` functions, in input order. Always
+    /// empty unless [`CompileOptions::allow_modules_without_tests`] is set.
+    /// [`Self::retain`] does not change this list.
+    pub fn modules_without_tests(&self) -> &[String] {
+        &self.modules_without_tests
     }
 }
 

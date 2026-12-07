@@ -264,6 +264,46 @@ Write ordinary functions, not `@compute` entry points. Test modules cannot
 declare resource bindings. See the [workgroup integration guide](../workgroup.md)
 for more about workgroup configuration.
 
+## Setting pipeline overrides
+
+Some library code depends on a pipeline override, a constant the host sets
+when it creates a pipeline, such as the length of a workgroup array. `nibe test`
+sets `WORKGROUP_SIZE` for every test. To set another override for one test,
+give it `@pipeline_override(NAME, value)`:
+
+```wesl
+import nibe_gpu::example::{BUFFER_SIZE, fill_buffer};
+
+@pipeline_override(BUFFER_SIZE, 600u)
+@expects(600u)
+fn test_fill_large_buffer() -> u32 {
+    return fill_buffer();
+}
+```
+
+- `NAME` is the override as the test module sees it, usually imported.
+- `value` is a literal of the override's type, such as `600u`, `-1i`, `0.5` or
+  `true`. Named constants and arithmetic are not supported.
+- Repeat the attribute to set several overrides. Tests in one file may set
+  different values; each value applies to its own test only.
+
+Compilation fails, naming the test, if `NAME` is not an override, if the test
+sets it twice or the value has the wrong type, if it is an override the runner
+already sets such as `WORKGROUP_SIZE`, or if an override the test uses has no
+value at all.
+
+## Testing code behind a feature flag
+
+A test file may put tests behind `@if(...)`, such as `@if(subgroups)`, along
+with the imports and helpers only they use. A file may have no tests under some
+flag combinations, but it must have at least one under some combination that
+`nibe check` and `nibe test` compile. Otherwise they report the module as
+having no tests, which catches a misspelled flag.
+
+`nibe check` and `nibe test` always set the `unrestricted_pointer_parameters`
+flag, since it only adds library code. Tests may call functions behind it
+without an `@if` of their own.
+
 ## Testing several types
 
 Test files are Jinja templates, just like library files. Use `types(...)` and

@@ -5,7 +5,12 @@ use crate::shader::{self, Linker};
 
 /// WESL feature-flag combinations the library is analyzed under, so functions
 /// behind `@if(...)` are checked too.
-const FEATURE_SETS: &[&[(&str, bool)]] = &[&[], &[("subgroups", true)]];
+const FEATURE_SETS: &[&[(&str, bool)]] = &[
+    &[],
+    &[("subgroups", true)],
+    &[(crate::POINTERS_FEATURE, true)],
+    &[("subgroups", true), (crate::POINTERS_FEATURE, true)],
+];
 
 /// Checks generated sources, scratch contracts, consumer fixtures, and shader tests.
 /// Uses `root` as the repository root and returns an error on the first failure.
@@ -17,20 +22,34 @@ pub fn run(root: &Path) -> Result<()> {
     let registry = crate::types::Registry::load(&root.join("src/types.toml"))?;
     let scratch_functions = check_scratch_tags(&library, &crate::variant::type_names(&registry))?;
     let fixtures = root.join("tests/shaders");
-    let linker = Linker::new(&library, &fixtures)?;
+    // Link fixtures as a consumer would, with and without the pointer feature.
     let mut count = 0;
-    for fixture in crate::generate::files(&fixtures)?
-        .iter()
-        .filter(|p| p.extension().is_some_and(|ext| ext == "wesl"))
-    {
-        let wgsl = linker.link(fixture)?;
-        shader::validate(&wgsl).with_context(|| format!("in {}", fixture.display()))?;
-        count += 1;
+    for pointers in [false, true] {
+        let linker =
+            Linker::with_features(&library, &fixtures, &[(crate::POINTERS_FEATURE, pointers)])?;
+        for fixture in crate::generate::files(&fixtures)?
+            .iter()
+            .filter(|p| p.extension().is_some_and(|ext| ext == "wesl"))
+        {
+            let wgsl = linker.link(fixture)?;
+            shader::validate(&wgsl).with_context(|| {
+                format!(
+                    "in {} ({}={pointers})",
+                    fixture.display(),
+                    crate::POINTERS_FEATURE
+                )
+            })?;
+            if pointers {
+                count += 1;
+            }
+        }
     }
-    let tests = crate::test_command::compile(root, &library)?.tests().len()
-        + crate::test_command::compile_subgroups(root, &library)?
-            .tests()
-            .len();
+    let plans = [
+        crate::test_command::compile(root, &library)?,
+        crate::test_command::compile_subgroups(root, &library)?,
+    ];
+    crate::test_command::ensure_every_module_tested(&plans.iter().collect::<Vec<_>>())?;
+    let tests: usize = plans.iter().map(|plan| plan.tests().len()).sum();
     println!(
         "Generated sources are fresh. {scratch_functions} public function(s) match their @scratch tags. \
          {count} downstream shader fixture(s) and {tests} GPU test(s) compiled and validated."

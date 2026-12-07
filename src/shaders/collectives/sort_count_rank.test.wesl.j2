@@ -1,16 +1,17 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::histogram_16;
+import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, HistogramPool, histogram};
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{
-    bucket_rank_16,
-    bucket_rank_256,
+    bucket_rank,
     count_bucket_rank_u32,
     count_sort_rank_u32,
     sort_rank_u32,
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
+
+var<workgroup> pool: HistogramPool;
 
 // Each test checks the counting rank against a closed form. Where a test also
 // calls `sort_rank_u32`, it checks it against the same closed form, never against
@@ -125,15 +126,16 @@ fn test_count_sort_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<
     return vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_count_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the collectives that share its storage, including the radix sort.
     let lane = ctx.index;
     let reversed = count_sort_rank_u32(~lane, false, ctx);
     let radix = sort_rank_u32(lane % 2u, ctx);
-    let counted = histogram_16(3u, 3u, ctx);
+    let counted = histogram(&pool, Histogram(0u, 16u), 3u, 3u, ctx);
     let placed = allocate_ranges_ordered(1u, ctx);
-    let ranked = bucket_rank_16(0u, ctx);
+    let ranked = bucket_rank(&pool, Histogram(0u, 16u), 0u, ctx);
     let scanned = exclusive_scan_sum_u32(2u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
     let again = count_sort_rank_u32(lane, false, ctx);
@@ -213,11 +215,12 @@ fn test_count_sort_rank_distinct_back_to_back_preserves_parent_scratch(
     );
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_lane_modulo_three(ctx: WorkgroupContext) -> vec4<bool> {
     // Keys `0`, `1`, `2` repeat. Key `k` starts after the lanes with smaller keys,
-    // and lane `j` is the `j / 3`-th lane with its key. `bucket_rank_16` must give
-    // the same, since every key is below 16.
+    // and lane `j` is the `j / 3`-th lane with its key. `bucket_rank` with 16
+    // buckets must give the same, since every key is below 16.
     let lane = ctx.index;
     let key = lane % 3u;
     var start = 0u;
@@ -225,7 +228,7 @@ fn test_count_bucket_rank_lane_modulo_three(ctx: WorkgroupContext) -> vec4<bool>
         start += (WORKGROUP_SIZE + 2u - smaller) / 3u;
     }
     let counted = count_bucket_rank_u32(key, ctx);
-    let radix = bucket_rank_16(key, ctx);
+    let radix = bucket_rank(&pool, Histogram(0u, 16u), key, ctx);
     return vec4(counted.start == start, counted.rank == lane / 3u, radix.start == start, radix.rank == lane / 3u);
 }
 
@@ -262,17 +265,18 @@ fn test_count_bucket_rank_descending_with_ties(ctx: WorkgroupContext) -> vec2<bo
     return vec2(placed.start == later, placed.rank == lane % 4u);
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_keeps_large_keys_apart(ctx: WorkgroupContext) -> vec4<bool> {
     // Even lanes pass `16` and odd lanes `4294967295u`. Each key is its own bucket,
-    // the evens first. `bucket_rank_16` instead pools both keys into one overflow
-    // bucket in lane order.
+    // the evens first. `bucket_rank` with 16 buckets instead pools both keys into
+    // one overflow bucket in lane order.
     let lane = ctx.index;
     let odd = lane % 2u == 1u;
     let key = select(16u, 4294967295u, odd);
     let evens = (WORKGROUP_SIZE + 1u) / 2u;
     let counted = count_bucket_rank_u32(key, ctx);
-    let radix = bucket_rank_16(key, ctx);
+    let radix = bucket_rank(&pool, Histogram(0u, 16u), key, ctx);
     return vec4(
         counted.start == select(0u, evens, odd),
         counted.rank == lane / 2u,
@@ -327,6 +331,7 @@ fn test_count_bucket_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec
     return vec4(first.rank == lane / 2u, first_kept, second.rank == lane, second_kept);
 }
 
+@pipeline_override(HISTOGRAM_POOL_SIZE, 256u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the counting sort rank, the radix bucket rank and the collectives
@@ -334,7 +339,7 @@ fn test_count_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     let lane = ctx.index;
     let first = count_bucket_rank_u32(lane % 2u, ctx);
     let reversed = count_sort_rank_u32(~lane, false, ctx);
-    let radix = bucket_rank_256(7u, ctx);
+    let radix = bucket_rank(&pool, Histogram(0u, 256u), 7u, ctx);
     let scanned = exclusive_scan_sum_u32(1u, ctx);
     let again = count_bucket_rank_u32(~lane, ctx);
     let evens = (WORKGROUP_SIZE + 1u) / 2u;
