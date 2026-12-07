@@ -1,0 +1,37 @@
+import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::core::arena::{Arena, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release};
+import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram, histogram_read};
+
+var<workgroup> arena: Arena;
+var<workgroup> atomic_words: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+
+@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@expects(vec4<bool>(true))
+fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> vec4<bool> {
+    arena_init(&arena, 16u, ctx);
+    let first = arena_acquire(&arena, 7u, ctx);
+    var result = vec4<bool>(false);
+    if first != ARENA_EXHAUSTED {
+        let parent = Histogram(first, 7u);
+        let initial = histogram(&atomic_words, parent, 2u, 2u, ctx);
+        let second = arena_acquire(&arena, 9u, ctx);
+        var nested = false;
+        if second != ARENA_EXHAUSTED {
+            let counted = histogram(&atomic_words, Histogram(second, 9u), 8u, 8u, ctx);
+            nested = second == 7u && counted.count == WORKGROUP_SIZE;
+            arena_release(&arena, second, ctx);
+        }
+        let kept = histogram_read(&atomic_words, parent, 2u);
+        arena_release(&arena, first, ctx);
+        let whole = arena_acquire(&arena, 16u, ctx);
+        var reused = false;
+        if whole != ARENA_EXHAUSTED {
+            let counted = histogram(&atomic_words, Histogram(whole, 16u), 15u, 15u, ctx);
+            reused = whole == 0u && counted.count == WORKGROUP_SIZE;
+            arena_release(&arena, whole, ctx);
+        }
+        result = vec4(initial.count == WORKGROUP_SIZE, nested,
+            kept.start == 0u && kept.count == WORKGROUP_SIZE, reused);
+    }
+    return result;
+}
