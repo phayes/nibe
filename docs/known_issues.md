@@ -352,9 +352,35 @@ The draft inline pass reports this while parsing; Naga 30.0.2 reports it in
 validation, as `Argument 0 value ... doesn't match the type ...`. Arrays passed
 by value, and aliases of structs and vectors, are not affected.
 
-**What callers can do.** Declare the storage with the alias the function uses.
-For `collectives::histogram`, declare pools as `var<workgroup> pool:
-HistogramPool;`.
+**What callers can do.** Write the array type directly in both the function's
+pointer parameter and the storage declaration, as `collectives::histogram`
+does. If a function uses an alias, declare its storage with that same alias.
 
 The [investigation](dev/issues/naga-array-alias-pointer/README.md) has the
 reproduction and the shapes that fail.
+
+## Derived array lengths can panic during Naga specialization
+
+**Platforms:** Naga's pipeline-constant specialization, before GPU execution.
+Reproduced on Nibe's pinned fork at `2227b0f`; other versions have not been
+checked. Not yet reported upstream; no fixed version is established.
+
+A workgroup array length such as `2u * N`, where `N` is an override, creates an
+unnamed internal override. A later named override can trigger a
+`HandleVec::insert` assertion in `process_overrides`. Parsing and validation
+succeed; specialization panics instead of returning a shader or diagnostic.
+
+**What callers can do.** Name the derived length:
+
+```wgsl
+override N: u32 = 4u;
+override WORDS: u32 = 2u * N;
+var<workgroup> words: array<u32, WORDS>;
+```
+
+Direct override lengths and constant lengths also pass. Nibe's arena tests use
+the named-length workaround. The arena itself manages offsets and imposes no
+array declaration, so its API is unaffected.
+
+The [investigation](dev/issues/naga-derived-array-size/README.md) includes a
+minimal shader, a standalone Rust reproducer, passing controls, and the cause.

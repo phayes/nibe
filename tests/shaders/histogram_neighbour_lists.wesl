@@ -8,7 +8,6 @@ import nibe_gpu::workgroup::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::histogram::{
     Histogram,
-    HistogramPool,
     histogram_add,
     histogram_begin,
     histogram_claim,
@@ -25,7 +24,7 @@ import nibe_gpu::collectives::histogram::{
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
 @if(unrestricted_pointer_parameters)
-var<workgroup> pool: HistogramPool;
+var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)

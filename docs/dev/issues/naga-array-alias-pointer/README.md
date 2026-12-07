@@ -41,10 +41,9 @@ page.
   (an alias gives two `array(...)` constructors different types; closed, with
   a request to file it separately). A comment on #7501 with this reproduction
   would add the pointer case.
-- **Effect on Nibe:** `nibe_gpu::collectives::histogram` publishes
-  `HistogramPool`, an alias of an override-sized array, and its functions take
-  pointers to it. Callers must declare their pools with the alias; the module
-  documentation says so.
+- **Effect on Nibe:** `nibe_gpu::collectives::histogram` avoids this issue by
+  writing `array<atomic<u32>, HISTOGRAM_POOL_SIZE>` directly in its pointer
+  parameters and caller declarations (case D below).
 
 ## Which shapes fail
 

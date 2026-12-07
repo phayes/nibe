@@ -193,11 +193,11 @@ calls. `nibe_gpu::collectives::histogram` works this way.
   `@if(unrestricted_pointer_parameters)`, including the imports only they use.
   Nibe's tests always build with the flag; `nibe check` also links the library
   and fixtures without it.
-- **Publish the type.** A workgroup array's length must be fixed when the
-  pipeline is created, so declare a `public override` for it, with no default
-  when no length suits most callers, and a `public alias` for the array. Tell
-  callers to declare their storage with the alias: Naga treats the alias and
-  the written-out array as different types; see
+- **Publish the array length.** A workgroup array's length must be fixed when
+  the pipeline is created, so declare a `public override` for it, with no default
+  when no length suits most callers. Write the array type directly in pointer
+  parameters and caller declarations, using the same override. Avoid aliases:
+  Naga treats an alias and the written-out array as different pointer types; see
   [known issues](../known_issues.md#pointers-to-aliased-arrays-in-naga).
 - **Describe regions with values.** A struct of offsets and lengths lets one
   array hold several regions, of lengths chosen at runtime. State the bounds

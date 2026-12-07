@@ -6,32 +6,29 @@ public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{Histogram, HistogramPool, histogram};
+import nibe_gpu::collectives::histogram::{
+    Histogram, histogram, histogram_read,
+};
 
 @if(unrestricted_pointer_parameters)
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @if(unrestricted_pointer_parameters)
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-
 @if(unrestricted_pointer_parameters)
-var<workgroup> pool: HistogramPool;
+var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
     let digits = Histogram(0u, 16u);
-    // Lanes past the end of `keys` pass bin `16`, which is not counted.
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
         digit = keys[ctx.index] & 15u;
     }
-    // Each lane asks about one bin per call. Workgroups smaller than 16 lanes
-    // call again for the remaining bins; every lane runs the same rounds.
-    for (var first = 0u; first < 16u; first += WORKGROUP_SIZE) {
-        let bin = first + ctx.index;
-        let range = histogram(&pool, digits, digit, bin, ctx);
-        if bin < 16u {
-            counts[bin] = range.count;
-        }
+    let own_bin = histogram(&pool, digits, digit, digit, ctx);
+
+    // Read every bin, including when there are fewer invocations than bins.
+    for (var bin = ctx.index; bin < 16u; bin += WORKGROUP_SIZE) {
+        counts[bin] = histogram_read(&pool, digits, bin).count;
     }
 }

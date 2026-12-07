@@ -22,6 +22,23 @@ the crossover depends on key bits; the note gives the measured figures.
 High-value library work to start soon: items 1 to 3 under
 [Textures and grids](#textures-and-grids).
 
+## Shared workgroup arenas
+
+`core::arena` provides collective stack allocation over caller-owned workgroup
+storage. The core checks capacity; callers currently enforce ownership and
+reverse-order release.
+
+- [ ] **Host-side lifetime checking.** Define module contracts for claims,
+  borrowing, and releases, then check composed entry points for overlapping live
+  regions, stale uses, and invalid release order. Distinguish proven-safe paths
+  from unsupported control flow. Calculate peak capacity, including nested
+  calls; explore assigning static offsets when sizes and lifetimes permit it.
+- [ ] **Optional runtime debug checks.** Track live claims and generations to
+  diagnose double releases, wrong-arena releases, invalid release order, stale
+  handles, and exhaustion. Use checked or instrumented accesses for bounds and
+  use-after-release detection; raw buffer accesses bypass handle checks. Keep
+  debug bookkeeping optional and preserve collective uniformity on failure.
+
 ## Textures and grids
 
 Functions for images and volumes treated as 2D and 3D grids, whether stored in

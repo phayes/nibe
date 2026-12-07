@@ -2,7 +2,6 @@ import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::histogram::{
     HISTOGRAM_POOL_SIZE,
     Histogram,
-    HistogramPool,
     histogram,
     histogram_add,
     histogram_begin,
@@ -12,7 +11,7 @@ import nibe_gpu::collectives::histogram::{
     histogram_read,
 };
 
-var<workgroup> pool: HistogramPool;
+var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 
 // How many times each slot was claimed, in tests whose total stays within
 // `WORKGROUP_SIZE` (at most 1024).

@@ -62,14 +62,14 @@
 //! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
 //! public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
 //! import nibe_gpu::workgroup::WorkgroupContext;
-//! import nibe_gpu::collectives::histogram::{Histogram, HistogramPool};
+//! import nibe_gpu::collectives::histogram::Histogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
 //!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
 //! @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 //! @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 //!
-//! var<workgroup> pool: HistogramPool;
+//! var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -101,7 +101,7 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{Histogram, HistogramPool, histogram};
+import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
 import nibe_gpu::collectives::scratch::scratch_1a;
 {% from "unstable.j2" import unstable %}
 
@@ -218,7 +218,7 @@ fn exchange(word: u32, destination: u32, position: u32) -> u32 {
 ///
 {{ scratch("1a") }}
 @if(unrestricted_pointer_parameters)
-public fn bucket_rank(pool: ptr<workgroup, HistogramPool>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank {
+public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank {
     require_workgroup_config();
     // The bucket starts where the histogram's range for the key starts; keys past
     // the last bucket get the number of counted lanes. The histogram's lane `0`

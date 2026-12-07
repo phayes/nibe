@@ -1,10 +1,10 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::scratch_1a;
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, HistogramPool, histogram};
+import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: HistogramPool;
+var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 
 // A value no count reaches, for pool words outside the histogram under test.
 const UNTOUCHED: u32 = 0xdeadbeefu;

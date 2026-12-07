@@ -3,7 +3,6 @@ import nibe_gpu::collectives::scratch::scratch_1a;
 import nibe_gpu::collectives::histogram::{
     HISTOGRAM_POOL_SIZE,
     Histogram,
-    HistogramPool,
     histogram,
     histogram_add,
     histogram_begin,
@@ -12,7 +11,7 @@ import nibe_gpu::collectives::histogram::{
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: HistogramPool;
+var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
 
 {#
   Each size has a test-name suffix, WESL expressions for where its histogram
