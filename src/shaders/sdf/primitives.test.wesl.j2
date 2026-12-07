@@ -1,14 +1,19 @@
 // Check distances against hand-calculated values, using right triangles with
 // simple side lengths where needed. The absolute tolerance of 1e-5 allows
 // for floating-point rounding at the coordinate sizes used here.
+import nibe_gpu::math::consts::{pi, tau};
 import nibe_gpu::math::float::comparison::approx_eq_each_vec4f;
 import nibe_gpu::sdf::primitives::{
+    sdf_box_frame_vec3f,
     sdf_box_vec2f,
     sdf_box_vec3f,
     sdf_capped_cylinder_vec3f,
+    sdf_capped_torus_vec3f,
     sdf_capsule_vec2f,
     sdf_capsule_vec3f,
     sdf_circle_vec2f,
+    sdf_ellipsoid_vec3f,
+    sdf_gyroid_vec3f,
     sdf_infinite_cylinder_vec3f,
     sdf_line_vec2f,
     sdf_oriented_box_vec2f,
@@ -492,4 +497,323 @@ fn test_sdf_rounded_box_corners_vec2f_boundaries() -> vec4<bool> {
         sdf_rounded_box_corners_vec2f(vec2f(3.2, -2.6), half_extents, vec4f(0.0, 2.0, 0.0, 0.0)),
     );
     return approx_eq_each_vec4f(result, vec4f(5.0, 2.0, -1.0, 0.0), tolerance, 0.0);
+}
+
+// Capped tori lie in the xz plane like `sdf_torus_vec3f`, with the arc
+// centred on +z. Each test places points beyond the ends, where a full
+// torus would give a smaller distance.
+
+// A half ring of major radius 3 and tube radius 1, over z >= 0, with ends
+// at (±3, 0, 0). Check the tube centre on +z (-1), above it (3), 4 below
+// the end at +x (3; a full torus gives 1), and 3 out and 4 below the end
+// at -x (4).
+@expects(vec4<bool>(true))
+fn test_sdf_capped_torus_vec3f() -> vec4<bool> {
+    let half_angle = vec2f(1.0, 0.0);
+    let result = vec4f(
+        sdf_capped_torus_vec3f(vec3f(0.0, 0.0, 3.0), 3.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(0.0, 4.0, 3.0), 3.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(3.0, 0.0, -4.0), 3.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(-6.0, 0.0, -4.0), 3.0, 1.0, half_angle),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-1.0, 3.0, 3.0, 4.0), tolerance, 0.0);
+}
+
+// An arc of major radius 5 and tube radius 1, reaching (sin, cos) =
+// (0.6, 0.8) either side of +z, so its ends are at (±3, 0, 4). Check the
+// tube centre on +z (-1), and points 5 beyond each end along the circle's
+// tangent (4 each; a full torus gives about 1.07). A point 1 outside the
+// circle in the direction of the end is on the surface (0).
+@expects(vec4<bool>(true))
+fn test_sdf_capped_torus_vec3f_partial_arc() -> vec4<bool> {
+    let half_angle = vec2f(0.6, 0.8);
+    let result = vec4f(
+        sdf_capped_torus_vec3f(vec3f(0.0, 0.0, 5.0), 5.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(7.0, 0.0, 1.0), 5.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(-7.0, 0.0, 1.0), 5.0, 1.0, half_angle),
+        sdf_capped_torus_vec3f(vec3f(3.6, 0.0, 4.8), 5.0, 1.0, half_angle),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-1.0, 4.0, 4.0, 0.0), tolerance, 0.0);
+}
+
+// Points on the symmetry plane x = 0. A full ring of major radius 3 and
+// tube radius 1 has points 2 outside its circle on +z and -z (1 each).
+// For the arc of the previous test, a point at y = 4 beyond the gap, on
+// -z, is 13 from either end (12), and one at y = 4 on +z is 5 from the
+// circle (4).
+@expects(vec4<bool>(true))
+fn test_sdf_capped_torus_vec3f_symmetry_plane() -> vec4<bool> {
+    let full = vec2f(0.0, -1.0);
+    let partial = vec2f(0.6, 0.8);
+    let result = vec4f(
+        sdf_capped_torus_vec3f(vec3f(0.0, 0.0, 5.0), 3.0, 1.0, full),
+        sdf_capped_torus_vec3f(vec3f(0.0, 0.0, -5.0), 3.0, 1.0, full),
+        sdf_capped_torus_vec3f(vec3f(0.0, 4.0, -8.0), 5.0, 1.0, partial),
+        sdf_capped_torus_vec3f(vec3f(0.0, 4.0, 8.0), 5.0, 1.0, partial),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.0, 1.0, 12.0, 4.0), tolerance, 0.0);
+}
+
+// Box frames: the outer size matches `sdf_box_vec3f`, but the faces are open.
+
+// For a frame of full size (6, 4, 2) with bars 0.5 wide, check the centre
+// of the +z face (1.5 to the nearest bar; a solid box gives 0), beyond a
+// corner with negative coordinates (5), the middle of a bar (-0.25), and
+// a point on a bar's inner face (0).
+@expects(vec4<bool>(true))
+fn test_sdf_box_frame_vec3f() -> vec4<bool> {
+    let half_extents = vec3f(3.0, 2.0, 1.0);
+    let result = vec4f(
+        sdf_box_frame_vec3f(vec3f(0.0, 0.0, 1.0), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(-6.0, 6.0, -1.0), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(0.0, -1.75, 0.75), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(1.0, 1.5, 0.9), half_extents, 0.25),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.5, 5.0, -0.25, 0.0), tolerance, 0.0);
+}
+
+// With zero thickness the frame is the box's edges: the centre of the +z
+// face of the box above is 2 from the nearest edge, and (0, 5, 5) is 5
+// from the edge at y = 2, z = 1. With the largest `half_thickness`, a cube of
+// half-size 2 is solid: its centre is 2 inside, and (0, 0, 5) is 3 away.
+@expects(vec4<bool>(true))
+fn test_sdf_box_frame_vec3f_boundaries() -> vec4<bool> {
+    let half_extents = vec3f(3.0, 2.0, 1.0);
+    let result = vec4f(
+        sdf_box_frame_vec3f(vec3f(0.0, 0.0, 1.0), half_extents, 0.0),
+        sdf_box_frame_vec3f(vec3f(0.0, 5.0, 5.0), half_extents, 0.0),
+        sdf_box_frame_vec3f(vec3f(0.0, 0.0, 0.0), vec3f(2.0), 2.0),
+        sdf_box_frame_vec3f(vec3f(0.0, 0.0, 5.0), vec3f(2.0), 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 5.0, -2.0, 3.0), tolerance, 0.0);
+}
+
+// For the frame of full size (6, 4, 2) with bars 0.5 wide, check points
+// whose nearest bar runs along y or z, not x: the centre of the +x face
+// (0.5 to a y bar), the middle of a y bar (-0.25), the middle of a z bar
+// (-0.25), and a point 1 beyond a z bar in both x and y (√2).
+@expects(vec4<bool>(true))
+fn test_sdf_box_frame_vec3f_each_axis() -> vec4<bool> {
+    let half_extents = vec3f(3.0, 2.0, 1.0);
+    let result = vec4f(
+        sdf_box_frame_vec3f(vec3f(3.0, 0.0, 0.0), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(2.75, 0.0, 0.75), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(2.75, 1.75, 0.0), half_extents, 0.25),
+        sdf_box_frame_vec3f(vec3f(4.0, 3.0, 0.0), half_extents, 0.25),
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.5, -0.25, -0.25, sqrt(2.0)), tolerance, 0.0);
+}
+
+// Inside a corner of a cube frame of half-size 2 with bars 1 wide, the
+// point (1.3, 1.3, 1.5) is 0.3 from two inner faces of the vertical bar,
+// but those faces are covered by the other bars. Its true depth is
+// 0.3√2 ≈ 0.424, to the inner edge along x = y = 1. The result must be
+// negative and no deeper than that.
+@expects(vec2<bool>(true))
+fn test_sdf_box_frame_vec3f_inner_corner_bound() -> vec2<bool> {
+    let result = sdf_box_frame_vec3f(vec3f(1.3, 1.3, 1.5), vec3f(2.0), 0.5);
+    return vec2(0.0 > result, result >= -0.3 * sqrt(2.0) - tolerance);
+}
+
+// At the centre of a cube frame of half-size 2, the bars on opposite sides
+// approach and then overlap as `half_thickness` grows:
+// - 0.5: the centre is outside, √2 from the nearest bars.
+// - 1: opposite bars touch on the middle planes, so the centre lies in
+//   the frame, but the result is 0 on that seam.
+// - 1.5: the bars overlap, and the result -1 is less deep than the true
+//   depth of 2, since the overlapping bars fill the cube.
+// - 2: the frame is a solid cube, exact at its centre (-2).
+@expects(vec4<bool>(true))
+fn test_sdf_box_frame_vec3f_overlapping_bars() -> vec4<bool> {
+    let half_extents = vec3f(2.0);
+    let centre = vec3f(0.0);
+    let result = vec4f(
+        sdf_box_frame_vec3f(centre, half_extents, 0.5),
+        sdf_box_frame_vec3f(centre, half_extents, 1.0),
+        sdf_box_frame_vec3f(centre, half_extents, 1.5),
+        sdf_box_frame_vec3f(centre, half_extents, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(sqrt(2.0), 0.0, -1.0, -2.0), tolerance, 0.0);
+}
+
+// Ellipsoids: exact on the axes outside, at the centre, and for spheres.
+
+// With radii (1, 2, 3), check beyond each axis's surface point (2, 3, 4)
+// and a point on the surface in the xy plane (0).
+@expects(vec4<bool>(true))
+fn test_sdf_ellipsoid_vec3f() -> vec4<bool> {
+    let radii = vec3f(1.0, 2.0, 3.0);
+    let result = vec4f(
+        sdf_ellipsoid_vec3f(vec3f(3.0, 0.0, 0.0), radii),
+        sdf_ellipsoid_vec3f(vec3f(0.0, -5.0, 0.0), radii),
+        sdf_ellipsoid_vec3f(vec3f(0.0, 0.0, 7.0), radii),
+        sdf_ellipsoid_vec3f(vec3f(0.6, 1.6, 0.0), radii),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 3.0, 4.0, 0.0), tolerance, 0.0);
+}
+
+// The centre of an ellipsoid with radii (1, 2, 3) is 1 from the nearest
+// surface point (-1). A sphere of radius 2 is exact outside (3), inside
+// (-1), and on its surface (0).
+@expects(vec4<bool>(true))
+fn test_sdf_ellipsoid_vec3f_centre_and_sphere() -> vec4<bool> {
+    let result = vec4f(
+        sdf_ellipsoid_vec3f(vec3f(0.0), vec3f(1.0, 2.0, 3.0)),
+        sdf_ellipsoid_vec3f(vec3f(0.0, 3.0, 4.0), vec3f(2.0)),
+        sdf_ellipsoid_vec3f(vec3f(1.0, 0.0, 0.0), vec3f(2.0)),
+        sdf_ellipsoid_vec3f(vec3f(0.0, -1.2, 1.6), vec3f(2.0)),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-1.0, 3.0, -1.0, 0.0), tolerance, 0.0);
+}
+
+// The centre's depth is the smallest radius, whichever axis it is on:
+// y for radii (3, 1, 2) and (3, 1.5, 2), z for (2, 3, 1), and x for
+// (4, 6, 5).
+@expects(vec4<bool>(true))
+fn test_sdf_ellipsoid_vec3f_centre_smallest_radius() -> vec4<bool> {
+    let result = vec4f(
+        sdf_ellipsoid_vec3f(vec3f(0.0), vec3f(3.0, 1.0, 2.0)),
+        sdf_ellipsoid_vec3f(vec3f(0.0), vec3f(2.0, 3.0, 1.0)),
+        sdf_ellipsoid_vec3f(vec3f(0.0), vec3f(3.0, 1.5, 2.0)),
+        sdf_ellipsoid_vec3f(vec3f(0.0), vec3f(4.0, 6.0, 5.0)),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-1.0, -1.0, -1.5, -4.0), tolerance, 0.0);
+}
+
+// Off the axes, check the bound against known surface points of the
+// ellipsoid with radii (1, 2, 3):
+// - (0, 0, 2) is inside, √5/3 ≈ 0.745 from the surface point
+//   (√5/3, 0, 2), so its depth is at most that. Dividing by the gradient
+//   length here would give a depth of 1.
+// - (3, 4, 0) is outside, 2.4√2 ≈ 3.39 from the surface point
+//   (0.6, 1.6, 0), so its distance is at most that.
+@expects(vec4<bool>(true))
+fn test_sdf_ellipsoid_vec3f_bound() -> vec4<bool> {
+    let radii = vec3f(1.0, 2.0, 3.0);
+    let inside = sdf_ellipsoid_vec3f(vec3f(0.0, 0.0, 2.0), radii);
+    let outside = sdf_ellipsoid_vec3f(vec3f(3.0, 4.0, 0.0), radii);
+    return vec4(
+        0.0 > inside,
+        inside >= -sqrt(5.0) / 3.0 - tolerance,
+        outside > 0.0,
+        outside <= 2.4 * sqrt(2.0) + tolerance,
+    );
+}
+
+// Points along the surface normal off the axes. For a surface point `s`
+// with outward unit normal `n`, an ellipsoid is convex, so `s + t n` is
+// exactly `t` outside, and `s - t n` is at most `t` deep. With radii
+// (1, 2, 3), the normal at `s` points along `s / radii²`.
+// - At s = (0.6, 1.6, 0), with n along (3, 2, 0), and at
+//   s = (2/3, 4/3, 1), with n along (6, 3, 1), a point 0.1 outside gives
+//   at most 0.1 and, this close to the surface, at least 0.097.
+// - At the same surface points, a point 0.5 inside gives a depth of at
+//   most 0.5. Dividing by the gradient length there gives about 0.57 and
+//   0.59, overstating the depth.
+@expects(vec4<bool>(true))
+fn test_sdf_ellipsoid_vec3f_along_normal() -> vec4<bool> {
+    let radii = vec3f(1.0, 2.0, 3.0);
+    let s1 = vec3f(0.6, 1.6, 0.0);
+    let n1 = normalize(vec3f(3.0, 2.0, 0.0));
+    let s2 = vec3f(2.0, 4.0, 3.0) / 3.0;
+    let n2 = normalize(vec3f(6.0, 3.0, 1.0));
+    let outside = vec2f(
+        sdf_ellipsoid_vec3f(s1 + 0.1 * n1, radii),
+        sdf_ellipsoid_vec3f(s2 + 0.1 * n2, radii),
+    );
+    let inside = vec2f(
+        sdf_ellipsoid_vec3f(s1 - 0.5 * n1, radii),
+        sdf_ellipsoid_vec3f(s2 - 0.5 * n2, radii),
+    );
+    let outside_ok = (outside >= vec2f(0.097)) & (outside <= vec2f(0.1 + tolerance));
+    let inside_ok = (inside < vec2f(0.0)) & (inside >= vec2f(-0.5 - tolerance));
+    return vec4(outside_ok, inside_ok);
+}
+
+// Gyroids: WGSL permits an error of 2^-11 in each `sin` and `cos`, so the
+// three products can together be off by about 6 * 2^-11 ≈ 0.003.
+const gyroid_tolerance = 0.004;
+
+// At (π/2, 0, 0) with scale 1, only sin(x) cos(y) is nonzero (1). Halving
+// the point and doubling the scale halves the result (0.5), and negating
+// the scale leaves it unchanged. At (π/2, π, 0) the field is -1; the
+// mirror-image gyroid, with sin(x) cos(z) and so on, gives 1.
+@expects(vec4<bool>(true))
+fn test_sdf_gyroid_vec3f() -> vec4<bool> {
+    let result = vec4f(
+        sdf_gyroid_vec3f(vec3f(0.5 * pi, 0.0, 0.0), 1.0),
+        sdf_gyroid_vec3f(vec3f(0.25 * pi, 0.0, 0.0), 2.0),
+        sdf_gyroid_vec3f(vec3f(0.25 * pi, 0.0, 0.0), -2.0),
+        sdf_gyroid_vec3f(vec3f(0.5 * pi, pi, 0.0), 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.0, 0.5, 0.5, -1.0), gyroid_tolerance, 0.0);
+}
+
+// The origin is on the surface (0), and (-π/2, 0, 0) is on the negative
+// side (-1). A thousand periods away along x or y, in either direction,
+// the field repeats the value at (±π/2, 0, 0).
+@expects(vec4<bool>(true))
+fn test_sdf_gyroid_vec3f_sign_and_period() -> vec4<bool> {
+    let result = vec4f(
+        sdf_gyroid_vec3f(vec3f(0.0), 1.0),
+        sdf_gyroid_vec3f(vec3f(-0.5 * pi, 0.0, 0.0), 1.0),
+        sdf_gyroid_vec3f(vec3f(0.5 * pi, 1000.0 * tau, 0.0), 1.0),
+        sdf_gyroid_vec3f(vec3f(-0.5 * pi - 1000.0 * tau, 0.0, 0.0), 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.0, -1.0, 1.0, -1.0), gyroid_tolerance, 0.0);
+}
+
+// Phases at and above 2^23, where an `f32` holds no fraction, are whole
+// periods. With scale 2π, each unit of a coordinate is one period, so a
+// coordinate of 2^23 acts as 0, and 0.25 and 0.75 as π/2 and 3π/2:
+// - x = 2^23, z = 0.25: only sin(z) cos(x) is nonzero (1 / 2π).
+// - x = 0.25, y = 2^23: only sin(x) cos(y) is nonzero (1 / 2π).
+// - y = 0.25, z = -2^24: only sin(y) cos(z) is nonzero (1 / 2π).
+// - x = 2^23 + 1, z = 0.75: only sin(z) cos(x) is nonzero (-1 / 2π).
+// Wrapping a half-period-shifted phase would lose the shift here and
+// negate each lane.
+@expects(vec4<bool>(true))
+fn test_sdf_gyroid_vec3f_large_phase() -> vec4<bool> {
+    let scale = f32(tau);
+    let result = vec4f(
+        sdf_gyroid_vec3f(vec3f(8388608.0, 0.0, 0.25), scale),
+        sdf_gyroid_vec3f(vec3f(0.25, 8388608.0, 0.0), scale),
+        sdf_gyroid_vec3f(vec3f(0.0, 0.25, -16777216.0), scale),
+        sdf_gyroid_vec3f(vec3f(8388609.0, 0.0, 0.75), scale),
+    );
+    let expected = vec4f(1.0, 1.0, 1.0, -1.0) / tau;
+    return approx_eq_each_vec4f(result, expected, gyroid_tolerance, 0.0);
+}
+
+// The field's gradient is at most √3 long, so dividing by √3 gives a
+// bound. Estimate the gradient by central differences over a 7 × 7 × 7
+// grid covering one period at scale 2, and check that the longest is at
+// most √3 and, at the origin, close to it. A missing division by `scale`
+// would double every gradient.
+//
+// The tolerance covers two errors in each gradient component. Each
+// result may be off by 0.003 / 2, and the difference divides by
+// 2 * step = 0.1, giving 0.03. The central difference also falls short
+// by a factor of about 1 - (step * scale)² / 6 ≈ 0.998. Over three
+// components, the length is within about 0.06 of the true value.
+@expects(vec2<bool>(true))
+fn test_sdf_gyroid_vec3f_gradient_bound() -> vec2<bool> {
+    let scale = 2.0;
+    let step = 0.05;
+    let spacing = tau / (scale * 7.0);
+    var longest = 0.0;
+    for (var i = 0u; i < 343u; i++) {
+        let point = vec3f(f32(i % 7u), f32((i / 7u) % 7u), f32(i / 49u)) * spacing;
+        let gradient = vec3f(
+            sdf_gyroid_vec3f(point + vec3f(step, 0.0, 0.0), scale)
+                - sdf_gyroid_vec3f(point - vec3f(step, 0.0, 0.0), scale),
+            sdf_gyroid_vec3f(point + vec3f(0.0, step, 0.0), scale)
+                - sdf_gyroid_vec3f(point - vec3f(0.0, step, 0.0), scale),
+            sdf_gyroid_vec3f(point + vec3f(0.0, 0.0, step), scale)
+                - sdf_gyroid_vec3f(point - vec3f(0.0, 0.0, step), scale),
+        ) / (2.0 * step);
+        longest = max(longest, length(gradient));
+    }
+    let gradient_tolerance = 0.07;
+    return vec2(longest <= sqrt(3.0) + gradient_tolerance, longest >= sqrt(3.0) - gradient_tolerance);
 }

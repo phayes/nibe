@@ -7,9 +7,12 @@
 //! exact distance unless the function says it is a bound: a value with the
 //! right sign that is never larger in magnitude than the true distance, so a
 //! ray-marching step of that size never crosses the surface.
+//! `sdf_gyroid_vec3f` is the exception: it returns a field that is zero on
+//! its surface but is neither a distance nor a bound, as its documentation
+//! explains.
 //!
-//! Most shapes sit at the origin, aligned with the axes; the torus and the
-//! cylinders without endpoints run along y. The capsule, oriented box and
+//! Most shapes sit at the origin, aligned with the axes; the torus, the
+//! capped torus and the cylinders without endpoints run along y. The capsule, oriented box and
 //! oriented cylinder instead take endpoints `a` and `b` in the same frame as
 //! `point`. To place a shape elsewhere, pass the point in the shape's own
 //! frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
@@ -36,6 +39,7 @@
 //! large compared with the small distance being measured.
 
 import nibe_gpu::geom::segment::{segment_distance_vec2f, segment_distance_vec3f};
+import nibe_gpu::math::consts::{below_pi_f32, tau};
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
 {% macro max_component(v) -%}
 {% if t.lanes == 3 %}max(max({{ v }}.x, {{ v }}.y), {{ v }}.z){% else %}max({{ v }}.x, {{ v }}.y){% endif %}
@@ -147,6 +151,40 @@ public fn sdf_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32) ->
     return length(offset) - minor_radius;
 }
 
+/// Returns the signed distance from `point` to a capped torus: part of a
+/// torus, cut off with rounded ends. It is centred on the origin with its
+/// axis of symmetry along y, like `sdf_torus_vec3f`.
+///
+/// The tube follows an arc of the circle of `major_radius` in the xz plane.
+/// The arc is centred on the +z axis and extends by the same angle toward
+/// +x and toward −x. The shape contains all points within `minor_radius` of
+/// the arc, so each end is a hemisphere.
+///
+/// `half_angle_sin_cos` is `vec2f(sin(a), cos(a))`, where `a` is the angle
+/// from +z to each end of the arc. It must have length 1, and `a` must be
+/// greater than 0 and no greater than π, so the first component is
+/// nonnegative. For a full ring, pass `vec2f(0.0, -1.0)` or use
+/// `sdf_torus_vec3f`.
+///
+/// Both radii must be nonnegative. The result is exact outside the shape.
+/// Inside, it is exact when `minor_radius` is no greater than `major_radius`
+/// and the tube doesn't overlap itself across the gap between its ends;
+/// otherwise it is a bound.
+///
+@must_use
+public fn sdf_capped_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32, half_angle_sin_cos: vec2f) -> f32 {
+    // The shape is symmetric across the yz plane, so fold x to positive
+    // and measure in the plane of the ring.
+    let ring_point = vec2f(abs(point.x), point.z);
+
+    // Within the arc's angle, the nearest arc point is on the circle in
+    // the point's direction; beyond it, the nearest is the end of the arc.
+    let to_circle = vec2f(length(ring_point) - major_radius, point.y);
+    let to_end = vec3f(ring_point - major_radius * half_angle_sin_cos, point.y);
+    let within_arc = ring_point.x * half_angle_sin_cos.y <= ring_point.y * half_angle_sin_cos.x;
+    return select(length(to_end), length(to_circle), within_arc) - minor_radius;
+}
+
 /// Returns the signed distance from `point` to a solid cylinder with flat ends.
 /// The cylinder is centred on the origin with its axis along y.
 ///
@@ -212,6 +250,145 @@ public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32 {
 public fn sdf_rounded_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32, edge_radius: f32) -> f32 {
     // Round a smaller cylinder outward to keep the requested outer dimensions.
     return sdf_capped_cylinder_vec3f(point, radius - edge_radius, half_height - edge_radius) - edge_radius;
+}
+
+/// Returns the signed distance from `point` to the frame of a box: its
+/// twelve edges, each a solid bar with a square cross-section, and no
+/// faces. The box is centred on the origin and aligned with the axes.
+///
+/// `half_extents` sets the outer size, as for `sdf_box_vec3f`. Each bar is
+/// `2 * half_thickness` wide and flush with the outer faces, so it reaches
+/// that far inward from each face it touches.
+///
+/// Every component of `half_extents` must be nonnegative. `half_thickness`
+/// must be nonnegative and no greater than the smallest component of
+/// `half_extents`. Zero `half_thickness` gives the distance to the box's
+/// edges, with no negative results. At the largest `half_thickness`,
+/// opposite bars meet in the middle; for a cube, the frame becomes a solid
+/// box.
+///
+/// The result is exact outside the frame and a bound inside it:
+///
+/// - Where bars meet at a corner, points near the inner edges between them
+///   are deeper than the result says.
+/// - Where opposite bars overlap across the middle of the box, the result
+///   can be much less deep than the true distance.
+/// - When `2 * half_thickness` equals a component of `half_extents`,
+///   opposite bars just touch on the middle plane across that axis, and
+///   the result is zero there instead of negative.
+///
+@must_use
+public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness: f32) -> f32 {
+    // The frame is symmetric across each coordinate plane, so fold the
+    // point into the positive octant. There, each axis has one bar, centred
+    // `half_thickness` inside the two faces it touches.
+    let folded = abs(point);
+    let from_bar = folded - (half_extents - half_thickness);
+
+    // Take the nearest of the three bars.
+    let along_x = sdf_box_vec3f(
+        vec3f(folded.x, from_bar.y, from_bar.z),
+        vec3f(half_extents.x, half_thickness, half_thickness),
+    );
+    let along_y = sdf_box_vec3f(
+        vec3f(from_bar.x, folded.y, from_bar.z),
+        vec3f(half_thickness, half_extents.y, half_thickness),
+    );
+    let along_z = sdf_box_vec3f(
+        vec3f(from_bar.x, from_bar.y, folded.z),
+        vec3f(half_thickness, half_thickness, half_extents.z),
+    );
+    return min(min(along_x, along_y), along_z);
+}
+
+/// Returns a signed distance bound from `point` to an ellipsoid centred on
+/// the origin and aligned with the axes. `radii` gives the distance from
+/// the centre to the surface along each axis.
+///
+/// Every component of `radii` must be positive. The components of
+/// `point / radii` and `point / (radii * radii)` must be less than
+/// $`2^{63}`$ in magnitude, which a point far from a very small ellipsoid
+/// can exceed.
+///
+/// When all three radii are equal, the ellipsoid is a sphere and the
+/// result is exact. Otherwise the result is a bound:
+///
+/// - Outside, it approaches the true distance near the surface and along
+///   the axes. Elsewhere it falls short by a factor that depends on the
+///   direction and grows with the difference between the radii.
+/// - Inside, it is exact at the centre but elsewhere can be much less deep
+///   than the true distance, most of all in a strongly flattened or
+///   elongated ellipsoid.
+///
+/// The result's gradient changes length, but not direction, as it crosses
+/// the surface. For the most consistent normals, estimate them from points
+/// just outside, as a ray march does.
+///
+@must_use
+public fn sdf_ellipsoid_vec3f(point: vec3f, radii: vec3f) -> f32 {
+    // `scaled` is 1 on the surface and grows by at most 1 / min(radii) per
+    // unit of distance, so scaling its deficit by the smallest radius
+    // gives an inside bound. At the centre, the smallest radius is also the
+    // true depth.
+    let scaled = length(point / radii);
+    if (scaled <= 1.0) {
+        return (scaled - 1.0) * min(min(radii.x, radii.y), radii.z);
+    }
+
+    // Outside, `scaled` is convex, so its excess divided by its gradient
+    // length is a bound. That gradient length is
+    // `length(point / (radii * radii)) / scaled`, which is positive here.
+    return scaled * (scaled - 1.0) / length(point / (radii * radii));
+}
+
+/// Returns a field for a gyroid, a smooth surface that repeats in every
+/// direction and divides space into two interlocking channels. The
+/// surface is where the result is zero: the result is negative in one
+/// channel and positive in the other.
+///
+/// The field is `(sin(x) cos(y) + sin(y) cos(z) + sin(z) cos(x)) / scale`,
+/// where `x`, `y` and `z` are the components of `point * scale`. The pattern
+/// repeats every $`2\pi / |scale|`$ along each axis. `scale` must be nonzero;
+/// its sign does not change the result.
+///
+/// The two channels are mirror images of each other, so each is a twisting
+/// labyrinth of opposite handedness. The negative channel is the one
+/// containing the point `(-π / (2 |scale|), 0, 0)`; negate the result to
+/// make the other channel the inside. Some libraries use the mirror-image
+/// formula `sin(x) cos(z) + sin(y) cos(x) + sin(z) cos(y)`; to match it,
+/// pass `point.yxz`.
+///
+/// The result is not a distance or a bound. Its magnitude can exceed the
+/// distance to the surface by up to a factor of √3, and can also be much
+/// smaller than it. Divide the result by `sqrt_3` (from `math::consts`)
+/// when a bound is needed, for example when choosing a ray-marching step.
+/// For a sheet around the surface, pass the bound to `sdf_shell_f32` in
+/// `sdf::operators`. The sheet is thicker where the field changes slowly,
+/// so its thickness varies over the surface: `half_thickness` sets the
+/// thinnest part, not a uniform wall.
+///
+/// The result is within about $`3 \cdot 2^{-10} / |scale|`$ of the exact
+/// field for the rounded phase `point * scale / tau`; this accounts for the
+/// error WGSL permits in `sin` and `cos`. The phase counts periods along
+/// each axis; adding whole periods to its rounded value does not change
+/// the result, regardless of the phase magnitude. About
+/// $`23 - \log_2(|point \cdot scale / 2\pi|)`$ bits of a period remain in
+/// each component of the phase, so keep it small for smooth results.
+///
+@must_use
+public fn sdf_gyroid_vec3f(point: vec3f, scale: f32) -> f32 {
+    // Remove whole periods from each coordinate's phase. The subtraction is
+    // exact and leaves at most half a period, so the arguments to `sin` and
+    // `cos` stay within [-π, π], where WGSL bounds their error.
+    let phase = point * (scale / tau);
+    let angle = (2.0 * below_pi_f32) * (phase - round(phase));
+
+    // The √3 factor in the documentation: the x component of the field's
+    // gradient, `cos(x) cos(y) - sin(x) sin(z)`, is at most
+    // `sqrt(cos(y)² + sin(z)²)` in magnitude by the Cauchy–Schwarz
+    // inequality, and likewise for y and z. Those three bounds' squares sum
+    // to 3, so the gradient length is at most √3, reached at the origin.
+    return dot(sin(angle), cos(angle.yzx)) / scale;
 }
 
 /// Returns the signed distance from `point` to a rectangle at any angle. One
