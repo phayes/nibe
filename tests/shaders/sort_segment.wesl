@@ -9,7 +9,10 @@ import nibe_gpu::workgroup::scratch::scratch_max_missing;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::sort::sort_segment_u32;
 
-// Where each row's segment starts in `dst`, relative to where it starts in `src`.
+// Offset in words from each row's source start to its destination start.
+// Row `r` writes its sorted output starting at `offsets[r] + DST_SHIFT` in
+// `dst`. A nonzero shift exercises different source and destination offsets
+// and leaves a prefix available for checking unintended writes.
 @if(unrestricted_pointer_parameters)
 override DST_SHIFT: u32 = 0u;
 

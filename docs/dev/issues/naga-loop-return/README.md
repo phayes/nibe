@@ -63,7 +63,8 @@ is a proposal, not a tested patch.
 until a claim succeeds or no candidate is left. Written with `return` inside
 `loop`, they failed validation in every shader test. They now use a `while`
 loop that breaks, with one `return` after it; the behavior and tests are
-unchanged.
+unchanged. `collections::id_counter` `id_counter_take` and
+`id_counter_take_up_to` were written the same way from the start.
 
 Downstream shaders can work around it the same way: leave the loop with
 `break` and return after it, as in `control.wgsl`.

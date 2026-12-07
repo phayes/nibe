@@ -96,7 +96,9 @@ fn test_div_ceil_components() -> vec2u {
 ```
 
 Supported results are `bool`, `i32`, `u32`, `f32`, vectors of those types,
-and `f32` matrices. Arrays, structs, and functions without a return value are
+`f32` matrices, and fixed-size arrays of those scalar types, such as
+`array<u32, 6>`. Use an array when a test checks more values than fit in a
+`vec4`. Arrays of vectors, structs, and functions without a return value are
 not supported as test results.
 
 The expectation must match the result's type and shape. Every component must
@@ -105,12 +107,13 @@ two components equal to four; `@expects(4u)` does not automatically expand
 to a vector. Matrix constructors list columns.
 
 `@expects` takes exactly one expression made from literals and scalar,
-vector, or matrix constructors. For example:
+vector, matrix, or array constructors. For example:
 
 ```wesl
 @expects(-3i)
 @expects(vec3f(1.0, 2.0, 3.0))
 @expects(mat2x2f(vec2f(1.0, 0.0), vec2f(0.0, 1.0)))
+@expects(array<u32, 5>(0u, 3u, 0xffffffffu, 7u, 10u))
 ```
 
 Named constants, arithmetic such as `@expects(2u + 2u)`, and calls to ordinary
@@ -389,7 +392,8 @@ reports:
     lane 0 Vector(1): expected 3u, received 2u
 ```
 
-Indices start at zero. A matrix mismatch identifies its column and row;
+Indices start at zero. A vector or array mismatch identifies its index
+(`Vector(1)`, `Array(4)`). A matrix mismatch identifies its column and row;
 numbered matrix assertions run down each column before moving to the next.
 For workgroup tests, the report also identifies the workgroup size and failing
 lanes. Long failure lists are abbreviated.

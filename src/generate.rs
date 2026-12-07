@@ -31,7 +31,11 @@ pub fn files(root: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// Which templates under `src/shaders/` [`render`] turns into modules.
+/// Selection of library or test templates under `src/shaders/` for [`render`].
+///
+/// Choose `Library` to render reusable shader modules or `Tests` to render
+/// `.test.wesl.j2` templates. Test outputs omit the `.test` filename marker,
+/// so render the two selections into separate trees.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Templates {
     /// Library modules: every `.wesl.j2` template except `.test.wesl.j2` ones.

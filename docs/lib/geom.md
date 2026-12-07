@@ -2365,7 +2365,13 @@ about 1.1e-19. Every function applies this rule before anything else.
 
 ### LineIntersection
 
-Where two 2D lines meet, as returned by `line_intersection_vec2f`.
+Intersection flags and line parameters returned by `line_intersection_vec2f`.
+
+When `crosses` is true, reconstruct the intersection as
+`p0 + t * (p1 - p0)` or `q0 + u * (q1 - q0)`. These parameters can lie
+outside `[0, 1]` because the lines extend beyond their defining points.
+When `coincident` is true, the lines overlap everywhere and there is no
+unique intersection point.
 
 <div class="nibe-variants" data-family="LineIntersection" data-axes="type">
 
@@ -3031,7 +3037,13 @@ for the grid contract.
 
 ### SegmentIntersection
 
-Where two 2D segments meet, as returned by `segment_intersection_vec2f`.
+Intersection status and segment parameters returned by
+`segment_intersection_vec2f`.
+
+When `hit` is true, `t` and `u` lie in `[0, 1]` and locate the shared point
+along each segment. Reconstruct it as `p0 + t * (p1 - p0)`. For overlapping
+collinear segments, the result identifies the shared point closest to
+`p0`; when `hit` is false, both parameters are zero.
 
 <div class="nibe-variants" data-family="SegmentIntersection" data-axes="type">
 

@@ -1,0 +1,516 @@
+import nibe_gpu::collections::id_counter::{
+    IdCounter,
+    id_counter_none,
+    id_counter_take,
+    id_counter_take_batch,
+    id_counter_take_up_to,
+};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+
+// `ids` holds the counter's words: `next` at word 1 and `refused` at word 2,
+// between guard words 0 and 3. Tests set the counter words themselves, since
+// the buffer's fill is the guard value.
+//
+// `records` holds one result per lane from word 0, a second from word 1024,
+// one mark word per ID from word 2048, and a tally at word 5120.
+@group(1) @binding(0) var<storage, read_write> ids: array<atomic<u32>>;
+@group(1) @binding(1) var<storage, read_write> records: array<atomic<u32>>;
+
+const guard = 0x5a5a5a5au;
+const none = 0xffffffffu;
+const second_result = 1024u;
+const marks = 2048u;
+const max_marked_ids = 3072u;
+const tally = 5120u;
+
+fn counter_of(capacity: u32) -> IdCounter {
+    return IdCounter(1u, 2u, capacity);
+}
+
+fn next() -> u32 {
+    return atomicLoad(&ids[1u]);
+}
+
+fn refused() -> u32 {
+    return atomicLoad(&ids[2u]);
+}
+
+fn set_counter(start: u32, refused_count: u32) {
+    atomicStore(&ids[1u], start);
+    atomicStore(&ids[2u], refused_count);
+}
+
+fn guards_intact() -> bool {
+    return atomicLoad(&ids[0u]) == guard && atomicLoad(&ids[3u]) == guard;
+}
+
+// Adds 1 to the mark of each ID from `first` up to `first + count`.
+fn mark(first: u32, count: u32) {
+    for (var id = first; id < first + count; id++) {
+        atomicAdd(&records[marks + id], 1u);
+    }
+}
+
+// True if, among IDs `lane`, `lane + WORKGROUP_SIZE`, ... below
+// `max_marked_ids`, every ID from `start` up to `end` was marked once and
+// every other ID not at all.
+fn marked_once_between(start: u32, end: u32, lane: u32) -> bool {
+    var ok = true;
+    for (var id = lane; id < max_marked_ids; id += WORKGROUP_SIZE) {
+        ok &= atomicLoad(&records[marks + id]) == select(0u, 1u, id >= start && id < end);
+    }
+    return ok;
+}
+
+// The number of IDs lane `lane` asks for in the uneven tests: 1, 2 or 3.
+fn uneven_count(lane: u32) -> u32 {
+    return lane % 3u + 1u;
+}
+
+// The sum of `uneven_count` over every lane.
+fn uneven_total() -> u32 {
+    var total = 0u;
+    for (var lane = 0u; lane < WORKGROUP_SIZE; lane++) {
+        total += uneven_count(lane);
+    }
+    return total;
+}
+
+// Lanes `lane % 4 == 0` ask for nothing; the rest ask for `uneven_count`.
+fn sparse_count(lane: u32) -> u32 {
+    return select(uneven_count(lane), 0u, lane % 4u == 0u);
+}
+
+fn sparse_total() -> u32 {
+    var total = 0u;
+    for (var lane = 0u; lane < WORKGROUP_SIZE; lane++) {
+        total += sparse_count(lane);
+    }
+    return total;
+}
+
+// Setup step: lane 0 sets the counter to start at 0, or at 7.
+fn start_at_zero(lane: u32) {
+    if lane == 0u {
+        set_counter(0u, 0u);
+    }
+}
+
+fn start_at_seven(lane: u32) {
+    if lane == 0u {
+        set_counter(7u, 0u);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// One invocation
+
+// Ten IDs: 3 and 4 fit, the next 4 don't (3 are left), 3 fit exactly, then
+// nothing is left. Ends with `next` and `refused`.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(array<u32, 7>(0u, 3u, 0xffffffffu, 7u, 0xffffffffu, 10u, 5u))
+fn test_take_hands_out_consecutive_ids() -> array<u32, 7> {
+    set_counter(0u, 0u);
+    let counter = counter_of(10u);
+    let a = id_counter_take(&ids, counter, 3u);
+    let b = id_counter_take(&ids, counter, 4u);
+    let c = id_counter_take(&ids, counter, 4u);
+    let d = id_counter_take(&ids, counter, 3u);
+    let e = id_counter_take(&ids, counter, 1u);
+    return array(a, b, c, d, e, next(), refused());
+}
+
+// A refused take leaves `next` alone and adds its count to `refused`.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec4u(7u, 4u, 0xffffffffu, 5u))
+fn test_take_refusal_changes_only_refused() -> vec4u {
+    set_counter(0u, 0u);
+    let counter = counter_of(10u);
+    _ = id_counter_take(&ids, counter, 7u);
+    _ = id_counter_take(&ids, counter, 4u);
+    let after_refusal = vec2u(next(), refused());
+    _ = id_counter_take(&ids, counter, 3u);
+    let full = id_counter_take(&ids, counter, 1u);
+    return vec4u(after_refusal, full, refused());
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(true)
+fn test_take_leaves_guards() -> bool {
+    set_counter(0u, 0u);
+    let counter = counter_of(10u);
+    _ = id_counter_take(&ids, counter, 10u);
+    _ = id_counter_take(&ids, counter, 1u);
+    _ = id_counter_take_up_to(&ids, counter, 1u);
+    return guards_intact();
+}
+
+// The counter may start above zero; the IDs below it are never handed out.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec3u(5u, 8u, 9u))
+fn test_take_starts_at_initial_next() -> vec3u {
+    set_counter(5u, 0u);
+    let counter = counter_of(9u);
+    return vec3u(id_counter_take(&ids, counter, 3u), id_counter_take(&ids, counter, 1u), next());
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec4u(0xffffffffu, 0xffffffffu, 0u, 4u))
+fn test_take_zero_returns_none() -> vec4u {
+    set_counter(4u, 7u);
+    let counter = counter_of(10u);
+    let all = id_counter_take(&ids, counter, 0u);
+    let grant = id_counter_take_up_to(&ids, counter, 0u);
+    return vec4u(all, grant.first, grant.count, next());
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(7u)
+fn test_take_zero_refuses_nothing() -> u32 {
+    set_counter(10u, 7u);
+    let counter = counter_of(10u);
+    _ = id_counter_take(&ids, counter, 0u);
+    _ = id_counter_take_up_to(&ids, counter, 0u);
+    return refused();
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec4u(0xffffffffu, 0xffffffffu, 0u, 3u))
+fn test_take_from_zero_capacity() -> vec4u {
+    set_counter(0u, 0u);
+    let counter = counter_of(0u);
+    let all = id_counter_take(&ids, counter, 1u);
+    let grant = id_counter_take_up_to(&ids, counter, 2u);
+    return vec4u(all, grant.first, next(), refused());
+}
+
+// At the largest capacity the last ID is 0xfffffffe. Asking past it must not
+// wrap around to small IDs.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(array<u32, 5>(0xffffffffu, 0xfffffffdu, 0xffffffffu, 0xffffffffu, 4u))
+fn test_take_at_largest_capacity() -> array<u32, 5> {
+    set_counter(0xfffffffdu, 0u);
+    let counter = counter_of(0xffffffffu);
+    let a = id_counter_take(&ids, counter, 3u);
+    let b = id_counter_take(&ids, counter, 2u);
+    let c = id_counter_take(&ids, counter, 1u);
+    return array(a, b, c, next(), refused());
+}
+
+// Every ID of the largest counter in one request.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec3u(0u, 0xffffffffu, 0u))
+fn test_take_every_id_at_once() -> vec3u {
+    set_counter(0u, 0u);
+    return vec3u(id_counter_take(&ids, counter_of(0xffffffffu), 0xffffffffu), next(), refused());
+}
+
+// Ten IDs: 6 fit, then 4 of the next 6, then none of 3. `refused` counts the
+// 2 and the 3 not granted.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(array<u32, 8>(0u, 6u, 6u, 4u, 0xffffffffu, 0u, 10u, 5u))
+fn test_take_up_to_grants_what_is_left() -> array<u32, 8> {
+    set_counter(0u, 0u);
+    let counter = counter_of(10u);
+    let a = id_counter_take_up_to(&ids, counter, 6u);
+    let b = id_counter_take_up_to(&ids, counter, 6u);
+    let c = id_counter_take_up_to(&ids, counter, 3u);
+    return array(a.first, a.count, b.first, b.count, c.first, c.count, next(), refused());
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec4u(0xfffffffeu, 1u, 0xffffffffu, 0xfffffffeu))
+fn test_take_up_to_at_largest_capacity() -> vec4u {
+    set_counter(0xfffffffeu, 0u);
+    let grant = id_counter_take_up_to(&ids, counter_of(0xffffffffu), 0xffffffffu);
+    return vec4u(grant.first, grant.count, next(), refused());
+}
+
+// `refused` stops at 0xffffffff instead of wrapping to a small count.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@expects(vec3u(0xfffffff8u, 0xffffffffu, 0xffffffffu))
+fn test_refused_saturates() -> vec3u {
+    set_counter(0u, 0xfffffff0u);
+    let counter = counter_of(0u);
+    _ = id_counter_take(&ids, counter, 8u);
+    let below = refused();
+    _ = id_counter_take(&ids, counter, 0x20u);
+    let saturated = refused();
+    _ = id_counter_take_up_to(&ids, counter, 1u);
+    return vec3u(below, saturated, refused());
+}
+
+// Two counters in one buffer: words 1 and 2, and words 5 and 6, with guards
+// at 0, 3, 4 and 7. The second has one ID left, 100.
+fn set_two_counters() {
+    set_counter(0u, 0u);
+    atomicStore(&ids[5u], 100u);
+    atomicStore(&ids[6u], 0u);
+}
+
+const first_counter = IdCounter(1u, 2u, 10u);
+const second_counter = IdCounter(5u, 6u, 101u);
+
+// The takes' results, then all eight words of the buffer.
+@buffer(ids, 8u, 0x5a5a5a5au)
+@expects(array<u32, 11>(
+    0u, 100u, 0xffffffffu,
+    0x5a5a5a5au, 2u, 0u, 0x5a5a5a5au, 0x5a5a5a5au, 101u, 1u, 0x5a5a5a5au,
+))
+fn test_counters_are_independent() -> array<u32, 11> {
+    set_two_counters();
+    let a = id_counter_take(&ids, first_counter, 2u);
+    let b = id_counter_take(&ids, second_counter, 1u);
+    let c = id_counter_take(&ids, second_counter, 1u);
+    var words = array<u32, 11>();
+    words[0] = a;
+    words[1] = b;
+    words[2] = c;
+    for (var i = 0u; i < 8u; i++) {
+        words[3u + i] = atomicLoad(&ids[i]);
+    }
+    return words;
+}
+
+// ---------------------------------------------------------------------------
+// Lanes taking IDs at once with `id_counter_take`
+
+fn take_uneven(lane: u32) {
+    let first = id_counter_take(&ids, counter_of(4096u), uneven_count(lane));
+    atomicStore(&records[lane], first);
+    if first != none {
+        mark(first, uneven_count(lane));
+    }
+}
+
+// With room for everyone, every lane gets its IDs, and together they cover
+// `0` up to the total exactly once.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_uneven)
+@expects(vec4<bool>(true))
+fn test_take_concurrent_with_room(lane: u32) -> vec4<bool> {
+    let total = uneven_total();
+    return vec4(
+        atomicLoad(&records[lane]) != none,
+        next() == total && refused() == 0u,
+        marked_once_between(0u, total, lane),
+        guards_intact(),
+    );
+}
+
+// Room for half the lanes, rounded up, when each asks for one ID.
+fn half_capacity() -> u32 {
+    return (WORKGROUP_SIZE + 1u) / 2u;
+}
+
+fn take_one_of_half(lane: u32) {
+    let first = id_counter_take(&ids, counter_of(half_capacity()), 1u);
+    atomicStore(&records[lane], first);
+    if first != none {
+        mark(first, 1u);
+        atomicAdd(&records[tally], 1u);
+    }
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_one_of_half)
+@expects(vec4<bool>(true))
+fn test_take_concurrent_fills_capacity(lane: u32) -> vec4<bool> {
+    let capacity = half_capacity();
+    let first = atomicLoad(&records[lane]);
+    return vec4(
+        first == none || first < capacity,
+        next() == capacity && atomicLoad(&records[tally]) == capacity,
+        refused() == WORKGROUP_SIZE - capacity,
+        marked_once_between(0u, capacity, lane),
+    );
+}
+
+// Each lane asks for two IDs from an odd capacity. A take that granted the
+// last ID alone would be partial, so the last ID must stay unused.
+fn pair_capacity() -> u32 {
+    return WORKGROUP_SIZE | 1u;
+}
+
+fn take_pairs(lane: u32) {
+    let first = id_counter_take(&ids, counter_of(pair_capacity()), 2u);
+    atomicStore(&records[lane], first);
+    if first != none {
+        mark(first, 2u);
+    }
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_pairs)
+@expects(vec4<bool>(true))
+fn test_take_concurrent_is_all_or_nothing(lane: u32) -> vec4<bool> {
+    let used = pair_capacity() - 1u;
+    let first = atomicLoad(&records[lane]);
+    return vec4(
+        first == none || first % 2u == 0u,
+        next() == used,
+        refused() == 2u * (WORKGROUP_SIZE - used / 2u),
+        marked_once_between(0u, used, lane),
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Lanes taking IDs at once with `id_counter_take_up_to`
+
+// Every lane asks for 3 IDs; there are WORKGROUP_SIZE + 1.
+fn take_up_to_three(lane: u32) {
+    let grant = id_counter_take_up_to(&ids, counter_of(WORKGROUP_SIZE + 1u), 3u);
+    atomicStore(&records[lane], grant.first);
+    atomicStore(&records[second_result + lane], grant.count);
+    if grant.count != 0u {
+        mark(grant.first, grant.count);
+    }
+    if grant.count != 0u && grant.count < 3u {
+        atomicAdd(&records[tally], 1u);
+    }
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_up_to_three)
+@expects(vec4<bool>(true))
+fn test_take_up_to_concurrent_fills_capacity(lane: u32) -> vec4<bool> {
+    let capacity = WORKGROUP_SIZE + 1u;
+    let first = atomicLoad(&records[lane]);
+    let count = atomicLoad(&records[second_result + lane]);
+    return vec4(
+        count <= 3u && (count == 0u) == (first == none),
+        next() == capacity && refused() == 3u * WORKGROUP_SIZE - capacity,
+        // At most one grant is partial: the one that took the last IDs.
+        atomicLoad(&records[tally]) <= 1u,
+        marked_once_between(0u, capacity, lane),
+    );
+}
+
+// ---------------------------------------------------------------------------
+// `id_counter_take_batch`
+
+fn take_sparse_batch(ctx: WorkgroupContext) {
+    let first = id_counter_take_batch(&ids, counter_of(4096u), sparse_count(ctx.index), ctx);
+    atomicStore(&records[ctx.index], first);
+    if first != none {
+        mark(first, sparse_count(ctx.index));
+    }
+}
+
+// Every asking lane gets its IDs; lanes that ask for none get `none`.
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_sparse_batch)
+@expects(vec4<bool>(true))
+fn test_take_batch_with_room(lane: u32) -> vec4<bool> {
+    let first = atomicLoad(&records[lane]);
+    let total = sparse_total();
+    return vec4(
+        (first == none) == (sparse_count(lane) == 0u),
+        next() == total && refused() == 0u,
+        marked_once_between(0u, total, lane),
+        guards_intact(),
+    );
+}
+
+// The counter starts at 7, with room for exactly the workgroup's total.
+fn take_exact_batch(ctx: WorkgroupContext) {
+    let first = id_counter_take_batch(&ids, counter_of(7u + uneven_total()), uneven_count(ctx.index), ctx);
+    atomicStore(&records[ctx.index], first);
+    if first != none {
+        mark(first, uneven_count(ctx.index));
+    }
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_seven)
+@setup(take_exact_batch)
+@expects(vec4<bool>(true))
+fn test_take_batch_exact_fit(lane: u32) -> vec4<bool> {
+    let end = 7u + uneven_total();
+    let first = atomicLoad(&records[lane]);
+    return vec4(
+        first >= 7u && first < end,
+        next() == end,
+        refused() == 0u,
+        marked_once_between(7u, end, lane),
+    );
+}
+
+// One ID short of the workgroup's total: nobody gets any.
+fn take_short_batch(ctx: WorkgroupContext) {
+    let first = id_counter_take_batch(&ids, counter_of(6u + uneven_total()), uneven_count(ctx.index), ctx);
+    atomicStore(&records[ctx.index], first);
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_seven)
+@setup(take_short_batch)
+@expects(vec4<bool>(true))
+fn test_take_batch_refuses_whole_workgroup(lane: u32) -> vec4<bool> {
+    return vec4(
+        atomicLoad(&records[lane]) == none,
+        next() == 7u,
+        refused() == uneven_total(),
+        guards_intact(),
+    );
+}
+
+// Two batches in a row: the second continues where the first ended, and
+// lanes that asked for nothing in the first ask in the second.
+fn take_two_batches(ctx: WorkgroupContext) {
+    let counter = counter_of(4096u);
+    let a = id_counter_take_batch(&ids, counter, sparse_count(ctx.index), ctx);
+    let b = id_counter_take_batch(&ids, counter, 1u, ctx);
+    atomicStore(&records[second_result + ctx.index], b);
+    if a != none {
+        mark(a, sparse_count(ctx.index));
+    }
+    if b != none {
+        mark(b, 1u);
+    }
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_two_batches)
+@expects(vec4<bool>(true))
+fn test_take_batch_twice(lane: u32) -> vec4<bool> {
+    let first_total = sparse_total();
+    let end = first_total + WORKGROUP_SIZE;
+    let b = atomicLoad(&records[second_result + lane]);
+    return vec4(
+        b >= first_total && b < end,
+        next() == end,
+        refused() == 0u,
+        marked_once_between(0u, end, lane),
+    );
+}
+
+// A workgroup where nobody asks gets nothing and changes nothing, even with
+// no room left.
+fn take_empty_batch(ctx: WorkgroupContext) {
+    let first = id_counter_take_batch(&ids, counter_of(0u), 0u, ctx);
+    atomicStore(&records[ctx.index], first);
+}
+
+@buffer(ids, 4u, 0x5a5a5a5au)
+@buffer(records, 5124u, 0u)
+@setup(start_at_zero)
+@setup(take_empty_batch)
+@expects(vec3u(0xffffffffu, 0u, 0u))
+fn test_take_batch_of_nothing(lane: u32) -> vec3u {
+    return vec3u(atomicLoad(&records[lane]), next(), refused());
+}

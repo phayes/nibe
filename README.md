@@ -34,6 +34,7 @@ Nibe is built around several principles:
 
 - **General-purpose computing:** Algorithms and computational primitives applicable across a broad range of GPU workloads.
 - **Composability:** Reusable WESL modules that can be combined into larger shader programs.
+- **Workgroup memory reuse:** Enable large, complex kernels through careful management of allocation lifetimes and shared scratch buffers. Applications and libraries cooperatively reuse temporary storage between operations to minimize workgroup memory pressure.
 - **Portability:** Built on WebGPU-compatible shader technologies. Should work on almost any GPU, including on the web.
 - **Performance:** Efficient algorithms designed around GPU parallelism and hierarchical memory.
 - **Explicit contracts:** Clearly documented requirements for correctness.

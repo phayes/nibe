@@ -180,7 +180,10 @@ Fields:
 
 - `increment: U64`
 
-  Which stream the generator follows.
+  State increment that selects the generator's stream. Set by the
+  constructor and unchanged by draws. Choose a stream through
+  `pcg32_from_seed_stream`; do not edit this field directly, because the
+  increment must remain odd.
 
 </div>
 

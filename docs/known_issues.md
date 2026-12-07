@@ -221,6 +221,49 @@ compiler, so treat them as observed, not exhaustive. The
 [investigation](dev/issues/metal-u32-divmod/README.md) has the reproductions
 and the probe results.
 
+## Intermittent wrong results on Apple Silicon
+
+**Platforms:** Metal on Apple Silicon. Observed on one Apple M1 Max
+(MacBookPro18,4) running macOS 26.7.3 (25G342), with wgpu 30.0.2 and Nibe's
+pinned wgpu fork. Not tested on other machines.
+
+**Status:** open in Apple's Metal stack. Not reported to Apple. No fix known.
+
+A Metal compute pipeline can occasionally return a wrong result when it is
+dispatched again with exactly the same inputs. Most dispatches are right; a
+small fraction give a value wrong by far more than rounding, and the command
+buffer still completes without an error. The same shader passes when run
+again.
+
+The defect is not in Nibe, Naga or wgpu:
+
+- The Metal source that Naga generates fails the same way when compiled and
+  dispatched through the Metal API directly, without wgpu.
+- A small hand-written Metal kernel also fails, but only when a helper
+  function is not inlined.
+- Turning fast math off does not stop it.
+
+**When it shows up.** It is not tied to one function. In Nibe it appears as a
+GPU test that fails in a full `nibe test` run, a different test each time, and
+passes when rerun:
+
+- Several `noise::` tests have failed this way, among them tests in
+  `noise::fractal`, `noise::simplex`, `noise::value` and `noise::gradient`.
+- On 2026-12-07, `math::integer::div_ceil::test_div_ceil_constant_2147483649_by_lane_u32`
+  failed in 2 of 1023 lanes with subgroups enabled. It passed in every one of
+  10 later runs of its module, and in a full run. It is not the
+  [unsigned division defect](#unsigned-division-and-remainder-on-apple-silicon):
+  that one needs a constant dividend of `4294967168` or more and fails the same
+  way every time.
+
+It is much more frequent when several GPU workloads run at once. Running
+`nibe test noise::` alone gave no failures in 23 runs. Two or three at once
+gave a failure in 10 of 61 runs.
+
+**What to do.** Rerun a test that fails this way. Treat a failure as a real
+bug only if it reproduces, or if it is in code you have just changed. Run one
+GPU test process at a time when you need a clean result.
+
 ## Hexadecimal float literals in WESL
 
 **Platforms:** every backend, when shaders are parsed by the `wesl` crate.

@@ -42,10 +42,14 @@ fn api_compiles_typed_expectations_without_a_repository_or_gpu() {
         fn test_matrix() -> mat2x3f { return mat2x3f(); }
         @expects(vec2i()) fn test_zero() -> vec2i { return vec2i(); }
         @expects(vec4u(7)) fn test_splat() -> vec4u { return vec4u(7); }
+        @expects(array<u32, 5>(1u, 2u, 3u, 4u, 5u))
+        fn test_array() -> array<u32, 5> { return array<u32, 5>(); }
+        @expects(array(true, false)) fn test_bool_array() -> array<bool, 2> { return array<bool, 2>(); }
+        @expects(array<i32, 3>()) fn test_zero_array() -> array<i32, 3> { return array<i32, 3>(); }
     ",
     )
     .unwrap();
-    assert_eq!(plan.tests().len(), 9);
+    assert_eq!(plan.tests().len(), 12);
     let find = |name| {
         plan.tests()
             .iter()
@@ -78,6 +82,19 @@ fn api_compiles_typed_expectations_without_a_repository_or_gpu() {
     );
     assert_eq!(find("test_zero").expected().components, vec![S::I32(0); 2]);
     assert_eq!(find("test_splat").expected().components, vec![S::U32(7); 4]);
+    assert_eq!(find("test_array").expected().shape, ValueShape::Array(5));
+    assert_eq!(
+        find("test_array").expected().components,
+        (1..=5).map(S::U32).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        find("test_bool_array").expected().components,
+        vec![S::Bool(true), S::Bool(false)]
+    );
+    assert_eq!(
+        find("test_zero_array").expected().components,
+        vec![S::I32(0); 3]
+    );
     assert!(plan.tests().iter().all(|t| !t.wgsl().contains("@expects")));
 }
 
@@ -101,6 +118,9 @@ fn invalid_expectations_and_signatures_fail_during_compilation() {
         "fn test_bad(x: u32, y: u32) -> bool { return true; }",
         "fn test_bad() {}",
         "struct S { x: u32 } @expects(1u) fn test_bad() -> S { return S(1u); }",
+        "@expects(array<u32, 3>(1u, 2u, 3u)) fn test_bad() -> array<u32, 2> { return array<u32, 2>(); }",
+        "@expects(array<u32, 2>(1u, 2u)) fn test_bad() -> array<i32, 2> { return array<i32, 2>(); }",
+        "@expects(array(vec2u(1u))) fn test_bad() -> array<vec2u, 1> { return array<vec2u, 1>(); }",
         "fn helper() -> bool { return true; }",
     ] {
         let error = compile(source).unwrap_err();
@@ -235,7 +255,10 @@ fn gpu_reports_values_and_isolates_private_and_workgroup_state() {
         @expects(-2i) fn test_signed() -> i32 { return -2i; }
         @expects(4294967295u) fn test_unsigned() -> u32 { return 4294967295u; }
         @expects(mat2x3f(vec3f(1,2,3),vec3f(4,5,6))) fn test_matrix() -> mat2x3f { return mat2x3f(vec3f(1,2,3),vec3f(4,9,6)); }
-        @expects(vec2u(0)) fn test_lane(lane: u32) -> vec2u { return vec2u(0u, lane % 2u); }";
+        @expects(vec2u(0)) fn test_lane(lane: u32) -> vec2u { return vec2u(0u, lane % 2u); }
+        @expects(array(-1i, 0i, 1i, 2i, 3i)) fn test_array() -> array<i32, 5> { return array(-1i, 0i, 1i, 2i, 3i); }
+        @expects(array(1u, 2u, 3u, 4u, 5u)) fn test_array_mismatch() -> array<u32, 5> { return array(1u, 2u, 3u, 4u, 6u); }
+        @expects(array(true, false, true, true, false)) fn test_bool_array(lane: u32) -> array<bool, 5> { return array(true, false, true, lane != 2u, false); }";
     let options = CompileOptions {
         workgroups: vec![Configuration::new("four", 4)],
         ..Default::default()
@@ -245,8 +268,27 @@ fn gpu_reports_values_and_isolates_private_and_workgroup_state() {
         .unwrap()
         .run(&plan)
         .unwrap();
-    assert_eq!(report.passed(), 5);
-    assert_eq!(report.failed(), 3);
+    assert_eq!(report.passed(), 6);
+    assert_eq!(report.failed(), 5);
+    let array = report
+        .outcomes
+        .iter()
+        .find(|o| o.id.function == "test_array_mismatch")
+        .unwrap();
+    assert_eq!(array.failures.len(), 1);
+    assert_eq!(array.failures[0].component, Component::Array(4));
+    assert_eq!(array.failures[0].actual, S::U32(6));
+    let bools = report
+        .outcomes
+        .iter()
+        .find(|o| o.id.function == "test_bool_array")
+        .unwrap();
+    assert_eq!(bools.actual[0].components[1], S::Bool(false));
+    assert_eq!(bools.failures.len(), 1);
+    assert_eq!(
+        (bools.failures[0].lane, &bools.failures[0].component),
+        (2, &Component::Array(3))
+    );
     assert!(!report.is_success());
     let float = report
         .outcomes

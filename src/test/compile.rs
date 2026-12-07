@@ -230,7 +230,11 @@ fn identifier(argument: &ExpressionNode, what: &str) -> Result<String> {
 // Returns the value of a `u32` literal such as `64u` or `0xffffffffu`.
 fn u32_literal(argument: &ExpressionNode) -> Result<u32> {
     expectation::check_literal(argument)?;
-    let value = expectation::expected(&naga::TypeInner::Scalar(naga::Scalar::U32), argument)?;
+    let value = expectation::expected(
+        &naga::UniqueArena::new(),
+        &naga::TypeInner::Scalar(naga::Scalar::U32),
+        argument,
+    )?;
     match value.components.as_slice() {
         [ScalarValue::U32(v)] => Ok(*v),
         _ => bail!("expected a u32 literal"),
@@ -264,7 +268,9 @@ struct Assignment {
     target: String,
     // Literal value, checked against the override's type once it is resolved.
     value: ExpressionNode,
-    // Where the attribute appears in the linked source, for error messages.
+    // Attribute location in the linked source, included in errors when
+    // resolving the pipeline override. Keeps diagnostics tied to the
+    // `@pipeline_override` attribute that supplied the assignment.
     location: String,
 }
 
@@ -301,7 +307,11 @@ fn resolve_assignment(module: &naga::Module, assignment: &Assignment) -> Result<
     let key = target
         .id
         .map_or_else(|| assignment.target.clone(), |id| id.to_string());
-    let value = expectation::expected(&module.types[target.ty].inner, &assignment.value)?;
+    let value = expectation::expected(
+        &module.types,
+        &module.types[target.ty].inner,
+        &assignment.value,
+    )?;
     let number = match value.components.as_slice() {
         [ScalarValue::Bool(v)] => f64::from(u8::from(*v)),
         [ScalarValue::I32(v)] => f64::from(*v),
@@ -583,11 +593,12 @@ fn compile_module(
             .as_ref()
             .with_context(|| format!("{name}: test functions must return a result"))?;
         let ty = &module.types[result.ty].inner;
-        expectation::shape(ty).with_context(|| format!("{name}: unsupported test return type"))?;
+        expectation::shape(&module.types, ty)
+            .with_context(|| format!("{name}: unsupported test return type"))?;
         let expression = expectations
             .get(name)
             .with_context(|| format!("{name}: test functions require @expects(...)"))?;
-        let expected = expectation::expected(ty, expression)
+        let expected = expectation::expected(&module.types, ty, expression)
             .with_context(|| format!("{name}: invalid expectation"))?;
         let overrides = assignments
             .get(name)
@@ -859,7 +870,7 @@ fn harness(cases: &[&Case], size: u32, linked: &str) -> String {
         for (i, scalar) in case.expected.components.iter().enumerate() {
             let access = match case.expected.shape {
                 ValueShape::Scalar => format!("{p}result"),
-                ValueShape::Vector(_) => format!("{p}result[{i}]"),
+                ValueShape::Vector(_) | ValueShape::Array(_) => format!("{p}result[{i}]"),
                 ValueShape::Matrix { rows, .. } => format!("{p}result[{}][{}]", i / rows, i % rows),
             };
             let encoded = match scalar {

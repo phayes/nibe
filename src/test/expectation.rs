@@ -27,9 +27,10 @@ pub(super) fn check_expression(expr: &ExpressionNode) -> Result<()> {
             let matrix = (2..=4).any(|c| {
                 (2..=4).any(|r| [format!("mat{c}x{r}"), format!("mat{c}x{r}f")].contains(&name))
             });
+            let array = name == "array";
             ensure!(
-                call.ty.path.is_none() && (scalar || vector || matrix),
-                "@expects accepts only literals and scalar/vector/matrix constructors"
+                call.ty.path.is_none() && (scalar || vector || matrix || array),
+                "@expects accepts only literals and scalar/vector/matrix/array constructors"
             );
             for argument in &call.arguments {
                 check_expression(argument)?;
@@ -60,8 +61,13 @@ pub(super) fn check_literal(expr: &ExpressionNode) -> Result<()> {
 }
 
 /// Returns the supported result shape, a zero scalar of its type, and its WGSL name.
-/// Returns an error for unsupported component types or shapes.
-pub(super) fn shape(ty: &TypeInner) -> Result<(ValueShape, ScalarValue, String)> {
+/// `types` is the arena of the module that `ty` comes from, used to look up an
+/// array's element type. Returns an error for unsupported component types or
+/// shapes.
+pub(super) fn shape(
+    types: &naga::UniqueArena<naga::Type>,
+    ty: &TypeInner,
+) -> Result<(ValueShape, ScalarValue, String)> {
     let scalar = |s: naga::Scalar| -> Result<(ScalarValue, &'static str)> {
         Ok(match (s.kind, s.width) {
             (ScalarKind::Bool, _) => (ScalarValue::Bool(false), "bool"),
@@ -96,7 +102,22 @@ pub(super) fn shape(ty: &TypeInner) -> Result<(ValueShape, ScalarValue, String)>
             ScalarValue::F32(0.0),
             format!("mat{}x{}<f32>", columns as usize, rows as usize),
         ),
-        _ => bail!("expected bool, a scalar, a vector or an f32 matrix"),
+        TypeInner::Array {
+            base,
+            size: naga::ArraySize::Constant(length),
+            ..
+        } => {
+            let TypeInner::Scalar(s) = types[base].inner else {
+                bail!("expected an array of bool, i32, u32 or f32");
+            };
+            let (v, name) = scalar(s)?;
+            (
+                ValueShape::Array(length.get() as usize),
+                v,
+                format!("array<{name}, {length}>"),
+            )
+        }
+        _ => bail!("expected bool, a scalar, a vector, an f32 matrix or an array of scalars"),
     })
 }
 
@@ -104,14 +125,19 @@ pub(super) fn shape(ty: &TypeInner) -> Result<(ValueShape, ScalarValue, String)>
 pub(super) fn component_count(shape: &ValueShape) -> usize {
     match shape {
         ValueShape::Scalar => 1,
-        ValueShape::Vector(n) => *n,
+        ValueShape::Vector(n) | ValueShape::Array(n) => *n,
         ValueShape::Matrix { columns, rows } => columns * rows,
     }
 }
 
-/// Evaluates an expectation as `ty`, rejecting unsupported expressions or type mismatches.
-pub(super) fn expected(ty: &TypeInner, expression: &ExpressionNode) -> Result<Value> {
-    let (shape, _, type_name) = shape(ty)?;
+/// Evaluates an expectation as `ty`, from the module whose type arena is
+/// `types`, rejecting unsupported expressions or type mismatches.
+pub(super) fn expected(
+    types: &naga::UniqueArena<naga::Type>,
+    ty: &TypeInner,
+    expression: &ExpressionNode,
+) -> Result<Value> {
+    let (shape, _, type_name) = shape(types, ty)?;
     check_expression(expression)?;
     let source = format!("const expected: {type_name} = {expression};");
     let module = super::compile::parse(&source)?;
@@ -150,7 +176,7 @@ fn flatten(
             }
         }
         Expression::ZeroValue(ty) => {
-            let (shape, scalar, _) = shape(&module.types[*ty].inner)?;
+            let (shape, scalar, _) = shape(&module.types, &module.types[*ty].inner)?;
             values.extend(std::iter::repeat_n(scalar, component_count(&shape)));
         }
         Expression::Constant(c) => flatten(module, module.constants[*c].init, values)?,

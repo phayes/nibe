@@ -13,8 +13,10 @@ import nibe_gpu::collectives::histogram::{
 
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
-// How many times each slot was claimed, in tests whose total stays within
-// `WORKGROUP_SIZE` (at most 1024).
+// Per-slot claim counts for tests with at most `WORKGROUP_SIZE` total claims,
+// bounded by 1024. Each successful claim increments its slot's count
+// atomically. After synchronization, checking that every expected slot has
+// count `1` detects both duplicate claims and unclaimed slots.
 var<workgroup> marks: array<atomic<u32>, 1024>;
 
 {#

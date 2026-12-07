@@ -1,60 +1,111 @@
 {% from "unstable.j2" import unstable -%}
-//! [Bitsets](https://en.wikipedia.org/wiki/Bit_array) stored as `u32` words in
-//! a buffer you own: index math for any compiler, and atomic set, clear, claim
-//! and count where pointer parameters are available.
+//! Store membership flags or track free slots with one bit per item. A bitset
+//! is an array of words that you allocate and initialize; this module provides
+//! helpers to address its bits and atomic operations to share it between
+//! invocations.
 //!
-//! Bit `i` of a bitset lives in word `i / 32`, at bit position `i % 32` of that
-//! word. A bitset of `n` bits needs `bitset_word_count(n)` words. The last
-//! word can have unused bits above bit `n - 1`.
+//! ### Lay out a bitset
 //!
-//! ### Atomic operations
+//! Number the bits from `0` to `bits - 1`. Each `u32` word holds 32 bits,
+//! starting with its least significant bit. Allocate `bitset_word_count(bits)`
+//! words, or four times that many bytes. For example, 70 bits need three words
+//! (12 bytes): two full words and the low six bits of the third word.
 //!
-//! With the WESL flag `unrestricted_pointer_parameters` enabled, and a compiler
-//! that supports that WGSL language feature, the module also updates the words
-//! itself. Each operation comes in two forms:
+//! A bitset can occupy part of a larger array. Pass its starting word index as
+//! `first_word`; bit indices remain relative to the bitset. For example, bit 37
+//! of a bitset starting at word 10 is in array element 11, at bit position 5.
+//! `bitset_word_index(10u, 37u)` returns `11u`, and `bitset_mask(37u)` returns
+//! `0x20u`.
 //!
-//! - `_storage` functions take a `ptr<storage, array<atomic<u32>>, read_write>`.
-//!   Any number of invocations, from any workgroups in the dispatch, may use the
-//!   same words at once. They work in compute and fragment shaders, but not in
-//!   vertex shaders, which can't write storage buffers.
-//! - `_workgroup` functions take a pointer to a workgroup array of
-//!   `ATOMIC_SCRATCH_SIZE` atomic words, normally `atomic_scratch` with a
-//!   region from `atomic_scratch_acquire`. Any invocations of the workgroup may
-//!   use the same words at once. They work only in compute shaders.
+//! Use `u32` words when one invocation owns the data or when all accesses are
+//! reads. Use `atomic<u32>` words for concurrent updates, even if invocations
+//! change different bits: two bits can share the same word. Initialize the
+//! words to zero for an empty set. For an initially full set, use
+//! `bitset_valid_mask(bits, w)` for each word `w`, counted from the bitset's
+//! first word.
 //!
-//! None of them is a collective: each invocation may call them on its own, in
-//! any control flow. Every word they touch must lie inside the array: each
-//! function states the range it needs.
+//! Keep bit indices below `bits`, and ensure the whole word range fits in the
+//! array. The index and single-bit helpers do not check the bitset's length.
+//! Offset calculations must fit in `u32`.
 //!
-//! ### Ownership and visibility
+//! ### Read and change individual bits
 //!
-//! Treat a set bit as owned by the invocation that set it. The atomic results
-//! are then exact:
+//! The word helpers work with ordinary values and need no feature flags.
+//! Load the word at `bitset_word_index(first_word, bit)`, then use
+//! `bitset_test(word, bit)` to read the flag. Set it with `| bitset_mask(bit)`
+//! and clear it with `& ~bitset_mask(bit)`.
 //!
-//! - Only one invocation gets true from `bitset_try_set_*` or a bit index from
-//!   `bitset_claim_*` for a clear bit, however many try at once.
-//! - The owner releases the bit with `bitset_try_clear_*`, which then returns
-//!   true. No other invocation clears it.
+//! This local bitset starts empty, adds item 37, checks it, then removes it:
 //!
-//! When sets and clears of the same bit race without such a protocol, each
-//! call still updates the bit atomically, but which calls return true depends
-//! on the order the hardware runs them in.
+//! ```wesl
+//! import nibe_gpu::collections::bitset::{
+//!     bitset_mask, bitset_test, bitset_word_index,
+//! };
 //!
-//! You initialize the words (usually to zero) before the first call, and make
-//! that write visible. A `workgroupBarrier()` (for workgroup memory) or a
-//! `storageBarrier()` (for storage) publishes it within one workgroup only;
-//! other workgroups see it only from a later dispatch.
+//! fn local_flags() -> bool {
+//!     var words: array<u32, 3>; // Zero-initialized; room for 70 flags.
+//!     let at = bitset_word_index(0u, 37u);
+//!     let mask = bitset_mask(37u);
+//!     words[at] |= mask;
+//!     let present = bitset_test(words[at], 37u); // true
+//!     words[at] &= ~mask;
+//!     return present;
+//! }
+//! ```
 //!
-//! WGSL atomics are relaxed. Setting or claiming a bit makes this invocation
-//! the bit's owner, but doesn't make any other write visible to the next owner
-//! or to readers of the bit. Publish data that goes with a bit the same way:
-//! through a barrier within the workgroup, or a later dispatch across
-//! workgroups.
+//! For shared flags, enable the WESL flag `unrestricted_pointer_parameters`
+//! and use a compiler that supports the WGSL feature of the same name. This
+//! makes the atomic functions available:
 //!
-//! ### Claiming free slots
+//! - `bitset_try_set_storage(&words, first_word, bit)` sets a bit and returns
+//!   `true` if this call changed it from clear to set.
+//! - `bitset_try_clear_storage(&words, first_word, bit)` clears a bit and
+//!   returns `true` if this call changed it from set to clear.
 //!
-//! This example hands out free slots of a pool of `SLOTS` slots, one per
-//! invocation, and frees a slot when it is done:
+//! These functions take a storage array of `atomic<u32>` and can be called
+//! from compute or fragment shaders. Invocations in any workgroup may update
+//! the same words. Each call acts independently and requires no collective
+//! participation. To read a shared flag, pass the result of `atomicLoad` to
+//! `bitset_test`.
+//!
+//! If the pointer feature is unavailable, use the word helpers with WGSL's
+//! atomic builtins. This is equivalent to `bitset_try_set_storage`:
+//!
+//! ```wesl
+//! import nibe_gpu::collections::bitset::{
+//!     bitset_mask, bitset_test, bitset_word_index,
+//! };
+//!
+//! @group(0) @binding(0) var<storage, read_write> flags: array<atomic<u32>>;
+//!
+//! // The caller provides initialized words and an in-range bit index.
+//! fn mark_item(first_word: u32, bit: u32) -> bool {
+//!     let at = bitset_word_index(first_word, bit);
+//!     let before = atomicOr(&flags[at], bitset_mask(bit));
+//!     return !bitset_test(before, bit);
+//! }
+//! ```
+//!
+//! Use `atomicAnd(&flags[at], ~bitset_mask(bit))` to clear a bit. Both builtins
+//! return the word as it was before the update.
+//!
+//! ### Allocate and release slots
+//!
+//! To use a bitset as a slot pool, let a clear bit mean free and a set bit mean
+//! in use. `bitset_claim_storage(&words, first_word, bits, start)` finds a free
+//! slot and sets its bit in one operation. It returns a bit index relative to
+//! the bitset, or `bitset_none` (`0xffffffffu`) if it found nothing to claim.
+//! Always check that result before using it as an index.
+//!
+//! The search runs upward from `start`, wrapping to bit 0 once. Pass
+//! `start < bits`; for an empty bitset, any start is accepted and the result
+//! is `bitset_none`. Unused bits in the last word are never claimed.
+//!
+//! This compute shader allocates one slot per invocation. Before dispatch,
+//! zero the 32 words in `used` (128 bytes) and allocate one `slots` element
+//! per dispatched invocation. Dispatch in one dimension. Each result is a
+//! slot from 0 to 999 or `bitset_none` when allocation fails. After all uses of
+//! the slots have finished, dispatch `release` with the same grid to free them.
 //!
 //! ```wesl
 //! import nibe_gpu::collections::bitset::{
@@ -64,39 +115,100 @@
 //!
 //! const SLOTS: u32 = 1000u;
 //! @group(0) @binding(0) var<storage, read_write> used: array<atomic<u32>>;
+//! @group(0) @binding(1) var<storage, read_write> slots: array<u32>;
 //!
-//! // Returns a free slot, now marked used, or `bitset_none` if none was found.
-//! fn take_slot(invocation: u32) -> u32 {
-//!     // Neighbouring invocations would all start in the same word, and so
-//!     // compete for one atomic; a hashed start spreads them over the pool.
-//!     let start = lowbias32_u32(invocation) % SLOTS;
-//!     return bitset_claim_storage(&used, 0u, SLOTS, start);
+//! @compute @workgroup_size(64)
+//! fn allocate(@builtin(global_invocation_id) id: vec3u) {
+//!     let start = lowbias32_u32(id.x) % SLOTS;
+//!     slots[id.x] = bitset_claim_storage(&used, 0u, SLOTS, start);
 //! }
 //!
-//! fn free_slot(slot: u32) {
-//!     _ = bitset_try_clear_storage(&used, 0u, slot);
-//! }
-//! ```
-//!
-//! ### Index math
-//!
-//! Without the flag, you declare the buffer and do every load, store and atomic
-//! yourself. This example sets a bit with `atomicOr` and reports whether this
-//! call was the one that set it. `atomicAnd(&words[at], ~mask)` clears a bit the
-//! same way.
-//!
-//! ```wesl
-//! import nibe_gpu::collections::bitset::{bitset_mask, bitset_test, bitset_word_index};
-//!
-//! @group(0) @binding(0) var<storage, read_write> words: array<atomic<u32>>;
-//!
-//! // Sets bit `bit` of the bitset starting at word `first`. Returns true if
-//! // the bit was clear before.
-//! fn set_bit(first: u32, bit: u32) -> bool {
-//!     let before = atomicOr(&words[bitset_word_index(first, bit)], bitset_mask(bit));
-//!     return !bitset_test(before, bit);
+//! @compute @workgroup_size(64)
+//! fn release(@builtin(global_invocation_id) id: vec3u) {
+//!     let slot = slots[id.x];
+//!     if slot != bitset_none {
+//!         _ = bitset_try_clear_storage(&used, 0u, slot);
+//!     }
 //! }
 //! ```
+//!
+//! Only the owner of an allocated slot should release it. While its bit stays
+//! set, no other claim can return that slot. The same rule applies when
+//! claiming a particular slot with `bitset_try_set_storage`: proceed only if
+//! it returns `true`. With no intervening clear, exactly one competing caller
+//! can change a given bit from clear to set.
+//!
+//! Use `start = 0u` to prefer low indices. With many callers, different starts
+//! spread the atomic updates across words; hashing the invocation index, as
+//! above, avoids having neighbouring invocations all start in the same word.
+//! A failed search visits every word, so allocation gets more expensive as a
+//! large pool fills up. If slots are released during a search, `bitset_none`
+//! means no slot was found during that search; a slot may now be available.
+//!
+//! ### Search within a word
+//!
+//! `bitset_first_clear(word)` finds the lowest clear bit in a loaded word.
+//! Its result is a position from 0 to 31, or `32u` if the word is full. To
+//! restrict the search, use `bitset_first_clear_in(word, candidates)`, where
+//! each set bit of `candidates` marks a permitted position. These helpers
+//! inspect a value; they do not reserve a bit.
+//!
+//! For example, the last word of a 70-bit set has only six valid positions.
+//! If it contains `0x0fu`, then
+//! `bitset_first_clear_in(0x0fu, bitset_valid_mask(70u, 2u))` returns `4u`.
+//! That is bit `2u * 32u + 4u`, or 68, in the bitset. Masking the candidates
+//! prevents a search from selecting one of the word's unused high bits.
+//!
+//! To reserve a candidate atomically, use
+//! `bitset_claim_in_word_storage(&words, first_word + w, candidates)`. It
+//! returns a position within word `w`, also using `32u` for failure. Check for
+//! that sentinel before converting to a bitset index with `w * 32u + position`.
+//! Unlike the whole-bitset claim, this function needs you to mask out unused
+//! positions. It reads the word even when `candidates` is zero, so the word
+//! index must always be valid.
+//!
+//! ### Count members
+//!
+//! `bitset_count_storage(&words, first_word, bits)` counts the set bits,
+//! ignoring unused positions in the last word. It reads each word atomically,
+//! but the reads happen at different times. To obtain an exact total, finish
+//! updates and synchronize before counting. During concurrent updates, the
+//! total may not describe any single state of the bitset.
+//!
+//! For ordinary words, sum `countOneBits(word & bitset_valid_mask(bits, w))`
+//! over the bitset's words. An empty bitset has a count of zero.
+//!
+//! ### Use workgroup memory
+//!
+//! Each atomic function also has a `_workgroup` form with the same arguments
+//! and results. These forms are compute-only and take a pointer to an
+//! `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where `ATOMIC_SCRATCH_SIZE` comes
+//! from `nibe_gpu::workgroup::scratch`. Only invocations in that workgroup
+//! share the bitset. The pointer feature is required here too.
+//!
+//! You can use a region of `workgroup::scratch::atomic_scratch`: collectively
+//! acquire `bitset_word_count(bits)` words with `atomic_scratch_acquire`, check
+//! for `ARENA_EXHAUSTED`, and pass the returned offset as `first_word`.
+//! Initialize the region before use, then release it with
+//! `atomic_scratch_release` after every invocation has finished accessing it.
+//! Release regions in reverse acquisition order. Acquisition and release are
+//! workgroup collectives; individual invocations can call the bitset operations.
+//!
+//! ### Initialize and synchronize shared data
+//!
+//! Initialize all words before any invocation starts using the bitset. For a
+//! storage bitset shared across workgroups, initialize it from the host or in
+//! an earlier dispatch. Within one workgroup, invocations can initialize
+//! separate words, then all execute `storageBarrier()` for storage memory or
+//! `workgroupBarrier()` for workgroup memory before using the bitset. A shader
+//! barrier does not synchronize different workgroups.
+//!
+//! Atomic bit updates do not make associated data visible. For example,
+//! claiming a slot and writing a record into it does not let another
+//! invocation safely read that record just because it sees the bit set.
+//! Separate writing and reading phases with the appropriate barrier within
+//! one workgroup, or with ordered dispatches across workgroups. Apply the same
+//! rule before reusing a released slot whose previous contents matter.
 
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;

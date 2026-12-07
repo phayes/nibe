@@ -11,12 +11,11 @@ table under [MOPMesh adoption](#mopmesh-adoption)). MOPMesh is moving to the
 same wgpu fork as Nibe, so functions behind the `unrestricted_pointer_parameters`
 flag are now usable by it. Library work next, in order:
 
-1. [ ] **ID allocation over storage the caller owns** (MOPMesh adoption E).
-   MOPMesh's growth phase (ID allocation and edge splitting) needs it next.
-   `collections::hash_map` and the atomic `collections::bitset` operations
-   are done.
-2. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
+1. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
    MOPMesh's `radix_sort`, `scan` and `reduce`.
+
+`collections::hash_map`, the atomic `collections::bitset` operations and
+`collections::id_counter` (ID allocation for MOPMesh's growth phase) are done.
 
 Also: the arena-backed workgroup sort needs fresh performance measurements
 after its scratch allocation and synchronization changes. Measure the cost of
@@ -179,8 +178,8 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    without it. Flagged today: `collectives::histogram` and
    `sort::bucket_rank` (which take the caller's workgroup storage as a pool),
    the `workgroup::arena` functions, `scratch_report_exhaustion`,
-   `collections::hash_map`, the atomic `collections::bitset` operations, and
-   `sort_segment_u32`.
+   `collections::hash_map`, the atomic `collections::bitset` operations,
+   `collections::id_counter`, and `sort_segment_u32`.
    Consumers that build without the flag get none of these. Return to a
    crates.io wgpu once the feature ships in a release.
 
@@ -202,15 +201,24 @@ E. **Storage-pointer collections and atomics** (behind the flag, built on the
    phase.
 
    Done: `collections::hash_map`, a stable-slot concurrent hash table (see
-   the [design note](ideas/gpu-hash-map.md)), and atomic set, clear, claim
-   and count in `collections::bitset`, for storage and workgroup memory.
+   the [design note](ideas/gpu-hash-map.md)); atomic set, clear, claim and
+   count in `collections::bitset`, for storage and workgroup memory; and
+   `collections::id_counter`, which hands out consecutive IDs from a counter
+   with a capacity check (`id_counter_take` all or nothing,
+   `id_counter_take_up_to` partial, `id_counter_take_batch` one request per
+   workgroup), and adds refused IDs to a saturating word for the host.
 
    Still to do:
-   - [ ] ID allocation: bump allocation of consecutive IDs or chunks from a
-     counter, with a capacity check that changes nothing on failure, and
-     compare-and-exchange admission of a whole batch. Free lists come later,
-     when MOPMesh recycles IDs. Reserving room with a counter before a
-     bitset search (as ScatterAlloc and LLVM's GPU allocator do) belongs here.
+   - [ ] ID allocation follow-ups:
+     - Admission in lane order: admit a workgroup's lanes while they fit,
+       instead of refusing the whole workgroup when the counter is nearly
+       full. MOPMesh's "admit as many splits as fit" wants this.
+     - Free lists for recycled IDs (the particle "dead list" pattern), when
+       MOPMesh recycles IDs, with a way to tell a retired ID from its reuse.
+     - Taking IDs from several counters at once (vertex, edge and face)
+       without leaving unused IDs when one is refused.
+     - Reserving room with a counter before a bitset search (as ScatterAlloc
+       and LLVM's GPU allocator do).
    - [ ] Hash table follow-ups from the design note: a bucketed cuckoo table
      for build-then-query use at high load, wide keys through record IDs, a
      version over the workgroup scratch pool, a helper that records "table
@@ -366,9 +374,9 @@ mesh-specific and stay in MOPMesh.
 
     - atomic — Compare-and-exchange utilities, atomic floating-point operations
       implemented through integer atomics, and synchronization contracts.
-      Planned with MOPMesh adoption E, whose growth phase allocates IDs
-      atomically. The hash map's compare-and-exchange loops now live in
-      `collections::hash_map`. Float atomics stay deferred: `centroid_bounds` uses plain
+      Planned with MOPMesh adoption E. The compare-and-exchange loops written
+      so far live with their users: `collections::hash_map`, and
+      `collections::id_counter` for MOPMesh's ID allocation. Float atomics stay deferred: `centroid_bounds` uses plain
       `atomicMin` and `atomicMax` on `encode_ordered` bits, and vertex normals
       are gathered without atomics.
     - Device-wide radix sort (MOPMesh `radix_sort.wesl`) needs MOPMesh

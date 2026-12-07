@@ -63,7 +63,10 @@ import nibe_gpu::rand::distribution::{normal_pair_vec2f, uniform_range_f32};
 public struct Pcg32 {
     /// Position in the sequence. Every draw moves it forward.
     state: U64,
-    /// Which stream the generator follows.
+    /// State increment that selects the generator's stream. Set by the
+    /// constructor and unchanged by draws. Choose a stream through
+    /// `pcg32_from_seed_stream`; do not edit this field directly, because the
+    /// increment must remain odd.
     increment: U64,
 }
 

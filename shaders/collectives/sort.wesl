@@ -94,7 +94,11 @@ import nibe_gpu::collections::search::{
     sorted_search_step
 };
 
-/// Where a lane's key falls among the workgroup's keys sorted by bucket.
+/// Bucket start offset and rank within the bucket for a lane's key.
+///
+/// Add `start` and `rank` to obtain the key's position in the workgroup's
+/// sorted output. Lanes in the same bucket retain their `ctx.index` order,
+/// so each lane has a distinct destination even when keys repeat.
 public struct BucketRank {
     /// The number of lanes whose key is in a lower bucket: where this lane's bucket
     /// starts in sorted order.

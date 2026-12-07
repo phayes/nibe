@@ -4,68 +4,119 @@
 
 ## Module `collections/bitset`
 
-[Bitsets](https://en.wikipedia.org/wiki/Bit_array) stored as `u32` words in
-a buffer you own: index math for any compiler, and atomic set, clear, claim
-and count where pointer parameters are available.
-
-Bit `i` of a bitset lives in word `i / 32`, at bit position `i % 32` of that
-word. A bitset of `n` bits needs `bitset_word_count(n)` words. The last
-word can have unused bits above bit `n - 1`.
+Store membership flags or track free slots with one bit per item. A bitset
+is an array of words that you allocate and initialize; this module provides
+helpers to address its bits and atomic operations to share it between
+invocations.
 
 
-<h3 id="collections-bitset-atomic-operations">Atomic operations</h3>
+<h3 id="collections-bitset-lay-out-a-bitset">Lay out a bitset</h3>
 
 
-With the WESL flag `unrestricted_pointer_parameters` enabled, and a compiler
-that supports that WGSL language feature, the module also updates the words
-itself. Each operation comes in two forms:
+Number the bits from `0` to `bits - 1`. Each `u32` word holds 32 bits,
+starting with its least significant bit. Allocate `bitset_word_count(bits)`
+words, or four times that many bytes. For example, 70 bits need three words
+(12 bytes): two full words and the low six bits of the third word.
 
-- `_storage` functions take a `ptr<storage, array<atomic<u32>>, read_write>`.
-  Any number of invocations, from any workgroups in the dispatch, may use the
-  same words at once. They work in compute and fragment shaders, but not in
-  vertex shaders, which can't write storage buffers.
-- `_workgroup` functions take a pointer to a workgroup array of
-  `ATOMIC_SCRATCH_SIZE` atomic words, normally `atomic_scratch` with a
-  region from `atomic_scratch_acquire`. Any invocations of the workgroup may
-  use the same words at once. They work only in compute shaders.
+A bitset can occupy part of a larger array. Pass its starting word index as
+`first_word`; bit indices remain relative to the bitset. For example, bit 37
+of a bitset starting at word 10 is in array element 11, at bit position 5.
+`bitset_word_index(10u, 37u)` returns `11u`, and `bitset_mask(37u)` returns
+`0x20u`.
 
-None of them is a collective: each invocation may call them on its own, in
-any control flow. Every word they touch must lie inside the array: each
-function states the range it needs.
+Use `u32` words when one invocation owns the data or when all accesses are
+reads. Use `atomic<u32>` words for concurrent updates, even if invocations
+change different bits: two bits can share the same word. Initialize the
+words to zero for an empty set. For an initially full set, use
+`bitset_valid_mask(bits, w)` for each word `w`, counted from the bitset's
+first word.
 
-
-<h3 id="collections-bitset-ownership-and-visibility">Ownership and visibility</h3>
-
-
-Treat a set bit as owned by the invocation that set it. The atomic results
-are then exact:
-
-- Only one invocation gets true from `bitset_try_set_*` or a bit index from
-  `bitset_claim_*` for a clear bit, however many try at once.
-- The owner releases the bit with `bitset_try_clear_*`, which then returns
-  true. No other invocation clears it.
-
-When sets and clears of the same bit race without such a protocol, each
-call still updates the bit atomically, but which calls return true depends
-on the order the hardware runs them in.
-
-You initialize the words (usually to zero) before the first call, and make
-that write visible. A `workgroupBarrier()` (for workgroup memory) or a
-`storageBarrier()` (for storage) publishes it within one workgroup only;
-other workgroups see it only from a later dispatch.
-
-WGSL atomics are relaxed. Setting or claiming a bit makes this invocation
-the bit's owner, but doesn't make any other write visible to the next owner
-or to readers of the bit. Publish data that goes with a bit the same way:
-through a barrier within the workgroup, or a later dispatch across
-workgroups.
+Keep bit indices below `bits`, and ensure the whole word range fits in the
+array. The index and single-bit helpers do not check the bitset's length.
+Offset calculations must fit in `u32`.
 
 
-<h3 id="collections-bitset-claiming-free-slots">Claiming free slots</h3>
+<h3 id="collections-bitset-read-and-change-individual-bits">Read and change individual bits</h3>
 
 
-This example hands out free slots of a pool of `SLOTS` slots, one per
-invocation, and frees a slot when it is done:
+The word helpers work with ordinary values and need no feature flags.
+Load the word at `bitset_word_index(first_word, bit)`, then use
+`bitset_test(word, bit)` to read the flag. Set it with `| bitset_mask(bit)`
+and clear it with `& ~bitset_mask(bit)`.
+
+This local bitset starts empty, adds item 37, checks it, then removes it:
+
+```wesl
+import nibe_gpu::collections::bitset::{
+    bitset_mask, bitset_test, bitset_word_index,
+};
+
+fn local_flags() -> bool {
+    var words: array<u32, 3>; // Zero-initialized; room for 70 flags.
+    let at = bitset_word_index(0u, 37u);
+    let mask = bitset_mask(37u);
+    words[at] |= mask;
+    let present = bitset_test(words[at], 37u); // true
+    words[at] &= ~mask;
+    return present;
+}
+```
+
+For shared flags, enable the WESL flag `unrestricted_pointer_parameters`
+and use a compiler that supports the WGSL feature of the same name. This
+makes the atomic functions available:
+
+- `bitset_try_set_storage(&words, first_word, bit)` sets a bit and returns
+  `true` if this call changed it from clear to set.
+- `bitset_try_clear_storage(&words, first_word, bit)` clears a bit and
+  returns `true` if this call changed it from set to clear.
+
+These functions take a storage array of `atomic<u32>` and can be called
+from compute or fragment shaders. Invocations in any workgroup may update
+the same words. Each call acts independently and requires no collective
+participation. To read a shared flag, pass the result of `atomicLoad` to
+`bitset_test`.
+
+If the pointer feature is unavailable, use the word helpers with WGSL's
+atomic builtins. This is equivalent to `bitset_try_set_storage`:
+
+```wesl
+import nibe_gpu::collections::bitset::{
+    bitset_mask, bitset_test, bitset_word_index,
+};
+
+@group(0) @binding(0) var<storage, read_write> flags: array<atomic<u32>>;
+
+// The caller provides initialized words and an in-range bit index.
+fn mark_item(first_word: u32, bit: u32) -> bool {
+    let at = bitset_word_index(first_word, bit);
+    let before = atomicOr(&flags[at], bitset_mask(bit));
+    return !bitset_test(before, bit);
+}
+```
+
+Use `atomicAnd(&flags[at], ~bitset_mask(bit))` to clear a bit. Both builtins
+return the word as it was before the update.
+
+
+<h3 id="collections-bitset-allocate-and-release-slots">Allocate and release slots</h3>
+
+
+To use a bitset as a slot pool, let a clear bit mean free and a set bit mean
+in use. `bitset_claim_storage(&words, first_word, bits, start)` finds a free
+slot and sets its bit in one operation. It returns a bit index relative to
+the bitset, or `bitset_none` (`0xffffffffu`) if it found nothing to claim.
+Always check that result before using it as an index.
+
+The search runs upward from `start`, wrapping to bit 0 once. Pass
+`start < bits`; for an empty bitset, any start is accepted and the result
+is `bitset_none`. Unused bits in the last word are never claimed.
+
+This compute shader allocates one slot per invocation. Before dispatch,
+zero the 32 words in `used` (128 bytes) and allocate one `slots` element
+per dispatched invocation. Dispatch in one dimension. Each result is a
+slot from 0 to 999 or `bitset_none` when allocation fails. After all uses of
+the slots have finished, dispatch `release` with the same grid to free them.
 
 ```wesl
 import nibe_gpu::collections::bitset::{
@@ -75,41 +126,108 @@ import nibe_gpu::hash::integer::lowbias32_u32;
 
 const SLOTS: u32 = 1000u;
 @group(0) @binding(0) var<storage, read_write> used: array<atomic<u32>>;
+@group(0) @binding(1) var<storage, read_write> slots: array<u32>;
 
-// Returns a free slot, now marked used, or `bitset_none` if none was found.
-fn take_slot(invocation: u32) -> u32 {
-    // Neighbouring invocations would all start in the same word, and so
-    // compete for one atomic; a hashed start spreads them over the pool.
-    let start = lowbias32_u32(invocation) % SLOTS;
-    return bitset_claim_storage(&used, 0u, SLOTS, start);
+@compute @workgroup_size(64)
+fn allocate(@builtin(global_invocation_id) id: vec3u) {
+    let start = lowbias32_u32(id.x) % SLOTS;
+    slots[id.x] = bitset_claim_storage(&used, 0u, SLOTS, start);
 }
 
-fn free_slot(slot: u32) {
-    _ = bitset_try_clear_storage(&used, 0u, slot);
-}
-```
-
-
-<h3 id="collections-bitset-index-math">Index math</h3>
-
-
-Without the flag, you declare the buffer and do every load, store and atomic
-yourself. This example sets a bit with `atomicOr` and reports whether this
-call was the one that set it. `atomicAnd(&words[at], ~mask)` clears a bit the
-same way.
-
-```wesl
-import nibe_gpu::collections::bitset::{bitset_mask, bitset_test, bitset_word_index};
-
-@group(0) @binding(0) var<storage, read_write> words: array<atomic<u32>>;
-
-// Sets bit `bit` of the bitset starting at word `first`. Returns true if
-// the bit was clear before.
-fn set_bit(first: u32, bit: u32) -> bool {
-    let before = atomicOr(&words[bitset_word_index(first, bit)], bitset_mask(bit));
-    return !bitset_test(before, bit);
+@compute @workgroup_size(64)
+fn release(@builtin(global_invocation_id) id: vec3u) {
+    let slot = slots[id.x];
+    if slot != bitset_none {
+        _ = bitset_try_clear_storage(&used, 0u, slot);
+    }
 }
 ```
+
+Only the owner of an allocated slot should release it. While its bit stays
+set, no other claim can return that slot. The same rule applies when
+claiming a particular slot with `bitset_try_set_storage`: proceed only if
+it returns `true`. With no intervening clear, exactly one competing caller
+can change a given bit from clear to set.
+
+Use `start = 0u` to prefer low indices. With many callers, different starts
+spread the atomic updates across words; hashing the invocation index, as
+above, avoids having neighbouring invocations all start in the same word.
+A failed search visits every word, so allocation gets more expensive as a
+large pool fills up. If slots are released during a search, `bitset_none`
+means no slot was found during that search; a slot may now be available.
+
+
+<h3 id="collections-bitset-search-within-a-word">Search within a word</h3>
+
+
+`bitset_first_clear(word)` finds the lowest clear bit in a loaded word.
+Its result is a position from 0 to 31, or `32u` if the word is full. To
+restrict the search, use `bitset_first_clear_in(word, candidates)`, where
+each set bit of `candidates` marks a permitted position. These helpers
+inspect a value; they do not reserve a bit.
+
+For example, the last word of a 70-bit set has only six valid positions.
+If it contains `0x0fu`, then
+`bitset_first_clear_in(0x0fu, bitset_valid_mask(70u, 2u))` returns `4u`.
+That is bit `2u * 32u + 4u`, or 68, in the bitset. Masking the candidates
+prevents a search from selecting one of the word's unused high bits.
+
+To reserve a candidate atomically, use
+`bitset_claim_in_word_storage(&words, first_word + w, candidates)`. It
+returns a position within word `w`, also using `32u` for failure. Check for
+that sentinel before converting to a bitset index with `w * 32u + position`.
+Unlike the whole-bitset claim, this function needs you to mask out unused
+positions. It reads the word even when `candidates` is zero, so the word
+index must always be valid.
+
+
+<h3 id="collections-bitset-count-members">Count members</h3>
+
+
+`bitset_count_storage(&words, first_word, bits)` counts the set bits,
+ignoring unused positions in the last word. It reads each word atomically,
+but the reads happen at different times. To obtain an exact total, finish
+updates and synchronize before counting. During concurrent updates, the
+total may not describe any single state of the bitset.
+
+For ordinary words, sum `countOneBits(word & bitset_valid_mask(bits, w))`
+over the bitset's words. An empty bitset has a count of zero.
+
+
+<h3 id="collections-bitset-use-workgroup-memory">Use workgroup memory</h3>
+
+
+Each atomic function also has a `_workgroup` form with the same arguments
+and results. These forms are compute-only and take a pointer to an
+`array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where `ATOMIC_SCRATCH_SIZE` comes
+from `nibe_gpu::workgroup::scratch`. Only invocations in that workgroup
+share the bitset. The pointer feature is required here too.
+
+You can use a region of `workgroup::scratch::atomic_scratch`: collectively
+acquire `bitset_word_count(bits)` words with `atomic_scratch_acquire`, check
+for `ARENA_EXHAUSTED`, and pass the returned offset as `first_word`.
+Initialize the region before use, then release it with
+`atomic_scratch_release` after every invocation has finished accessing it.
+Release regions in reverse acquisition order. Acquisition and release are
+workgroup collectives; individual invocations can call the bitset operations.
+
+
+<h3 id="collections-bitset-initialize-and-synchronize-shared-data">Initialize and synchronize shared data</h3>
+
+
+Initialize all words before any invocation starts using the bitset. For a
+storage bitset shared across workgroups, initialize it from the host or in
+an earlier dispatch. Within one workgroup, invocations can initialize
+separate words, then all execute `storageBarrier()` for storage memory or
+`workgroupBarrier()` for workgroup memory before using the bitset. A shader
+barrier does not synchronize different workgroups.
+
+Atomic bit updates do not make associated data visible. For example,
+claiming a slot and writing a record into it does not let another
+invocation safely read that record just because it sees the bit set.
+Separate writing and reading phases with the appropriate barrier within
+one workgroup, or with ordered dispatches across workgroups. Apply the same
+rule before reusing a released slot whose previous contents matter.
 
 ### Constants
 
@@ -799,240 +917,346 @@ public fn csr_row_length(row: CsrRow) -> u32
 
 ## Module `collections/hash_map`
 
-A concurrent [hash table](https://en.wikipedia.org/wiki/Hash_table) of
-`u32` keys in a storage buffer you own. Many invocations, from any
-workgroups, can insert, find and erase keys at once.
+Store `u32` keys and their values in a GPU storage buffer, with concurrent
+insertion and lookup from many workgroups. Use a map to associate each key
+with a record, count repeated keys, or keep a set of unique keys.
 
-Each key has an entry of one or more `u32` words. The table manages the
-key word; the words after it hold the key's value, which you read and write
-yourself. An entry never moves while it holds its key, so the functions
-return its position in the buffer and you work with the value words
-directly.
-
-Every function here takes a pointer to the buffer, which needs WGSL's
-`unrestricted_pointer_parameters` language feature and a compiler that
-supports it. Enable the WESL flag of the same name to make the module's
-declarations available. Without it, `nibe_gpu::collections::hash_probe`
-gives the same layout as value-level helpers, for writing the loops
-yourself.
+You allocate the buffer and choose a fixed capacity. Nibe manages the key
+in each entry and returns its buffer index; you read and write the value
+words that follow it. Entries stay in place while their keys are live.
 
 
-<h3 id="collections-hash_map-table-layout">Table layout</h3>
+<h3 id="collections-hash_map-before-you-start">Before you start</h3>
 
 
-A `HashMap` describes where a table lives in the buffer:
+Enable the WESL feature flag `unrestricted_pointer_parameters` and use a
+shader compiler that supports the WGSL language feature of the same name.
+All declarations in this module require it. If your compiler lacks that
+support, `nibe_gpu::collections::hash_probe` provides the layout and probe
+helpers for writing your own buffer accesses.
 
-- It has `capacity` entries, a power of two from `1` to `2147483648`.
-- Each entry is `words_per_entry` consecutive `u32` words, at least `1`.
-  Entry `i` starts at word `offset + i * words_per_entry`.
-- Word 0 of an entry is the key. Value word `v` of an entry whose key word
-  is at `entry_word` is at `entry_word + 1 + v`. A set needs no value words.
-- `offset + capacity * words_per_entry` must not exceed the buffer's length
-  in words, which must fit in `u32`.
-
-Nibe keeps no header in the buffer, so one buffer can hold several tables,
-and the words around a table are yours.
-
-Before first use, set every key word to `probe_empty_key` (`0xffffffff`),
-either on the host or with `hash_map_clear`, and make that write visible
-with a dispatch boundary. Keys must not equal `probe_empty_key` or
-`probe_erased_key` (`0xfffffffe`), which mark entries that have never held
-a key and entries whose key was erased. Both are in `hash_probe`.
+The usual workflow is three dispatches: clear the table, insert keys and
+write values, then query the results. Many invocations may insert at once,
+including invocations inserting the same key. Reading those keys' values
+must wait until the next dispatch. Insertion and erasure also belong in
+separate dispatches; the "Scheduling operations" section covers other
+combinations.
 
 
-<h3 id="collections-hash_map-hashes">Hashes</h3>
+<h3 id="collections-hash_map-allocate-and-initialize-a-table">Allocate and initialize a table</h3>
 
 
-A key's search starts at the entry its hash picks and moves forward one
-entry at a time, wrapping from the last entry to entry `0`
-([linear probing](https://en.wikipedia.org/wiki/Linear_probing)). The table
-holds no hashes, so every operation on a table must hash each key the same
-way. The functions without a hash parameter use `lowbias32_u32` from
-`nibe_gpu::hash::integer`. The `_hashed` functions take your own hash
-instead. Mixing the two is only correct when your hash of every key equals
-`lowbias32_u32(key)`. A host that builds or reads a table must hash and
-probe the same way.
+Declare a writable table as `var<storage, read_write>` with type
+`array<atomic<u32>>`. Describe the table's buffer region with
+`HashMap(offset, capacity, words_per_entry)`. Each entry contains one key
+word followed by its value words:
+
+- `offset` is the buffer index of the first key word, measured in `u32`
+  words, not bytes.
+- `capacity` is the number of entries. It must be a power of two from `1`
+  through `2147483648`.
+- `words_per_entry` includes the key word and must be at least `1`. Use `1`
+  for a set, `2` for a key and one value, or more for several value words.
+
+For example, `HashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
+entries are laid out as `key, value, key, value, ...`. Entry `i` starts at
+word `offset + i * words_per_entry`. There is no header or stored count;
+use disjoint regions to store several tables in one buffer. This example
+occupies words `0` through `2047`.
+
+The buffer must contain at least `offset + capacity * words_per_entry`
+words. Its length and all layout calculations must fit in `u32`. Every
+operation on a table must use the same layout.
+
+Before inserting anything, set every key word to `probe_empty_key`
+(`0xffffffffu`). A zero-filled buffer is not an empty table: zero is a
+valid key. `hash_map_clear` initializes the key words and fills every value
+word with a value you choose. You can also initialize the buffer on the
+host before submitting work that uses it.
+
+Keys may range from `0u` through `0xfffffffdu`. The two remaining values
+are reserved: `probe_empty_key` marks an unused entry, and
+`probe_erased_key` (`0xfffffffeu`) marks a deleted one. Both constants are
+in `nibe_gpu::collections::hash_probe`. Value words have no reserved values.
+If your input keys use either reserved value, encode them into the valid
+range. For example, keys that never equal `0` or `1` can be stored as
+`key - 2u` and decoded with `key + 2u`. A single table cannot represent all
+possible `u32` keys.
 
 
-<h3 id="collections-hash_map-phases">Phases</h3>
+<h3 id="collections-hash_map-build-a-map-and-read-its-values">Build a map and read its values</h3>
 
 
-WGSL atomics are relaxed, and no fence orders storage accesses across
-workgroups. So the operations that change a table are grouped into phases,
-separated by a dispatch boundary. Within one workgroup, when only that
-workgroup uses the table, `storageBarrier()` also separates phases.
+This example associates each distinct input key with one of its input
+indices. Duplicate keys share an entry. The invocation that inserts a key
+first writes its index; every occurrence of that key reads the same index
+in the query dispatch. The winning index is not necessarily the smallest
+and may differ between runs.
 
-This table lists which operations may run in the same phase on one table.
-Different tables are independent, even in the same buffer.
+Allocate `table` with 2048 words, `owners` with one word per input key, and
+`overflow` with one word. Keep these buffers separate from `keys` and from
+each other. All input keys must be in the valid range described above.
+Submit these one-dimensional dispatches in order:
 
-| | Contains | Find and read value | Insert if absent | Insert exclusive | Erase | Update value | Clear |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Contains | yes | yes | membership only | membership only | membership only | yes | no |
-| Find and read value | yes | yes | no | no | no | no | no |
-| Insert if absent | membership only | no | yes | no | no | atomic, on prefilled words | no |
-| Insert exclusive | membership only | no | no | yes, one per key | no | atomic, on prefilled words | no |
-| Erase | membership only | no | no | no | yes | no | no |
-| Update value | yes | no | atomic, on prefilled words | atomic, on prefilled words | no | atomic words, or one owner per entry | no |
-| Clear | no | no | no | no | no | no | partitioned |
-
-- "Contains" is `hash_map_contains`. "Find and read value" is
-  `hash_map_find` or `hash_map_find_read_only` followed by reads of the
-  entry's value words.
-- "Membership only": `hash_map_contains` reports the key word as it was when
-  read. It can miss a key being inserted at the same time, or report one
-  about to be erased, and it says nothing about the value.
-- "Update value" means atomic operations on single value words, or one
-  invocation owning all of an entry's value words. It gives no consistent
-  view of several value words.
-- "Atomic, on prefilled words": while keys are being inserted, an
-  invocation may update the value words of the entry its insert returned
-  with atomic read-modify-writes such as `atomicAdd`, as long as those words
-  held a known value before the phase began and nobody stores to them in
-  the phase. See "Values become visible in the next phase" below.
-- "Insert exclusive: yes, one per key": invocations may run
-  `hash_map_insert_exclusive` at once as long as no two of them insert the
-  same key.
-- "Clear: partitioned": the invocations clearing a table together must each
-  clear different entries. Clear also needs every earlier access finished
-  before it starts, and synchronization after it.
-
-
-<h3 id="collections-hash_map-values-become-visible-in-the-next-phase">Values become visible in the next phase</h3>
-
-
-A key word and a value word are separate atomic locations, and WGSL orders
-each location on its own. Another invocation can see a newly inserted key
-before its value, or with the value an erased key left behind. Writing a
-"ready" flag in another word does not fix this. An insert phase can fill
-values in one of two ways, but not both in one phase:
-
-- The inserter writes the value. Only the invocation that got
-  `hash_map_new` writes the entry's value words, with any stores. Other
-  invocations read them in a later phase.
-- Everyone updates prefilled values atomically. The value words already
-  hold a known value when the phase starts: a fill from `hash_map_clear` or
-  `hash_map_erase`, or one the host wrote. Every invocation that inserts the
-  key, whether it gets `hash_map_new` or `hash_map_present`, updates them
-  with atomic read-modify-writes, such as `atomicAdd` to count a key's
-  occurrences or `atomicMin` to keep its smallest value. Nobody stores to
-  them in the phase. Inserts never write value words, so no update is lost.
-  The totals are complete in the next phase.
-
-
-<h3 id="collections-hash_map-entry-lifetime">Entry lifetime</h3>
-
-
-The entry word a function returns stays valid until the next phase that
-erases keys, reuses erased entries, or clears the table. Until then the
-entry holds the same key. After it, the entry may hold another key, and
-seeing the same key there again does not prove the entry was never reused.
-The invocation that inserted a key may use the entry at once.
-
-
-<h3 id="collections-hash_map-full-tables-and-erased-entries">Full tables and erased entries</h3>
-
-
-An insert reports `hash_map_full` when it finds no entry it may use on the
-key's search path, which covers the whole table. `hash_map_insert_if_absent`
-uses only entries that have never held a key; `hash_map_insert_exclusive`
-also reuses erased ones.
-
-Erased entries keep their place until the table is cleared. A search for a
-missing key runs to the first never-used entry, so its cost grows with live
-and erased entries together. If you erase keys, count both and rebuild the
-table when they pass a limit you choose. Correctness doesn't depend on how
-full the table is; speed does.
-
-
-<h3 id="collections-hash_map-entry-positions-depend-on-timing">Entry positions depend on timing</h3>
-
-
-When keys collide, the order in which concurrent inserts reach an entry
-decides which key takes it. So which entry a key lands in, and the order of
-keys in the buffer, can change from one run to the next with the same
-input. Don't rely on either when you need reproducible output.
-
-
-<h3 id="collections-hash_map-listing-the-keys">Listing the keys</h3>
-
-
-To list a table's keys, read every entry's key word and skip
-`probe_empty_key` and `probe_erased_key`; the rest are the live keys, each
-once. Do it in a phase that doesn't change the table. Compact the result
-with `nibe_gpu::collectives::allocate`, or sort it if you need a fixed
-order.
-
-
-<h3 id="collections-hash_map-keys-that-collide-with-the-reserved-values">Keys that collide with the reserved values</h3>
-
-
-Keys must not equal `0xffffffff` or `0xfffffffe`, so a table holds at most
-`2^32 - 2` different keys, and keys below `0xfffffffe` need no change.
-Keys that can take any `u32` value don't all fit: give up two of them. For
-example, if your keys never equal `0` or `1`, store `key - 2`, which maps
-`2` to `0xffffffff` onto `0` to `0xfffffffd`, and add `2` back when you
-list the keys.
-
-
-<h3 id="collections-hash_map-shader-stages">Shader stages</h3>
-
-
-The functions that take a `read_write` buffer work in compute and fragment
-shaders, but not vertex shaders, which can't write storage buffers.
-`hash_map_find_read_only` and `hash_map_find_read_only_hashed` work in
-every stage.
-
-
-<h3 id="collections-hash_map-progress">Progress</h3>
-
-
-An insert or erase retries a compare-exchange that fails spuriously at the
-same entry, so it visits at most `capacity` entries, but the number of
-retries has no fixed bound. No function waits for another invocation.
-
-
-<h3 id="collections-hash_map-example">Example</h3>
-
-
-This pair of entry points keeps, for each distinct key, the index of the
-invocation that first inserted it. The table has 1024 two-word entries
-starting at word 0, with every key word set to `0xffffffff` beforehand.
+1. `clear_table`: 16 workgroups of 64 invocations, one invocation per entry.
+2. `insert_keys`: enough workgroups of 64 to cover `keys`.
+3. `read_owners`: the same number of workgroups as `insert_keys`.
 
 ```wesl
 import nibe_gpu::collections::hash_map::{
     HashMap,
+    hash_map_clear,
     hash_map_find,
+    hash_map_full,
     hash_map_insert_if_absent,
+    hash_map_missing,
     hash_map_new,
 };
 
 @group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
 @group(0) @binding(1) var<storage, read> keys: array<u32>;
 @group(0) @binding(2) var<storage, read_write> owners: array<u32>;
+@group(0) @binding(3) var<storage, read_write> overflow: atomic<u32>;
 
 const map = HashMap(0u, 1024u, 2u);
 
-// First dispatch: insert every key. Only the inserter writes the value.
+@compute @workgroup_size(64)
+fn clear_table(@builtin(global_invocation_id) id: vec3u) {
+    hash_map_clear(&table, map, 0u, id.x, map.capacity);
+    if id.x == 0u {
+        atomicStore(&overflow, 0u);
+    }
+}
+
 @compute @workgroup_size(64)
 fn insert_keys(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= arrayLength(&keys) { return; }
     let inserted = hash_map_insert_if_absent(&table, map, keys[id.x]);
+    if inserted.status == hash_map_full {
+        atomicStore(&overflow, 1u);
+        return;
+    }
     if inserted.status == hash_map_new {
         atomicStore(&table[inserted.entry_word + 1u], id.x);
     }
 }
 
-// Second dispatch: the values written above are now visible.
 @compute @workgroup_size(64)
 fn read_owners(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= arrayLength(&keys) { return; }
     let entry = hash_map_find(&table, map, keys[id.x]);
+    if entry == hash_map_missing {
+        owners[id.x] = hash_map_missing;
+        return;
+    }
     owners[id.x] = atomicLoad(&table[entry + 1u]);
 }
 ```
 
-The example ignores `hash_map_full`, and `read_owners` assumes every key
-was inserted. Check both when the table can fill.
+After insertion, `overflow` is `1u` if any key could not be added. The query
+writes `hash_map_missing` for those keys instead of accessing an invalid
+entry. To retry the whole build, allocate a larger table, update `map`
+and the clear dispatch's workgroup count to cover its capacity, then
+clear it and insert the input again.
+
+An insert returns `HashMapInsert` with one of three statuses:
+
+- `hash_map_new`: this call added the key.
+- `hash_map_present`: the key was already present, or another invocation
+  added it. Insertion leaves its value words unchanged.
+- `hash_map_full`: no usable entry remained. `entry_word` is
+  `hash_map_missing` and must not be used to access the buffer.
+
+For either successful status, `entry_word` is the buffer index of the key,
+not an entry number. The first value is at `entry_word + 1u`, the second
+at `entry_word + 2u`, and so on. When duplicates supply different values,
+the `hash_map_new` branch chooses one writer; it does not resolve which
+value your application should prefer.
+
+
+<h3 id="collections-hash_map-count-occurrences-of-each-key">Count occurrences of each key</h3>
+
+
+To combine contributions from duplicate keys, initialize the value words
+before insertion, then use atomic read-modify-write operations. For
+example, replace `insert_keys` above with this entry point to count keys.
+Keep the clear dispatch's fill of `0u` and run it before counting.
+
+```wesl
+@compute @workgroup_size(64)
+fn count_keys(@builtin(global_invocation_id) id: vec3u) {
+    if id.x >= arrayLength(&keys) { return; }
+    let inserted = hash_map_insert_if_absent(&table, map, keys[id.x]);
+    if inserted.status == hash_map_full {
+        atomicStore(&overflow, 1u);
+        return;
+    }
+    atomicAdd(&table[inserted.entry_word + 1u], 1u);
+}
+```
+
+Both `hash_map_new` and `hash_map_present` contribute to the count. Do not
+reset a counter in the `hash_map_new` branch: another invocation may have
+already incremented it. Insertion itself never writes value words.
+The later query dispatch reads the completed counts; for input
+`[7, 9, 7]`, it produces `[2, 1, 2]`. Counts use `u32` arithmetic and wrap
+if they exceed `0xffffffffu`.
+
+The same pattern works with `atomicMin` and a suitable initial maximum,
+or `atomicMax` and a suitable initial minimum. Choose either this pattern
+or the single writer pattern for an insertion phase. Do not mix stores
+with concurrent accumulation on the same values. Newly available entries
+must have their initial values from an earlier clear, erase, or host write.
+
+
+<h3 id="collections-hash_map-look-up-keys-and-update-values">Look up keys and update values</h3>
+
+
+Use `hash_map_contains` when you only need a membership test. Use
+`hash_map_find` when you need the entry's value words, and check for
+`hash_map_missing` before indexing the buffer. A table used only as a set
+needs one word per entry and no value reads or writes.
+
+To replace an existing value, find its entry in a separate update dispatch
+and write the value yourself. Inserting a key that is already present does
+not replace its value. During updates, give each entry one writer, or use
+atomic operations to combine writes to individual words. Read the completed
+values in a later dispatch. Several atomic value words do not form a single
+atomic record.
+
+For a table that will no longer change, bind the same storage as
+`var<storage, read>` with type `array<u32>` and use
+`hash_map_find_read_only`. It returns the same word index, but value reads
+use ordinary indexing:
+
+```wesl
+import nibe_gpu::collections::hash_map::{
+    HashMap, hash_map_find_read_only, hash_map_missing,
+};
+
+@group(0) @binding(0) var<storage, read> frozen: array<u32>;
+
+// Reads the two-word table built above. The caller chooses the fallback.
+fn lookup_owner(key: u32, fallback: u32) -> u32 {
+    let entry = hash_map_find_read_only(&frozen, HashMap(0u, 1024u, 2u), key);
+    if entry == hash_map_missing { return fallback; }
+    return frozen[entry + 1u];
+}
+```
+
+Use the read-only binding after the writes have finished, never alongside
+a writable binding that is changing the table. The read-only lookup
+functions work in every shader stage. Functions taking a writable buffer
+work in compute and fragment shaders, but not vertex shaders.
+
+
+<h3 id="collections-hash_map-erase-keys-and-reuse-entries">Erase keys and reuse entries</h3>
+
+
+Run `hash_map_erase` in a separate phase from insertion and value access.
+It removes the key, fills all of that entry's value words with `fill`,
+and returns the key word's index. If the key was missing, it returns
+`hash_map_missing`. If several invocations erase the same key, exactly one
+succeeds; only that invocation may use the returned entry in that phase.
+The fill has already replaced the old values when the call returns.
+
+Deletion leaves an erased marker so searches can still reach keys farther
+along the same probe sequence. Whether a later insertion can use that
+entry depends on which insertion function you choose:
+
+- `hash_map_insert_if_absent` accepts concurrent duplicates but only claims
+  never-used entries. Deleting keys does not recover capacity for it.
+- `hash_map_insert_exclusive` can reuse erased entries, but you must ensure
+  each key has only one inserter in the phase. Different keys may still be
+  inserted concurrently. Do not mix the two insertion functions in one
+  phase.
+
+For example, after filling a four-entry table and erasing one key,
+`hash_map_insert_if_absent` reports `hash_map_full` for a new key.
+`hash_map_insert_exclusive` can claim the erased entry. Both functions
+still return `hash_map_present` for a key that remains in the table.
+
+To remove everything, call `hash_map_clear` in its own phase. Each call
+clears entry numbers `first`, `first + step`, and so on below `capacity`.
+Partition those entry numbers among invocations so every entry is cleared
+exactly once. Pass `step > 0` and keep `capacity - 1 + step` within `u32`.
+The build example uses one invocation per entry; fewer invocations can
+clear the table by using their total count as `step`.
+
+
+<h3 id="collections-hash_map-scheduling-operations">Scheduling operations</h3>
+
+
+A phase is a period of table access separated from the next by a dispatch
+boundary. Finish all earlier accesses before clearing or changing the
+kind of operation. If only one workgroup uses the table, a
+`storageBarrier()` reached by every invocation in uniform control flow can
+separate phases within its dispatch. It cannot synchronize workgroups.
+
+For each table, schedule operations as follows:
+
+- Clear alone, partitioning entries among callers.
+- Insert with one insertion function, using either one writer for each
+  new entry's values or atomic accumulation into prefilled values.
+- Query keys and read values after the writes have finished.
+- Update values with one writer per entry or atomic word operations.
+- Erase without concurrent insertion, value reads, or value updates.
+
+Membership checks with `hash_map_contains` may accompany any of these
+except clear. During insertion or erasure they report only what the lookup
+observed: they may miss a key being inserted or find one about to be
+erased. They do not establish that a value is ready to read.
+Disjoint tables have independent phases, even if they share a buffer.
+
+These boundaries are necessary because WGSL atomics order accesses to
+each word separately. Seeing a newly inserted key does not guarantee that
+its value writes are visible. A ready flag in another word does not
+publish those writes either. Read values after synchronization, as in the
+build example.
+
+
+<h3 id="collections-hash_map-keep-entry-indices-and-list-keys">Keep entry indices and list keys</h3>
+
+
+An entry does not move while it holds its key, so you can save returned
+word indices for later queries or updates. Treat them as invalid when
+entering a phase that erases keys, reuses erased entries, or clears the
+table. An old index may then refer to a different key; even finding the
+same key there again does not prove that it is the same entry lifetime.
+
+To enumerate the map, scan all `capacity` entries in a phase that leaves
+the table unchanged. Read the key at
+`offset + slot * words_per_entry` and skip `probe_empty_key` and
+`probe_erased_key`. Every remaining entry contains one live key and its
+values. Insertion timing determines their positions, so sort the result
+if you need a reproducible order.
+
+
+<h3 id="collections-hash_map-choose-capacity-and-hashes">Choose capacity and hashes</h3>
+
+
+The map has a fixed capacity and never grows itself. Leave room beyond
+the expected number of distinct keys: as live and erased entries occupy
+more of the table, searches take longer. An erased entry still lengthens
+searches even when exclusive insertion can reuse it. Rebuild by copying
+live entries into a cleared table when accumulated erasures make lookups
+too expensive. Clearing the old table alone would discard its live keys.
+
+By default, operations hash keys with `lowbias32_u32` from
+`nibe_gpu::hash::integer`. Each `_hashed` variant accepts a hash you supply
+alongside the original key. Use the same hash for a given key in every
+insert, lookup, and erase. Mix default and `_hashed` calls only when the
+supplied hash equals `lowbias32_u32(key)`.
+
+The low bits of the hash select the first entry: `hash & (capacity - 1u)`.
+Collisions advance one entry at a time, wrapping to entry zero. If the host
+builds or reads the table directly, it must use this same hash and probe
+sequence. Hashes are not stored in the buffer.
+
+A search visits at most `capacity` entries. Insertion and erasure may retry
+a weak compare-exchange at the same entry, so their number of atomic
+attempts has no fixed bound. No function waits for another invocation to
+finish writing a value.
 
 ### Constants
 
@@ -1080,7 +1304,14 @@ erase that doesn't remove the key, or a full table.
 
 ### HashMap
 
-Where a hash table lives in a buffer of `u32` words.
+Buffer offset, entry capacity, and entry size of a hash table stored in
+`u32` words. Defines the region occupied by the table, allowing several
+tables to share one buffer.
+
+To use an entire dedicated buffer, set `offset` to `0` and choose a
+power-of-two `capacity` such that `capacity * words_per_entry` equals the
+buffer's length in words. For example, `HashMap(0u, 1024u, 2u)` fills a
+2048-word buffer with entries containing one key and one value.
 
 Requires `capacity` to be a power of two from `1` to `2147483648`,
 `words_per_entry` to be at least `1`, and
@@ -1122,7 +1353,13 @@ Fields:
 
 ### HashMapInsert
 
-What an insert did, and where the key's entry is.
+Insertion status and buffer index of the key's entry.
+
+Check `status` before using `entry_word`: `hash_map_full` means no entry
+was available, and `entry_word` is `hash_map_missing`. Otherwise,
+`entry_word` identifies the key word, with value words immediately after
+it. Use `hash_map_new` to identify the invocation responsible for
+initializing a new entry's values.
 
 <div class="nibe-variants" data-family="HashMapInsert" data-axes="">
 
@@ -1164,11 +1401,11 @@ Spread a clear over many invocations by giving each a different `first`
 and the same `step`, such as its global invocation index and the number of
 invocations. Together the calls must cover every entry, each exactly once,
 for the table to be empty. Clearing must have a phase of its own; see the
-module's "Phases" section.
+module's "Scheduling operations" section.
 
 Requires `step > 0` and `capacity - 1 + step` to fit in `u32`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_clear" data-axes="">
 
@@ -1193,11 +1430,11 @@ your own.
 
 It may share a phase with inserts and erases, but then reports only
 whether the key's entry held the key when this call read it; see the
-module's "Phases" section.
+module's "Scheduling operations" section.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_contains" data-axes="">
 
@@ -1247,13 +1484,13 @@ hash; see `hash_map_erase_hashed` to pass your own.
 
 When several invocations erase the same key at once, exactly one gets the
 entry and writes `fill`; the rest get `hash_map_missing`. Only that
-invocation may use the entry's value words in this phase. Erased entries
-stay in use until the table is cleared; see the module's "Full tables and
-erased entries" section.
+invocation may use the entry's value words in this phase. A later
+`hash_map_insert_exclusive` can reuse the entry;
+`hash_map_insert_if_absent` cannot. See "Erase keys and reuse entries".
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_erase" data-axes="">
 
@@ -1303,13 +1540,13 @@ Returns the buffer index of the key word of `key`'s entry in the table
 own.
 
 Value word `v` of the entry is at the result plus `1 + v`. Read value words
-only in a phase after the one that wrote them; see the module's "Values
-become visible in the next phase" section. For a table
-bound read-only, use `hash_map_find_read_only`.
+only in a phase after the one that wrote them; see the module's
+"Scheduling operations" section. For a table bound read-only, use
+`hash_map_find_read_only`.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_find" data-axes="">
 
@@ -1363,8 +1600,8 @@ built in an earlier dispatch, or on the host. Don't use it through a second
 binding of the same buffer while another binding changes the table.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_find_read_only" data-axes="">
 
@@ -1416,7 +1653,7 @@ to pass your own.
 You must make sure no other invocation inserts `key` in the same phase.
 In that phase, other invocations may only insert other keys with this
 function, read with `hash_map_contains`, or update prefilled value words
-atomically; see the module's "Phases" section.
+atomically; see the module's "Scheduling operations" section.
 
 It looks for `key` along its whole search path first, then takes the first
 erased or never-used entry on that path. It returns `hash_map_full` when no
@@ -1424,8 +1661,8 @@ such entry is left when it tries to claim one: the path had none, or
 concurrent inserts of other keys took them all.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_insert_exclusive" data-axes="">
 
@@ -1477,13 +1714,13 @@ When several invocations insert the same key at once, exactly one gets
 `hash_map_new` and the rest get `hash_map_present` with the same entry
 word. In the same phase, other invocations may only insert with this
 function, read with `hash_map_contains`, or update prefilled value words
-atomically; see the module's "Phases" section. It never reuses
-erased entries, so it returns `hash_map_full` once no entry on the key's
-search path has been left unused since the last clear.
+atomically; see the module's "Scheduling operations" section. It never
+reuses erased entries, so it returns `hash_map_full` once no entry on the
+key's search path has been left unused since the last clear.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
-`map` must describe the table as the module's "Table layout" section sets
-out. Requires the WESL flag `unrestricted_pointer_parameters`.
+`map` must follow "Allocate and initialize a table" in the module guide.
+Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_insert_if_absent" data-axes="">
 
@@ -1700,62 +1937,577 @@ public fn probe_next(slot: u32, capacity: u32) -> u32
 
 </div>
 
+## Module `collections/id_counter`
+
+Allocate unique IDs for items created by a compute shader, such as particles,
+mesh elements, or records appended to an output buffer. Use this module when
+the number of items each invocation produces is only known while the shader
+runs. A shared counter reserves consecutive ranges of `u32` IDs, up to a
+capacity you choose.
+
+
+<h3 id="collections-id_counter-choose-the-right-kind-of-id">Choose the right kind of ID</h3>
+
+
+For kernel-wide uniqueness (across all workgroups in a dispatch), use one
+`IdCounter` backed by the same storage-buffer words for every caller. All
+three allocation functions in this module draw from that counter, including
+`id_counter_take_batch`. Separate counters can issue the same numeric IDs.
+
+For workgroup-wide allocation, use `allocate_ranges` or
+`allocate_ranges_ordered` in `nibe_gpu::collectives::allocate`. They give each
+lane a separate range within one collective call. Offsets start at zero again
+on every call and in every workgroup. The ordered variant assigns ranges in
+`ctx.index` order. Use these for packing a workgroup's results into a local
+array or into a region of an output buffer already assigned to that workgroup.
+
+If you only need to identify an invocation, use its existing index. Within a
+workgroup, that is `local_invocation_index` or `WorkgroupContext.index` from
+`nibe_gpu::workgroup::context`. Across a dispatch, use
+`linear_invocation_index` in `nibe_gpu::workgroup::dispatch`, within its `u32`
+index limits. These indices suit one output per invocation; no counter is
+needed. The dispatch module also explains processing a list or a 2D/3D grid.
+
+Other allocation needs have their own APIs:
+
+- Reusable slots: `bitset_claim_storage` and `bitset_claim_workgroup` in
+  `nibe_gpu::collections::bitset`. They claim a free slot across workgroups or
+  within one workgroup, respectively. Clear its bit to release it once all
+  uses have finished. A released slot can be issued again.
+- Temporary workgroup storage: `arena_acquire` in
+  `nibe_gpu::workgroup::arena`, or `scratch_acquire` in
+  `nibe_gpu::workgroup::scratch` for Nibe's shared pool. These reserve a region
+  for the whole workgroup; every lane receives the same region.
+- Slots grouped by category: `histogram_claim` in
+  `nibe_gpu::collectives::histogram`. After counting items in each bin, it
+  assigns slots within those bins' workgroup-local ranges. Keep the number of
+  claims within the counts established for each bin.
+
+
+<h3 id="collections-id_counter-set-up-a-counter">Set up a counter</h3>
+
+
+Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
+that supports the WGSL language feature of the same name. This makes the
+module's declarations available. The allocation functions are for compute
+shaders.
+
+You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
+descriptor identifying two words in that buffer and the capacity of the ID
+space; it does not allocate storage or initialize the counter.
+
+For a dedicated counter, allocate two words (8 bytes) and use
+`IdCounter(0u, 1u, capacity)`:
+
+- Word 0, `next_word`, is the next ID to allocate. Initialize it to `0` for
+  an empty output, or to the number of existing items when appending.
+- Word 1, `refused_word`, counts requested IDs that were not granted.
+  Initialize it to `0`.
+- `capacity` is the exclusive upper bound on IDs, usually the number of
+  elements in the output buffer. The initial next ID must not exceed it.
+
+The descriptor's indices are measured in 4-byte words, so words 0 and 1 are
+at byte offsets 0 and 4. Both indices must be in bounds and distinct. You can
+place several counters in one buffer by giving each its own two words.
+Keep those words reserved for the counter while allocation is in progress,
+and use the same capacity in every call on that counter.
+
+
+<h3 id="collections-id_counter-allocate-from-individual-invocations">Allocate from individual invocations</h3>
+
+
+Use `id_counter_take` when one invocation needs a complete range. A request
+for `count` IDs returns the first ID of that range, or `id_counter_none` if
+the whole request does not fit. Check for failure before indexing an output
+buffer. A zero-length request also returns `id_counter_none`.
+
+For example, with the next ID at 10 and capacity 20, a request for 3 IDs
+returns 10 and reserves IDs 10, 11, and 12. The next successful request starts
+at 13. Concurrent callers can receive ranges in any order.
+
+This shader copies nonzero input values into a compact output. Each invocation
+can decide independently whether to request a slot; no other lanes need to
+participate.
+
+```wesl
+import nibe_gpu::collections::id_counter::{IdCounter, id_counter_none, id_counter_take};
+
+@group(0) @binding(0) var<storage, read> input: array<u32>;
+@group(0) @binding(1) var<storage, read_write> output: array<u32>;
+@group(0) @binding(2) var<storage, read_write> counter: array<atomic<u32>>;
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    if id.x >= arrayLength(&input) {
+        return;
+    }
+    let value = input[id.x];
+    if value == 0u {
+        return;
+    }
+    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let slot = id_counter_take(&counter, ids, 1u);
+    if slot != id_counter_none {
+        output[slot] = value;
+    }
+}
+```
+
+Initialize both counter words to zero and bind separate input, output, and
+counter buffers. Dispatch `(ceil(input_length / 64), 1, 1)` workgroups,
+within the device's dispatch limits. Allocate enough output elements for all
+nonzero values, or accept that values will be omitted when it fills. After
+the dispatch completes, word 0 is the number copied and word 1 is the number
+omitted. Output order is unspecified.
+
+
+<h3 id="collections-id_counter-accept-a-partial-allocation">Accept a partial allocation</h3>
+
+
+Use `id_counter_take_up_to` when you can use fewer IDs than requested. It
+returns an `IdCounterGrant` with `first` and `count`. Process only the granted
+count; when it is zero, `first` is `id_counter_none`.
+
+With the next ID at 18 and capacity 20, `id_counter_take(..., 5u)` fails and
+leaves the next ID at 18. Instead, `id_counter_take_up_to(..., 5u)` grants
+IDs 18 and 19, advances the next ID to 20, and records 3 refused IDs.
+
+This helper uses the preceding example's `counter` and `output` bindings to
+append as many copies of a value as will fit. It returns the number written.
+
+```wesl
+import nibe_gpu::collections::id_counter::id_counter_take_up_to;
+
+fn append_copies(value: u32, requested: u32) -> u32 {
+    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let grant = id_counter_take_up_to(&counter, ids, requested);
+    for (var i = 0u; i < grant.count; i++) {
+        output[grant.first + i] = value;
+    }
+    return grant.count;
+}
+```
+
+
+<h3 id="collections-id_counter-combine-a-workgroup-s-requests">Combine a workgroup's requests</h3>
+
+
+Use `id_counter_take_batch` when all lanes can reach the allocation together.
+It combines their counts into one request to the shared counter, then gives
+each lane its own range. The IDs remain unique across every workgroup using
+that counter. This reduces contention on the storage counter, at the cost of
+synchronizing the lanes within each workgroup.
+
+Every lane must call it in workgroup-uniform control flow, passing the same
+buffer and counter descriptor. Lanes needing no IDs pass zero and receive
+`id_counter_none`. The sum of the workgroup's counts must be below 2^32.
+The whole batch succeeds or fails: if there is room for only some of the
+lanes' requests, no lane receives IDs.
+
+Here is the compaction example using batches. Unlike the independent version,
+lanes beyond the input must reach the allocation call too.
+
+```wesl
+public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::workgroup::context::WorkgroupContext;
+import nibe_gpu::collections::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
+
+@group(0) @binding(0) var<storage, read> input: array<u32>;
+@group(0) @binding(1) var<storage, read_write> output: array<u32>;
+@group(0) @binding(2) var<storage, read_write> counter: array<atomic<u32>>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn main(ctx: WorkgroupContext, @builtin(global_invocation_id) id: vec3u) {
+    var value = 0u;
+    if id.x < arrayLength(&input) {
+        value = input[id.x];
+    }
+    let keep = value != 0u;
+    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let slot = id_counter_take_batch(&counter, ids, select(0u, 1u, keep), ctx);
+    if slot != id_counter_none {
+        output[slot] = value;
+    }
+}
+```
+
+Set `WORKGROUP_SIZE` through `nibe_gpu::workgroup::context` when creating the
+pipeline and dispatch `(ceil(input_length / WORKGROUP_SIZE), 1, 1)` workgroups.
+Use the same buffer setup as the independent example. For 1,000 inputs and a
+workgroup size of 64, dispatch 16 workgroups; the last 24 lanes request zero
+IDs. Word 0 again counts copied values and word 1 counts omitted values.
+A refused batch can leave unused capacity: a batch asking for 40 slots fails
+if only 20 remain. Use independent requests or partial grants when filling
+that remaining space matters more than batching.
+
+
+<h3 id="collections-id_counter-read-results-and-reuse-the-counter">Read results and reuse the counter</h3>
+
+
+An allocation reserves IDs; the invocation still has to write the associated
+data. Atomic counter updates do not make those later writes visible to other
+workgroups. Consume the output in a later dispatch ordered after the producer,
+or read it on the host after GPU completion. Within one workgroup, a
+`storageBarrier()` reached by every lane after its writes can make those
+writes available to the other lanes.
+
+While producers are running, the next ID is not a bound for safely reading
+completed items: an earlier ID may still be awaiting its write. The next and
+refused words are also updated separately, so read their final values after
+the producing dispatch has finished.
+
+Keep the counter's state to continue allocating new IDs in later dispatches.
+IDs remain unique across calls and dispatches until you reset the counter.
+Reset only between uses, after earlier allocations and accesses have finished.
+Set the next ID to zero to start over, or to the end of the retained items to
+append; clear the refused count for the next attempt. Resetting can issue old
+IDs again, so callers must no longer rely on their previous ownership.
+
+The counter never releases individual IDs. A successful reservation stays
+allocated even if its caller later abandons the item. If an operation needs
+IDs from two counters and the second reservation fails, the first remains
+allocated. Such cases can leave unwritten slots below the next ID; track them
+in your application or reserve capacity for the whole operation beforehand.
+
+
+<h3 id="collections-id_counter-handle-exhaustion-and-ordering">Handle exhaustion and ordering</h3>
+
+
+The counter never advances beyond capacity and never wraps. Valid IDs are
+below `capacity`, whose maximum is `0xffffffff`; `id_counter_none` has that
+value and is never a valid ID.
+
+The refused word counts IDs, not calls. A failed exact request adds its whole
+count; a partial grant adds only its ungranted count. Failed retries count
+again. This word saturates at `0xffffffff`, so that value means the actual
+refused count may be larger. Zero-length requests do not affect it.
+
+To retry only the unfulfilled work after a dispatch, preserve successful
+output and the next ID, grow the output buffer and capacity as needed, then
+clear the refused word. Below saturation, `next + refused` gives enough
+capacity for the recorded unfulfilled requests; compute the sum on the host
+in 64 bits and check buffer limits and the `u32` capacity limit. The counter
+does not record which requests failed, so your application must retain that
+work. Replaying the entire input while preserving successful output would
+append duplicates. Work exceeding one counter's ID space needs separate
+output batches or separately identified counters.
+
+Allocation order depends on which invocations reach the counter first.
+Neither individual calls nor batches guarantee input order or reproducible
+assignment of IDs. `allocate_ranges_ordered` in
+`nibe_gpu::collectives::allocate` orders lanes within one workgroup only; it
+does not establish order across a dispatch. For stable output across
+workgroups, compute output offsets from input order in a separate pass.
+
+Concurrent requests retry atomic compare-exchanges as necessary. Retry counts
+have no fixed bound and can grow under contention. The functions do not wait
+for another invocation to publish data or release a lock.
+
+### Constants
+
+Module: `nibe_gpu::collections::id_counter`
+
+#### `id_counter_none`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public const id_counter_none: u32 = 0xffffffffu;
+```
+
+The value returned instead of an ID when a request gets none. Never a valid
+ID, since IDs are below `capacity`, which is at most `0xffffffff`.
+
+### IdCounter
+
+Buffer indices of an ID counter's state words and its ID capacity.
+
+The counter uses two distinct words, so it can share a buffer with other
+counters or data. For a dedicated two-word buffer, use
+`IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
+`capacity` limits the IDs issued, independently of the counter buffer's
+length.
+
+Requires `next_word` and `refused_word` to be different words inside the
+buffer. See the module's "Set up a counter" section.
+
+<div class="nibe-variants" data-family="IdCounter" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::id_counter::IdCounter">
+
+#### `nibe_gpu::collections::id_counter::IdCounter`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounter {
+    next_word: u32,
+    refused_word: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `next_word: u32`
+
+  Buffer index of the word that holds the lowest ID not yet handed out.
+
+- `refused_word: u32`
+
+  Buffer index of the word that adds up refused IDs, saturating at
+  `0xffffffff`.
+
+- `capacity: u32`
+
+  Number of IDs: every ID handed out is below it. At most `0xffffffff`.
+
+</div>
+
+</div>
+
+### IdCounterGrant
+
+IDs granted by `id_counter_take_up_to`.
+
+<div class="nibe-variants" data-family="IdCounterGrant" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterGrant">
+
+#### `nibe_gpu::collections::id_counter::IdCounterGrant`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterGrant {
+    first: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  The first ID. The grant is `first` up to, but not including,
+  `first + count`. `id_counter_none` when `count` is `0`.
+
+- `count: u32`
+
+  Number of IDs granted, from `0` up to the number asked for.
+
+</div>
+
+</div>
+
+### id_counter_take
+
+Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
+or none, and returns the first.
+
+Returns `id_counter_none` and leaves `next_word` unchanged when fewer than
+`count` IDs are left; it then adds `count` to `refused_word`. Asking for `0`
+IDs returns `id_counter_none` and changes nothing.
+
+Any invocation may call this independently, in any control flow. Requires
+the setup described in "Set up a counter" and the WESL flag
+`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+for when the allocated items can be read.
+
+<div class="nibe-variants" data-family="id_counter_take" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_take">
+
+#### `nibe_gpu::collections::id_counter::id_counter_take`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_take(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### id_counter_take_batch
+
+Every lane takes `count` IDs from the counter `counter` in `buffer`, in one
+request for the whole workgroup, and receives its first ID. Either every
+lane gets its IDs or none does.
+Workgroup collective; compute stage only.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass the same `buffer` and `counter` on every lane;
+- pass a `count` of `0` from lanes that need no IDs;
+- keep the sum of all `count` values below 2^32.
+
+The workgroup's IDs are consecutive, and each lane's are consecutive
+within them, but which lane gets the lower IDs is unspecified. When fewer
+IDs are left than the lanes ask for in total, every lane gets
+`id_counter_none`, `next_word` is unchanged, and the total is added to
+`refused_word`. Lanes that ask for `0` IDs get `id_counter_none`. If the
+sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
+
+The result may differ between lanes. Requires the setup described in
+"Set up a counter" and the WESL flag `unrestricted_pointer_parameters`.
+See "Read results and reuse the counter" for when the allocated items
+can be read.
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges` and
+`broadcast_u32` from `nibe_gpu::collectives`, shared with other calls to
+them: a 4-byte one (16 bytes toward the device's workgroup storage limit)
+and a 16-byte one.
+
+<div class="nibe-variants" data-family="id_counter_take_batch" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_take_batch">
+
+#### `nibe_gpu::collections::id_counter::id_counter_take_batch`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_take_batch(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
+### id_counter_take_up_to
+
+Takes as many as `count` consecutive IDs from the counter `counter` in
+`buffer` as are left, and returns them.
+
+Grants all `count` IDs when they fit. Otherwise it grants the IDs that are
+left, possibly none, and adds the rest of `count` to `refused_word`. Asking
+for `0` IDs grants none and changes nothing.
+
+Any invocation may call this independently, in any control flow. Requires
+the setup described in "Set up a counter" and the WESL flag
+`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+for when the allocated items can be read.
+
+<div class="nibe-variants" data-family="id_counter_take_up_to" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_take_up_to">
+
+#### `nibe_gpu::collections::id_counter::id_counter_take_up_to`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> IdCounterGrant
+```
+
+</div>
+
+</div>
+
 ## Module `collections/search`
 
-Find insertion positions in sorted keys with [binary search](https://en.wikipedia.org/wiki/Binary_search).
-The caller stores the keys and loads one key at each requested index.
+Find values and insertion positions in sorted data with binary search.
+You supply the keys; the module keeps track of which index to examine next.
+This lets you search an array, a field in a record, or any other data you can
+load by index.
 
-Search keys sorted from smallest to largest, from `start` up to but not
-including `end`. For a search value `v`, choose either insertion position:
 
-- The **lower bound** is the index of the first key greater than or equal
-  to `v`, before any equal keys: $`\text{key}[i - 1] < v \le \text{key}[i]`$.
-- The **upper bound** is the index of the first key greater than `v`, after
-  any equal keys: $`\text{key}[i - 1] \le v < \text{key}[i]`$.
+<h3 id="collections-search-search-an-array">Search an array</h3>
 
-Both return an index `i`, not a key. If no key qualifies, they return `end`;
-an empty range returns `start`. The result is always in `[start, end]`.
-In the inequalities, imagine $`\text{key}[\text{start} - 1]`$ is
-$`-\infty`$ and $`\text{key}[\text{end}]`$ is $`+\infty`$.
-These imaginary keys do not need storage and are never loaded.
 
-Store one key per logical index. Keys may be array elements or fields in
-larger records; the caller maps each index to a load. Keep the search state
-in a local variable and use this loop:
+Start with `sorted_search_begin(start, end)`, where `start` is the first
+index to search and `end` is one past the last. Keep the returned state in
+a local variable. Until `sorted_search_done` returns `true`, get the next
+index with `sorted_search_probe`, load its key, and pass that key to a step
+function. Always save the state returned by the step. Once the search is
+finished, `sorted_search_result` gives the result index.
 
-1. Call `sorted_search_begin(start, end)` with `start <= end`.
-2. While `sorted_search_done` is false, load the key at
-   `sorted_search_probe` and replace the state with the result of
-   `sorted_search_lower_step` or `sorted_search_upper_step`. Use
-   `sorted_search_step` to supply a comparison for another ordering.
-3. Call `sorted_search_result` to get the insertion position.
+This example checks whether a sorted buffer contains a value. It uses a
+lower-bound search to find the first key greater than or equal to `value`,
+then checks whether that key is an exact match.
 
-Each probe requests a key index in `[start, end)`. Provide readable keys
-throughout that range. For `count = end - start`, every search takes exactly
-`sorted_search_probe_count(count)` probes: zero for an empty range, otherwise
-$`\lceil \log_2 \text{count} \rceil + 1`$, with a maximum of 33.
-The count does not depend on the keys or search value, so a `for` loop with
-that many steps can replace the `while` loop. Invocations searching equally
-long ranges take the same number of steps.
-Even with unsorted keys, probes stay in `[start, end)`, the result stays in
-`[start, end]`, and the probe count is unchanged. The result may not be a
-valid insertion position in that case.
+```wesl
+import nibe_gpu::collections::search::{
+    sorted_search_begin,
+    sorted_search_done,
+    sorted_search_lower_step_u32,
+    sorted_search_probe,
+    sorted_search_result,
+};
 
-To check whether `v` is present, find its lower bound. First check that the
-result is less than `end`; only then load the key at that index and compare
-it with `v`. An equal key means `v` is present.
+@group(0) @binding(0) var<storage, read> keys: array<u32>;
 
-For repeated searches over the same keys, you can skip earlier keys when
-each search value is at least the previous one. Keep using the same bound
-(lower or upper), and pass the previous result as `start` to
-`sorted_search_begin`, with the same `end`.
+// Requires keys sorted from smallest to largest and
+// start <= end <= arrayLength(&keys).
+fn contains(value: u32, start: u32, end: u32) -> bool {
+    var search = sorted_search_begin(start, end);
+    while (!sorted_search_done(search)) {
+        let at = sorted_search_probe(search);
+        search = sorted_search_lower_step_u32(search, keys[at], value);
+    }
+    let at = sorted_search_result(search);
+    if (at == end) {
+        return false;
+    }
+    return keys[at] == value;
+}
+```
 
-This example finds the row containing an entry in a sparse matrix stored
-in [CSR format](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29).
-The entries for each row are stored together, and `offsets[i]` is the index
-of the first entry in row `i`. Offsets are non-decreasing and start at zero.
-The row containing `entry` is just before the upper bound of `entry` in
-these offsets. Empty rows share an offset with the next row and are skipped.
+Every probe is in `[start, end)`. The result can also equal `end`, meaning
+no key in the range qualifies. Check for that before loading a key at the
+result index. An empty range (`start == end`) finishes without any probes
+and returns `start`.
+
+The helpers perform no memory accesses or synchronization. Make all keys in
+the range readable before starting, and keep them unchanged until the search
+finishes. If another dispatch produces the keys, run it before the search
+dispatch. Indices are in the range you supplied: a search beginning at index
+`100` returns an index of at least `100`, not an offset from that position.
+
+
+<h3 id="collections-search-choose-a-lower-or-upper-bound">Choose a lower or upper bound</h3>
+
+
+For keys sorted from smallest to largest, choose the step function according
+to where you want equal keys to fall:
+
+- `sorted_search_lower_step_u32` finds the first key greater than or equal
+  to the value. Its result is the insertion position before any equal keys.
+- `sorted_search_upper_step_u32` finds the first key greater than the value.
+  Its result is the insertion position after any equal keys.
+
+Both also have `_i32` and `_f32` variants. Use the same search value and the
+same kind of step throughout a search. With floating-point keys, positive
+and negative zero compare equal, and subnormal values may compare as zero.
+
+For the array `[1, 3, 3, 3, 7]`, searching the whole array for `3` gives a
+lower bound of `1` and an upper bound of `4`. Searching for `4` gives `4`
+for both bounds, because the value is absent. Searching for `0` gives `0`;
+searching for `8` gives `5`, the end of the array.
+
+Use these bounds to answer common queries:
+
+- To test membership or find the first match, find the lower bound, check
+  that it is less than `end`, and compare that key with the search value.
+- To find all matches, run both searches over the same range. The matches
+  occupy `[lower, upper)`, and their count is `upper - lower`. Equal bounds
+  mean there are no matches.
+- To find the last key less than or equal to a value, find the upper bound.
+  If it is greater than `start`, subtract one. Otherwise, there is no such
+  key in the range.
+
+
+<h3 id="collections-search-find-the-interval-containing-a-value">Find the interval containing a value</h3>
+
+
+An upper bound is useful when sorted keys mark interval boundaries. The
+choice of boundary determines how you use the result.
+
+For example, a compressed sparse row (CSR) structure stores each row's
+entries consecutively. Its offsets array contains each row's starting entry
+index, followed by the total entry count. To find the row containing an
+entry, search the row starts for the first offset greater than the entry
+index, then subtract one. Repeated offsets represent empty rows; the upper
+bound skips them.
 
 ```wesl
 import nibe_gpu::collections::search::{
@@ -1768,8 +2520,9 @@ import nibe_gpu::collections::search::{
 
 @group(0) @binding(0) var<storage, read> offsets: array<u32>;
 
-// Returns the row containing `entry`. Requires at least one row,
-// at least `row_count` offsets, and `entry` below the total entry count.
+// Requires row_count > 0 and at least row_count + 1 offsets,
+// sorted from smallest to largest with offsets[0] == 0.
+// entry must be less than offsets[row_count], the total entry count.
 fn row_of_entry(entry: u32, row_count: u32) -> u32 {
     var search = sorted_search_begin(0u, row_count);
     while (!sorted_search_done(search)) {
@@ -1780,15 +2533,63 @@ fn row_of_entry(entry: u32, row_count: u32) -> u32 {
 }
 ```
 
-For weighted sampling, store the running total through each item's weight.
-Pick a value in $`[0, \text{total})`$ and find its upper bound: the first
-item whose running total exceeds the pick. Zero-weight items are skipped.
-If rounding lets the pick reach the total, the result can be `end`; check
-for that before loading an item.
+With offsets `[0, 2, 2, 5]`, row `0` holds entries `0` and `1`, row `1`
+is empty, and row `2` holds entries `2` through `4`. For entry `2`, the
+upper bound among the three row starts is `3`, so the function returns row
+`2`. The final offset supplies the total entry count and is excluded from
+the search. A valid entry always has a row start at or before it, making
+the subtraction safe.
 
-The helpers do not access storage. The caller performs every load and must
-keep the keys unchanged during the search. Make earlier writes visible
-before searching, for example by writing the keys in an earlier dispatch.
+For weighted sampling, the keys instead mark interval ends: store the
+cumulative weight through each item. Given weights `[2, 0, 3]`, the keys
+are `[2, 2, 5]`. Search for a pick in `[0, 5)` with an upper-bound step and
+use the result directly as the item index. A pick of `2` selects item `2`,
+skipping the zero-weight item. If floating-point rounding lets a pick reach
+the total, the result is `end`; handle that before loading the item.
+
+
+<h3 id="collections-search-supply-a-custom-comparison">Supply a custom comparison</h3>
+
+
+Use `sorted_search_step(search, before)` for descending keys, keys with
+multiple fields, or another ordering. Set `before` to `true` when the
+probed key belongs before the boundary you want. Across the searched range,
+this comparison must be `true` for an initial portion and `false` for the
+rest. Either portion may be empty. The search returns the first `false`
+index, or `end` if every comparison is `true`.
+
+For keys sorted from largest to smallest, replace the lower-bound step in
+the first example with the following, and import `sorted_search_step`:
+
+```wesl
+search = sorted_search_step(search, keys[at] > value);
+```
+
+This finds the first key less than or equal to `value`. In `[9, 7, 7, 2]`,
+searching for `7` returns index `1`. Use `keys[at] >= value` to find the
+position after the equal keys instead, which is index `3`.
+
+The data must follow the ordering used by the comparison. Unsorted keys
+still produce probes in `[start, end)` and a result in `[start, end]`, but
+the result need not be a valid insertion position.
+
+
+<h3 id="collections-search-plan-repeated-searches">Plan repeated searches</h3>
+
+
+The number of probes depends only on the range length, not on the keys or
+the search value. `sorted_search_probe_count(end - start)` gives the exact
+count: zero for an empty range, otherwise
+$`\lceil \log_2(end - start) \rceil + 1`$, up to a maximum of `33`.
+For example, searching eight keys always takes four probes. You can replace
+the `while` loop with a `for` loop that performs exactly that many steps.
+Invocations searching equally long ranges take the same number of steps.
+
+When searching ascending keys for a sequence of non-decreasing values, you
+can narrow each search by using the previous result as its `start`. Keep
+the same `end` and use the same bound throughout, either lower or upper.
+For example, after finding the lower bound of `3`, the next lower-bound
+search for `7` can begin there because its result cannot be earlier.
 
 ### SortedSearch
 

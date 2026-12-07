@@ -1,57 +1,100 @@
-//! Find insertion positions in sorted keys with [binary search](https://en.wikipedia.org/wiki/Binary_search).
-//! The caller stores the keys and loads one key at each requested index.
+//! Find values and insertion positions in sorted data with binary search.
+//! You supply the keys; the module keeps track of which index to examine next.
+//! This lets you search an array, a field in a record, or any other data you can
+//! load by index.
 //!
-//! Search keys sorted from smallest to largest, from `start` up to but not
-//! including `end`. For a search value `v`, choose either insertion position:
+//! ### Search an array
 //!
-//! - The **lower bound** is the index of the first key greater than or equal
-//!   to `v`, before any equal keys: $`\text{key}[i - 1] < v \le \text{key}[i]`$.
-//! - The **upper bound** is the index of the first key greater than `v`, after
-//!   any equal keys: $`\text{key}[i - 1] \le v < \text{key}[i]`$.
+//! Start with `sorted_search_begin(start, end)`, where `start` is the first
+//! index to search and `end` is one past the last. Keep the returned state in
+//! a local variable. Until `sorted_search_done` returns `true`, get the next
+//! index with `sorted_search_probe`, load its key, and pass that key to a step
+//! function. Always save the state returned by the step. Once the search is
+//! finished, `sorted_search_result` gives the result index.
 //!
-//! Both return an index `i`, not a key. If no key qualifies, they return `end`;
-//! an empty range returns `start`. The result is always in `[start, end]`.
-//! In the inequalities, imagine $`\text{key}[\text{start} - 1]`$ is
-//! $`-\infty`$ and $`\text{key}[\text{end}]`$ is $`+\infty`$.
-//! These imaginary keys do not need storage and are never loaded.
+//! This example checks whether a sorted buffer contains a value. It uses a
+//! lower-bound search to find the first key greater than or equal to `value`,
+//! then checks whether that key is an exact match.
 //!
-//! Store one key per logical index. Keys may be array elements or fields in
-//! larger records; the caller maps each index to a load. Keep the search state
-//! in a local variable and use this loop:
+//! ```wesl
+//! import nibe_gpu::collections::search::{
+//!     sorted_search_begin,
+//!     sorted_search_done,
+//!     sorted_search_lower_step_u32,
+//!     sorted_search_probe,
+//!     sorted_search_result,
+//! };
 //!
-//! 1. Call `sorted_search_begin(start, end)` with `start <= end`.
-//! 2. While `sorted_search_done` is false, load the key at
-//!    `sorted_search_probe` and replace the state with the result of
-//!    `sorted_search_lower_step` or `sorted_search_upper_step`. Use
-//!    `sorted_search_step` to supply a comparison for another ordering.
-//! 3. Call `sorted_search_result` to get the insertion position.
+//! @group(0) @binding(0) var<storage, read> keys: array<u32>;
 //!
-//! Each probe requests a key index in `[start, end)`. Provide readable keys
-//! throughout that range. For `count = end - start`, every search takes exactly
-//! `sorted_search_probe_count(count)` probes: zero for an empty range, otherwise
-//! $`\lceil \log_2 \text{count} \rceil + 1`$, with a maximum of 33.
-//! The count does not depend on the keys or search value, so a `for` loop with
-//! that many steps can replace the `while` loop. Invocations searching equally
-//! long ranges take the same number of steps.
-//! Even with unsorted keys, probes stay in `[start, end)`, the result stays in
-//! `[start, end]`, and the probe count is unchanged. The result may not be a
-//! valid insertion position in that case.
+//! // Requires keys sorted from smallest to largest and
+//! // start <= end <= arrayLength(&keys).
+//! fn contains(value: u32, start: u32, end: u32) -> bool {
+//!     var search = sorted_search_begin(start, end);
+//!     while (!sorted_search_done(search)) {
+//!         let at = sorted_search_probe(search);
+//!         search = sorted_search_lower_step_u32(search, keys[at], value);
+//!     }
+//!     let at = sorted_search_result(search);
+//!     if (at == end) {
+//!         return false;
+//!     }
+//!     return keys[at] == value;
+//! }
+//! ```
 //!
-//! To check whether `v` is present, find its lower bound. First check that the
-//! result is less than `end`; only then load the key at that index and compare
-//! it with `v`. An equal key means `v` is present.
+//! Every probe is in `[start, end)`. The result can also equal `end`, meaning
+//! no key in the range qualifies. Check for that before loading a key at the
+//! result index. An empty range (`start == end`) finishes without any probes
+//! and returns `start`.
 //!
-//! For repeated searches over the same keys, you can skip earlier keys when
-//! each search value is at least the previous one. Keep using the same bound
-//! (lower or upper), and pass the previous result as `start` to
-//! `sorted_search_begin`, with the same `end`.
+//! The helpers perform no memory accesses or synchronization. Make all keys in
+//! the range readable before starting, and keep them unchanged until the search
+//! finishes. If another dispatch produces the keys, run it before the search
+//! dispatch. Indices are in the range you supplied: a search beginning at index
+//! `100` returns an index of at least `100`, not an offset from that position.
 //!
-//! This example finds the row containing an entry in a sparse matrix stored
-//! in [CSR format](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29).
-//! The entries for each row are stored together, and `offsets[i]` is the index
-//! of the first entry in row `i`. Offsets are non-decreasing and start at zero.
-//! The row containing `entry` is just before the upper bound of `entry` in
-//! these offsets. Empty rows share an offset with the next row and are skipped.
+//! ### Choose a lower or upper bound
+//!
+//! For keys sorted from smallest to largest, choose the step function according
+//! to where you want equal keys to fall:
+//!
+//! - `sorted_search_lower_step_u32` finds the first key greater than or equal
+//!   to the value. Its result is the insertion position before any equal keys.
+//! - `sorted_search_upper_step_u32` finds the first key greater than the value.
+//!   Its result is the insertion position after any equal keys.
+//!
+//! Both also have `_i32` and `_f32` variants. Use the same search value and the
+//! same kind of step throughout a search. With floating-point keys, positive
+//! and negative zero compare equal, and subnormal values may compare as zero.
+//!
+//! For the array `[1, 3, 3, 3, 7]`, searching the whole array for `3` gives a
+//! lower bound of `1` and an upper bound of `4`. Searching for `4` gives `4`
+//! for both bounds, because the value is absent. Searching for `0` gives `0`;
+//! searching for `8` gives `5`, the end of the array.
+//!
+//! Use these bounds to answer common queries:
+//!
+//! - To test membership or find the first match, find the lower bound, check
+//!   that it is less than `end`, and compare that key with the search value.
+//! - To find all matches, run both searches over the same range. The matches
+//!   occupy `[lower, upper)`, and their count is `upper - lower`. Equal bounds
+//!   mean there are no matches.
+//! - To find the last key less than or equal to a value, find the upper bound.
+//!   If it is greater than `start`, subtract one. Otherwise, there is no such
+//!   key in the range.
+//!
+//! ### Find the interval containing a value
+//!
+//! An upper bound is useful when sorted keys mark interval boundaries. The
+//! choice of boundary determines how you use the result.
+//!
+//! For example, a compressed sparse row (CSR) structure stores each row's
+//! entries consecutively. Its offsets array contains each row's starting entry
+//! index, followed by the total entry count. To find the row containing an
+//! entry, search the row starts for the first offset greater than the entry
+//! index, then subtract one. Repeated offsets represent empty rows; the upper
+//! bound skips them.
 //!
 //! ```wesl
 //! import nibe_gpu::collections::search::{
@@ -64,8 +107,9 @@
 //!
 //! @group(0) @binding(0) var<storage, read> offsets: array<u32>;
 //!
-//! // Returns the row containing `entry`. Requires at least one row,
-//! // at least `row_count` offsets, and `entry` below the total entry count.
+//! // Requires row_count > 0 and at least row_count + 1 offsets,
+//! // sorted from smallest to largest with offsets[0] == 0.
+//! // entry must be less than offsets[row_count], the total entry count.
 //! fn row_of_entry(entry: u32, row_count: u32) -> u32 {
 //!     var search = sorted_search_begin(0u, row_count);
 //!     while (!sorted_search_done(search)) {
@@ -76,15 +120,59 @@
 //! }
 //! ```
 //!
-//! For weighted sampling, store the running total through each item's weight.
-//! Pick a value in $`[0, \text{total})`$ and find its upper bound: the first
-//! item whose running total exceeds the pick. Zero-weight items are skipped.
-//! If rounding lets the pick reach the total, the result can be `end`; check
-//! for that before loading an item.
+//! With offsets `[0, 2, 2, 5]`, row `0` holds entries `0` and `1`, row `1`
+//! is empty, and row `2` holds entries `2` through `4`. For entry `2`, the
+//! upper bound among the three row starts is `3`, so the function returns row
+//! `2`. The final offset supplies the total entry count and is excluded from
+//! the search. A valid entry always has a row start at or before it, making
+//! the subtraction safe.
 //!
-//! The helpers do not access storage. The caller performs every load and must
-//! keep the keys unchanged during the search. Make earlier writes visible
-//! before searching, for example by writing the keys in an earlier dispatch.
+//! For weighted sampling, the keys instead mark interval ends: store the
+//! cumulative weight through each item. Given weights `[2, 0, 3]`, the keys
+//! are `[2, 2, 5]`. Search for a pick in `[0, 5)` with an upper-bound step and
+//! use the result directly as the item index. A pick of `2` selects item `2`,
+//! skipping the zero-weight item. If floating-point rounding lets a pick reach
+//! the total, the result is `end`; handle that before loading the item.
+//!
+//! ### Supply a custom comparison
+//!
+//! Use `sorted_search_step(search, before)` for descending keys, keys with
+//! multiple fields, or another ordering. Set `before` to `true` when the
+//! probed key belongs before the boundary you want. Across the searched range,
+//! this comparison must be `true` for an initial portion and `false` for the
+//! rest. Either portion may be empty. The search returns the first `false`
+//! index, or `end` if every comparison is `true`.
+//!
+//! For keys sorted from largest to smallest, replace the lower-bound step in
+//! the first example with the following, and import `sorted_search_step`:
+//!
+//! ```wesl
+//! search = sorted_search_step(search, keys[at] > value);
+//! ```
+//!
+//! This finds the first key less than or equal to `value`. In `[9, 7, 7, 2]`,
+//! searching for `7` returns index `1`. Use `keys[at] >= value` to find the
+//! position after the equal keys instead, which is index `3`.
+//!
+//! The data must follow the ordering used by the comparison. Unsorted keys
+//! still produce probes in `[start, end)` and a result in `[start, end]`, but
+//! the result need not be a valid insertion position.
+//!
+//! ### Plan repeated searches
+//!
+//! The number of probes depends only on the range length, not on the keys or
+//! the search value. `sorted_search_probe_count(end - start)` gives the exact
+//! count: zero for an empty range, otherwise
+//! $`\lceil \log_2(end - start) \rceil + 1`$, up to a maximum of `33`.
+//! For example, searching eight keys always takes four probes. You can replace
+//! the `while` loop with a `for` loop that performs exactly that many steps.
+//! Invocations searching equally long ranges take the same number of steps.
+//!
+//! When searching ascending keys for a sequence of non-decreasing values, you
+//! can narrow each search by using the previous result as its `start`. Keep
+//! the same `end` and use the same bound throughout, either lower or upper.
+//! For example, after finding the lower bound of `3`, the next lower-bound
+//! search for `7` can begin there because its result cannot be earlier.
 
 // Provenance: original Nibe implementation of binary search.
 

@@ -40,6 +40,8 @@ pub enum ValueShape {
         /// Number of components in each column.
         rows: usize,
     },
+    /// A fixed-size array of scalars with the given length (at least 1).
+    Array(usize),
 }
 
 /// A complete shader result or expectation.
@@ -54,9 +56,9 @@ pub enum ValueShape {
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Value {
-    /// Scalar, vector, or matrix dimensions.
+    /// Scalar, vector, matrix, or array dimensions.
     pub shape: ValueShape,
-    /// Scalars in vector order or matrix column-major order.
+    /// Scalars in vector or array order, or matrix column-major order.
     /// The count must match `shape`, and all components must have the same type.
     pub components: Vec<ScalarValue>,
 }
@@ -75,6 +77,8 @@ pub enum Component {
         /// Row index within the column.
         row: usize,
     },
+    /// An array element at the given index.
+    Array(usize),
 }
 
 /// One component that did not match the expectation on one lane.
@@ -82,7 +86,7 @@ pub enum Component {
 pub struct Failure {
     /// Zero-based local invocation index.
     pub lane: u32,
-    /// Position within the scalar, vector, or matrix result.
+    /// Position within the scalar, vector, matrix, or array result.
     pub component: Component,
     /// Value returned by the shader.
     pub actual: ScalarValue,
@@ -166,6 +170,7 @@ pub(super) fn evaluate(test: &PlannedTest, slots: &[u32]) -> TestOutcome {
                         column: index / rows,
                         row: index % rows,
                     },
+                    ValueShape::Array(_) => Component::Array(index),
                 };
                 failures.push(Failure {
                     lane: lane as u32,

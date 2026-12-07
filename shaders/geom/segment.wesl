@@ -268,7 +268,13 @@ public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: 
     return vec2f(s, t_numerator / q_length);
 }
 
-/// Where two 2D segments meet, as returned by `segment_intersection_vec2f`.
+/// Intersection status and segment parameters returned by
+/// `segment_intersection_vec2f`.
+///
+/// When `hit` is true, `t` and `u` lie in `[0, 1]` and locate the shared point
+/// along each segment. Reconstruct it as `p0 + t * (p1 - p0)`. For overlapping
+/// collinear segments, the result identifies the shared point closest to
+/// `p0`; when `hit` is false, both parameters are zero.
 /// @family SegmentIntersection
 /// @variant type=vec2f
 public struct SegmentIntersection_vec2f {
@@ -403,7 +409,11 @@ fn in_span_i32(p: vec2i, a: vec2i, b: vec2i) -> bool {
 ///
 @must_use
 public fn segments_intersect_grid_i32(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i) -> bool {
-    // Which side of each segment's line the other segment's endpoints lie on.
+    // Compute each endpoint's orientation relative to the other segment's
+    // directed line. Opposite signs for both endpoint pairs indicate a proper
+    // crossing. Zero identifies an endpoint on the other line, which needs a
+    // separate bounds check to distinguish touching from disjoint collinear
+    // segments.
     let q0_side = orient2d_grid_i32(p0, p1, q0);
     let q1_side = orient2d_grid_i32(p0, p1, q1);
     let p0_side = orient2d_grid_i32(q0, q1, p0);

@@ -34,14 +34,15 @@
 //! received values. Boolean vectors let you check several predicates while
 //! keeping each failed comparison visible in the report.
 //!
-//! Tests may return `bool`, `i32`, `u32`, `f32`, vectors of those types, or f32
-//! matrices. Arrays, structs, and functions without a result are unsupported.
-//! The expectation must match the return type and shape: `@expects(vec2u(4u))`
-//! expects two fours, while `@expects(4u)` expects a scalar. Matrix constructors
-//! list columns.
+//! Tests may return `bool`, `i32`, `u32`, `f32`, vectors of those types, f32
+//! matrices, or fixed-size arrays of those scalar types, such as
+//! `array<u32, 6>`. Arrays of vectors, structs, and functions without a result
+//! are unsupported. The expectation must match the return type and shape:
+//! `@expects(vec2u(4u))` expects two fours, while `@expects(4u)` expects a
+//! scalar. Matrix constructors list columns.
 //!
-//! `@expects` accepts one expression containing literals and scalar, vector, or
-//! matrix constructors. Named constants, arithmetic, and ordinary function calls
+//! `@expects` accepts one expression containing literals and scalar, vector,
+//! matrix, or array constructors. Named constants, arithmetic, and ordinary function calls
 //! are unsupported in the attribute. Return a boolean predicate when computing
 //! the expected result requires an expression.
 //!
@@ -211,7 +212,7 @@
 //! # Reading results
 //!
 //! An assertion mismatch appears in [`TestOutcome::failures`]; it does not stop
-//! later tests. Each [`Failure`] identifies the lane, scalar/vector/matrix
+//! later tests. Each [`Failure`] identifies the lane, scalar/vector/matrix/array
 //! component, and expected and actual values. Lane and component indices start
 //! at zero. Matrix components use column and row coordinates.
 //!

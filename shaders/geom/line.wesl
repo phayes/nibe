@@ -16,7 +16,13 @@ import nibe_gpu::math::vector::cross_vec2f;
 // it count as zero.
 const min_normal = 1.1754943508222875e-38;
 
-/// Where two 2D lines meet, as returned by `line_intersection_vec2f`.
+/// Intersection flags and line parameters returned by `line_intersection_vec2f`.
+///
+/// When `crosses` is true, reconstruct the intersection as
+/// `p0 + t * (p1 - p0)` or `q0 + u * (q1 - q0)`. These parameters can lie
+/// outside `[0, 1]` because the lines extend beyond their defining points.
+/// When `coincident` is true, the lines overlap everywhere and there is no
+/// unique intersection point.
 /// @family LineIntersection
 /// @variant type=vec2f
 public struct LineIntersection_vec2f {

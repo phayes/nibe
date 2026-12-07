@@ -93,7 +93,12 @@ fn with_fixture(check: impl Fn(&wgpu::Device, &wgpu::Queue, &wgpu::ShaderModule,
     });
 }
 
-/// What one dispatch of the fixture left in its buffers.
+/// Buffer contents after one dispatch of the sort fixture.
+///
+/// Includes the source and destination words for checking key preservation,
+/// sorted output, and writes outside the destination segments. `missing`
+/// records each row's scratch shortfall; zero means the row had enough
+/// scratch space.
 struct Outcome {
     src: Vec<u32>,
     dst: Vec<u32>,

@@ -6,6 +6,22 @@
 
 Workgroup collectives that give each lane its own range of output slots.
 
+Use these functions to pack a workgroup's results into a local array or a
+region already assigned to that workgroup. Each collective call starts its
+ranges at zero: offsets can repeat across calls and across workgroups.
+`allocate_ranges_ordered` assigns ranges in lane order; `allocate_ranges`
+leaves their order unspecified.
+
+For IDs unique across an entire compute dispatch, use a shared storage
+counter from `nibe_gpu::collections::id_counter`. Its `id_counter_take_batch`
+combines a workgroup's requests while reserving IDs unique across all
+workgroups using that counter. Use `id_counter_take` when invocations need
+to allocate independently, without collective participation.
+
+If every lane simply needs its own index, use `WorkgroupContext.index` from
+`nibe_gpu::workgroup::context`. For one index per invocation across a dispatch,
+see `linear_invocation_index` in `nibe_gpu::workgroup::dispatch`.
+
 This entry point packs the nonzero values of `input` into the start of `output`,
 in an unspecified order, and stores how many it kept:
 
@@ -5665,7 +5681,11 @@ fn main(ctx: WorkgroupContext) {
 
 ### BucketRank
 
-Where a lane's key falls among the workgroup's keys sorted by bucket.
+Bucket start offset and rank within the bucket for a lane's key.
+
+Add `start` and `rank` to obtain the key's position in the workgroup's
+sorted output. Lanes in the same bucket retain their `ctx.index` order,
+so each lane has a distinct destination even when keys repeat.
 
 <div class="nibe-variants" data-family="BucketRank" data-axes="">
 

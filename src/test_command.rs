@@ -263,7 +263,7 @@ fn print_report(report: &TestReport, verbose: bool) {
             .iter()
             .map(|f| match f.component {
                 Component::Scalar => 0,
-                Component::Vector(i) => i,
+                Component::Vector(i) | Component::Array(i) => i,
                 Component::Matrix { column, row } => match result.expected.shape {
                     test::ValueShape::Matrix { rows, .. } => column * rows + row,
                     _ => unreachable!(),
