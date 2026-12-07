@@ -1,4 +1,4 @@
-use super::{PlannedTest, RunError, TestOutcome, TestPlan, TestReport};
+use super::{PlannedTest, RunError, Step, TestBuffer, TestOutcome, TestPlan, TestReport};
 use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
 use std::sync::Arc;
@@ -182,6 +182,9 @@ impl Runner {
                 constants: test.constants(),
                 workgroup_size: test.workgroup_size(),
                 slots: test.slots(),
+                buffers: &test.buffers,
+                setup: &test.setup,
+                bindings: &test.bindings,
             })
             .collect();
 
@@ -206,8 +209,9 @@ impl Runner {
     }
 
     // Run each entry point in `dispatches` as one workgroup, using `wgsl`
-    // and each dispatch's override values. Each dispatch has a separate,
-    // initially zeroed result buffer.
+    // and each dispatch's override values, after its setup steps. Each
+    // dispatch has a separate, initially zeroed result buffer and its own
+    // freshly filled storage buffers.
     //
     // Submit only dispatches before the first preparation error. Return their
     // result words in order, plus the failing dispatch's index and error.
@@ -250,7 +254,7 @@ impl Runner {
             }
         }
 
-        match self.submit(&prepared) {
+        match self.submit(&prepared).await {
             Ok(results) => (results, stop),
             Err(error) => (Vec::new(), Some((0, error))),
         }
@@ -284,28 +288,70 @@ impl Runner {
             "test result buffer exceeds device limits"
         );
 
-        // Create the compute pipeline and return any validation error.
+        for buffer in dispatch.buffers {
+            let bytes = u64::from(buffer.words) * 4;
+            ensure!(
+                bytes <= limits.max_buffer_size && bytes <= limits.max_storage_buffer_binding_size,
+                "test storage buffer of {bytes} bytes exceeds device limits"
+            );
+        }
+
+        // Create the compute pipelines, setup steps first, and return any
+        // validation error.
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let pipeline = self
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(dispatch.entry_point),
-                layout: None,
-                module,
-                entry_point: Some(dispatch.entry_point),
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &constants,
-                    ..Default::default()
-                },
-                cache: None,
-            });
+        let create = |entry_point: &str| {
+            self.device
+                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry_point),
+                    layout: None,
+                    module,
+                    entry_point: Some(entry_point),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &constants,
+                        ..Default::default()
+                    },
+                    cache: None,
+                })
+        };
+        let setup: Vec<_> = dispatch
+            .setup
+            .iter()
+            .map(|step| create(&step.entry_point))
+            .collect();
+        let pipeline = create(dispatch.entry_point);
         if let Some(error) = scope.pop().await {
             bail!("GPU rejected the test harness: {error}");
         }
 
-        // Allocate GPU results and a buffer readable by the CPU, then bind
-        // the results to the validated pipeline.
+        // Create the test's storage buffers, each filled with its value.
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let storage: Vec<_> = dispatch
+            .buffers
+            .iter()
+            .map(|buffer| self.filled_buffer(buffer))
+            .collect::<Result<_>>()?;
+
+        // Bind each setup step's storage buffers. A step that uses them still
+        // has a group 0 in its layout, with no bindings, which needs an empty
+        // bind group.
+        let mut steps: Vec<_> = setup
+            .into_iter()
+            .zip(dispatch.setup)
+            .map(|(pipeline, step)| {
+                let groups = if step.bindings.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![
+                        self.bind_group(&pipeline, 0, &[]),
+                        self.storage_bind_group(&pipeline, &step.bindings, &storage),
+                    ]
+                };
+                (pipeline, groups)
+            })
+            .collect();
+
+        // Allocate GPU results and a buffer readable by the CPU, then bind
+        // the results, and any storage buffers, to the validated pipeline.
         let results = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size,
@@ -318,48 +364,122 @@ impl Runner {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: results.as_entire_binding(),
-            }],
-        });
+        let mut groups = vec![self.bind_group(&pipeline, 0, &[results.as_entire_binding()])];
+        if !dispatch.bindings.is_empty() {
+            groups.push(self.storage_bind_group(&pipeline, dispatch.bindings, &storage));
+        }
         if let Some(error) = scope.pop().await {
             bail!("GPU rejected the test harness: {error}");
         }
+        steps.push((pipeline, groups));
         Ok(Prepared {
-            pipeline,
-            bind_group,
+            steps,
             results,
             readback,
             size,
         })
     }
 
-    // Submit one workgroup per prepared pipeline and wait for the results.
-    // Return each dispatch's result words in input order, or an error if
-    // waiting for the GPU or reading a buffer fails. Empty input returns no results.
-    fn submit(&self, prepared: &[Prepared]) -> Result<Vec<Vec<u32>>> {
+    // Creates a storage buffer of `buffer.words` words, each set to
+    // `buffer.fill`. Fails if the new buffer's memory cannot be written.
+    fn filled_buffer(&self, buffer: &TestBuffer) -> Result<wgpu::Buffer> {
+        let created = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(buffer.words) * 4,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: true,
+        });
+        let contents: Vec<u8> =
+            std::iter::repeat_n(buffer.fill.to_le_bytes(), buffer.words as usize)
+                .flatten()
+                .collect();
+        created
+            .slice(..)
+            .get_mapped_range_mut()?
+            .copy_from_slice(&contents);
+        created.unmap();
+        Ok(created)
+    }
+
+    // Creates a bind group for `group` of `pipeline`'s automatic layout, with
+    // `resources` at bindings 0, 1, and so on.
+    fn bind_group(
+        &self,
+        pipeline: &wgpu::ComputePipeline,
+        group: u32,
+        resources: &[wgpu::BindingResource<'_>],
+    ) -> wgpu::BindGroup {
+        let entries: Vec<_> = resources
+            .iter()
+            .enumerate()
+            .map(|(binding, resource)| wgpu::BindGroupEntry {
+                binding: binding as u32,
+                resource: resource.clone(),
+            })
+            .collect();
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(group),
+            entries: &entries,
+        })
+    }
+
+    // Creates the test storage bind group for `pipeline`: each binding in
+    // `bindings` gets the buffer in `storage` at its paired index.
+    fn storage_bind_group(
+        &self,
+        pipeline: &wgpu::ComputePipeline,
+        bindings: &[(u32, usize)],
+        storage: &[wgpu::Buffer],
+    ) -> wgpu::BindGroup {
+        let entries: Vec<_> = bindings
+            .iter()
+            .map(|&(binding, buffer)| wgpu::BindGroupEntry {
+                binding,
+                resource: storage[buffer].as_entire_binding(),
+            })
+            .collect();
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(super::compile::TEST_GROUP),
+            entries: &entries,
+        })
+    }
+
+    // Submit one workgroup per prepared pipeline, after its setup steps, and
+    // wait for the results. Return each dispatch's result words in input
+    // order, or an error if the device rejects the commands, or waiting for
+    // the GPU or reading a buffer fails. Empty input returns no results.
+    async fn submit(&self, prepared: &[Prepared]) -> Result<Vec<Vec<u32>>> {
         if prepared.is_empty() {
             return Ok(Vec::new());
         }
 
         // Record the GPU work and copy its results into CPU-readable buffers.
+        // Report commands the device rejects as an error rather than a panic.
+        let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
+            // Each test's setup steps run first, as separate dispatches, so
+            // later steps and the test see their storage writes.
             for ready in prepared {
-                pass.set_pipeline(&ready.pipeline);
-                pass.set_bind_group(0, &ready.bind_group, &[]);
-                pass.dispatch_workgroups(1, 1, 1);
+                for (pipeline, groups) in &ready.steps {
+                    pass.set_pipeline(pipeline);
+                    for (index, group) in groups.iter().enumerate() {
+                        pass.set_bind_group(index as u32, group, &[]);
+                    }
+                    pass.dispatch_workgroups(1, 1, 1);
+                }
             }
         }
         for ready in prepared {
             encoder.copy_buffer_to_buffer(&ready.results, 0, &ready.readback, 0, ready.size);
         }
         let submission = self.queue.submit([encoder.finish()]);
+        if let Some(error) = scope.pop().await {
+            bail!("GPU rejected the test commands: {error}");
+        }
 
         // Request CPU access to every result buffer, then wait for this
         // submission and all buffer access requests to finish.
@@ -408,12 +528,19 @@ struct Dispatch<'a> {
     workgroup_size: u32,
     // Number of 32-bit words to allocate for all lanes' results.
     slots: usize,
+    // Storage buffers to create fresh for this dispatch and its setup steps.
+    buffers: &'a [TestBuffer],
+    // Entry points to run first, in order, each with its storage bindings.
+    setup: &'a [Step],
+    // The entry point's own storage bindings, as indices into `buffers`.
+    bindings: &'a [(u32, usize)],
 }
 
-// Holds the pipeline and buffers needed to submit one dispatch and read its results.
+// Holds the pipelines and buffers needed to submit one test and read its results.
 struct Prepared {
-    pipeline: wgpu::ComputePipeline,
-    bind_group: wgpu::BindGroup,
+    // Each dispatch's pipeline and bind groups, indexed by group: the setup
+    // steps in order, then the test entry point.
+    steps: Vec<(wgpu::ComputePipeline, Vec<wgpu::BindGroup>)>,
     results: wgpu::Buffer,
     readback: wgpu::Buffer,
     // Size in bytes of both `results` and `readback`.
@@ -452,6 +579,12 @@ fn check_test_limits(test: &PlannedTest, limits: &wgpu::Limits) -> Result<()> {
         bytes <= limits.max_buffer_size && bytes <= limits.max_storage_buffer_binding_size,
         "test result buffer requires {bytes} bytes, exceeding device limits"
     );
+    for bytes in test.storage_buffer_bytes() {
+        ensure!(
+            bytes <= limits.max_buffer_size && bytes <= limits.max_storage_buffer_binding_size,
+            "test storage buffer requires {bytes} bytes, exceeding device limits"
+        );
+    }
     Ok(())
 }
 
@@ -558,6 +691,69 @@ mod tests {
     }
 
     #[test]
+    fn setup_storage_and_buffer_sizes_are_checked_without_a_gpu() {
+        use super::super::{CompileOptions, TestInput};
+        let mut resolver = wesl::resolver::VirtualResolver::new();
+        resolver.add_module(
+            "package::storage".parse().unwrap(),
+            r#"
+            @group(1) @binding(0) var<storage, read_write> table: array<u32>;
+            var<workgroup> small: array<u32, 4>;
+            var<workgroup> large: array<u32, 64>;
+            fn fill(lane: u32) { large[lane] = lane; workgroupBarrier(); table[lane] = large[0]; }
+            @buffer(table, 1000u, 0u) @setup(fill)
+            @expects(0u)
+            fn test_after_fill(lane: u32) -> u32 { small[lane] = table[lane]; return small[lane]; }
+        "#
+            .to_owned()
+            .into(),
+        );
+        let plan = super::super::compile(
+            &TestInput {
+                resolver: &resolver,
+                modules: vec!["package::storage".parse().unwrap()],
+            },
+            &CompileOptions::default(),
+        )
+        .unwrap();
+        let test = &plan.tests()[0];
+        // The setup step's 256-byte array, not the test's 16-byte one, sets
+        // the requirement, since each step is its own dispatch.
+        assert_eq!(test.workgroup_storage_bytes(), 256);
+        assert_eq!(test.storage_buffer_bytes(), vec![4000]);
+        let mut limits = wgpu::Limits {
+            max_compute_workgroup_storage_size: 256,
+            max_buffer_size: 4000,
+            max_storage_buffer_binding_size: 4000,
+            ..Default::default()
+        };
+        check_test_limits(test, &limits).unwrap();
+        limits.max_compute_workgroup_storage_size = 255;
+        assert!(
+            check_test_limits(test, &limits)
+                .unwrap_err()
+                .to_string()
+                .contains("workgroup storage")
+        );
+        limits.max_compute_workgroup_storage_size = 256;
+        limits.max_storage_buffer_binding_size = 3999;
+        assert!(
+            check_test_limits(test, &limits)
+                .unwrap_err()
+                .to_string()
+                .contains("storage buffer")
+        );
+        limits.max_storage_buffer_binding_size = 4000;
+        limits.max_buffer_size = 3999;
+        assert!(
+            check_test_limits(test, &limits)
+                .unwrap_err()
+                .to_string()
+                .contains("storage buffer")
+        );
+    }
+
+    #[test]
     fn device_request_enables_adapter_compute_resources() {
         let adapter = wgpu::Limits {
             max_compute_invocations_per_workgroup: 1024,
@@ -628,6 +824,9 @@ mod tests {
                     constants: &constants,
                     workgroup_size: size,
                     slots: size as usize,
+                    buffers: &[],
+                    setup: &[],
+                    bindings: &[],
                 };
                 let (results, error) = runner.execute(&wgsl, &[dispatch]).await;
                 assert!(error.is_none(), "{:?}", error.map(|(_, e)| e));

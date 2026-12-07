@@ -260,9 +260,60 @@ A test must fail if a child writes at offset zero instead of its acquired base.
 Test the ordinary and atomic capacities independently, including zero requests,
 exhaustion, nonzero offsets and reverse-order release.
 
-Write ordinary functions, not `@compute` entry points. Test modules cannot
-declare resource bindings. See the [workgroup integration guide](../workgroup.md)
+Write ordinary functions, not `@compute` entry points. Test modules can
+declare storage buffers, as the next section describes, but no other resource
+bindings. See the [workgroup integration guide](../workgroup.md)
 for more about workgroup configuration.
+
+## Testing code that uses storage buffers
+
+To test a function that takes a pointer to a storage buffer, declare the buffer
+in `@group(1)` and give the test `@buffer(NAME, words, fill)`. Each run of the
+test gets a new buffer of `words` 32-bit words, every one set to `fill`.
+
+To prepare the buffer first, give the test `@setup(FUNCTION)`. The function
+runs as its own dispatch, with the same workgroup size, before the test does;
+the test then sees everything it wrote. Repeat the attribute for several steps,
+which run in the order listed. A setup function takes the same argument as a
+test (none, `lane: u32`, or a builtin struct), returns nothing, and must not
+start with `test_`.
+
+To read the same buffer through a second binding, such as a read-only one,
+declare that binding too and give the test `@buffer_view(VIEW, NAME)`:
+
+```wesl
+@group(1) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
+@group(1) @binding(1) var<storage, read> frozen: array<u32>;
+
+fn fill_table(lane: u32) {
+    atomicStore(&table[lane], lane * 10u);
+}
+
+@buffer(table, 1024u, 0xffffffffu)
+@buffer_view(frozen, table)
+@setup(fill_table)
+@expects(true)
+fn test_read_after_fill(lane: u32) -> bool {
+    return frozen[lane] == lane * 10u;
+}
+```
+
+- Buffers hold `array<u32>` or `array<atomic<u32>>`, read-write or read-only.
+  Group 0 belongs to the harness's results.
+- Give each variable its own binding number. Two variables at one binding are
+  rejected; use `@buffer_view` instead.
+- Every buffer variable that the test or one of its setup functions uses needs
+  a `@buffer` or `@buffer_view` on that test.
+- One dispatch must not use a buffer through both a read-write and a
+  read-only binding, since WebGPU does not allow it; compilation rejects it.
+  Use them in separate steps.
+- `words` and `fill` are `u32` literals, such as `64u` or `0xffffffffu`. The
+  size is the same at every workgroup size, and lane tests run with up to 1024
+  lanes, so size buffers for the largest, or index them with expressions that
+  stay in range, such as `lane % 64u`.
+
+Each test still runs as a single workgroup. Its lanes can run concurrently with
+each other, but tests do not cover several workgroups using one buffer at once.
 
 ## Setting pipeline overrides
 

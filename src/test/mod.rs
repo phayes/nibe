@@ -100,7 +100,8 @@
 //! within one test, rather than depending on a previous test's state.
 //!
 //! Write ordinary functions, not shader entry points. Test modules and their
-//! linked dependencies cannot declare resource bindings. For subgroup tests,
+//! linked dependencies may declare only the storage buffers described under
+//! [storage buffers](#storage-buffers), no other resource bindings. For subgroup tests,
 //! set [`CompileOptions::enable_subgroups`] and enable any WESL conditional flags
 //! separately through [`CompileOptions::features`]. The execution device must
 //! have `wgpu::Features::SUBGROUP` enabled.
@@ -133,6 +134,44 @@
 //!
 //! Tests with different values still share one shader module; each test's
 //! values apply only to its own pipeline.
+//!
+//! # Storage buffers
+//!
+//! A test can use storage buffers of `array<u32>` or `array<atomic<u32>>`,
+//! declared in `@group(1)` with a distinct binding each; group 0 belongs to the
+//! harness. Three attributes on the test describe them:
+//!
+//! - `@buffer(NAME, words, fill)` gives variable `NAME` a new buffer of `words`
+//!   words, each set to `fill`, for every run of the test.
+//! - `@buffer_view(VIEW, NAME)` binds variable `VIEW` to the same buffer as
+//!   `NAME`, for example to read it through a read-only binding.
+//! - `@setup(FUNCTION)` runs `FUNCTION` as a separate dispatch before the test,
+//!   with the same workgroup size and buffers. Repeat it for several steps,
+//!   which run in order. Setup functions take the same arguments as tests,
+//!   return nothing, and must not be tests themselves.
+//!
+//! ```wesl
+//! @group(1) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
+//! @group(1) @binding(1) var<storage, read> frozen: array<u32>;
+//!
+//! fn fill_table(lane: u32) {
+//!     atomicStore(&table[lane], lane * 10u);
+//! }
+//!
+//! @buffer(table, 1024u, 0xffffffffu)
+//! @buffer_view(frozen, table)
+//! @setup(fill_table)
+//! @expects(true)
+//! fn test_read_after_fill(lane: u32) -> bool {
+//!     return frozen[lane] == lane * 10u;
+//! }
+//! ```
+//!
+//! Compilation fails, naming the test, when a variable the test or its setup
+//! functions use has no buffer, a buffer is empty or declared twice, a view
+//! names a variable without a `@buffer`, a binding is outside group 1 or not
+//! a `u32` storage array, or one dispatch uses a buffer through both a
+//! read-write and a read-only binding, which WebGPU does not allow.
 //!
 //! # Compiling and running from Rust
 //!
@@ -304,6 +343,27 @@ pub struct PlannedTest {
     wgsl: Arc<str>,
     entry_point: String,
     constants: Vec<(String, f64)>,
+    // Storage buffers the test declared with `@buffer`, created fresh for each run.
+    buffers: Vec<TestBuffer>,
+    // Entry points for the test's `@setup` functions, in the order they run.
+    setup: Vec<Step>,
+    // The test entry point's `@group(1)` bindings, as indices into `buffers`.
+    bindings: Vec<(u32, usize)>,
+}
+
+// One storage buffer of `words` 32-bit words, each initially `fill`.
+#[derive(Clone, Debug)]
+struct TestBuffer {
+    words: u32,
+    fill: u32,
+}
+
+// One dispatch that runs before the test: its entry point and the
+// `@group(1)` bindings it uses, each paired with an index into the test's buffers.
+#[derive(Clone, Debug)]
+struct Step {
+    entry_point: String,
+    bindings: Vec<(u32, usize)>,
 }
 
 impl PlannedTest {
@@ -340,6 +400,14 @@ impl PlannedTest {
     /// declares, then the test's own `@pipeline_override` values.
     pub fn constants(&self) -> &[(String, f64)] {
         &self.constants
+    }
+    /// Size in bytes of each storage buffer the test declares with `@buffer`,
+    /// in declaration order. Empty for tests that use no storage buffers.
+    pub fn storage_buffer_bytes(&self) -> Vec<u64> {
+        self.buffers
+            .iter()
+            .map(|buffer| u64::from(buffer.words) * 4)
+            .collect()
     }
     fn slots(&self) -> usize {
         self.workgroup_size as usize * self.expected.components.len()

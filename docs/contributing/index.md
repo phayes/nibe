@@ -74,8 +74,9 @@ Add tests that call every specialization you introduce. Cover ordinary use and
 the boundaries of the documented contract, including integer overflow or
 collective participation where relevant. An unused import is not enough:
 linking can remove unused code before validation. Use consumer fixtures under
-`tests/shaders/` when you need resource bindings or an entry point that the
-shader test format cannot express. See [writing tests](testing.md) for the
+`tests/shaders/` when you need an entry point or a resource binding that the
+shader test format cannot express; it does support storage buffers of `u32`
+words. See [writing tests](testing.md) for the
 supported test forms.
 
 Regenerate, inspect the WESL diff, and check that the public comments still

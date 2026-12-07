@@ -86,7 +86,8 @@ expectation parsing, GPU execution, and structured reports. Its implementation
 is split across `compile.rs`, `expectation.rs`, `gpu.rs`, and `report.rs` in
 that directory. Tests accept no argument, a lane index, or a builtin input
 struct; the harness receives contexts directly as entry-point parameters
-and passes them unchanged to tests. Subgroup validation
+and passes them unchanged to tests. Tests can declare storage buffers in bind
+group 1, filled with a value and shared with setup dispatches that run first. Subgroup validation
 and device requirements are explicit compile options. Repository checks compile
 both subgroup modes, and GPU runs report unsupported subgroup coverage as skipped.
 Tests always build with the WESL flag `unrestricted_pointer_parameters`, which

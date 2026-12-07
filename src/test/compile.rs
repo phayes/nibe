@@ -1,6 +1,6 @@
 use super::{
-    CompileError, CompileOptions, PlannedTest, ScalarValue, TestId, TestInput, TestPlan, Value,
-    ValueShape, expectation,
+    CompileError, CompileOptions, PlannedTest, ScalarValue, Step, TestBuffer, TestId, TestInput,
+    TestPlan, Value, ValueShape, expectation,
 };
 use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
@@ -150,10 +150,112 @@ struct Case {
     // Values from the test's `@pipeline_override` attributes, keyed as in
     // `PlannedTest::constants`.
     overrides: Vec<(String, f64)>,
+    // Buffers from the test's `@buffer` attributes, in declaration order.
+    buffers: Vec<TestBuffer>,
+    // Index into `buffers` for each `@group(1)` binding the test gives a
+    // buffer, through `@buffer` or `@buffer_view`.
+    assigned: BTreeMap<u32, usize>,
+    // The test's `@setup` functions and their arguments, in the order they run.
+    setup: Vec<(String, Argument)>,
 }
 
 // Name of the test attribute that sets a pipeline override for one test.
 const PIPELINE_OVERRIDE: &str = "pipeline_override";
+// Names of the test attributes that give a test storage buffers and setup
+// dispatches: `@buffer(VAR, words, fill)`, `@buffer_view(VIEW, VAR)` and
+// `@setup(FUNCTION)`.
+const BUFFER: &str = "buffer";
+const BUFFER_VIEW: &str = "buffer_view";
+const SETUP: &str = "setup";
+// Every attribute the harness reads and removes before validation.
+const TEST_ATTRIBUTES: [&str; 5] = ["expects", PIPELINE_OVERRIDE, BUFFER, BUFFER_VIEW, SETUP];
+// The bind group test storage variables use; group 0 belongs to the harness.
+pub(super) const TEST_GROUP: u32 = 1;
+
+// A test's `@buffer`, `@buffer_view` and `@setup` attributes, in source order.
+#[derive(Default)]
+struct Resources {
+    // Storage variable, word count and fill value from each `@buffer`.
+    buffers: Vec<(String, u32, u32)>,
+    // View variable and the `@buffer` variable whose buffer it shares, from
+    // each `@buffer_view`.
+    views: Vec<(String, String)>,
+    // Functions from `@setup`, in the order they run.
+    setup: Vec<String>,
+}
+
+impl Resources {
+    // Records one `@buffer`, `@buffer_view` or `@setup` attribute with the
+    // given name and arguments. Other attribute names are ignored.
+    fn record(&mut self, attribute: &str, arguments: &[ExpressionNode]) -> Result<()> {
+        match (attribute, arguments) {
+            (BUFFER, [variable, words, fill]) => self.buffers.push((
+                identifier(variable, "a storage variable")?,
+                u32_literal(words).context("the word count must be a u32 literal")?,
+                u32_literal(fill).context("the fill value must be a u32 literal")?,
+            )),
+            (BUFFER, _) => {
+                bail!("expected three arguments: a storage variable, a word count and a fill value")
+            }
+            (BUFFER_VIEW, [view, variable]) => self.views.push((
+                identifier(view, "a storage variable")?,
+                identifier(variable, "a storage variable with a @buffer")?,
+            )),
+            (BUFFER_VIEW, _) => {
+                bail!(
+                    "expected two arguments: a storage variable and the variable whose buffer it shares"
+                )
+            }
+            (SETUP, [function]) => self.setup.push(identifier(function, "a function")?),
+            (SETUP, _) => bail!("expected one argument: the function to run"),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+// Returns the plain name `argument` spells, or an error saying it should be
+// `what`.
+fn identifier(argument: &ExpressionNode, what: &str) -> Result<String> {
+    let WExpression::TypeOrIdentifier(name) = argument.node() else {
+        bail!("expected {what}");
+    };
+    ensure!(
+        name.path.is_none() && name.template_args.is_none(),
+        "expected {what}, named without a path; import it rather than writing a path"
+    );
+    Ok(name.ident.to_string())
+}
+
+// Returns the value of a `u32` literal such as `64u` or `0xffffffffu`.
+fn u32_literal(argument: &ExpressionNode) -> Result<u32> {
+    expectation::check_literal(argument)?;
+    let value = expectation::expected(&naga::TypeInner::Scalar(naga::Scalar::U32), argument)?;
+    match value.components.as_slice() {
+        [ScalarValue::U32(v)] => Ok(*v),
+        _ => bail!("expected a u32 literal"),
+    }
+}
+
+// Whether `variable` is a storage buffer holding a runtime-sized array of
+// `u32` or `atomic<u32>`, the only kind of test buffer the harness creates.
+fn is_word_buffer(module: &naga::Module, variable: &naga::GlobalVariable) -> bool {
+    if !matches!(variable.space, naga::AddressSpace::Storage { .. }) {
+        return false;
+    }
+    let naga::TypeInner::Array {
+        base,
+        size: naga::ArraySize::Dynamic,
+        ..
+    } = module.types[variable.ty].inner
+    else {
+        return false;
+    };
+    matches!(
+        module.types[base].inner,
+        naga::TypeInner::Scalar(naga::Scalar::U32) | naga::TypeInner::Atomic(naga::Scalar::U32)
+    )
+}
 
 // One `@pipeline_override(target, value)` attribute, before its target is
 // resolved against the linked module.
@@ -247,6 +349,99 @@ fn context_argument(module: &naga::Module, ty: naga::Handle<naga::Type>) -> Resu
     })
 }
 
+// Returns how the harness passes the lane to `function`: nothing, a `u32`
+// lane index, or a struct of builtins.
+fn argument(module: &naga::Module, function: &naga::Function) -> Result<Argument> {
+    match function.arguments.as_slice() {
+        [] => Ok(Argument::None),
+        [arg] if module.types[arg.ty].inner == naga::TypeInner::Scalar(naga::Scalar::U32) => {
+            Ok(Argument::Lane)
+        }
+        [arg] if matches!(module.types[arg.ty].inner, naga::TypeInner::Struct { .. }) => {
+            context_argument(module, arg.ty).context("invalid test context")
+        }
+        _ => bail!(
+            "test functions take no arguments, or one `lane: u32` argument, or one builtin context struct"
+        ),
+    }
+}
+
+// Creates the buffers a test declares and maps each storage binding the test
+// gives a buffer to its index. `storage` maps each test storage variable to
+// its binding. Fails for a name that is not a storage variable, an empty
+// buffer, a variable given a buffer twice, or a view of a variable with no
+// `@buffer`.
+fn assign_buffers(
+    declared: &Resources,
+    storage: &BTreeMap<String, u32>,
+) -> Result<(Vec<TestBuffer>, BTreeMap<u32, usize>)> {
+    let binding_of = |variable: &str| {
+        storage
+            .get(variable)
+            .copied()
+            .with_context(|| format!("`{variable}` is not a @group({TEST_GROUP}) storage variable"))
+    };
+    let mut buffers = Vec::new();
+    let mut assigned = BTreeMap::new();
+    for (variable, words, fill) in &declared.buffers {
+        ensure!(*words > 0, "@{BUFFER}({variable}) needs at least one word");
+        ensure!(
+            assigned
+                .insert(binding_of(variable)?, buffers.len())
+                .is_none(),
+            "`{variable}` is given a buffer twice"
+        );
+        buffers.push(TestBuffer {
+            words: *words,
+            fill: *fill,
+        });
+    }
+    for (view, variable) in &declared.views {
+        let source = declared
+            .buffers
+            .iter()
+            .position(|(name, ..)| name == variable)
+            .with_context(|| {
+                format!(
+                    "@{BUFFER_VIEW}({view}, {variable}): `{variable}` has no @{BUFFER} in this test"
+                )
+            })?;
+        ensure!(
+            assigned.insert(binding_of(view)?, source).is_none(),
+            "`{view}` is given a buffer twice"
+        );
+    }
+    Ok((buffers, assigned))
+}
+
+// Returns the setup function `name` and how the harness passes it the lane.
+// It must be declared in the test module itself, not be a test, and return
+// nothing.
+fn setup_function(
+    module: &naga::Module,
+    roots: &BTreeMap<String, std::ops::Range<usize>>,
+    name: &str,
+) -> Result<(String, Argument)> {
+    ensure!(
+        roots.contains_key(name),
+        "`{name}` is not a function declared in this test module"
+    );
+    ensure!(
+        !name.starts_with("test_"),
+        "`{name}` is a test; setup functions must not start with `test_`"
+    );
+    let (_, function) = module
+        .functions
+        .iter()
+        .find(|(_, f)| f.name.as_deref() == Some(name))
+        .with_context(|| format!("`{name}` is not in the linked module"))?;
+    ensure!(
+        function.result.is_none(),
+        "setup functions must not return a value"
+    );
+    Ok((name.to_owned(), argument(module, function)?))
+}
+
 fn compile_module(
     mut syntax: wesl::syntax::TranslationUnit,
     module_name: &str,
@@ -255,11 +450,32 @@ fn compile_module(
 ) -> Result<Vec<PlannedTest>> {
     let mut expectations: BTreeMap<String, ExpressionNode> = BTreeMap::new();
     let mut assignments: BTreeMap<String, Vec<Assignment>> = BTreeMap::new();
+    let mut resources: BTreeMap<String, Resources> = BTreeMap::new();
     for declaration in &mut syntax.global_declarations {
         if let GlobalDeclaration::Function(function) = declaration.node_mut() {
             let name = function.ident.to_string();
             // The main module retains original names; imported functions are mangled.
             for attr in &function.attributes {
+                if let Attribute::Custom(custom) = attr.node()
+                    && [BUFFER, BUFFER_VIEW, SETUP].contains(&custom.name.as_str())
+                {
+                    let attribute = custom.name.as_str();
+                    ensure!(
+                        !roots.contains_key(&name) || name.starts_with("test_"),
+                        "{name}: @{attribute} is only allowed on test_ functions"
+                    );
+                    resources
+                        .entry(name.clone())
+                        .or_default()
+                        .record(attribute, custom.arguments.as_deref().unwrap_or_default())
+                        .with_context(|| {
+                            format!(
+                                "{name}: @{attribute} at bytes {}..{}",
+                                attr.span().start,
+                                attr.span().end
+                            )
+                        })?;
+                }
                 if let Attribute::Custom(custom) = attr.node()
                     && custom.name == PIPELINE_OVERRIDE
                 {
@@ -314,20 +530,39 @@ fn compile_module(
                 }
             }
             function.attributes.retain(|a| {
-                !matches!(a.node(), Attribute::Custom(c) if c.name == "expects" || c.name == PIPELINE_OVERRIDE)
+                !matches!(a.node(), Attribute::Custom(c) if TEST_ATTRIBUTES.contains(&c.name.as_str()))
             });
         }
     }
     let linked = syntax.to_string();
     let module = parse(&linked)?;
-    // Reject resource bindings rather than colliding with the harness's binding.
-    ensure!(
-        module
-            .global_variables
-            .iter()
-            .all(|(_, v)| v.binding.is_none()),
-        "test modules cannot declare resource bindings"
-    );
+
+    // Find the test storage variables. Group 0 belongs to the harness's
+    // results, and each variable needs its own binding so `@buffer_view`
+    // rather than a shared binding expresses two views of one buffer.
+    let mut storage: BTreeMap<String, u32> = BTreeMap::new();
+    let mut bindings = BTreeSet::new();
+    for (_, variable) in module.global_variables.iter() {
+        let Some(binding) = &variable.binding else {
+            continue;
+        };
+        let name = variable.name.clone().unwrap_or_default();
+        ensure!(
+            binding.group == TEST_GROUP,
+            "`{name}`: test storage variables must use @group({TEST_GROUP}); group {} belongs to the test harness",
+            binding.group
+        );
+        ensure!(
+            is_word_buffer(&module, variable),
+            "`{name}`: test bindings must be storage buffers of `array<u32>` or `array<atomic<u32>>`"
+        );
+        ensure!(
+            bindings.insert(binding.binding),
+            "`{name}`: @binding({}) is used twice; give each view of a buffer its own binding and use @{BUFFER_VIEW}",
+            binding.binding
+        );
+        storage.insert(name, binding.binding);
+    }
     ensure!(
         module.entry_points.is_empty(),
         "test modules cannot declare shader entry points"
@@ -341,19 +576,8 @@ fn compile_module(
         else {
             continue;
         };
-        let argument = match function.arguments.as_slice() {
-            [] => Argument::None,
-            [arg] if module.types[arg.ty].inner == naga::TypeInner::Scalar(naga::Scalar::U32) => {
-                Argument::Lane
-            }
-            [arg] if matches!(module.types[arg.ty].inner, naga::TypeInner::Struct { .. }) => {
-                context_argument(&module, arg.ty)
-                    .with_context(|| format!("{name}: invalid test context"))?
-            }
-            _ => anyhow::bail!(
-                "{name}: test functions take no arguments, or one `lane: u32` argument, or one builtin context struct"
-            ),
-        };
+        let argument = argument(&module, function)
+            .with_context(|| format!("{name}: invalid test signature"))?;
         let result = function
             .result
             .as_ref()
@@ -376,11 +600,26 @@ fn compile_module(
                 })
             })
             .collect::<Result<_>>()?;
+        let empty = Resources::default();
+        let declared = resources.get(name).unwrap_or(&empty);
+        let (buffers, assigned) = assign_buffers(declared, &storage)
+            .with_context(|| format!("{name}: invalid storage buffers"))?;
+        let setup = declared
+            .setup
+            .iter()
+            .map(|setup| {
+                setup_function(&module, roots, setup)
+                    .with_context(|| format!("{name}: invalid @{SETUP}({setup})"))
+            })
+            .collect::<Result<_>>()?;
         cases.push(Case {
             name: name.into(),
             argument,
             expected,
             overrides,
+            buffers,
+            assigned,
+            setup,
         });
     }
     if cases.is_empty() && options.allow_modules_without_tests {
@@ -433,46 +672,33 @@ fn compile_module(
                 test_constants.push((key.clone(), *value));
             }
             let values = test_constants.iter().cloned().collect();
-            let entry_point = entry_point(index, &linked);
-            let (specialized, specialized_info) =
-                naga::back::pipeline_constants::process_overrides(
-                    &module,
-                    &info,
-                    Some((naga::ShaderStage::Compute, &entry_point)),
-                    &values,
+            let specializing = || {
+                format!(
+                    "specializing {module_name}::{} [{}]",
+                    case.name, config.name
                 )
-                .map_err(|error| match error {
-                    naga::back::pipeline_constants::PipelineConstantError::MissingValue(id) => {
-                        anyhow::anyhow!(
-                            "pipeline override `{id}` has no value; give the test a \
-                             @{PIPELINE_OVERRIDE}(NAME, value) attribute naming it"
-                        )
-                    }
-                    other => other.into(),
-                })
-                .with_context(|| {
-                    format!(
-                        "specializing {module_name}::{} [{}]",
-                        case.name, config.name
-                    )
-                })?;
-            let entry_index = specialized
-                .entry_points
-                .iter()
-                .position(|entry| entry.name == entry_point)
-                .context("missing specialized entry point")?;
-            let usage = specialized_info.get_entry_point(entry_index);
-            let mut layouter = naga::proc::Layouter::default();
-            layouter.update(specialized.to_ctx())?;
-            let workgroup_storage_bytes = specialized
-                .global_variables
-                .iter()
-                .filter(|(handle, variable)| {
-                    variable.space == naga::AddressSpace::WorkGroup && !usage[*handle].is_empty()
-                })
-                // WebGPU accounts for each variable rounded up to 16 bytes.
-                .map(|(_, variable)| u64::from(layouter[variable.ty].size).div_ceil(16) * 16)
-                .sum();
+            };
+
+            // Specialize the test's entry point and each setup step's. Each
+            // runs as its own dispatch, so the largest workgroup storage
+            // any of them uses is what the device must allow.
+            let entry_point = entry_point(index, &linked);
+            let (bindings, mut workgroup_storage_bytes) =
+                specialize(&module, &info, &entry_point, &values, &case.assigned)
+                    .with_context(specializing)?;
+            let mut setup = Vec::new();
+            for (step, (function, _)) in case.setup.iter().enumerate() {
+                let step_entry_point = setup_entry_point(index, step, &linked);
+                let (step_bindings, bytes) =
+                    specialize(&module, &info, &step_entry_point, &values, &case.assigned)
+                        .with_context(|| format!("setup function `{function}`"))
+                        .with_context(specializing)?;
+                workgroup_storage_bytes = workgroup_storage_bytes.max(bytes);
+                setup.push(Step {
+                    entry_point: step_entry_point,
+                    bindings: step_bindings,
+                });
+            }
             tests.push(PlannedTest {
                 id: TestId {
                     module: module_name.into(),
@@ -487,10 +713,91 @@ fn compile_module(
                 wgsl: wgsl.clone(),
                 entry_point,
                 constants: test_constants,
+                buffers: case.buffers.clone(),
+                setup,
+                bindings,
             });
         }
     }
     Ok(tests)
+}
+
+// Specializes `module` for `entry_point` with the override `values`. Returns
+// the test storage bindings the entry point uses, each paired with its buffer
+// from `assigned`, and the workgroup storage it uses in bytes. Fails if an
+// override has no value or the entry point uses a storage variable the test
+// gives no buffer.
+fn specialize(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+    entry_point: &str,
+    values: &naga::back::PipelineConstants,
+    assigned: &BTreeMap<u32, usize>,
+) -> Result<(Vec<(u32, usize)>, u64)> {
+    let (specialized, specialized_info) = naga::back::pipeline_constants::process_overrides(
+        module,
+        info,
+        Some((naga::ShaderStage::Compute, entry_point)),
+        values,
+    )
+    .map_err(|error| match error {
+        naga::back::pipeline_constants::PipelineConstantError::MissingValue(id) => {
+            anyhow::anyhow!(
+                "pipeline override `{id}` has no value; give the test a \
+                 @{PIPELINE_OVERRIDE}(NAME, value) attribute naming it"
+            )
+        }
+        other => other.into(),
+    })?;
+    let entry_index = specialized
+        .entry_points
+        .iter()
+        .position(|entry| entry.name == entry_point)
+        .context("missing specialized entry point")?;
+    let usage = specialized_info.get_entry_point(entry_index);
+    let used = || {
+        specialized
+            .global_variables
+            .iter()
+            .filter(|(handle, _)| !usage[*handle].is_empty())
+    };
+
+    // Map each storage variable the entry point uses to its buffer. The
+    // harness's own results variable is in another group. WebGPU rejects a
+    // dispatch that binds one buffer both read-write and read-only, so report
+    // that here, naming the variables.
+    let mut bindings = Vec::new();
+    let mut seen: BTreeMap<usize, (bool, &str)> = BTreeMap::new();
+    for (_, variable) in used() {
+        let Some(binding) = variable.binding.as_ref().filter(|b| b.group == TEST_GROUP) else {
+            continue;
+        };
+        let name = variable.name.as_deref().unwrap_or_default();
+        let buffer = *assigned.get(&binding.binding).with_context(|| {
+            format!("uses `{name}`, but the test gives it no @{BUFFER} or @{BUFFER_VIEW}")
+        })?;
+        let writable = matches!(
+            variable.space,
+            naga::AddressSpace::Storage { access } if access.contains(naga::StorageAccess::STORE)
+        );
+        if let Some((other_writable, other)) = seen.insert(buffer, (writable, name)) {
+            ensure!(
+                other_writable == writable,
+                "uses one buffer through both `{other}` and `{name}`, one read-write and one \
+                 read-only, which WebGPU does not allow in one dispatch; use them in separate steps"
+            );
+        }
+        bindings.push((binding.binding, buffer));
+    }
+
+    // WebGPU accounts for each workgroup variable rounded up to 16 bytes.
+    let mut layouter = naga::proc::Layouter::default();
+    layouter.update(specialized.to_ctx())?;
+    let workgroup_storage_bytes = used()
+        .filter(|(_, variable)| variable.space == naga::AddressSpace::WorkGroup)
+        .map(|(_, variable)| u64::from(layouter[variable.ty].size).div_ceil(16) * 16)
+        .sum();
+    Ok((bindings, workgroup_storage_bytes))
 }
 
 // Choose a prefix absent from the linked source to avoid collisions with user
@@ -505,28 +812,49 @@ fn prefix(linked: &str) -> String {
 fn entry_point(index: usize, linked: &str) -> String {
     format!("{}main_{index}", prefix(linked))
 }
+// Names the entry point for setup step `step` of the test at `index`.
+fn setup_entry_point(index: usize, step: usize, linked: &str) -> String {
+    format!("{}setup_{index}_{step}", prefix(linked))
+}
+
+// Returns the entry-point parameters that receive the lane, the argument to
+// pass to a function taking `argument`, and an expression for the lane index.
+// `p` is the harness's name prefix.
+fn lane_parameters(argument: &Argument, p: &str) -> (String, String, String) {
+    match argument {
+        Argument::Context { ty, lane } => (
+            format!("{p}ctx: {ty}"),
+            format!("{p}ctx"),
+            format!("{p}ctx.{lane}"),
+        ),
+        kind => (
+            format!("@builtin(local_invocation_index) {p}lane: u32"),
+            if matches!(kind, Argument::Lane) {
+                format!("{p}lane")
+            } else {
+                String::new()
+            },
+            format!("{p}lane"),
+        ),
+    }
+}
 
 fn harness(cases: &[&Case], size: u32, linked: &str) -> String {
     let p = prefix(linked);
     let mut source =
         format!("@group(0) @binding(0) var<storage, read_write> {p}results: array<u32>;\n");
     for (index, case) in cases.iter().enumerate() {
-        let (parameters, argument, lane) = match &case.argument {
-            Argument::Context { ty, lane } => (
-                format!("{p}ctx: {ty}"),
-                format!("{p}ctx"),
-                format!("{p}ctx.{lane}"),
-            ),
-            kind => (
-                format!("@builtin(local_invocation_index) {p}lane: u32"),
-                if matches!(kind, Argument::Lane) {
-                    format!("{p}lane")
-                } else {
-                    String::new()
-                },
-                format!("{p}lane"),
-            ),
-        };
+        // Each setup function runs as its own dispatch before the test.
+        for (step, (function, argument)) in case.setup.iter().enumerate() {
+            let (parameters, argument, _) = lane_parameters(argument, &p);
+            writeln!(
+                source,
+                "@compute @workgroup_size({size}) fn {}({parameters}) {{\n{function}({argument});\n}}",
+                setup_entry_point(index, step, linked)
+            )
+            .unwrap();
+        }
+        let (parameters, argument, lane) = lane_parameters(&case.argument, &p);
         writeln!(source, "@compute @workgroup_size({size}) fn {}({parameters}) {{\nlet {p}result = {}({argument});", entry_point(index, linked), case.name).unwrap();
         for (i, scalar) in case.expected.components.iter().enumerate() {
             let access = match case.expected.shape {

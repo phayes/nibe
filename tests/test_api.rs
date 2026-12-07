@@ -277,6 +277,136 @@ fn gpu_reports_values_and_isolates_private_and_workgroup_state() {
 }
 
 #[test]
+fn gpu_storage_buffers_are_filled_fresh_and_shared_with_setup_steps() {
+    let source = "@group(1) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
+        @group(1) @binding(1) var<storage, read> view: array<u32>;
+        @group(1) @binding(2) var<storage, read_write> words: array<u32>;
+        fn add_lane(lane: u32) { atomicAdd(&table[lane], lane + 1u); }
+        fn double(lane: u32) { atomicStore(&table[lane], atomicLoad(&table[lane]) * 2u); }
+        fn touch_nothing() {}
+        // In order, each word is (10 + lane + 1) * 2; reversed, 10 * 2 + lane + 1.
+        @buffer(table, 4u, 10u) @buffer_view(view, table) @setup(add_lane) @setup(double)
+        @expects(true) fn test_setup_order(lane: u32) -> bool { return view[lane] == (11u + lane) * 2u; }
+        // Each test gets new buffers: the write here must not reach test_fresh.
+        @buffer(table, 4u, 7u)
+        @expects(7u) fn test_fill(lane: u32) -> u32 { let v = atomicLoad(&table[lane]); atomicStore(&table[lane], 99u); return v; }
+        @buffer(table, 4u, 7u)
+        @expects(7u) fn test_fresh(lane: u32) -> u32 { return atomicLoad(&table[lane]); }
+        @buffer(words, 3u, 0xfffffffeu) @setup(touch_nothing)
+        @expects(vec3u(0xfffffffeu)) fn test_invocation() -> vec3u { return vec3u(words[0], words[1], words[2]); }
+        // Two buffers with different fills, bindings out of order, and a view
+        // of the second: each binding must reach its own buffer.
+        @group(1) @binding(7) var<storage, read_write> second: array<u32>;
+        @group(1) @binding(5) var<storage, read> second_view: array<u32>;
+        fn mark_second(lane: u32) { second[lane] = second[lane] + lane; }
+        @buffer(table, 4u, 3u) @buffer(second, 4u, 100u) @buffer_view(second_view, second) @setup(mark_second)
+        @expects(vec2u(3u, 100u)) fn test_two_buffers(lane: u32) -> vec2u { return vec2u(atomicLoad(&table[lane]), second_view[lane] - lane); }";
+    let options = CompileOptions {
+        workgroups: vec![Configuration::new("four", 4)],
+        ..Default::default()
+    };
+    let plan = compile_with(source, &options).unwrap();
+    let fill = plan
+        .tests()
+        .iter()
+        .find(|t| t.id().function == "test_invocation")
+        .unwrap();
+    assert_eq!(fill.storage_buffer_bytes(), vec![12]);
+    let report = pollster::block_on(shader_test::Runner::new())
+        .unwrap()
+        .run(&plan)
+        .unwrap();
+    assert!(report.is_success(), "{report:#?}");
+    assert_eq!(report.passed(), 5);
+}
+
+#[test]
+fn invalid_storage_buffers_and_setup_fail_with_their_reason() {
+    let atomic = "@group(1) @binding(0) var<storage, read_write> b: array<atomic<u32>>;";
+    for (source, reason) in [
+        (
+            "@group(0) @binding(1) var<storage, read_write> b: array<u32>; @expects(0u) fn test_x() -> u32 { return b[0]; }".to_owned(),
+            "group 0 belongs to the test harness",
+        ),
+        (
+            "@group(1) @binding(0) var<storage, read_write> b: array<f32>; @buffer(b, 1u, 0u) @expects(0.0) fn test_x() -> f32 { return b[0]; }".to_owned(),
+            "must be storage buffers of",
+        ),
+        (
+            "@group(1) @binding(0) var<uniform> b: vec4u; @expects(0u) fn test_x() -> u32 { return b.x; }".to_owned(),
+            "must be storage buffers of",
+        ),
+        (
+            "@group(1) @binding(0) var<storage, read_write> b: array<u32>; @group(1) @binding(0) var<storage, read> c: array<u32>; @buffer(b, 1u, 0u) @expects(0u) fn test_x() -> u32 { return b[0]; }".to_owned(),
+            "is used twice",
+        ),
+        (
+            format!("{atomic} @expects(0u) fn test_x() -> u32 {{ return atomicLoad(&b[0]); }}"),
+            "gives it no @buffer or @buffer_view",
+        ),
+        (
+            format!("{atomic} fn fill() {{ atomicStore(&b[0], 1u); }} @setup(fill) @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "gives it no @buffer or @buffer_view",
+        ),
+        (
+            format!("{atomic} @group(1) @binding(1) var<storage, read> v: array<u32>; @buffer(b, 1u, 0u) @buffer_view(v, b) @expects(0u) fn test_x() -> u32 {{ return atomicLoad(&b[0]) + v[0]; }}"),
+            "one read-write and one read-only",
+        ),
+        (
+            format!("{atomic} @group(1) @binding(1) var<storage, read> v: array<u32>; fn both() {{ atomicStore(&b[0], v[0]); }} @buffer(b, 1u, 0u) @buffer_view(v, b) @setup(both) @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "one read-write and one read-only",
+        ),
+        (
+            format!("{atomic} @buffer(b, 0u, 0u) @expects(0u) fn test_x() -> u32 {{ return atomicLoad(&b[0]); }}"),
+            "needs at least one word",
+        ),
+        (
+            format!("{atomic} @buffer(b, 1u, 0u) @buffer(b, 1u, 0u) @expects(0u) fn test_x() -> u32 {{ return atomicLoad(&b[0]); }}"),
+            "given a buffer twice",
+        ),
+        (
+            format!("{atomic} @buffer(c, 1u, 0u) @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "`c` is not a @group(1) storage variable",
+        ),
+        (
+            format!("{atomic} @buffer(b, 1u, 1.5) @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "fill value must be a u32 literal",
+        ),
+        (
+            format!("{atomic} @buffer(b, 1u) @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "expected three arguments",
+        ),
+        (
+            format!("{atomic} @group(1) @binding(1) var<storage, read> v: array<u32>; @buffer_view(v, b) @expects(0u) fn test_x() -> u32 {{ return v[0]; }}"),
+            "has no @buffer in this test",
+        ),
+        (
+            "fn one() -> u32 { return 1u; } @setup(one) @expects(0u) fn test_x() -> u32 { return 0u; }".to_owned(),
+            "must not return a value",
+        ),
+        (
+            "@setup(missing) @expects(0u) fn test_x() -> u32 { return 0u; }".to_owned(),
+            "not a function declared in this test module",
+        ),
+        (
+            "@expects(0u) fn test_a() -> u32 { return 0u; } @setup(test_a) @expects(0u) fn test_x() -> u32 { return 0u; }".to_owned(),
+            "must not start with `test_`",
+        ),
+        (
+            format!("{atomic} @buffer(b, 1u, 0u) fn helper() {{}} @expects(0u) fn test_x() -> u32 {{ return 0u; }}"),
+            "only allowed on test_ functions",
+        ),
+    ] {
+        let error = compile(&source).unwrap_err();
+        assert!(
+            error.diagnostic.contains(reason),
+            "expected `{reason}` for {source}, got: {}",
+            error.diagnostic
+        );
+    }
+}
+
+#[test]
 fn builtin_context_is_forwarded_without_library_specific_names() {
     // Compilation-only fixture: the expectation is deliberately not a GPU
     // correctness assertion. Check feature gating and harness wiring below.
