@@ -1,53 +1,18 @@
-use std::{path::Path, sync::mpsc};
-use wesl::{
-    Mangler,
-    resolver::{FileResolver, Router},
-};
+mod common;
+
+use common::{link_fixture, open_device};
+use std::sync::mpsc;
+use wesl::Mangler;
 
 #[test]
 fn host_reads_independent_exhaustion_reports_and_retries_with_larger_pools() {
     pollster::block_on(async {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let adapter = instance.request_adapter(&Default::default()).await.unwrap();
-        let subgroups = adapter.features() & wgpu::Features::SUBGROUP;
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                required_features: subgroups,
-                ..Default::default()
-            })
-            .await
-            .unwrap();
+        let (device, queue, subgroups) = open_device().await;
         for enable_subgroups in [false, true] {
-            if enable_subgroups && subgroups.is_empty() {
+            if enable_subgroups && !subgroups {
                 continue;
             }
-            let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-            let mut resolver = Router::new();
-            resolver.mount_resolver(
-                "nibe_gpu".parse().unwrap(),
-                FileResolver::new(root.join("shaders")),
-            );
-            resolver.mount_resolver(
-                "package".parse().unwrap(),
-                FileResolver::new(root.join("tests/shaders")),
-            );
-            let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
-            compiler
-                .options
-                .features
-                .flags
-                .insert("unrestricted_pointer_parameters".into(), true.into());
-            compiler
-                .options
-                .features
-                .flags
-                .insert("subgroups".into(), enable_subgroups.into());
-            let source = compiler
-                .compile_module(&"package::arena_exhaustion".parse().unwrap())
-                .unwrap()
-                .syntax
-                .to_string();
+            let source = link_fixture("arena_exhaustion", enable_subgroups);
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("arena exhaustion readback"),
                 source: wgpu::ShaderSource::Wgsl(source.into()),

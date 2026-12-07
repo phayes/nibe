@@ -5,11 +5,11 @@
 //! across runs, `0xffffffffu` keys, scratch reuse, nesting and exhaustion are
 //! covered by the shader tests in `src/shaders/collectives/sort.test.wesl.j2`.
 
-use std::{path::Path, sync::mpsc};
-use wesl::{
-    Mangler,
-    resolver::{FileResolver, Router},
-};
+mod common;
+
+use common::{link_fixture, open_device};
+use std::sync::mpsc;
+use wesl::Mangler;
 
 /// Words written around every segment; the sort never produces them by chance
 /// because no test input contains them.
@@ -78,40 +78,12 @@ fn rows(random: &mut Lcg) -> Vec<Vec<u32>> {
 /// Compiles the fixture once per subgroup mode and runs `check` with each.
 fn with_fixture(check: impl Fn(&wgpu::Device, &wgpu::Queue, &wgpu::ShaderModule, bool)) {
     pollster::block_on(async {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let adapter = instance.request_adapter(&Default::default()).await.unwrap();
-        let subgroups = adapter.features() & wgpu::Features::SUBGROUP;
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                required_features: subgroups,
-                ..Default::default()
-            })
-            .await
-            .unwrap();
+        let (device, queue, subgroups) = open_device().await;
         for enable_subgroups in [false, true] {
-            if enable_subgroups && subgroups.is_empty() {
+            if enable_subgroups && !subgroups {
                 continue;
             }
-            let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-            let mut resolver = Router::new();
-            resolver.mount_resolver(
-                "nibe_gpu".parse().unwrap(),
-                FileResolver::new(root.join("shaders")),
-            );
-            resolver.mount_resolver(
-                "package".parse().unwrap(),
-                FileResolver::new(root.join("tests/shaders")),
-            );
-            let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
-            let flags = &mut compiler.options.features.flags;
-            flags.insert("unrestricted_pointer_parameters".into(), true.into());
-            flags.insert("subgroups".into(), enable_subgroups.into());
-            let source = compiler
-                .compile_module(&"package::sort_segment".parse().unwrap())
-                .unwrap()
-                .syntax
-                .to_string();
+            let source = link_fixture("sort_segment", enable_subgroups);
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("sort_segment fixture"),
                 source: wgpu::ShaderSource::Wgsl(source.into()),
