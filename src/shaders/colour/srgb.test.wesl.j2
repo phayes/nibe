@@ -1,5 +1,5 @@
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
-import nibe_gpu::colour::transfer::{srgb_decode_f32, srgb_decode_vec3f, srgb_encode_f32, srgb_encode_vec3f};
+import nibe_gpu::colour::transfer::{srgb_decode_f32, srgb_decode_vec3f, srgb_decode_vec4f, srgb_encode_f32, srgb_encode_vec3f, srgb_encode_vec4f};
 
 {% from "testing/f32_bits.j2" import define_within %}
 {{ define_within() }}
@@ -139,4 +139,218 @@ fn test_srgb_decode_components_vec3f() -> vec3<bool> {
         within(decoded.y, 0.0027089512441307306, 0.002709005493670702),
         within(decoded.z, 0.0035009810235351324, 0.003501051338389516),
     );
+}
+
+@expects(vec4<bool>(true))
+fn test_srgb_encode_components_vec4f() -> vec4<bool> {
+    // Convert red, green, and blue as in the vec3f test. Alpha 0.5 would
+    // encode to about 0.7354, so it must come back exactly as 0.5.
+    let encoded = srgb_encode_vec4f(vec4f(-0.5, 0.0025, 0.0035, 0.5));
+    return vec4(
+        within(encoded.x, -0.7353670001029968, -0.7353469729423523),
+        within(encoded.y, 0.03228999674320221, 0.03231000155210495),
+        within(encoded.z, 0.044977907091379166, 0.044997911900281906),
+        encoded.w == 0.5,
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_srgb_decode_components_vec4f() -> vec4<bool> {
+    // Convert red, green, and blue as in the vec3f test. Alpha 0.5 would
+    // decode to about 0.2140, so it must come back exactly as 0.5.
+    let decoded = srgb_decode_vec4f(vec4f(-0.5, 0.035, 0.045, 0.5));
+    return vec4(
+        within(decoded.x, -0.2140432894229889, -0.21403899788856506),
+        within(decoded.y, 0.0027089512441307306, 0.002709005493670702),
+        within(decoded.z, 0.0035009810235351324, 0.003501051338389516),
+        decoded.w == 0.5,
+    );
+}
+
+@expects(vec2<bool>(true))
+fn test_srgb_alpha_outside_unit_range_vec4f() -> vec2<bool> {
+    // Alpha passes through unchanged even outside [0, 1]; converting it
+    // would give about 1.3533 and -4.9538 here.
+    return vec2(
+        srgb_encode_vec4f(vec4f(0.25, 0.5, 0.75, 2.0)).w == 2.0,
+        srgb_decode_vec4f(vec4f(0.25, 0.5, 0.75, -2.0)).w == -2.0,
+    );
+}
+
+// Sweep every 8-bit code, `code / 255`, and count the codes that break each
+// property. Read each code both as a stored sRGB value and as a linear value.
+//
+// - Order: decoding and encoding the codes in turn must give strictly
+//   increasing results.
+// - Round trips: converting a code and converting it back must return within
+//   the error that the documented bounds allow.
+// - Codes: the round-trip result, rounded to 8 bits, must give the same code.
+//   The bounds above are far below half an 8-bit step (about 2e-3), so this
+//   follows from the round trips; it is counted separately so a failure shows
+//   whether stored 8-bit values change.
+//
+// The result counts, in order: decode order, decode-then-encode round trip,
+// decode-then-encode code, encode order, encode-then-decode round trip, and
+// encode-then-decode code failures.
+//
+// The round-trip bounds follow from the documented accuracy:
+// - Decode, then encode: decoding adds relative error 1e-5, and encoding
+//   scales it by at most 0.44 (the largest value of y * encode'(y) for y in
+//   [0, 1]). Encoding adds absolute error 1e-5. Total: 1.44e-5, so allow
+//   1.5e-5. A decoded value slightly above 1 falls under the relative 1e-4
+//   bound for encoding, so allow 1.1e-4 there.
+// - Encode, then decode: encoding adds absolute error 1e-5, and decoding
+//   scales it by at most 2.28 (its largest slope on [0, 1]). Decoding adds
+//   relative error 1e-5. Total: 3.28e-5, so allow 3.3e-5. An encoded value
+//   slightly above 1 falls under the relative 1e-4 bound for decoding, so
+//   allow 1.3e-4 there.
+@expects(array<u32, 6>(0u, 0u, 0u, 0u, 0u, 0u))
+fn test_srgb_8bit_codes_order_and_round_trip_f32() -> array<u32, 6> {
+    var decode_order_failures = 0u;
+    var decode_round_trip_failures = 0u;
+    var decode_code_failures = 0u;
+    var encode_order_failures = 0u;
+    var encode_round_trip_failures = 0u;
+    var encode_code_failures = 0u;
+    var previous_decoded = -1.0;
+    var previous_encoded = -1.0;
+    for (var code = 0u; code < 256u; code++) {
+        let value = f32(code) / 255.0;
+
+        // Read the code as a stored sRGB value.
+        let decoded = srgb_decode_f32(value);
+        if decoded <= previous_decoded {
+            decode_order_failures++;
+        }
+        previous_decoded = decoded;
+        let decode_round_trip = srgb_encode_f32(decoded);
+        let decode_tolerance = select(1.5e-5, 1.1e-4, decoded > 1.0);
+        if !(abs(decode_round_trip - value) <= decode_tolerance) {
+            decode_round_trip_failures++;
+        }
+        if u32(round(decode_round_trip * 255.0)) != code {
+            decode_code_failures++;
+        }
+
+        // Read the code as a linear value.
+        let encoded = srgb_encode_f32(value);
+        if encoded <= previous_encoded {
+            encode_order_failures++;
+        }
+        previous_encoded = encoded;
+        let encode_round_trip = srgb_decode_f32(encoded);
+        let encode_tolerance = select(3.3e-5, 1.3e-4, encoded > 1.0);
+        if !(abs(encode_round_trip - value) <= encode_tolerance) {
+            encode_round_trip_failures++;
+        }
+        if u32(round(encode_round_trip * 255.0)) != code {
+            encode_code_failures++;
+        }
+    }
+    return array<u32, 6>(
+        decode_order_failures,
+        decode_round_trip_failures,
+        decode_code_failures,
+        encode_order_failures,
+        encode_round_trip_failures,
+        encode_code_failures,
+    );
+}
+
+// Step through the 512 f32 values on each side of each point where a curve
+// switches from its linear part to its power part: linear 0.0031308 for
+// encoding and encoded 0.04045 for decoding. Each result must be at least the
+// one before it, so the switch never makes the curve step down.
+//
+// The result holds, in order: the number of encode decreases, the number of
+// decode decreases, and the bits of the first input whose result is below
+// the previous one for encode and for decode (0 when there is none).
+@expects(vec4u(0u))
+fn test_srgb_order_across_curve_joins_f32() -> vec4u {
+    var encode_decreases = 0u;
+    var decode_decreases = 0u;
+    var first_encode_decrease = 0u;
+    var first_decode_decrease = 0u;
+
+    // Encode near linear 0.0031308.
+    let encode_start = bitcast<u32>(0.0031308) - 512u;
+    var previous_encoded = srgb_encode_f32(bitcast<f32>(encode_start));
+    for (var step = 1u; step <= 1024u; step++) {
+        let bits = encode_start + step;
+        let encoded = srgb_encode_f32(bitcast<f32>(bits));
+        if encoded < previous_encoded {
+            if encode_decreases == 0u {
+                first_encode_decrease = bits;
+            }
+            encode_decreases++;
+        }
+        previous_encoded = encoded;
+    }
+
+    // Decode near encoded 0.04045.
+    let decode_start = bitcast<u32>(0.04045) - 512u;
+    var previous_decoded = srgb_decode_f32(bitcast<f32>(decode_start));
+    for (var step = 1u; step <= 1024u; step++) {
+        let bits = decode_start + step;
+        let decoded = srgb_decode_f32(bitcast<f32>(bits));
+        if decoded < previous_decoded {
+            if decode_decreases == 0u {
+                first_decode_decrease = bits;
+            }
+            decode_decreases++;
+        }
+        previous_decoded = decoded;
+    }
+    return vec4u(encode_decreases, decode_decreases, first_encode_decrease, first_decode_decrease);
+}
+
+// Round-trip powers of two from 2 to 2^13 and their negatives, where the
+// documented error bound is relative 1e-4 at every step. Also check that
+// negating an input negates the result exactly, for powers of two from 2^-12,
+// in the linear part of both curves, up to 2^13.
+//
+// The round-trip bounds follow from the documented accuracy:
+// - Decode, then encode: decoding adds relative error 1e-4, and encoding
+//   scales relative error by at most 0.43 here (y * encode'(y) / encode(y)
+//   for y of at least 4.95, the decoded value of 2). Encoding adds relative
+//   error 1e-4. Total: 1.43e-4, so allow 1.5e-4.
+// - Encode, then decode: encoding adds relative error 1e-4, and decoding
+//   scales relative error by at most 2.4. Decoding adds relative error 1e-4.
+//   Total: 3.4e-4, so allow 3.5e-4.
+//
+// The result counts, in order: decode-then-encode round-trip, encode-then-
+// decode round-trip, encode sign, and decode sign failures.
+@expects(vec4u(0u))
+fn test_srgb_extended_range_round_trip_and_sign_f32() -> vec4u {
+    var decode_round_trip_failures = 0u;
+    var encode_round_trip_failures = 0u;
+    var encode_sign_failures = 0u;
+    var decode_sign_failures = 0u;
+    for (var exponent = -12; exponent <= 13; exponent++) {
+        let magnitude = ldexp(1.0, exponent);
+        for (var side = 0u; side < 2u; side++) {
+            let value = select(magnitude, -magnitude, side == 1u);
+
+            // Negating the input must negate the result exactly.
+            if srgb_encode_f32(-value) != -srgb_encode_f32(value) {
+                encode_sign_failures++;
+            }
+            if srgb_decode_f32(-value) != -srgb_decode_f32(value) {
+                decode_sign_failures++;
+            }
+
+            // Round trips use the relative bound, which applies above 1.
+            if exponent >= 1 {
+                let decode_round_trip = srgb_encode_f32(srgb_decode_f32(value));
+                if !(abs(decode_round_trip - value) <= 1.5e-4 * magnitude) {
+                    decode_round_trip_failures++;
+                }
+                let encode_round_trip = srgb_decode_f32(srgb_encode_f32(value));
+                if !(abs(encode_round_trip - value) <= 3.5e-4 * magnitude) {
+                    encode_round_trip_failures++;
+                }
+            }
+        }
+    }
+    return vec4u(decode_round_trip_failures, encode_round_trip_failures, encode_sign_failures, decode_sign_failures);
 }

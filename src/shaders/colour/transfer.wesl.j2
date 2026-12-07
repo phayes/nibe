@@ -13,6 +13,8 @@
 //! An `-srgb` texture format decodes colour automatically when sampled, and an
 //! `-srgb` render target encodes it when written. Use these functions when that
 //! conversion is not automatic. Convert only RGB channels; leave alpha linear.
+//! The `vec4f` variants do this for you: they convert red, green, and blue and
+//! return alpha unchanged.
 //!
 //! This example halves a pixel's light intensity and preserves its alpha.
 //! Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -31,13 +33,18 @@
 //!     textureStore(target, pixel, vec4f(srgb_encode_vec3f(linear), stored.a));
 //! }
 //! ```
-{% set srgb_types = [named_types.f32, named_types.vec3f] %}
+{% set srgb_types = [named_types.f32, named_types.vec3f, named_types.vec4f] %}
 {% for t in srgb_types %}
 
 /// Returns the sRGB encoding of the linear-light `value` for storage or display.
 {%- if t.lanes > 1 %}
 ///
 /// Applies the conversion separately to red, green, and blue.
+{%- endif %}
+{%- if t.lanes == 4 %}
+///
+/// Returns alpha unchanged, whatever its value. The error bounds below apply
+/// to red, green, and blue.
 {%- endif %}
 ///
 /// For nonnegative inputs, the curve has two parts:
@@ -60,6 +67,10 @@
 {{ variant("srgb_encode", type=t) }}
 @must_use
 public fn srgb_encode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    {% if t.lanes == 4 %}
+    // Alpha stays linear; only the colour channels are encoded.
+    return vec4f(srgb_encode_vec3f(value.rgb), value.a);
+    {% else %}
     // Apply the positive curve to the magnitude; restore the input sign below.
     let magnitude = abs(value);
 
@@ -68,6 +79,7 @@ public fn srgb_encode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
     let curve = 1.055 * pow(max(magnitude, {{ literal(t, 0.0031308) }}), {{ literal(t, 1.0 / 2.4) }}) - 0.055;
     let encoded = select(curve, 12.92 * magnitude, magnitude <= {{ literal(t, 0.0031308) }});
     return sign(value) * encoded;
+    {% endif %}
 }
 {% endfor %}
 {% for t in srgb_types %}
@@ -77,6 +89,11 @@ public fn srgb_encode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {%- if t.lanes > 1 %}
 ///
 /// Applies the conversion separately to red, green, and blue.
+{%- endif %}
+{%- if t.lanes == 4 %}
+///
+/// Returns alpha unchanged, whatever its value. The input limit and error
+/// bounds below apply to red, green, and blue.
 {%- endif %}
 ///
 /// For nonnegative inputs, the curve has two parts:
@@ -98,6 +115,10 @@ public fn srgb_encode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {{ variant("srgb_decode", type=t) }}
 @must_use
 public fn srgb_decode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    {% if t.lanes == 4 %}
+    // Alpha stays linear; only the colour channels are decoded.
+    return vec4f(srgb_decode_vec3f(value.rgb), value.a);
+    {% else %}
     // Apply the positive curve to the magnitude; restore the input sign below.
     let magnitude = abs(value);
 
@@ -108,5 +129,6 @@ public fn srgb_decode_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
     let curve = pow(base, {{ literal(t, 2.4) }});
     let decoded = select(curve, magnitude * (1.0 / 12.92), magnitude <= {{ literal(t, 0.04045) }});
     return sign(value) * decoded;
+    {% endif %}
 }
 {% endfor %}

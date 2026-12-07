@@ -14,6 +14,8 @@
 //! An `-srgb` texture format decodes colour automatically when sampled, and an
 //! `-srgb` render target encodes it when written. Use these functions when that
 //! conversion is not automatic. Convert only RGB channels; leave alpha linear.
+//! The `vec4f` variants do this for you: they convert red, green, and blue and
+//! return alpha unchanged.
 //!
 //! This example halves a pixel's light intensity and preserves its alpha.
 //! Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -99,6 +101,37 @@
     return sign(value) * encoded;
 }
 
+/// Returns the sRGB encoding of the linear-light `value` for storage or display.
+///
+/// Applies the conversion separately to red, green, and blue.
+///
+/// Returns alpha unchanged, whatever its value. The error bounds below apply
+/// to red, green, and blue.
+///
+/// For nonnegative inputs, the curve has two parts:
+///
+/// - At or below `0.0031308`, returns $`12.92 \cdot value`$.
+/// - Above `0.0031308`, returns $`1.055 \cdot value^{1/2.4} - 0.055`$.
+///   Values above `1` remain above `1` after conversion.
+///
+/// Negative inputs mirror the positive curve: convert the magnitude, then
+/// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
+/// `srgb_decode` to convert back to linear light.
+/// The result is not limited to [0, 1]. Apply `saturate` to the input first
+/// if you need an encoded value in that range.
+///
+/// The absolute error from the exact curve is at most `1e-5` for inputs in
+/// [-1, 1]. Outside that range, the relative error is at most `1e-4`. The
+/// standard curve itself has a small discontinuity: its two parts differ by
+/// about `3e-8` where they join.
+///
+/// @family srgb_encode
+/// @variant type=vec4f
+@must_use public fn srgb_encode_vec4f(value: vec4f) -> vec4f {
+    // Alpha stays linear; only the colour channels are encoded.
+    return vec4f(srgb_encode_vec3f(value.rgb), value.a);
+}
+
 /// Returns the linear-light value of the sRGB-encoded `value`, ready for
 /// lighting or blending.
 ///
@@ -167,4 +200,35 @@
     let curve = pow(base, vec3f(2.4));
     let decoded = select(curve, magnitude * (1.0 / 12.92), magnitude <= vec3f(0.04045));
     return sign(value) * decoded;
+}
+
+/// Returns the linear-light value of the sRGB-encoded `value`, ready for
+/// lighting or blending.
+///
+/// Applies the conversion separately to red, green, and blue.
+///
+/// Returns alpha unchanged, whatever its value. The input limit and error
+/// bounds below apply to red, green, and blue.
+///
+/// For nonnegative inputs, the curve has two parts:
+///
+/// - At or below `0.04045`, returns $`value / 12.92`$.
+/// - Above `0.04045`, returns $`((value + 0.055) / 1.055)^{2.4}`$.
+///   Values above `1` remain above `1` after conversion.
+///
+/// Negative inputs mirror the positive curve: convert the magnitude, then
+/// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
+/// `srgb_encode` to convert back to sRGB. The result is not limited to [0, 1].
+///
+/// Keep the input magnitude at or below `1e16`. Above about `1.2e16`, the
+/// decoded value is too large for `f32` and overflows.
+///
+/// The relative error from the exact curve is at most `1e-5` for inputs in
+/// [-1, 1], and at most `1e-4` for other supported inputs.
+///
+/// @family srgb_decode
+/// @variant type=vec4f
+@must_use public fn srgb_decode_vec4f(value: vec4f) -> vec4f {
+    // Alpha stays linear; only the colour channels are decoded.
+    return vec4f(srgb_decode_vec3f(value.rgb), value.a);
 }
