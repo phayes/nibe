@@ -6,17 +6,24 @@ Delete sections and revise roadmap as tasks are completed.
 
 The next work to start. Details are in the linked sections below.
 
-The pure functions MOPMesh needs are in place (see the table under
-[MOPMesh adoption](#mopmesh-adoption)). What still blocks MOPMesh from
-switching over:
+The value-level functions MOPMesh can replace today are in place (see the
+table under [MOPMesh adoption](#mopmesh-adoption)). MOPMesh is moving to the
+same wgpu fork as Nibe, so functions behind the `unrestricted_pointer_parameters`
+flag are now usable by it. Library work next, in order:
 
-- [ ] **Packaging** (MOPMesh adoption A).
-- [ ] **Workgroup configuration migration guide** (MOPMesh adoption B).
+1. [ ] **ID allocation over storage the caller owns** (MOPMesh adoption E).
+   MOPMesh's growth phase (ID allocation and edge splitting) needs it next.
+   `collections::hash_map` and the atomic `collections::bitset` operations
+   are done.
+2. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
+   MOPMesh's `radix_sort`, `scan` and `reduce`.
 
-The arena-backed workgroup sort needs fresh performance measurements after
-its scratch allocation and synchronization changes.
+Also: the arena-backed workgroup sort needs fresh performance measurements
+after its scratch allocation and synchronization changes. Measure the cost of
+the scratch pools at 128 lanes as well, since MOPMesh's per-patch kernels
+are limited by workgroup memory.
 
-High-value library work to start soon: items 1 to 3 under
+High-value library work outside MOPMesh: items 1 to 3 under
 [Textures and grids](#textures-and-grids).
 
 ## Shared workgroup arenas
@@ -112,15 +119,12 @@ Decisions to revisit. None blocks the work above.
   exponent as a power of 16 instead of 2 (see
   [known issues](../known_issues.md#hexadecimal-float-literals-in-wesl)). The
   [draft upstream issue](issues/wesl-hex-float-upstream.md) is not yet posted.
-- [ ] **Sort rows longer than the workgroup, once callers can pass their own
-  buffers.** The workgroup sort ranks one key per invocation. Rows longer than
-  the workgroup need a separate function that sorts tiles and merges them in a
-  caller-owned storage buffer. That needs storage pointer parameters (MOPMesh
-  adoption C). Several keys per invocation was considered and dropped: it is a
-  speed-up only, not worth the extra workgroup memory. Speed-ups already tried
-  and dropped on M1 Max: 4-bit digit passes with `subgroupBallot` (a digit pass
-  costs about four one-bit passes) and packing key and origin into one exchange
-  (slower).
+- [ ] **Workgroup sort speed-ups already ruled out.** Follow-ups to
+  `sort_segment_u32` (MOPMesh adoption F) should not revisit these. Several keys per
+  invocation was considered and dropped: it is a speed-up only, not worth the
+  extra workgroup memory. Tried and dropped on M1 Max: 4-bit digit passes with
+  `subgroupBallot` (a digit pass costs about four one-bit passes) and packing
+  key and origin into one exchange (slower).
 - [ ] **Apple Metal two-word workgroup exchanges.** The sort exchanges one word
   at a time to avoid a compiler defect at 17 to 31 lanes (see the
   [write-up](issues/metal-vec2-threadgroup-exchange/README.md)). Recheck on
@@ -129,49 +133,55 @@ Decisions to revisit. None blocks the work above.
 ## MOPMesh adoption
 
 MOPMesh (`/opt/mopmesh`) is the first intended consumer. It uses the same WESL
-version as Nibe and wgpu 30.0.2 from crates.io (Nibe's tooling builds against
-a fork; see C below), but does not import Nibe yet. These are the
-preconditions for bringing its utility functions into Nibe and switching
-MOPMesh over, in order:
+version as Nibe and is moving from wgpu 30.0.2 on crates.io to the same wgpu
+fork as Nibe's tooling (see C below), but does not import Nibe yet. These are
+the preconditions for bringing its utility functions into Nibe and switching
+MOPMesh over:
 
 A. **Packaging.** `nibe package cargo` and `nibe package npm` build the
-   packages (see the [architecture guide](../contributing/architecture.md#distribution-boundary)).
-   Still to do: test that a clean consumer project can import `nibe_gpu::...`
-   from each package, including that the npm per-module bundles link as one
-   package, then publish. Blocks everything below.
+   packages (see the [architecture guide](../contributing/architecture.md#distribution-boundary)),
+   and `nibe_gpu` 0.1.1 is published on crates.io and npm. That release
+   predates the `workgroup` module (context, arena, scratch, dispatch) and the
+   named wide-integer types, so MOPMesh needs the next release. Still to do:
+   test that a clean consumer project can import `nibe_gpu::...` from each
+   package, including that the npm per-module bundles link as one package.
 
 B. **Workgroup configuration migration.** MOPMesh fixes workgroup sizes in the
    shader (`@workgroup_size(64)`, `PATCH_LANES`) and indexes with
    `local_invocation_index`. Nibe collectives need the `WORKGROUP_SIZE`
-   override, `WorkgroupContext` and the scratch banks. Write a migration guide
-   for consumer entry points. Core items 2 (`public import`) and 3 (1D-only
-   subgroup context) also affect this.
+   override, `WorkgroupContext` and pools sized for the `workgroup::scratch`
+   arenas. Write a migration guide for consumer entry points, including how to
+   size the scratch pools and handle `ARENA_EXHAUSTED`. Core items 2
+   (`public import`) and 3 (1D-only subgroup context) also affect this.
 
 C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    in `patch_map.wesl`, bitset words, atomic claim loops) bind their buffers at
    fixed group and binding slots.
 
-   Decided, temporarily, until Naga supports the
-   `unrestricted_pointer_parameters` language feature: Nibe provides
-   value-level helpers only (probe sequence, bit word and mask, slot math, the
-   value transform inside a compare-and-exchange loop). The caller declares
-   its own buffer and does the loads, stores and atomics.
+   Decided: the default build, for compilers without the
+   `unrestricted_pointer_parameters` language feature, gets value-level
+   helpers only (probe sequence, bit word and mask, slot math, the value
+   transform inside a compare-and-exchange loop). The caller declares its own
+   buffer and does the loads, stores and atomics.
 
-   Once Naga supports the feature, add functions that take a storage pointer
-   and do the loads, stores and atomics themselves (for example a complete
-   hash-map insert or float atomic add), built on the value-level helpers.
+   Behind the flag, add functions that take a storage pointer and do the
+   loads, stores and atomics themselves (for example a complete hash-map
+   insert or float atomic add), built on the value-level helpers. MOPMesh is
+   moving to the fork, so these no longer wait on upstream Naga; see E.
 
-   In progress: to try these before upstream support lands, Nibe's tooling
-   builds against `phayes/wgpu` branch `nibe/inline-pass`, pinned in
-   `Cargo.toml` to the head of the draft Naga inline pass
+   Nibe's tooling builds against `phayes/wgpu` branch `nibe/inline-pass`,
+   pinned in `Cargo.toml` to the head of the draft Naga inline pass
    ([gfx-rs/wgpu#10355](https://github.com/gfx-rs/wgpu/pull/10355)), which
    implements the feature. Code that needs it sits behind the WESL flag
    `unrestricted_pointer_parameters` (named after the WGSL feature), so the
    default build still works on stock Naga. Nibe's own checks and tests build
    with the flag on, and `nibe check` also links the library and fixtures
-   without it. The first user is `collectives::histogram`, which now takes
-   the caller's workgroup storage as a pool, together with `sort::bucket_rank`:
-   consumers that build without the flag no longer get either. Return to a
+   without it. Flagged today: `collectives::histogram` and
+   `sort::bucket_rank` (which take the caller's workgroup storage as a pool),
+   the `workgroup::arena` functions, `scratch_report_exhaustion`,
+   `collections::hash_map`, the atomic `collections::bitset` operations, and
+   `sort_segment_u32`.
+   Consumers that build without the flag get none of these. Return to a
    crates.io wgpu once the feature ships in a release.
 
    Done: the pattern is in the
@@ -183,7 +193,47 @@ D. **Convention for device-wide algorithms.** Radix sort and multi-block scan
    [architecture guide](../contributing/architecture.md) keeps scheduling out
    of shader modules but defines no form for it: kernels with documented host
    steps, or a Rust host helper as well. Decide before porting MOPMesh's
-   `radix_sort`, `scan` or `reduce`.
+   `radix_sort`, `scan` or `reduce`. Storage pointers now allow the first
+   form without fixed bindings: each kernel body is a function that takes its
+   buffers as pointers, and the caller writes the entry points and bindings.
+
+E. **Storage-pointer collections and atomics** (behind the flag, built on the
+   value-level helpers of C). From MOPMesh's `patch_map.wesl` and its growth
+   phase.
+
+   Done: `collections::hash_map`, a stable-slot concurrent hash table (see
+   the [design note](ideas/gpu-hash-map.md)), and atomic set, clear, claim
+   and count in `collections::bitset`, for storage and workgroup memory.
+
+   Still to do:
+   - [ ] ID allocation: bump allocation of consecutive IDs or chunks from a
+     counter, with a capacity check that changes nothing on failure, and
+     compare-and-exchange admission of a whole batch. Free lists come later,
+     when MOPMesh recycles IDs. Reserving room with a counter before a
+     bitset search (as ScatterAlloc and LLVM's GPU allocator do) belongs here.
+   - [ ] Hash table follow-ups from the design note: a bucketed cuckoo table
+     for build-then-query use at high load, wide keys through record IDs, a
+     version over the workgroup scratch pool, a helper that records "table
+     full" for the host to read back, and Rust host code for the hash and
+     probe sequence so CPUs can build and read tables.
+   - [ ] Bitset follow-ups: claiming several bits of one word with one
+     `atomicOr`, a claim batched across a subgroup, deferred release for hot
+     words, and summary levels for large, nearly full bitsets.
+   - [ ] The `atomic` module's compare-and-exchange loop and float atomics
+     (Phase 2 below).
+
+F. **Sorting rows longer than the workgroup.** Done: `sort_segment_u32` in
+   `collectives::sort` sorts a segment of a storage buffer of any length
+   into another buffer (see the
+   [long-row sort note](ideas/long-row-sort/README.md)). Follow-ups, each
+   waiting on a measured need in MOPMesh:
+   - [ ] a key-value variant, or one that returns each key's original index;
+   - [ ] several short rows per workgroup, for rows much shorter than the
+     workgroup;
+   - [ ] merge rounds for rows of many runs;
+   - [ ] copying already-sorted runs straight through;
+   - [ ] radix sorting within a run for small keys;
+   - [ ] staging runs in spare scratch to cut storage reads.
 
 Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 (check that semantics match for each pair):
@@ -194,7 +244,7 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `order_bits`, `unorder_bits` | `bits::float::ordered` `encode_ordered_f32`, `decode_ordered` |
 | `exclusive_scan_64` (prefix and total) | `collectives::allocate` `allocate_ranges_ordered` |
 | `broadcast` (`flip_pass`, `cavity_migrate`) | `collectives::broadcast` `broadcast` |
-| `flat_index`, `flat_group` | `dispatch` `linear_invocation_index` |
+| `flat_index`, `flat_group` | `workgroup::dispatch` `linear_invocation_index` |
 | `normalize_or_zero` | `math::vector` `normalize_or_zero` (returns zero below a squared length of 2^-102, where MOPMesh only checks for exactly zero) |
 | `morton_spread_10`, `morton_code_30` | `bits::interleave` `spread_bits_3d`, `interleave_3d` |
 | `morton_cell` with `morton_code_30` | `spatial::morton` `morton_code_3d` (no 1e-30 extent floor, so very small boxes give different codes) |
@@ -208,10 +258,11 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `is_finite_position` | `all(is_finite_bits_vec3u(bits))` from `bits::float::classify` |
 | `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` `histogram_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` with 256 bins (needs the `unrestricted_pointer_parameters` flag) |
 | `CsrRow`, `row_from_count`, `row_length` | `collections::csr` |
-| Probe sequence and entry offsets in `patch_map.wesl` | `collections::hash_probe` (the caller keeps its loads and atomics) |
+| `map_find`, `map_set`, `map_claim`, `map_erase`, `map_clear` (`patch_map.wesl`) | `collections::hash_map` `hash_map_find`, `hash_map_insert_exclusive`, `hash_map_insert_if_absent`, `hash_map_erase`, `hash_map_clear`, keeping MOPMesh's header, erase counter and `map_take` (needs the flag) |
+| Atomic claim loops on bitset words (`flip.wesl`, `cavity_migrate.wesl`) | `collections::bitset` `bitset_try_set_storage`, `bitset_try_clear_storage`, `bitset_claim_storage` (needs the flag) |
 | `count_digits` (`radix_sort.wesl`) | `collectives::histogram` `histogram` with 16 bins (needs the flag) |
 | `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank_u32` up to 64 lanes, `bucket_rank` with 16 buckets above (needs the flag) |
-| `sort_rows` (`build_patch_rows.wesl`), for rows that fit one workgroup | `collectives::sort` `count_sort_rank_u32` (`distinct_keys` when keys differ), or the radix ranks for large workgroups; see the module's "which to use" note |
+| `sort_rows` (`build_patch_rows.wesl`) | `collectives::sort` `sort_segment_u32` for rows of any length (needs the flag); for rows that fit one workgroup, also `count_sort_rank_u32` or the radix ranks |
 | The opposite-angle rule in `examples/shaders/delaunay.wesl` | `geom::delaunay` `delaunay_flip_needed` (takes tan of the tolerance) |
 
 Handles, `edge_group`, and the patch, flip and cavity topology code are
@@ -305,8 +356,9 @@ mesh-specific and stay in MOPMesh.
     (`inclusive_scan_sum_total_u32`), histograms with 16, 256 or
     `WORKGROUP_SIZE` bins (one-shot, or accumulated in steps with `_claim` to
     fill per-bin lists), bucket rank, the radix sort ranks (`sort_rank_u32`,
-    `sort_rank_bits_u32`) and the counting ranks (`count_sort_rank_u32`,
-    `count_bucket_rank_u32`). Under `subgroups`, scans, segmented scans,
+    `sort_rank_bits_u32`), the counting ranks (`count_sort_rank_u32`,
+    `count_bucket_rank_u32`), and `sort_segment_u32` for rows longer than the
+    workgroup. Under `subgroups`, scans, segmented scans,
     histogram totals, reductions and argmin/argmax have subgroup paths, checked
     against the lane layout where order matters.
 
@@ -314,7 +366,9 @@ mesh-specific and stay in MOPMesh.
 
     - atomic — Compare-and-exchange utilities, atomic floating-point operations
       implemented through integer atomics, and synchronization contracts.
-      Deferred: MOPMesh doesn't need them. `centroid_bounds` uses plain
+      Planned with MOPMesh adoption E, whose growth phase allocates IDs
+      atomically. The hash map's compare-and-exchange loops now live in
+      `collections::hash_map`. Float atomics stay deferred: `centroid_bounds` uses plain
       `atomicMin` and `atomicMax` on `encode_ordered` bits, and vertex normals
       are gathered without atomics.
     - Device-wide radix sort (MOPMesh `radix_sort.wesl`) needs MOPMesh
@@ -355,8 +409,9 @@ mesh-specific and stay in MOPMesh.
     circumradius; 2D line intersection and point–line distances), `transforms`
     (quaternions, rotations, orthonormal, tangent and look-at frames, similarity
     and affine transforms, normal transforms, projection matrices, linear depth
-    and motion vectors), `math::vector` `angle_between`, `collections` (bitset,
-    CSR rows, hash-table probing, a step-at-a-time binary search over sorted
+    and motion vectors), `math::vector` `angle_between`, `collections` (bitset
+    with atomic set, clear and claim, CSR rows, hash-table probing, a
+    concurrent hash table, a step-at-a-time binary search over sorted
     keys), `spatial` (bounded and unbounded grid cells and cell ranges,
     32-bit 2D and 3D and 64-bit 3D Morton codes with hierarchical cell
     ranges, shifted copies and box queries on codes, cell hashing,
@@ -387,8 +442,9 @@ mesh-specific and stay in MOPMesh.
       rounds to zero (Woop et al. recompute in double precision, which WGSL
       lacks), and an error bound on `t` so secondary rays can avoid hitting
       the surface they start on.
-    - collections — Hash sets, queues and sparse arrays. Pointer-taking
-      versions once Naga supports them (adoption C).
+    - collections — Queues and sparse arrays. A hash set is
+      `collections::hash_map` with one word per entry; its follow-ups are under
+      MOPMesh adoption E.
     - spatial — Device-wide BVH build (needs adoption D) and traversal.
 
     At this stage, Nibe should provide most of the foundational functionality required by MOPMesh.
