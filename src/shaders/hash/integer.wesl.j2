@@ -21,6 +21,13 @@
 //!   assignments stable when slots are added or removed from the end.
 //!   Use `rendezvous_score` to choose among your own set of slot numbers,
 //!   including sets with gaps.
+//! - `weighted_rendezvous_score` does the same for slots with different
+//!   weights, so each slot receives a share of keys proportional to its
+//!   weight. It uses floating point, so unlike the functions above, its
+//!   result can differ slightly between devices.
+//! - `jump_slot` spreads keys across any number of numbered slots with about
+//!   three hashes on average instead of one hash per slot, keeping
+//!   assignments stable when slots are added or removed from the end.
 //!
 //! This example chooses from slot numbers stored in your buffer, such as
 //! the object variants allowed in a region:
@@ -78,11 +85,23 @@
 // Mappings to Increase Hit Rates", IEEE/ACM Transactions on Networking 6(1),
 // 1998, doi:10.1109/90.663936.
 //
+// `weighted_rendezvous_score_f32` is Nibe's own. It uses the fact that the
+// smallest of independent exponential variables `E_i / w_i` falls on `i` with
+// probability `w_i / sum(w)`, so the largest `w_i / E_i` does too.
+//
+// `jump_slot_u32` is JumpBackHash, Algorithm 5 of Otmar Ertl, "JumpBackHash:
+// Say Goodbye to the Modulo Operation to Distribute Keys Uniformly to
+// Buckets", arXiv:2403.18682 (v3, 2025), written from the paper's description
+// with `M = 32`. Nibe takes the random values `V_0`, `V_1` and each `W_v` in
+// order from `hash_combine_u32(key, i)` for `i = 0, 1, 2, ...`. It refines
+// the jump consistent hash of John Lamping and Eric Veach, "A Fast, Minimal
+// Memory, Consistent Hash Algorithm", arXiv:1406.2294, 2014.
+//
 // `pcg3d_vec3u` and `pcg4d_vec4u` reproduce the `pcg3d` and `pcg4d` listings in
 // section 6.1 of Mark Jarzynski and Marc Olano, "Hash Functions for GPU
 // Rendering", Journal of Computer Graphics Techniques 9(3), 20-38, 2020,
 // https://jcgt.org/published/0009/03/02/. The code was ported from `wgsl-fns`, 
-// which is licensed MIT. 
+// which is licensed MIT.
 
 /// Returns the [PCG](https://en.wikipedia.org/wiki/Permuted_congruential_generator) hash of `value`. A good default hash for one `u32`.
 ///
@@ -235,6 +254,9 @@ public fn counter_stream_u32(counter: u32, seed: u32, stream: u32) -> u32 {
 ///   key only to one of the new slots.
 /// - Across many keys, each slot is chosen about equally often.
 ///
+/// To place `k` copies of a key on distinct slots, take the `k` slots with
+/// the highest scores.
+///
 /// See the module example for choosing from slot numbers in a buffer.
 /// For consecutive slots numbered `0` to `n - 1`, use `rendezvous_slot_u32`.
 /// The score equals `hash_combine_xor_u32(key, slot)`.
@@ -279,4 +301,139 @@ public fn rendezvous_slot_u32(key: u32, slot_count: u32) -> u32 {
         }
     }
     return best_slot;
+}
+
+// Returns $`-\ln u`$ for $`u = (bits + 0.5) / 2^{32}`$, which lies strictly
+// inside $`(0, 1)`$, so the result is positive. The relative error is a few
+// units in the last place across the whole range, including results near `0`,
+// where `-log(u)` alone would lose all precision.
+fn neg_log_unit(bits: u32) -> f32 {
+    // Below one half, `log` keeps its relative accuracy.
+    if (bits < 0x80000000u) {
+        return -log((f32(bits) + 0.5) * 2.3283064365386963e-10);
+    }
+
+    // From one half up, use $`v = 1 - u`$, which is exact from the complemented
+    // bits, and $`-\ln(1 - v) = 2 \operatorname{atanh}(s)`$ with
+    // $`s = v / (2 - v) \le 1/3`$. The odd series of `atanh` through $`s^{13}`$
+    // is accurate to about $`2^{-26}`$.
+    let v = (f32(~bits) + 0.5) * 2.3283064365386963e-10;
+    let s = v / (2.0 - v);
+    let s2 = s * s;
+    let tail = 1.0 / 3.0 + s2 * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
+    return 2.0 * s * (1.0 + s2 * tail);
+}
+
+/// Returns a repeatable score for assigning `key` to `slot` when slots have
+/// different weights. Score each slot and choose the one with the highest
+/// score. Across many keys, each slot is chosen with probability
+/// `weight / total_weight`.
+///
+/// `weight` must be at least `0`. A slot of weight `0` scores `0`, so it is
+/// never chosen over a slot of positive weight.
+///
+/// Like `rendezvous_score_u32`, choices stay consistent as the set changes:
+///
+/// - Removing a slot moves only the keys that chose it. Adding a slot moves
+///   keys only to the new slot.
+/// - Raising a slot's weight moves keys only to that slot. Lowering it moves
+///   keys only away from it.
+///
+/// The score is computed in floating point, so these differences from
+/// `rendezvous_score_u32` apply:
+///
+/// - Its last bits can differ between devices. Two devices can choose
+///   differently for a key whose two best scores are nearly equal, and the
+///   rules above can fail there too. On one device, the same arguments always
+///   give the same score.
+/// - Two slots can occasionally tie. Break ties by preferring the slot with
+///   the higher `rendezvous_score_u32(key, slot)`, which never ties for
+///   distinct slots, so the order in which you visit slots doesn't matter.
+///
+/// To place `k` copies of a key on distinct slots, take the `k` slots with
+/// the highest scores.
+///
+/// The score is $`w / (-\ln u)`$, where $`w`$ is `weight` and $`u`$ maps
+/// `rendezvous_score_u32(key, slot)` into $`(0, 1)`$ by adding `0.5` and
+/// dividing by $`2^{32}`$. Choose with a loop like the one in the module
+/// example, comparing these scores and breaking ties as above. Use
+/// `rendezvous_score_u32` instead when all weights are equal.
+///
+{{ variant("weighted_rendezvous_score", type=named_types.f32) }}
+@must_use
+public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32 {
+    return weight / neg_log_unit(rendezvous_score_u32(key, slot));
+}
+
+/// Returns the slot chosen for `key` from `0` through `slot_count - 1`, using
+/// a jump consistent hash. A `slot_count` of `0` or `1` returns `0`. Every
+/// `u32` value of `slot_count` is supported.
+///
+/// Use this, like `rendezvous_slot_u32`, to spread keys evenly among slots
+/// while changing the number of slots preserves assignments wherever
+/// possible:
+///
+/// - Adding slots at the end moves keys only to the new slots. A slot added
+///   at the end takes an equal share of keys from every existing slot.
+/// - Removing slots from the end moves only keys assigned to those slots.
+///   All other keys keep their assignments.
+///
+/// It computes about three hashes on average, whatever the slot count,
+/// instead of one hash per slot. The number of hashes varies by key without a
+/// fixed limit, but each hash after the first two has an even or better chance
+/// of being the last. It uses only integer arithmetic, so every device returns
+/// the same slot. It chooses differently from `rendezvous_slot_u32`, and it
+/// cannot choose from slot numbers with gaps.
+///
+/// A `u32` key gives at most $`2^{32}`$ distinct inputs, so with a very
+/// large `slot_count` each slot receives only a few keys and the split is
+/// uneven by chance. Hash wider keys into a `u32` first.
+///
+/// The algorithm is JumpBackHash, Algorithm 5 of Otmar Ertl,
+/// [arXiv:2403.18682](https://arxiv.org/abs/2403.18682), with 32-bit random
+/// values. It takes those values in order from `hash_combine_u32(key, i)`,
+/// for `i = 0, 1, 2, ...`, so a CPU port that follows the paper with these
+/// values returns the same slots.
+///
+{{ variant("jump_slot", type=named_types.u32) }}
+@must_use
+public fn jump_slot_u32(key: u32, slot_count: u32) -> u32 {
+    if (slot_count <= 1u) {
+        return 0u;
+    }
+
+    // Each set bit `m` of `intervals` marks a range `[2^m, 2^(m + 1))` that
+    // holds at least one candidate slot. Only ranges starting below
+    // `slot_count` matter, so mask off the rest.
+    let first = hash_combine_u32(key, 0u);
+    let second = hash_combine_u32(key, 1u);
+    var intervals = (first ^ second) & (0xffffffffu >> countLeadingZeros(slot_count - 1u));
+    var draw = 2u;
+
+    // Visit the marked ranges from the highest down. At most two are visited:
+    // the second lies wholly below `slot_count` and always returns.
+    while (intervals != 0u) {
+        let low = 1u << (31u - countLeadingZeros(intervals));
+
+        // The largest candidate in the range comes from whichever of the two
+        // first values the parity of the remaining marks selects.
+        let base = select(first, second, (countOneBits(intervals) & 1u) == 1u);
+        var slot = low | (base & (low - 1u));
+
+        // Walk down through smaller candidates in the same range until one is
+        // below `slot_count`. A draw below the range leaves it. `low << 1u`
+        // wraps to `0` for the top range, making the mask all ones.
+        loop {
+            if (slot < slot_count) {
+                return slot;
+            }
+            slot = hash_combine_u32(key, draw) & ((low << 1u) - 1u);
+            draw++;
+            if (slot < low) {
+                break;
+            }
+        }
+        intervals ^= low;
+    }
+    return 0u;
 }
