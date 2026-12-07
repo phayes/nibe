@@ -4,13 +4,18 @@
 // at the coordinate and shape sizes used here.
 import nibe_gpu::math::float::comparison::{approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
 import nibe_gpu::sdf::operators::{
+    SdfRepeatPolarCell_vec2f,
     sdf_chamfer_intersection_f32,
     sdf_chamfer_subtraction_f32,
     sdf_chamfer_union_f32,
+    sdf_fillet_union_f32,
     sdf_mirror_vec2f,
     sdf_mirror_vec3f,
     sdf_repeat_limited_vec2f,
     sdf_repeat_limited_vec3f,
+    sdf_repeat_mirrored_vec2f,
+    sdf_repeat_mirrored_vec3f,
+    sdf_repeat_polar_vec2f,
     sdf_repeat_vec2f,
     sdf_repeat_vec3f,
     sdf_round_f32,
@@ -665,4 +670,425 @@ fn test_sdf_smooth_subtraction_blend_f32() -> vec4<bool> {
         sdf_smooth_subtraction_blend_f32(-5.0, 3.0, 2.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.0, 0.5, 0.75, 1.0), tolerance, 0.0);
+}
+
+// Rounded fillets: radius 1 unless stated.
+
+// Joining x < 0 and y < 0 adds a quarter circle centred at (1, 1) that
+// meets the faces at (1, 0) and (0, 1). The probes are in the gap outside
+// the fillet, at the old corner, deep inside both shapes, and on the arc.
+// Each result is 1 minus the distance to (1, 1).
+@expects(vec4<bool>(true))
+fn test_sdf_fillet_union_f32_right_angle() -> vec4<bool> {
+    let on_arc = 0.29289322;
+    let result = vec4f(
+        sdf_fillet_union_f32(0.5, 0.5, 1.0),
+        sdf_fillet_union_f32(0.0, 0.0, 1.0),
+        sdf_fillet_union_f32(-1.0, -1.0, 1.0),
+        sdf_fillet_union_f32(on_arc, on_arc, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.29289322, -0.41421356, -1.8284271, 0.0), tolerance, 0.0);
+}
+
+// When either distance is at least the radius, the result is the smaller
+// distance, including a point inside one shape and a point at the circle's
+// centre (1, 1), whose nearest surface points are all 1 away.
+@expects(vec4<bool>(true))
+fn test_sdf_fillet_union_f32_away_from_corner() -> vec4<bool> {
+    let result = vec4f(
+        sdf_fillet_union_f32(3.0, 0.2, 1.0),
+        sdf_fillet_union_f32(1.0, 4.0, 1.0),
+        sdf_fillet_union_f32(5.0, -3.0, 1.0),
+        sdf_fillet_union_f32(1.0, 1.0, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.2, 1.0, -3.0, 1.0), tolerance, 0.0);
+}
+
+// Joining x < 0 with itself (a = b = x) moves the surface to
+// x = 1 - 1/√2 ≈ 0.29289. The probes at x = 0.75, 0.25 and -0.5 are
+// 0.45711 outside, 0.04289 inside and 0.79289 inside it. Each result is
+// √2 times that true distance: too large in magnitude by the documented
+// factor.
+@expects(vec3<bool>(true))
+fn test_sdf_fillet_union_f32_parallel() -> vec3<bool> {
+    let result = vec3f(
+        sdf_fillet_union_f32(0.75, 0.75, 1.0),
+        sdf_fillet_union_f32(0.25, 0.25, 1.0),
+        sdf_fillet_union_f32(-0.5, -0.5, 1.0),
+    );
+    return approx_eq_each_vec3f(result, vec3f(0.64644661, -0.06066017, -1.1213203), tolerance, 0.0);
+}
+
+// Radius 0 keeps the sharp corner of x < 0 joined with y < 0. Inside both
+// shapes at (-1, -1), the nearest surface point is the corner, √2 away,
+// whereas `min(a, b)` would give -1. Away from the corner, the result is
+// the nearer face.
+@expects(vec3<bool>(true))
+fn test_sdf_fillet_union_f32_zero_radius() -> vec3<bool> {
+    let result = vec3f(
+        sdf_fillet_union_f32(-1.0, -1.0, 0.0),
+        sdf_fillet_union_f32(2.0, -1.0, 0.0),
+        sdf_fillet_union_f32(2.0, 3.0, 0.0),
+    );
+    return approx_eq_each_vec3f(result, vec3f(-1.4142136, -1.0, 2.0), tolerance, 0.0);
+}
+
+// Fillets between flat surfaces at other angles. Each shape is a half-plane
+// through the origin; `normal_a` and `normal_b` are its unit outward
+// normals, so the signed distances are `dot(point, normal_a)` and
+// `dot(point, normal_b)`. The gap between the shapes is symmetric about the
+// positive x axis.
+
+// Returns the point whose signed distances to the two half-planes are `a`
+// and `b`, by solving the 2 by 2 linear system.
+fn wedge_point(normal_a: vec2f, normal_b: vec2f, a: f32, b: f32) -> vec2f {
+    let det = normal_a.x * normal_b.y - normal_a.y * normal_b.x;
+    return vec2f(a * normal_b.y - b * normal_a.y, b * normal_a.x - a * normal_b.x) / det;
+}
+
+// Returns the distance from `point` to the segment from `start` to `end`.
+fn segment_distance(point: vec2f, start: vec2f, end: vec2f) -> f32 {
+    let along = end - start;
+    let t = clamp(dot(point - start, along) / dot(along, along), 0.0, 1.0);
+    return length(point - start - t * along);
+}
+
+// Returns the unsigned distance from `point` to the surface of two
+// half-planes joined with a fillet of radius 1, measured independently of
+// the operator. The surface is the face of shape a beyond b = 1, the face
+// of shape b beyond a = 1, and between them the arc where
+// (1 - a)² + (1 - b)² = 1, traced at 1024 points.
+fn fillet_wedge_distance(point: vec2f, normal_a: vec2f, normal_b: vec2f) -> f32 {
+    var nearest = min(
+        segment_distance(point, wedge_point(normal_a, normal_b, 0.0, 1.0), wedge_point(normal_a, normal_b, 0.0, 100.0)),
+        segment_distance(point, wedge_point(normal_a, normal_b, 1.0, 0.0), wedge_point(normal_a, normal_b, 100.0, 0.0)),
+    );
+    var previous = wedge_point(normal_a, normal_b, 0.0, 1.0);
+    for (var i = 1u; i <= 1024u; i++) {
+        let angle = 1.5707963 * f32(i) / 1024.0;
+        let next = wedge_point(normal_a, normal_b, 1.0 - cos(angle), 1.0 - sin(angle));
+        nearest = min(nearest, segment_distance(point, previous, next));
+        previous = next;
+    }
+    return nearest;
+}
+
+// Checks the fillet union of two half-planes at six probes, given as
+// signed distances (a, b) to the half-planes. Returns whether each result
+// has the expected sign and a magnitude at most `factor` times the true
+// distance, allowing 0.0001 for the tracing of the arc.
+// - Inside the shapes: (0, 0) at the old corner, (-0.5, -0.5) beyond it,
+//   and (-0.3, 0.6) inside shape a only.
+// - Outside: (1, 1) at the arc's centre, (0.5, 0.5) in the gap the fillet
+//   leaves, and (2, 0.3) near the face of shape b.
+fn fillet_wedge_within(normal_a: vec2f, normal_b: vec2f, factor: f32) -> vec2<bool> {
+    let probes = array<vec2f, 6>(
+        vec2f(0.0, 0.0), vec2f(-0.5, -0.5), vec2f(-0.3, 0.6),
+        vec2f(1.0, 1.0), vec2f(0.5, 0.5), vec2f(2.0, 0.3),
+    );
+    var signs = true;
+    var bounded = true;
+    for (var i = 0u; i < 6u; i++) {
+        let point = wedge_point(normal_a, normal_b, probes[i].x, probes[i].y);
+        let result = sdf_fillet_union_f32(dot(point, normal_a), dot(point, normal_b), 1.0);
+        let inside = i < 3u;
+        signs = signs && (result < 0.0) == inside;
+        bounded = bounded && abs(result) <= factor * fillet_wedge_distance(point, normal_a, normal_b) + 0.0001;
+    }
+    return vec2(signs, bounded);
+}
+
+// Surfaces crossing at 60 degrees, with the 60-degree angle as the gap:
+// the result is a bound, never larger than the true distance.
+@expects(vec2<bool>(true))
+fn test_sdf_fillet_union_f32_narrow_gap() -> vec2<bool> {
+    return fillet_wedge_within(vec2f(0.5, -0.8660254), vec2f(0.5, 0.8660254), 1.0);
+}
+
+// Surfaces crossing at 60 degrees, with the 120-degree angle as the gap:
+// the result is within the documented factor of √2 of the true distance.
+@expects(vec2<bool>(true))
+fn test_sdf_fillet_union_f32_wide_gap() -> vec2<bool> {
+    return fillet_wedge_within(vec2f(0.8660254, -0.5), vec2f(0.8660254, 0.5), 1.4142136);
+}
+
+// Mirrored grids. Probes avoid cell boundaries.
+
+// For cell widths (2, 3), each probe's offset from its cell centre has its
+// sign changed along axes with an odd index. Centres: (2, 0) with index
+// (1, 0); (-2, -3) with index (-1, -1); (4, 6) with index (2, 2), which
+// stays unchanged; and (0, 3) with index (0, 1).
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_mirrored_vec2f() -> vec4<bool> {
+    let cell = vec2f(2.0, 3.0);
+    let first = sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.4), cell);
+    let second = sdf_repeat_mirrored_vec2f(vec2f(-2.5, -4.0), cell);
+    let third = sdf_repeat_mirrored_vec2f(vec2f(4.3, 6.5), cell);
+    let fourth = sdf_repeat_mirrored_vec2f(vec2f(-0.7, 2.0), cell);
+    return vec4(
+        all(approx_eq_each_vec2f(first.local, vec2f(0.5, 0.4), tolerance, 0.0)) && all(first.index == vec2i(1, 0)),
+        all(approx_eq_each_vec2f(second.local, vec2f(0.5, 1.0), tolerance, 0.0)) && all(second.index == vec2i(-1, -1)),
+        all(approx_eq_each_vec2f(third.local, vec2f(0.3, 0.5), tolerance, 0.0)) && all(third.index == vec2i(2, 2)),
+        all(approx_eq_each_vec2f(fourth.local, vec2f(-0.7, 1.0), tolerance, 0.0)) && all(fourth.index == vec2i(0, 1)),
+    );
+}
+
+// Negative x spacing reverses the numbering, giving index (-1, 0) instead
+// of (1, 0), but keeps the mirrored local coordinates (0.5, 0.4).
+@expects(vec2<bool>(true))
+fn test_sdf_repeat_mirrored_vec2f_negative_cell() -> vec2<bool> {
+    let result = sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.4), vec2f(-2.0, 3.0));
+    return vec2(
+        all(approx_eq_each_vec2f(result.local, vec2f(0.5, 0.4), tolerance, 0.0)),
+        all(result.index == vec2i(-1, 0)),
+    );
+}
+
+// For cell widths (1, 2, 4), the first point uses centre (1, 2, -4) with
+// all indices odd, so every offset changes sign. The second uses centre
+// (-8, 0, 12): only the z index, 3, is odd.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_mirrored_vec3f() -> vec4<bool> {
+    let cell = vec3f(1.0, 2.0, 4.0);
+    let first = sdf_repeat_mirrored_vec3f(vec3f(1.2, 2.5, -5.0), cell);
+    let second = sdf_repeat_mirrored_vec3f(vec3f(-7.6, 0.2, 13.0), cell);
+    return vec4(
+        all(approx_eq_each_vec3f(first.local, vec3f(-0.2, -0.5, 1.0), tolerance, 0.0)),
+        all(first.index == vec3i(1, 1, -1)),
+        all(approx_eq_each_vec3f(second.local, vec3f(0.4, 0.2, -1.0), tolerance, 0.0)),
+        all(second.index == vec3i(-8, 0, 3)),
+    );
+}
+
+// Probes 0.001 either side of a cell boundary get the same `local`
+// coordinates, because neighbouring copies are mirror images. Cells are 2
+// wide. x = 1 separates cells 0 and 1; x = -3 separates cells -1 and -2;
+// y = -1 separates cells 0 and -1. Exactly on x = 1 and y = -1, either
+// neighbouring cell is allowed, and both give the same `local`.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_mirrored_vec2f_boundaries() -> vec4<bool> {
+    let cell = vec2f(2.0);
+    let x_before = sdf_repeat_mirrored_vec2f(vec2f(0.999, 0.4), cell);
+    let x_after = sdf_repeat_mirrored_vec2f(vec2f(1.001, 0.4), cell);
+    let neg_before = sdf_repeat_mirrored_vec2f(vec2f(-2.999, 0.4), cell);
+    let neg_after = sdf_repeat_mirrored_vec2f(vec2f(-3.001, 0.4), cell);
+    let y_before = sdf_repeat_mirrored_vec2f(vec2f(0.3, -0.999), cell);
+    let y_after = sdf_repeat_mirrored_vec2f(vec2f(0.3, -1.001), cell);
+    let tie = sdf_repeat_mirrored_vec2f(vec2f(1.0, -1.0), cell);
+    let expected_x = vec2f(0.999, 0.4);
+    let expected_y = vec2f(0.3, -0.999);
+    return vec4(
+        all(approx_eq_each_vec2f(x_before.local, expected_x, tolerance, 0.0)) && all(x_before.index == vec2i(0, 0))
+            && all(approx_eq_each_vec2f(x_after.local, expected_x, tolerance, 0.0)) && all(x_after.index == vec2i(1, 0)),
+        all(approx_eq_each_vec2f(neg_before.local, expected_x, tolerance, 0.0)) && all(neg_before.index == vec2i(-1, 0))
+            && all(approx_eq_each_vec2f(neg_after.local, expected_x, tolerance, 0.0)) && all(neg_after.index == vec2i(-2, 0)),
+        all(approx_eq_each_vec2f(y_before.local, expected_y, tolerance, 0.0)) && all(y_before.index == vec2i(0, 0))
+            && all(approx_eq_each_vec2f(y_after.local, expected_y, tolerance, 0.0)) && all(y_after.index == vec2i(0, -1)),
+        all(approx_eq_each_vec2f(tie.local, vec2f(1.0, -1.0), tolerance, 0.0))
+            && (tie.index.x == 0 || tie.index.x == 1) && (tie.index.y == 0 || tie.index.y == -1),
+    );
+}
+
+// The same check in 3D, with cell widths (1, 2, 4). x = 0.5 separates
+// cells 0 and 1; z = -6 separates cells -1 and -2. On both boundaries at
+// once, either neighbouring cell is allowed along each axis.
+@expects(vec3<bool>(true))
+fn test_sdf_repeat_mirrored_vec3f_boundaries() -> vec3<bool> {
+    let cell = vec3f(1.0, 2.0, 4.0);
+    let before = sdf_repeat_mirrored_vec3f(vec3f(0.499, 0.2, -5.999), cell);
+    let after = sdf_repeat_mirrored_vec3f(vec3f(0.501, 0.2, -6.001), cell);
+    let tie = sdf_repeat_mirrored_vec3f(vec3f(0.5, 0.2, -6.0), cell);
+    let expected = vec3f(0.499, 0.2, 1.999);
+    return vec3(
+        all(approx_eq_each_vec3f(before.local, expected, tolerance, 0.0)) && all(before.index == vec3i(0, 0, -1)),
+        all(approx_eq_each_vec3f(after.local, expected, tolerance, 0.0)) && all(after.index == vec3i(1, 0, -2)),
+        all(approx_eq_each_vec3f(tie.local, vec3f(0.5, 0.2, 2.0), tolerance, 0.0))
+            && (tie.index.x == 0 || tie.index.x == 1) && tie.index.y == 0 && (tie.index.z == -1 || tie.index.z == -2),
+    );
+}
+
+// Repeat a circle of radius 0.25 centred off-centre at local (0.5, 0) in
+// cells 2 wide. In cell 1, the mirrored copy is centred at x = 1.5, so
+// (1.5, 0) is at its centre. In cell -1, the copy is centred at x = -2.5,
+// so (-2.6, 0.1) is √0.02 from its centre. At (0.9, 0), the copy in cell 0
+// is 0.4 away and the one in cell 1 is 0.6 away. Without mirroring, the
+// first two results would be positive.
+@expects(vec3<bool>(true))
+fn test_sdf_repeat_mirrored_vec2f_asymmetric() -> vec3<bool> {
+    let cell = vec2f(2.0);
+    let centre = vec2f(0.5, 0.0);
+    let result = vec3f(
+        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.0), cell).local - centre, 0.25),
+        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(-2.6, 0.1), cell).local - centre, 0.25),
+        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(0.9, 0.0), cell).local - centre, 0.25),
+    );
+    return approx_eq_each_vec3f(result, vec3f(-0.25, -0.10857864, 0.15), tolerance, 0.0);
+}
+
+// Repeat a sphere of radius 0.5 centred at local (0, 0, 1) in cells 4
+// wide. Cell -1 along z is mirrored, placing its copy at z = -5. The point
+// at z = -3 is 2 from that copy and 4 from the copy at z = 1 in cell 0.
+// The point (0.2, 0, -5) is 0.2 from the mirrored copy's centre.
+@expects(vec2<bool>(true))
+fn test_sdf_repeat_mirrored_vec3f_asymmetric() -> vec2<bool> {
+    let cell = vec3f(4.0);
+    let centre = vec3f(0.0, 0.0, 1.0);
+    let result = vec2f(
+        sdf_sphere_vec3f(sdf_repeat_mirrored_vec3f(vec3f(0.0, 0.0, -3.0), cell).local - centre, 0.5),
+        sdf_sphere_vec3f(sdf_repeat_mirrored_vec3f(vec3f(0.2, 0.0, -5.0), cell).local - centre, 0.5),
+    );
+    return approx_eq_each_vec2f(result, vec2f(1.5, -0.3), tolerance, 0.0);
+}
+
+// Polar repetition. Rotations by a multiple of a quarter turn are exact;
+// other rotations use `polar_tolerance`, which covers the documented error
+// of about 2^-10 times the point's length for probes no longer than 2.
+// Probes avoid sector boundaries unless a test says otherwise.
+const polar_tolerance = 0.002;
+
+// Four sectors centred on the axes: rotating each probe back by its
+// sector's quarter turns places it near the positive x axis.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_polar_vec2f_quarters() -> vec4<bool> {
+    let up = sdf_repeat_polar_vec2f(vec2f(0.0, 2.0), 4u);
+    let left = sdf_repeat_polar_vec2f(vec2f(-3.0, 0.1), 4u);
+    let down = sdf_repeat_polar_vec2f(vec2f(0.5, -1.0), 4u);
+    let right = sdf_repeat_polar_vec2f(vec2f(1.0, 0.2), 4u);
+    return vec4(
+        up.index == 1u && all(approx_eq_each_vec2f(up.local, vec2f(2.0, 0.0), tolerance, 0.0)),
+        left.index == 2u && all(approx_eq_each_vec2f(left.local, vec2f(3.0, -0.1), tolerance, 0.0)),
+        down.index == 3u && all(approx_eq_each_vec2f(down.local, vec2f(1.0, 0.5), tolerance, 0.0)),
+        right.index == 0u && all(approx_eq_each_vec2f(right.local, vec2f(1.0, 0.2), tolerance, 0.0)),
+    );
+}
+
+// Six sectors centred every 60 degrees. A point of length 2 at 70 degrees
+// is in sector 1 and rotates to 10 degrees. A unit point at -100 degrees
+// is in sector 4, centred at 240 degrees, and rotates to 20 degrees.
+// Five sectors: a unit point at -144 degrees is the centre of sector 3.
+@expects(vec3<bool>(true))
+fn test_sdf_repeat_polar_vec2f_sectors() -> vec3<bool> {
+    let first = sdf_repeat_polar_vec2f(vec2f(0.68404029, 1.8793852), 6u);
+    let second = sdf_repeat_polar_vec2f(vec2f(-0.17364818, -0.98480775), 6u);
+    let third = sdf_repeat_polar_vec2f(vec2f(-0.80901699, -0.58778525), 5u);
+    return vec3(
+        first.index == 1u && all(approx_eq_each_vec2f(first.local, vec2f(1.9696155, 0.34729636), polar_tolerance, 0.0)),
+        second.index == 4u && all(approx_eq_each_vec2f(second.local, vec2f(0.93969262, 0.34202014), polar_tolerance, 0.0)),
+        third.index == 3u && all(approx_eq_each_vec2f(third.local, vec2f(1.0, 0.0), polar_tolerance, 0.0)),
+    );
+}
+
+// One sector leaves every point unchanged in sector 0, including (-1, 0):
+// its angle of ±π is half a turn, which may round to a whole turn either
+// way, and either must wrap back to sector 0.
+// The origin selects sector 0 for any count.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_polar_vec2f_single_and_origin() -> vec4<bool> {
+    let single = sdf_repeat_polar_vec2f(vec2f(-2.0, -0.5), 1u);
+    let half_turn = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), 1u);
+    let origin = sdf_repeat_polar_vec2f(vec2f(0.0), 7u);
+    let origin_single = sdf_repeat_polar_vec2f(vec2f(0.0), 1u);
+    return vec4(
+        single.index == 0u && all(single.local == vec2f(-2.0, -0.5)),
+        half_turn.index == 0u && all(half_turn.local == vec2f(-1.0, 0.0)),
+        origin.index == 0u && all(origin.local == vec2f(0.0)),
+        origin_single.index == 0u && all(origin_single.local == vec2f(0.0)),
+    );
+}
+
+// Three sectors, with boundaries at 60, 180 and 300 degrees. Just above
+// the negative x axis is sector 1, centred at 120 degrees; just below is
+// sector 2, centred at 240 degrees. Rotating (-1, ±0.01) by the sector
+// angle gives (0.5 + 0.01·√3/2, ±(√3/2 - 0.005)). On the axis itself, at
+// the angle ±π seam, either sector is allowed, but `local` must match it.
+// The point below the axis has a negative angle, which wraps from sector
+// -1 to sector 2. Just below the positive x axis is still sector 0.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_polar_vec2f_seam() -> vec4<bool> {
+    let above = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.01), 3u);
+    let below = sdf_repeat_polar_vec2f(vec2f(-1.0, -0.01), 3u);
+    let on_seam = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), 3u);
+    let wrapped = sdf_repeat_polar_vec2f(vec2f(1.0, -0.01), 3u);
+    let seam_upper = on_seam.index == 1u && all(approx_eq_each_vec2f(on_seam.local, vec2f(0.5, 0.8660254), polar_tolerance, 0.0));
+    let seam_lower = on_seam.index == 2u && all(approx_eq_each_vec2f(on_seam.local, vec2f(0.5, -0.8660254), polar_tolerance, 0.0));
+    return vec4(
+        above.index == 1u && all(approx_eq_each_vec2f(above.local, vec2f(0.50866025, 0.8610254), polar_tolerance, 0.0)),
+        below.index == 2u && all(approx_eq_each_vec2f(below.local, vec2f(0.50866025, -0.8610254), polar_tolerance, 0.0)),
+        seam_upper || seam_lower,
+        wrapped.index == 0u && all(approx_eq_each_vec2f(wrapped.local, vec2f(1.0, -0.01), tolerance, 0.0)),
+    );
+}
+
+// Probes half a degree either side of a sector boundary get `local`
+// coordinates that differ only in the sign of y, so a shape symmetric
+// across the x axis has the same distance on both sides.
+// - Four sectors: the boundary at 45 degrees separates sectors 0 and 1.
+//   Probes of length 2 at 44.5 and 45.5 degrees both map to ±44.5 degrees.
+// - Six sectors: the boundary at -90 degrees separates sectors 4 and 5.
+//   Unit probes at -90.5 and -89.5 degrees map to ±29.5 degrees.
+// Exactly on a boundary, either sector is allowed, with matching `local`.
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_polar_vec2f_boundaries() -> vec4<bool> {
+    let before_45 = sdf_repeat_polar_vec2f(vec2f(1.4265009, 1.4018185), 4u);
+    let after_45 = sdf_repeat_polar_vec2f(vec2f(1.4018185, 1.4265009), 4u);
+    let before_90 = sdf_repeat_polar_vec2f(vec2f(-0.0087265355, -0.99996192), 6u);
+    let after_90 = sdf_repeat_polar_vec2f(vec2f(0.0087265355, -0.99996192), 6u);
+    let tie_45 = sdf_repeat_polar_vec2f(vec2f(1.0, 1.0), 4u);
+    let tie_90 = sdf_repeat_polar_vec2f(vec2f(0.0, -1.0), 6u);
+    return vec4(
+        before_45.index == 0u && all(approx_eq_each_vec2f(before_45.local, vec2f(1.4265009, 1.4018185), tolerance, 0.0))
+            && after_45.index == 1u && all(approx_eq_each_vec2f(after_45.local, vec2f(1.4265009, -1.4018185), tolerance, 0.0)),
+        before_90.index == 4u && all(approx_eq_each_vec2f(before_90.local, vec2f(0.8703557, 0.49242356), polar_tolerance, 0.0))
+            && after_90.index == 5u && all(approx_eq_each_vec2f(after_90.local, vec2f(0.8703557, -0.49242356), polar_tolerance, 0.0)),
+        (tie_45.index == 0u && all(approx_eq_each_vec2f(tie_45.local, vec2f(1.0, 1.0), tolerance, 0.0)))
+            || (tie_45.index == 1u && all(approx_eq_each_vec2f(tie_45.local, vec2f(1.0, -1.0), tolerance, 0.0))),
+        (tie_90.index == 4u && all(approx_eq_each_vec2f(tie_90.local, vec2f(0.8660254, 0.5), polar_tolerance, 0.0)))
+            || (tie_90.index == 5u && all(approx_eq_each_vec2f(tie_90.local, vec2f(0.8660254, -0.5), polar_tolerance, 0.0))),
+    );
+}
+
+// Checks a sector chosen for the point (-1, 0), at angle π, with `count`
+// sectors, for counts near 2^24. The documented error in the angle, about
+// 2.5e-4 radians, is about 670 of these narrow sectors, so allow an index
+// within 1000 of count / 2. Rotating back by any such sector's angle
+// leaves `local` within 4e-4 of (1, 0), inside `polar_tolerance`; a sector
+// on the wrong side of the circle would leave it near (-1, 0).
+fn polar_half_turn_near(cell: SdfRepeatPolarCell_vec2f, count: u32) -> bool {
+    let offset = f32(cell.index) - 0.5 * f32(count);
+    return abs(offset) <= 1000.0 && all(approx_eq_each_vec2f(cell.local, vec2f(1.0, 0.0), polar_tolerance, 0.0));
+}
+
+// The largest supported even and odd counts. Along the axes, the angles are
+// multiples of a quarter turn, which the even count of 2^24 divides
+// exactly: (3, 0) selects sector 0 exactly. The odd count 2^24 - 1 puts
+// a sector boundary at angle π. Check (-1, 0) with both counts using the
+// helper above, and that (0, -2) selects a sector near 3/4 of the count
+// and maps near (2, 0).
+@expects(vec4<bool>(true))
+fn test_sdf_repeat_polar_vec2f_largest_counts() -> vec4<bool> {
+    let even = 16777216u;
+    let odd = 16777215u;
+    let right = sdf_repeat_polar_vec2f(vec2f(3.0, 0.0), even);
+    let down = sdf_repeat_polar_vec2f(vec2f(0.0, -2.0), even);
+    return vec4(
+        right.index == 0u && all(right.local == vec2f(3.0, 0.0)),
+        polar_half_turn_near(sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), even), even),
+        polar_half_turn_near(sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), odd), odd),
+        abs(f32(down.index) - 12582912.0) <= 1000.0 && all(approx_eq_each_vec2f(down.local, vec2f(2.0, 0.0), polar_tolerance, 0.0)),
+    );
+}
+
+// Repeat a circle of radius 0.25 centred at (1, 0) in eight sectors. At
+// 135 degrees and length 1.5, the point maps to (1.5, 0), 0.25 outside
+// the copy. (0, -1) is the centre of the copy in sector 6. Every copy is
+// 1 from the origin, so the origin is 0.75 outside.
+@expects(vec3<bool>(true))
+fn test_sdf_repeat_polar_vec2f_circles() -> vec3<bool> {
+    let centre = vec2f(1.0, 0.0);
+    let result = vec3f(
+        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(-1.0606602, 1.0606602), 8u).local - centre, 0.25),
+        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(0.0, -1.0), 8u).local - centre, 0.25),
+        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(0.0), 8u).local - centre, 0.25),
+    );
+    return approx_eq_each_vec3f(result, vec3f(0.25, -0.25, 0.75), polar_tolerance, 0.0);
 }

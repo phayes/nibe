@@ -1,7 +1,8 @@
 //! Combine, reshape, and repeat signed-distance shapes from modules such as
-//! `sdf::primitives`. Blend shapes together, add flat bevels, round edges,
-//! or turn a solid shape into a hollow shell. To repeat or mirror a shape,
-//! transform the query point before measuring its distance.
+//! `sdf::primitives`. Blend shapes together, add flat bevels or rounded
+//! fillets, round edges, or turn a solid shape into a hollow shell. To
+//! repeat or mirror a shape, in a grid or around a centre, transform the
+//! query point before measuring its distance.
 //!
 //! The repetition functions return a cell result you can use to give
 //! each repeated copy its own material or colour. Use the
@@ -42,7 +43,8 @@
 //! }
 //! ```
 
-import nibe_gpu::math::consts::frac_1_sqrt_2;
+import nibe_gpu::math::complex::{complex_arg, complex_root_of_unity};
+import nibe_gpu::math::consts::{frac_1_sqrt_2, tau};
 
 /// Returns a distance bound for two shapes joined with a smooth blend.
 /// `a` and `b` are their signed distances at the same point.
@@ -212,6 +214,41 @@ public fn sdf_chamfer_subtraction_f32(a: f32, b: f32, size: f32) -> f32 {
     return sdf_chamfer_intersection_f32(a, -b, size);
 }
 
+/// Returns the signed distance for two shapes joined by a rounded fillet
+/// filling the inside corner where their surfaces cross.
+/// `a` and `b` are their signed distances at the same point.
+///
+/// `radius` sets the fillet radius in distance units and must be
+/// nonnegative. For flat surfaces crossing at a right angle, the fillet is
+/// a quarter circle of this radius, tangent to both surfaces. It meets each
+/// surface `radius` from their line of intersection.
+///
+/// When either distance is at least `radius`, the result is `min(a, b)`.
+/// Otherwise the result is below `min(a, b)`, adding material near the
+/// corner. For a blend with no corner at all, use `sdf_smooth_union_f32`.
+///
+/// With exact input distances and flat surfaces crossing at a right angle,
+/// the result is exact, both inside and outside the joined shape.
+/// For flat surfaces crossing at other angles, the result is a bound when
+/// the gap between the shapes, where the fillet sits, is narrower than a
+/// right angle. When the gap is wider, its magnitude can exceed the true
+/// distance by up to a factor of √2. Multiply the result by `frac_1_sqrt_2`
+/// (√½, from `math::consts`) when a bound is needed, for example when
+/// choosing a ray-marching step.
+///
+/// When the gap is nearly flat, with the surfaces almost continuing each
+/// other, `sdf_smooth_union_f32` stays closer to a distance bound.
+/// On curved surfaces, keep `radius` small compared with their radius of
+/// curvature: larger fillets are less accurate.
+///
+@must_use
+public fn sdf_fillet_union_f32(a: f32, b: f32, radius: f32) -> f32 {
+    // Within `radius` of both surfaces, measure from the circle centred
+    // `radius` from each surface; elsewhere, use the nearer surface.
+    let corner = max(vec2f(radius - a, radius - b), vec2f(0.0));
+    return max(radius, min(a, b)) - length(corner);
+}
+
 /// Returns the signed distance for a shape expanded outward by `radius`,
 /// rounding its edges and corners. `distance` is the signed distance to
 /// the original shape.
@@ -249,8 +286,9 @@ public fn sdf_shell_f32(distance: f32, half_thickness: f32) -> f32 {
 {% set index_type = "vec" ~ t.lanes ~ "i" %}
 {% set flat = "line" if t.lanes == 2 else "plane" %}
 
-/// The result from `sdf_repeat` or `sdf_repeat_limited`, identifying the
-/// selected grid cell and locating the point relative to its centre.
+/// The result from `sdf_repeat`, `sdf_repeat_limited` or
+/// `sdf_repeat_mirrored`, identifying the selected grid cell and locating
+/// the point relative to its centre.
 {{ variant("SdfRepeatCell", type=t) }}
 public struct SdfRepeatCell_{{ t.name }} {
     /// Point coordinates measured from the selected cell's centre. Evaluate
@@ -305,6 +343,65 @@ public struct SdfRepeatCell_{{ t.name }} {
 public fn sdf_repeat_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }}) -> SdfRepeatCell_{{ t.name }} {
     let centre = round(point / cell);
     return SdfRepeatCell_{{ t.name }}(point - cell * centre, {{ index_type }}(centre));
+}
+
+/// Returns the selected cell in an infinite grid and `point`'s coordinates
+/// relative to its centre, mirrored in every other cell. Evaluate a shape's
+/// distance at the returned `local` coordinates to repeat the shape across
+/// the grid, with each copy the mirror image of its neighbours.
+///
+/// Cells are selected and numbered as by `sdf_repeat`, so cell `index` is
+/// centred at `index * cell`. Along each axis where the cell index is odd,
+/// the `local` coordinate has its sign changed, mirroring that copy along
+/// the axis. The cell at the origin is not mirrored.
+///
+/// Every other copy is therefore a mirror image, so handedness alternates
+/// from cell to cell: text, for example, reads backwards in cells with an
+/// odd index.
+///
+/// Each component of `cell` sets the spacing along that axis and must be
+/// nonzero. Negative spacing gives the same `local` coordinates as its
+/// absolute value, but reverses the cell numbering.
+///
+/// Every component of `point / cell` must be less than $`2^{31}`$ in
+/// magnitude so the index fits in `i32`. Beyond $`2^{24}`$ cells from the
+/// origin, `f32` cannot distinguish every neighbouring cell, so indices
+/// skip values.
+///
+/// Each `local` coordinate has a rounding error of about one ULP at the
+/// size of the matching `point` component. A
+/// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) is one step
+/// between neighbouring floating-point values. These steps grow with the
+/// magnitude of the coordinates, so copies far from the origin lose detail.
+///
+/// A point within a few ULP of a cell boundary may be assigned to either
+/// neighbouring cell. Its `local` coordinate can then exceed half a cell by
+/// that small distance. Because neighbouring copies are mirror images, both
+/// choices give nearly the same `local` coordinates. Otherwise, each
+/// coordinate is within half a cell of zero. `local` and `index` always
+/// describe the same cell.
+///
+/// With an exact shape distance, repeated distances are exact when the shape
+/// fits strictly inside one cell, without touching its boundary. Unlike
+/// `sdf_repeat`, the shape need not be symmetric, so a shape placed off
+/// centre or with a different shape on each side still repeats exactly.
+///
+/// If the shape touches the cell boundary, neighbouring copies meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the cell boundary, only the part inside the cell and its
+/// mirror images remain. In that case, the distance is a bound.
+///
+{{ variant("sdf_repeat_mirrored", type=t) }}
+@must_use
+public fn sdf_repeat_mirrored_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }}) -> SdfRepeatCell_{{ t.name }} {
+    let centre = round(point / cell);
+    let index = {{ index_type }}(centre);
+
+    // Change the sign of the offset along axes with an odd cell index.
+    let offset = point - cell * centre;
+    let odd = (index & {{ index_type }}(1)) != {{ index_type }}(0);
+    return SdfRepeatCell_{{ t.name }}(select(offset, -offset, odd), index);
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -396,3 +493,83 @@ public fn sdf_mirror_{{ t.name }}(point: {{ t.wgsl }}, normal: {{ t.wgsl }}, off
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 {% endfor %}
+
+/// The result from `sdf_repeat_polar_vec2f`, identifying the selected
+/// sector and locating the point within it.
+{{ variant("SdfRepeatPolarCell", type="vec2f") }}
+public struct SdfRepeatPolarCell_vec2f {
+    /// Point coordinates rotated into sector 0, which is centred on the
+    /// positive x axis. Evaluate the shape's distance at these coordinates
+    /// to repeat it in this sector.
+    local: vec2f,
+
+    /// Sector number, from 0 to `count - 1`, counter-clockwise from the
+    /// positive x axis. Use it to choose a colour or material for each copy.
+    index: u32,
+}
+
+/// Returns the selected sector when the plane is divided into `count` equal
+/// angular sectors around the origin, and `point` rotated into sector 0.
+/// Evaluate a shape's distance at the returned `local` coordinates to
+/// repeat the shape `count` times around the origin.
+///
+/// Sector `index` is centred on the direction at angle
+/// $`2\pi \cdot \text{index} / \text{count}`$ radians, counter-clockwise
+/// from the positive x axis, and spans half a sector on either side of it.
+/// Sector 0 is centred on the positive x axis. `count` must be from 1 to
+/// $`2^{24}`$, inclusive. With a count of 1, `local` is `point`.
+///
+/// To repeat around an axis in 3D, pass two coordinates of the point, such
+/// as `point.xz` to repeat around the y axis, and rebuild the 3D point from
+/// `local` and the remaining coordinate.
+///
+/// The origin selects sector 0 and has `local` coordinates of zero.
+/// `local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
+/// radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
+/// each component is within about $`2^{-10}`$ times the length of `point`
+/// of the exact value, from WGSL's accuracy bound for `sin` and `cos`. Most
+/// GPUs are far more accurate.
+///
+/// The sector is chosen from `point`'s angle as computed by `complex_arg`
+/// from `math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
+/// A point that close to a sector boundary may be assigned to a neighbouring
+/// sector, or, when sectors are narrower than that angle, to one several
+/// sectors away. Its `local` coordinates are then outside sector 0 by up to
+/// that angle. `local` and `index` always
+/// describe the same sector.
+///
+/// For exact repeated distances, use an exact shape distance and a shape
+/// that fits strictly inside sector 0, without touching its boundary. The
+/// shape must have mirror symmetry across the x axis: changing the sign of
+/// the local y coordinate must leave the shape unchanged. A circle centred
+/// on the positive x axis that stays within half a sector's angle of that
+/// axis meets these conditions.
+///
+/// If the shape touches the sector boundary, neighbouring copies meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape.
+/// If these conditions are not met, a neighbouring copy may be closer
+/// than the selected copy, so distances may be too large.
+///
+/// Known issue: on Metal through wgpu, shaders are compiled with fast math
+/// enabled, so the accuracy bound of `complex_arg` is not guaranteed. A point
+/// near a sector boundary may then get a different `index`, with `local` in
+/// the matching sector. See
+/// [known issues](../known_issues.md#fast-math-on-metal).
+///
+{{ variant("sdf_repeat_polar", type="vec2f") }}
+@must_use
+public fn sdf_repeat_polar_vec2f(point: vec2f, count: u32) -> SdfRepeatPolarCell_vec2f {
+    // Round the angle to the nearest sector centre. Angles from -π to π give
+    // sectors from about -count / 2 to count / 2; wrap negative sectors, and
+    // a sector of `count` reached by rounding, into 0..count - 1.
+    let sectors = f32(count);
+    let nearest = round(complex_arg(point) * sectors / tau);
+    let above = select(nearest, nearest + sectors, nearest < 0.0);
+    let index = u32(select(above, above - sectors, above >= sectors));
+
+    // Rotate back by the sector's angle: multiply by the conjugate root of unity.
+    let turn = complex_root_of_unity(index, count);
+    let local = vec2f(turn.x * point.x + turn.y * point.y, turn.x * point.y - turn.y * point.x);
+    return SdfRepeatPolarCell_vec2f(local, index);
+}
