@@ -8,8 +8,10 @@
 //! right sign that is never larger in magnitude than the true distance, so a
 //! ray-marching step of that size never crosses the surface.
 //!
-//! Shapes sit at the origin, aligned with the axes; the torus and cylinder run
-//! along y. To place a shape elsewhere, pass the point in the shape's own
+//! Most shapes sit at the origin, aligned with the axes; the torus and the
+//! cylinders without endpoints run along y. The capsule, oriented box and
+//! oriented cylinder instead take endpoints `a` and `b` in the same frame as
+//! `point`. To place a shape elsewhere, pass the point in the shape's own
 //! frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
 //! to rotate it with an orthonormal matrix. For a uniform scale `s > 0`, pass
 //! `point / s` and multiply the result by `s`.
@@ -156,4 +158,109 @@ public fn sdf_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32) ->
 public fn sdf_capped_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32) -> f32 {
     // Use radial distance and height as the coordinates of a 2D box query.
     return sdf_box_vec2f(vec2f(length(point.xz), point.y), vec2f(radius, half_height));
+}
+
+/// Returns the signed distance from `point` to a solid cylinder with flat
+/// ends at `a` and `b`. The cylinder's axis is the segment from `a` to `b`,
+/// and its curved side is `radius` from that axis.
+///
+/// `a` and `b` must differ. `radius` must be nonnegative; zero radius gives
+/// the distance to the segment, with no negative results.
+///
+/// For a cylinder centred on the origin along y, use
+/// `sdf_capped_cylinder_vec3f`. For rounded ends, use `sdf_capsule_vec3f`.
+///
+@must_use
+public fn sdf_oriented_cylinder_vec3f(point: vec3f, a: vec3f, b: vec3f, radius: f32) -> f32 {
+    // Express the point as distance from the axis and position along it,
+    // measured from the midpoint of the segment.
+    let axis = b - a;
+    let half_length = 0.5 * length(axis);
+    let direction = axis / (2.0 * half_length);
+    let offset = point - 0.5 * (a + b);
+    let along = dot(offset, direction);
+    let radial = length(offset - along * direction);
+
+    // In those coordinates the cylinder's cross-section is a rectangle.
+    return sdf_box_vec2f(vec2f(radial, along), vec2f(radius, half_length));
+}
+
+/// Returns the signed distance from `point` to a solid cylinder of unlimited
+/// length, with its axis along y through the origin.
+///
+/// `radius` sets the distance from the axis to the curved side and must be
+/// nonnegative. Zero radius gives the distance to the y axis.
+///
+@must_use
+public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32 {
+    return length(point.xz) - radius;
+}
+
+/// Returns the signed distance from `point` to a solid cylinder whose rims are
+/// rounded. The cylinder is centred on the origin with its axis along y.
+///
+/// `radius` and `half_height` set the outer size, as for
+/// `sdf_capped_cylinder_vec3f`: the shape reaches `radius` from the axis and
+/// `half_height` above and below the origin. `edge_radius` controls the inward
+/// rounding of both rims, without enlarging the cylinder. Zero `edge_radius`
+/// gives `sdf_capped_cylinder_vec3f`.
+///
+/// `edge_radius` must be nonnegative and no greater than the smaller of
+/// `radius` and `half_height`.
+///
+@must_use
+public fn sdf_rounded_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32, edge_radius: f32) -> f32 {
+    // Round a smaller cylinder outward to keep the requested outer dimensions.
+    return sdf_capped_cylinder_vec3f(point, radius - edge_radius, half_height - edge_radius) - edge_radius;
+}
+
+/// Returns the signed distance from `point` to a rectangle at any angle. One
+/// pair of opposite sides is centred on `a` and `b`; the other pair is
+/// parallel to the segment from `a` to `b`, `half_width` to either side of it.
+///
+/// `a` and `b` must differ. `half_width` must be nonnegative; zero
+/// `half_width` gives the distance to the segment, with no negative results.
+///
+/// For a rectangle aligned with the axes, use `sdf_box_vec2f`. For rounded
+/// ends, use `sdf_capsule_vec2f`.
+///
+@must_use
+public fn sdf_oriented_box_vec2f(point: vec2f, a: vec2f, b: vec2f, half_width: f32) -> f32 {
+    // Rotate the offset from the segment's midpoint into a frame whose x
+    // axis runs from `a` toward `b`.
+    let axis = b - a;
+    let half_length = 0.5 * length(axis);
+    let direction = axis / (2.0 * half_length);
+    let offset = point - 0.5 * (a + b);
+    let local = vec2f(dot(offset, direction), dot(offset, vec2f(-direction.y, direction.x)));
+
+    return sdf_box_vec2f(local, vec2f(half_length, half_width));
+}
+
+/// Returns the signed distance from `point` to an axis-aligned rectangle whose
+/// four corners can have different rounding radii. The rectangle is centred
+/// on the origin.
+///
+/// `half_extents` sets the outer size, as for `sdf_rounded_box_vec2f`.
+/// `radii` gives the rounding radius of each corner, without enlarging the
+/// rectangle:
+///
+/// - `radii.x`: the corner at positive x and positive y.
+/// - `radii.y`: the corner at positive x and negative y.
+/// - `radii.z`: the corner at negative x and positive y.
+/// - `radii.w`: the corner at negative x and negative y.
+///
+/// Each radius must be nonnegative and no greater than the smaller component
+/// of `half_extents`. When all four radii are equal, `sdf_rounded_box_vec2f`
+/// gives the same result.
+///
+@must_use
+public fn sdf_rounded_box_corners_vec2f(point: vec2f, half_extents: vec2f, radii: vec4f) -> f32 {
+    // Each corner's rounding stays within its own quadrant, so only the
+    // radius of the point's quadrant affects the result.
+    let column = select(radii.zw, radii.xy, point.x > 0.0);
+    let radius = select(column.y, column.x, point.y > 0.0);
+
+    // Round a smaller box outward to keep the requested outer dimensions.
+    return sdf_box_vec2f(point, half_extents - radius) - radius;
 }

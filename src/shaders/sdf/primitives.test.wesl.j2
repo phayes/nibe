@@ -9,10 +9,15 @@ import nibe_gpu::sdf::primitives::{
     sdf_capsule_vec2f,
     sdf_capsule_vec3f,
     sdf_circle_vec2f,
+    sdf_infinite_cylinder_vec3f,
     sdf_line_vec2f,
+    sdf_oriented_box_vec2f,
+    sdf_oriented_cylinder_vec3f,
     sdf_plane_vec3f,
+    sdf_rounded_box_corners_vec2f,
     sdf_rounded_box_vec2f,
     sdf_rounded_box_vec3f,
+    sdf_rounded_cylinder_vec3f,
     sdf_sphere_vec3f,
     sdf_torus_vec3f,
 };
@@ -318,4 +323,173 @@ fn test_sdf_torus_vec3f_thick() -> vec4<bool> {
         sdf_torus_vec3f(vec3f(3.0, 0.0, 0.0), 3.0, 5.0),
     );
     return approx_eq_each_vec4f(result, vec4f(5.0, 0.0, -2.0, -5.0), tolerance, 0.0);
+}
+
+// Shapes between endpoints. Each test uses a tilted axis that starts away
+// from the origin, and places the test points at simple offsets from the
+// segment's midpoint along and across it. Measuring from `a` instead of
+// the midpoint would change the lane beyond the far end.
+
+// The cylinder runs from (1, 1, 1) to (3, 4, 7): length 7 along the unit
+// direction (2, 3, 6) / 7, with midpoint (2, 2.5, 4). The directions
+// (6, 2, -3) / 7 and (3, -6, 2) / 7 are perpendicular to it.
+const cylinder_a = vec3f(1.0, 1.0, 1.0);
+const cylinder_b = vec3f(3.0, 4.0, 7.0);
+const cylinder_mid = vec3f(2.0, 2.5, 4.0);
+const cylinder_along = vec3f(2.0, 3.0, 6.0) / 7.0;
+const cylinder_across = vec3f(6.0, 2.0, -3.0) / 7.0;
+const cylinder_across_2 = vec3f(3.0, -6.0, 2.0) / 7.0;
+
+// With radius 2, check beside the middle (5), beyond the end at `b` (3.5),
+// beyond the rim at `a`, 3 out and 4 past the end (5), and inside nearer
+// the curved side than either end (-1.5).
+@expects(vec4<bool>(true))
+fn test_sdf_oriented_cylinder_vec3f() -> vec4<bool> {
+    let result = vec4f(
+        sdf_oriented_cylinder_vec3f(cylinder_mid + 7.0 * cylinder_across, cylinder_a, cylinder_b, 2.0),
+        sdf_oriented_cylinder_vec3f(cylinder_mid + 7.0 * cylinder_along, cylinder_a, cylinder_b, 2.0),
+        sdf_oriented_cylinder_vec3f(
+            cylinder_mid - 7.5 * cylinder_along + 5.0 * cylinder_across_2,
+            cylinder_a,
+            cylinder_b,
+            2.0,
+        ),
+        sdf_oriented_cylinder_vec3f(
+            cylinder_mid + cylinder_along + 0.5 * cylinder_across,
+            cylinder_a,
+            cylinder_b,
+            2.0,
+        ),
+    );
+    return approx_eq_each_vec4f(result, vec4f(5.0, 3.5, 5.0, -1.5), tolerance, 0.0);
+}
+
+// With radius zero the cylinder is its axis segment: check beside it (3)
+// and beyond its end (2). With radius 2, a point on the flat end at `a` is
+// on the surface (0), and the midpoint is 2 inside, nearest the curved side.
+@expects(vec4<bool>(true))
+fn test_sdf_oriented_cylinder_vec3f_boundaries() -> vec4<bool> {
+    let result = vec4f(
+        sdf_oriented_cylinder_vec3f(cylinder_mid + 3.0 * cylinder_across, cylinder_a, cylinder_b, 0.0),
+        sdf_oriented_cylinder_vec3f(cylinder_mid + 5.5 * cylinder_along, cylinder_a, cylinder_b, 0.0),
+        sdf_oriented_cylinder_vec3f(cylinder_a + cylinder_across_2, cylinder_a, cylinder_b, 2.0),
+        sdf_oriented_cylinder_vec3f(cylinder_mid, cylinder_a, cylinder_b, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, 2.0, 0.0, -2.0), tolerance, 0.0);
+}
+
+// The box runs from (1, 1) to (7, 9): length 10 along (0.6, 0.8), with
+// midpoint (4, 5). The direction (-0.8, 0.6) is perpendicular to it.
+// With half-width 2, check beside the middle (3), beyond the end at `b` (3),
+// beyond a corner at `a`, 3 past the end and 4 out (5), and inside nearer
+// a long side than either end (-1.5).
+@expects(vec4<bool>(true))
+fn test_sdf_oriented_box_vec2f() -> vec4<bool> {
+    let a = vec2f(1.0, 1.0);
+    let b = vec2f(7.0, 9.0);
+    let result = vec4f(
+        sdf_oriented_box_vec2f(vec2f(0.0, 8.0), a, b, 2.0),
+        sdf_oriented_box_vec2f(vec2f(8.8, 11.4), a, b, 2.0),
+        sdf_oriented_box_vec2f(vec2f(4.0, -5.0), a, b, 2.0),
+        sdf_oriented_box_vec2f(vec2f(4.2, 6.1), a, b, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, 3.0, 5.0, -1.5), tolerance, 0.0);
+}
+
+// With zero half-width the box is the segment from (1, 1) to (7, 9): check
+// beside its middle (3), beyond its end at `b` (2), and its midpoint (0).
+// With half-width 2, `a` lies on the middle of an end side (0).
+@expects(vec4<bool>(true))
+fn test_sdf_oriented_box_vec2f_boundaries() -> vec4<bool> {
+    let a = vec2f(1.0, 1.0);
+    let b = vec2f(7.0, 9.0);
+    let result = vec4f(
+        sdf_oriented_box_vec2f(vec2f(1.6, 6.8), a, b, 0.0),
+        sdf_oriented_box_vec2f(vec2f(8.2, 10.6), a, b, 0.0),
+        sdf_oriented_box_vec2f(vec2f(4.0, 5.0), a, b, 0.0),
+        sdf_oriented_box_vec2f(a, a, b, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, 2.0, 0.0, 0.0), tolerance, 0.0);
+}
+
+// Cylinders without endpoints run along y. The first lane of each test
+// changes if the axis is x or z instead.
+
+// With radius 2, check outside far along the axis (3), on the axis (-2),
+// and on the surface (0). With radius zero, the result is the distance to
+// the y axis (10).
+@expects(vec4<bool>(true))
+fn test_sdf_infinite_cylinder_vec3f() -> vec4<bool> {
+    let result = vec4f(
+        sdf_infinite_cylinder_vec3f(vec3f(3.0, 100.0, 4.0), 2.0),
+        sdf_infinite_cylinder_vec3f(vec3f(0.0, -50.0, 0.0), 2.0),
+        sdf_infinite_cylinder_vec3f(vec3f(1.2, 7.0, 1.6), 2.0),
+        sdf_infinite_cylinder_vec3f(vec3f(6.0, 3.0, 8.0), 0.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, -2.0, 0.0, 10.0), tolerance, 0.0);
+}
+
+// For a cylinder of radius 3 and full height 4 with rims rounded by 1,
+// check beside the curved side (2; 1 if the rounding grew the cylinder),
+// above a flat end (2), beyond the upper rim (4; a sharp rim would give
+// about 3.6), and on the lower rounded rim (0).
+@expects(vec4<bool>(true))
+fn test_sdf_rounded_cylinder_vec3f() -> vec4<bool> {
+    let result = vec4f(
+        sdf_rounded_cylinder_vec3f(vec3f(5.0, 0.0, 0.0), 3.0, 2.0, 1.0),
+        sdf_rounded_cylinder_vec3f(vec3f(0.0, 4.0, 0.0), 3.0, 2.0, 1.0),
+        sdf_rounded_cylinder_vec3f(vec3f(3.0, 5.0, 4.0), 3.0, 2.0, 1.0),
+        sdf_rounded_cylinder_vec3f(vec3f(0.0, -1.8, -2.6), 3.0, 2.0, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, 4.0, 0.0), tolerance, 0.0);
+}
+
+// Zero rounding gives a sharp rim: a point 3 out and 4 above it is 5 away.
+// Rounding by the full half-height of 2 leaves no flat side: the centre is
+// 2 inside, and a point 3 out and 4 above the rounding's centre circle is
+// 3 away. Rounding by the full radius of 2 leaves no flat end: a point 3
+// out from the axis and 4 above the rounding's centre is also 3 away.
+@expects(vec4<bool>(true))
+fn test_sdf_rounded_cylinder_vec3f_boundaries() -> vec4<bool> {
+    let result = vec4f(
+        sdf_rounded_cylinder_vec3f(vec3f(0.0, 6.0, 6.0), 3.0, 2.0, 0.0),
+        sdf_rounded_cylinder_vec3f(vec3f(0.0, 0.0, 0.0), 3.0, 2.0, 2.0),
+        sdf_rounded_cylinder_vec3f(vec3f(4.0, 4.0, 0.0), 3.0, 2.0, 2.0),
+        sdf_rounded_cylinder_vec3f(vec3f(1.8, 5.0, 2.4), 2.0, 3.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(5.0, -2.0, 3.0, 3.0), tolerance, 0.0);
+}
+
+// For a rectangle of full size (8, 6) with a different radius at each
+// corner, check a point 3 across and 4 up or down beyond the centre of each
+// corner's rounding. Each result is 5 minus that corner's radius, so using
+// the wrong corner's radius changes the lane.
+@expects(vec4<bool>(true))
+fn test_sdf_rounded_box_corners_vec2f() -> vec4<bool> {
+    let half_extents = vec2f(4.0, 3.0);
+    let radii = vec4f(0.5, 2.0, 1.0, 1.5);
+    let result = vec4f(
+        sdf_rounded_box_corners_vec2f(vec2f(6.5, 6.5), half_extents, radii),
+        sdf_rounded_box_corners_vec2f(vec2f(-6.0, 6.0), half_extents, radii),
+        sdf_rounded_box_corners_vec2f(vec2f(-5.5, -5.5), half_extents, radii),
+        sdf_rounded_box_corners_vec2f(vec2f(5.0, -5.0), half_extents, radii),
+    );
+    return approx_eq_each_vec4f(result, vec4f(4.5, 4.0, 3.5, 3.0), tolerance, 0.0);
+}
+
+// For the same rectangle: with no rounding, a point beyond a corner is
+// 5 away. With the largest allowed radius, 3, on one corner only, a point
+// beyond that corner is 2 away, and a point inside under that rounding,
+// 2 from its centre, is 1 inside (a sharp corner would give 1.4). A point
+// on the arc of a corner rounded by 2 is on the surface.
+@expects(vec4<bool>(true))
+fn test_sdf_rounded_box_corners_vec2f_boundaries() -> vec4<bool> {
+    let half_extents = vec2f(4.0, 3.0);
+    let result = vec4f(
+        sdf_rounded_box_corners_vec2f(vec2f(7.0, 7.0), half_extents, vec4f(0.0)),
+        sdf_rounded_box_corners_vec2f(vec2f(4.0, 4.0), half_extents, vec4f(3.0, 0.0, 0.0, 0.0)),
+        sdf_rounded_box_corners_vec2f(vec2f(2.2, 1.6), half_extents, vec4f(3.0, 0.0, 0.0, 0.0)),
+        sdf_rounded_box_corners_vec2f(vec2f(3.2, -2.6), half_extents, vec4f(0.0, 2.0, 0.0, 0.0)),
+    );
+    return approx_eq_each_vec4f(result, vec4f(5.0, 2.0, -1.0, 0.0), tolerance, 0.0);
 }
