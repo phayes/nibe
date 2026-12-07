@@ -1,14 +1,19 @@
-// Checks camera-matrix extraction and sphere and box visibility, including
-// which planes a mask selects and which boundaries each object crosses.
-import nibe_gpu::geom::box::{Box_vec3f, box_empty_vec3f};
+// Checks camera-matrix extraction, corners and bounds, and sphere, box and
+// oriented-box visibility, including which planes a mask selects and which
+// boundaries each object crosses.
+import nibe_gpu::geom::box::{Box_vec3f, box_empty_vec3f, box_overlaps_vec3f, box_transform_vec3f};
 import nibe_gpu::geom::frustum::{
     Frustum_vec3f,
     frustum_all_planes,
+    frustum_bounds_vec3f,
     frustum_classify_box_vec3f,
+    frustum_classify_oriented_box_vec3f,
     frustum_classify_sphere_vec3f,
+    frustum_corners_vec3f,
     frustum_from_matrix_vec3f,
     frustum_outside,
     frustum_overlaps_box_vec3f,
+    frustum_overlaps_oriented_box_vec3f,
     frustum_overlaps_sphere_vec3f,
 };
 import nibe_gpu::geom::plane::{Plane_vec3f, plane_signed_distance_vec3f};
@@ -389,5 +394,218 @@ fn test_frustum_box_scaled_planes() -> vec4<bool> {
         frustum_overlaps_box_vec3f(frustum, crossing, frustum_all_planes),
         frustum_classify_box_vec3f(frustum, outside, frustum_all_planes) == frustum_outside,
         !frustum_overlaps_box_vec3f(frustum, outside, frustum_all_planes),
+    );
+}
+
+// The box frustum's corners are exact: bit 0 picks z = 3 over z = -1, bit 1
+// picks y = 2 over y = 0, and bit 2 picks x = 10 over x = 6. Scaling planes
+// by powers of two, as nonunit normals, leaves the corners unchanged. This
+// includes mixing normals as long as 2^50 or 2^60 with ones as short as
+// 2^-50 or 2^-60, whose triple products would overflow or underflow.
+@expects(vec4u(0xffu))
+fn test_frustum_corners_box() -> vec4u {
+    var small = box_frustum();
+    var large = box_frustum();
+    var extreme = box_frustum();
+    for (var i = 0u; i < 6u; i++) {
+        let small_scale = f32(1u << (i % 3u));
+        let large_scale = select(8.881784197001252e-16, 1125899906842624.0, (i & 1u) == 0u);
+        let extreme_scale = select(1152921504606846976.0, 8.673617379884035e-19, (i % 3u) == 1u);
+        small.planes[i] = Plane_vec3f(small.planes[i].normal * small_scale, small.planes[i].offset * small_scale);
+        large.planes[i] = Plane_vec3f(large.planes[i].normal * large_scale, large.planes[i].offset * large_scale);
+        extreme.planes[i] = Plane_vec3f(extreme.planes[i].normal * extreme_scale, extreme.planes[i].offset * extreme_scale);
+    }
+    var corners = frustum_corners_vec3f(box_frustum());
+    var small_corners = frustum_corners_vec3f(small);
+    var large_corners = frustum_corners_vec3f(large);
+    var extreme_corners = frustum_corners_vec3f(extreme);
+    var matched = vec4u(0u);
+    for (var i = 0u; i < 8u; i++) {
+        let expected = vec3f(select(6.0, 10.0, (i & 4u) != 0u), select(0.0, 2.0, (i & 2u) != 0u), select(-1.0, 3.0, (i & 1u) != 0u));
+        let same = vec4(
+            all(corners[i] == expected),
+            all(small_corners[i] == expected),
+            all(large_corners[i] == expected),
+            all(extreme_corners[i] == expected),
+        );
+        matched |= select(vec4u(0u), vec4u(1u << i), same);
+    }
+    return matched;
+}
+
+// Bounds of the box frustum stay exact with every plane scaled by 2^50, or
+// every plane by 2^-50. Then every corner meets three planes whose triple
+// product of normals, 2^150 or 2^-150, would overflow or underflow.
+@expects(vec4<bool>(true))
+fn test_frustum_bounds_scaled_planes() -> vec4<bool> {
+    var large = box_frustum();
+    var small = box_frustum();
+    for (var i = 0u; i < 6u; i++) {
+        large.planes[i] = Plane_vec3f(large.planes[i].normal * 1125899906842624.0, large.planes[i].offset * 1125899906842624.0);
+        small.planes[i] = Plane_vec3f(small.planes[i].normal * 8.881784197001252e-16, small.planes[i].offset * 8.881784197001252e-16);
+    }
+    let large_bounds = frustum_bounds_vec3f(large);
+    let small_bounds = frustum_bounds_vec3f(small);
+    return vec4(
+        all(large_bounds.low == vec3f(6.0, 0.0, -1.0)),
+        all(large_bounds.high == vec3f(10.0, 2.0, 3.0)),
+        all(small_bounds.low == vec3f(6.0, 0.0, -1.0)),
+        all(small_bounds.high == vec3f(10.0, 2.0, 3.0)),
+    );
+}
+
+// A large box containing the near plane, and one containing the whole
+// frustum, have all eight of their corners outside the frustum, yet both
+// overlap it. The plane test and the bounds test must both keep them.
+@expects(vec4<bool>(true))
+fn test_frustum_bounds_keep_enclosing_boxes() -> vec4<bool> {
+    let frustum = frustum_from_matrix_vec3f(exact_perspective());
+    let bounds = frustum_bounds_vec3f(frustum);
+    let near_inside = Box_vec3f(vec3f(-50.0, -50.0, -2.0), vec3f(50.0, 50.0, 0.5));
+    let around = Box_vec3f(vec3f(-50.0, -50.0, -50.0), vec3f(50.0, 50.0, 50.0));
+    return vec4(
+        frustum_overlaps_box_vec3f(frustum, near_inside, frustum_all_planes),
+        box_overlaps_vec3f(bounds, near_inside),
+        frustum_overlaps_box_vec3f(frustum, around, frustum_all_planes),
+        box_overlaps_vec3f(bounds, around),
+    );
+}
+
+// `exact_perspective` has `|x| <= 2 * depth` and `|y| <= depth` for depths 1
+// to 3 along -z. Corner 0 is near bottom left and corner 7 far top right.
+@expects(0xffu)
+fn test_frustum_corners_perspective() -> u32 {
+    let corner_tol = 0.00002;
+    var corners = frustum_corners_vec3f(frustum_from_matrix_vec3f(exact_perspective()));
+    var matched = 0u;
+    for (var i = 0u; i < 8u; i++) {
+        let depth = select(1.0, 3.0, (i & 4u) != 0u);
+        let x = select(-2.0, 2.0, (i & 1u) != 0u) * depth;
+        let y = select(-1.0, 1.0, (i & 2u) != 0u) * depth;
+        if (approx_eq_abs_vec3f(corners[i], vec3f(x, y, -depth), corner_tol)) {
+            matched |= 1u << i;
+        }
+    }
+    return matched;
+}
+
+// The bounds of `exact_perspective` span its far corners in x and y and its
+// two depth planes in z.
+@expects(vec2<bool>(true))
+fn test_frustum_bounds_perspective() -> vec2<bool> {
+    let corner_tol = 0.00002;
+    let bounds = frustum_bounds_vec3f(frustum_from_matrix_vec3f(exact_perspective()));
+    return vec2(
+        approx_eq_abs_vec3f(bounds.low, vec3f(-6.0, -3.0, -3.0), corner_tol),
+        approx_eq_abs_vec3f(bounds.high, vec3f(6.0, 3.0, -1.0), corner_tol),
+    );
+}
+
+// A large box beside the far right edge of `exact_perspective` reaches inside
+// every plane, so the plane test keeps it. Within depths 1 to 3 the frustum
+// has `x <= 6`, and the box starts at `x = 6.5`, so the bounds reject it.
+// Starting at `x = 5.5` instead, the box contains `(5.5, 0, -2.9)` inside the
+// frustum, and both tests keep it.
+@expects(vec4<bool>(true))
+fn test_frustum_bounds_reject_beside_corner() -> vec4<bool> {
+    let frustum = frustum_from_matrix_vec3f(exact_perspective());
+    let bounds = frustum_bounds_vec3f(frustum);
+    let beside = Box_vec3f(vec3f(6.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
+    let reaching = Box_vec3f(vec3f(5.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
+    return vec4(
+        frustum_overlaps_box_vec3f(frustum, beside, frustum_all_planes),
+        !box_overlaps_vec3f(bounds, beside),
+        frustum_overlaps_box_vec3f(frustum, reaching, frustum_all_planes),
+        box_overlaps_vec3f(bounds, reaching),
+    );
+}
+
+// Rotations by -45° and +45° about z, turning the box's x axis toward
+// `(1, -1, 0)` and `(1, 1, 0)` respectively.
+const c45 = 0.70710678;
+
+fn turn_down() -> mat3x3f {
+    return mat3x3f(vec3f(c45, -c45, 0.0), vec3f(c45, c45, 0.0), vec3f(0.0, 0.0, 1.0));
+}
+
+fn turn_up() -> mat3x3f {
+    return mat3x3f(vec3f(c45, c45, 0.0), vec3f(-c45, c45, 0.0), vec3f(0.0, 0.0, 1.0));
+}
+
+// Plane 0 becomes `x + y >= 2`. A thin slab centred at `(0.5, 0.5, 0.5)`,
+// where `x + y = 1`, reaches only `x + y = 1.14` when lying along
+// `(1, -1, 0)`, so it is rejected, although its axis-aligned bounds reach
+// `x + y = 2.56` and pass. Lying along `(1, 1, 0)`, it reaches
+// `x + y = 2.56` and crosses the plane.
+@expects(vec4<bool>(true))
+fn test_frustum_oriented_box_tilted() -> vec4<bool> {
+    var frustum = box_frustum();
+    frustum.planes[0] = Plane_vec3f(vec3f(1.0, 1.0, 0.0), -2.0);
+    let slab = Box_vec3f(vec3f(-1.0, -0.1, -0.1), vec3f(1.0, 0.1, 0.1));
+    let centre = vec3f(0.5);
+    let across = !frustum_overlaps_oriented_box_vec3f(frustum, slab, turn_down(), centre, 0x1u)
+        && frustum_classify_oriented_box_vec3f(frustum, slab, turn_down(), centre, 0x1u) == frustum_outside;
+    let along = frustum_overlaps_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x1u)
+        && frustum_classify_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x1u) == 0x1u;
+    return vec4(
+        across,
+        frustum_overlaps_box_vec3f(frustum, box_transform_vec3f(slab, turn_down(), centre), 0x1u),
+        along,
+        // Other planes: the box lies outside plane 4, `x >= 6`, either way.
+        frustum_classify_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x10u) == frustum_outside,
+    );
+}
+
+// Scaling x by 2 and moving by `(5.5, 1, 1)` puts local x from 0.2 to 0.4 at
+// world x from 5.9 to 6.3, crossing plane 4 (`x >= 6`). Local x from 0 to 0.2
+// lands at 5.9 at most, outside. Without the scale, both would be outside.
+@expects(vec4<bool>(true))
+fn test_frustum_oriented_box_scale_translation() -> vec4<bool> {
+    let frustum = box_frustum();
+    let linear = mat3x3f(vec3f(2.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let translation = vec3f(5.5, 1.0, 1.0);
+    let crossing = Box_vec3f(vec3f(0.2, -0.4, -0.4), vec3f(0.4, 0.4, 0.4));
+    let outside = Box_vec3f(vec3f(0.0, -0.4, -0.4), vec3f(0.2, 0.4, 0.4));
+    return vec4(
+        frustum_overlaps_oriented_box_vec3f(frustum, crossing, linear, translation, frustum_all_planes),
+        frustum_classify_oriented_box_vec3f(frustum, crossing, linear, translation, frustum_all_planes) == 0x10u,
+        !frustum_overlaps_oriented_box_vec3f(frustum, outside, linear, translation, frustum_all_planes),
+        frustum_classify_oriented_box_vec3f(frustum, outside, linear, translation, frustum_all_planes) == frustum_outside,
+    );
+}
+
+// Mirroring x and moving by 13 puts local x from 3.5 to 4.5 at world x from
+// 8.5 to 9.5, inside the frustum. A singular matrix that drops z flattens a
+// box spanning local z from -100 to 100 onto world `z = 1` (inside) or
+// `z = 5` (beyond plane 1, `z <= 3`).
+@expects(vec4<bool>(true))
+fn test_frustum_oriented_box_mirror_and_flatten() -> vec4<bool> {
+    let frustum = box_frustum();
+    let mirror = mat3x3f(vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let mirrored = Box_vec3f(vec3f(3.5, 0.5, 0.5), vec3f(4.5, 1.5, 1.5));
+    let flatten = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0));
+    let tall = Box_vec3f(vec3f(-0.5, -0.5, -100.0), vec3f(0.5, 0.5, 100.0));
+    return vec4(
+        frustum_classify_oriented_box_vec3f(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes) == 0u,
+        frustum_overlaps_oriented_box_vec3f(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes),
+        frustum_classify_oriented_box_vec3f(frustum, tall, flatten, vec3f(8.0, 1.0, 1.0), frustum_all_planes) == 0u,
+        frustum_classify_oriented_box_vec3f(frustum, tall, flatten, vec3f(8.0, 1.0, 5.0), frustum_all_planes) == frustum_outside,
+    );
+}
+
+// Empty boxes are rejected even with no planes selected. Ignored mask bits
+// let a nonempty box outside the frustum pass, with no crossed planes.
+@expects(vec4<bool>(true))
+fn test_frustum_oriented_box_empty_and_unused_mask_bits() -> vec4<bool> {
+    let frustum = box_frustum();
+    let empty = box_empty_vec3f();
+    let away = cube(vec3f(0.0), 0.25);
+    let translation = vec3f(5.0, 1.0, 1.0);
+    return vec4(
+        !frustum_overlaps_oriented_box_vec3f(frustum, empty, turn_up(), translation, frustum_all_planes)
+            && !frustum_overlaps_oriented_box_vec3f(frustum, empty, turn_up(), translation, 0u),
+        frustum_classify_oriented_box_vec3f(frustum, empty, turn_up(), translation, 0u) == frustum_outside,
+        frustum_overlaps_oriented_box_vec3f(frustum, away, turn_up(), translation, 0xffffffc0u),
+        frustum_classify_oriented_box_vec3f(frustum, away, turn_up(), translation, 0xffffffc0u) == 0u,
     );
 }

@@ -1,5 +1,5 @@
 // Tests plane construction, signed distances, point projection,
-// normalization, and ray intersections.
+// normalization, transforms, and ray intersections.
 import nibe_gpu::geom::plane::{
     Plane_vec3f,
     plane_from_point_normal_vec3f,
@@ -8,6 +8,7 @@ import nibe_gpu::geom::plane::{
     plane_project_point_vec3f,
     plane_ray_interval_vec3f,
     plane_signed_distance_vec3f,
+    plane_transform_vec3f,
 };
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec3f};
 
@@ -209,5 +210,100 @@ fn test_plane_ray_small_rate() -> vec2<bool> {
     return vec2(
         all(plane_ray_interval_vec3f(plane, vec3f(0.0), direction, 0.0, 1e10) == vec2f(2147483648.0)),
         all(plane_ray_interval_vec3f(plane, vec3f(0.0), direction, 0.0, 1e9) == vec2f(1.0, 0.0)),
+    );
+}
+
+// Scaling x by 2 moves `x + y = 2` to `x / 2 + y = 2`. The inverse
+// transpose gives normal `(1/2, 1, 0)`; times the determinant 2 this is
+// `(1, 2, 0)` with offset -4. Transforming the normal by `linear` itself
+// would give the wrong `(2, 1, 0)`.
+@expects(vec2<bool>(true))
+fn test_plane_transform_nonuniform_scale() -> vec2<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 1.0, 0.0), -2.0);
+    let linear = mat3x3f(vec3f(2.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let moved = plane_transform_vec3f(plane, linear, vec3f(0.0));
+    return vec2(
+        all(moved.normal == vec3f(1.0, 2.0, 0.0)) && moved.offset == -4.0,
+        // `(2, 1, 0)` maps to `(4, 1, 0)`: the value 1 is doubled to 2.
+        plane_signed_distance_vec3f(moved, vec3f(4.0, 1.0, 0.0)) == 2.0,
+    );
+}
+
+// Mirroring x moves `x = 1` to `x = -1`. The point `(2, 0, 0)`, on the
+// positive side, maps to `(-2, 0, 0)`, so the normal must flip to `(-1, 0, 0)`.
+@expects(vec4<bool>(true))
+fn test_plane_transform_mirror_keeps_sides() -> vec4<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 0.0, 0.0), -1.0);
+    let linear = mat3x3f(vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let moved = plane_transform_vec3f(plane, linear, vec3f(0.0));
+    return vec4(
+        all(moved.normal == vec3f(-1.0, 0.0, 0.0)),
+        moved.offset == -1.0,
+        plane_signed_distance_vec3f(moved, vec3f(-2.0, 0.0, 0.0)) == 1.0,
+        plane_signed_distance_vec3f(moved, vec3f(0.0, 0.0, 0.0)) == -1.0,
+    );
+}
+
+// Mirroring and shrinking by 2^-13 has determinant -2^-39, just above the
+// 2^-40 limit. `x = 1` moves to `x = -2^-13` with normal `(-2^-26, 0, 0)` and
+// offset `-2^-39`. The image of `(2, 0, 0)`, at value 1 before, is
+// `(-2^-12, 0, 0)` at value 2^-39.
+@expects(vec4<bool>(true))
+fn test_plane_transform_small_mirror() -> vec4<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 0.0, 0.0), -1.0);
+    let s = 0.0001220703125;
+    let linear = mat3x3f(vec3f(-s, 0.0, 0.0), vec3f(0.0, s, 0.0), vec3f(0.0, 0.0, s));
+    let moved = plane_transform_vec3f(plane, linear, vec3f(0.0));
+    return vec4(
+        all(moved.normal == vec3f(-1.4901161193847656e-8, 0.0, 0.0)),
+        moved.offset == -1.8189894035458565e-12,
+        plane_signed_distance_vec3f(moved, vec3f(-0.000244140625, 0.0, 0.0)) == 1.8189894035458565e-12,
+        plane_signed_distance_vec3f(moved, vec3f(0.0)) < 0.0,
+    );
+}
+
+// A 90° turn about z maps normal `(0, 0.6, 0.8)` to `(-0.6, 0, 0.8)`, which
+// stays unit length. Moving by `(1, 2, 3)` shifts the offset from -2 to
+// `-2 - dot((-0.6, 0, 0.8), (1, 2, 3)) = -3.8`. A rotation keeps distances:
+// `(1, 1, 1)`, at distance -0.6, maps to `(0, 3, 4)` at the same distance.
+@expects(vec2<bool>(true))
+fn test_plane_transform_rotation_translation() -> vec2<bool> {
+    let plane = Plane_vec3f(vec3f(0.0, 0.6, 0.8), -2.0);
+    let linear = mat3x3f(vec3f(0.0, 1.0, 0.0), vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let moved = plane_transform_vec3f(plane, linear, vec3f(1.0, 2.0, 3.0));
+    return vec2(
+        plane_near(moved, vec3f(-0.6, 0.0, 0.8), -3.8),
+        approx_eq_abs_f32(plane_signed_distance_vec3f(moved, vec3f(0.0, 3.0, 4.0)), -0.6, tol),
+    );
+}
+
+// Under a shear with determinant 2, the moved plane's value at each moved
+// point is twice the original plane's value at that point, and a point on
+// the plane stays on it. A matching unit plane comes from three moved points.
+@expects(vec4<bool>(true))
+fn test_plane_transform_shear() -> vec4<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 2.0, 3.0), -1.0);
+    let linear = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.25, 2.0));
+    let translation = vec3f(-3.0, 1.5, 2.0);
+    let moved = plane_transform_vec3f(plane, linear, translation);
+
+    // The original plane's values at `(1, 1, 1)` and `(-2, 0.5, 4)` are 5
+    // and 10, so the moved values at their images are 10 and 20.
+    let value_tol = 0.00002;
+    let first = plane_signed_distance_vec3f(moved, linear * vec3f(1.0, 1.0, 1.0) + translation);
+    let second = plane_signed_distance_vec3f(moved, linear * vec3f(-2.0, 0.5, 4.0) + translation);
+
+    // `(1, 0, 0)`, `(0, 0.5, 0)` and `(0, 0, 1/3)` lie on the original plane,
+    // counter-clockwise seen from its positive side.
+    let a = linear * vec3f(1.0, 0.0, 0.0) + translation;
+    let b = linear * vec3f(0.0, 0.5, 0.0) + translation;
+    let c = linear * vec3f(0.0, 0.0, 1.0 / 3.0) + translation;
+    let unit = plane_normalize_vec3f(moved);
+    let expected = plane_from_points_vec3f(a, b, c);
+    return vec4(
+        approx_eq_abs_f32(first, 10.0, value_tol),
+        approx_eq_abs_f32(second, 20.0, value_tol),
+        approx_eq_abs_f32(plane_signed_distance_vec3f(moved, a), 0.0, value_tol),
+        approx_eq_abs_vec3f(unit.normal, expected.normal, value_tol) && approx_eq_abs_f32(unit.offset, expected.offset, value_tol),
     );
 }

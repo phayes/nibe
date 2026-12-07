@@ -25,6 +25,7 @@
 
 // Provenance: original Nibe code.
 import nibe_gpu::geom::triangle::triangle_normal_vec3f;
+import nibe_gpu::linalg::matrix::cofactor_mat3x3f;
 
 // Minimum squared normal length for normalization: 2^-102, the same cutoff
 // used by `normalize_or` in `nibe_gpu::math::vector`.
@@ -121,6 +122,46 @@ public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f {
 @must_use
 public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32 {
     return dot(plane.normal, point) + plane.offset;
+}
+
+/// Returns `plane` moved by the transform `linear * point + translation`:
+/// a point on `plane` lands on the result, and points keep the side they
+/// are on.
+///
+/// `linear` rotates, scales, shears or mirrors; `translation` then moves.
+/// These are the arguments `box_transform_vec3f` in `nibe_gpu::geom::box`
+/// takes, so a plane and a box move together. To use a `mat4x4f` affine
+/// transform `m`, pass `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`.
+///
+/// The result is scaled by `abs(determinant(linear))`: for a point `p`, its
+/// value at `linear * p + translation` is that factor times the value of
+/// `plane` at `p`. A rotation therefore keeps a unit normal at unit length,
+/// within rounding. After scaling or shearing, call `plane_normalize_vec3f`
+/// on the result to measure distances in position units.
+///
+/// Requires `abs(determinant(linear))` of at least $`2^{-40}`$, about 9.1e-13,
+/// so that the scaled result stays representable and keeps its sides. As
+/// `linear` nears a singular matrix, the result loses relative accuracy, and
+/// rounding can give the determinant the wrong sign, so that the result comes
+/// back with its sides swapped.
+///
+/// Requires entries of `linear` and components of `plane.normal`,
+/// `plane.offset` and `translation` no larger than $`2^{20}`$, about 1e6, in
+/// magnitude, so that products of four of them stay finite.
+///
+{{ variant("plane_transform", type="vec3f") }}
+@must_use
+public fn plane_transform_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation: vec3f) -> Plane_vec3f {
+    // The cofactor matrix is the inverse transpose times the determinant.
+    // Multiplying by the determinant's sign keeps a mirrored normal pointing
+    // to the side its points moved to, and scales the plane by `|det|`.
+    let cofactor = cofactor_mat3x3f(linear);
+    let det = dot(linear[0], cofactor[0]);
+    let side = select(1.0, -1.0, det < 0.0);
+    let normal = (cofactor * plane.normal) * side;
+
+    // Scale the offset by `|det|`, then account for the translation.
+    return Plane_vec3f(normal, plane.offset * abs(det) - dot(normal, translation));
 }
 
 /// Returns the closest point on `plane` when the plane has a unit normal.
