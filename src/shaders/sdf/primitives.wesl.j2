@@ -193,7 +193,7 @@ public fn sdf_oriented_cylinder_vec3f(point: vec3f, a: vec3f, b: vec3f, radius: 
 ///
 @must_use
 public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32 {
-    return length(point.xz) - radius;
+    return sdf_circle_vec2f(point.xz, radius);
 }
 
 /// Returns the signed distance from `point` to a solid cylinder whose rims are
@@ -260,7 +260,5 @@ public fn sdf_rounded_box_corners_vec2f(point: vec2f, half_extents: vec2f, radii
     // radius of the point's quadrant affects the result.
     let column = select(radii.zw, radii.xy, point.x > 0.0);
     let radius = select(column.y, column.x, point.y > 0.0);
-
-    // Round a smaller box outward to keep the requested outer dimensions.
-    return sdf_box_vec2f(point, half_extents - radius) - radius;
+    return sdf_rounded_box_vec2f(point, half_extents, radius);
 }

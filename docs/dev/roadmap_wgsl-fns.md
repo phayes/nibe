@@ -94,6 +94,8 @@ Read this before porting anything.
 | `sdfChamferUnion`, `sdfChamferSubtract`, `sdfChamferIntersect` | `sdf::operators` `sdf_chamfer_union_f32`, `sdf_chamfer_subtraction_f32`, `sdf_chamfer_intersection_f32` | √½ factor, as `hg_sdf` uses. |
 | `sdfInfiniteRepeat`, `sdfFiniteRepeat` | `sdf::operators` `sdf_repeat`, `sdf_repeat_limited` | Exactly `count` copies; returns the cell index too. |
 | `sdfMirror` | `sdf::operators` `sdf_mirror` | Unit normal and an offset, matching the plane convention. |
+| `sdfRoundedCylinder` | `sdf::primitives` `sdf_rounded_cylinder_vec3f` | Written from the standard construction, not upstream. Keeps its outer size; the rounding radius is limited to the smaller of the radius and half-height. |
+| `sdfPolarRepeat` | `sdf::operators` `sdf_repeat_polar_vec2f` | Written independently, not from upstream. Works in a 2D plane the caller chooses, requires `count ≥ 1`, and returns the sector index. |
 
 ## Port directly
 
@@ -125,7 +127,6 @@ preconditions to add while porting.
 | --- | --- |
 | `sdfBoxFrame` | Matches Quilez. |
 | `sdfCappedTorus` | Matches Quilez. |
-| `sdfRoundedCylinder` | Matches Quilez. Document that `roundness` larger than `radius` or `height / 2` inverts the shape. |
 | `sdfEllipsoid` | Document it as a bound, not an exact distance. Handle the origin, where upstream computes 0/0. |
 | `sdfGyroid` | Not a true SDF. Document its Lipschitz bound (about √3) and require `scale ≠ 0`. |
 
@@ -195,7 +196,6 @@ polynomials of its own.
 
 | Function | Problem upstream | Implement from |
 | --- | --- | --- |
-| `sdfPolarRepeat` | Takes any axis but only works about Z; divides by zero when `count = 0`. | An axis-local frame. Require `count ≥ 1`. |
 | `sdfTwist` | NaN on the axis; doesn't document the Lipschitz factor callers must divide by. | Quilez `opTwist`, with the factor documented. |
 | `sdfBend` | Non-standard mapping, unverified. | Quilez `opCheapBend`, with the factor documented. |
 

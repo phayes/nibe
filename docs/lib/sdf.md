@@ -5,9 +5,10 @@
 ## Module `sdf/operators`
 
 Combine, reshape, and repeat signed-distance shapes from modules such as
-`sdf::primitives`. Blend shapes together, add flat bevels, round edges,
-or turn a solid shape into a hollow shell. To repeat or mirror a shape,
-transform the query point before measuring its distance.
+`sdf::primitives`. Blend shapes together, add flat bevels or rounded
+fillets, round edges, or turn a solid shape into a hollow shell. To
+repeat or mirror a shape, in a grid or around a centre, transform the
+query point before measuring its distance.
 
 The repetition functions return a cell result you can use to give
 each repeated copy its own material or colour. Use the
@@ -50,8 +51,9 @@ fn scene(point: vec3f) -> f32 {
 
 ### SdfRepeatCell
 
-The result from `sdf_repeat` or `sdf_repeat_limited`, identifying the
-selected grid cell and locating the point relative to its centre.
+The result from `sdf_repeat`, `sdf_repeat_limited` or
+`sdf_repeat_mirrored`, identifying the selected grid cell and locating
+the point relative to its centre.
 
 <div class="nibe-variants" data-family="SdfRepeatCell" data-axes="type">
 
@@ -104,6 +106,41 @@ Fields:
   Cell number along each axis. Use it to choose a colour or material
   for each copy, for example by hashing it into a random seed. See
   the repetition function for where numbering starts.
+
+</div>
+
+</div>
+
+### SdfRepeatPolarCell
+
+The result from `sdf_repeat_polar_vec2f`, identifying the selected
+sector and locating the point within it.
+
+<div class="nibe-variants" data-family="SdfRepeatPolarCell" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatPolarCell_vec2f">
+
+#### `nibe_gpu::sdf::operators::SdfRepeatPolarCell_vec2f`
+
+```wgsl
+public struct SdfRepeatPolarCell_vec2f {
+    local: vec2f,
+    index: u32,
+}
+```
+
+Fields:
+
+- `local: vec2f`
+
+  Point coordinates rotated into sector 0, which is centred on the
+  positive x axis. Evaluate the shape's distance at these coordinates
+  to repeat it in this sector.
+
+- `index: u32`
+
+  Sector number, from 0 to `count - 1`, counter-clockwise from the
+  positive x axis. Use it to choose a colour or material for each copy.
 
 </div>
 
@@ -206,6 +243,50 @@ ray-marching step.
 ```wgsl
 @must_use
 public fn sdf_chamfer_union_f32(a: f32, b: f32, size: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_fillet_union_f32
+
+Returns the signed distance for two shapes joined by a rounded fillet
+filling the inside corner where their surfaces cross.
+`a` and `b` are their signed distances at the same point.
+
+`radius` sets the fillet radius in distance units and must be
+nonnegative. For flat surfaces crossing at a right angle, the fillet is
+a quarter circle of this radius, tangent to both surfaces. It meets each
+surface `radius` from their line of intersection.
+
+When either distance is at least `radius`, the result is `min(a, b)`.
+Otherwise the result is below `min(a, b)`, adding material near the
+corner. For a blend with no corner at all, use `sdf_smooth_union_f32`.
+
+With exact input distances and flat surfaces crossing at a right angle,
+the result is exact, both inside and outside the joined shape.
+For flat surfaces crossing at other angles, the result is a bound when
+the gap between the shapes, where the fillet sits, is narrower than a
+right angle. When the gap is wider, its magnitude can exceed the true
+distance by up to a factor of √2. Multiply the result by `frac_1_sqrt_2`
+(√½, from `math::consts`) when a bound is needed, for example when
+choosing a ray-marching step.
+
+When the gap is nearly flat, with the surfaces almost continuing each
+other, `sdf_smooth_union_f32` stays closer to a distance bound.
+On curved surfaces, keep `radius` small compared with their radius of
+curvature: larger fillets are less accurate.
+
+<div class="nibe-variants" data-family="sdf_fillet_union_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::operators::sdf_fillet_union_f32">
+
+#### `nibe_gpu::sdf::operators::sdf_fillet_union_f32`
+
+```wgsl
+@must_use
+public fn sdf_fillet_union_f32(a: f32, b: f32, radius: f32) -> f32
 ```
 
 </div>
@@ -414,6 +495,147 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
 ```wgsl
 @must_use
 public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> SdfRepeatCell_vec3f
+```
+
+</div>
+
+</div>
+
+### sdf_repeat_mirrored
+
+Returns the selected cell in an infinite grid and `point`'s coordinates
+relative to its centre, mirrored in every other cell. Evaluate a shape's
+distance at the returned `local` coordinates to repeat the shape across
+the grid, with each copy the mirror image of its neighbours.
+
+Cells are selected and numbered as by `sdf_repeat`, so cell `index` is
+centred at `index * cell`. Along each axis where the cell index is odd,
+the `local` coordinate has its sign changed, mirroring that copy along
+the axis. The cell at the origin is not mirrored.
+
+Every other copy is therefore a mirror image, so handedness alternates
+from cell to cell: text, for example, reads backwards in cells with an
+odd index.
+
+Each component of `cell` sets the spacing along that axis and must be
+nonzero. Negative spacing gives the same `local` coordinates as its
+absolute value, but reverses the cell numbering.
+
+Every component of `point / cell` must be less than $`2^{31}`$ in
+magnitude so the index fits in `i32`. Beyond $`2^{24}`$ cells from the
+origin, `f32` cannot distinguish every neighbouring cell, so indices
+skip values.
+
+Each `local` coordinate has a rounding error of about one ULP at the
+size of the matching `point` component. A
+[ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) is one step
+between neighbouring floating-point values. These steps grow with the
+magnitude of the coordinates, so copies far from the origin lose detail.
+
+A point within a few ULP of a cell boundary may be assigned to either
+neighbouring cell. Its `local` coordinate can then exceed half a cell by
+that small distance. Because neighbouring copies are mirror images, both
+choices give nearly the same `local` coordinates. Otherwise, each
+coordinate is within half a cell of zero. `local` and `index` always
+describe the same cell.
+
+With an exact shape distance, repeated distances are exact when the shape
+fits strictly inside one cell, without touching its boundary. Unlike
+`sdf_repeat`, the shape need not be symmetric, so a shape placed off
+centre or with a different shape on each side still repeats exactly.
+
+If the shape touches the cell boundary, neighbouring copies meet there.
+Distances remain exact outside the combined shape, but are zero where
+copies meet, even when that join is inside the combined shape. If the
+shape crosses the cell boundary, only the part inside the cell and its
+mirror images remain. In that case, the distance is a bound.
+
+<div class="nibe-variants" data-family="sdf_repeat_mirrored" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec2f">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_repeat_mirrored_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec3f">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_repeat_mirrored_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_vec3f
+```
+
+</div>
+
+</div>
+
+### sdf_repeat_polar
+
+Returns the selected sector when the plane is divided into `count` equal
+angular sectors around the origin, and `point` rotated into sector 0.
+Evaluate a shape's distance at the returned `local` coordinates to
+repeat the shape `count` times around the origin.
+
+Sector `index` is centred on the direction at angle
+$`2\pi \cdot \text{index} / \text{count}`$ radians, counter-clockwise
+from the positive x axis, and spans half a sector on either side of it.
+Sector 0 is centred on the positive x axis. `count` must be from 1 to
+$`2^{24}`$, inclusive. With a count of 1, `local` is `point`.
+
+To repeat around an axis in 3D, pass two coordinates of the point, such
+as `point.xz` to repeat around the y axis, and rebuild the 3D point from
+`local` and the remaining coordinate.
+
+The origin selects sector 0 and has `local` coordinates of zero.
+`local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
+radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
+each component is within about $`2^{-10}`$ times the length of `point`
+of the exact value, from WGSL's accuracy bound for `sin` and `cos`. Most
+GPUs are far more accurate.
+
+The sector is chosen from `point`'s angle as computed by `complex_arg`
+from `math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
+A point that close to a sector boundary may be assigned to a neighbouring
+sector, or, when sectors are narrower than that angle, to one several
+sectors away. Its `local` coordinates are then outside sector 0 by up to
+that angle. `local` and `index` always
+describe the same sector.
+
+For exact repeated distances, use an exact shape distance and a shape
+that fits strictly inside sector 0, without touching its boundary. The
+shape must have mirror symmetry across the x axis: changing the sign of
+the local y coordinate must leave the shape unchanged. A circle centred
+on the positive x axis that stays within half a sector's angle of that
+axis meets these conditions.
+
+If the shape touches the sector boundary, neighbouring copies meet there.
+Distances remain exact outside the combined shape, but are zero where
+copies meet, even when that join is inside the combined shape.
+If these conditions are not met, a neighbouring copy may be closer
+than the selected copy, so distances may be too large.
+
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, so the accuracy bound of `complex_arg` is not guaranteed. A point
+near a sector boundary may then get a different `index`, with `local` in
+the matching sector. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="sdf_repeat_polar" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_polar_vec2f">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_polar_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_repeat_polar_vec2f(point: vec2f, count: u32) -> SdfRepeatPolarCell_vec2f
 ```
 
 </div>
@@ -653,8 +875,10 @@ exact distance unless the function says it is a bound: a value with the
 right sign that is never larger in magnitude than the true distance, so a
 ray-marching step of that size never crosses the surface.
 
-Shapes sit at the origin, aligned with the axes; the torus and cylinder run
-along y. To place a shape elsewhere, pass the point in the shape's own
+Most shapes sit at the origin, aligned with the axes; the torus and the
+cylinders without endpoints run along y. The capsule, oriented box and
+oriented cylinder instead take endpoints `a` and `b` in the same frame as
+`point`. To place a shape elsewhere, pass the point in the shape's own
 frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
 to rotate it with an orthonormal matrix. For a uniform scale `s > 0`, pass
 `point / s` and multiply the result by `s`.
@@ -802,6 +1026,29 @@ public fn sdf_circle_vec2f(point: vec2f, radius: f32) -> f32
 
 </div>
 
+### sdf_infinite_cylinder_vec3f
+
+Returns the signed distance from `point` to a solid cylinder of unlimited
+length, with its axis along y through the origin.
+
+`radius` sets the distance from the axis to the curved side and must be
+nonnegative. Zero radius gives the distance to the y axis.
+
+<div class="nibe-variants" data-family="sdf_infinite_cylinder_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_infinite_cylinder_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_infinite_cylinder_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ### sdf_line
 
 Returns the signed distance from `point` to an infinite line. The negative
@@ -824,6 +1071,60 @@ positive on the side `normal` points toward, and negative on the other side.
 ```wgsl
 @must_use
 public fn sdf_line_vec2f(point: vec2f, normal: vec2f, offset: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_oriented_box_vec2f
+
+Returns the signed distance from `point` to a rectangle at any angle. One
+pair of opposite sides is centred on `a` and `b`; the other pair is
+parallel to the segment from `a` to `b`, `half_width` to either side of it.
+
+`a` and `b` must differ. `half_width` must be nonnegative; zero
+`half_width` gives the distance to the segment, with no negative results.
+
+For a rectangle aligned with the axes, use `sdf_box_vec2f`. For rounded
+ends, use `sdf_capsule_vec2f`.
+
+<div class="nibe-variants" data-family="sdf_oriented_box_vec2f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_oriented_box_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_oriented_box_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_oriented_box_vec2f(point: vec2f, a: vec2f, b: vec2f, half_width: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_oriented_cylinder_vec3f
+
+Returns the signed distance from `point` to a solid cylinder with flat
+ends at `a` and `b`. The cylinder's axis is the segment from `a` to `b`,
+and its curved side is `radius` from that axis.
+
+`a` and `b` must differ. `radius` must be nonnegative; zero radius gives
+the distance to the segment, with no negative results.
+
+For a cylinder centred on the origin along y, use
+`sdf_capped_cylinder_vec3f`. For rounded ends, use `sdf_capsule_vec3f`.
+
+<div class="nibe-variants" data-family="sdf_oriented_cylinder_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_oriented_cylinder_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_oriented_cylinder_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_oriented_cylinder_vec3f(point: vec3f, a: vec3f, b: vec3f, radius: f32) -> f32
 ```
 
 </div>
@@ -891,6 +1192,69 @@ public fn sdf_rounded_box_vec3f(point: vec3f, half_extents: vec3f, radius: f32) 
 
 Returns the signed distance from `point` to a box with rounded edges and corners.
 The box is centred on the origin and aligned with the coordinate axes.
+
+</div>
+
+</div>
+
+### sdf_rounded_box_corners_vec2f
+
+Returns the signed distance from `point` to an axis-aligned rectangle whose
+four corners can have different rounding radii. The rectangle is centred
+on the origin.
+
+`half_extents` sets the outer size, as for `sdf_rounded_box_vec2f`.
+`radii` gives the rounding radius of each corner, without enlarging the
+rectangle:
+
+- `radii.x`: the corner at positive x and positive y.
+- `radii.y`: the corner at positive x and negative y.
+- `radii.z`: the corner at negative x and positive y.
+- `radii.w`: the corner at negative x and negative y.
+
+Each radius must be nonnegative and no greater than the smaller component
+of `half_extents`. When all four radii are equal, `sdf_rounded_box_vec2f`
+gives the same result.
+
+<div class="nibe-variants" data-family="sdf_rounded_box_corners_vec2f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_box_corners_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_rounded_box_corners_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_rounded_box_corners_vec2f(point: vec2f, half_extents: vec2f, radii: vec4f) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_rounded_cylinder_vec3f
+
+Returns the signed distance from `point` to a solid cylinder whose rims are
+rounded. The cylinder is centred on the origin with its axis along y.
+
+`radius` and `half_height` set the outer size, as for
+`sdf_capped_cylinder_vec3f`: the shape reaches `radius` from the axis and
+`half_height` above and below the origin. `edge_radius` controls the inward
+rounding of both rims, without enlarging the cylinder. Zero `edge_radius`
+gives `sdf_capped_cylinder_vec3f`.
+
+`edge_radius` must be nonnegative and no greater than the smaller of
+`radius` and `half_height`.
+
+<div class="nibe-variants" data-family="sdf_rounded_cylinder_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_cylinder_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_rounded_cylinder_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_rounded_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32, edge_radius: f32) -> f32
+```
 
 </div>
 

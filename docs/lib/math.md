@@ -5689,15 +5689,16 @@ Interpolation helpers that complement WGSL's `mix` and `smoothstep`.
 - `remap` moves a value from one range to another by applying
   `inverse_lerp` on the input range and `mix` on the output range.
 - `bilinear` blends four corner values over a unit square.
+- `trilinear` blends eight corner values over a unit cube.
 - `fade_cubic` and `fade_quintic` are the smooth ramps used by noise and
   easing, with their first and second derivatives.
 - `smootherstep` is a clamped `fade_quintic` between two edges, smoother
   than WGSL's `smoothstep` at the edges.
 
-`inverse_lerp`, `remap` and `bilinear` accept values outside their ranges
-and extrapolate linearly. `inverse_lerp`, `remap` and `smootherstep` accept
-reversed ranges, where the first endpoint is the larger. Vector variants
-work component by component with vector endpoints.
+`inverse_lerp`, `remap`, `bilinear` and `trilinear` accept values outside
+their ranges and extrapolate linearly. `inverse_lerp`, `remap` and
+`smootherstep` accept reversed ranges, where the first endpoint is the
+larger. Vector variants work component by component with vector endpoints.
 
 ### bilinear
 
@@ -6368,6 +6369,87 @@ public fn smootherstep_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
 ```
 
 Works on each component separately.
+
+</div>
+
+</div>
+
+### trilinear
+
+Returns the [trilinear](https://en.wikipedia.org/wiki/Trilinear_interpolation) blend of eight corner values at `t` in the unit cube.
+
+Each corner is named by its position: `cXYZ` sits at (X, Y, Z), so `c000`
+is at (0, 0, 0), `c100` at (1, 0, 0), and `c111` at (1, 1, 1). The first
+four corners form the `z = 0` face, in the same order as `bilinear`'s
+corners; the last four form the `z = 1` face. `t.x` and `t.y` blend each
+face as `bilinear` does, and `t.z` then blends between the two faces.
+
+At `t.z = 0` the result equals `bilinear` of the first four corners at
+`t.xy` exactly, for any `t.xy`, so a 3D lookup on the near face matches the
+2D one.
+
+`t` outside [0, 1] extrapolates linearly along each axis.
+
+WGSL implementations may evaluate `mix` as
+`a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
+forms must be finite. This limits how far `t` may extrapolate.
+
+Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
+to, but not guaranteed to equal, the corner values: when corners differ
+greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
+
+<div class="nibe-variants" data-family="trilinear" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::trilinear_f32">
+
+#### `nibe_gpu::math::interpolation::trilinear_f32`
+
+```wgsl
+@must_use
+public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c101: f32, c011: f32, c111: f32, t: vec3f) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec2f">
+
+#### `nibe_gpu::math::interpolation::trilinear_vec2f`
+
+```wgsl
+@must_use
+public fn trilinear_vec2f(c000: vec2f, c100: vec2f, c010: vec2f, c110: vec2f, c001: vec2f, c101: vec2f, c011: vec2f, c111: vec2f, t: vec3f) -> vec2f
+```
+
+Each component blends the matching components of the corners, with the same
+`t` for every component.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec3f">
+
+#### `nibe_gpu::math::interpolation::trilinear_vec3f`
+
+```wgsl
+@must_use
+public fn trilinear_vec3f(c000: vec3f, c100: vec3f, c010: vec3f, c110: vec3f, c001: vec3f, c101: vec3f, c011: vec3f, c111: vec3f, t: vec3f) -> vec3f
+```
+
+Each component blends the matching components of the corners, with the same
+`t` for every component.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec4f">
+
+#### `nibe_gpu::math::interpolation::trilinear_vec4f`
+
+```wgsl
+@must_use
+public fn trilinear_vec4f(c000: vec4f, c100: vec4f, c010: vec4f, c110: vec4f, c001: vec4f, c101: vec4f, c011: vec4f, c111: vec4f, t: vec3f) -> vec4f
+```
+
+Each component blends the matching components of the corners, with the same
+`t` for every component.
 
 </div>
 

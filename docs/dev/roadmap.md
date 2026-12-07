@@ -51,15 +51,19 @@ take values the caller has already loaded, so they need no texture parameters
 and also work on buffer data. They are high value; start them soon. Item 4
 comes later.
 
-1. [ ] **Texel coordinate math** (new `sampling::texel`, plus `memory::stride`).
+1. [ ] **Texel coordinate math** (new `sampling::texel`).
    - UV to continuous texel coordinate and back, with texel centres at +0.5.
    - Mip level size (`max(dim >> level, 1)`) and mip count.
    - Float UV address modes matching sampler addressing: repeat,
      mirror-repeat and clamp-to-edge.
-   - `mirror_index_2d` and `mirror_index_3d` in `memory::stride`, beside the
-     existing `wrap_index` and `clamp_index`.
-2. [ ] **Manual filtering weights** (new module in `sampling`, plus `trilinear`
-   in `math::interpolation` beside `bilinear`). From a continuous texel
+   - Integer index modes in `memory::stride`: `mirror_index_2d` and
+     `mirror_index_3d` are done. Still to add: `reflect_index`, the
+     reflect-101 form that doesn't repeat the edge texel (OpenCV
+     `BORDER_REFLECT_101`, the usual border for filters and stencils; define
+     the result for size 1), and `mirror_clamp_index`, matching the
+     mirror-clamp-to-edge sampler mode.
+2. [ ] **Manual filtering weights** (new module in `sampling`; `trilinear` in
+   `math::interpolation` is done). From a continuous texel
    coordinate, return the corner texels and their weights for bilinear (2D),
    trilinear (3D), cubic B-spline and Catmull–Rom filtering, and the offsets
    and weights for bicubic filtering in 4 (2D) or 8 (3D) hardware-bilinear
@@ -427,8 +431,9 @@ mesh-specific and stay in MOPMesh.
     keys), 64-bit bit interleaving in `bits::interleave`, ULP stepping in
     `bits::float::ulp`, circle tests in `geom::circle` and sphere tests in
     `geom::sphere` (exact on integers), planes and ray–plane intervals in
-    `geom::plane`, frustum extraction and sphere and box culling in
-    `geom::frustum`, watertight ray–triangle intersection and closest point
+    `geom::plane` with `plane_transform`, frustum extraction, corners and
+    bounds, and sphere, box and oriented-box culling in `geom::frustum`, a
+    conservative ray–box interval in `geom::box`, watertight ray–triangle intersection and closest point
     on a triangle in `geom::triangle`, and exact fraction and lexicographic
     comparison in `math::integer`.
 
@@ -436,16 +441,20 @@ mesh-specific and stay in MOPMesh.
 
     - geom — The rest of procgena area 3: segment–triangle crossing and BVH
       traversal steps (see the [procgena porting plan](roadmap_procgena.md)).
-    - geom — A conservative ray–box test: widen the exit distance of
-      `box_ray_interval` by a bounded relative error, as pbrt and Ize's
-      robust BVH traversal do, so rounding can never miss a box the ray
-      touches. Keep the current slab form, `(low - origin) / divisor`, which
-      stays within 2 ULPs; a precomputed reciprocal with a fused multiply-add
-      has unbounded error (Ize's 2015 correction), so don't switch to it.
-    - geom — Frustum follow-ups for `geom::frustum`: an extra corner test to
-      reject large boxes that pass every plane test while lying outside, a
-      frustum test for oriented boxes, and `plane_transform` for moving planes
-      by a matrix.
+    - geom — A prepared-ray variant of `box_ray_interval_conservative` for
+      BVH loops, with the reciprocal direction padded once per ray (Ize's
+      second method). Keep the division form's error bound: a precomputed
+      reciprocal fused with the origin term has unbounded error (Ize's 2015
+      correction).
+    - geom — Frustum follow-ups for `geom::frustum`:
+      - a corner test for oriented boxes, projecting the frustum corners onto
+        the box's own axes;
+      - an exact separating-axis test as an option, with the frustum's edge
+        axes;
+      - frustum corners from the inverse clip matrix, if they prove more
+        accurate than intersecting planes for narrow fields of view;
+      - a public `plane_to_local`, which expresses a world plane in an
+        object's frame without inverting a matrix.
     - geom — Ray–triangle follow-ups: an exact fallback when an edge value
       rounds to zero (Woop et al. recompute in double precision, which WGSL
       lacks), and an error bound on `t` so secondary rays can avoid hitting
@@ -464,7 +473,8 @@ mesh-specific and stay in MOPMesh.
     rotation-minimizing frames) and `noise` (split coordinates; gradient, value,
     seeded simplex, cellular and periodic noise; fBm, ridged, turbulence and
     derivative-damped fBm), and `colour` (sRGB transfer curves extended to
-    negative values, Rec. 709 luminance, cosine palette). See the
+    negative values, with `vec4f` variants that leave alpha unchanged,
+    Rec. 709 luminance, cosine palette). See the
     [procgena porting plan](roadmap_procgena.md) for deviations and what
     remains from procgena.
 
@@ -474,20 +484,21 @@ mesh-specific and stay in MOPMesh.
     - signal — Fourier transforms, convolution, correlation and window functions.
     - curve — Parametric surfaces.
     - colour — Other colour spaces (HSL and others), blending and tone mapping.
-      Follow-ups to `colour::transfer` and `colour::palette`: `vec4f` sRGB
-      variants that leave alpha unchanged, faster sRGB approximations
-      without `pow`, a band-limited cosine palette that takes the phase width
-      as an argument, and a test sweeping all 256 8-bit codes for ordering
-      and round trips.
+      Follow-ups to `colour::transfer` and `colour::palette`: faster sRGB
+      approximations without `pow`, packed RGBA8 sRGB helpers over
+      `pack4x8unorm` and `unpack4x8unorm`, and a band-limited cosine palette
+      that takes the phase width as an argument.
 
     ## Phase 6 — Applied algorithms
 
     Done: `sampling::triplanar` (projection UVs, height-blended and
     direction-only weights, whiteout normal blending), `sdf::primitives`
-    (circle, sphere, box, rounded box, line, plane, capsule, torus and capped
-    cylinder) and `sdf::operators` (smooth and chamfer union, intersection and
-    subtraction with blend factors, rounding, shells, infinite and limited
-    repetition with cell indices, and mirroring).
+    (circle, sphere, box, rounded box, rounded box with four corner radii,
+    oriented box, line, plane, capsule, torus, and capped, oriented, infinite
+    and rounded cylinders) and `sdf::operators` (smooth and chamfer union,
+    intersection and subtraction with blend factors, fillet union, rounding,
+    shells, infinite, limited, mirrored and polar repetition with cell
+    indices, and mirroring).
 
     Remaining:
 
@@ -498,13 +509,13 @@ mesh-specific and stay in MOPMesh.
     - sdf — More primitives and domain transformations. Follow-ups to
       `sdf::primitives`: property tests that don't depend on
       the formulas (gradient length near 1, and no change faster than the
-      distance between two points), and more primitives: a cylinder between
-      two endpoints, infinite and rounded cylinders, a 2D oriented box, a 2D
-      rounded box with four corner radii, and the rest of the wgsl-fns
-      primitive rows. Follow-ups to `sdf::operators`: a helper and example
-      for checking neighbouring cells when a shape isn't symmetric, mirrored
-      repetition, a rounded (fillet) union, and the remaining wgsl-fns operator rows
-      (polar repetition, twist and bend).
+      distance between two points), and the rest of the wgsl-fns primitive
+      rows. Follow-ups to `sdf::operators`: a helper and example for checking
+      neighbouring cells when a shape isn't symmetric (including a
+      two-sector polar variant for shapes that aren't symmetric across the
+      sector's axis), limited mirrored repetition, fillet intersection and
+      subtraction, and the remaining wgsl-fns operator rows (twist and
+      bend).
     - animation — Easing, spring dynamics, spline interpolation and skinning.
     - light — BRDFs, Fresnel, attenuation and physically based shading.
     - draw — Analytical shapes, strokes, fills and antialiasing.

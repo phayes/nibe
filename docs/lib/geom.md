@@ -268,7 +268,10 @@ transforming boxes, measuring distances and testing rays require `f32` boxes.
 
 `box_contains_point` and `box_overlaps` count the boundary as part of the
 box. `box_point_side` tells points inside, on the boundary, and outside
-apart. To check whether a circle overlaps a box, use `circle_overlaps_box`
+apart. `box_ray_interval` may miss a box that a ray only grazes, by
+rounding; `box_ray_interval_conservative` never does, at the cost of
+sometimes hitting a box the ray passes very closely. To check whether a
+circle overlaps a box, use `circle_overlaps_box`
 from `nibe_gpu::geom::circle`. For a sphere, use `sphere_overlaps_box`
 from `nibe_gpu::geom::sphere`.
 
@@ -1435,6 +1438,82 @@ public fn box_ray_interval_vec3f(box: Box_vec3f, origin: vec3f, direction: vec3f
 
 </div>
 
+### box_ray_interval_conservative
+
+Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
+`origin + t * direction` is inside `box`, limited to `t_min` to `t_max`,
+widened just enough that rounding never makes a ray miss a box it touches.
+Use it where a false miss is worse than a false hit, such as when walking
+a tree of bounding boxes, where a missed box hides everything inside it.
+
+- The result contains the exact interval. If the exact ray is inside the
+  box at any `t` from `t_min` to `t_max`, even only at a single edge or
+  corner, the result is a hit with `t_enter <= t` and `t <= t_exit`.
+- Each end is at most `2^-19` times its own magnitude beyond the exact
+  end, about 2 parts in a million, and never beyond `t_min` or `t_max`.
+  So a ray that passes the box by less than that margin can also hit.
+- A ray that misses by more than that margin still misses, as does any ray
+  against an empty box, a ray parallel to an axis and outside the box on
+  it, and any ray with `t_min` above `t_max`.
+
+The guarantee also needs every `t` at which the ray crosses a face plane
+of `box` to be either zero or at least `2^-126` in magnitude. A smaller
+`t` can underflow to a subnormal or to zero, and the ray can then miss.
+Inputs within the library's supported range always meet this limit.
+
+Known issue: on Metal through wgpu, fast math can rewrite the arithmetic so
+that the widening no longer covers the rounding, and a ray that touches a
+box can then miss it. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="box_ray_interval_conservative" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec2f">
+
+#### `nibe_gpu::geom::box::box_ray_interval_conservative_vec2f`
+
+```wgsl
+@must_use
+public fn box_ray_interval_conservative_vec2f(box: Box_vec2f, origin: vec2f, direction: vec2f, t_min: f32, t_max: f32) -> vec2f
+```
+
+The parameters and results are those of `box_ray_interval_vec2f`:
+the ray hits when `t_enter <= t_exit`, and every miss returns
+`vec2f(1.0, 0.0)`. The differences are in rounding:
+
+The guarantee covers only the rounding inside this function. `box`,
+`origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
+from earlier rounded calculations, widen them first so they cover that
+error, or the ray can still miss. For example, pad a box from
+`box_transform_vec2f` with `box_pad_vec2f`. Similarly, raise a
+`t_max` taken from an earlier hit by that hit test's error bound.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec3f">
+
+#### `nibe_gpu::geom::box::box_ray_interval_conservative_vec3f`
+
+```wgsl
+@must_use
+public fn box_ray_interval_conservative_vec3f(box: Box_vec3f, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> vec2f
+```
+
+The parameters and results are those of `box_ray_interval_vec3f`:
+the ray hits when `t_enter <= t_exit`, and every miss returns
+`vec2f(1.0, 0.0)`. The differences are in rounding:
+
+The guarantee covers only the rounding inside this function. `box`,
+`origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
+from earlier rounded calculations, widen them first so they cover that
+error, or the ray can still miss. For example, pad a box from
+`box_transform_vec3f` with `box_pad_vec3f`. Similarly, raise a
+`t_max` taken from an earlier hit by that hit test's error bound.
+
+</div>
+
+</div>
+
 ### box_transform
 
 Returns the bounds of `box` after applying `linear * point + translation`
@@ -2077,6 +2156,28 @@ The tests are conservative: they reject an object only when it lies wholly
 on the negative side of a selected boundary plane. Objects near edges or
 corners can pass even when they share no point with the frustum.
 
+A large box beside a corner of the frustum often passes every plane test.
+To reject it too, compute `frustum_bounds_vec3f` once per frustum and also
+require the box to overlap those bounds. For a rotated or otherwise
+transformed box, `frustum_overlaps_oriented_box_vec3f` tests the box in its
+own orientation, which rejects more than testing its axis-aligned bounds.
+
+The bounds test can only reject boxes that cross a frustum plane, so run
+it only when `frustum_classify_box_vec3f` returns a nonzero mask. It pays
+off mostly for boxes that are large compared with the frustum, or for thin
+frustums such as the depth slices of clustered lighting.
+
+```wesl
+import nibe_gpu::geom::box::{Box_vec3f, box_overlaps_vec3f};
+import nibe_gpu::geom::frustum::{Frustum_vec3f, frustum_all_planes, frustum_overlaps_box_vec3f};
+
+// Keeps `box` if it may be visible. Compute `bounds` once per frustum
+// with `frustum_bounds_vec3f`.
+fn box_visible(frustum: Frustum_vec3f, bounds: Box_vec3f, box: Box_vec3f) -> bool {
+    return frustum_overlaps_box_vec3f(frustum, box, frustum_all_planes) && box_overlaps_vec3f(bounds, box);
+}
+```
+
 A plane mask chooses which boundaries to test. Bit `i` selects `planes[i]`;
 `frustum_all_planes` selects all six, and `frustum_all_planes & ~0x20u`
 skips the far plane of a standard-depth projection. For nested objects,
@@ -2169,6 +2270,43 @@ Fields:
 
 </div>
 
+### frustum_bounds
+
+Returns the smallest axis-aligned box containing the corners of
+`frustum`, which therefore contains the whole frustum, up to rounding.
+
+Use it for an extra test that rejects boxes the plane tests keep. A large
+box can reach inside every plane yet miss the frustum, as when it lies
+beside a corner. `box_overlaps_vec3f(bounds, box)` from
+`nibe_gpu::geom::box` rejects such a box when all eight frustum corners lie
+beyond one of its faces. Compute the bounds once per frustum; see the
+module introduction for an example. A box near an edge of the frustum can
+still pass both tests while missing it.
+
+The bounds come from all six planes, whatever mask the plane tests use. A
+box beyond a plane that the mask leaves out, such as the far plane, can
+therefore still be rejected by the bounds test.
+
+Requires corners as described for `frustum_corners_vec3f`. Rounding can
+place a computed corner slightly inside the true frustum, so a box within
+rounding of touching the frustum near a corner may be rejected. To keep
+such boxes, widen the result with `box_pad_vec3f`.
+
+<div class="nibe-variants" data-family="frustum_bounds" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_bounds_vec3f">
+
+#### `nibe_gpu::geom::frustum::frustum_bounds_vec3f`
+
+```wgsl
+@must_use
+public fn frustum_bounds_vec3f(frustum: Frustum_vec3f) -> Box_vec3f
+```
+
+</div>
+
+</div>
+
 ### frustum_classify_box
 
 Returns a mask of planes crossed by `box`, or `frustum_outside` if the
@@ -2197,6 +2335,44 @@ plane may be classified either way. Plane normals need not have unit length.
 ```wgsl
 @must_use
 public fn frustum_classify_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mask: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### frustum_classify_oriented_box
+
+Returns a mask of planes crossed by an oriented box, or `frustum_outside`
+if `box` is empty or the oriented box is wholly outside a selected plane.
+
+The oriented box holds the points `linear * p + translation` for the
+points `p` of `box`; see `frustum_overlaps_oriented_box_vec3f`.
+
+Bit `i` of `mask` selects `frustum.planes[i]`; bits above 5 are ignored.
+Use `frustum_all_planes` to test all six. A result bit is set when the box
+has points on both sides of that plane, or touches it from outside. A box
+wholly inside a plane, even if touching it, leaves that bit clear.
+
+A result of `0` means the box is inside every selected plane. Selecting no
+planes returns `0` for a nonempty box. After checking for `frustum_outside`,
+pass the result as the mask for objects contained in this box.
+
+As with `frustum_overlaps_oriented_box_vec3f`, touching a plane from outside
+counts as crossing it, and this conservative test can keep boxes outside
+the frustum near its edges and corners. A box within rounding of touching a
+plane may be classified either way. Plane normals need not have unit
+length, and the same magnitude limit applies.
+
+<div class="nibe-variants" data-family="frustum_classify_oriented_box" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f">
+
+#### `nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f`
+
+```wgsl
+@must_use
+public fn frustum_classify_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, linear: mat3x3f, translation: vec3f, mask: u32) -> u32
 ```
 
 </div>
@@ -2239,6 +2415,43 @@ clear unless `radius` exceeds the offset.
 ```wgsl
 @must_use
 public fn frustum_classify_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, radius: f32, mask: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### frustum_corners
+
+Returns the eight corners of `frustum`, where three of its planes meet.
+
+The bits of a corner's index choose one plane from each pair:
+
+- Bit 0 chooses `planes[1]` (right) when set, or `planes[0]` (left).
+- Bit 1 chooses `planes[3]` (top) when set, or `planes[2]` (bottom).
+- Bit 2 chooses `planes[5]` (depth 1) when set, or `planes[4]` (depth 0).
+
+For a standard-depth frustum from `frustum_from_matrix_vec3f`, corner 0 is
+the near bottom-left corner and corner 7 the far top-right corner.
+
+Each corner must be a single finite point: the normals of the three planes
+meeting there must not lie in a common plane. A zero normal breaks this, so
+a frustum with a boundary at infinity, such as one built from
+`perspective_matrix_infinite_reversed`, has no corners. Plane normals need
+not have unit length.
+
+Corners lose accuracy as the three normals meeting there approach a common
+plane, as at the corners of a frustum with a very narrow field of view.
+
+<div class="nibe-variants" data-family="frustum_corners" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_corners_vec3f">
+
+#### `nibe_gpu::geom::frustum::frustum_corners_vec3f`
+
+```wgsl
+@must_use
+public fn frustum_corners_vec3f(frustum: Frustum_vec3f) -> array<vec3f, 8>
 ```
 
 </div>
@@ -2310,6 +2523,52 @@ reported either way. Plane normals need not have unit length.
 ```wgsl
 @must_use
 public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mask: u32) -> bool
+```
+
+</div>
+
+</div>
+
+### frustum_overlaps_oriented_box
+
+Returns whether an oriented box may overlap the selected part of
+`frustum`. Returns `false` for an empty `box` or a box wholly outside any
+selected plane.
+
+The oriented box holds the points `linear * p + translation` for the
+points `p` of `box`, as with `box_transform_vec3f` in
+`nibe_gpu::geom::box`. `linear` rotates, scales, shears or mirrors the box,
+and `translation` then moves it. For a box with centre `c`, half extents
+`h` along its own axes, and those axes as the columns of a rotation matrix
+`r`, pass `box_from_centre_half_extents_vec3f(vec3f(0.0), h)`, `r` and `c`.
+`linear` need not be invertible; a singular matrix flattens the box.
+
+This rejects more boxes than testing the axis-aligned bounds from
+`box_transform_vec3f`: a tilted box can lie beyond a plane that its bounds
+cross.
+
+Bit `i` of `mask` selects `frustum.planes[i]`. Use `frustum_all_planes` for
+all six planes. Bits above 5 are ignored; selecting no planes returns
+`true` for every nonempty box.
+
+Touching a plane from outside counts as overlap. This is a conservative
+visibility test: near an edge or corner, it can keep a box that shares
+no point with the frustum. A box within rounding of touching a plane may be
+reported either way. Plane normals need not have unit length.
+
+Requires entries of `linear`, components of the plane normals, and the
+bounds of `box` no larger than $`2^{40}`$, about 1e12, in magnitude, so
+that products of three of them stay finite.
+
+<div class="nibe-variants" data-family="frustum_overlaps_oriented_box" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f">
+
+#### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f`
+
+```wgsl
+@must_use
+public fn frustum_overlaps_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, linear: mat3x3f, translation: vec3f, mask: u32) -> bool
 ```
 
 </div>
@@ -2760,6 +3019,48 @@ result.
 ```wgsl
 @must_use
 public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+### plane_transform
+
+Returns `plane` moved by the transform `linear * point + translation`:
+a point on `plane` lands on the result, and points keep the side they
+are on.
+
+`linear` rotates, scales, shears or mirrors; `translation` then moves.
+These are the arguments `box_transform_vec3f` in `nibe_gpu::geom::box`
+takes, so a plane and a box move together. To use a `mat4x4f` affine
+transform `m`, pass `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`.
+
+The result is scaled by `abs(determinant(linear))`: for a point `p`, its
+value at `linear * p + translation` is that factor times the value of
+`plane` at `p`. A rotation therefore keeps a unit normal at unit length,
+within rounding. After scaling or shearing, call `plane_normalize_vec3f`
+on the result to measure distances in position units.
+
+Requires `abs(determinant(linear))` of at least $`2^{-40}`$, about 9.1e-13,
+so that the scaled result stays representable and keeps its sides. As
+`linear` nears a singular matrix, the result loses relative accuracy, and
+rounding can give the determinant the wrong sign, so that the result comes
+back with its sides swapped.
+
+Requires entries of `linear` and components of `plane.normal`,
+`plane.offset` and `translation` no larger than $`2^{20}`$, about 1e6, in
+magnitude, so that products of four of them stay finite.
+
+<div class="nibe-variants" data-family="plane_transform" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_transform_vec3f">
+
+#### `nibe_gpu::geom::plane::plane_transform_vec3f`
+
+```wgsl
+@must_use
+public fn plane_transform_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation: vec3f) -> Plane_vec3f
 ```
 
 </div>

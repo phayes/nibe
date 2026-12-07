@@ -44,7 +44,12 @@
 //! }
 //! ```
 
-import nibe_gpu::math::complex::{complex_arg, complex_root_of_unity};
+import nibe_gpu::math::complex::{
+    complex_arg,
+    complex_conj_vec2f,
+    complex_mul_vec2f,
+    complex_root_of_unity
+};
 import nibe_gpu::math::consts::{frac_1_sqrt_2, tau};
 
 /// Returns a distance bound for two shapes joined with a smooth blend.
@@ -381,13 +386,10 @@ public struct SdfRepeatCell_vec2f {
 /// @family sdf_repeat_mirrored
 /// @variant type=vec2f
 @must_use public fn sdf_repeat_mirrored_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_vec2f {
-    let centre = round(point / cell);
-    let index = vec2i(centre);
-
     // Change the sign of the offset along axes with an odd cell index.
-    let offset = point - cell * centre;
-    let odd = (index & vec2i(1)) != vec2i(0);
-    return SdfRepeatCell_vec2f(select(offset, -offset, odd), index);
+    let repeated = sdf_repeat_vec2f(point, cell);
+    let odd = (repeated.index & vec2i(1)) != vec2i(0);
+    return SdfRepeatCell_vec2f(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -590,13 +592,10 @@ public struct SdfRepeatCell_vec3f {
 /// @family sdf_repeat_mirrored
 /// @variant type=vec3f
 @must_use public fn sdf_repeat_mirrored_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_vec3f {
-    let centre = round(point / cell);
-    let index = vec3i(centre);
-
     // Change the sign of the offset along axes with an odd cell index.
-    let offset = point - cell * centre;
-    let odd = (index & vec3i(1)) != vec3i(0);
-    return SdfRepeatCell_vec3f(select(offset, -offset, odd), index);
+    let repeated = sdf_repeat_vec3f(point, cell);
+    let odd = (repeated.index & vec3i(1)) != vec3i(0);
+    return SdfRepeatCell_vec3f(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -765,7 +764,6 @@ public struct SdfRepeatPolarCell_vec2f {
     let index = u32(select(above, above - sectors, above >= sectors));
 
     // Rotate back by the sector's angle: multiply by the conjugate root of unity.
-    let turn = complex_root_of_unity(index, count);
-    let local = vec2f(turn.x * point.x + turn.y * point.y, turn.x * point.y - turn.y * point.x);
-    return SdfRepeatPolarCell_vec2f(local, index);
+    let turn = complex_conj_vec2f(complex_root_of_unity(index, count));
+    return SdfRepeatPolarCell_vec2f(complex_mul_vec2f(turn, point), index);
 }

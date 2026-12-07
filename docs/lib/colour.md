@@ -111,6 +111,8 @@ colours outside the usual display range retain their sign.
 An `-srgb` texture format decodes colour automatically when sampled, and an
 `-srgb` render target encodes it when written. Use these functions when that
 conversion is not automatic. Convert only RGB channels; leave alpha linear.
+The `vec4f` variants do this for you: they convert red, green, and blue and
+return alpha unchanged.
 
 This example halves a pixel's light intensity and preserves its alpha.
 Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -177,6 +179,22 @@ Applies the conversion separately to red, green, and blue.
 
 </div>
 
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_vec4f">
+
+#### `nibe_gpu::colour::transfer::srgb_decode_vec4f`
+
+```wgsl
+@must_use
+public fn srgb_decode_vec4f(value: vec4f) -> vec4f
+```
+
+Applies the conversion separately to red, green, and blue.
+
+Returns alpha unchanged, whatever its value. The input limit and error
+bounds below apply to red, green, and blue.
+
+</div>
+
 </div>
 
 ### srgb_encode
@@ -223,6 +241,22 @@ public fn srgb_encode_vec3f(value: vec3f) -> vec3f
 ```
 
 Applies the conversion separately to red, green, and blue.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_vec4f">
+
+#### `nibe_gpu::colour::transfer::srgb_encode_vec4f`
+
+```wgsl
+@must_use
+public fn srgb_encode_vec4f(value: vec4f) -> vec4f
+```
+
+Applies the conversion separately to red, green, and blue.
+
+Returns alpha unchanged, whatever its value. The error bounds below apply
+to red, green, and blue.
 
 </div>
 

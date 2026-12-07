@@ -165,9 +165,14 @@ Grids without gaps use the same order as `nibe_gpu::memory::index`: `x` changes
 fastest, followed by `y`, `z`, then `w`. That module converts between grid
 coordinates and array indices.
 
-For coordinates outside the grid, `wrap_index` treats opposite edges as
-connected, while `clamp_index` uses the nearest edge coordinate. Both accept
-negative coordinates and handle each axis independently.
+For coordinates outside the grid:
+
+- `wrap_index` treats opposite edges as connected.
+- `clamp_index` uses the nearest edge coordinate.
+- `mirror_index` reflects back and forth across the grid, like a sampler's
+  mirror-repeat addressing.
+
+All three accept negative coordinates and handle each axis independently.
 
 Inputs are not checked.
 
@@ -201,6 +206,52 @@ public fn clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 ```wgsl
 @must_use
 public fn clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u
+```
+
+</div>
+
+</div>
+
+### mirror_index
+
+Returns `coord` mirrored back and forth across the grid of size `dims`,
+matching a sampler's mirror-repeat addressing on integer texel indices.
+On each axis, indices run forwards from zero to `dims - 1`, then backwards
+from `dims - 1` to zero, and the pattern repeats every `2 * dims` indices
+in both directions.
+
+Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
+`dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
+mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
+form, which skips the repeated edge texel.
+
+`textureLoad` applies no sampler addressing, so use this function to get
+mirror-repeat for texture loads and for grids stored in buffers.
+
+Every component of `dims` must be positive. Supports every `i32` value in
+`coord` and every positive `u32` value in `dims`, including sizes above the
+`i32` range. Each returned component is in the range from zero to `dims - 1`.
+
+<div class="nibe-variants" data-family="mirror_index" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::mirror_index_2d">
+
+#### `nibe_gpu::memory::stride::mirror_index_2d`
+
+```wgsl
+@must_use
+public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::mirror_index_3d">
+
+#### `nibe_gpu::memory::stride::mirror_index_3d`
+
+```wgsl
+@must_use
+public fn mirror_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 ```
 
 </div>
