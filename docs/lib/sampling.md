@@ -2,6 +2,623 @@
 
 # sampling
 
+## Module `sampling/texel`
+
+Convert between texture coordinates and texels, size mip levels, and apply
+a sampler's address modes to texture coordinates yourself.
+
+These functions take plain values, such as a size from `textureDimensions`,
+so they work the same for textures and for grids stored in buffers.
+
+
+<h3 id="sampling-texel-coordinates">Coordinates</h3>
+
+
+A texture coordinate, or UV, runs from `0` at one edge of the texture to `1`
+at the opposite edge, on each axis. A continuous texel coordinate measures
+the same position in texels: it runs from `0` to `dims`, the texture's size
+in texels. Texel `i` covers the texel coordinates from `i` to `i + 1`, so its
+centre is at `i + 0.5`. These are the conventions WebGPU samplers use.
+
+- `uv_to_texel` and `texel_to_uv` convert between the two.
+- `texel_centre_uv` gives the UV of a texel's centre, where sampling
+  returns that texel without blending in its neighbours.
+- `nearest_texel` gives the index of the texel that contains a UV, the one
+  nearest filtering picks.
+
+
+<h3 id="sampling-texel-mip-levels">Mip levels</h3>
+
+
+Each mip level halves the size of the previous one, rounding down, until
+every axis is one texel. `mip_level_dims` gives the size of one level, and
+`mip_count` gives the number of levels in a full mip chain.
+
+- The `_3d` forms are for 3D textures, whose depth halves with the other
+  axes.
+- For a 2D array texture, use the `_2d` forms: its layer count never halves.
+- WebGPU allows only one mip level in a `texture_1d`, so the `_1d` forms are
+  for grids stored in buffers.
+
+
+<h3 id="sampling-texel-address-modes">Address modes</h3>
+
+
+A sampler's address mode says what a UV outside the range `0` to `1` reads.
+These functions apply the same rule to the UV itself, so you can choose the
+rule per call rather than per sampler. On each axis:
+
+- `repeat_uv` tiles the texture, connecting each edge to the opposite edge.
+- `mirror_repeat_uv` tiles the texture with every other copy flipped.
+- `clamp_to_edge_uv` keeps the UV within half a texel of the edges, so
+  linear filtering reads only the edge texel there.
+
+The results stay inside the texture. With nearest filtering, a sampler then
+reads them the same way whatever its own address mode. Linear filtering
+within half a texel of an edge still reads a texel beyond it, under the
+sampler's address mode: for example, `repeat_uv` with a clamp-to-edge
+sampler doesn't blend across the seam as a repeat sampler does.
+
+Results of `clamp_to_edge_uv` stop at the centres of the edge texels, half a
+texel inside the edges. Clamping to `0` and `1` instead would leave linear
+filtering at the edge blending in a texel beyond it. Any sampler reads a
+clamped result the same way, but only with nearest or linear filtering of
+the mip level whose size you passed as `dims`. A coarser level has wider
+texels, so its filter still reaches past the edge: with `dims` of `4`, a
+clamped `0.125` sampled at level `1` gives a quarter of its weight to a
+texel beyond the edge. Anisotropic filtering and blending between mip
+levels can also reach past the edge.
+
+A UV that wraps changes suddenly at the seam, which breaks the automatic mip
+selection of `textureSample`. Use `textureSampleLevel` or
+`textureSampleGrad` with these results instead.
+
+To offset a UV, for example by a whole texel to read a neighbour, add the
+offset before calling `repeat_uv` or `mirror_repeat_uv`, never to the
+wrapped result. An offset added afterwards can leave the texture, and in a
+flipped copy it moves the wrong way.
+
+These functions adjust one UV. For filtering by hand, apply the address
+mode to each integer texel index instead, with `wrap_index`,
+`mirror_index` or `clamp_index` from `nibe_gpu::memory::stride`, so that
+each tap at an edge reads the right texel. That module also has
+`reflect_index` and `mirror_clamp_index`.
+
+This example repeats one tile of a texture atlas across a surface. Clamping
+inside the tile keeps linear filtering from blending in texels of the
+neighbouring tiles.
+
+```wesl
+import nibe_gpu::sampling::texel::{
+    clamp_to_edge_uv_2d,
+    repeat_uv_2d,
+    texel_to_uv_2d,
+    uv_to_texel_2d,
+};
+
+@group(0) @binding(0) var atlas: texture_2d<f32>;
+@group(0) @binding(1) var linear_filter: sampler;
+
+// Samples the tile of `tile_dims` texels whose first texel is at
+// `tile_origin` in the atlas, repeating it once per unit of `uv`.
+fn sample_tile(uv: vec2f, tile_origin: vec2u, tile_dims: vec2u) -> vec4f {
+    let in_tile = clamp_to_edge_uv_2d(repeat_uv_2d(uv), tile_dims);
+    let texel = vec2f(tile_origin) + uv_to_texel_2d(in_tile, tile_dims);
+    let atlas_uv = texel_to_uv_2d(texel, textureDimensions(atlas));
+    return textureSampleLevel(atlas, linear_filter, atlas_uv, 0.0);
+}
+```
+
+### clamp_to_edge_uv
+
+Returns `uv` limited to the centres of the edge texels of a texture with
+`dims` texels, like a sampler's clamp-to-edge address mode. On each axis the
+result runs from `0.5 / dims` to `1 - 0.5 / dims`. Linear filtering at a
+clamped result reads only the edge texel, as a clamp-to-edge sampler does
+outside the texture. An axis of one texel always gives `0.5`.
+
+<div class="nibe-variants" data-family="clamp_to_edge_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_1d">
+
+#### `nibe_gpu::sampling::texel::clamp_to_edge_uv_1d`
+
+```wgsl
+@must_use
+public fn clamp_to_edge_uv_1d(uv: f32, dims: u32) -> f32
+```
+
+Every component of `dims` must be positive. With up to 2^20 texels on each
+axis, `nearest_texel_1d` of the result is inside the texture.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_2d">
+
+#### `nibe_gpu::sampling::texel::clamp_to_edge_uv_2d`
+
+```wgsl
+@must_use
+public fn clamp_to_edge_uv_2d(uv: vec2f, dims: vec2u) -> vec2f
+```
+
+Every component of `dims` must be positive. With up to 2^20 texels on each
+axis, `nearest_texel_2d` of the result is inside the texture.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_3d">
+
+#### `nibe_gpu::sampling::texel::clamp_to_edge_uv_3d`
+
+```wgsl
+@must_use
+public fn clamp_to_edge_uv_3d(uv: vec3f, dims: vec3u) -> vec3f
+```
+
+Every component of `dims` must be positive. With up to 2^20 texels on each
+axis, `nearest_texel_3d` of the result is inside the texture.
+
+</div>
+
+</div>
+
+### mip_count
+
+Returns the number of mip levels in a full chain for a texture whose level
+`0` has `dims` texels: one more than the base-2 logarithm of its largest
+axis, rounded down. The last level has one texel on every axis.
+
+For example, sizes of `1`, `5` and 2^31 give `1`, `3` and `32` levels.
+Every component of `dims` must be positive.
+
+<div class="nibe-variants" data-family="mip_count" data-axes="type">
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_count_1d">
+
+#### `nibe_gpu::sampling::texel::mip_count_1d`
+
+```wgsl
+@must_use
+public fn mip_count_1d(dims: u32) -> u32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_2d">
+
+#### `nibe_gpu::sampling::texel::mip_count_2d`
+
+```wgsl
+@must_use
+public fn mip_count_2d(dims: vec2u) -> u32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_3d">
+
+#### `nibe_gpu::sampling::texel::mip_count_3d`
+
+```wgsl
+@must_use
+public fn mip_count_3d(dims: vec3u) -> u32
+```
+
+</div>
+
+</div>
+
+### mip_level_dims
+
+Returns the size of mip level `level` of a texture whose level `0` has
+`dims` texels: `max(dims >> level, 1)`. Each axis halves at every level,
+rounding down, and stops at one texel.
+
+<div class="nibe-variants" data-family="mip_level_dims" data-axes="type">
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_1d">
+
+#### `nibe_gpu::sampling::texel::mip_level_dims_1d`
+
+```wgsl
+@must_use
+public fn mip_level_dims_1d(dims: u32, level: u32) -> u32
+```
+
+Every component of `dims` must be positive, and `level` must be less than
+`32`. Levels past the last level of a full chain, as `mip_count_1d`
+counts it, give one texel on every axis.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_2d">
+
+#### `nibe_gpu::sampling::texel::mip_level_dims_2d`
+
+```wgsl
+@must_use
+public fn mip_level_dims_2d(dims: vec2u, level: u32) -> vec2u
+```
+
+Every component of `dims` must be positive, and `level` must be less than
+`32`. Levels past the last level of a full chain, as `mip_count_2d`
+counts it, give one texel on every axis.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_3d">
+
+#### `nibe_gpu::sampling::texel::mip_level_dims_3d`
+
+```wgsl
+@must_use
+public fn mip_level_dims_3d(dims: vec3u, level: u32) -> vec3u
+```
+
+Every component of `dims` must be positive, and `level` must be less than
+`32`. Levels past the last level of a full chain, as `mip_count_3d`
+counts it, give one texel on every axis.
+
+</div>
+
+</div>
+
+### mirror_repeat_uv
+
+Returns `uv` mirrored back and forth into the range from `0` to `1`,
+excluding `1`, like a sampler's mirror-repeat address mode. The texture
+repeats every two units with every other copy flipped: `1.25` gives `0.75`,
+`-0.25` gives `0.25`, and `2.25` gives `0.25`.
+
+<div class="nibe-variants" data-family="mirror_repeat_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_1d">
+
+#### `nibe_gpu::sampling::texel::mirror_repeat_uv_1d`
+
+```wgsl
+@must_use
+public fn mirror_repeat_uv_1d(uv: f32) -> f32
+```
+
+An odd whole number, where the result would be `1`, gives the largest `f32`
+below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
+and its nearest texel stays inside the texture under the same conditions,
+as for `repeat_uv_1d`.
+
+A UV exactly on the edge between two texels in a flipped copy maps to the
+edge between their mirror images. `nearest_texel_1d` of the
+result then picks the texel after that edge, one more than integer
+mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
+but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
+from `nearest_texel_1d` instead.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_2d">
+
+#### `nibe_gpu::sampling::texel::mirror_repeat_uv_2d`
+
+```wgsl
+@must_use
+public fn mirror_repeat_uv_2d(uv: vec2f) -> vec2f
+```
+
+An odd whole number, where the result would be `1`, gives the largest `f32`
+below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
+and its nearest texel stays inside the texture under the same conditions,
+as for `repeat_uv_2d`.
+
+A UV exactly on the edge between two texels in a flipped copy maps to the
+edge between their mirror images. `nearest_texel_2d` of the
+result then picks the texel after that edge, one more than integer
+mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
+but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
+from `nearest_texel_2d` instead.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_3d">
+
+#### `nibe_gpu::sampling::texel::mirror_repeat_uv_3d`
+
+```wgsl
+@must_use
+public fn mirror_repeat_uv_3d(uv: vec3f) -> vec3f
+```
+
+An odd whole number, where the result would be `1`, gives the largest `f32`
+below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
+and its nearest texel stays inside the texture under the same conditions,
+as for `repeat_uv_3d`.
+
+A UV exactly on the edge between two texels in a flipped copy maps to the
+edge between their mirror images. `nearest_texel_3d` of the
+result then picks the texel after that edge, one more than integer
+mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
+but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
+from `nearest_texel_3d` instead.
+
+</div>
+
+</div>
+
+### nearest_texel
+
+Returns the index of the texel that contains `uv` in a texture of `dims`
+texels, the texel that nearest filtering reads: `floor(uv * dims)`.
+
+A UV outside the range `0` to `1` gives an index outside the texture, which
+can be negative. Pass it to `wrap_index`, `mirror_index` or `clamp_index`
+in `nibe_gpu::memory::stride` to apply an address mode.
+
+`uv * dims` must be at least -2^31 and less than 2^31 in every component.
+It is rounded to `f32`, so a UV within rounding of the edge between two
+texels may give either of them.
+
+<div class="nibe-variants" data-family="nearest_texel" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_1d">
+
+#### `nibe_gpu::sampling::texel::nearest_texel_1d`
+
+```wgsl
+@must_use
+public fn nearest_texel_1d(uv: f32, dims: u32) -> i32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_2d">
+
+#### `nibe_gpu::sampling::texel::nearest_texel_2d`
+
+```wgsl
+@must_use
+public fn nearest_texel_2d(uv: vec2f, dims: vec2u) -> vec2i
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_3d">
+
+#### `nibe_gpu::sampling::texel::nearest_texel_3d`
+
+```wgsl
+@must_use
+public fn nearest_texel_3d(uv: vec3f, dims: vec3u) -> vec3i
+```
+
+</div>
+
+</div>
+
+### repeat_uv
+
+Returns `uv` wrapped into the range from `0` to `1`, excluding `1`, like a
+sampler's repeat address mode. Each whole step outside the texture lands on
+the opposite side: `1.25` and `-0.75` both give `0.25`.
+
+The result keeps the fraction of `uv` to within rounding of `f32`, so its
+precision falls as `uv` grows: beyond 2^23 every `f32` is a whole number and
+gives `0`. A `uv` just below a whole number can give the largest `f32`
+below `1`, `0.99999994`.
+
+<div class="nibe-variants" data-family="repeat_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_1d">
+
+#### `nibe_gpu::sampling::texel::repeat_uv_1d`
+
+```wgsl
+@must_use
+public fn repeat_uv_1d(uv: f32) -> f32
+```
+
+With up to 2^20 texels on each axis, `nearest_texel_1d` of the
+result is inside the texture when multiplication rounds to nearest. WGSL
+also allows rounding up, which can give `dims` for a size that isn't a power
+of two. For an index that is always inside, apply `wrap_index` from
+`nibe_gpu::memory::stride` to the integer texel from
+`nearest_texel_1d` instead.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_2d">
+
+#### `nibe_gpu::sampling::texel::repeat_uv_2d`
+
+```wgsl
+@must_use
+public fn repeat_uv_2d(uv: vec2f) -> vec2f
+```
+
+With up to 2^20 texels on each axis, `nearest_texel_2d` of the
+result is inside the texture when multiplication rounds to nearest. WGSL
+also allows rounding up, which can give `dims` for a size that isn't a power
+of two. For an index that is always inside, apply `wrap_index` from
+`nibe_gpu::memory::stride` to the integer texel from
+`nearest_texel_2d` instead.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_3d">
+
+#### `nibe_gpu::sampling::texel::repeat_uv_3d`
+
+```wgsl
+@must_use
+public fn repeat_uv_3d(uv: vec3f) -> vec3f
+```
+
+With up to 2^20 texels on each axis, `nearest_texel_3d` of the
+result is inside the texture when multiplication rounds to nearest. WGSL
+also allows rounding up, which can give `dims` for a size that isn't a power
+of two. For an index that is always inside, apply `wrap_index` from
+`nibe_gpu::memory::stride` to the integer texel from
+`nearest_texel_3d` instead.
+
+</div>
+
+</div>
+
+### texel_centre_uv
+
+Returns the UV of the centre of the texel at `index` in a texture of `dims`
+texels: `(index + 0.5) / dims`. Sampling there with linear filtering
+returns that texel's value alone.
+
+<div class="nibe-variants" data-family="texel_centre_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_1d">
+
+#### `nibe_gpu::sampling::texel::texel_centre_uv_1d`
+
+```wgsl
+@must_use
+public fn texel_centre_uv_1d(index: u32, dims: u32) -> f32
+```
+
+Every component of `dims` must be positive. An `index` at or beyond `dims`
+gives the UV of that texel's centre outside the texture, above `1`. For
+indices below `dims`, with up to 2^20 texels on each axis,
+`nearest_texel_1d` maps the result back to `index`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_2d">
+
+#### `nibe_gpu::sampling::texel::texel_centre_uv_2d`
+
+```wgsl
+@must_use
+public fn texel_centre_uv_2d(index: vec2u, dims: vec2u) -> vec2f
+```
+
+Every component of `dims` must be positive. An `index` at or beyond `dims`
+gives the UV of that texel's centre outside the texture, above `1`. For
+indices below `dims`, with up to 2^20 texels on each axis,
+`nearest_texel_2d` maps the result back to `index`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_3d">
+
+#### `nibe_gpu::sampling::texel::texel_centre_uv_3d`
+
+```wgsl
+@must_use
+public fn texel_centre_uv_3d(index: vec3u, dims: vec3u) -> vec3f
+```
+
+Every component of `dims` must be positive. An `index` at or beyond `dims`
+gives the UV of that texel's centre outside the texture, above `1`. For
+indices below `dims`, with up to 2^20 texels on each axis,
+`nearest_texel_3d` maps the result back to `index`.
+
+</div>
+
+</div>
+
+### texel_to_uv
+
+Every component of `dims` must be positive. It is converted to `f32` first,
+which is exact up to 2^24.
+
+<div class="nibe-variants" data-family="texel_to_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_1d">
+
+#### `nibe_gpu::sampling::texel::texel_to_uv_1d`
+
+```wgsl
+@must_use
+public fn texel_to_uv_1d(texel: f32, dims: u32) -> f32
+```
+
+Returns the UV of the continuous texel coordinate `texel` in a texture of
+`dims` texels: `texel / dims`. This reverses `uv_to_texel_1d`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_2d">
+
+#### `nibe_gpu::sampling::texel::texel_to_uv_2d`
+
+```wgsl
+@must_use
+public fn texel_to_uv_2d(texel: vec2f, dims: vec2u) -> vec2f
+```
+
+Returns the UV of the continuous texel coordinate `texel` in a texture of
+`dims` texels: `texel / dims`. This reverses `uv_to_texel_2d`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_3d">
+
+#### `nibe_gpu::sampling::texel::texel_to_uv_3d`
+
+```wgsl
+@must_use
+public fn texel_to_uv_3d(texel: vec3f, dims: vec3u) -> vec3f
+```
+
+Returns the UV of the continuous texel coordinate `texel` in a texture of
+`dims` texels: `texel / dims`. This reverses `uv_to_texel_3d`.
+
+</div>
+
+</div>
+
+### uv_to_texel
+
+Returns the continuous texel coordinate of `uv` in a texture of `dims`
+texels: `uv * dims`. Texel `i` covers the coordinates from `i` to `i + 1`.
+
+`dims` is converted to `f32` first, which is exact up to 2^24.
+
+<div class="nibe-variants" data-family="uv_to_texel" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_1d">
+
+#### `nibe_gpu::sampling::texel::uv_to_texel_1d`
+
+```wgsl
+@must_use
+public fn uv_to_texel_1d(uv: f32, dims: u32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_2d">
+
+#### `nibe_gpu::sampling::texel::uv_to_texel_2d`
+
+```wgsl
+@must_use
+public fn uv_to_texel_2d(uv: vec2f, dims: vec2u) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_3d">
+
+#### `nibe_gpu::sampling::texel::uv_to_texel_3d`
+
+```wgsl
+@must_use
+public fn uv_to_texel_3d(uv: vec3f, dims: vec3u) -> vec3f
+```
+
+</div>
+
+</div>
+
 ## Module `sampling/triplanar`
 
 Triplanar mapping textures a surface without mesh UVs by projecting an image

@@ -170,9 +170,13 @@ For coordinates outside the grid:
 - `wrap_index` treats opposite edges as connected.
 - `clamp_index` uses the nearest edge coordinate.
 - `mirror_index` reflects back and forth across the grid, like a sampler's
-  mirror-repeat addressing.
+  mirror-repeat addressing. Each edge element appears twice in a row.
+- `reflect_index` also reflects back and forth, but without repeating the
+  edge element. This is the usual border for filters and stencils.
+- `mirror_clamp_index` reflects once across the low edge, then uses the
+  nearest edge coordinate, like a sampler's mirror-clamp-to-edge addressing.
 
-All three accept negative coordinates and handle each axis independently.
+All of them accept negative coordinates and handle each axis independently.
 
 Inputs are not checked.
 
@@ -212,6 +216,53 @@ public fn clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 </div>
 
+### mirror_clamp_index
+
+Returns `coord` reflected once across the low edge of the grid of size
+`dims`, then limited to the grid. This matches a sampler's
+mirror-clamp-to-edge addressing on integer texel indices.
+
+On each axis:
+
+- components inside the grid stay unchanged;
+- `-1` to `-dims` mirror back into the grid, repeating the edge texel: `-1`
+  gives zero, `-2` gives one, and `-dims` gives `dims - 1`;
+- components below `-dims`, or at or beyond `dims`, become `dims - 1`.
+
+WebGPU samplers have no mirror-clamp-to-edge mode, so this function is the
+only way to get it in WebGPU. Use it for texture loads and for grids stored
+in buffers.
+
+Every component of `dims` must be positive. Supports every `i32` value in
+`coord` and every positive `u32` value in `dims`, including sizes above the
+`i32` range.
+
+<div class="nibe-variants" data-family="mirror_clamp_index" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_2d">
+
+#### `nibe_gpu::memory::stride::mirror_clamp_index_2d`
+
+```wgsl
+@must_use
+public fn mirror_clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_3d">
+
+#### `nibe_gpu::memory::stride::mirror_clamp_index_3d`
+
+```wgsl
+@must_use
+public fn mirror_clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u
+```
+
+</div>
+
+</div>
+
 ### mirror_index
 
 Returns `coord` mirrored back and forth across the grid of size `dims`,
@@ -222,8 +273,11 @@ in both directions.
 
 Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
-mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
-form, which skips the repeated edge texel.
+mirroring. For the reflect-101 form, which skips the repeated edge texel,
+use `reflect_index`.
+
+Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
+SciPy `reflect`, and Halide `mirror_image`.
 
 `textureLoad` applies no sampler addressing, so use this function to get
 mirror-repeat for texture loads and for grids stored in buffers.
@@ -252,6 +306,55 @@ public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 ```wgsl
 @must_use
 public fn mirror_index_3d(coord: vec3i, dims: vec3u) -> vec3u
+```
+
+</div>
+
+</div>
+
+### reflect_index
+
+Returns `coord` reflected back and forth across the grid of size `dims`
+without repeating the edge elements. On each axis, indices run forwards
+from zero to `dims - 1`, then backwards from `dims - 2` to one, and the
+pattern repeats every `2 * (dims - 1)` indices in both directions.
+
+Each edge element appears once: `-1` gives `1`, `dims` gives `dims - 2`,
+and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
+`k`. This is whole-sample symmetric mirroring, the usual border for filters
+and stencils. For the form that repeats each edge element, matching a
+sampler's mirror-repeat addressing, use `mirror_index`.
+
+Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
+SciPy `mirror`, and Halide `mirror_interior`.
+
+An axis of size `1` returns zero for every coordinate. An axis of size `2`
+alternates between zero and one.
+
+Every component of `dims` must be positive. Supports every `i32` value in
+`coord` and every positive `u32` value in `dims`, including sizes above the
+`i32` range. Each returned component is in the range from zero to `dims - 1`.
+
+<div class="nibe-variants" data-family="reflect_index" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::reflect_index_2d">
+
+#### `nibe_gpu::memory::stride::reflect_index_2d`
+
+```wgsl
+@must_use
+public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::reflect_index_3d">
+
+#### `nibe_gpu::memory::stride::reflect_index_3d`
+
+```wgsl
+@must_use
+public fn reflect_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 ```
 
 </div>

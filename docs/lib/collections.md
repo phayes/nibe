@@ -1951,8 +1951,10 @@ capacity you choose.
 
 For kernel-wide uniqueness (across all workgroups in a dispatch), use one
 `IdCounter` backed by the same storage-buffer words for every caller. All
-three allocation functions in this module draw from that counter, including
+three `IdCounter` functions in this module draw from that counter, including
 `id_counter_take_batch`. Separate counters can issue the same numeric IDs.
+To take IDs from several counters together, such as a vertex, an edge and a
+face counter, see "Take IDs from several counters at once".
 
 For workgroup-wide allocation, use `allocate_ranges` or
 `allocate_ranges_ordered` in `nibe_gpu::collectives::allocate`. They give each
@@ -2141,6 +2143,87 @@ if only 20 remain. Use independent requests or partial grants when filling
 that remaining space matters more than batching.
 
 
+<h3 id="collections-id_counter-take-ids-from-several-counters-at-once">Take IDs from several counters at once</h3>
+
+
+Some operations need IDs from several counters, all or nothing. Splitting a
+mesh edge, for example, might need 1 new vertex, 3 new edges and 2 new
+faces, each numbered by its own counter. Taking from each counter in turn
+can fail partway, leaving the IDs already taken unused. The
+`id_counter_set_take` functions avoid this: they decide how much every
+counter can hand out before any counter hands out IDs.
+
+Describe the counters with `IdCounterSet_vec2u`, `IdCounterSet_vec3u` or
+`IdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
+belongs to counter `k`. Each counter needs a third word besides the two of
+an `IdCounter`:
+
+- The next word and refused word work as for `IdCounter`.
+- The reserved word counts the IDs handed out plus room held for calls in
+  progress. Initialize it to the same value as the next word, which must be
+  at most the counter's capacity.
+
+A request is a number of units, each of `per_unit[k]` consecutive IDs from
+counter `k`. A grant gives the number of units granted and each counter's
+first ID. Use `id_counter_set_take` for all or nothing, and
+`id_counter_set_take_up_to` to accept as many units as fit in every counter.
+The batch forms combine a workgroup's requests, as `id_counter_take_batch`
+does.
+
+This helper takes IDs for as many edge splits as fit. Its nine-word
+`counters` buffer holds the next words in words 0 to 2, the reserved words
+in words 3 to 5, and the refused words in words 6 to 8. Initialize words 3
+to 5 to the same values as words 0 to 2.
+
+```wesl
+import nibe_gpu::collections::id_counter::{IdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
+
+@group(0) @binding(0) var<storage, read_write> counters: array<atomic<u32>>;
+
+// Vertex, edge and face capacities.
+const element_capacity = vec3u(4096u, 12288u, 8192u);
+
+fn take_split_ids(splits: u32) -> IdCounterSetGrant_vec3u {
+    let split_ids = IdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
+    return id_counter_set_take_up_to_vec3u(&counters, split_ids, vec3u(1u, 3u, 2u), splits);
+}
+```
+
+Split `i`, below `grant.units`, uses vertex `grant.first.x + i`, edges from
+`grant.first.y + 3 * i` and faces from `grant.first.z + 2 * i`. Splits from
+`grant.units` on were refused; each counter's refused word counts its IDs for
+them.
+
+When calls run at the same time, these functions guarantee:
+
+- No IDs are left unused. A counter hands out IDs only to calls that every
+  counter has room for, and a call that is granted units gets its IDs from
+  every counter. Every ID below a counter's next word belongs to a grant.
+- The counters never pass their capacities.
+- Once all calls have finished, each reserved word equals its next word.
+- A call can be refused, or granted fewer units, because of room that
+  another call holds for a moment and then gives back. Counters can then
+  finish with room left even though a call was refused.
+
+A take is not one atomic step across the counters. While calls are in
+progress, another invocation can see one counter's next word advanced and
+another's not yet, or a reserved word above its next word. Read the words
+after the producing dispatch has finished.
+
+Refusals are counted in IDs for each counter, as for `IdCounter`. To retry
+the refused work after a dispatch, give each counter a capacity of at least
+its next value plus its refused count, computed on the host in 64 bits,
+and clear the refused words. The "Handle exhaustion and ordering" section
+describes the rest of the retry.
+
+While any call is in progress, take from these counters only through the
+`id_counter_set_take` functions. A counter may belong to several sets at
+once, such as a vertex counter shared by two sets, as long as every set uses
+the same three words and capacity for it. Between dispatches, you can also
+use a counter's next and refused words as an `IdCounter`. Afterwards, set
+its reserved word to its next word before using the set functions again.
+
+
 <h3 id="collections-id_counter-read-results-and-reuse-the-counter">Read results and reuse the counter</h3>
 
 
@@ -2160,14 +2243,16 @@ Keep the counter's state to continue allocating new IDs in later dispatches.
 IDs remain unique across calls and dispatches until you reset the counter.
 Reset only between uses, after earlier allocations and accesses have finished.
 Set the next ID to zero to start over, or to the end of the retained items to
-append; clear the refused count for the next attempt. Resetting can issue old
+append; clear the refused count for the next attempt. For a counter in an
+`IdCounterSet`, set its reserved word to the new next ID too. Resetting can issue old
 IDs again, so callers must no longer rely on their previous ownership.
 
 The counter never releases individual IDs. A successful reservation stays
-allocated even if its caller later abandons the item. If an operation needs
-IDs from two counters and the second reservation fails, the first remains
-allocated. Such cases can leave unwritten slots below the next ID; track them
-in your application or reserve capacity for the whole operation beforehand.
+allocated even if its caller later abandons the item. If an operation takes
+IDs from two counters with `id_counter_take` and the second take fails, the
+first remains allocated. Such cases can leave unwritten slots below the next
+ID. Take from both with the `id_counter_set_take` functions instead, or track
+the unused IDs in your application.
 
 
 <h3 id="collections-id_counter-handle-exhaustion-and-ordering">Handle exhaustion and ordering</h3>
@@ -2292,6 +2377,533 @@ Fields:
 - `count: u32`
 
   Number of IDs granted, from `0` up to the number asked for.
+
+</div>
+
+</div>
+
+### IdCounterSet
+
+Each counter uses three distinct words: the two words of an `IdCounter`
+and a `reserved_words` word. All the words of all the counters must be
+different words inside the buffer. See the module's "Take IDs from several
+counters at once" section.
+
+<div class="nibe-variants" data-family="IdCounterSet" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSet_vec2u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSet_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec2u {
+    next_words: vec2u,
+    reserved_words: vec2u,
+    refused_words: vec2u,
+    capacity: vec2u,
+}
+```
+
+Buffer indices of the state words of 2 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec2u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `IdCounter`.
+
+- `reserved_words: vec2u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec2u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `IdCounter`.
+
+- `capacity: vec2u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSet_vec3u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSet_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec3u {
+    next_words: vec3u,
+    reserved_words: vec3u,
+    refused_words: vec3u,
+    capacity: vec3u,
+}
+```
+
+Buffer indices of the state words of 3 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec3u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `IdCounter`.
+
+- `reserved_words: vec3u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec3u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `IdCounter`.
+
+- `capacity: vec3u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSet_vec4u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSet_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSet_vec4u {
+    next_words: vec4u,
+    reserved_words: vec4u,
+    refused_words: vec4u,
+    capacity: vec4u,
+}
+```
+
+Buffer indices of the state words of 4 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec4u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `IdCounter`.
+
+- `reserved_words: vec4u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec4u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `IdCounter`.
+
+- `capacity: vec4u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+</div>
+
+### IdCounterSetGrant
+
+IDs granted by the `id_counter_set_take` functions.
+
+<div class="nibe-variants" data-family="IdCounterSetGrant" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSetGrant_vec2u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSetGrant_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec2u {
+    first: vec2u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec2u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSetGrant_vec3u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSetGrant_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec3u {
+    first: vec3u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec3u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::IdCounterSetGrant_vec4u">
+
+#### `nibe_gpu::collections::id_counter::IdCounterSetGrant_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public struct IdCounterSetGrant_vec4u {
+    first: vec4u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec4u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+</div>
+
+### id_counter_set_take
+
+Takes `units` units from the counters `counters` in `buffer`, all or none,
+where each unit is `per_unit[k]` consecutive IDs from counter `k`.
+
+Either every counter hands out its share, or none does: a refusal leaves
+no IDs taken. A grant's `units` is `units` on success and `0` on refusal.
+On refusal, every counter's `next_words` word is unchanged, and
+`units * per_unit[k]` is added to counter `k`'s refused word.
+
+Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+grants none and changes nothing. If every `per_unit` is `0`, every unit is
+granted, with every `first` set to `id_counter_none`.
+
+Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+counter.
+
+Any invocation may call this independently, in any control flow. While
+calls are in progress, take from these counters only through the
+`id_counter_set_take` functions. Requires the setup described in "Take IDs
+from several counters at once" and the WESL flag
+`unrestricted_pointer_parameters`. That section also states what is
+guaranteed when calls run at the same time.
+
+<div class="nibe-variants" data-family="id_counter_set_take" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_vec2u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_vec3u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_vec4u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+```
+
+</div>
+
+</div>
+
+### id_counter_set_take_batch
+
+Every lane takes `units` units from the counters `counters` in `buffer`,
+in one request for the whole workgroup, where each unit is `per_unit[k]`
+consecutive IDs from counter `k`. Either every lane gets its units or none
+does.
+Workgroup collective; compute stage only.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass the same `buffer`, `counters` and `per_unit` on every lane;
+- pass `units` of `0` from lanes that need no IDs;
+- keep the sum `total` of all lanes' `units` below 2^32, and
+  `total * per_unit[k]` at most `0xffffffff` for every counter.
+
+The workgroup's IDs from each counter are consecutive, and each lane's are
+consecutive within them. Lanes take their units in the same order from
+every counter: the lane whose IDs come `j` units into the workgroup's IDs
+of one counter starts `j` units in for every counter. Which lane gets the
+lower IDs is unspecified. When the counters can't hand out every lane's
+units, every lane gets a grant of `0` units, every `next_words` word is
+unchanged, and `total * per_unit[k]` is added to counter `k`'s refused
+word.
+
+Lanes that ask for `0` units get `0` units. Otherwise each lane's result
+is as for `id_counter_set_take`. The result may differ between lanes.
+While calls are in progress, take from these counters only through the
+`id_counter_set_take` functions. Requires the setup described in "Take IDs
+from several counters at once" and the WESL flag
+`unrestricted_pointer_parameters`. That section also states what is
+guaranteed when calls run at the same time.
+
+<div class="nibe-variants" data-family="id_counter_set_take_batch" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec2u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec3u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec4u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_batch_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
+
+</div>
+
+</div>
+
+### id_counter_set_take_up_to
+
+Takes as many as `units` units from the counters `counters` in `buffer` as
+fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
+counter `k`.
+
+Every counter hands out the same number of units, possibly none, so no
+counter is left with IDs that the others could not match. For each
+counter, the ungranted `(units - granted) * per_unit[k]` IDs are added to
+its refused word.
+
+Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
+grants none and changes nothing. If every `per_unit` is `0`, every unit is
+granted, with every `first` set to `id_counter_none`.
+
+Requires `units * per_unit[k]` to be at most `0xffffffff` for every
+counter.
+
+Any invocation may call this independently, in any control flow. While
+calls are in progress, take from these counters only through the
+`id_counter_set_take` functions. Requires the setup described in "Take IDs
+from several counters at once" and the WESL flag
+`unrestricted_pointer_parameters`. That section also states what is
+guaranteed when calls run at the same time.
+
+<div class="nibe-variants" data-family="id_counter_set_take_up_to" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec2u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec3u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec4u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+```
+
+</div>
+
+</div>
+
+### id_counter_set_take_up_to_batch
+
+Every lane takes up to `units` units from the counters `counters` in
+`buffer`, in one request for the whole workgroup, where each unit is
+`per_unit[k]` consecutive IDs from counter `k`. The workgroup gets as many
+units as fit in all the counters, shared out among the lanes.
+Workgroup collective; compute stage only.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass the same `buffer`, `counters` and `per_unit` on every lane;
+- pass `units` of `0` from lanes that need no IDs;
+- keep the sum `total` of all lanes' `units` below 2^32, and
+  `total * per_unit[k]` at most `0xffffffff` for every counter.
+
+The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+units, and refused units are recorded the same way. The granted units are
+shared out among the asking lanes: some lanes get all of their units, at
+most one lane gets only part of them, and the other lanes get `0`. Which
+lanes those are is unspecified.
+
+The workgroup's IDs from each counter are consecutive, and each lane's are
+consecutive within them. Lanes take their units in the same order from
+every counter: the lane whose IDs come `j` units into the workgroup's IDs
+of one counter starts `j` units in for every counter.
+
+Lanes that ask for `0` units get `0` units. The result may differ between
+lanes. While calls are in progress, take from these counters only through
+the `id_counter_set_take` functions. Requires the setup described in "Take
+IDs from several counters at once" and the WESL flag
+`unrestricted_pointer_parameters`. That section also states what is
+guaranteed when calls run at the same time.
+
+<div class="nibe-variants" data-family="id_counter_set_take_up_to_batch" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec2u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec2u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec3u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec3u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec4u">
+
+#### `nibe_gpu::collections::id_counter::id_counter_set_take_up_to_batch_vec4u`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+```
+
+Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
+`broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+with other calls to them: a 4-byte one (16 bytes toward the device's
+workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 </div>
 

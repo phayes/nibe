@@ -874,9 +874,12 @@ surface, and positive outside, in the units of `point`. The result is the
 exact distance unless the function says it is a bound: a value with the
 right sign that is never larger in magnitude than the true distance, so a
 ray-marching step of that size never crosses the surface.
+`sdf_gyroid_vec3f` is the exception: it returns a field that is zero on
+its surface but is neither a distance nor a bound, as its documentation
+explains.
 
-Most shapes sit at the origin, aligned with the axes; the torus and the
-cylinders without endpoints run along y. The capsule, oriented box and
+Most shapes sit at the origin, aligned with the axes; the torus, the
+capped torus and the cylinders without endpoints run along y. The capsule, oriented box and
 oriented cylinder instead take endpoints `a` and `b` in the same frame as
 `point`. To place a shape elsewhere, pass the point in the shape's own
 frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
@@ -937,6 +940,48 @@ public fn sdf_box_vec3f(point: vec3f, half_extents: vec3f) -> f32
 
 </div>
 
+### sdf_box_frame_vec3f
+
+Returns the signed distance from `point` to the frame of a box: its
+twelve edges, each a solid bar with a square cross-section, and no
+faces. The box is centred on the origin and aligned with the axes.
+
+`half_extents` sets the outer size, as for `sdf_box_vec3f`. Each bar is
+`2 * half_thickness` wide and flush with the outer faces, so it reaches
+that far inward from each face it touches.
+
+Every component of `half_extents` must be nonnegative. `half_thickness`
+must be nonnegative and no greater than the smallest component of
+`half_extents`. Zero `half_thickness` gives the distance to the box's
+edges, with no negative results. At the largest `half_thickness`,
+opposite bars meet in the middle; for a cube, the frame becomes a solid
+box.
+
+The result is exact outside the frame and a bound inside it:
+
+- Where bars meet at a corner, points near the inner edges between them
+  are deeper than the result says.
+- Where opposite bars overlap across the middle of the box, the result
+  can be much less deep than the true distance.
+- When `2 * half_thickness` equals a component of `half_extents`,
+  opposite bars just touch on the middle plane across that axis, and
+  the result is zero there instead of negative.
+
+<div class="nibe-variants" data-family="sdf_box_frame_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_box_frame_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_box_frame_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ### sdf_capped_cylinder_vec3f
 
 Returns the signed distance from `point` to a solid cylinder with flat ends.
@@ -955,6 +1000,43 @@ full height is twice `half_height`. Both parameters must be nonnegative.
 ```wgsl
 @must_use
 public fn sdf_capped_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_capped_torus_vec3f
+
+Returns the signed distance from `point` to a capped torus: part of a
+torus, cut off with rounded ends. It is centred on the origin with its
+axis of symmetry along y, like `sdf_torus_vec3f`.
+
+The tube follows an arc of the circle of `major_radius` in the xz plane.
+The arc is centred on the +z axis and extends by the same angle toward
++x and toward −x. The shape contains all points within `minor_radius` of
+the arc, so each end is a hemisphere.
+
+`half_angle_sin_cos` is `vec2f(sin(a), cos(a))`, where `a` is the angle
+from +z to each end of the arc. It must have length 1, and `a` must be
+greater than 0 and no greater than π, so the first component is
+nonnegative. For a full ring, pass `vec2f(0.0, -1.0)` or use
+`sdf_torus_vec3f`.
+
+Both radii must be nonnegative. The result is exact outside the shape.
+Inside, it is exact when `minor_radius` is no greater than `major_radius`
+and the tube doesn't overlap itself across the gap between its ends;
+otherwise it is a bound.
+
+<div class="nibe-variants" data-family="sdf_capped_torus_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capped_torus_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_capped_torus_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_capped_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32, half_angle_sin_cos: vec2f) -> f32
 ```
 
 </div>
@@ -1020,6 +1102,97 @@ is positive everywhere and is not a distance to a shape.
 ```wgsl
 @must_use
 public fn sdf_circle_vec2f(point: vec2f, radius: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_ellipsoid_vec3f
+
+Returns a signed distance bound from `point` to an ellipsoid centred on
+the origin and aligned with the axes. `radii` gives the distance from
+the centre to the surface along each axis.
+
+Every component of `radii` must be positive. The components of
+`point / radii` and `point / (radii * radii)` must be less than
+$`2^{63}`$ in magnitude, which a point far from a very small ellipsoid
+can exceed.
+
+When all three radii are equal, the ellipsoid is a sphere and the
+result is exact. Otherwise the result is a bound:
+
+- Outside, it approaches the true distance near the surface and along
+  the axes. Elsewhere it falls short by a factor that depends on the
+  direction and grows with the difference between the radii.
+- Inside, it is exact at the centre but elsewhere can be much less deep
+  than the true distance, most of all in a strongly flattened or
+  elongated ellipsoid.
+
+The result's gradient changes length, but not direction, as it crosses
+the surface. For the most consistent normals, estimate them from points
+just outside, as a ray march does.
+
+<div class="nibe-variants" data-family="sdf_ellipsoid_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_ellipsoid_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_ellipsoid_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_ellipsoid_vec3f(point: vec3f, radii: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_gyroid_vec3f
+
+Returns a field for a gyroid, a smooth surface that repeats in every
+direction and divides space into two interlocking channels. The
+surface is where the result is zero: the result is negative in one
+channel and positive in the other.
+
+The field is `(sin(x) cos(y) + sin(y) cos(z) + sin(z) cos(x)) / scale`,
+where `x`, `y` and `z` are the components of `point * scale`. The pattern
+repeats every $`2\pi / |scale|`$ along each axis. `scale` must be nonzero;
+its sign does not change the result.
+
+The two channels are mirror images of each other, so each is a twisting
+labyrinth of opposite handedness. The negative channel is the one
+containing the point `(-π / (2 |scale|), 0, 0)`; negate the result to
+make the other channel the inside. Some libraries use the mirror-image
+formula `sin(x) cos(z) + sin(y) cos(x) + sin(z) cos(y)`; to match it,
+pass `point.yxz`.
+
+The result is not a distance or a bound. Its magnitude can exceed the
+distance to the surface by up to a factor of √3, and can also be much
+smaller than it. Divide the result by `sqrt_3` (from `math::consts`)
+when a bound is needed, for example when choosing a ray-marching step.
+For a sheet around the surface, pass the bound to `sdf_shell_f32` in
+`sdf::operators`. The sheet is thicker where the field changes slowly,
+so its thickness varies over the surface: `half_thickness` sets the
+thinnest part, not a uniform wall.
+
+The result is within about $`3 \cdot 2^{-10} / |scale|`$ of the exact
+field for the rounded phase `point * scale / tau`; this accounts for the
+error WGSL permits in `sin` and `cos`. The phase counts periods along
+each axis; adding whole periods to its rounded value does not change
+the result, regardless of the phase magnitude. About
+$`23 - \log_2(|point \cdot scale / 2\pi|)`$ bits of a period remain in
+each component of the phase, so keep it small for smooth results.
+
+<div class="nibe-variants" data-family="sdf_gyroid_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_gyroid_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_gyroid_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_gyroid_vec3f(point: vec3f, scale: f32) -> f32
 ```
 
 </div>
