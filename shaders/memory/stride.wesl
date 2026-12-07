@@ -16,9 +16,13 @@
 //! - `wrap_index` treats opposite edges as connected.
 //! - `clamp_index` uses the nearest edge coordinate.
 //! - `mirror_index` reflects back and forth across the grid, like a sampler's
-//!   mirror-repeat addressing.
+//!   mirror-repeat addressing. Each edge element appears twice in a row.
+//! - `reflect_index` also reflects back and forth, but without repeating the
+//!   edge element. This is the usual border for filters and stencils.
+//! - `mirror_clamp_index` reflects once across the low edge, then uses the
+//!   nearest edge coordinate, like a sampler's mirror-clamp-to-edge addressing.
 //!
-//! All three accept negative coordinates and handle each axis independently.
+//! All of them accept negative coordinates and handle each axis independently.
 //!
 //! Inputs are not checked.
 
@@ -163,8 +167,11 @@
 ///
 /// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 /// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
-/// mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
-/// form, which skips the repeated edge texel.
+/// mirroring. For the reflect-101 form, which skips the repeated edge texel,
+/// use `reflect_index`.
+///
+/// Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
+/// SciPy `reflect`, and Halide `mirror_image`.
 ///
 /// `textureLoad` applies no sampler addressing, so use this function to get
 /// mirror-repeat for texture loads and for grids stored in buffers.
@@ -196,8 +203,11 @@
 ///
 /// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 /// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
-/// mirroring, which OpenCV calls `BORDER_REFLECT`. It is not the reflect-101
-/// form, which skips the repeated edge texel.
+/// mirroring. For the reflect-101 form, which skips the repeated edge texel,
+/// use `reflect_index`.
+///
+/// Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
+/// SciPy `reflect`, and Halide `mirror_image`.
 ///
 /// `textureLoad` applies no sampler addressing, so use this function to get
 /// mirror-repeat for texture loads and for grids stored in buffers.
@@ -219,4 +229,144 @@
     let run = folded / dims;
     let offset = folded - run * dims;
     return select(offset, dims - vec3u(1u) - offset, (run & vec3u(1u)) == vec3u(1u));
+}
+
+/// Returns `coord` reflected back and forth across the grid of size `dims`
+/// without repeating the edge elements. On each axis, indices run forwards
+/// from zero to `dims - 1`, then backwards from `dims - 2` to one, and the
+/// pattern repeats every `2 * (dims - 1)` indices in both directions.
+///
+/// Each edge element appears once: `-1` gives `1`, `dims` gives `dims - 2`,
+/// and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
+/// `k`. This is whole-sample symmetric mirroring, the usual border for filters
+/// and stencils. For the form that repeats each edge element, matching a
+/// sampler's mirror-repeat addressing, use `mirror_index`.
+///
+/// Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
+/// SciPy `mirror`, and Halide `mirror_interior`.
+///
+/// An axis of size `1` returns zero for every coordinate. An axis of size `2`
+/// alternates between zero and one.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range. Each returned component is in the range from zero to `dims - 1`.
+///
+/// @family reflect_index
+/// @variant type=vec2i
+@must_use public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
+    // Indices `-k` and `k` land on the same element, so fold negative
+    // components onto their magnitude. Negating in `u32` gives 2^31 for the
+    // minimum `i32` value instead of overflowing.
+    let bits = bitcast<vec2u>(coord);
+    let folded = select(bits, vec2u(0u) - bits, coord < vec2i(0i));
+
+    // Each run of `dims - 1` steps crosses the grid once; odd-numbered runs go
+    // backwards. Working per run avoids forming `2 * (dims - 1)`, which can
+    // overflow. An axis of size one has no steps: dividing by one instead
+    // makes the offset zero, and both directions then return zero.
+    let span = dims - vec2u(1u);
+    let divisor = max(span, vec2u(1u));
+    let run = folded / divisor;
+    let offset = folded - run * divisor;
+    return select(offset, span - offset, (run & vec2u(1u)) == vec2u(1u));
+}
+
+/// Returns `coord` reflected back and forth across the grid of size `dims`
+/// without repeating the edge elements. On each axis, indices run forwards
+/// from zero to `dims - 1`, then backwards from `dims - 2` to one, and the
+/// pattern repeats every `2 * (dims - 1)` indices in both directions.
+///
+/// Each edge element appears once: `-1` gives `1`, `dims` gives `dims - 2`,
+/// and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
+/// `k`. This is whole-sample symmetric mirroring, the usual border for filters
+/// and stencils. For the form that repeats each edge element, matching a
+/// sampler's mirror-repeat addressing, use `mirror_index`.
+///
+/// Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
+/// SciPy `mirror`, and Halide `mirror_interior`.
+///
+/// An axis of size `1` returns zero for every coordinate. An axis of size `2`
+/// alternates between zero and one.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range. Each returned component is in the range from zero to `dims - 1`.
+///
+/// @family reflect_index
+/// @variant type=vec3i
+@must_use public fn reflect_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
+    // Indices `-k` and `k` land on the same element, so fold negative
+    // components onto their magnitude. Negating in `u32` gives 2^31 for the
+    // minimum `i32` value instead of overflowing.
+    let bits = bitcast<vec3u>(coord);
+    let folded = select(bits, vec3u(0u) - bits, coord < vec3i(0i));
+
+    // Each run of `dims - 1` steps crosses the grid once; odd-numbered runs go
+    // backwards. Working per run avoids forming `2 * (dims - 1)`, which can
+    // overflow. An axis of size one has no steps: dividing by one instead
+    // makes the offset zero, and both directions then return zero.
+    let span = dims - vec3u(1u);
+    let divisor = max(span, vec3u(1u));
+    let run = folded / divisor;
+    let offset = folded - run * divisor;
+    return select(offset, span - offset, (run & vec3u(1u)) == vec3u(1u));
+}
+
+/// Returns `coord` reflected once across the low edge of the grid of size
+/// `dims`, then limited to the grid. This matches a sampler's
+/// mirror-clamp-to-edge addressing on integer texel indices.
+///
+/// On each axis:
+///
+/// - components inside the grid stay unchanged;
+/// - `-1` to `-dims` mirror back into the grid, repeating the edge texel: `-1`
+///   gives zero, `-2` gives one, and `-dims` gives `dims - 1`;
+/// - components below `-dims`, or at or beyond `dims`, become `dims - 1`.
+///
+/// WebGPU samplers have no mirror-clamp-to-edge mode, so this function is the
+/// only way to get it in WebGPU. Use it for texture loads and for grids stored
+/// in buffers.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range.
+///
+/// @family mirror_clamp_index
+/// @variant type=vec2i
+@must_use public fn mirror_clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
+    // Indices `-1 - k` and `k` land on the same texel, so fold negative
+    // components onto nonnegative ones. The complement gives `-1 - coord`
+    // without negating the minimum `i32` value, which would overflow.
+    let folded = bitcast<vec2u>(select(coord, ~coord, coord < vec2i(0i)));
+    return min(folded, dims - vec2u(1u));
+}
+
+/// Returns `coord` reflected once across the low edge of the grid of size
+/// `dims`, then limited to the grid. This matches a sampler's
+/// mirror-clamp-to-edge addressing on integer texel indices.
+///
+/// On each axis:
+///
+/// - components inside the grid stay unchanged;
+/// - `-1` to `-dims` mirror back into the grid, repeating the edge texel: `-1`
+///   gives zero, `-2` gives one, and `-dims` gives `dims - 1`;
+/// - components below `-dims`, or at or beyond `dims`, become `dims - 1`.
+///
+/// WebGPU samplers have no mirror-clamp-to-edge mode, so this function is the
+/// only way to get it in WebGPU. Use it for texture loads and for grids stored
+/// in buffers.
+///
+/// Every component of `dims` must be positive. Supports every `i32` value in
+/// `coord` and every positive `u32` value in `dims`, including sizes above the
+/// `i32` range.
+///
+/// @family mirror_clamp_index
+/// @variant type=vec3i
+@must_use public fn mirror_clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
+    // Indices `-1 - k` and `k` land on the same texel, so fold negative
+    // components onto nonnegative ones. The complement gives `-1 - coord`
+    // without negating the minimum `i32` value, which would overflow.
+    let folded = bitcast<vec3u>(select(coord, ~coord, coord < vec3i(0i)));
+    return min(folded, dims - vec3u(1u));
 }

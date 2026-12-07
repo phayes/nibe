@@ -3,6 +3,8 @@ import nibe_gpu::memory::stride::{
     wrap_index_2d, wrap_index_3d,
     clamp_index_2d, clamp_index_3d,
     mirror_index_2d, mirror_index_3d,
+    reflect_index_2d, reflect_index_3d,
+    mirror_clamp_index_2d, mirror_clamp_index_3d,
 };
 
 // Each case gives a name, grid sizes (`dims`), and expected `strides`.
@@ -269,5 +271,245 @@ fn vulkan_mirrored_repeat_3d(coord: vec3i, size: vec3i) -> vec3i {
         vulkan_mirrored_repeat(coord.x, size.x),
         vulkan_mirrored_repeat(coord.y, size.y),
         vulkan_mirrored_repeat(coord.z, size.z),
+    );
+}
+
+// Cases contain a name, signed `coord`, `dims`, and expected reflected
+// coordinate, all worked out by hand. With `dims` of 5 and 3, the `x` axis
+// repeats every 8 indices and the `y` axis every 4. `minus_one` and
+// `at_extent` separate reflect-101 from mirror-repeat, which repeats the edge
+// element. The `period` cases separate it from clamping and wrapping, and the
+// `mixed_parity` cases put each axis on a run with a different direction. The
+// `unit` cases check that an axis of size one gives zero even on odd runs and
+// next to a larger axis. The `huge` cases use grid sizes above the `i32`
+// range, with `i32` limits landing next to a run boundary.
+{% set reflect_cases = [
+    ("2d_origin", [0, 0], [5, 3], [0, 0]),
+    ("2d_last", [4, 2], [5, 3], [4, 2]),
+    ("2d_minus_one", [-1, -1], [5, 3], [1, 1]),
+    ("2d_minus_two", [-2, -2], [5, 3], [2, 2]),
+    ("2d_at_extent", [5, 3], [5, 3], [3, 1]),
+    ("2d_past_extent", [6, 4], [5, 3], [2, 0]),
+    ("2d_period", [8, 4], [5, 3], [0, 0]),
+    ("2d_period_next", [9, 5], [5, 3], [1, 1]),
+    ("2d_minus_extent", [-5, -3], [5, 3], [3, 1]),
+    ("2d_minus_period", [-8, -4], [5, 3], [0, 0]),
+    ("2d_below_minus_period", [-9, -5], [5, 3], [1, 1]),
+    ("2d_mixed_parity", [6, -1], [5, 3], [2, 1]),
+    ("2d_mixed_parity_swapped", [-10, 3], [5, 3], [2, 1]),
+    ("2d_far", [1234567, -1234567], [5, 3], [1, 1]),
+    ("2d_i32_limits", [2147483647, -2147483648], [5, 3], [1, 0]),
+    ("2d_unit_x", [7, -1], [1, 3], [0, 1]),
+    ("2d_unit_x_limits", [-2147483648, 2147483647], [1, 5], [0, 1]),
+    ("2d_unit_all", [-7, 9], [1, 1], [0, 0]),
+    ("2d_size_two", [-1, 3], [2, 2], [1, 1]),
+    ("2d_size_two_even", [2, -4], [2, 2], [0, 0]),
+    ("2d_huge", [-2147483648, -2147483648], [2147483649, 2147483648], [2147483648, 2147483646]),
+    ("2d_huge_backwards", [2147483647, 2147483647], [2147483647, 1073741825], [2147483645, 1]),
+    ("2d_huge_inside", [2147483647, 5], [4294967295, 3000000000], [2147483647, 5]),
+    ("3d_origin", [0, 0, 0], [5, 3, 4], [0, 0, 0]),
+    ("3d_last", [4, 2, 3], [5, 3, 4], [4, 2, 3]),
+    ("3d_minus_one", [-1, -1, -1], [5, 3, 4], [1, 1, 1]),
+    ("3d_at_extent", [5, 3, 4], [5, 3, 4], [3, 1, 2]),
+    ("3d_period", [8, 4, 6], [5, 3, 4], [0, 0, 0]),
+    ("3d_mixed_parity", [6, -1, 9], [5, 3, 4], [2, 1, 3]),
+    ("3d_i32_limits", [2147483647, -2147483648, -2147483648], [5, 3, 4], [1, 0, 2]),
+    ("3d_unit_z", [-2, 5, -7], [6, 7, 1], [2, 5, 0]),
+    ("3d_unit_all", [-7, 9, -2147483648], [1, 1, 1], [0, 0, 0]),
+    ("3d_size_two", [-3, 4, 1], [2, 5, 2], [1, 4, 1]),
+    ("3d_huge", [-2147483648, 2147483647, -2147483648], [2147483649, 4294967295, 2147483648], [2147483648, 2147483647, 2147483646]),
+] %}
+
+{% for name, coord, dims, reflected in reflect_cases %}
+{% set n = coord | length %}
+
+@expects({{ literal("vec" ~ n ~ "u", reflected) }})
+fn test_reflect_index_{{ name }}() -> vec{{ n }}u {
+    return reflect_index_{{ n }}d({{ literal("vec" ~ n ~ "i", coord) }}, {{ literal("vec" ~ n ~ "u", dims) }});
+}
+{% endfor %}
+
+// Padded sequences published in other libraries' documentation, used as
+// expected values that don't come from this library. Each case gives a name,
+// the function, the axis size, the first coordinate, and the expected indices
+// for consecutive coordinates from there. NumPy's `reflect` and PyTorch's
+// reflection padding match `reflect_index`; NumPy's `symmetric` matches
+// `mirror_index`. The 2D tests vary `x` and the 3D tests vary `z`, with the
+// other axes held inside the grid.
+{% set published_cases = [
+    ("numpy_reflect", "reflect_index", 5, -2, [2, 1, 0, 1, 2, 3, 4, 3, 2, 1]),
+    ("pytorch_reflection_pad", "reflect_index", 4, -2, [2, 1, 0, 1, 2, 3, 2, 1]),
+    ("numpy_symmetric", "mirror_index", 5, -2, [1, 0, 0, 1, 2, 3, 4, 4, 3, 2]),
+] %}
+
+{% for name, func, size, first, expected in published_cases %}
+{% set count = expected | length %}
+{% set expected_array = "array<u32, " ~ count ~ ">(" ~ (expected | join("u, ")) ~ "u)" %}
+
+@expects({{ expected_array }})
+fn test_{{ func }}_{{ name }}_2d() -> array<u32, {{ count }}> {
+    var result: array<u32, {{ count }}>;
+    for (var i = 0i; i < {{ count }}i; i++) {
+        let index = {{ func }}_2d(vec2i({{ first }}i + i, 1i), vec2u({{ size }}u, 3u));
+        result[i] = index.x;
+    }
+    return result;
+}
+
+@expects({{ expected_array }})
+fn test_{{ func }}_{{ name }}_3d() -> array<u32, {{ count }}> {
+    var result: array<u32, {{ count }}>;
+    for (var i = 0i; i < {{ count }}i; i++) {
+        let index = {{ func }}_3d(vec3i(2i, 1i, {{ first }}i + i), vec3u(3u, 3u, {{ size }}u));
+        result[i] = index.z;
+    }
+    return result;
+}
+{% endfor %}
+
+// Each lane tests different coordinates, including values far outside the grid.
+// Reflect-101 repeats every `2 * (dims - 1)` indices, and within one repeat
+// index `i` and index `-i` land on the same element. So a correct result `r`
+// lies inside the grid, and either `coord - r` or `coord + r` is a whole
+// multiple of `2 * (dims - 1)` on each axis. Together, these checks identify
+// exactly one valid result.
+//
+// Each result is also compared with a reference that takes the nonnegative
+// remainder `m` of the coordinate by the period, then the nearer of `m` and
+// `period - m`. The sizes are small, so every intermediate value fits in `i32`.
+@expects(vec4<bool>(true))
+fn test_reflect_index_lane_sweep(lane: u32) -> vec4<bool> {
+    let step = i32(lane);
+
+    let a_coord = vec2i(step - 500i, 300i - 3i * step);
+    let a_dims = vec2i(7i, 13i);
+    let a = vec2i(reflect_index_2d(a_coord, vec2u(a_dims)));
+    let a_period = 2i * (a_dims - 1i);
+    let a_ok = all(a < a_dims) && all(a >= vec2i(0i))
+        && all(((a_coord - a) % a_period == vec2i(0i)) | ((a_coord + a) % a_period == vec2i(0i)));
+    let a_ref = all(a == reflect_101_reference_2d(a_coord, a_dims));
+
+    let b_coord = vec3i(step - 500i, 300i - 3i * step, 5i * step - 2000i);
+    let b_dims = vec3i(7i, 13i, 2i);
+    let b = vec3i(reflect_index_3d(b_coord, vec3u(b_dims)));
+    let b_period = 2i * (b_dims - 1i);
+    let b_ok = all(b < b_dims) && all(b >= vec3i(0i))
+        && all(((b_coord - b) % b_period == vec3i(0i)) | ((b_coord + b) % b_period == vec3i(0i)));
+    let b_ref = all(b == reflect_101_reference_3d(b_coord, b_dims));
+
+    return vec4(a_ok, a_ref, b_ok, b_ref);
+}
+
+// Reflect-101 for one axis, for `size` from 2 up to 2^30.
+fn reflect_101_reference(i: i32, size: i32) -> i32 {
+    let period = 2i * (size - 1i);
+    let m = ((i % period) + period) % period;
+    return min(m, period - m);
+}
+
+fn reflect_101_reference_2d(coord: vec2i, size: vec2i) -> vec2i {
+    return vec2i(reflect_101_reference(coord.x, size.x), reflect_101_reference(coord.y, size.y));
+}
+
+fn reflect_101_reference_3d(coord: vec3i, size: vec3i) -> vec3i {
+    return vec3i(
+        reflect_101_reference(coord.x, size.x),
+        reflect_101_reference(coord.y, size.y),
+        reflect_101_reference(coord.z, size.z),
+    );
+}
+
+// Cases contain a name, signed `coord`, `dims`, and expected coordinate, all
+// worked out by hand. `minus_two` separates mirror-clamp from clamping. The
+// `past_extent` and `below_minus_extent_two` cases separate it from
+// mirror-repeat, which would turn back into the grid there. The `huge` cases
+// use grid sizes above the `i32` range.
+{% set mirror_clamp_cases = [
+    ("2d_origin", [0, 0], [5, 3], [0, 0]),
+    ("2d_last", [4, 2], [5, 3], [4, 2]),
+    ("2d_inside", [3, 1], [5, 3], [3, 1]),
+    ("2d_minus_one", [-1, -1], [5, 3], [0, 0]),
+    ("2d_minus_two", [-2, -2], [5, 3], [1, 1]),
+    ("2d_minus_extent", [-5, -3], [5, 3], [4, 2]),
+    ("2d_below_minus_extent", [-6, -4], [5, 3], [4, 2]),
+    ("2d_below_minus_extent_two", [-7, -5], [5, 3], [4, 2]),
+    ("2d_at_extent", [5, 3], [5, 3], [4, 2]),
+    ("2d_past_extent", [6, 4], [5, 3], [4, 2]),
+    ("2d_mixed", [-2, 7], [5, 3], [1, 2]),
+    ("2d_mixed_swapped", [7, -3], [5, 3], [4, 2]),
+    ("2d_far", [1234567, -1234567], [5, 3], [4, 2]),
+    ("2d_i32_limits", [2147483647, -2147483648], [5, 3], [4, 2]),
+    ("2d_unit_all", [-7, 9], [1, 1], [0, 0]),
+    ("2d_unit_x", [-1, -2], [1, 7], [0, 1]),
+    ("2d_huge", [-2147483648, 2147483647], [4294967295, 3000000000], [2147483647, 2147483647]),
+    ("2d_huge_edge", [-2147483648, -2147483648], [2147483648, 2147483647], [2147483647, 2147483646]),
+    ("3d_origin", [0, 0, 0], [5, 3, 4], [0, 0, 0]),
+    ("3d_last", [4, 2, 3], [5, 3, 4], [4, 2, 3]),
+    ("3d_minus_one", [-1, -1, -1], [5, 3, 4], [0, 0, 0]),
+    ("3d_minus_two", [-2, -2, -2], [5, 3, 4], [1, 1, 1]),
+    ("3d_minus_extent", [-5, -3, -4], [5, 3, 4], [4, 2, 3]),
+    ("3d_at_extent", [5, 3, 4], [5, 3, 4], [4, 2, 3]),
+    ("3d_past_extent", [6, 4, 5], [5, 3, 4], [4, 2, 3]),
+    ("3d_below_minus_extent_two", [-7, -5, -6], [5, 3, 4], [4, 2, 3]),
+    ("3d_mixed", [-3, 1, 9], [5, 3, 4], [2, 1, 3]),
+    ("3d_i32_limits", [2147483647, -2147483648, -2147483648], [5, 3, 4], [4, 2, 3]),
+    ("3d_unit_all", [-7, 9, -2147483648], [1, 1, 1], [0, 0, 0]),
+    ("3d_unit_z", [-2, 5, -1], [6, 7, 1], [1, 5, 0]),
+    ("3d_huge", [-2147483648, 2147483647, -1], [4294967295, 4294967295, 2147483647], [2147483647, 2147483647, 0]),
+] %}
+
+{% for name, coord, dims, expected in mirror_clamp_cases %}
+{% set n = coord | length %}
+
+@expects({{ literal("vec" ~ n ~ "u", expected) }})
+fn test_mirror_clamp_index_{{ name }}() -> vec{{ n }}u {
+    return mirror_clamp_index_{{ n }}d({{ literal("vec" ~ n ~ "i", coord) }}, {{ literal("vec" ~ n ~ "u", dims) }});
+}
+{% endfor %}
+
+// Each lane tests a different coordinate. Across the workgroup sizes, the
+// coordinates cover all four zones of each axis: below `-dims`, the mirrored
+// zone from `-dims` to `-1`, inside the grid, and at or beyond `dims`. Each
+// result is compared with a reference that handles the four zones separately.
+@expects(vec2<bool>(true))
+fn test_mirror_clamp_index_lane_sweep(lane: u32) -> vec2<bool> {
+    let step = i32(lane);
+
+    let a_coord = vec2i(step - 40i, 30i - step);
+    let a_dims = vec2i(13i, 29i);
+    let a = vec2i(mirror_clamp_index_2d(a_coord, vec2u(a_dims)));
+    let a_ok = all(a == mirror_clamp_reference_2d(a_coord, a_dims));
+
+    let b_coord = vec3i(step - 40i, 30i - step, 2i * step - 25i);
+    let b_dims = vec3i(13i, 29i, 6i);
+    let b = vec3i(mirror_clamp_index_3d(b_coord, vec3u(b_dims)));
+    let b_ok = all(b == mirror_clamp_reference_3d(b_coord, b_dims));
+
+    return vec2(a_ok, b_ok);
+}
+
+// Mirror-clamp-to-edge for one axis, one zone at a time.
+fn mirror_clamp_reference(i: i32, size: i32) -> i32 {
+    if (i >= size) {
+        return size - 1i;
+    }
+    if (i >= 0i) {
+        return i;
+    }
+    if (i >= -size) {
+        return -1i - i;
+    }
+    return size - 1i;
+}
+
+fn mirror_clamp_reference_2d(coord: vec2i, size: vec2i) -> vec2i {
+    return vec2i(mirror_clamp_reference(coord.x, size.x), mirror_clamp_reference(coord.y, size.y));
+}
+
+fn mirror_clamp_reference_3d(coord: vec3i, size: vec3i) -> vec3i {
+    return vec3i(
+        mirror_clamp_reference(coord.x, size.x),
+        mirror_clamp_reference(coord.y, size.y),
+        mirror_clamp_reference(coord.z, size.z),
     );
 }
