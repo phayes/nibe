@@ -1,25 +1,45 @@
 // Generated from src/shaders/dispatch.wesl.j2. Do not edit.
-//! Size a dispatch for a one-dimensional job and find which item each invocation handles.
+//! Distribute a one-dimensional list of items across a compute dispatch.
 //!
-//! Size a dispatch on the GPU from an earlier pass's item count, then launch it indirectly:
+//! Use `nibe_gpu::dispatch` to choose workgroup counts, give each invocation a
+//! linear item index, or let a fixed number of invocations loop over a larger
+//! job. The helpers calculate sizes and indices; your application supplies the
+//! buffers and submits the dispatch.
+//!
+//! ### Choose how to process the items
+//!
+//! For independent work on a list, choose one of these patterns:
+//!
+//! - **One item per invocation.** Launch enough workgroups to cover the list,
+//!   then use `linear_invocation_index` to find each invocation's item. If a
+//!   preceding GPU pass produces the item count, use `dispatch_size_1d` to
+//!   prepare an indirect dispatch.
+//! - **Several items per invocation.** Launch a nonempty dispatch of a size you
+//!   choose, then use `dispatch_invocation_count` and `grid_stride_next` to loop
+//!   over the whole list. This is useful when you want to limit the number of
+//!   workgroups independently of the number of items.
+//!
+//! For images or volumes where each invocation handles a grid coordinate, see
+//! [Process a 2D or 3D grid](#process-a-2d-or-3d-grid) below.
+//!
+//! ### Process one item per invocation
+//!
+//! A dispatch size counts **workgroups**. The entry point's `@workgroup_size`
+//! sets the number of **invocations in each workgroup**. For example, 1,000
+//! items with 128 invocations per workgroup need 8 workgroups. That launches
+//! 1,024 invocations, so the last 24 must skip their work.
+//!
+//! This shader doubles the first `item_count` elements of `items`. Bind a buffer
+//! with at least that many elements, and keep `item_count` unchanged during the
+//! dispatch. Set `WORKGROUP_SIZE` when creating the pipeline; with a value of
+//! 128 and an item count of 1,000, dispatch `(8, 1, 1)` workgroups.
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! import nibe_gpu::dispatch::{dispatch_size_1d, linear_invocation_index};
+//! import nibe_gpu::dispatch::linear_invocation_index;
 //!
 //! @group(0) @binding(0) var<storage, read_write> items: array<u32>;
 //! @group(0) @binding(1) var<storage, read> item_count: u32;
-//! @group(0) @binding(2) var<storage, read_write> indirect_args: array<u32, 3>;
-//!
-//! // Run as one invocation before `process`. Create both pipelines with the same
-//! // `WORKGROUP_SIZE`, then dispatch `process` indirectly from `indirect_args`.
-//! @compute @workgroup_size(1)
-//! fn size_dispatch() {
-//!     let groups = dispatch_size_1d(item_count, WORKGROUP_SIZE, 65535u);
-//!     indirect_args[0] = groups.x;
-//!     indirect_args[1] = groups.y;
-//!     indirect_args[2] = groups.z;
-//! }
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn process(
@@ -34,7 +54,76 @@
 //! }
 //! ```
 //!
-//! Cover the job with any nonzero dispatch size using a grid-stride loop:
+//! `linear_invocation_index` gives each workgroup a consecutive block of items.
+//! It orders workgroups along `x` first, then `y`, then `z`; within each block,
+//! items follow `local_invocation_index`. This also works when a large list
+//! needs workgroups on more than one dispatch axis. Using only
+//! `global_invocation_id.x` in that case would repeat indices across rows.
+//!
+//! Pass the entry point's total invocations per workgroup as `workgroup_size`.
+//! The examples use the shared `WORKGROUP_SIZE` override from
+//! `nibe_gpu::workgroup`; a fixed size works too. For a workgroup shaped `(8, 8,
+//! 1)`, pass `64`, not `8`. See [workgroup integration](../workgroup.md) for
+//! configuring the shared overrides.
+//!
+//! ### Let the GPU size an indirect dispatch
+//!
+//! When an earlier pass produces `item_count`, the GPU can calculate the next
+//! dispatch's dimensions without a CPU readback. `dispatch_size_1d` rounds the
+//! item count up to whole workgroups and returns their counts as `vec3u(x, y,
+//! z)`. It fills `x` first, spilling into `y` and then `z` when necessary.
+//! Those extra dimensions still describe one linear list of items.
+//!
+//! Add this sizing entry point and binding to the preceding example:
+//!
+//! ```wesl
+//! import nibe_gpu::dispatch::dispatch_size_1d;
+//!
+//! @group(0) @binding(2) var<storage, read_write> indirect_args: array<u32, 3>;
+//!
+//! @compute @workgroup_size(1)
+//! fn size_dispatch() {
+//!     let groups = dispatch_size_1d(item_count, WORKGROUP_SIZE, 65535u);
+//!     indirect_args[0] = groups.x;
+//!     indirect_args[1] = groups.y;
+//!     indirect_args[2] = groups.z;
+//! }
+//! ```
+//!
+//! The final argument is the maximum number of workgroups allowed on each
+//! dispatch axis. The example uses `65535`; use a positive value supported by
+//! your device. `WORKGROUP_SIZE` here is the size of the later `process`
+//! workgroup, even though `size_dispatch` itself runs with one invocation.
+//!
+//! On the host:
+//!
+//! 1. Create both pipelines with the same `WORKGROUP_SIZE` value.
+//! 2. Allocate the indirect arguments as three consecutive `u32` words: `x`,
+//!    `y`, and `z` at byte offsets 0, 4, and 8. Give the buffer both storage and
+//!    indirect usage, such as `STORAGE | INDIRECT` in WebGPU or wgpu.
+//! 3. Run the pass that writes `item_count`, then dispatch `size_dispatch` with
+//!    `(1, 1, 1)` workgroups. Order these dispatches so the sizing pass reads the
+//!    completed count.
+//! 4. Dispatch `process` indirectly from byte offset 0 of the arguments buffer,
+//!    after the sizing pass's writes are available. In WebGPU this is
+//!    `dispatchWorkgroupsIndirect(indirectBuffer, 0)`; in wgpu it is
+//!    `dispatch_workgroups_indirect(&indirect_buffer, 0)`.
+//!
+//! Keep the bounds check in `process`: rounding can add both extra invocations
+//! in the final workgroup and extra workgroups when the count spills onto
+//! another axis. An item count of zero produces `vec3u(0u)`, so the indirect
+//! dispatch launches nothing.
+//!
+//! ### Process a list with a grid-stride loop
+//!
+//! A grid-stride loop lets the dispatch size stay fixed as the list grows.
+//! Each invocation starts at its linear index, then advances by the total
+//! number of invocations in the dispatch. With 256 invocations, for example,
+//! invocation 3 processes items 3, 259, 515, and so on until it reaches the end.
+//!
+//! This is a separate, complete shader. It doubles every element in the bound
+//! `items` array. Choose a positive `WORKGROUP_SIZE` and launch any nonzero
+//! number of workgroups within your device's limits.
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
@@ -46,8 +135,6 @@
 //!
 //! @group(0) @binding(0) var<storage, read_write> items: array<u32>;
 //!
-//! // Dispatch any number of workgroups; each invocation handles every item
-//! // `stride` apart from its first one.
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn process_all(
 //!     @builtin(workgroup_id) workgroup_id: vec3u,
@@ -63,21 +150,63 @@
 //! }
 //! ```
 //!
-//! - Check `index < count` before using an item; a dispatch can include extra invocations.
-//! - Keep workgroup collectives outside the bounds check and grid-stride loop so
-//!   every invocation participates.
+//! The three helpers work together: `linear_invocation_index` chooses the first
+//! item, `dispatch_invocation_count` gives the stride, and `grid_stride_next`
+//! advances to the next item or returns `count` to end the loop. Together they
+//! visit every item exactly once, even when there are fewer invocations than
+//! items. Invocations whose starting index is already at or beyond `count` do
+//! no work.
 //!
-//! For a 2D or 3D grid of items, use these instead:
+//! Use `grid_stride_next` instead of an unchecked `i += stride`: near the end
+//! of the `u32` range, ordinary addition can wrap to a small index and keep the
+//! loop running. The stride must be positive; a zero stride never advances an
+//! in-range index.
 //!
-//! - Workgroup counts per axis: `div_ceil_vec2u(item_dims, workgroup_dims)` or
-//!   `div_ceil_vec3u` in `nibe_gpu::math::integer::division`.
-//! - Grid coordinate: the `global_invocation_id` builtin.
-//! - Bounds check: `all(global_invocation_id.xy < item_dims)`, or
-//!   `all(global_invocation_id < item_dims)` in 3D, before using an item. A
-//!   linear `index < count` check is not enough: rounding up pads every row, so
-//!   a padding coordinate can flatten onto a real item's index.
-//! - Linear index of a coordinate inside the grid: `flatten_2d` or `flatten_3d`
-//!   in `nibe_gpu::memory::index`.
+//! ### Handle bounds and collective participation
+//!
+//! Both patterns require a check before accessing an item. A one-item dispatch
+//! uses `i < item_count`; the grid-stride loop uses `i < count` as its loop
+//! condition. The count must describe valid elements in the buffers you access.
+//!
+//! These examples do independent work. If you add a workgroup collective or a
+//! barrier, every invocation in the workgroup must reach it in uniform control
+//! flow. Keep it outside the per-item bounds check and the grid-stride loop,
+//! whose iteration counts can differ between invocations. For a reduction over
+//! a partially filled workgroup, load only valid items, supply the reduction's
+//! neutral value for unused invocations, and have every invocation call it.
+//!
+//! ### Respect size limits
+//!
+//! The helpers accept item counts up to `4294967295`. Indices and invocation
+//! counts that exceed that value saturate instead of wrapping. The bounds
+//! checks above reject saturated indices, and grid-stride iteration still
+//! terminates. This arithmetic support does not remove device limits on buffer
+//! sizes, workgroup sizes, or dispatch dimensions.
+//!
+//! `dispatch_size_1d` requires positive `workgroup_size` and
+//! `max_per_dimension`. It always keeps `x` and `y` within that dimension limit.
+//! If you supply a limit below `1626`, a sufficiently large job can require a
+//! `z` count above the limit. Check the returned `z` before launching; if it is
+//! too large, use a legal nonempty dispatch with the grid-stride pattern.
+//!
+//! ### Process a 2D or 3D grid
+//!
+//! For an image or volume, size the dispatch independently along each data axis
+//! and use the `global_invocation_id` builtin as the item coordinate. For
+//! example, a 100 by 50 image with `(8, 8, 1)` workgroups needs `(13, 7, 1)`
+//! workgroups. In shader code, `div_ceil_vec2u(vec2u(100u, 50u), vec2u(8u))`
+//! from `nibe_gpu::math::integer::division` calculates the two counts. Use
+//! `div_ceil_vec3u` for a volume.
+//!
+//! Before accessing an item, check `all(global_invocation_id.xy < item_dims)`
+//! in 2D or `all(global_invocation_id < item_dims)` in 3D. If the grid lives in
+//! a flat buffer, convert a valid coordinate to its buffer index with
+//! `flatten_2d` or `flatten_3d` from `nibe_gpu::memory::index`.
+//!
+//! Check the coordinates before flattening. In the 100-wide image, a padding
+//! coordinate `(100, 0)` flattens to index 100, the same index as the valid
+//! coordinate `(0, 1)`. A linear bounds check alone would accept both and let
+//! two invocations access the same item.
 
 import nibe_gpu::math::integer::arith::{saturating_add_u32, saturating_mul_u32};
 import nibe_gpu::math::integer::division::div_ceil_u32;
