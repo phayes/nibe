@@ -22,6 +22,23 @@ rename the colliding helper parameter. The
 includes valid WGSL, generated MSL, a working control and a compile-only Metal
 check.
 
+## Naga rejects a loop left only by return
+
+**Platforms:** Naga 30.0.2 and Nibe's pinned Naga commit `2227b0f` (all
+backends; validation fails before code generation).
+
+**Status:** open; reported upstream only inside the closed
+[gfx-rs/wgpu#10648](https://github.com/gfx-rs/wgpu/issues/10648). Checked on
+2026-12-07.
+
+Naga rejects a function with a return type whose body ends in a `loop` that
+has no `break` and is left only through `return`, reporting ``The `return`
+expression None does not match the declared return type``. WGSL allows it.
+Nibe's own functions avoid the pattern. In your own shaders, leave the loop
+with `break` and return after it. The
+[standalone reproducer](dev/issues/naga-loop-return/README.md) includes the
+failing function and the working form.
+
 ## Floating-point behavior
 
 These rules apply to every Nibe function unless its own documentation says
