@@ -77,7 +77,7 @@ For host configuration, see [resizing the built-in scratch buffers](#resizing-th
 
 The four modules under `nibe_gpu::workgroup` are `context` (configuration and
 builtins), `arena` (general allocation over caller-owned arrays), `scratch`
-(the library's two buffers and arenas), and `dispatch` (dispatch sizing and
+(two general-purpose shared buffers and their arenas), and `dispatch` (dispatch sizing and
 indexing). The general arena measures capacity in backing-array elements;
 the scratch pools always measure it in four-byte words.
 
@@ -193,8 +193,9 @@ See the [Rust subgroup example](#setting-up-subgroups-in-rust).
 
 ## Built-in scratch buffers
 
-`nibe_gpu::workgroup::scratch` provides two buffers that applications and
-libraries can share within each workgroup:
+`nibe_gpu::workgroup::scratch` provides two general-purpose buffers that
+applications, downstream libraries, and Nibe collectives can share within each
+workgroup:
 
 - `scratch` is an `array<u32, SCRATCH_SIZE>` for ordinary values, including
   floating-point values stored through bitcasts. `SCRATCH_SIZE` defaults to

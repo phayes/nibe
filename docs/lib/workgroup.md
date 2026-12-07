@@ -889,7 +889,11 @@ public fn linear_invocation_index(workgroup_id: vec3u, num_workgroups: vec3u, lo
 
 ## Module `workgroup/scratch`
 
-Share temporary workgroup storage with Nibe collectives.
+Share general-purpose temporary workgroup storage across applications and libraries.
+
+Applications, downstream libraries, and Nibe collectives can cooperatively
+acquire and release regions of the same buffers to minimize workgroup memory
+pressure.
 
 `scratch` holds ordinary 4-byte words; `atomic_scratch` holds atomic 4-byte
 words. Their capacities are independent pipeline overrides, measured in
@@ -903,9 +907,9 @@ with the entry point's `ctx` unchanged. Acquisition returns `ARENA_EXHAUSTED`
 for zero length or insufficient space without changing existing claims.
 Regions are uninitialized. Synchronization within a region is the caller's job.
 
-Nibe collectives borrow ordinary words from the same arena. Leave their
-documented capacity free while retaining your own regions. On exhaustion,
-collectives skip accesses to the failed region and record the shortfall;
+Callers can retain regions across nested library calls, leaving each callee's
+required capacity free. Nibe collectives use the ordinary pool. On exhaustion,
+those collectives skip accesses to the failed region and record the shortfall;
 their results must be discarded. Check `scratch_max_missing` before using
 those results for indexing, controlling execution or another operation's
 preconditions. Histograms can borrow regions of `atomic_scratch`
