@@ -1,12 +1,13 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
+import nibe_gpu::collectives::histogram::{Histogram, histogram};
+import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{bucket_rank, sort_rank_bits_u32, sort_rank_u32};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 // A scrambled key for `lane` with few distinct values, set in both the high and
 // the low bits, so that many lanes share a key.
@@ -123,7 +124,7 @@ fn test_sort_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> 
     return vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@pipeline_override(ARENA_WORDS, 16u)
 @expects(vec4<bool>(true))
 fn test_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the collectives that share its storage.

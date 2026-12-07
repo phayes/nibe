@@ -41,9 +41,10 @@ page.
   (an alias gives two `array(...)` constructors different types; closed, with
   a request to file it separately). A comment on #7501 with this reproduction
   would add the pointer case.
-- **Effect on Nibe:** `nibe_gpu::collectives::histogram` avoids this issue by
-  writing `array<atomic<u32>, HISTOGRAM_POOL_SIZE>` directly in its pointer
-  parameters and caller declarations (case D below).
+- **Effect on Nibe:** the shared workgroup buffer of `nibe_gpu::core::arena`
+  avoids this issue by writing `array<atomic<u32>, ARENA_WORDS>` directly in
+  every pointer parameter and caller declaration (case D below), for example in
+  `nibe_gpu::collectives::histogram`.
 
 ## Which shapes fail
 

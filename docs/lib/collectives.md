@@ -423,21 +423,24 @@ The module requires WGSL's `unrestricted_pointer_parameters` language feature
 and a compiler that supports it. Enable the WESL flag of the same name to make
 its declarations available.
 
-Declare a workgroup array of `atomic<u32>` with `HISTOGRAM_POOL_SIZE` elements,
-and describe the part you want to use with `Histogram(first, bins)`.
-Both arguments are measured in atomic `u32` words: `Histogram(0u, 16u)` uses
-words 0 through 15 for 16 bins.
-Declaring a descriptor does not initialize its storage; the counting functions
-do that.
+The histogram's storage, called the pool here, is the shared workgroup buffer
+of `nibe_gpu::core::arena`: an `array<atomic<u32>, ARENA_WORDS>`. Describe the
+part you want to use with `Histogram(first, bins)`. Both arguments are
+measured in words: `Histogram(0u, 16u)` uses words 0 through 15 for 16 bins.
+Choose the words yourself, as the examples below do, or take them from an
+arena with `arena_acquire` so the rest of the buffer stays free for other
+code. Declaring a descriptor does not initialize its storage; the counting
+functions do that.
 
 The host must set two pipeline overrides, exposed by the examples below:
 
 - `WORKGROUP_SIZE`: the number of invocations in the workgroup, any positive
   size supported by the device.
-- `HISTOGRAM_POOL_SIZE`: the number of words in each pool. It has no default.
-  Allow one word per bin for counting, plus another word per bin for claims.
+- `ARENA_WORDS`: the number of words in the pool. It has no default.
+  Allow one word per bin for counting, plus another word per bin for claims,
+  plus whatever else shares the pool.
 
-Each pool uses `4 * HISTOGRAM_POOL_SIZE` bytes of workgroup storage, rounded
+The pool uses `4 * ARENA_WORDS` bytes of workgroup storage, rounded
 up to a multiple of 16 for the device limit. With `subgroups` enabled, the module also uses a
 4-byte workgroup variable that counts as 16 bytes toward that limit.
 See `nibe_gpu::workgroup` for workgroup configuration and subgroup setup.
@@ -450,12 +453,12 @@ fresh count, and the completed histogram remains available to `histogram_read`.
 
 This entry point counts the low four bits of up to `WORKGROUP_SIZE` keys and
 writes all 16 counts. Dispatch exactly one workgroup and set
-`HISTOGRAM_POOL_SIZE` to at least 16. Keys beyond the first workgroup's worth
+`ARENA_WORDS` to at least 16. Keys beyond the first workgroup's worth
 are not processed.
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+public import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::workgroup::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram, histogram, histogram_read,
@@ -463,7 +466,7 @@ import nibe_gpu::collectives::histogram::{
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -498,11 +501,11 @@ For an input larger than the workgroup, split counting into three phases:
 
 This entry point counts the low four bits of every key in the buffer and
 writes all 16 counts. Dispatch exactly one workgroup and set
-`HISTOGRAM_POOL_SIZE` to at least 16.
+`ARENA_WORDS` to at least 16.
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+public import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::workgroup::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram,
@@ -514,7 +517,7 @@ import nibe_gpu::collectives::histogram::{
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -560,14 +563,14 @@ above 255 have no list of their own, but can still appear as neighbours.
 The output uses compressed sparse row (CSR) storage: vertex `v`'s list runs
 from `row_starts[v]` up to, but excluding, `row_starts[v + 1]`.
 
-Dispatch exactly one workgroup. Set `HISTOGRAM_POOL_SIZE` to at least 512:
+Dispatch exactly one workgroup. Set `ARENA_WORDS` to at least 512:
 256 words for the histogram and 256 for the cursors. Allocate `neighbours`
 for at least two entries per edge, an upper bound on the number of counted
 endpoints, and keep that bound below $`2^{32}`$.
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+public import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::workgroup::WorkgroupContext;
 import nibe_gpu::collectives::histogram::{
     Histogram,
@@ -583,7 +586,7 @@ import nibe_gpu::collectives::histogram::{
 @group(0) @binding(1) var<storage, read_write> row_starts: array<u32, 257>;
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -643,10 +646,11 @@ you do not need a barrier between individual adds, reads, or claims.
 Claims reserve indices only: if invocations subsequently read each other's
 output writes, synchronize those writes for the output's address space.
 
-A pool may hold several histograms at once. For each descriptor, require
-`1 <= bins <= HISTOGRAM_POOL_SIZE` and
-`first <= HISTOGRAM_POOL_SIZE - bins`. Claim cursors occupy `bins` words
-starting at `cursors`, with `cursors <= HISTOGRAM_POOL_SIZE - bins`.
+The pool may hold several histograms, and other data, at once. For each
+descriptor, require
+`1 <= bins <= ARENA_WORDS` and
+`first <= ARENA_WORDS - bins`. Claim cursors occupy `bins` words
+starting at `cursors`, with `cursors <= ARENA_WORDS - bins`.
 Keep every live histogram and cursor range disjoint. Other collectives can
 run between phases or reads as long as they preserve these words.
 
@@ -655,23 +659,10 @@ reused. Starting a new count with `histogram_begin` (including through
 `histogram`) or preparing cursors with `histogram_claim_start` supplies the
 barrier before overwriting the previous contents. Before overwriting the words
 in any other way, every invocation must pass a `workgroupBarrier()` after its
-last read or claim. Reusing the storage ends access to the previous histogram.
+last read or claim. When the words came from `arena_acquire`, `arena_release`
+supplies that barrier. Reusing the storage ends access to the previous histogram.
 
 **Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
-
-### Pipeline overrides
-
-Module: `nibe_gpu::collectives::histogram`
-
-#### `HISTOGRAM_POOL_SIZE`
-
-```wgsl
-@if(unrestricted_pointer_parameters)
-public override HISTOGRAM_POOL_SIZE: u32;
-```
-
-The number of atomic words in each histogram pool. The host must set it when
-it creates the pipeline; it has no default.
 
 ### BinRange
 
@@ -781,7 +772,7 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
@@ -807,7 +798,7 @@ Invocation-local; compute stage only.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, bin: u32)
+public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, bin: u32)
 ```
 
 </div>
@@ -838,7 +829,7 @@ counts in `h`'s words can no longer be read.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -871,7 +862,7 @@ Invocation-local; compute stage only.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32
+public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, cursors: u32, bin: u32) -> u32
 ```
 
 </div>
@@ -905,7 +896,7 @@ barriers: the first releases whatever last used the cursors' words.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
+public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -941,7 +932,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -973,7 +964,7 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, query: u32) -> BinRange
+public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -5359,11 +5350,11 @@ functions were unchanged:
 
 This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 Another pass has already stored in `digit_offsets` where each digit's keys
-begin in `sorted`. The host sets `HISTOGRAM_POOL_SIZE` to at least 16:
+begin in `sorted`. The host sets `ARENA_WORDS` to at least 16:
 
 ```wesl
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+public import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::workgroup::WorkgroupContext;
 import nibe_gpu::collectives::histogram::Histogram;
 import nibe_gpu::collectives::sort::bucket_rank;
@@ -5372,7 +5363,7 @@ import nibe_gpu::collectives::sort::bucket_rank;
 @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
@@ -5490,7 +5481,7 @@ workgroup storage limit.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
+public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
 </div>

@@ -76,6 +76,32 @@ the example needs a barrier between writes and cross-invocation reads.
 Release synchronizes workgroup memory, not storage-buffer writes. Arenas do
 not coordinate different workgroups or manage device-wide storage lifetimes.
 
+### Share one buffer with library functions
+
+Library functions that take workgroup storage, such as
+`nibe_gpu::collectives::histogram`, take a pointer to one buffer type:
+`array<atomic<u32>, ARENA_WORDS>`. Declare one buffer of that type and
+manage it with an arena, so those functions and your own code can take
+regions of the same storage:
+
+```wesl
+public import nibe_gpu::core::arena::ARENA_WORDS;
+var<workgroup> arena: Arena;
+var<workgroup> words: array<atomic<u32>, ARENA_WORDS>;
+```
+
+Then call `arena_init(&arena, ARENA_WORDS, ctx)`. The host sets
+`ARENA_WORDS` when it creates the pipeline; it has no default. The buffer
+uses `4 * ARENA_WORDS` bytes of workgroup storage, rounded up to a multiple
+of 16 for the device limit. Write the array type out in full, not through an
+alias: Naga treats an alias as a different type when it is passed by pointer.
+
+In your own regions, read and write the words with `atomicLoad` and
+`atomicStore`. They need no atomic read-modify-write unless lanes update the
+same word, and still need barriers between one lane's write and another's
+read. Store other 32-bit types with `bitcast`, and vectors one component
+per word.
+
 ### Constants
 
 Module: `nibe_gpu::core::arena`
@@ -88,6 +114,21 @@ public const ARENA_EXHAUSTED: u32 = 0xffffffffu;
 
 Returned by `arena_acquire` when the requested length is zero or does not fit.
 Never a successful allocation offset, even at capacity `0xffffffffu`.
+
+### Pipeline overrides
+
+Module: `nibe_gpu::core::arena`
+
+#### `ARENA_WORDS`
+
+```wgsl
+public override ARENA_WORDS: u32;
+```
+
+The number of words in the shared workgroup buffer,
+`array<atomic<u32>, ARENA_WORDS>`, that library functions taking workgroup
+storage use. The host must set it when it creates the pipeline; it has no
+default.
 
 ### Arena
 

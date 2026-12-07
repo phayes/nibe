@@ -1,7 +1,8 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
+import nibe_gpu::collectives::histogram::{Histogram, histogram};
+import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{
     bucket_rank,
@@ -11,7 +12,7 @@ import nibe_gpu::collectives::sort::{
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 // Each test checks the counting rank against a closed form. Where a test also
 // calls `sort_rank_u32`, it checks it against the same closed form, never against
@@ -126,7 +127,7 @@ fn test_count_sort_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<
     return vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@pipeline_override(ARENA_WORDS, 16u)
 @expects(vec4<bool>(true))
 fn test_count_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the collectives that share its storage, including the radix sort.
@@ -215,7 +216,7 @@ fn test_count_sort_rank_distinct_back_to_back_preserves_parent_scratch(
     );
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@pipeline_override(ARENA_WORDS, 16u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_lane_modulo_three(ctx: WorkgroupContext) -> vec4<bool> {
     // Keys `0`, `1`, `2` repeat. Key `k` starts after the lanes with smaller keys,
@@ -265,7 +266,7 @@ fn test_count_bucket_rank_descending_with_ties(ctx: WorkgroupContext) -> vec2<bo
     return vec2(placed.start == later, placed.rank == lane % 4u);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@pipeline_override(ARENA_WORDS, 16u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_keeps_large_keys_apart(ctx: WorkgroupContext) -> vec4<bool> {
     // Even lanes pass `16` and odd lanes `4294967295u`. Each key is its own bucket,
@@ -331,7 +332,7 @@ fn test_count_bucket_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec
     return vec4(first.rank == lane / 2u, first_kept, second.rank == lane, second_kept);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 256u)
+@pipeline_override(ARENA_WORDS, 256u)
 @expects(vec4<bool>(true))
 fn test_count_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the counting sort rank, the radix bucket rank and the collectives

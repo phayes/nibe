@@ -1,11 +1,11 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::core::arena::{Arena, ARENA_EXHAUSTED, arena_init, arena_acquire, arena_release};
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram, histogram_read};
+import nibe_gpu::core::arena::{Arena, ARENA_EXHAUSTED, ARENA_WORDS, arena_init, arena_acquire, arena_release};
+import nibe_gpu::collectives::histogram::{Histogram, histogram, histogram_read};
 
 var<workgroup> arena: Arena;
-var<workgroup> atomic_words: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> atomic_words: array<atomic<u32>, ARENA_WORDS>;
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 16u)
+@pipeline_override(ARENA_WORDS, 16u)
 @expects(vec4<bool>(true))
 fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> vec4<bool> {
     arena_init(&arena, 16u, ctx);
@@ -32,6 +32,35 @@ fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> 
         }
         result = vec4(initial.count == WORKGROUP_SIZE, nested,
             kept.start == 0u && kept.count == WORKGROUP_SIZE, reused);
+    }
+    return result;
+}
+
+// Another user's `f32` data, stored as words in the shared buffer, survives a
+// histogram counted in the region after it.
+@pipeline_override(ARENA_WORDS, 1040u)
+@expects(vec2<bool>(true))
+fn test_arena_data_survives_a_neighbouring_histogram(ctx: WorkgroupContext) -> vec2<bool> {
+    arena_init(&arena, ARENA_WORDS, ctx);
+    let data = arena_acquire(&arena, WORKGROUP_SIZE, ctx);
+    var result = vec2<bool>(false);
+    if data != ARENA_EXHAUSTED {
+        atomicStore(&atomic_words[data + ctx.index], bitcast<u32>(f32(ctx.index) + 0.5));
+        let bins = arena_acquire(&arena, 16u, ctx);
+        var counted = false;
+        if bins != ARENA_EXHAUSTED {
+            let digit = ctx.index % 16u;
+            let range = histogram(&atomic_words, Histogram(bins, 16u), digit, digit, ctx);
+            // Lanes below `WORKGROUP_SIZE` whose index leaves remainder `digit`.
+            counted = bins == WORKGROUP_SIZE && range.count == (WORKGROUP_SIZE - digit + 15u) / 16u;
+            arena_release(&arena, bins, ctx);
+        }
+        // Every lane's store lands before any lane reads its neighbour's.
+        workgroupBarrier();
+        let next = (ctx.index + 1u) % WORKGROUP_SIZE;
+        let kept = bitcast<f32>(atomicLoad(&atomic_words[data + next])) == f32(next) + 0.5;
+        result = vec2(counted, kept);
+        arena_release(&arena, data, ctx);
     }
     return result;
 }

@@ -57,11 +57,11 @@
 //!
 //! This entry point is the scatter step of one [radix-sort](https://en.wikipedia.org/wiki/Radix_sort) pass over 4-bit digits.
 //! Another pass has already stored in `digit_offsets` where each digit's keys
-//! begin in `sorted`. The host sets `HISTOGRAM_POOL_SIZE` to at least 16:
+//! begin in `sorted`. The host sets `ARENA_WORDS` to at least 16:
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::WORKGROUP_SIZE;
-//! public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+//! public import nibe_gpu::core::arena::ARENA_WORDS;
 //! import nibe_gpu::workgroup::WorkgroupContext;
 //! import nibe_gpu::collectives::histogram::Histogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
@@ -70,7 +70,7 @@
 //! @group(0) @binding(1) var<storage, read> digit_offsets: array<u32, 16>;
 //! @group(0) @binding(2) var<storage, read_write> sorted: array<u32>;
 //!
-//! var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+//! var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 //!
 //! @compute @workgroup_size(WORKGROUP_SIZE)
 //! fn main(ctx: WorkgroupContext) {
@@ -102,7 +102,9 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
+import nibe_gpu::collectives::histogram::{Histogram, histogram};
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::collectives::scratch::scratch_1a;
 
 /// Where a lane's key falls among the workgroup's keys sorted by bucket.
@@ -221,7 +223,7 @@ fn exchange(word: u32, destination: u32, position: u32) -> u32 {
 /// @scratch 1a
 @if(unrestricted_pointer_parameters)
 public fn bucket_rank(
-    pool: ptr<workgroup, array<atomic<u32>, HISTOGRAM_POOL_SIZE>>,
+    pool: ptr<workgroup, array<atomic<u32>, ARENA_WORDS>>,
     h: Histogram,
     key: u32,
     ctx: WorkgroupContext,

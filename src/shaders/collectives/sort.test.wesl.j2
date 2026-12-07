@@ -1,12 +1,13 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::{scratch_1b, scratch_2b};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::histogram::{HISTOGRAM_POOL_SIZE, Histogram, histogram};
+import nibe_gpu::collectives::histogram::{Histogram, histogram};
+import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 {#
   Each size has a test-name suffix, WESL expressions for where its histogram
@@ -27,7 +28,7 @@ fn {{ test }}_histogram() -> Histogram {
     return Histogram({{ size.first }}, {{ size.n }});
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_lane_modulo_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` passes key `j % n` for `n` buckets. Bucket `k` holds every full round
@@ -41,7 +42,7 @@ fn test_{{ test }}_lane_modulo_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == key * rounds + min(key, rest), placed.rank == lane / {{ size.n }});
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_descending_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` passes key `last - j % n`, so the lowest lanes take the highest buckets.
@@ -58,7 +59,7 @@ fn test_{{ test }}_descending_buckets(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == start, placed.rank == lane / {{ size.n }});
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec4<bool>(true))
 fn test_{{ test }}_equal_keys_keep_lane_order(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes bucket `0`, then the last bucket.
@@ -68,7 +69,7 @@ fn test_{{ test }}_equal_keys_keep_lane_order(ctx: WorkgroupContext) -> vec4<boo
     return vec4(low.start == 0u, low.rank == lane, high.start == 0u, high.rank == lane);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_parity(ctx: WorkgroupContext) -> vec2<bool> {
     // Even lanes pass key `0` and odd lanes key `1`: evens come first, each group
@@ -79,7 +80,7 @@ fn test_{{ test }}_parity(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(placed.start == select(0u, evens, lane % 2u == 1u), placed.rank == lane / 2u);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_overflow_keys_share_one_bucket(ctx: WorkgroupContext) -> vec2<bool> {
     // Every third lane from lane `1` passes a key past the last bucket, alternating
@@ -96,7 +97,7 @@ fn test_{{ test }}_overflow_keys_share_one_bucket(ctx: WorkgroupContext) -> vec2
     return vec2(placed.start == start, placed.rank == rank);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_overflow_after_last_bucket(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `0` passes key `n`, just past the last bucket; every other lane passes the
@@ -110,14 +111,14 @@ fn test_{{ test }}_overflow_after_last_bucket(ctx: WorkgroupContext) -> vec2<boo
     );
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec2<bool>(true))
 fn test_{{ test }}_all_overflow(ctx: WorkgroupContext) -> vec2<bool> {
     let placed = bucket_rank(&pool, {{ test }}_histogram(), 4294967295u, ctx);
     return vec2(placed.start == 0u, placed.rank == ctx.index);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }})
+@pipeline_override(ARENA_WORDS, {{ size.pool }})
 @expects(vec4<bool>(true))
 fn test_{{ test }}_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> {
     // A parent keeps per-lane state in `scratch_1b` and `scratch_2b` across two calls
@@ -140,7 +141,7 @@ fn test_{{ test }}_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool>
 }
 {% endfor %}
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, 1024u)
+@pipeline_override(ARENA_WORDS, 1024u)
 @expects(vec4<bool>(true))
 fn test_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix bucket counts and pool ranges with the histogram, allocation, scan and

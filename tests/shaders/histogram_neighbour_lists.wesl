@@ -2,7 +2,7 @@
 @if(unrestricted_pointer_parameters)
 public import nibe_gpu::workgroup::WORKGROUP_SIZE;
 @if(unrestricted_pointer_parameters)
-public import nibe_gpu::collectives::histogram::HISTOGRAM_POOL_SIZE;
+public import nibe_gpu::core::arena::ARENA_WORDS;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
@@ -24,7 +24,7 @@ import nibe_gpu::collectives::histogram::{
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
 @if(unrestricted_pointer_parameters)
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)

@@ -1,7 +1,7 @@
 import nibe_gpu::workgroup::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::scratch::scratch_1a;
+import nibe_gpu::core::arena::ARENA_WORDS;
 import nibe_gpu::collectives::histogram::{
-    HISTOGRAM_POOL_SIZE,
     Histogram,
     histogram,
     histogram_add,
@@ -11,7 +11,7 @@ import nibe_gpu::collectives::histogram::{
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
-var<workgroup> pool: array<atomic<u32>, HISTOGRAM_POOL_SIZE>;
+var<workgroup> pool: array<atomic<u32>, ARENA_WORDS>;
 
 {#
   Each size has a test-name suffix, WESL expressions for where its histogram
@@ -65,7 +65,7 @@ fn {{ test }}_varying_expected(query: u32) -> vec2<u32> {
     return vec2(below, at);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_varying_adds(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` adds `j % 4` times, so some lanes add nothing; each lane also adds
@@ -91,7 +91,7 @@ fn test_{{ test }}_varying_adds(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(first_ok, again_ok);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec2<bool>(true))
 fn test_{{ test }}_totals_above_lanes(ctx: WorkgroupContext) -> vec2<bool> {
     // Lane `j` adds bin `j % n` five times and bin `n` once. Bin `b` then holds
@@ -116,7 +116,7 @@ fn test_{{ test }}_totals_above_lanes(ctx: WorkgroupContext) -> vec2<bool> {
     return vec2(bins_ok, (past.count == 0u) & (past.start == 5u * WORKGROUP_SIZE));
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_begin_clears_earlier_count(ctx: WorkgroupContext) -> vec4<bool> {
     // The first count leaves nonzero running totals in every bin. A second count
@@ -146,7 +146,7 @@ fn test_{{ test }}_begin_clears_earlier_count(ctx: WorkgroupContext) -> vec4<boo
     );
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_counts_in_sequence(ctx: WorkgroupContext) -> vec4<bool> {
     // The first count adds the last bin three times per lane. The second adds bin
@@ -179,7 +179,7 @@ fn test_{{ test }}_counts_in_sequence(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_mixed_with_collectives(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` adds bin `j % n` before and after a reduction and a one-shot count in
@@ -215,7 +215,7 @@ fn test_{{ test }}_mixed_with_collectives(ctx: WorkgroupContext) -> vec4<bool> {
     );
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_steps_preserve_scratch(ctx: WorkgroupContext) -> vec4<bool> {
     // A parent keeps per-lane state in `scratch_1a` through every step and reads it
@@ -235,7 +235,7 @@ fn test_{{ test }}_steps_preserve_scratch(ctx: WorkgroupContext) -> vec4<bool> {
     return vec4(range.count == WORKGROUP_SIZE, range.start == 0u, after_add, after_read);
 }
 
-@pipeline_override(HISTOGRAM_POOL_SIZE, {{ size.pool }}u)
+@pipeline_override(ARENA_WORDS, {{ size.pool }}u)
 @expects(vec4<bool>(true))
 fn test_{{ test }}_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<bool> {
     // Two counts in adjacent ranges run side by side: both begin, lanes add to each
