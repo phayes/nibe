@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     fs,
     path::Path,
     process::{Command, Output},
@@ -176,23 +177,30 @@ fn test_runs_every_assertion_on_the_gpu() {
     ] {
         assert!(stdout.contains(line), "missing {line:?} in:\n{stdout}");
     }
-    let sizes: Vec<u32> = stdout
-        .lines()
-        .filter_map(|line| line.strip_prefix("package::math::mixed [workgroup_size="))
-        .map(|size| size.strip_suffix(']').unwrap().parse().unwrap())
-        .collect();
-    assert!(sizes.contains(&1) && sizes.contains(&256), "{stdout}");
-    assert_eq!(
-        stdout.matches("PASS test_pass_every_lane").count(),
-        sizes.len(),
-        "every lane must pass at every selected size: {stdout}"
-    );
-    // Three invocation-local failures, plus one odd-lane failure at each size > 1.
-    let failures = 3 + sizes.iter().filter(|&&size| size > 1).count();
-    assert!(
-        stdout.contains(&format!(" passed, {failures} failed.")),
-        "{stdout}"
-    );
+    // Each mode reports its own results; check both.
+    let modes: Vec<&str> = stdout.split("Mode: ").skip(1).collect();
+    assert_eq!(modes.len(), 2, "{stdout}");
+    for mode in modes {
+        let sizes: Vec<u32> = mode
+            .lines()
+            .filter_map(|line| line.strip_prefix("package::math::mixed [workgroup_size="))
+            .map(|size| size.strip_suffix(']').unwrap().parse().unwrap())
+            .collect();
+        assert!(sizes.contains(&1) && sizes.contains(&256), "{mode}");
+        assert_eq!(
+            mode.matches("PASS test_pass_every_lane").count(),
+            sizes.len(),
+            "every lane must pass at every selected size: {mode}"
+        );
+        // Three invocation-local failures, plus one odd-lane failure at each size > 1.
+        let failures = 3 + sizes.iter().filter(|&&size| size > 1).count();
+        assert!(
+            mode.contains(&format!(
+                " passed, {failures} failed, 0 errored, 0 skipped."
+            )),
+            "{mode}"
+        );
+    }
 }
 
 #[test]
@@ -311,7 +319,7 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     let repo = fixture();
     let out = repo.path().join("out");
     let output = run(repo.path(), &["emit-wgsl", "out"]);
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 28 WGSL file(s)"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 26 WGSL file(s)"));
     success(output);
 
     // Expect seven library modules, three consumer fixtures, and four test
@@ -330,10 +338,9 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         "library/workgroup/arena.wgsl",
         "library/workgroup/context.wgsl",
         "library/workgroup/scratch.wgsl",
-        "tests/collectives/reduce.workgroup_size=64.wgsl",
-        "tests/math/float/comparison.invocation.wgsl",
-        "tests/math/integer/div_ceil.invocation.wgsl",
-        "tests/math/integer/div_ceil.workgroup_size=64.wgsl",
+        "tests/collectives/reduce.wgsl",
+        "tests/math/float/comparison.wgsl",
+        "tests/math/integer/div_ceil.wgsl",
     ];
     let expected: Vec<String> = ["plain", "subgroups"]
         .iter()
@@ -352,8 +359,9 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     assert!(content(&format!("subgroups/{fixture}")).contains("@builtin(num_subgroups)"));
 
     // Check the functions that start shader execution: the reduction fixture
-    // has one, and the library has none. Workgroup test entry points use size 64;
-    // tests without a workgroup argument use size 1.
+    // has one, and the library has none. Workgroup test entry points take their
+    // size from an override with no value; tests without a workgroup argument
+    // use size 1.
     assert_eq!(
         content(&format!("plain/{fixture}"))
             .matches("@compute")
@@ -361,16 +369,21 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         1
     );
     assert!(!content(&format!("plain/{reduction}")).contains("@compute"));
-    let tests = content("plain/tests/collectives/reduce.workgroup_size=64.wgsl");
-    assert!(tests.contains("@compute @workgroup_size(64)"));
-    assert_eq!(
-        tests.matches("@compute").count(),
-        tests.matches("@compute @workgroup_size(64)").count()
+    let tests = content("plain/tests/collectives/reduce.wgsl");
+    let sizes: BTreeSet<&str> = tests
+        .split("@compute @workgroup_size(")
+        .skip(1)
+        .map(|rest| &rest[..rest.find(')').unwrap()])
+        .collect();
+    assert_eq!(sizes.len(), 1, "{sizes:?}");
+    let size = sizes.first().unwrap();
+    assert!(
+        tests.contains(&format!("override {size}: u32;")),
+        "{size} is not an override without a value"
     );
     assert!(tests.contains("fn test_reduce_sum_lane_indices_u32("));
     assert!(
-        content("plain/tests/math/integer/div_ceil.invocation.wgsl")
-            .contains("@compute @workgroup_size(1)")
+        content("plain/tests/math/integer/div_ceil.wgsl").contains("@compute @workgroup_size(1)")
     );
 
     // Repeating the command preserves file names. Declaration order can vary

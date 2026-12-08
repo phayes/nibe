@@ -1,6 +1,6 @@
 //! Generate, document, validate, and test the Nibe WESL shader library.
 //!
-//! Run `nibe --help` for commands. The reusable shader test API is in [`mod@test`].
+//! Run `nibe --help` for commands. Shader tests run through the niffer crate.
 
 mod check;
 mod cli;
@@ -13,7 +13,6 @@ mod query;
 mod repository;
 mod scratch;
 mod shader;
-pub mod test;
 mod test_command;
 mod tint;
 mod types;

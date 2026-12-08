@@ -81,26 +81,24 @@ buffers' tag names and the `scratch(...)` template helper. [`src/shader.rs`](../
 provides shared WESL linking and Naga validation. Fixtures under `tests/shaders/` exercise entry points,
 resource bindings, and consumer imports.
 
-The Rust API in [`src/test/mod.rs`](../../src/test/mod.rs) owns test compilation,
-expectation parsing, GPU execution, and structured reports. Its implementation
-is split across `compile.rs`, `expectation.rs`, `gpu.rs`, and `report.rs` in
-that directory. Tests accept no argument, a lane index, or a builtin input
-struct; the harness receives contexts directly as entry-point parameters
-and passes them unchanged to tests. Tests can declare storage buffers in bind
-group 1, filled with a value and shared with setup dispatches that run first. Subgroup validation
-and device requirements are explicit compile options. Repository checks compile
-both subgroup modes, and GPU runs report unsupported subgroup coverage as skipped.
-Tests always build with the WESL flag `unrestricted_pointer_parameters`, which
+Shader tests are compiled and run by [niffer](https://github.com/phayes/niffer),
+a separate crate that owns test compilation, expectation parsing, GPU execution,
+and reports. Nibe depends on it by git revision, since it isn't on crates.io.
+niffer and Nibe pin the same commit of the wgpu fork, so the build has one
+copy of Naga and wgpu.
+
+[`src/test_command.rs`](../../src/test_command.rs) is Nibe's niffer client. It
+renders the test templates and describes the suite: a `plain` mode and a
+`subgroups` mode, the required and optional workgroup sizes, and
+`nibe_gpu::workgroup::context::WORKGROUP_SIZE` set to each test's workgroup
+size. niffer's own report format is used for terminal output. GPU runs report
+the `subgroups` mode as skipped on adapters without subgroup support.
+Both modes enable the WESL flag `unrestricted_pointer_parameters`, which
 enables library functions that take pointers to storage. `nibe check` also
 links every library module and fixture without it, so the default build stays
-valid on Naga releases that lack the feature.
-It remains a module in the binary target.
-
-[`src/test_command.rs`](../../src/test_command.rs) is the API's repository-specific
-client: it renders Nibe's templates, supplies test configurations, and formats
-terminal output. [`tests/test_api.rs`](../../tests/test_api.rs) contains Rust
-client examples. For shader authors, [writing tests](testing.md) describes the
-supported test format and execution behavior.
+valid on Naga releases that lack the feature. For shader authors,
+[writing tests](testing.md) describes the supported test format and execution
+behavior.
 
 [CI](../../.github/workflows/ci.yml) runs formatting, Clippy, Rust tests,
 `nibe check`, and `nibe test`. The GPU Rust tests and the shader suite run
@@ -124,7 +122,8 @@ shader with Tint to catch these. It only compiles; it does not run shaders.
   WGSL for every library module, consumer fixture, and shader test. It writes
   each once without the `subgroups` feature, under `plain/`, and once with it,
   under `subgroups/`. Both enable the `unrestricted_pointer_parameters` flag.
-  Test modules are written for one workgroup size.
+  Each test module is written once, with its workgroup size left as an
+  `override` without a value.
 - [`tools/tint-check/check.py`](../../tools/tint-check/check.py) compiles each
   file in headless Chrome, using a software adapter, so no GPU is needed. It
   adds the `enable subgroups;` directive to files under `subgroups/`, which

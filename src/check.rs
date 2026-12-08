@@ -44,12 +44,7 @@ pub fn run(root: &Path) -> Result<()> {
             }
         }
     }
-    let plans = [
-        crate::test_command::compile(root, &library)?,
-        crate::test_command::compile_subgroups(root, &library)?,
-    ];
-    crate::test_command::ensure_every_module_tested(&plans.iter().collect::<Vec<_>>())?;
-    let tests: usize = plans.iter().map(|plan| plan.tests().len()).sum();
+    let tests = crate::test_command::compile(root, &library)?.tests();
     println!(
         "Generated sources are fresh. {scratch_functions} public function(s) match their @scratch tags. \
          {count} downstream shader fixture(s) and {tests} GPU test(s) compiled and validated."

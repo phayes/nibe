@@ -8,10 +8,7 @@
 //!
 //! `pcg_u32` and `lowbias32_u32` have no such crate and are not covered here.
 
-#[path = "../src/test/mod.rs"]
-pub mod shader_test;
-
-use shader_test::{CompileOptions, Configuration, ScalarValue, TestInput};
+use niffer::{CompileOptions, Configuration, Runner, ScalarValue, TestInput};
 use std::{fmt::Write, path::Path};
 use twox_hash::XxHash32;
 use wesl::resolver::{FileResolver, Router, VirtualResolver};
@@ -201,7 +198,7 @@ fn hashes_match_third_party_oracles() {
         workgroups: vec![Configuration::new(format!("workgroup_size={LANES}"), LANES)],
         ..Default::default()
     };
-    let plan = shader_test::compile(
+    let compiled = niffer::compile(
         &TestInput {
             resolver: &resolver,
             modules,
@@ -209,22 +206,23 @@ fn hashes_match_third_party_oracles() {
         &options,
     )
     .unwrap();
+    let [(_, plan)] = compiled.plans.as_slice() else {
+        panic!("expected one mode, got {}", compiled.plans.len());
+    };
     assert_eq!(plan.tests().len(), SUBJECTS.len());
-    let report = pollster::block_on(shader_test::Runner::new())
-        .unwrap()
-        .run(&plan)
-        .unwrap();
+    let report = Runner::new().unwrap().run(plan);
 
     // Name the input, oracle hash and lane of every mismatch.
     let mut mismatches = String::new();
     for outcome in &report.outcomes {
         // Each lane checks every `LANES`-th case, so fewer lanes would skip cases.
-        assert_eq!(outcome.actual.len(), LANES as usize);
+        let lanes = outcome.actual().map_or(0, <[_]>::len);
+        assert_eq!(lanes, LANES as usize, "{:?}", outcome.status);
         let index = SUBJECTS
             .iter()
             .position(|subject| outcome.id.module.ends_with(subject.function))
             .unwrap();
-        for failure in &outcome.failures {
+        for failure in outcome.failures() {
             let ScalarValue::U32(case) = failure.actual else {
                 panic!("unexpected result {:?}", failure.actual);
             };

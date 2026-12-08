@@ -189,8 +189,9 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    insert or float atomic add), built on the value-level helpers. MOPMesh is
    moving to the fork, so these no longer wait on upstream Naga; see E.
 
-   Nibe's tooling builds against `phayes/wgpu` branch `nibe/inline-pass`,
-   pinned in `Cargo.toml` to the head of the draft Naga inline pass
+   Nibe's tooling and niffer build against `phayes/wgpu` branch
+   `nibe/inline-pass-31` (wgpu 31), pinned in both `Cargo.toml` files to the
+   same commit of the draft Naga inline pass
    ([gfx-rs/wgpu#10355](https://github.com/gfx-rs/wgpu/pull/10355)), which
    implements the feature. Code that needs it sits behind the WESL flag
    `unrestricted_pointer_parameters` (named after the WGSL feature), so the

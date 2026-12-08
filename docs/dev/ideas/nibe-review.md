@@ -92,7 +92,7 @@ Do not make multi-dispatch host orchestration a mandatory part of the core WESL 
 
 ## 3. Testing strategy
 
-Sources: [test API](../../src/test/mod.rs), [CLI client](../../src/test_command.rs),
+Sources: [niffer](https://github.com/phayes/niffer), [CLI client](../../src/test_command.rs),
 [check.rs](../../src/check.rs), [CI workflow](../../.github/workflows/ci.yml).
 
 ### Shader tests
@@ -104,10 +104,10 @@ magnitudes.
 
 ### Host-backed tests
 
-The public `test` module provides compilation, GPU execution, typed results,
-and caller-supplied devices. Rust client examples live in
-[`tests/test_api.rs`](../../tests/test_api.rs). Keep host reference calculations
-and their assertions in Rust tests, reusing this API where it fits.
+The niffer crate provides compilation, GPU execution, typed results, and
+caller-supplied devices; [`tests/hash_oracle.rs`](../../tests/hash_oracle.rs)
+is an example client. Keep host reference calculations and their assertions in
+Rust tests, reusing niffer where it fits.
 
 Independent reference libraries, deterministic randomized inputs, input-buffer
 support, and multiple-workgroup execution remain useful extensions. Reference

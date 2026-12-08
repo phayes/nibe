@@ -18,13 +18,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Number of invocations (parallel shader calls) per workgroup in emitted
-/// workgroup tests. Tests without a workgroup argument use size 1 instead.
-///
-/// Emission uses one size for compiler checks; it does not check behavior
-/// across the range of sizes used by `nibe test`.
-pub const TEST_WORKGROUP_SIZE: u32 = 64;
-
 /// Name of the output directory, directly under the output root, that holds
 /// the files emitted with the WESL `subgroups` feature enabled.
 pub const SUBGROUPS_DIR: &str = "subgroups";
@@ -54,10 +47,11 @@ const MODES: &[(&str, &[(&str, bool)])] = &[
 ///
 /// - `library/<module>.wgsl`: one library module with all its public functions.
 /// - `fixtures/<name>.wgsl`: one consumer fixture from `tests/shaders/`.
-/// - `tests/<module>.<configuration>.wgsl`: one GPU test module with its
-///   generated entry points (the functions used to start shader execution).
-///   The configuration is `invocation`, with workgroup size 1, for tests that
-///   take no workgroup argument, and `workgroup_size=64` for the rest.
+/// - `tests/<module>.wgsl`: one GPU test module with its generated entry
+///   points (the functions used to start shader execution). Workgroup sizes
+///   and the library's `WORKGROUP_SIZE` are left as `override` declarations
+///   without values, so the files suit compiler checks but need those values
+///   supplied before they can run.
 ///
 /// Uses the current templates, so `shaders/` need not be up to date. No GPU is
 /// needed, and tests are compiled but not executed.
@@ -76,6 +70,7 @@ pub fn run(root: &Path, out: &Path) -> Result<usize> {
     generate::files(out).with_context(|| format!("cannot write into {}", out.display()))?;
     let library = generate::render(root, Templates::Library)?;
     let fixtures = root.join("tests/shaders");
+    let tests = test_command::compile(root, library.path())?;
     let mut written = 0;
     for &(mode, features) in MODES {
         let mode_dir = out.join(mode);
@@ -96,17 +91,20 @@ pub fn run(root: &Path, out: &Path) -> Result<usize> {
             written += 1;
         }
 
-        // Write each test module once per configuration; its tests share the WGSL.
-        let subgroups = features.iter().any(|&(name, on)| name == "subgroups" && on);
-        let plan =
-            test_command::compile_mode(root, library.path(), &[TEST_WORKGROUP_SIZE], subgroups)?;
+        // Write each test module once; all its tests and configurations share the WGSL.
+        let (_, plan) = tests
+            .plans
+            .iter()
+            .find(|(test_mode, _)| test_mode.name == mode)
+            .with_context(|| format!("the test suite has no `{mode}` mode"))?;
         let mut seen = BTreeSet::new();
         for test in plan.tests() {
-            let id = test.id();
-            let module = id.module.trim_start_matches("package::").replace("::", "/");
-            let target = mode_dir
-                .join("tests")
-                .join(format!("{module}.{}.wgsl", id.configuration));
+            let module = test
+                .id()
+                .module
+                .trim_start_matches("package::")
+                .replace("::", "/");
+            let target = mode_dir.join("tests").join(format!("{module}.wgsl"));
             if seen.insert(target.clone()) {
                 write(&target, test.wgsl())?;
                 written += 1;

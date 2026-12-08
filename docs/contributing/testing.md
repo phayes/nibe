@@ -59,7 +59,10 @@ This runs all shader tests and requires a GPU. It uses the current
 templates, so you do not need to run `nibe generate` first. Tests are not
 written into the generated `shaders/` library.
 
-To run only some tests, pass one or more filters, for example:
+To run only some tests, pass one or more filters. A test runs when its full
+name, such as `package::stats::online_stats::test_online_stats_two_samples_f32`,
+contains any filter. Because every name starts with `package::`, the filter
+`package` matches every test. For example:
 
 ```sh
 # Every test in one module
@@ -116,9 +119,12 @@ vector, matrix, or array constructors. For example:
 @expects(array<u32, 5>(0u, 3u, 0xffffffffu, 7u, 10u))
 ```
 
-Named constants, arithmetic such as `@expects(2u + 2u)`, and calls to ordinary
-functions are not supported in the attribute. Use a boolean predicate when
-the expected result needs a calculation.
+The expression may also be any WGSL constant expression, one that can be
+worked out before the shader runs, such as `@expects(2u + 2u)` or
+`@expects(abs(-1))`. It is evaluated on its own, so it cannot use named
+constants, functions declared in a shader, or test arguments such as `lane`.
+A builtin name always means the WGSL builtin. Use a boolean predicate when the
+expected result depends on shader declarations or runtime calculations.
 
 Boolean expectations include `@expects(true)`,
 `@expects(false)` or `@expects(vec2<bool>(true, false))`.
@@ -205,23 +211,20 @@ fn test_matrix_product() -> mat2x2f {
 Tests with no arguments run once. To test a cooperative workgroup operation,
 give the test one `lane: u32` argument. Nibe calls it on every lane at
 workgroup sizes **1, 2, 3, 7, 8, 31, 32, 64, 127, 128, 255, and 256**.
-Every lane must pass at every baseline size. `nibe check` compiles these
-baseline configurations without a GPU, with subgroups both disabled and enabled.
-`nibe test` executes both modes when the adapter supports `SUBGROUP`; otherwise
-it reports the subgroup mode as `SKIP` and still runs the baseline. Subgroup
-sizes are implementation-selected, not pipeline overrides. The reusable API's
-`CompileOptions.enable_subgroups` enables Naga's subgroup capability and marks
-tests as requiring `SUBGROUP`; WESL feature flags are configured separately in
-`CompileOptions.features`. Caller-owned devices must enable that device feature.
+Every lane must pass at every baseline size. Tests run in two modes: `plain`,
+with the WESL `subgroups` flag off, and `subgroups`, with it on and subgroup
+operations allowed. `nibe check` compiles both modes without a GPU.
+`nibe test` runs both when the adapter supports `SUBGROUP`; otherwise it
+reports every test in the `subgroups` mode as skipped and still runs `plain`.
+Subgroup sizes are chosen by the GPU, not set by pipeline overrides.
 
-On a capable adapter, `nibe test` also selects **257, 511, 512, 1023, and
-1024** invocations, subject to the device's invocation and X-dimension limits.
-The runner requests the adapter's compute and buffer limits, then checks each
-specialized test's workgroup storage and result-buffer requirements. Optional
-configurations that exceed those limits are reported as `SKIP`; baseline
-configurations remain mandatory and resource failures are errors. The output
-identifies the adapter/backend and the workgroup sizes actually executed.
-Skipped configurations do not establish correctness at those sizes.
+`nibe test` also tries **257, 511, 512, 1023, and 1024** invocations. Each
+test at one of these sizes runs only if it fits the device's limits, such as
+its invocation, X-dimension, workgroup storage and buffer limits; otherwise it
+is reported as skipped. Baseline sizes are mandatory, and a test that exceeds
+a limit there is an error. The output identifies the adapter and backend, and
+the workgroup sizes actually executed in each mode. Skipped configurations do
+not establish correctness at those sizes.
 
 ```wesl
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -398,6 +401,18 @@ numbered matrix assertions run down each column before moving to the next.
 For workgroup tests, the report also identifies the workgroup size and failing
 lanes. Long failure lists are abbreviated.
 
-`nibe test` exits nonzero for failed tests or errors that prevent execution.
-If no GPU is available, it reports `GPU tests NOT RUN`; that is not a passing
-test run. Fix compilation errors before investigating numerical failures.
+Each mode ends with its totals, such as
+`20844 passed, 0 failed, 0 errored, 0 skipped.` Totals count each
+test/configuration pair, so a function tested at several sizes counts once per
+size. A test that could not run, for example because a baseline size exceeds a
+device limit, is listed as `ERROR` with the reason; the remaining tests still
+run. Skips are summarized by reason, and `-v` lists each one.
+
+`nibe test` exits nonzero for compilation errors, failed or errored tests, or
+when no GPU is available (`no GPU adapter available`). Skipped tests alone
+don't make it fail, so check the totals to confirm what ran. Fix compilation
+errors before investigating numerical failures.
+
+The test format and runner come from [niffer](https://github.com/phayes/niffer),
+which also provides a Rust API for running shader tests from Rust code, as
+`tests/hash_oracle.rs` does.

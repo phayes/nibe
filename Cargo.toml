@@ -16,8 +16,11 @@ clap = { version = "4.6", features = ["derive"] }
 minijinja = { version = "2.12", features = ["loader"] }
 # naga and wgpu come from the draft Naga inline pass (gfx-rs/wgpu#10355), which
 # adds WGSL's `unrestricted_pointer_parameters`. Both are pinned to the same
-# commit of our fork so only one copy of naga is built.
-naga = { git = "https://github.com/phayes/wgpu", rev = "2227b0f3898bc606d07ef5c5614961d49741beba", features = ["wgsl-in"] }
+# commit of our fork (branch `nibe/inline-pass-31`) as niffer, so only one copy
+# of naga and wgpu is built.
+naga = { git = "https://github.com/phayes/wgpu", rev = "644baca7df94cbb4f20115c440abb5247a1f211b", features = ["wgsl-in"] }
+# Shader test harness for `nibe test` and `nibe check`; not yet on crates.io.
+niffer = { git = "https://github.com/phayes/niffer", rev = "03abc6f54f3d6270f684522f51e62a153af7ad5f" }
 # wgsl-analyzer's WGSL/WESL parser and formatter (wgslfmt) are not published on
 # crates.io; both are pinned to the same commit so generated output stays stable.
 parser = { git = "https://github.com/wgsl-analyzer/wgsl-analyzer", rev = "80733ae34d7b972a45a185df68ca9c2adf5bda5b" }
@@ -28,7 +31,7 @@ tempfile = "3.27"
 toml = "1.1"
 walkdir = "2.5"
 wesl = "=0.6.0"
-wgpu = { git = "https://github.com/phayes/wgpu", rev = "2227b0f3898bc606d07ef5c5614961d49741beba" }
+wgpu = { git = "https://github.com/phayes/wgpu", rev = "644baca7df94cbb4f20115c440abb5247a1f211b" }
 wgsl-formatter = { git = "https://github.com/wgsl-analyzer/wgsl-analyzer", rev = "80733ae34d7b972a45a185df68ca9c2adf5bda5b" }
 
 [dev-dependencies]
