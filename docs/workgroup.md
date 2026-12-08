@@ -225,8 +225,11 @@ workgroup; initialize a region's contents before reading them.
 
 Nibe's reductions, scans and sorting functions borrow ordinary scratch regions.
 Applications can keep their own regions live across those calls if they leave
-enough free capacity for the callee. Histograms accept a buffer pointer, so they
-can use regions of `atomic_scratch` or application-owned storage. Releasing a
+enough free capacity for the callee. The default `collectives::histogram` and
+the collections in `collections::workgroup` take their storage from these
+buffers; their raw forms, `collectives::raw::histogram` and
+`collections::workgroup::raw`, accept a buffer pointer, so they can use regions
+of `atomic_scratch` or application-owned storage. Releasing a
 region lets later calls reuse the same memory, reducing the need for separate
 per-library buffers. Small algorithm-local variables remain separate.
 

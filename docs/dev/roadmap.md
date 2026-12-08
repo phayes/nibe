@@ -14,8 +14,9 @@ flag are now usable by it. Library work next, in order:
 1. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
    MOPMesh's `radix_sort`, `scan` and `reduce`.
 
-`collections::hash_map`, the atomic `collections::bitset` operations and
-`collections::id_counter` (ID allocation for MOPMesh's growth phase) are done.
+`collections::device::hash_map`, the atomic `collections::device::bitset`
+operations and `collections::device::id_counter` (ID allocation for MOPMesh's
+growth phase) are done.
 
 Also: the arena-backed workgroup sort needs fresh performance measurements
 after its scratch allocation and synchronization changes. Measure the cost of
@@ -27,10 +28,23 @@ functions that take textures, needs its policy decided first.
 
 ## Shared workgroup arenas
 
-`workgroup::arena` provides collective stack allocation over caller-owned workgroup
-storage. The core checks capacity; callers currently enforce ownership and
-reverse-order release. Arenas retain their largest allocation shortfall and can
-merge it into caller-owned storage atomics for host readback and retry.
+`workgroup::arena` provides collective allocation over caller-owned workgroup
+storage from two ends: a stack for temporary regions, released in reverse
+order, and a pool of fixed-size blocks, released in any order. Both scratch
+buffers in `workgroup::scratch` use it. The core checks capacity; callers
+enforce ownership and release order. Arenas retain their largest allocation
+shortfall and can merge it into caller-owned storage atomics for host
+readback and retry.
+
+Done: workgroup collections and histograms in two layers. `collections::workgroup::raw`
+and `collectives::raw::histogram` take the caller's buffers; `collections::workgroup`
+and `collectives::histogram` place their storage in the scratch buffers and take
+only a handle. Storage-buffer collections are in `collections::device`. See the
+[workgroup memory note](ideas/workgroup-memory-model.md).
+
+- [ ] **Sort memory variants.** Rework the workgroup sort to a low-memory
+  default and a separately named fast variant, as the workgroup memory note
+  describes, so sorts coexist with live pool claims at the default sizes.
 
 - [ ] **Host-side lifetime checking.** Define module contracts for claims,
   borrowing, and releases, then check composed entry points for overlapping live
@@ -182,11 +196,11 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    `unrestricted_pointer_parameters` (named after the WGSL feature), so the
    default build still works on stock Naga. Nibe's own checks and tests build
    with the flag on, and `nibe check` also links the library and fixtures
-   without it. Flagged today: `collectives::histogram` and
+   without it. Flagged today: `collectives::raw::histogram` and
    `sort::bucket_rank` (which take the caller's workgroup storage as a pool),
-   the `workgroup::arena` functions, `scratch_report_exhaustion`,
-   `collections::hash_map`, the atomic `collections::bitset` operations,
-   `collections::id_counter`, and `sort_segment_u32`.
+   the default `collectives::histogram`, the `workgroup::arena` functions,
+   `scratch_report_exhaustion`, everything in `collections::device` and
+   `collections::workgroup`, and `sort_segment_u32`.
    Consumers that build without the flag get none of these. Return to a
    crates.io wgpu once the feature ships in a release.
 
@@ -207,10 +221,11 @@ E. **Storage-pointer collections and atomics** (behind the flag, built on the
    value-level helpers of C). From MOPMesh's `patch_map.wesl` and its growth
    phase.
 
-   Done: `collections::hash_map`, a stable-slot concurrent hash table (see
-   the [design note](ideas/gpu-hash-map.md)); atomic set, clear, claim and
-   count in `collections::bitset`, for storage and workgroup memory; and
-   `collections::id_counter`, which hands out consecutive IDs from a counter
+   Done: `collections::device::hash_map`, a stable-slot concurrent hash table
+   (see the [design note](ideas/gpu-hash-map.md)); atomic set, clear, claim and
+   count in `collections::device::bitset` and, for workgroup memory,
+   `collections::workgroup::raw::bitset`; and
+   `collections::device::id_counter`, which hands out consecutive IDs from a counter
    with a capacity check (`id_counter_take` all or nothing,
    `id_counter_take_up_to` partial, `id_counter_take_batch` one request per
    workgroup), and adds refused IDs to a saturating word for the host. The
@@ -281,10 +296,10 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `free_bit` (`flip.wesl`) | `collections::bitset` `bitset_first_clear` |
 | `flip_priority` | `hash::integer` `lowbias32_u32(index ^ seed)` |
 | `is_finite_position` | `all(is_finite_bits_vec3u(bits))` from `bits::float::classify` |
-| `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` `histogram_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` with 256 bins (needs the `unrestricted_pointer_parameters` flag) |
+| `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` (or `collectives::raw::histogram` for caller-placed storage) `histogram_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` with 256 bins (needs the `unrestricted_pointer_parameters` flag) |
 | `CsrRow`, `row_from_count`, `row_length` | `collections::csr` |
-| `map_find`, `map_set`, `map_claim`, `map_erase`, `map_clear` (`patch_map.wesl`) | `collections::hash_map` `hash_map_find`, `hash_map_insert_exclusive`, `hash_map_insert_if_absent`, `hash_map_erase`, `hash_map_clear`, keeping MOPMesh's header, erase counter and `map_take` (needs the flag) |
-| Atomic claim loops on bitset words (`flip.wesl`, `cavity_migrate.wesl`) | `collections::bitset` `bitset_try_set_storage`, `bitset_try_clear_storage`, `bitset_claim_storage` (needs the flag) |
+| `map_find`, `map_set`, `map_claim`, `map_erase`, `map_clear` (`patch_map.wesl`) | `collections::device::hash_map` `hash_map_find`, `hash_map_insert_exclusive`, `hash_map_insert_if_absent`, `hash_map_erase`, `hash_map_clear`, keeping MOPMesh's header, erase counter and `map_take` (needs the flag) |
+| Atomic claim loops on bitset words (`flip.wesl`, `cavity_migrate.wesl`) | `collections::device::bitset` `bitset_try_set`, `bitset_try_clear`, `bitset_claim` (needs the flag) |
 | `count_digits` (`radix_sort.wesl`) | `collectives::histogram` `histogram` with 16 bins (needs the flag) |
 | `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank_u32` up to 64 lanes, `bucket_rank` with 16 buckets above (needs the flag) |
 | `sort_rows` (`build_patch_rows.wesl`) | `collectives::sort` `sort_segment_u32` for rows of any length (needs the flag); for rows that fit one workgroup, also `count_sort_rank_u32` or the radix ranks |
@@ -393,8 +408,8 @@ mesh-specific and stay in MOPMesh.
     - atomic — Compare-and-exchange utilities, atomic floating-point operations
       implemented through integer atomics, and synchronization contracts.
       Planned with MOPMesh adoption E. The compare-and-exchange loops written
-      so far live with their users: `collections::hash_map`, and
-      `collections::id_counter` for MOPMesh's ID allocation. Float atomics stay deferred: `centroid_bounds` uses plain
+      so far live with their users: `collections::device::hash_map`, and
+      `collections::device::id_counter` for MOPMesh's ID allocation. Float atomics stay deferred: `centroid_bounds` uses plain
       `atomicMin` and `atomicMax` on `encode_ordered` bits, and vertex normals
       are gathered without atomics.
     - Device-wide radix sort (MOPMesh `radix_sort.wesl`) needs MOPMesh
@@ -490,8 +505,10 @@ mesh-specific and stay in MOPMesh.
       and an error bound on `t` so secondary rays can avoid hitting the
       surface they start on.
     - collections — Queues and sparse arrays. A hash set is
-      `collections::hash_map` with one word per entry; its follow-ups are under
-      MOPMesh adoption E.
+      `collections::device::hash_map` with one word per entry, or a workgroup
+      `hash_map` with no value words; its follow-ups are under MOPMesh
+      adoption E. Possibly double hashing for the device hash map, which the
+      workgroup map uses, once host builders and readers can follow it.
     - spatial — Device-wide BVH build (needs adoption D) and traversal.
 
     At this stage, Nibe should provide most of the foundational functionality required by MOPMesh.

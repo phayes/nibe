@@ -41,6 +41,28 @@ buffers, not their peak capacity. Successful computation requires sufficient fre
 space; failed acquisitions must take a uniform return path before indexing or
 releasing the failed region. Results from a failed operation must be discarded.
 
+## Offer raw and default layers
+
+Collections that live in a storage buffer shared across workgroups go in
+`collections::device` and take the caller's buffer. Collections and
+collectives that live in workgroup memory come in two layers:
+
+- The **raw** layer (`collections::workgroup::raw::*`,
+  `collectives::raw::histogram`) takes the workgroup arrays as pointers to
+  `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` or `array<u32, SCRATCH_SIZE>`, plus
+  a descriptor of where the data lives. It claims no scratch buffer.
+- The **default** layer, under the plain name (`collections::workgroup::*`,
+  `collectives::histogram`), is a thin hand-written wrapper: a collective
+  `*_create` acquires storage from the scratch buffers, a matching
+  `*_destroy` or `*_release` frees it, and the other functions forward to the
+  raw layer with `&scratch` or `&atomic_scratch`. Collections use the pool
+  end; temporary algorithms such as histograms use the stack end.
+
+Give both layers the same function names; modules may share names. Types
+and constants live in the raw module, because the generated modules cannot
+re-export them. Tag each default function with exactly the buffers it reaches:
+a forwarding function that only touches keys may need only `atomic`.
+
 ## Acquire, borrow and release
 
 `scratch_acquire(length, ctx)` and `atomic_scratch_acquire(length, ctx)` reserve
