@@ -52,16 +52,21 @@ collectives that live in workgroup memory come in two layers:
   `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` or `array<u32, SCRATCH_SIZE>`, plus
   a descriptor of where the data lives. It claims no scratch buffer.
 - The **default** layer, under the plain name (`collections::workgroup::*`,
-  `collectives::histogram`), is a thin hand-written wrapper: a collective
+  `collectives::histogram`), is a hand-written wrapper: a collective
   `*_create` acquires storage from the scratch buffers, a matching
-  `*_destroy` or `*_release` frees it, and the other functions forward to the
-  raw layer with `&scratch` or `&atomic_scratch`. Collections use the pool
-  end; temporary algorithms such as histograms use the stack end.
+  `*_destroy` or `*_release` frees it, and the other functions call the raw
+  layer with `&scratch` or `&atomic_scratch`. Collections use the pool end;
+  temporary algorithms such as histograms use the stack end.
 
-Give both layers the same function names; modules may share names. Types
-and constants live in the raw module, because the generated modules cannot
-re-export them. Tag each default function with exactly the buffers it reaches:
-a forwarding function that only touches keys may need only `atomic`.
+The default layer may offer a smaller, higher-level API than the raw one.
+For example, the default `collections::workgroup::hash_map` stores one value
+per key and offers only insert, get and remove; slots, several value words per
+key, custom hashes and erased-entry reuse stay in the raw module. Where a
+default function does the same job as a raw one, give it the same name;
+modules may share names. Types and constants live in the raw module, because
+the generated modules cannot re-export them. Tag each default function with
+exactly the buffers it reaches: a function that only touches keys, such as a
+hash map's clear, needs only `atomic`.
 
 ## Acquire, borrow and release
 

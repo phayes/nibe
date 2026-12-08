@@ -1,11 +1,9 @@
 import nibe_gpu::collections::workgroup::hash_map::{
-    hash_map_clear, hash_map_contains, hash_map_contains_hashed, hash_map_create, hash_map_destroy,
-    hash_map_erase, hash_map_erase_hashed, hash_map_find, hash_map_find_hashed,
-    hash_map_insert_exclusive, hash_map_insert_exclusive_hashed, hash_map_insert_if_absent,
-    hash_map_insert_if_absent_hashed, hash_map_ok, hash_map_read_value, hash_map_write_value,
+    hash_map_clear, hash_map_create, hash_map_destroy, hash_map_get, hash_map_insert, hash_map_ok,
+    hash_map_remove,
 };
-import nibe_gpu::collections::workgroup::raw::hash_map::{hash_map_missing, hash_map_new};
-import nibe_gpu::collectives::reduce::reduce_sum_u32;
+import nibe_gpu::collections::workgroup::raw::hash_map::{hash_map_full, hash_map_new, hash_map_present};
+import nibe_gpu::collectives::reduce::{reduce_max_u32, reduce_min_u32, reduce_sum_u32};
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::workgroup::scratch::{
@@ -14,41 +12,150 @@ import nibe_gpu::workgroup::scratch::{
 };
 
 // Results of single-invocation sequences, published by lane 0 to every lane.
-var<workgroup> outcome: array<u32, 10>;
+var<workgroup> outcome: array<u32, 8>;
 
-// With 64 atomic words, atomic pool blocks hold one word.
+// The tests that reduce use 64 atomic words, in one-word pool blocks, and
+// 1100 ordinary words, in 18-word pool blocks. A map's values then take one
+// block at the top, leaving the reductions' `WORKGROUP_SIZE` stack words free
+// at every tested size up to 1024.
 
-// Every lane inserts `index % 7`; the lane that adds a key records its index,
-// and after a barrier every lane reads back a holder of its own key. The
-// ordinary buffer's 18-word blocks leave room beside the values for the
-// reductions' `WORKGROUP_SIZE` words at every tested size up to 1024.
+// Every lane inserts the shared key 42 and its own key `index % 7`, each with
+// a value unique to the lane. Exactly one insert of each key wins, and after a
+// barrier every lane reads the winner's value. A second insert of each key
+// reports `present` and leaves the value unchanged.
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 1100u)
-@expects(vec4<bool>(true))
-fn test_hash_map_default_round_trip_through_scratch(ctx: WorkgroupContext) -> vec4<bool> {
-    let map = hash_map_create(16u, 2u, 9u, ctx);
-    var result = vec4<bool>(false);
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_hash_map_default_duplicate_inserts_keep_first_value(ctx: WorkgroupContext) -> array<bool, 6> {
+    let map = hash_map_create(16u, ctx);
+    var result = array<bool, 6>();
     if hash_map_ok(map) {
         let key = ctx.index % 7u;
-        let inserted = hash_map_insert_if_absent(map, key);
-        if inserted.status == hash_map_new {
-            hash_map_write_value(map, inserted.slot, 0u, ctx.index);
+        let shared_status = hash_map_insert(map, 42u, 1000u + ctx.index);
+        let own_status = hash_map_insert(map, key, 100u + ctx.index);
+        workgroupBarrier();
+        let first_value = hash_map_get(map, 42u, 0xffffffffu);
+        let own = hash_map_get(map, key, 0xffffffffu);
+
+        // Keys go at the top of the atomic buffer, values at the top of the
+        // ordinary one.
+        result[0] = map.keys_first == 48u && map.values_first == 1082u && map.values_per_entry == 1u;
+
+        // One winner for the shared key, and every lane reads its value.
+        let shared_winners = reduce_sum_u32(u32(shared_status == hash_map_new), ctx);
+        let shared_low = reduce_min_u32(first_value, ctx);
+        let shared_high = reduce_max_u32(first_value, ctx);
+        result[1] = shared_winners == 1u && shared_low == shared_high && first_value - 1000u < WORKGROUP_SIZE;
+        result[2] = shared_status != hash_map_new || first_value == 1000u + ctx.index;
+
+        // One winner per own key. The winner of key `k` is read by every lane
+        // whose index is `k` modulo 7, so the lanes' reads sum to each winning
+        // value times its key's lane count.
+        let own_winners = reduce_sum_u32(u32(own_status == hash_map_new), ctx);
+        let key_lanes = (WORKGROUP_SIZE + 6u - key) / 7u;
+        let winner_total = reduce_sum_u32(select(0u, (100u + ctx.index) * key_lanes, own_status == hash_map_new), ctx);
+        let read_total = reduce_sum_u32(own, ctx);
+        result[3] = own_winners == min(WORKGROUP_SIZE, 7u) && read_total == winner_total
+            && own % 7u == (100u + key) % 7u;
+        result[4] = own_status != hash_map_new || own == 100u + ctx.index;
+        workgroupBarrier();
+
+        // Inserting again finds the key and keeps the first value.
+        let again = hash_map_insert(map, 42u, 7u) == hash_map_present && hash_map_insert(map, key, 7u) == hash_map_present;
+        workgroupBarrier();
+        result[5] = again && hash_map_get(map, 42u, 0u) == first_value && hash_map_get(map, key, 0u) == own;
+        workgroupBarrier();
+        hash_map_destroy(map, ctx);
+    }
+    return result;
+}
+
+// A full map of four keys refuses a fifth with `full`, still reports its own
+// keys as `present` without changing their values, and returns the fallback
+// for keys it doesn't hold.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 64u)
+@expects(array<u32, 8>(0u, 2u, 1u, 20u, 21u, 22u, 23u, 777u))
+fn test_hash_map_default_full_present_and_fallback(ctx: WorkgroupContext) -> array<u32, 8> {
+    let map = hash_map_create(4u, ctx);
+    var result = array<u32, 8>();
+    if hash_map_ok(map) {
+        if ctx.index == 0u {
+            var news = 0u;
+            for (var i = 0u; i < 4u; i++) {
+                news += u32(hash_map_insert(map, 10u + i, 20u + i) == hash_map_new);
+            }
+            outcome[0] = 4u - news;
+            outcome[1] = hash_map_insert(map, 14u, 30u);
+            outcome[2] = hash_map_insert(map, 11u, 31u);
         }
-        let winners = reduce_sum_u32(u32(inserted.status == hash_map_new), ctx);
         workgroupBarrier();
-        let slot = hash_map_find(map, key);
-        let holder = hash_map_read_value(map, slot, 0u);
-        // Keys go at the top of the atomic buffer; untouched words keep the default value.
-        result.x = map.keys_first == 48u && winners == min(WORKGROUP_SIZE, 7u);
-        result.y = slot == inserted.slot && holder % 7u == key && holder < WORKGROUP_SIZE;
-        result.z = hash_map_read_value(map, slot, 1u) == 9u;
+        result[0] = outcome[0];
+        result[1] = outcome[1];
+        result[2] = outcome[2];
+        for (var i = 0u; i < 4u; i++) {
+            result[3u + i] = hash_map_get(map, 10u + i, 777u);
+        }
+        result[7] = hash_map_get(map, 14u, 777u);
         workgroupBarrier();
-        // Exactly one erase of each key wins and fills its values.
-        let erased = hash_map_erase(map, key, 4u);
-        let erase_winners = reduce_sum_u32(u32(erased != hash_map_missing), ctx);
+        hash_map_destroy(map, ctx);
+    }
+    return result;
+}
+
+// Every lane removes each of a full map's four keys, plus a missing key:
+// exactly one removal of each key wins. Removed keys read as the fallback, and
+// the map stays full, even for a removed key, until a clear. After the clear
+// the old keys are gone, though their value words still hold old values, and
+// the map takes four new entries again.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 1100u)
+@expects(array<u32, 8>(4u, 777u, 2u, 2u, 0u, 50u, 777u, 2u))
+fn test_hash_map_default_remove_then_clear(ctx: WorkgroupContext) -> array<u32, 8> {
+    let map = hash_map_create(4u, ctx);
+    var result = array<u32, 8>();
+    if hash_map_ok(map) {
+        if ctx.index == 0u {
+            for (var i = 0u; i < 4u; i++) {
+                _ = hash_map_insert(map, 10u + i, 20u + i);
+            }
+        }
         workgroupBarrier();
-        result.w = erase_winners == winners && !hash_map_contains(map, key)
-            && hash_map_read_value(map, slot, 0u) == 4u;
+        var removed = 0u;
+        for (var i = 0u; i < 5u; i++) {
+            removed += u32(hash_map_remove(map, 10u + i));
+        }
+        result[0] = reduce_sum_u32(removed, ctx);
+        workgroupBarrier();
+        // Any stored value (20 to 23) would pull the minimum below the fallback.
+        var lowest = 0xffffffffu;
+        for (var i = 0u; i < 4u; i++) {
+            lowest = min(lowest, hash_map_get(map, 10u + i, 777u));
+        }
+        result[1] = lowest;
+        if ctx.index == 0u {
+            outcome[0] = hash_map_insert(map, 14u, 30u);
+            outcome[1] = hash_map_insert(map, 10u, 30u);
+        }
+        workgroupBarrier();
+        result[2] = outcome[0];
+        result[3] = outcome[1];
+
+        // Clear, then reuse: one key with a new value, then three more fill
+        // the map before a fifth is refused.
+        hash_map_clear(map, ctx);
+        if ctx.index == 0u {
+            outcome[2] = hash_map_insert(map, 11u, 50u);
+            for (var i = 0u; i < 3u; i++) {
+                _ = hash_map_insert(map, 20u + i, 60u + i);
+            }
+            outcome[3] = hash_map_insert(map, 23u, 63u);
+        }
+        workgroupBarrier();
+        result[4] = outcome[2];
+        result[5] = hash_map_get(map, 11u, 777u);
+        result[6] = hash_map_get(map, 12u, 777u);
+        result[7] = outcome[3];
         workgroupBarrier();
         hash_map_destroy(map, ctx);
     }
@@ -61,7 +168,7 @@ fn test_hash_map_default_round_trip_through_scratch(ctx: WorkgroupContext) -> ve
 @pipeline_override(SCRATCH_SIZE, 64u)
 @expects(vec4u(4294967295u, 24u, 0u, 0u))
 fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) -> vec4u {
-    let map = hash_map_create(64u, 1u, 0u, ctx);
+    let map = hash_map_create(64u, ctx);
     let keys_missing = atomic_scratch_max_missing(ctx);
     let values_missing = scratch_max_missing(ctx);
     let whole = scratch_acquire(64u, ctx);
@@ -70,39 +177,40 @@ fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) ->
 }
 
 // Room for keys but not values: creation gives the keys back, so the whole
-// atomic buffer is free again, and records the ordinary shortfall.
+// atomic buffer is free again, and records the ordinary shortfall of 64 value
+// words, in one-word blocks, against 40 available.
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
-@pipeline_override(SCRATCH_SIZE, 64u)
-@expects(vec4u(4294967295u, 0u, 0u, 64u))
+@pipeline_override(SCRATCH_SIZE, 40u)
+@expects(vec4u(4294967295u, 0u, 0u, 24u))
 fn test_hash_map_default_create_releases_keys_when_values_fail(ctx: WorkgroupContext) -> vec4u {
-    let map = hash_map_create(32u, 4u, 0u, ctx);
+    let map = hash_map_create(64u, ctx);
     let atomic_whole = atomic_scratch_acquire(64u, ctx);
     if atomic_whole != ARENA_EXHAUSTED { atomic_scratch_release(atomic_whole, ctx); }
-    // 128 value words in 1-word blocks, against 64 available.
     return vec4u(map.keys_first, atomic_whole, atomic_scratch_max_missing(ctx), scratch_max_missing(ctx));
 }
 
-// A set takes no value words. Tables destroyed out of order free their blocks
-// for reuse, and destroying all of them frees both buffers.
+// Maps destroyed out of order free their blocks for reuse: destroying the
+// first of two maps lets a third take its place, each map keeps its own
+// values, and destroying the rest frees both buffers.
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 64u)
-@expects(array<u32, 7>(56u, 48u, 56u, 0u, 1u, 0u, 0u))
-fn test_hash_map_default_tables_destroy_in_any_order(ctx: WorkgroupContext) -> array<u32, 7> {
-    let a = hash_map_create(8u, 0u, 0u, ctx);
-    let b = hash_map_create(8u, 1u, 0u, ctx);
-    // The set leaves the whole ordinary stack free above b's values.
-    let stack = scratch_acquire(56u, ctx);
+@expects(array<u32, 10>(56u, 56u, 48u, 48u, 56u, 56u, 0u, 1u, 0u, 0u))
+fn test_hash_map_default_maps_destroy_in_any_order(ctx: WorkgroupContext) -> array<u32, 10> {
+    let a = hash_map_create(8u, ctx);
+    let b = hash_map_create(8u, ctx);
+    // The stack end keeps the 48 words below b's values.
+    let stack = scratch_acquire(48u, ctx);
     if stack != ARENA_EXHAUSTED { scratch_release(stack, ctx); }
     if hash_map_ok(a) { hash_map_destroy(a, ctx); }
-    let c = hash_map_create(8u, 0u, 0u, ctx);
+    let c = hash_map_create(8u, ctx);
     var kept = 0u;
     if hash_map_ok(b) && hash_map_ok(c) {
         if ctx.index == 0u {
-            _ = hash_map_insert_if_absent(b, 5u);
-            _ = hash_map_insert_if_absent(c, 5u);
+            _ = hash_map_insert(b, 5u, 7u);
+            _ = hash_map_insert(c, 5u, 8u);
         }
         workgroupBarrier();
-        kept = u32(hash_map_contains(b, 5u) && hash_map_contains(c, 5u) && !hash_map_contains(b, 6u));
+        kept = u32(hash_map_get(b, 5u, 0u) == 7u && hash_map_get(c, 5u, 0u) == 8u && hash_map_get(b, 6u, 0u) == 0u);
         workgroupBarrier();
         hash_map_destroy(b, ctx);
         hash_map_destroy(c, ctx);
@@ -111,43 +219,5 @@ fn test_hash_map_default_tables_destroy_in_any_order(ctx: WorkgroupContext) -> a
     if atomic_whole != ARENA_EXHAUSTED { atomic_scratch_release(atomic_whole, ctx); }
     let whole = scratch_acquire(64u, ctx);
     if whole != ARENA_EXHAUSTED { scratch_release(whole, ctx); }
-    return array<u32, 7>(a.keys_first, b.keys_first, c.keys_first, stack, kept, atomic_whole, whole);
-}
-
-// The `_hashed` and exclusive forms through the default layer. With every key
-// starting at entry 0 of four, keys 10 to 13 step by 3 (literals from an
-// independent CPU evaluation of probe_stride), filling entries 0, 3, 2 and 1.
-// Erasing 11 leaves a tombstone at entry 3 that only an exclusive insert
-// reuses. Clearing then empties the table and resets the values to the default value.
-@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
-@pipeline_override(SCRATCH_SIZE, 64u)
-@expects(array<u32, 10>(0u, 3u, 2u, 1u, 3u, 77u, 3u, 0u, 9u, 0u))
-fn test_hash_map_default_hashed_exclusive_and_clear(ctx: WorkgroupContext) -> array<u32, 10> {
-    let map = hash_map_create(4u, 1u, 5u, ctx);
-    var result = array<u32, 10>();
-    if hash_map_ok(map) {
-        if ctx.index == 0u {
-            for (var i = 0u; i < 4u; i++) {
-                outcome[i] = hash_map_insert_if_absent_hashed(map, 10u + i, 0u).slot;
-            }
-            outcome[4] = hash_map_erase_hashed(map, 11u, 0u, 77u);
-            outcome[5] = hash_map_read_value(map, 3u, 0u);
-            let reused = hash_map_insert_exclusive_hashed(map, 14u, 0u);
-            outcome[6] = select(hash_map_missing, reused.slot, reused.status == hash_map_new);
-            outcome[7] = u32(hash_map_contains_hashed(map, 11u, 0u));
-        }
-        hash_map_clear(map, 9u, ctx);
-        if ctx.index == 0u {
-            outcome[8] = select(0u, hash_map_read_value(map, 2u, 0u), hash_map_find_hashed(map, 12u, 0u) == hash_map_missing);
-            // The default hash finds the key it inserted after the clear.
-            let fresh = hash_map_insert_exclusive(map, 12u);
-            outcome[9] = u32(fresh.status != hash_map_new || hash_map_find(map, 12u) != fresh.slot);
-        }
-        workgroupBarrier();
-        for (var i = 0u; i < 10u; i++) {
-            result[i] = outcome[i];
-        }
-        hash_map_destroy(map, ctx);
-    }
-    return result;
+    return array<u32, 10>(a.keys_first, a.values_first, b.keys_first, b.values_first, c.keys_first, c.values_first, stack, kept, atomic_whole, whole);
 }

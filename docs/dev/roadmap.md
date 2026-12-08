@@ -505,7 +505,7 @@ mesh-specific and stay in MOPMesh.
       and an error bound on `t` so secondary rays can avoid hitting the
       surface they start on.
     - collections — Queues and sparse arrays. A hash set is
-      `collections::device::hash_map` with one word per entry, or a workgroup
+      `collections::device::hash_map` with one word per entry, or a raw workgroup
       `hash_map` with no value words; its follow-ups are under MOPMesh
       adoption E.
     - collections — A dedicated workgroup hash set, designed independently of

@@ -3668,67 +3668,81 @@ public fn bitset_try_set(flags: WorkgroupBitset, bit: u32) -> bool
 
 ## Module `collections/workgroup/hash_map` (unstable)
 
-Store `u32` keys and their values in Nibe's workgroup scratch memory, shared
-by the invocations of one workgroup. Create a table, insert and look up keys
-from any invocation, then destroy it. You pass only the table's handle.
+Map `u32` keys to `u32` values in Nibe's workgroup scratch memory, shared
+by the invocations of one workgroup. Create a map, insert and look up keys
+from any invocation, then destroy it. You pass only the map's handle.
 
-The table's keys live at the pool end of `atomic_scratch` and its values at
-the pool end of `scratch` (see `nibe_gpu::workgroup::scratch`), so tables
-may be destroyed in any order and stay live across other collectives. To
-place a table in your own arrays, use
-`nibe_gpu::collections::workgroup::raw::hash_map`, which also explains the
-phases, erasing, and probing that apply here. The handle type
-`WorkgroupHashMap` and the statuses `hash_map_new`, `hash_map_present`,
-`hash_map_full` and `hash_map_missing` are declared there.
+The map's keys live at the pool end of `atomic_scratch` and its values at
+the pool end of `scratch` (see `nibe_gpu::workgroup::scratch`), so maps may
+be destroyed in any order and stay live across other collectives. The
+handle type `WorkgroupHashMap` and the statuses `hash_map_new`,
+`hash_map_present` and `hash_map_full` are declared in
+`nibe_gpu::collections::workgroup::raw::hash_map`. That module also places
+a table in your own arrays, with several value words per key, entry slots,
+custom hashes and erased entries that inserts can reuse.
+
+Keys may range from `0u` through `0xfffffffdu`; the two largest values are
+reserved.
+
+
+<h3 id="collections-workgroup-hash_map-phases">Phases</h3>
+
+
+A **phase** is the time between two `workgroupBarrier()` calls that every
+invocation reaches, in workgroup-uniform control flow. The collective
+functions bring their own barriers. Within each phase, choose one kind of
+operation:
+
+- **Insert** keys with `hash_map_insert`, from any invocations at once.
+- **Get** values with `hash_map_get`. A value written in an insert phase is
+  visible only after the barrier that ends that phase.
+- **Remove** keys with `hash_map_remove`, from any invocations at once.
+
+Removing a key frees no room for later inserts. Only `hash_map_clear`
+recovers capacity.
 
 
 <h3 id="collections-workgroup-hash_map-size-the-scratch-buffers">Size the scratch buffers</h3>
 
 
-A table of `capacity` entries uses `capacity` atomic words and
-`capacity * values_per_entry` ordinary words, each rounded up to whole
-blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` and `SCRATCH_POOL_BLOCK_WORDS`
-words. `ATOMIC_SCRATCH_SIZE` defaults to one word per invocation, at least
-32; raise it with its pipeline override for larger tables.
+A map of `capacity` entries uses `capacity` atomic words and `capacity`
+ordinary words, each rounded up to whole blocks of
+`ATOMIC_SCRATCH_POOL_BLOCK_WORDS` and `SCRATCH_POOL_BLOCK_WORDS` words.
+`ATOMIC_SCRATCH_SIZE` defaults to one word per invocation, at least 32;
+raise it with its pipeline override for larger maps. Searches slow down as
+a map fills, so choose a capacity above the number of keys you expect.
 
 
 <h3 id="collections-workgroup-hash_map-example">Example</h3>
 
 
-Each invocation inserts its key; the invocation that adds a key records its
-own index as the value, and after a barrier every invocation reads the
-index recorded for its key. Every invocation calls the collective functions
-in uniform control flow.
+Each invocation inserts its key with its own index as the value. Only the
+first insert of each key stores its value, so after a barrier every
+invocation reads the index of one invocation that holds its key. Every
+invocation calls the collective functions in uniform control flow.
 
 ```wesl
 import nibe_gpu::collections::workgroup::hash_map::{
-    hash_map_create, hash_map_destroy, hash_map_find, hash_map_insert_if_absent,
-    hash_map_ok, hash_map_read_value, hash_map_write_value,
+    hash_map_create, hash_map_destroy, hash_map_get, hash_map_insert, hash_map_ok,
 };
-import nibe_gpu::collections::workgroup::raw::hash_map::{hash_map_missing, hash_map_new};
 import nibe_gpu::workgroup::context::WorkgroupContext;
 
-// Returns the index of an invocation that inserted `key`, or `hash_map_missing`.
+// Returns the index of an invocation that inserted `key`, or `0xffffffffu`
+// if the map could not be created or was full.
 fn first_holder(key: u32, ctx: WorkgroupContext) -> u32 {
-    let map = hash_map_create(64u, 1u, 0u, ctx);
-    var holder = hash_map_missing;
+    let map = hash_map_create(64u, ctx);
+    var holder = 0xffffffffu;
     if hash_map_ok(map) {
-        let inserted = hash_map_insert_if_absent(map, key);
-        if inserted.status == hash_map_new {
-            hash_map_write_value(map, inserted.slot, 0u, ctx.index);
-        }
+        _ = hash_map_insert(map, key, ctx.index);
         workgroupBarrier();
-        let slot = hash_map_find(map, key);
-        if slot != hash_map_missing {
-            holder = hash_map_read_value(map, slot, 0u);
-        }
+        holder = hash_map_get(map, key, 0xffffffffu);
         hash_map_destroy(map, ctx);
     }
     return holder;
 }
 ```
 
-Check `hash_map_ok` before using a table: creation fails when either buffer
+Check `hash_map_ok` before using a map: creation fails when either buffer
 lacks room, and records the shortfall that `scratch_max_missing` and
 `atomic_scratch_max_missing` report.
 
@@ -3736,11 +3750,15 @@ lacks room, and records the shortfall that `scratch_max_missing` and
 
 ### hash_map_clear
 
-Empties the table `map` and sets every value word to `default_value`.
-Workgroup collective with two barriers, as in the raw module's
-`hash_map_clear`.
+Removes every key from `map`, restoring its full capacity. Workgroup
+collective; compute stage only.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+Every invocation must call in uniform control flow with the same `map`,
+passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
+first lets earlier accesses to the map finish, the second publishes the
+empty map.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="hash_map_clear" data-axes="">
 
@@ -3750,51 +3768,7 @@ Workgroup collective with two barriers, as in the raw module's
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_clear(map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
-```
-
-</div>
-
-</div>
-
-### hash_map_contains
-
-Returns true if `key` is in the table; as the raw module's
-`hash_map_contains`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_contains" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_contains">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_contains`
-
-```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_contains(map: WorkgroupHashMap, key: u32) -> bool
-```
-
-</div>
-
-</div>
-
-### hash_map_contains_hashed
-
-Returns true if `key`, whose starting hash is `hash`, is in the table; as
-the raw module's `hash_map_contains_hashed`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_contains_hashed" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_contains_hashed">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_contains_hashed`
-
-```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_contains_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -> bool
+public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -3803,18 +3777,16 @@ public fn hash_map_contains_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -
 
 ### hash_map_create
 
-Creates an empty table of `capacity` entries, each with `values_per_entry`
-value words set to `default_value`, and returns its handle. Workgroup
-collective; compute stage only.
+Creates an empty map with room for `capacity` keys and returns its handle.
+Workgroup collective; compute stage only.
 
-Every invocation must call in uniform control flow with the same arguments,
-passing the entry point's `ctx` unchanged. `capacity` must be a power of
-two, and `capacity * values_per_entry` must fit in `u32`. The result is
-workgroup-uniform.
+Every invocation must call in uniform control flow with the same
+`capacity`, a power of two, passing the entry point's `ctx` unchanged. The
+result is workgroup-uniform.
 
 Check the result with `hash_map_ok`. On failure, nothing stays allocated,
 and the buffer that lacked room records the shortfall. Destroy a successful
-table with `hash_map_destroy`. Uses up to six workgroup barriers.
+map with `hash_map_destroy`. Uses up to six workgroup barriers.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -3826,7 +3798,7 @@ table with `hash_map_destroy`. Uses up to six workgroup barriers.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_create(capacity: u32, values_per_entry: u32, default_value: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
+public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
 ```
 
 </div>
@@ -3835,12 +3807,12 @@ public fn hash_map_create(capacity: u32, values_per_entry: u32, default_value: u
 
 ### hash_map_destroy
 
-Frees the table `map`. Workgroup collective; compute stage only.
+Frees the map `map`. Workgroup collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same `map`,
 a successful result of `hash_map_create` not yet destroyed, passing the
 entry point's `ctx` unchanged. Every invocation must have finished using
-the table. Never pass a failed handle. Uses up to four workgroup barriers.
+the map. Never pass a failed handle. Uses up to four workgroup barriers.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -3859,181 +3831,59 @@ public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext)
 
 </div>
 
-### hash_map_erase
+### hash_map_get
 
-Removes `key`, fills its value words with `default_value`, and returns its
-slot, or `hash_map_missing`; as the raw module's `hash_map_erase`.
+Returns the value of `key` in `map`, or `fallback` if the key isn't there.
 Invocation-local.
+
+Sees inserts and their values from before the last barrier. Call in a
+phase of gets, not during inserts or removes; see the module's "Phases"
+section. `key` must be at most `0xfffffffdu`.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
-<div class="nibe-variants" data-family="hash_map_erase" data-axes="">
+<div class="nibe-variants" data-family="hash_map_get" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_erase">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_get">
 
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_erase`
+#### `nibe_gpu::collections::workgroup::hash_map::hash_map_get`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_erase(map: WorkgroupHashMap, key: u32, default_value: u32) -> u32
+@if(unrestricted_pointer_parameters) @must_use
+public fn hash_map_get(map: WorkgroupHashMap, key: u32, fallback: u32) -> u32
 ```
 
 </div>
 
 </div>
 
-### hash_map_erase_hashed
+### hash_map_insert
 
-Removes `key`, whose starting hash is `hash`, fills its value words with
-`default_value`, and returns its slot, or `hash_map_missing`; as the raw
-module's `hash_map_erase_hashed`. Invocation-local.
+Adds `key` with the value `value`, unless `key` is already in `map`.
+Invocation-local.
+
+Returns `hash_map_new` if this call added the key and stored `value`;
+`hash_map_present` if the key was already there, or another invocation
+added it during this call, leaving its value unchanged; or `hash_map_full`
+if the map has no room for the key. When several invocations insert the
+same key at once, exactly one gets `hash_map_new`, and its value is the
+one kept. Other invocations can read the value with `hash_map_get` only
+after the next barrier.
+
+Call only in a phase of inserts; see the module's "Phases" section. `key`
+must be at most `0xfffffffdu`.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
-<div class="nibe-variants" data-family="hash_map_erase_hashed" data-axes="">
+<div class="nibe-variants" data-family="hash_map_insert" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_erase_hashed">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert">
 
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_erase_hashed`
-
-```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_erase_hashed(map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### hash_map_find
-
-Returns the slot of `key`'s entry, or `hash_map_missing`; as the raw
-module's `hash_map_find`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_find" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_find">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_find`
-
-```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_find(map: WorkgroupHashMap, key: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### hash_map_find_hashed
-
-Returns the slot of the entry of `key`, whose starting hash is `hash`, or
-`hash_map_missing`; as the raw module's `hash_map_find_hashed`.
-Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_find_hashed" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_find_hashed">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_find_hashed`
-
-```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_find_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### hash_map_insert_exclusive
-
-Adds `key` unless it is already there, reusing erased entries; as the raw
-module's `hash_map_insert_exclusive`, with one inserter per key in a phase.
-Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_insert_exclusive" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert_exclusive">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert_exclusive`
+#### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_insert_exclusive(map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
-```
-
-</div>
-
-</div>
-
-### hash_map_insert_exclusive_hashed
-
-Adds `key`, whose starting hash is `hash`, unless it is already there,
-reusing erased entries; as the raw module's
-`hash_map_insert_exclusive_hashed`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_insert_exclusive_hashed" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert_exclusive_hashed">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert_exclusive_hashed`
-
-```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_insert_exclusive_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
-```
-
-</div>
-
-</div>
-
-### hash_map_insert_if_absent
-
-Adds `key` unless it is already there; as the raw module's
-`hash_map_insert_if_absent`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_insert_if_absent" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert_if_absent">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert_if_absent`
-
-```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_insert_if_absent(map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
-```
-
-</div>
-
-</div>
-
-### hash_map_insert_if_absent_hashed
-
-Adds `key`, whose starting hash is `hash`, unless it is already there; as
-the raw module's `hash_map_insert_if_absent_hashed`. Invocation-local.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_insert_if_absent_hashed" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert_if_absent_hashed">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert_if_absent_hashed`
-
-```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_insert_if_absent_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
+public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32
 ```
 
 </div>
@@ -4042,7 +3892,7 @@ public fn hash_map_insert_if_absent_hashed(map: WorkgroupHashMap, key: u32, hash
 
 ### hash_map_ok
 
-Returns true if `map` is a table `hash_map_create` succeeded in creating.
+Returns true if `map` is a map `hash_map_create` succeeded in creating.
 
 <div class="nibe-variants" data-family="hash_map_ok" data-axes="">
 
@@ -4059,49 +3909,27 @@ public fn hash_map_ok(map: WorkgroupHashMap) -> bool
 
 </div>
 
-### hash_map_read_value
+### hash_map_remove
 
-Returns value word `word` of entry `slot` of the table `map`.
+Removes `key` from `map`, and returns true if this call removed it.
+Invocation-local.
 
-Read only in a phase after the one that wrote the word. Requires
-`slot < capacity` and `word < values_per_entry`. Invocation-local.
+When several invocations remove the same key at once, exactly one gets
+true. Removing a key frees no room for later inserts; only
+`hash_map_clear` does. Call only in a phase of removes; see the module's
+"Phases" section. `key` must be at most `0xfffffffdu`.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
-<div class="nibe-variants" data-family="hash_map_read_value" data-axes="">
+<div class="nibe-variants" data-family="hash_map_remove" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_read_value">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_remove">
 
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_read_value`
-
-```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_read_value(map: WorkgroupHashMap, slot: u32, word: u32) -> u32
-```
-
-</div>
-
-</div>
-
-### hash_map_write_value
-
-Sets value word `word` of entry `slot` of the table `map` to `value`.
-
-Only one invocation may write an entry's words in a phase, such as the one
-whose insert returned `hash_map_new`. Requires `slot < capacity` and
-`word < values_per_entry`. Invocation-local.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
-<div class="nibe-variants" data-family="hash_map_write_value" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_write_value">
-
-#### `nibe_gpu::collections::workgroup::hash_map::hash_map_write_value`
+#### `nibe_gpu::collections::workgroup::hash_map::hash_map_remove`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_write_value(map: WorkgroupHashMap, slot: u32, word: u32, value: u32)
+public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 ```
 
 </div>
