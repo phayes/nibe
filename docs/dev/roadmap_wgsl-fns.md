@@ -101,6 +101,7 @@ Read this before porting anything.
 | `sdfGyroid` | `sdf::primitives` `sdf_gyroid_vec3f` | A signed field, not a distance: dividing by √3 gives a bound. Uses the opposite handedness from upstream (pass `point.yxz` to match), and the sign of `scale` doesn't change the result. |
 | `easeIn`, `easeOut`, `easeInOut` | `math::interpolation` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
 | `backIn`, `backOut` | `math::interpolation` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
+| `rotate2D` | `transforms::rotation` `rotate_2d`, `rotation_matrix_2d` | Adds a `mat2x2f` constructor. Requires an angle from −π to π for the stated accuracy. |
 
 ## Port directly
 
@@ -111,7 +112,6 @@ preconditions to add while porting.
 
 | Function | Notes |
 | --- | --- |
-| `rotate2D` | Consider adding a `mat2x2` rotation constructor alongside it. |
 | `sdfRotate` | Inverse Euler XYZ rotation about a pivot. The order isn't documented upstream: the code applies the inverse of `Rx·Ry·Rz`. Document the convention, or fold it into quaternion and matrix constructors. |
 
 ### Phase 5: signal
@@ -238,8 +238,8 @@ polynomials of its own.
 
 ## When to port
 
-- **With Phase 4 (transforms):** `rotate2D` and the Euler rotation, folded into the
-  rotation and quaternion design.
+- **With Phase 4 (transforms):** the Euler rotation, folded into the rotation
+  and quaternion design.
 - **With Phase 5:** noise depends on the hash module and should be ported as one
   unit (gradient noise, value noise, fBm, domain warp). Also colour and the
   cubic Bézier.

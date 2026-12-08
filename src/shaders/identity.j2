@@ -2,11 +2,10 @@
   Shared identity values for operations that combine one value per lane
   (shader invocation). An identity is the value a lane passes when it has
   nothing to contribute, such as zero for a sum or one for a product.
-  Import these macros to use the value and document it:
+  Import the macro to use the value:
 
-      {% from "identity.j2" import collective_identity, collective_identity_doc %}
+      {% from "identity.j2" import collective_identity %}
       {% set identity = collective_identity(op, t) %}
-      {{ collective_identity_doc(op, t) }}
 
   `op` is `"sum"`, `"product"`, `"min"`, `"max"`, `"and"`, `"or"` or `"xor"`,
   and `t` is a scalar or vector type from the registry; a vector identity
@@ -58,16 +57,5 @@ bitcast<f32>(0x7f7fffffu)
 {{ t.zero }}
 {%- else -%}
 {{ "-" ~ f32_max() if t.kind == "float" else literal(t, t.min) }}
-{%- endif -%}
-{%- endmacro %}
-
-{# Emits one public `///` comment naming the identity value for operation `op` and scalar type `t`. #}
-{% macro collective_identity_doc(op, t) -%}
-{%- if t.kind == "float" and op == "min" -%}
-/// The identity is `{{ collective_identity(op, t) }}`, the largest finite `f32`.
-{%- elif t.kind == "float" and op == "max" -%}
-/// The identity is `{{ collective_identity(op, t) }}`, the most negative finite `f32`.
-{%- else -%}
-/// The identity is `{{ collective_identity(op, t) }}`.
 {%- endif -%}
 {%- endmacro %}

@@ -109,9 +109,7 @@ Decisions to revisit. None blocks the work above.
   and the scans, and the one spelling of the largest finite `f32`, also used
   by `geom::box`. It replaced
   two copies of the same table. Decide whether a shared file is the right
-  home, or whether each template should state its own identities. It also
-  still defines `collective_identity_doc`, which nothing calls; remove it or
-  use it, depending on the next item.
+  home, or whether each template should state its own identities.
 - [ ] **Explain the `bitcast` identity in the reduction and scan docs.** For
   `f32` minimum and maximum, the docs tell inactive lanes to pass
   `bitcast<f32>(0x7f7fffffu)`, with no word on what it is. The value is the
