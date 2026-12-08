@@ -348,6 +348,7 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 - **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. Still open: normal-map decode and blends, Bayer dither, and distance-band LOD.
 - **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
 - **Later candidates done:** `smoothstep_or_step` in `math::interpolation`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count, not procgena D2's jump hash.
+- **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*_f32`), `filtering::binomial` (stone's 7-tap binomial), and `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position rather than two unorm components, and the snorm delta pair stores the value with `quantize_snorm` rather than as a unorm of `v * 0.5 + 0.5`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
 
 ### Deviations from this plan
@@ -415,21 +416,9 @@ These are reusable but lower priority.
   crossings (stone `generate.wesl:233–280`), a regularized QEF vertex fit
   (stone `dc.wesl:37`), a 3×3 solve (stone `dc.wesl:25`), and quad
   triangulation by shortest diagonal.
-- **SDF:** sphere with analytic gradient, polynomial smooth subtraction
-  carrying the gradient (stone `field.wesl:52,58`), and a 2D rounded box with
-  its normal (plant `trample.wesl:127`).
-- **`diff`:** central-difference gradient from six samples (stone
-  `generate.wesl:156`).
-- **Encodings:** hemi-octahedral mapping and spherical-cap warps (impostor
-  `layout.wesl:104–147`), magnitude-ordered vector packing for `atomicMax`
-  (plant `common.wesl:519`), and quantized pair packing (`common.wesl:360`).
 - **Sorted-offset predecessor search** (core `instanced_attach.wesl:200`,
   clump `batch.wesl:499–544`, 5 copies): moved into area 5 as
   `collections::search`.
-- **Filters:** 7-tap binomial with boundary renormalization (stone
-  `place.wesl:394`).
-- **Colour:** average-preserving tint (deadwood, mushroom) and luminance
-  banding (plant `look.wesl:207`).
 - **From the area 5 and 6 prior-art reviews:**
   - a whole-workgroup sorted search, as a collective;
   - an Eytzinger key layout, if it measures well on GPUs;

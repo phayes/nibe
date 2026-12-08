@@ -721,7 +721,9 @@ fn colour_round_trip(colour: vec4f) -> vec4f {
 ```
 
 For fixed layouts, use WGSL's `pack4x8unorm`, `pack4x8snorm`, `pack2x16unorm`,
-or `pack2x16snorm` and their matching unpack builtins.
+or `pack2x16snorm` and their matching unpack builtins. For a vector that
+`atomicMax` should keep by length, or a value stored with a nearby earlier
+value, see `nibe_gpu::encoding::pack`.
 
 ### dequantize_snorm
 

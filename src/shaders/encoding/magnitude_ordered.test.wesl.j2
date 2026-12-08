@@ -3,24 +3,13 @@ import nibe_gpu::encoding::pack::{pack_magnitude_ordered_vec3f, unpack_magnitude
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f, encode_ordered_vec3f};
 import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 
-{% from "testing/f32_bits.j2" import define_within, define_within_for %}
+{% from "testing/f32_bits.j2" import define_within, define_within_for, define_near, define_near_for %}
 {{ define_within() }}
 {{ define_within_for(named_types.vec2f) }}
 {{ define_within_for(named_types.vec3f) }}
-
-// Returns whether every component of `value` is within `tolerance` of
-// `expected`. A NaN component never matches.
-fn near(value: f32, expected: f32, tolerance: f32) -> bool {
-    return within(value, expected - tolerance, expected + tolerance);
-}
-
-fn near_vec2f(value: vec2f, expected: vec2f, tolerance: f32) -> bool {
-    return within_vec2f(value, expected - vec2f(tolerance), expected + vec2f(tolerance));
-}
-
-fn near_vec3f(value: vec3f, expected: vec3f, tolerance: f32) -> bool {
-    return within_vec3f(value, expected - vec3f(tolerance), expected + vec3f(tolerance));
-}
+{{ define_near() }}
+{{ define_near_for(named_types.vec2f) }}
+{{ define_near_for(named_types.vec3f) }}
 
 // Expected words are worked out by hand. For `vec2f`, the direction code is the
 // position around the diamond |x| + |y| = 1 (0 at +x, 1 at +y, 2 at -x, 3 at -y)

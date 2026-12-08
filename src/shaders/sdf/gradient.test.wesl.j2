@@ -30,28 +30,17 @@ import nibe_gpu::sdf::gradient::{
 import nibe_gpu::sdf::operators::{sdf_smooth_intersection_f32, sdf_smooth_subtraction_f32, sdf_smooth_union_f32};
 import nibe_gpu::sdf::primitives::{sdf_circle_vec2f, sdf_rounded_box_vec2f, sdf_rounded_box_vec3f, sdf_sphere_vec3f};
 
-{% from "testing/f32_bits.j2" import define_within, define_within_for %}
+{% from "testing/f32_bits.j2" import define_within, define_within_for, define_near, define_near_for %}
 {{ define_within() }}
+{{ define_near() }}
 {% for t in types(kind="float") if t.lanes > 1 %}
 {{ define_within_for(t) }}
+{{ define_near_for(t) }}
 {% endfor %}
 
 const tolerance = 0.000001;
 const fd_step = 0.015625;
 const difference_tolerance = 0.001;
-
-// Returns whether `value` is within `tol` of `expected`, NaN-safely.
-fn near(value: f32, expected: f32, tol: f32) -> bool {
-    return within(value, expected - tol, expected + tol);
-}
-{% for t in types(kind="float") if t.lanes > 1 %}
-
-// Returns whether every component of `value` is within `tol` of `expected`,
-// NaN-safely.
-fn near_{{ t.name }}(value: {{ t.wgsl }}, expected: {{ t.wgsl }}, tol: f32) -> bool {
-    return within_{{ t.name }}(value, expected - tol, expected + tol);
-}
-{% endfor %}
 
 // Circles and spheres.
 

@@ -61,6 +61,33 @@ fn within_{{ t.name }}(value: {{ t.wgsl }}, low: {{ t.wgsl }}, high: {{ t.wgsl }
 {%- endmacro %}
 
 {#
+  Adds `near(value: f32, expected: f32, tolerance: f32) -> bool`, true when
+  `value` is within `tolerance` of `expected`, compared with `within`. A NaN
+  or infinite `value` never matches. Call `define_within()` first.
+#}
+{% macro define_near() -%}
+// Returns whether `value` is within `tolerance` of `expected`, inclusive,
+// compared as order-preserving integer keys so that a NaN never matches.
+fn near(value: f32, expected: f32, tolerance: f32) -> bool {
+    return within(value, expected - tolerance, expected + tolerance);
+}
+{%- endmacro %}
+
+{#
+  Adds `near_{{ t.name }}` for the float vector type record `t`: true when
+  every component is within `tolerance` of `expected`. Call
+  `define_within_for(t)` first.
+#}
+{% macro define_near_for(t) -%}
+// Returns whether every component of `value` is within `tolerance` of the
+// matching component of `expected`, inclusive, compared as order-preserving
+// integer keys so that a NaN never matches.
+fn near_{{ t.name }}(value: {{ t.wgsl }}, expected: {{ t.wgsl }}, tolerance: f32) -> bool {
+    return within_{{ t.name }}(value, expected - {{ t.wgsl }}(tolerance), expected + {{ t.wgsl }}(tolerance));
+}
+{%- endmacro %}
+
+{#
   Adds `bits_within_{{ t.name }}` for the float type record `t`. It applies
   `bits_within` to each component and returns one `bool` per component.
 #}

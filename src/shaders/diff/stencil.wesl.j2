@@ -52,7 +52,9 @@
 //! The normal of a surface given by a signed distance function is the
 //! direction of the function's gradient. Here the surface is a unit sphere,
 //! and `h` sets the spacing. Choose it relative to the size of the surface's
-//! details, or to the size of a pixel at `p` when rendering.
+//! details, or to the size of a pixel at `p` when rendering. For shapes built
+//! from `nibe_gpu::sdf::gradient`, the exact gradient comes with the distance,
+//! with no extra samples.
 //!
 //! ```wesl
 //! import nibe_gpu::diff::stencil::central_gradient_3d;

@@ -32,7 +32,9 @@
 //! ```
 //!
 //! For fixed layouts, use WGSL's `pack4x8unorm`, `pack4x8snorm`, `pack2x16unorm`,
-//! or `pack2x16snorm` and their matching unpack builtins.
+//! or `pack2x16snorm` and their matching unpack builtins. For a vector that
+//! `atomicMax` should keep by length, or a value stored with a nearby earlier
+//! value, see `nibe_gpu::encoding::pack`.
 
 // Returns the exact integer result of `floor(magnitude * scale + 0.5)`. Each
 // component of `magnitude` must be in [0, 1], and each component of `scale` must be

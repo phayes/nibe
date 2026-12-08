@@ -25,6 +25,8 @@
 //!
 //! Inputs are not checked.
 
+import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
+
 {% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
 
 /// Returns the strides for a grid stored in an array without gaps. Each stride
@@ -168,10 +170,8 @@ public fn mirror_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -
 @must_use
 public fn reflect_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // Indices `-k` and `k` land on the same element, so fold negative
-    // components onto their magnitude. Negating in `u32` gives 2^31 for the
-    // minimum `i32` value instead of overflowing.
-    let bits = bitcast<{{ u.wgsl }}>(coord);
-    let folded = select(bits, {{ u.zero }} - bits, coord < {{ t.zero }});
+    // components onto their magnitude, which is 2^31 for the minimum `i32`.
+    let folded = unsigned_abs_{{ t.name }}(coord);
 
     // Each run of `dims - 1` steps crosses the grid once; odd-numbered runs go
     // backwards. Working per run avoids forming `2 * (dims - 1)`, which can

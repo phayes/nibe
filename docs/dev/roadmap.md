@@ -22,8 +22,8 @@ after its scratch allocation and synchronization changes. Measure the cost of
 the scratch pools at 128 lanes as well, since MOPMesh's per-patch kernels
 are limited by workgroup memory.
 
-High-value library work outside MOPMesh: items 1 to 3 under
-[Textures and grids](#textures-and-grids).
+Items 1 to 3 under [Textures and grids](#textures-and-grids) are done; item 4,
+functions that take textures, needs its policy decided first.
 
 ## Shared workgroup arenas
 
@@ -65,10 +65,10 @@ comes later.
    `(B, C)`; a note or prefilter pass for the interpolating B-spline; and
    Csébfalvi's 2-, 4- or 8-fetch Catmull–Rom, which needs a checkerboard-
    modulated texture.
-3. [ ] **Grid stencils** (the `diff` domain). From neighbour samples:
-   central-difference gradient (6 samples in 3D; procgena stone
-   `generate.wesl:156` has a copy), 5-point and 7-point Laplacian, divergence
-   and curl; Sobel and Scharr edge kernels (or put those in `filter`).
+3. [x] **Grid stencils.** Done: `diff::stencil` (central-difference gradient
+   in 2D and 3D, 5-point and 7-point Laplacian, divergence and curl, from
+   neighbour samples). Follow-up: Sobel and Scharr edge kernels, in
+   `filtering`.
 4. [ ] **Later: functions that take textures.** These would be the first Nibe
    functions with resource parameters, for example `textureLoad`-based
    bilinear and trilinear filtering with a boundary mode on `texture_2d<f32>`
@@ -402,8 +402,12 @@ mesh-specific and stay in MOPMesh.
 
     ## Phase 3 — Math basics
 
-    Done: `encoding` (quantization, normalized integers, octahedral encoding;
-    ordered floats live in `bits::float::ordered`), `rand` (PCG32 generator,
+    Done: `encoding` (quantization, normalized integers, octahedral,
+    hemi-octahedral and spherical-cap encoding, magnitude-ordered vector
+    packing for `atomicMax`, and value-and-delta pairs in `encoding::pack`;
+    ordered floats live in `bits::float::ordered`), `diff::stencil` (grid
+    stencils: central-difference gradient, Laplacian, divergence and curl),
+    `rand` (PCG32 generator,
     uniform and Gaussian distributions, low-discrepancy sequences including the
     Fibonacci sphere, triangle, disk and sphere sampling, stratified values, and
     categorical choice by weight or by conditional probability, and the
@@ -421,9 +425,10 @@ mesh-specific and stay in MOPMesh.
 
     - linalg — Decompositions, linear systems and eigenvalues.
     - encoding — Compact numeric formats.
-    - diff — Finite differences, gradients, Jacobians, divergence, curl and
-      Laplacians. Grid stencils are planned under
-      [Textures and grids](#textures-and-grids).
+    - rand — An exponential distribution, from the accurate `-ln u` that
+      `hash::integer` uses privately for weighted rendezvous scores.
+    - diff — Jacobians, higher-order and one-sided differences, and
+      stencils beyond `diff::stencil`.
 
     ## Phase 4 — Geometry and data structures
     Done: `geom` (triangle centroid, area, signed area, quality, normal, corner
@@ -479,8 +484,10 @@ mesh-specific and stay in MOPMesh.
         object's frame without inverting a matrix.
     - geom — Ray–triangle follow-ups: an exact fallback when an edge value
       rounds to zero (Woop et al. recompute in double precision, which WGSL
-      lacks), and an error bound on `t` so secondary rays can avoid hitting
-      the surface they start on.
+      lacks; for segments on integer grid coordinates, the exact grid test
+      `triangle_segment_crossing_grid_i32` in `geom::triangle` already serves),
+      and an error bound on `t` so secondary rays can avoid hitting the
+      surface they start on.
     - collections — Queues and sparse arrays. A hash set is
       `collections::hash_map` with one word per entry; its follow-ups are under
       MOPMesh adoption E.
@@ -496,7 +503,8 @@ mesh-specific and stay in MOPMesh.
     seeded simplex, cellular and periodic noise; fBm, ridged, turbulence and
     derivative-damped fBm), and `colour` (sRGB transfer curves extended to
     negative values, with `vec4f` variants that leave alpha unchanged,
-    Rec. 709 luminance, cosine palette). See the
+    Rec. 709 luminance, cosine palette, and in `colour::adjust` retinting,
+    luminance-preserving tint and luminance banding). See the
     [procgena porting plan](roadmap_procgena.md) for deviations and what
     remains from procgena.
 
@@ -523,14 +531,19 @@ mesh-specific and stay in MOPMesh.
     `sdf::operators` (smooth and chamfer union,
     intersection and subtraction with blend factors, fillet union, rounding,
     shells, infinite, limited, mirrored and polar repetition with cell
-    indices, and mirroring).
+    indices, and mirroring), `sdf::gradient` (circle, sphere and rounded
+    boxes with their gradients, and smooth union, intersection and
+    subtraction that carry the gradient) and `filtering::binomial` (7-tap
+    binomial filter with boundary renormalization).
 
     Remaining:
 
     - sampling — Importance sampling and texture functions. Texel math and
       filtering weights are done; texture sampling is planned under
       [Textures and grids](#textures-and-grids).
-    - filter — Gaussian and bilateral filtering, edge detection and morphology.
+    - filtering — Gaussian and bilateral filtering, edge detection (Sobel
+      and Scharr) and morphology. The domain is `filtering` because `filter`
+      is a reserved word in WGSL.
     - sdf — More primitives and domain transformations. Follow-ups to
       `sdf::primitives`: property tests that don't depend on
       the formulas (gradient length near 1, and no change faster than the
@@ -549,8 +562,6 @@ mesh-specific and stay in MOPMesh.
       convention documented, exponential curves rescaled to hit 0 and 1
       exactly, and fixed-power curves by plain multiplication, exact at the
       ends. Power easing is in `math::interpolation`.
-    - rand — An exponential distribution, from the accurate `-ln u` that
-      `hash::integer` uses privately for weighted rendezvous scores.
     - light — BRDFs, Fresnel, attenuation and physically based shading.
     - draw — Analytical shapes, strokes, fills and antialiasing.
 
@@ -623,7 +634,7 @@ mesh-specific and stay in MOPMesh.
     **sampling —** Texture interpolation, boundary handling, importance
     sampling and reconstruction.
 
-    **filter —** Gaussian and bilateral filters, edge detection and
+    **filtering —** Gaussian and bilateral filters, edge detection and
     morphology.
 
     **sdf —** Signed distance functions, composition and smooth unions.

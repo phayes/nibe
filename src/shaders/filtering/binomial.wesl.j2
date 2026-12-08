@@ -4,6 +4,10 @@
 //! 1, 6, 15, 20, 15, 6 and 1, out of 64. It is a close, cheap approximation of
 //! a Gaussian blur with a standard deviation of about 1.22 samples.
 //!
+//! This filter smooths values that sit on the grid. To read a texture or grid
+//! between its texels, use the reconstruction weights in
+//! `nibe_gpu::sampling::filter_weights` instead.
+//!
 //! Each function takes the seven samples in order, from three before the centre
 //! to three after it, so tap `3` is the centre. A `valid` mask says which taps
 //! to use: bit `k` selects tap `k`. Taps left out of the mask are dropped and

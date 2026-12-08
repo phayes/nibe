@@ -26,6 +26,8 @@
 //!
 //! Inputs are not checked.
 
+import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
+
 /// Returns the strides for a grid stored in an array without gaps. Each stride
 /// is the distance in array elements for one step along an axis. `dims` gives
 /// the size of each axis. The `x` stride is `1`; each later stride is the product
@@ -256,10 +258,8 @@
 /// @variant type=vec2i
 @must_use public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // Indices `-k` and `k` land on the same element, so fold negative
-    // components onto their magnitude. Negating in `u32` gives 2^31 for the
-    // minimum `i32` value instead of overflowing.
-    let bits = bitcast<vec2u>(coord);
-    let folded = select(bits, vec2u(0u) - bits, coord < vec2i(0i));
+    // components onto their magnitude, which is 2^31 for the minimum `i32`.
+    let folded = unsigned_abs_vec2i(coord);
 
     // Each run of `dims - 1` steps crosses the grid once; odd-numbered runs go
     // backwards. Working per run avoids forming `2 * (dims - 1)`, which can
@@ -297,10 +297,8 @@
 /// @variant type=vec3i
 @must_use public fn reflect_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // Indices `-k` and `k` land on the same element, so fold negative
-    // components onto their magnitude. Negating in `u32` gives 2^31 for the
-    // minimum `i32` value instead of overflowing.
-    let bits = bitcast<vec3u>(coord);
-    let folded = select(bits, vec3u(0u) - bits, coord < vec3i(0i));
+    // components onto their magnitude, which is 2^31 for the minimum `i32`.
+    let folded = unsigned_abs_vec3i(coord);
 
     // Each run of `dims - 1` steps crosses the grid once; odd-numbered runs go
     // backwards. Working per run avoids forming `2 * (dims - 1)`, which can

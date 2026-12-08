@@ -2,7 +2,9 @@
 //! Signed distances that come with their gradient: the direction in which
 //! the distance grows fastest, and how fast. On and near a surface, the
 //! normalized gradient is the surface normal, so carrying it along avoids
-//! sampling the distance several more times to estimate a normal.
+//! sampling the distance several more times to estimate a normal. For
+//! distances without a gradient function here, estimate one from samples
+//! with `central_gradient_3d` in `nibe_gpu::diff::stencil`.
 //!
 //! Every function here returns a packed vector: the signed distance in `x`,
 //! followed by its gradient. A 2D result is `vec3f(distance, d/dx, d/dy)`

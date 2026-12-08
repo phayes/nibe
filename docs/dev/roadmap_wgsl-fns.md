@@ -247,6 +247,6 @@ polynomials of its own.
   results), and animation. Rebuild `sdfDisplace` after noise.
 
 No wgsl-fns function targets bits, memory, compute, atomic, linalg, encoding,
-rand, stats, diff, geom, collections, spatial, numerics, sampling, filter, light
+rand, stats, diff, geom, collections, spatial, numerics, sampling, filtering, light
 or debug. These domains, including most of what MOPMesh needs, have to be
 written fresh or ported from other sources.
