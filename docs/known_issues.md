@@ -257,6 +257,14 @@ passes when rerun:
   [unsigned division defect](#unsigned-division-and-remainder-on-apple-silicon):
   that one needs a constant dividend of `4294967168` or more and fails the same
   way every time.
+- On 2026-12-07, `sampling::filter_linear_taps::test_cubic_bspline_linear_taps_3d_matches_filter`
+  and `test_catmull_rom_linear_taps_3d_matches_filter` failed in about half of
+  their module's runs, on different assertions each time. Compiling the
+  pipeline once and dispatching it repeatedly with the same inputs gave
+  results such as 1e17, NaN or 51.2 where 16.26 is right. Their Metal source,
+  dispatched from a Swift program without wgpu, gave a wrong result in 5 to 7
+  of 10,000 dispatches with fast math on or off, and in up to 340 of 10,000
+  with three copies running at once.
 
 It is much more frequent when several GPU workloads run at once. Running
 `nibe test noise::` alone gave no failures in 23 runs. Two or three at once
