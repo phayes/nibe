@@ -4820,6 +4820,10 @@ values `capacity * values_per_entry` words from `values_first`; both
 regions, and those sums, must fit in their arrays. Use `values_per_entry =
 0` for a set, which needs no value words.
 
+`hash_map_clear_keys` and `hash_map_erase_key` take only the keys array.
+Use them for a set, or for a table whose values are always written by the
+insert that adds their key, so the values need no clearing or filling.
+
 Keys may range from `0u` through `0xfffffffdu`. `probe_empty_key`
 (`0xffffffffu`) marks an unused entry and `probe_erased_key` (`0xfffffffeu`)
 a deleted one; both are in `nibe_gpu::collections::hash_probe`.
@@ -4833,8 +4837,8 @@ between two `workgroupBarrier()` calls that every invocation reaches, in
 workgroup-uniform control flow. Within each phase, choose one kind of
 operation:
 
-- **Clear** with `hash_map_clear`, a workgroup collective that brings its
-  own barriers. Call it before first use.
+- **Clear** with `hash_map_clear` or `hash_map_clear_keys`, workgroup
+  collectives that bring their own barriers. Call one before first use.
 - **Insert** with one of the two insert functions, not both. The invocation
   that gets `hash_map_new` may write that entry's value words; nobody reads
   them until a later phase.
@@ -4854,7 +4858,8 @@ invocations only after the barrier that ends it.
 
 
 `hash_map_erase` turns a key's entry into an erased entry and fills its
-values. `hash_map_insert_if_absent` never reuses erased entries, so erasing
+values. `hash_map_erase_key` does the same without touching values.
+`hash_map_insert_if_absent` never reuses erased entries, so erasing
 does not recover capacity for it. `hash_map_insert_exclusive` reuses them,
 but only one invocation may insert any one key in a phase; different keys
 may still be inserted at once. Slots from earlier phases become invalid in a
@@ -5027,6 +5032,33 @@ public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 
 </div>
 
+### hash_map_clear_keys
+
+Empties the table `map`: sets every key word to `probe_empty_key`, leaving
+the value words as they are. Workgroup collective; compute stage only.
+
+Use it for a table with no value words, or one whose values are always
+written by the insert that adds their key, so it needs no values array.
+Every invocation must call in uniform control flow with the same `map`,
+passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
+first lets earlier accesses to the table finish, the second publishes the
+empty table. Slots from before the call become invalid.
+
+<div class="nibe-variants" data-family="hash_map_clear_keys" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear_keys">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear_keys`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ### hash_map_contains
 
 Returns true if `key` is in the table `map`. Uses `lowbias32_u32(key)` as
@@ -5124,6 +5156,58 @@ on the table must use the same `hash` for `key`.
 ```wgsl
 @if(unrestricted_pointer_parameters)
 public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### hash_map_erase_key
+
+Removes `key` from the table `map`, leaving its value words as they are,
+and returns true if this call removed it. Uses `lowbias32_u32(key)` as the
+starting hash; see `hash_map_erase_key_hashed` to pass your own.
+
+Use it for a table with no value words, or one whose values are always
+written by the insert that adds their key, so it needs no values array.
+When several invocations erase the same key at once, exactly one gets true.
+Reuse of the entry is as for `hash_map_erase`. Invocation-local.
+
+`key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
+follow the module guide.
+
+<div class="nibe-variants" data-family="hash_map_erase_key" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn hash_map_erase_key(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
+### hash_map_erase_key_hashed
+
+Removes `key`, whose starting hash is `hash`, from the table `map`, leaving
+its value words as they are, and returns true if this call removed it.
+
+The same as `hash_map_erase_key`, with your own starting hash. Every
+operation on the table must use the same `hash` for `key`.
+
+<div class="nibe-variants" data-family="hash_map_erase_key_hashed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key_hashed">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key_hashed`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> bool
 ```
 
 </div>

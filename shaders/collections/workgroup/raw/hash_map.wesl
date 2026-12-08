@@ -36,6 +36,10 @@
 //! regions, and those sums, must fit in their arrays. Use `values_per_entry =
 //! 0` for a set, which needs no value words.
 //!
+//! `hash_map_clear_keys` and `hash_map_erase_key` take only the keys array.
+//! Use them for a set, or for a table whose values are always written by the
+//! insert that adds their key, so the values need no clearing or filling.
+//!
 //! Keys may range from `0u` through `0xfffffffdu`. `probe_empty_key`
 //! (`0xffffffffu`) marks an unused entry and `probe_erased_key` (`0xfffffffeu`)
 //! a deleted one; both are in `nibe_gpu::collections::hash_probe`.
@@ -47,8 +51,8 @@
 //! workgroup-uniform control flow. Within each phase, choose one kind of
 //! operation:
 //!
-//! - **Clear** with `hash_map_clear`, a workgroup collective that brings its
-//!   own barriers. Call it before first use.
+//! - **Clear** with `hash_map_clear` or `hash_map_clear_keys`, workgroup
+//!   collectives that bring their own barriers. Call one before first use.
 //! - **Insert** with one of the two insert functions, not both. The invocation
 //!   that gets `hash_map_new` may write that entry's value words; nobody reads
 //!   them until a later phase.
@@ -66,7 +70,8 @@
 //! ### Erase and reuse entries
 //!
 //! `hash_map_erase` turns a key's entry into an erased entry and fills its
-//! values. `hash_map_insert_if_absent` never reuses erased entries, so erasing
+//! values. `hash_map_erase_key` does the same without touching values.
+//! `hash_map_insert_if_absent` never reuses erased entries, so erasing
 //! does not recover capacity for it. `hash_map_insert_exclusive` reuses them,
 //! but only one invocation may insert any one key in a phase; different keys
 //! may still be inserted at once. Slots from earlier phases become invalid in a
@@ -181,13 +186,48 @@ public fn hash_map_clear(
     require_workgroup_config();
     // Let every invocation finish its earlier reads and writes.
     workgroupBarrier();
+    empty_own_keys(keys, map, ctx);
     for(var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {
-        atomicStore(&(*keys)[map.keys_first + slot], probe_empty_key);
         for(var word = 0u; word < map.values_per_entry; word++) {
             (*values)[hash_map_value_index(map, slot, word)] = default_value;
         }
     }
     workgroupBarrier();
+}
+
+/// Empties the table `map`: sets every key word to `probe_empty_key`, leaving
+/// the value words as they are. Workgroup collective; compute stage only.
+///
+/// Use it for a table with no value words, or one whose values are always
+/// written by the insert that adds their key, so it needs no values array.
+/// Every invocation must call in uniform control flow with the same `map`,
+/// passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
+/// first lets earlier accesses to the table finish, the second publishes the
+/// empty table. Slots from before the call become invalid.
+@if(unrestricted_pointer_parameters)
+public fn hash_map_clear_keys(
+    keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    map: WorkgroupHashMap,
+    ctx: WorkgroupContext,
+) {
+    require_workgroup_config();
+    // Let every invocation finish its earlier reads and writes.
+    workgroupBarrier();
+    empty_own_keys(keys, map, ctx);
+    workgroupBarrier();
+}
+
+// Sets this invocation's share of `map`'s key words to `probe_empty_key`,
+// with no barriers.
+@if(unrestricted_pointer_parameters)
+fn empty_own_keys(
+    keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    map: WorkgroupHashMap,
+    ctx: WorkgroupContext,
+) {
+    for(var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {
+        atomicStore(&(*keys)[map.keys_first + slot], probe_empty_key);
+    }
 }
 
 /// Adds `key` to the table `map` unless it is already there, and returns its
@@ -460,6 +500,60 @@ public fn hash_map_erase_hashed(
     hash: u32,
     default_value: u32,
 ) -> u32 {
+    let slot = erase_key_slot(keys, map, key, hash);
+    if slot != hash_map_missing {
+        for(var word = 0u; word < map.values_per_entry; word++) {
+            (*values)[hash_map_value_index(map, slot, word)] = default_value;
+        }
+    }
+    return slot;
+}
+
+/// Removes `key` from the table `map`, leaving its value words as they are,
+/// and returns true if this call removed it. Uses `lowbias32_u32(key)` as the
+/// starting hash; see `hash_map_erase_key_hashed` to pass your own.
+///
+/// Use it for a table with no value words, or one whose values are always
+/// written by the insert that adds their key, so it needs no values array.
+/// When several invocations erase the same key at once, exactly one gets true.
+/// Reuse of the entry is as for `hash_map_erase`. Invocation-local.
+///
+/// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
+/// follow the module guide.
+@if(unrestricted_pointer_parameters)
+public fn hash_map_erase_key(
+    keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    map: WorkgroupHashMap,
+    key: u32,
+) -> bool {
+    return erase_key_slot(keys, map, key, lowbias32_u32(key)) != hash_map_missing;
+}
+
+/// Removes `key`, whose starting hash is `hash`, from the table `map`, leaving
+/// its value words as they are, and returns true if this call removed it.
+///
+/// The same as `hash_map_erase_key`, with your own starting hash. Every
+/// operation on the table must use the same `hash` for `key`.
+@if(unrestricted_pointer_parameters)
+public fn hash_map_erase_key_hashed(
+    keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    map: WorkgroupHashMap,
+    key: u32,
+    hash: u32,
+) -> bool {
+    return erase_key_slot(keys, map, key, hash) != hash_map_missing;
+}
+
+// Turns `key`'s entry into an erased entry and returns its slot, or returns
+// `hash_map_missing` if the key isn't there or another invocation erased it
+// first. Touches only the key words.
+@if(unrestricted_pointer_parameters)
+fn erase_key_slot(
+    keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    map: WorkgroupHashMap,
+    key: u32,
+    hash: u32,
+) -> u32 {
     let stride = probe_stride(key);
     var slot = probe_first(hash, map.capacity);
     var probes = 0u;
@@ -475,9 +569,6 @@ public fn hash_map_erase_hashed(
         if stored == key {
             let claim = atomicCompareExchangeWeak(&(*keys)[at], key, probe_erased_key);
             if claim.exchanged {
-                for(var word = 0u; word < map.values_per_entry; word++) {
-                    (*values)[hash_map_value_index(map, slot, word)] = default_value;
-                }
                 return slot;
             }
             // A weak exchange can fail spuriously: retry the same entry.

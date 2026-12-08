@@ -1,7 +1,7 @@
 import nibe_gpu::collections::hash_probe::probe_empty_key;
 import nibe_gpu::collections::workgroup::raw::hash_map::{
-    WorkgroupHashMap, hash_map_clear, hash_map_contains, hash_map_contains_hashed, hash_map_erase,
-    hash_map_erase_hashed, hash_map_find, hash_map_find_hashed, hash_map_full,
+    WorkgroupHashMap, hash_map_clear, hash_map_clear_keys, hash_map_contains, hash_map_contains_hashed,
+    hash_map_erase, hash_map_erase_hashed, hash_map_erase_key, hash_map_erase_key_hashed, hash_map_find, hash_map_find_hashed, hash_map_full,
     hash_map_insert_exclusive, hash_map_insert_exclusive_hashed, hash_map_insert_if_absent,
     hash_map_insert_if_absent_hashed, hash_map_missing, hash_map_new, hash_map_present,
     hash_map_value_index,
@@ -116,6 +116,99 @@ fn test_hash_map_erase_and_exclusive_reuse_of_tombstones(ctx: WorkgroupContext) 
     return result;
 }
 
+// `hash_map_clear_keys` empties the keys but leaves the value words, and the
+// guard words before the table, as they were. Then, with home entry 1 for
+// every key, keys 10 to 13 step by 3 into entries 1, 0, 3 and 2.
+// `hash_map_erase_key_hashed` removes 11 once, leaves its value word alone,
+// and key 12 is still found past the erased entry.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 64u)
+@expects(array<u32, 12>(1u, 1u, 0u, 3u, 2u, 1u, 0u, 4294967295u, 3u, 40u, 0u, 0u))
+fn test_hash_map_clear_keys_and_erase_key_leave_values(ctx: WorkgroupContext) -> array<u32, 12> {
+    let keys = atomic_scratch_acquire(5u, ctx);
+    let values = scratch_acquire(5u, ctx);
+    var result = array<u32, 12>();
+    if keys != ARENA_EXHAUSTED && values != ARENA_EXHAUSTED {
+        let map = WorkgroupHashMap(keys + 1u, values + 1u, 4u, 1u);
+        // Guard words before the table, stale keys, and value words 40 to 43.
+        if ctx.index == 0u {
+            atomicStore(&atomic_scratch[keys], 0x5eedu);
+            scratch[values] = 0x5eedu;
+            for (var i = 0u; i < 4u; i++) {
+                atomicStore(&atomic_scratch[keys + 1u + i], 7u);
+                scratch[values + 1u + i] = 40u + i;
+            }
+        }
+        hash_map_clear_keys(&atomic_scratch, map, ctx);
+        if ctx.index == 0u {
+            var kept = atomicLoad(&atomic_scratch[keys]) == 0x5eedu && scratch[values] == 0x5eedu;
+            for (var i = 0u; i < 4u; i++) {
+                kept = kept && atomicLoad(&atomic_scratch[keys + 1u + i]) == probe_empty_key
+                    && scratch[values + 1u + i] == 40u + i;
+            }
+            outcome[0] = u32(kept);
+            for (var i = 0u; i < 4u; i++) {
+                outcome[1u + i] = hash_map_insert_if_absent_hashed(&atomic_scratch, map, 10u + i, 1u).slot;
+            }
+            outcome[5] = u32(hash_map_erase_key_hashed(&atomic_scratch, map, 11u, 1u));
+            outcome[6] = u32(hash_map_erase_key_hashed(&atomic_scratch, map, 11u, 1u));
+            outcome[7] = hash_map_find_hashed(&atomic_scratch, map, 11u, 1u);
+            outcome[8] = hash_map_find_hashed(&atomic_scratch, map, 12u, 1u);
+            outcome[9] = scratch[hash_map_value_index(map, 0u, 0u)];
+            outcome[10] = u32(hash_map_erase_key_hashed(&atomic_scratch, map, 14u, 1u));
+            // The erased entry isn't reused by insert-if-absent: the table is full.
+            outcome[11] = u32(hash_map_insert_if_absent_hashed(&atomic_scratch, map, 14u, 1u).status != hash_map_full);
+        }
+        workgroupBarrier();
+        for (var i = 0u; i < 12u; i++) {
+            result[i] = outcome[i];
+        }
+        scratch_release(values, ctx);
+        atomic_scratch_release(keys, ctx);
+    }
+    return result;
+}
+
+// A set of keys 0 to 4. Every lane erases key `index % 5` and the missing key
+// 5 with `hash_map_erase_key`: each key that some lane erases has exactly one
+// winner, and keys no lane reaches stay in the set.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 1040u)
+@expects(vec4<bool>(true))
+fn test_hash_map_erase_key_concurrent_duplicates_have_one_winner(ctx: WorkgroupContext) -> vec4<bool> {
+    let keys = atomic_scratch_acquire(8u, ctx);
+    var result = vec4<bool>(false);
+    if keys != ARENA_EXHAUSTED {
+        let map = WorkgroupHashMap(keys, 0u, 8u, 0u);
+        hash_map_clear_keys(&atomic_scratch, map, ctx);
+        if ctx.index == 0u {
+            for (var k = 0u; k < 5u; k++) {
+                _ = hash_map_insert_if_absent(&atomic_scratch, map, k);
+            }
+        }
+        workgroupBarrier();
+        let won = hash_map_erase_key(&atomic_scratch, map, ctx.index % 5u);
+        let missing_won = hash_map_erase_key(&atomic_scratch, map, 5u);
+        let winners = reduce_sum_u32(u32(won), ctx);
+        let missing_winners = reduce_sum_u32(u32(missing_won), ctx);
+        workgroupBarrier();
+        result.x = winners == min(WORKGROUP_SIZE, 5u);
+        result.y = missing_winners == 0u;
+        var remaining = 0u;
+        var stale = false;
+        for (var k = 0u; k < 5u; k++) {
+            let held = hash_map_contains(&atomic_scratch, map, k);
+            remaining += u32(held);
+            stale = stale || (held && k < WORKGROUP_SIZE);
+        }
+        result.z = remaining == 5u - min(WORKGROUP_SIZE, 5u);
+        result.w = !stale;
+        workgroupBarrier();
+        atomic_scratch_release(keys, ctx);
+    }
+    return result;
+}
+
 // Every lane inserts key `index % 5`: each distinct key gets exactly one
 // `new`, duplicates share its slot, and the winner's value is visible to every
 // lane after a barrier. The ordinary buffer leaves room for the reductions'
@@ -159,7 +252,7 @@ fn test_hash_map_full_set_then_clear_and_rebuild(ctx: WorkgroupContext) -> vec4<
     var result = vec4<bool>(false);
     if keys != ARENA_EXHAUSTED {
         let map = WorkgroupHashMap(keys, 0u, 4u, 0u);
-        hash_map_clear(&atomic_scratch, &scratch, map, 0u, ctx);
+        hash_map_clear_keys(&atomic_scratch, map, ctx);
         let inserted = hash_map_insert_if_absent(&atomic_scratch, map, ctx.index);
         let stored = min(WORKGROUP_SIZE, 4u);
         let winners = reduce_sum_u32(u32(inserted.status == hash_map_new), ctx);
@@ -176,7 +269,7 @@ fn test_hash_map_full_set_then_clear_and_rebuild(ctx: WorkgroupContext) -> vec4<
             inserted.status == hash_map_new,
         );
         result.y = reduce_sum_u32(u32(consistent), ctx) == WORKGROUP_SIZE;
-        hash_map_clear(&atomic_scratch, &scratch, map, 0u, ctx);
+        hash_map_clear_keys(&atomic_scratch, map, ctx);
         var empty = true;
         for (var slot = 0u; slot < 4u; slot++) {
             empty = empty && atomicLoad(&atomic_scratch[keys + slot]) == probe_empty_key;

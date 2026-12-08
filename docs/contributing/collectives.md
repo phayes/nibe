@@ -55,9 +55,10 @@ collectives that live in workgroup memory come in two layers:
   `collectives::histogram`), is a hand-written wrapper: a collective
   `*_create` acquires storage from the scratch buffers, a matching
   `*_destroy` or `*_release` frees it, and the other functions call the raw
-  layer with `&scratch` or `&atomic_scratch`. A default function may instead
-  act on the scratch buffers directly when the raw function would reach a
-  buffer it doesn't need. Collections use the pool end;
+  layer with `&scratch` or `&atomic_scratch`. When a raw function would reach
+  a buffer the default function doesn't need, add a raw variant that takes
+  only the needed array, such as the hash map's `hash_map_clear_keys`, rather
+  than repeating raw logic in the default layer. Collections use the pool end;
   temporary algorithms such as histograms use the stack end.
 
 The default layer may offer a smaller, higher-level API than the raw one.

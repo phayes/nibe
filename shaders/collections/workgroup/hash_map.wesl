@@ -76,10 +76,10 @@
 //! **Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::hash_probe::{probe_empty_key, probe_erased_key};
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::workgroup::raw::hash_map::{
     WorkgroupHashMap,
+    hash_map_clear_keys as raw_clear_keys,
+    hash_map_erase_key as raw_erase_key,
     hash_map_find as raw_find,
     hash_map_insert_if_absent as raw_insert_if_absent,
     hash_map_missing,
@@ -89,7 +89,7 @@ import nibe_gpu::collections::workgroup::raw::hash_map::{
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::{
     atomic_scratch,
@@ -162,12 +162,7 @@ public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext) {
 /// @scratch atomic
 @if(unrestricted_pointer_parameters)
 public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext) {
-    require_workgroup_config();
-    workgroupBarrier();
-    for(var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {
-        atomicStore(&atomic_scratch[map.keys_first + slot], probe_empty_key);
-    }
-    workgroupBarrier();
+    raw_clear_keys(&atomic_scratch, map, ctx);
 }
 
 /// Adds `key` with the value `value`, unless `key` is already in `map`.
@@ -219,18 +214,5 @@ public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32 {
 /// @scratch atomic
 @if(unrestricted_pointer_parameters)
 public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool {
-    let slot = raw_find(&atomic_scratch, map, key);
-    if slot == hash_map_missing {
-        return false;
-    }
-
-    // Keys are unique in a map, so only this entry can hold `key`. Whoever
-    // turns it into an erased entry removed the key.
-    // A weak exchange can fail spuriously: retry while the key is there.
-    let at = map.keys_first + slot;
-    var claim = atomicCompareExchangeWeak(&atomic_scratch[at], key, probe_erased_key);
-    while !claim.exchanged && claim.old_value == key {
-        claim = atomicCompareExchangeWeak(&atomic_scratch[at], key, probe_erased_key);
-    }
-    return claim.exchanged;
+    return raw_erase_key(&atomic_scratch, map, key);
 }
