@@ -4,6 +4,10 @@
 //! This lets you search an array, a field in a record, or any other data you can
 //! load by index.
 //!
+//! Each invocation runs its own search. When a whole workgroup needs the answer
+//! to one query, `nibe_gpu::collectives::search` continues the same search state
+//! with every invocation probing a different key in each round.
+//!
 //! ### Search an array
 //!
 //! Start with `sorted_search_begin(start, end)`, where `start` is the first

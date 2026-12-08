@@ -375,7 +375,8 @@ mesh-specific and stay in MOPMesh.
     bitwise AND, OR and XOR reductions, argmin and argmax (`reduce_argmin`,
     `reduce_argmax`), inclusive and exclusive scans (sum, min and max, on
     scalars and vectors), segmented scans and reductions
-    (`collectives::segmented`), broadcast, vote predicates (`all_true`, `any_true`, `count_true`), range
+    (`collectives::segmented`), a whole-workgroup k-ary search over sorted
+    keys (`collectives::search`), broadcast, vote predicates (`all_true`, `any_true`, `count_true`), range
     allocation in any order (`allocate_ranges`) and in lane order
     (`allocate_ranges_ordered`), a sum scan with its total
     (`inclusive_scan_sum_total_u32`), histograms with 16, 256 or
