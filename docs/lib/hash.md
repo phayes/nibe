@@ -177,6 +177,13 @@ many words.
   assignments stable when slots are added or removed from the end.
   Use `rendezvous_score` to choose among your own set of slot numbers,
   including sets with gaps.
+- `weighted_rendezvous_score` does the same for slots with different
+  weights, so each slot receives a share of keys proportional to its
+  weight. It uses floating point, so unlike the functions above, its
+  result can differ slightly between devices.
+- `jump_slot` spreads keys across any number of numbered slots with about
+  three hashes on average instead of one hash per slot, keeping
+  assignments stable when slots are added or removed from the end.
 
 This example chooses from slot numbers stored in your buffer, such as
 the object variants allowed in a region:
@@ -300,6 +307,53 @@ public fn hash_combine_xor_u32(seed: u32, value: u32) -> u32
 
 </div>
 
+### jump_slot
+
+Returns the slot chosen for `key` from `0` through `slot_count - 1`, using
+a jump consistent hash. A `slot_count` of `0` or `1` returns `0`. Every
+`u32` value of `slot_count` is supported.
+
+Use this, like `rendezvous_slot_u32`, to spread keys evenly among slots
+while changing the number of slots preserves assignments wherever
+possible:
+
+- Adding slots at the end moves keys only to the new slots. A slot added
+  at the end takes an equal share of keys from every existing slot.
+- Removing slots from the end moves only keys assigned to those slots.
+  All other keys keep their assignments.
+
+It computes about three hashes on average, whatever the slot count,
+instead of one hash per slot. The number of hashes varies by key without a
+fixed limit, but each hash after the first two has an even or better chance
+of being the last. It uses only integer arithmetic, so every device returns
+the same slot. It chooses differently from `rendezvous_slot_u32`, and it
+cannot choose from slot numbers with gaps.
+
+A `u32` key gives at most $`2^{32}`$ distinct inputs, so with a very
+large `slot_count` each slot receives only a few keys and the split is
+uneven by chance. Hash wider keys into a `u32` first.
+
+The algorithm is JumpBackHash, Algorithm 5 of Otmar Ertl,
+[arXiv:2403.18682](https://arxiv.org/abs/2403.18682), with 32-bit random
+values. It takes those values in order from `hash_combine_u32(key, i)`,
+for `i = 0, 1, 2, ...`, so a CPU port that follows the paper with these
+values returns the same slots.
+
+<div class="nibe-variants" data-family="jump_slot" data-axes="type">
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::jump_slot_u32">
+
+#### `nibe_gpu::hash::integer::jump_slot_u32`
+
+```wgsl
+@must_use
+public fn jump_slot_u32(key: u32, slot_count: u32) -> u32
+```
+
+</div>
+
+</div>
+
 ### lowbias32
 
 Returns Chris Wellons' `lowbias32` hash of `value`: two multiply-[xorshift](https://en.wikipedia.org/wiki/Xorshift)
@@ -404,6 +458,9 @@ score. A key can be an object ID; a slot can identify an object variant.
   key only to one of the new slots.
 - Across many keys, each slot is chosen about equally often.
 
+To place `k` copies of a key on distinct slots, take the `k` slots with
+the highest scores.
+
 See the module example for choosing from slot numbers in a buffer.
 For consecutive slots numbered `0` to `n - 1`, use `rendezvous_slot_u32`.
 The score equals `hash_combine_xor_u32(key, slot)`.
@@ -455,6 +512,58 @@ fit because it needs far fewer steps.
 ```wgsl
 @must_use
 public fn rendezvous_slot_u32(key: u32, slot_count: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### weighted_rendezvous_score
+
+Returns a repeatable score for assigning `key` to `slot` when slots have
+different weights. Score each slot and choose the one with the highest
+score. Across many keys, each slot is chosen with probability
+`weight / total_weight`.
+
+`weight` must be at least `0`. A slot of weight `0` scores `0`, so it is
+never chosen over a slot of positive weight.
+
+Like `rendezvous_score_u32`, choices stay consistent as the set changes:
+
+- Removing a slot moves only the keys that chose it. Adding a slot moves
+  keys only to the new slot.
+- Raising a slot's weight moves keys only to that slot. Lowering it moves
+  keys only away from it.
+
+The score is computed in floating point, so these differences from
+`rendezvous_score_u32` apply:
+
+- Its last bits can differ between devices. Two devices can choose
+  differently for a key whose two best scores are nearly equal, and the
+  rules above can fail there too. On one device, the same arguments always
+  give the same score.
+- Two slots can occasionally tie. Break ties by preferring the slot with
+  the higher `rendezvous_score_u32(key, slot)`, which never ties for
+  distinct slots, so the order in which you visit slots doesn't matter.
+
+To place `k` copies of a key on distinct slots, take the `k` slots with
+the highest scores.
+
+The score is $`w / (-\ln u)`$, where $`w`$ is `weight` and $`u`$ maps
+`rendezvous_score_u32(key, slot)` into $`(0, 1)`$ by adding `0.5` and
+dividing by $`2^{32}`$. Choose with a loop like the one in the module
+example, comparing these scores and breaking ties as above. Use
+`rendezvous_score_u32` instead when all weights are equal.
+
+<div class="nibe-variants" data-family="weighted_rendezvous_score" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::hash::integer::weighted_rendezvous_score_f32">
+
+#### `nibe_gpu::hash::integer::weighted_rendezvous_score_f32`
+
+```wgsl
+@must_use
+public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32
 ```
 
 </div>

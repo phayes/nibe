@@ -96,6 +96,11 @@ Read this before porting anything.
 | `sdfMirror` | `sdf::operators` `sdf_mirror` | Unit normal and an offset, matching the plane convention. |
 | `sdfRoundedCylinder` | `sdf::primitives` `sdf_rounded_cylinder_vec3f` | Written from the standard construction, not upstream. Keeps its outer size; the rounding radius is limited to the smaller of the radius and half-height. |
 | `sdfPolarRepeat` | `sdf::operators` `sdf_repeat_polar_vec2f` | Written independently, not from upstream. Works in a 2D plane the caller chooses, requires `count ≥ 1`, and returns the sector index. |
+| `sdfBoxFrame`, `sdfCappedTorus` | `sdf::primitives` `sdf_box_frame_vec3f`, `sdf_capped_torus_vec3f` | Written independently. The box frame takes `half_thickness` and is a bound inside, where bars meet; the capped torus lies in the xz plane and measures two lengths instead of one square root, for precision near the arc. |
+| `sdfEllipsoid` | `sdf::primitives` `sdf_ellipsoid_vec3f` | A bound inside and out, exact at the centre and for spheres; the origin is handled. |
+| `sdfGyroid` | `sdf::primitives` `sdf_gyroid_vec3f` | A signed field, not a distance: dividing by √3 gives a bound. Uses the opposite handedness from upstream (pass `point.yxz` to match), and the sign of `scale` doesn't change the result. |
+| `easeIn`, `easeOut`, `easeInOut` | `math::interpolation` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
+| `backIn`, `backOut` | `math::interpolation` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
 
 ## Port directly
 
@@ -120,25 +125,6 @@ preconditions to add while porting.
 | Function | Notes |
 | --- | --- |
 | `bezierCubic` | Generalize to `f32`/`vec2f`/`vec3f` control points, and return the derivative from a separate function. Decide whether to clamp `t`. |
-
-### Phase 6: sdf primitives
-
-| Function | Notes |
-| --- | --- |
-| `sdfBoxFrame` | Matches Quilez. |
-| `sdfCappedTorus` | Matches Quilez. |
-| `sdfEllipsoid` | Document it as a bound, not an exact distance. Handle the origin, where upstream computes 0/0. |
-| `sdfGyroid` | Not a true SDF. Document its Lipschitz bound (about √3) and require `scale ≠ 0`. |
-
-### Phase 6: animation
-
-| Function | Notes |
-| --- | --- |
-| `easeIn` | Require `power > 0`; `pow(0, p)` with `p ≤ 0` is undefined in WGSL. |
-| `easeOut` | Same precondition as `easeIn`. |
-| `easeInOut` | Same precondition as `easeIn`. |
-| `backIn` | Make the overshoot (1.70158) a parameter. |
-| `backOut` | Same as `backIn`. |
 
 ### Phase 6: draw
 

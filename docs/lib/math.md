@@ -5697,11 +5697,22 @@ Interpolation helpers that complement WGSL's `mix` and `smoothstep`.
   easing, with their first and second derivatives.
 - `smootherstep` is a clamped `fade_quintic` between two edges, smoother
   than WGSL's `smoothstep` at the edges.
+- `smoothstep_or_step` follows WGSL's `smoothstep` curve between two edges,
+  and becomes a hard step when the two edges are equal.
+- `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
+  animation progress to a power: the higher the power, the slower the start,
+  the end, or both.
+- `ease_in_back` and `ease_out_back` are easing curves that overshoot: they
+  pull back below `0` before starting, or run past `1` before settling.
+
+The easing curves map progress `t` from 0 to 1 onto a value that also runs
+from 0 to 1, apart from the overshoot of the back curves.
 
 `inverse_lerp`, `remap`, `bilinear` and `trilinear` accept values outside
-their ranges and extrapolate linearly. `inverse_lerp`, `remap` and
-`smootherstep` accept reversed ranges, where the first endpoint is the
-larger. Vector variants work component by component with vector endpoints.
+their ranges and extrapolate linearly. `inverse_lerp`, `remap`,
+`smootherstep` and `smoothstep_or_step` accept reversed ranges, where the
+first endpoint is the larger. Vector variants work component by component
+with vector endpoints.
 
 ### bilinear
 
@@ -5773,6 +5784,394 @@ public fn bilinear_vec4f(c00: vec4f, c10: vec4f, c01: vec4f, c11: vec4f, t: vec2
 
 Each component blends the matching components of the corners, with the same
 `t` for every component.
+
+</div>
+
+</div>
+
+### ease_in
+
+Returns `t^power`, an easing curve that starts slowly and speeds up towards
+`1`.
+
+`power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
+cubic. Powers between `0` and `1` start fast and slow down instead, with an
+infinite slope at `t = 0`.
+
+Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
+values above `1` the result at `1`.
+
+Requires `0 < power <= 64`.
+
+Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
+power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
+largest allowed power. Results near `0` can therefore have a large relative
+error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
+equal, `0` and `1`.
+
+Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
+which is outside its finite-math rules. A result of `0` there has been
+confirmed on Metal only.
+
+<div class="nibe-variants" data-family="ease_in" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_f32">
+
+#### `nibe_gpu::math::interpolation::ease_in_f32`
+
+```wgsl
+@must_use
+public fn ease_in_f32(t: f32, power: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec2f">
+
+#### `nibe_gpu::math::interpolation::ease_in_vec2f`
+
+```wgsl
+@must_use
+public fn ease_in_vec2f(t: vec2f, power: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec3f">
+
+#### `nibe_gpu::math::interpolation::ease_in_vec3f`
+
+```wgsl
+@must_use
+public fn ease_in_vec3f(t: vec3f, power: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec4f">
+
+#### `nibe_gpu::math::interpolation::ease_in_vec4f`
+
+```wgsl
+@must_use
+public fn ease_in_vec4f(t: vec4f, power: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+</div>
+
+### ease_in_back
+
+Returns an easing curve that first pulls back below `0`, then accelerates
+to `1`: `t^2 * ((overshoot + 1) * t - overshoot)`.
+
+`overshoot` sets how far the curve pulls back. `0` gives the plain cubic
+`t^3`; the conventional `1.70158` dips to about `-0.1`. Larger values dip
+further.
+
+Does not clamp: outside [0, 1] the cubic continues. Requires `|t| <= 2^24`
+and `|overshoot| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exactly `0` and `1`, for any `overshoot`.
+Elsewhere, expect a few ULP of rounding error relative to the polynomial's
+largest term.
+
+<div class="nibe-variants" data-family="ease_in_back" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_f32">
+
+#### `nibe_gpu::math::interpolation::ease_in_back_f32`
+
+```wgsl
+@must_use
+public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec2f">
+
+#### `nibe_gpu::math::interpolation::ease_in_back_vec2f`
+
+```wgsl
+@must_use
+public fn ease_in_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec3f">
+
+#### `nibe_gpu::math::interpolation::ease_in_back_vec3f`
+
+```wgsl
+@must_use
+public fn ease_in_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec4f">
+
+#### `nibe_gpu::math::interpolation::ease_in_back_vec4f`
+
+```wgsl
+@must_use
+public fn ease_in_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
+
+</div>
+
+</div>
+
+### ease_in_out
+
+Returns an easing curve that starts slowly, speeds up through the middle and
+slows down again: `ease_in` over the first half, compressed to end at `0.5`,
+and `ease_out` over the second half.
+
+The curve is `0.5 * (2t)^power` for `t <= 0.5` and
+`1 - 0.5 * (2 - 2t)^power` above, so it passes through `0.5` at `t = 0.5`
+and is symmetric about that point. `power` sets how sharp it is: `1` is
+linear.
+
+The two halves meet at `t = 0.5` with the same slope, `power`, but the
+curvature jumps there from `2 * power * (power - 1)` to its negative, so the
+motion's acceleration changes abruptly unless `power` is `1`. Powers below
+`1` give an infinite slope at both ends.
+
+Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
+values above `1` the result at `1`.
+
+Requires `0 < power <= 64`.
+
+Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
+power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
+largest allowed power. Results near `0` can therefore have a large relative
+error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
+equal, `0` and `1`.
+
+Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
+which is outside its finite-math rules. A result of `0` there has been
+confirmed on Metal only.
+
+<div class="nibe-variants" data-family="ease_in_out" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_f32">
+
+#### `nibe_gpu::math::interpolation::ease_in_out_f32`
+
+```wgsl
+@must_use
+public fn ease_in_out_f32(t: f32, power: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec2f">
+
+#### `nibe_gpu::math::interpolation::ease_in_out_vec2f`
+
+```wgsl
+@must_use
+public fn ease_in_out_vec2f(t: vec2f, power: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec3f">
+
+#### `nibe_gpu::math::interpolation::ease_in_out_vec3f`
+
+```wgsl
+@must_use
+public fn ease_in_out_vec3f(t: vec3f, power: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec4f">
+
+#### `nibe_gpu::math::interpolation::ease_in_out_vec4f`
+
+```wgsl
+@must_use
+public fn ease_in_out_vec4f(t: vec4f, power: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+</div>
+
+### ease_out
+
+Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
+as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+
+`power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
+cubic. Powers between `0` and `1` start slowly and speed up instead, with an
+infinite slope at `t = 1`.
+
+Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
+values above `1` the result at `1`.
+
+Requires `0 < power <= 64`.
+
+Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
+power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
+largest allowed power. Results near `0` can therefore have a large relative
+error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
+equal, `0` and `1`.
+
+Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
+which is outside its finite-math rules. A result of `0` there has been
+confirmed on Metal only.
+
+<div class="nibe-variants" data-family="ease_out" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_f32">
+
+#### `nibe_gpu::math::interpolation::ease_out_f32`
+
+```wgsl
+@must_use
+public fn ease_out_f32(t: f32, power: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec2f">
+
+#### `nibe_gpu::math::interpolation::ease_out_vec2f`
+
+```wgsl
+@must_use
+public fn ease_out_vec2f(t: vec2f, power: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec3f">
+
+#### `nibe_gpu::math::interpolation::ease_out_vec3f`
+
+```wgsl
+@must_use
+public fn ease_out_vec3f(t: vec3f, power: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec4f">
+
+#### `nibe_gpu::math::interpolation::ease_out_vec4f`
+
+```wgsl
+@must_use
+public fn ease_out_vec4f(t: vec4f, power: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of `power`.
+
+</div>
+
+</div>
+
+### ease_out_back
+
+Returns an easing curve that runs past `1`, then settles back to it:
+`ease_in_back` turned upside down and reversed in time,
+`1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
+
+`overshoot` sets how far the curve runs past `1`. `0` gives the plain cubic
+`1 - (1 - t)^3`; the conventional `1.70158` peaks at about `1.1`. Larger
+values run further.
+
+Does not clamp: outside [0, 1] the cubic continues. Requires `|t| <= 2^24`
+and `|overshoot| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exactly `0` and `1`, for any `overshoot`.
+Elsewhere, expect a few ULP of rounding error relative to the polynomial's
+largest term.
+
+<div class="nibe-variants" data-family="ease_out_back" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_f32">
+
+#### `nibe_gpu::math::interpolation::ease_out_back_f32`
+
+```wgsl
+@must_use
+public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec2f">
+
+#### `nibe_gpu::math::interpolation::ease_out_back_vec2f`
+
+```wgsl
+@must_use
+public fn ease_out_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec3f">
+
+#### `nibe_gpu::math::interpolation::ease_out_back_vec3f`
+
+```wgsl
+@must_use
+public fn ease_out_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec4f">
+
+#### `nibe_gpu::math::interpolation::ease_out_back_vec4f`
+
+```wgsl
+@must_use
+public fn ease_out_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of
+`overshoot`.
 
 </div>
 
@@ -6369,6 +6768,79 @@ Works on each component separately.
 ```wgsl
 @must_use
 public fn smootherstep_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+### smoothstep_or_step
+
+Returns WGSL's `smoothstep` curve from `0` at `edge0` to `1` at `edge1`, or a
+hard step at `edge0` when the edges are equal.
+
+When the edges differ, the result is `3t^2 - 2t^3` with
+`t = (x - edge0) / (edge1 - edge0)` clamped to [0, 1], as WGSL's
+`smoothstep` computes it. Values at or beyond either edge give exactly `0`
+or `1`. `edge0` may be larger than `edge1`; the result still runs from `0`
+at `edge0` to `1` at `edge1`, so it falls as `x` grows.
+
+When the edges are equal, the result is `step(edge0, x)`: `0` for
+`x < edge0` and `1` for `x >= edge0`. Use this function when a computed
+transition width can shrink to zero, where WGSL's `smoothstep` gives an
+indeterminate result.
+
+Follows WGSL `f32` evaluation. Inside the edges the division is within
+2.5 ULP, which the curve scales by at most its largest slope, `1.5`.
+
+<div class="nibe-variants" data-family="smoothstep_or_step" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_f32">
+
+#### `nibe_gpu::math::interpolation::smoothstep_or_step_f32`
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec2f">
+
+#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec2f`
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec2f(edge0: vec2f, edge1: vec2f, x: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec3f">
+
+#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec3f`
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec4f">
+
+#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec4f`
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
 ```
 
 Works on each component separately.

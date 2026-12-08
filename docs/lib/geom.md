@@ -3965,7 +3965,12 @@ touching spheres from separated ones.
 ## Module `geom/triangle`
 
 [Centroid](https://en.wikipedia.org/wiki/Centroid), area, [normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), and corner angles of a triangle given by its three
-corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) hits the triangle and which point on it is nearest to a query point.
+corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.
+
+`triangle_segment_intersection` is the segment version of the ray test.
+`triangle_segment_crossing_grid_i32` decides exactly, on integer grid
+coordinates, whether a segment crosses a triangle, only touches it, or
+misses it, so triangles that share an edge or corner always agree.
 
 `triangle_ray_intersection` finds ray hits; `triangle_closest_point` finds
 nearest points. For a hit or nearest point, they return [barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system):
@@ -4572,6 +4577,129 @@ for the two triangles, so the watertight guarantee is not promised there. See
 ```wgsl
 @must_use
 public fn triangle_ray_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> TriangleRayHit_vec3f
+```
+
+</div>
+
+</div>
+
+### triangle_segment_crossing_grid_i32
+
+Returns how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`,
+on integer grid coordinates: `1` when it crosses the triangle, `0` when it
+only touches it, and `-1` when they share no point. The triangle includes
+its edges and corners.
+
+- `1`, **crossing**: `p0` and `p1` lie strictly on opposite sides of the
+  triangle's plane, and the segment passes through the triangle's interior,
+  not through an edge or corner.
+- `0`, **touching**: they share at least one point without crossing. The
+  segment passes through an edge or a corner, an endpoint lies on the
+  triangle, or the segment lies in the triangle's plane and meets the
+  triangle.
+- `-1`, **apart**: no shared point.
+
+Special cases:
+
+- **Zero-length segment**: the point `p0` gives `0` when it lies on the
+  triangle and `-1` otherwise.
+- **Collinear or coincident corners**: every segment gives `-1`, even one
+  through the corners.
+
+The result is exact, and doesn't change when the corners or the endpoints
+are given in another order. Triangles sharing an edge or corner therefore
+agree: a segment through a shared edge or corner touches each triangle
+containing that point and crosses none of them.
+
+Use `result > 0i` to accept only proper crossings, for example to find
+where two meshes pass through each other while ignoring triangles that
+merely share a boundary, and `result >= 0i` to accept any contact. The
+latter is the same test as CGAL's `do_intersect` for a segment and a
+triangle, which reports any shared point.
+
+Requires, on each axis, the largest and smallest coordinate among `a`,
+`b`, `c`, `p0` and `p1` to differ by at most 2^31 - 1. The module guide of
+`nibe_gpu::geom::predicates` explains how to convert positions to grid
+coordinates.
+
+<div class="nibe-variants" data-family="triangle_segment_crossing_grid_i32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_crossing_grid_i32">
+
+#### `nibe_gpu::geom::triangle::triangle_segment_crossing_grid_i32`
+
+```wgsl
+@must_use
+public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p1: vec3i) -> i32
+```
+
+</div>
+
+</div>
+
+### triangle_segment_intersection
+
+Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
+
+The result is that of `triangle_ray_intersection_vec3f(a, b, c, p0, p1 - p0, 0.0, 1.0)`:
+
+- `t` runs from 0 at `p0` to 1 at `p1`, and `p0 + t * (p1 - p0)` locates
+  the hit. Both endpoints are included.
+- `weights` locate the hit on the triangle, as for the ray test.
+- `front` says whether the segment, travelling from `p0` to `p1`, meets
+  the front face: the side from which `a`, `b`, `c` appear counter-clockwise.
+- On a miss, `hit` and `front` are `false`, and `t` and all weights are zero.
+
+Touching and degenerate cases:
+
+- **Edge or corner**: a segment computed to pass exactly through an edge or
+  a corner hits.
+- **Endpoint on the triangle**: hits when the computed `t` lies in [0, 1].
+  For an endpoint within a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place)
+  of the triangle's plane, rounding decides.
+- **In the triangle's plane**: a segment computed to be edge-on misses,
+  even when it overlaps the triangle. This is the ray test's edge-on rule.
+  Rounding can still give a segment lying exactly in the plane a nonzero
+  projected area, so it can hit, with an arbitrary `t`. A segment nearly
+  parallel to the plane can also hit, with errors in `t` and `weights` that
+  grow as it turns edge-on. Use `triangle_segment_crossing_grid_i32` for
+  exact handling of segments in the triangle's plane.
+- **Zero-length segment**: `p0 == p1` always misses, even when the point
+  lies on the triangle.
+- **Zero-area triangle**: misses, under the same rules as the ray test.
+
+The test is watertight in the same way as the ray test. A segment that
+crosses an edge or corner shared by several triangles, with identical corner
+values, hits at least one of them, and can hit all of them when it lies
+exactly on the shared edge or corner. This requires testing the same `p0`
+and `p1`, in the same order, against each triangle in the same shader. It
+does not cover an endpoint within rounding of the triangles near the shared
+edge: each triangle computes its own `t`, so all of them can reject it.
+
+Use `triangle_segment_crossing_grid_i32` when the answer must be exact,
+including touching and coplanar segments, and consistent across every
+triangle sharing an edge or corner. Woop, Benthin and Wald's watertight
+test recomputes edge values that come out exactly zero in double precision;
+WGSL has no double precision, and the grid function serves that purpose
+here.
+
+Each nonzero coordinate difference between `a`, `b` and `c` must have
+magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`), as
+for the ray test.
+
+Known issue: on Metal through wgpu, fast math can change `hit` for segments
+within a few ULP of an edge, and the watertight guarantee is not promised
+there. See [known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="triangle_segment_intersection" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f">
+
+#### `nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f`
+
+```wgsl
+@must_use
+public fn triangle_segment_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f) -> TriangleRayHit_vec3f
 ```
 
 </div>

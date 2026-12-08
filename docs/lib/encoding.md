@@ -37,8 +37,111 @@ For the example input, both functions recover approximately
 To store an encoded point without `octahedral_pack`, use `pack2x16snorm` or
 `nibe_gpu::encoding::quantize`.
 
+
+<h3 id="encoding-octahedral-hemispheres-and-spherical-caps">Hemispheres and spherical caps</h3>
+
+
+When only directions around `+z` matter, such as the views of an
+[impostor](https://en.wikipedia.org/wiki/Impostor_%28computer_graphics%29), the
+square can hold a smaller part of the sphere at higher resolution:
+
+- `hemi_octahedral_encode` and `hemi_octahedral_decode` map the upper
+  hemisphere (`z >= 0`) onto the whole square.
+- `spherical_cap_encode` and `spherical_cap_decode` map a
+  [spherical cap](https://en.wikipedia.org/wiki/Spherical_cap), all
+  directions within a chosen angle of `+z`, onto the whole square. The cap
+  may be smaller or larger than a hemisphere.
+
+This example stores views from up to 30 degrees below the horizon, a cap of
+120 degrees around `+z`:
+
+```wesl
+import nibe_gpu::encoding::octahedral::{spherical_cap_decode, spherical_cap_encode};
+
+// 120 degrees in radians.
+const cap_angle = 2.0943951;
+
+fn view_round_trip(view: vec3f) -> vec3f {
+    // A view of vec3f(1.0, 0.0, 0.0), on the horizon, is stored as
+    // approximately vec2f(0.7071068, 0.7071068).
+    let point = spherical_cap_encode(view, cap_angle);
+    return spherical_cap_decode(point, cap_angle);
+}
+```
+
 Octahedral mapping: [Meyer et al. (2010)](https://doi.org/10.1111/j.1467-8659.2010.01737.x);
 [Cigolle et al. (2014)](https://jcgt.org/published/0003/02/01/).
+
+### hemi_octahedral_decode
+
+Returns the unit-length direction represented by the hemi-octahedral `point`.
+
+Clamps to [-1, 1], so every finite input gives a direction with `z >= 0`.
+`(0, 0)` maps to `(0, 0, 1)`; the square's edge maps to the `z = 0` plane,
+with each edge point giving a different direction. See
+`hemi_octahedral_encode` for the corners.
+
+Length is within a few ULP of `1.0`. Components exactly zero before
+normalization stay exactly zero, including `x` and `y` at the pole and `z`
+on the edge.
+
+<div class="nibe-variants" data-family="hemi_octahedral_decode" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::octahedral::hemi_octahedral_decode">
+
+#### `nibe_gpu::encoding::octahedral::hemi_octahedral_decode`
+
+```wgsl
+@must_use
+public fn hemi_octahedral_decode(point: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+### hemi_octahedral_encode
+
+Returns a point in [-1, 1]^2 representing the orientation of `direction`,
+using the whole square for the upper hemisphere (`z >= 0`).
+
+Unit length is not required. The zero vector gives an unspecified result.
+The sign of `z` is ignored, so a direction below the equator gives the point
+of its mirror image `(x, y, -z)`. To move such directions onto the equator
+instead, as when looking up an impostor view from below, use
+`spherical_cap_encode` with a `cap_angle` of `π / 2`.
+
+The square is the inner diamond of `octahedral_encode`, turned 45 degrees
+counterclockwise and scaled to fill the square:
+
+- `(0, 0, 1)` maps exactly to `(0, 0)`.
+- Directions in the `z = 0` plane lie on the square's edge. The axes map to
+  the corners, up to rounding: `(1, 0, 0)` to `(1, 1)`, `(0, 1, 0)` to `(-1, 1)`,
+  `(-1, 0, 0)` to `(-1, -1)` and `(0, -1, 0)` to `(1, -1)`.
+- Directions with `x == y` give an exactly zero first coordinate, and those
+  with `x == -y` an exactly zero second coordinate.
+
+Coordinates stay in [-1, 1] after rounding.
+
+Observed on an Apple M1 Max through Metal: decoding with
+`hemi_octahedral_decode` recovered the direction within 2^-20 radians (about
+9.5e-7). This is not a guarantee for every input or device. Tests covered the
+axes, the pole and a grid of 4,224 directions over the hemisphere.
+
+<div class="nibe-variants" data-family="hemi_octahedral_encode" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::octahedral::hemi_octahedral_encode">
+
+#### `nibe_gpu::encoding::octahedral::hemi_octahedral_encode`
+
+```wgsl
+@must_use
+public fn hemi_octahedral_encode(direction: vec3f) -> vec2f
+```
+
+</div>
+
+</div>
 
 ### octahedral_decode
 
@@ -166,6 +269,418 @@ Code `-2^(bits - 1)` reads as `-1.0`, though `octahedral_pack` never writes it.
 @must_use
 public fn octahedral_unpack(packed: u32, bits: u32) -> vec3f
 ```
+
+</div>
+
+</div>
+
+### spherical_cap_decode
+
+Returns the unit-length direction represented by `point` in the spherical cap
+of directions within `cap_angle` of `+z`.
+
+`cap_angle` is the cap's half-angle in radians, in (0, π], and must match the
+value passed to `spherical_cap_encode`. Other values give unspecified
+results.
+
+Clamps to [-1, 1], so every finite input gives a direction within the cap,
+up to rounding. `(0, 0)` maps to `(0, 0, 1)`; the square's edge maps to the
+cap's rim. With `cap_angle` equal to `π`, the whole edge maps to
+`(0, 0, -1)`, up to rounding.
+
+Length is within a few ULP of `1.0`.
+
+<div class="nibe-variants" data-family="spherical_cap_decode" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::octahedral::spherical_cap_decode">
+
+#### `nibe_gpu::encoding::octahedral::spherical_cap_decode`
+
+```wgsl
+@must_use
+public fn spherical_cap_decode(point: vec2f, cap_angle: f32) -> vec3f
+```
+
+</div>
+
+</div>
+
+### spherical_cap_encode
+
+Returns a point in [-1, 1]^2 representing `direction`, using the whole square
+for the spherical cap of directions within `cap_angle` of `+z`.
+
+- `cap_angle` is the cap's half-angle in radians, the largest angle from
+  `+z` it covers, in (0, π]. Use `π / 2` for a hemisphere; larger angles
+  include directions below the equator. Other values give unspecified
+  results. Pass the same `cap_angle` to `spherical_cap_decode`.
+- Unit length is not required. The zero vector gives an unspecified result.
+
+The cap is stretched or squeezed onto the hemisphere by scaling each
+direction's angle from `+z` by `(π / 2) / cap_angle`, keeping its azimuth,
+and then encoded as by `hemi_octahedral_encode`:
+
+- `(0, 0, 1)` maps to `(0, 0)`.
+- Directions at `cap_angle` from `+z` map to the square's edge. Directions
+  outside the cap map to the same edge point as the cap's rim at their
+  azimuth.
+- `(0, 0, -1)` has no azimuth and maps to `(1, 1)`, the edge point for `+x`,
+  both when it lies outside the cap and when `cap_angle` is `π`. Other
+  directions within 2^-51 radians (about 4.4e-16) of `-z` do the same, and
+  those within 2^-51 radians of `+z` are encoded as if they had the azimuth
+  of `+x`.
+
+Coordinates stay in [-1, 1] after rounding. With `cap_angle` equal to `π / 2`,
+directions with `z >= 0` give the point `hemi_octahedral_encode` gives, up to
+rounding, except within 2^-51 radians of `+z`. Below the equator they differ:
+this function moves a direction to the equator at its azimuth, while
+`hemi_octahedral_encode` mirrors it, so `(0, 0, -1)` gives `(1, 1)` here and
+`(0, 0)` there.
+
+Observed on an Apple M1 Max through Metal: decoding with
+`spherical_cap_decode` recovered directions inside the cap within 2^-19
+radians (about 1.9e-6), for cap angles from 10 to 180 degrees. This is not a
+guarantee for every input or device; WGSL allows `sin`, `cos` and `atan` far
+larger errors than most GPUs have.
+
+<div class="nibe-variants" data-family="spherical_cap_encode" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::octahedral::spherical_cap_encode">
+
+#### `nibe_gpu::encoding::octahedral::spherical_cap_encode`
+
+```wgsl
+@must_use
+public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f
+```
+
+</div>
+
+</div>
+
+## Module `encoding/pack`
+
+Pack values into one `u32` word for two storage patterns: keeping the longest
+of many vectors with `atomicMax`, and storing a value together with an earlier
+value of the same quantity.
+
+
+<h3 id="encoding-pack-keeping-the-longest-vector">Keeping the longest vector</h3>
+
+
+`pack_magnitude_ordered` stores a vector's length in the high field of the word
+and its direction in the fields below, so a word with a longer stored length is
+always the larger integer. Many invocations can then write vectors to one
+`atomic<u32>` with `atomicMax`, and the location ends up holding a vector with
+the greatest stored length. Lengths are clamped to `1.0`; divide by your largest
+expected length first.
+
+The word `0u` means the zero vector, so storage cleared to `0u` is a valid
+starting value. `atomicMax` returns the previous word and publishes nothing
+else: if other data must accompany the winning vector, synchronize it
+separately.
+
+This example lets every invocation push a cell in a field of pushes, keeping
+the strongest:
+
+```wesl
+import nibe_gpu::encoding::pack::{
+    pack_magnitude_ordered_vec2f, unpack_magnitude_ordered_vec2f,
+};
+
+// Cleared to 0u before the pass: no push.
+@group(0) @binding(0) var<storage, read_write> pushes: array<atomic<u32>>;
+
+// `push` has length at most 1.0. Uses 10 bits for the length and 16 for
+// the direction.
+fn add_push(cell: u32, push: vec2f) {
+    atomicMax(&pushes[cell], pack_magnitude_ordered_vec2f(push, 10u, 16u));
+}
+
+// In a later pass: the strongest push written to `cell`.
+fn strongest_push(cell: u32) -> vec2f {
+    return unpack_magnitude_ordered_vec2f(atomicLoad(&pushes[cell]), 10u, 16u);
+}
+```
+
+
+<h3 id="encoding-pack-storing-a-value-with-its-earlier-value">Storing a value with its earlier value</h3>
+
+
+`pack_delta_pair_unorm` and `pack_delta_pair_snorm` store a normalized value
+and a second, nearby value, such as the same quantity one frame earlier for
+motion vectors. The second value is stored as a small signed number of
+`step`s away from the first, which takes fewer bits than storing it in full.
+
+```wesl
+import nibe_gpu::encoding::pack::{pack_delta_pair_snorm_f32, unpack_delta_pair_snorm_f32};
+
+fn bend_round_trip(bend: f32, previous_bend: f32) -> vec2f {
+    // A bend of 0.25 with an earlier bend of 0.2734375 is stored in 16 bits
+    // as 0x3200u. It reads back as about vec2f(0.25012, 0.27356).
+    let packed = pack_delta_pair_snorm_f32(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
+    return unpack_delta_pair_snorm_f32(packed, 12u, 4u, 1.0 / 128.0);
+}
+```
+
+To store two independent values in one word, use `pack_unorm_vec2f` or
+`pack_snorm_vec2f` from `nibe_gpu::encoding::quantize`.
+
+### pack_delta_pair_snorm
+
+Returns `value` and a nearby `previous` value packed into the low bits of one
+`u32`, with `previous` stored as a signed number of `step`s from `value`.
+
+- `value_bits` is the width of `value`'s code, in `2..=16`.
+- `delta_bits` is the width of the step count, in `2..=16`.
+- `step` is the size of one step, in the same units as `value`; it must be
+  positive.
+- Other widths give unspecified results. Pass the same widths and `step` to
+  `unpack_delta_pair_snorm_f32`.
+
+`value` is stored as `quantize_snorm` stores it, including clamping to
+[-1, 1].
+
+`previous` is clamped to [-1, 1] and stored as the nearest whole number of
+`step`s from the decoded value, not from `value` itself, so its error doesn't
+add to the value's. A near-tie may round either way. Counts beyond the field's
+range, `-2^(delta_bits - 1)` to `2^(delta_bits - 1) - 1`, saturate at its ends.
+
+The value's code occupies bits `0` to `value_bits - 1`; the step count sits
+directly above it as a `delta_bits`-bit two's complement field, and higher
+bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
+16-bit pairs can share one `u32`.
+
+<div class="nibe-variants" data-family="pack_delta_pair_snorm" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32">
+
+#### `nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32`
+
+```wgsl
+@must_use
+public fn pack_delta_pair_snorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
+```
+
+</div>
+
+</div>
+
+### pack_delta_pair_unorm
+
+Returns `value` and a nearby `previous` value packed into the low bits of one
+`u32`, with `previous` stored as a signed number of `step`s from `value`.
+
+- `value_bits` is the width of `value`'s code, in `1..=16`.
+- `delta_bits` is the width of the step count, in `2..=16`.
+- `step` is the size of one step, in the same units as `value`; it must be
+  positive.
+- Other widths give unspecified results. Pass the same widths and `step` to
+  `unpack_delta_pair_unorm_f32`.
+
+`value` is stored as `quantize_unorm` stores it, including clamping to
+[0, 1].
+
+`previous` is clamped to [0, 1] and stored as the nearest whole number of
+`step`s from the decoded value, not from `value` itself, so its error doesn't
+add to the value's. A near-tie may round either way. Counts beyond the field's
+range, `-2^(delta_bits - 1)` to `2^(delta_bits - 1) - 1`, saturate at its ends.
+
+The value's code occupies bits `0` to `value_bits - 1`; the step count sits
+directly above it as a `delta_bits`-bit two's complement field, and higher
+bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
+16-bit pairs can share one `u32`.
+
+<div class="nibe-variants" data-family="pack_delta_pair_unorm" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32">
+
+#### `nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32`
+
+```wgsl
+@must_use
+public fn pack_delta_pair_unorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
+```
+
+</div>
+
+</div>
+
+### pack_magnitude_ordered
+
+Returns a `u32` word holding `value`, whose unsigned integer order follows
+the stored length of `value`.
+
+The length is clamped to `1.0` and stored as `quantize_unorm` does, with ties
+rounding up. If one vector's stored length is greater than another's, its word
+is greater too, so `atomicMax` keeps a vector with the greatest stored length.
+Vectors with equal stored lengths differ only in the direction field, so the
+one with the larger direction code wins. The word `atomicMax` leaves behind
+therefore doesn't depend on the order of the writes.
+
+Vectors whose length rounds to code `0`, including the zero vector, give `0u`.
+
+<div class="nibe-variants" data-family="pack_magnitude_ordered" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::pack::pack_magnitude_ordered_vec2f">
+
+#### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec2f`
+
+```wgsl
+@must_use
+public fn pack_magnitude_ordered_vec2f(value: vec2f, magnitude_bits: u32, direction_bits: u32) -> u32
+```
+
+- `magnitude_bits` is the width of the length field, in `1..=16`.
+- `direction_bits` is the width of the direction field, in `2..=16`.
+- Other widths give unspecified results. Pass the same widths to
+  `unpack_magnitude_ordered_vec2f`.
+
+The direction is stored at even steps around the diamond `|x| + |y| = 1`; it
+is recovered within about `4 / 2^direction_bits` radians, 6.1e-5 at
+`direction_bits = 16`. The direction field occupies bits `0` to
+`direction_bits - 1`, the length field sits directly above it, and higher bits
+are zero. For example, `vec2f(1.0, 0.0)` with 8 and 16 bits gives
+`0x00FF0000u`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::pack::pack_magnitude_ordered_vec3f">
+
+#### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec3f`
+
+```wgsl
+@must_use
+public fn pack_magnitude_ordered_vec3f(value: vec3f, magnitude_bits: u32, direction_bits: u32) -> u32
+```
+
+- `magnitude_bits` is the width of the length field, in `1..=16`.
+- `direction_bits` is the width of each of the two direction fields, in
+  `2..=16`, with `magnitude_bits + 2 * direction_bits` at most `32`.
+- Other widths give unspecified results. Pass the same widths to
+  `unpack_magnitude_ordered_vec3f`.
+
+The direction is stored as `nibe_gpu::encoding::octahedral::octahedral_pack`
+stores it, in bits `0` to `2 * direction_bits - 1`, with its accuracy. The
+length field sits directly above, and higher bits are zero. For example,
+`vec3f(0.0, 0.0, 1.0)` with 8 and 12 bits gives `0xFF000000u`.
+
+Known issue: on Metal through wgpu, fast math can change the stored direction
+when two candidate codes decode to nearly equally accurate directions. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+</div>
+
+</div>
+
+### unpack_delta_pair_snorm
+
+Returns `vec2f(value, previous)` from a word packed by
+`pack_delta_pair_snorm_f32`.
+
+Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
+arguments give unspecified results. Bits above the two fields are ignored.
+
+`value` is decoded as `dequantize_snorm` does. `previous` is the decoded
+value plus the stored number of steps, clamped to [-1, 1]. Unless the
+step count saturated, it is within about half a step of the `previous` that
+was packed, after clamping.
+
+The value's code occupies bits `0` to `value_bits - 1`; the step count sits
+directly above it as a `delta_bits`-bit two's complement field, and higher
+bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
+16-bit pairs can share one `u32`.
+
+<div class="nibe-variants" data-family="unpack_delta_pair_snorm" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32">
+
+#### `nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32`
+
+```wgsl
+@must_use
+public fn unpack_delta_pair_snorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
+```
+
+</div>
+
+</div>
+
+### unpack_delta_pair_unorm
+
+Returns `vec2f(value, previous)` from a word packed by
+`pack_delta_pair_unorm_f32`.
+
+Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
+arguments give unspecified results. Bits above the two fields are ignored.
+
+`value` is decoded as `dequantize_unorm` does. `previous` is the decoded
+value plus the stored number of steps, clamped to [0, 1]. Unless the
+step count saturated, it is within about half a step of the `previous` that
+was packed, after clamping.
+
+The value's code occupies bits `0` to `value_bits - 1`; the step count sits
+directly above it as a `delta_bits`-bit two's complement field, and higher
+bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
+16-bit pairs can share one `u32`.
+
+<div class="nibe-variants" data-family="unpack_delta_pair_unorm" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32">
+
+#### `nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32`
+
+```wgsl
+@must_use
+public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
+```
+
+</div>
+
+</div>
+
+### unpack_magnitude_ordered
+
+<div class="nibe-variants" data-family="unpack_magnitude_ordered" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec2f">
+
+#### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec2f`
+
+```wgsl
+@must_use
+public fn unpack_magnitude_ordered_vec2f(packed: u32, magnitude_bits: u32, direction_bits: u32) -> vec2f
+```
+
+Returns the vector stored in `packed` by `pack_magnitude_ordered_vec2f`.
+
+Pass the same `magnitude_bits` and `direction_bits` as when packing; other
+widths give unspecified results. Bits above the two fields are ignored.
+
+The length is decoded as `dequantize_unorm` does. A length code of `0`,
+including the word `0u`, gives exactly `vec2f(0.0)`. Otherwise the result has
+the stored length, up to rounding, in the stored direction.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec3f">
+
+#### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec3f`
+
+```wgsl
+@must_use
+public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direction_bits: u32) -> vec3f
+```
+
+Returns the vector stored in `packed` by `pack_magnitude_ordered_vec3f`.
+
+Pass the same `magnitude_bits` and `direction_bits` as when packing; other
+widths give unspecified results. Bits above the three fields are ignored.
+
+The length is decoded as `dequantize_unorm` does, and the direction as
+`octahedral_unpack` does. A length code of `0`, including the word `0u`, gives
+exactly `vec3f(0.0)`. Otherwise the result has the stored length, up to
+rounding, in the stored direction.
 
 </div>
 

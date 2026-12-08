@@ -346,7 +346,8 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - `collections::search` is the binary-search enabler.
   - Still open: the power-of-two affine permutation and toroidal shift, byte bilinear and normalized byte multiply (`math::fixed`, skipped for now), and lattice jitter and cell ownership.
 - **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. Still open: normal-map decode and blends, Bayer dither, and distance-band LOD.
-- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Still open: segment–triangle crossing, the traversal stack in `collections::stack`, and BVH traversal steps.
+- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
+- **Later candidates done:** `smoothstep_or_step` in `math::interpolation`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count, not procgena D2's jump hash.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
 
 ### Deviations from this plan
@@ -425,16 +426,11 @@ These are reusable but lower priority.
 - **Sorted-offset predecessor search** (core `instanced_attach.wesl:200`,
   clump `batch.wesl:499–544`, 5 copies): moved into area 5 as
   `collections::search`.
-- **Smoothstep with a hard-step fallback** when `hi <= lo` (clump
-  `math.wesl:49`).
 - **Filters:** 7-tap binomial with boundary renormalization (stone
   `place.wesl:394`).
 - **Colour:** average-preserving tint (deadwood, mushroom) and luminance
   banding (plant `look.wesl:207`).
 - **From the area 5 and 6 prior-art reviews:**
-  - weighted rendezvous scores;
-  - a 32-bit jump consistent hash for large consecutive slot sets (procgena D2 has an integer-only variant, exact for `N ≤ 2^15`);
-  - a Philox counter-based generator;
   - a whole-workgroup sorted search, as a collective;
   - an Eytzinger key layout, if it measures well on GPUs;
   - unmirrored triplanar UVs;

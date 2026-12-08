@@ -399,6 +399,124 @@ public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32
 
 </div>
 
+## Module `rand/philox`
+
+Philox4x32 counter-based random number generators, which turn a 128-bit counter and a
+64-bit key into four random `u32` values.
+
+A [counter-based generator](https://en.wikipedia.org/wiki/Counter-based_random_number_generator)
+keeps no state: the same counter and key always give the same four values, so any
+invocation can compute any position directly, in any order. Philox4x32 comes from
+Salmon et al., "Parallel Random Numbers: As Easy as 1, 2, 3" (SC 2011), and matches
+the `philox4x32` generator of the Random123 library.
+
+- `counter` selects the position. Use its words for whatever identifies a draw, such
+  as a pixel, frame and sample index. To get more values at the same place, change
+  any counter word.
+- `key` selects the sequence, for example from a seed chosen by the caller. Different
+  keys give unrelated sequences for the same counters.
+- For a fixed key, distinct counters always give distinct results.
+
+There are two common ways to fill the inputs:
+
+- Reserve one key word for a seed shared by every invocation, and put a stable
+  identifier, such as an object or pixel, together with a frame or time step in the
+  counter.
+- Use the identifier as the key and the frame or time step as the counter, giving
+  each object its own sequence.
+
+To step the counter as one 128-bit number, with `counter.x` least significant, use
+`add_u128(U128(counter), step).words` from `nibe_gpu::math::integer::wide`.
+
+Choose a generator by cost and quality:
+
+- `philox4x32_10_vec4u` uses the standard ten rounds.
+- `philox4x32_7_vec4u` runs seven rounds, for less work and no safety margin. See
+  its documentation before choosing it.
+- For a cheaper hash of up to four words, use `pcg4d_vec4u` or `counter_stream_u32`
+  from `nibe_gpu::hash::integer`.
+- To draw values one after another from stored state, use `Pcg32` from
+  `nibe_gpu::rand::pcg`.
+
+None of these is cryptographic. To turn the results into floats, use
+`hash_to_unit_vec4f` from `nibe_gpu::hash::float`, or the functions in
+`nibe_gpu::rand::distribution`.
+
+This example draws four values in [0, 1) for one sample of one pixel, keyed by a
+caller-chosen seed:
+
+```wesl
+import nibe_gpu::hash::float::hash_to_unit_vec4f;
+import nibe_gpu::rand::philox::philox4x32_10_vec4u;
+
+fn pixel_sample(pixel: vec2u, frame: u32, sample: u32, seed: u32) -> vec4f {
+    let bits = philox4x32_10_vec4u(vec4u(pixel, frame, sample), vec2u(seed, 0u));
+    return hash_to_unit_vec4f(bits);
+}
+```
+
+### philox4x32_10_vec4u
+
+Returns four random `u32` values for `counter` under `key`, using the standard
+ten-round Philox4x32.
+
+- `counter` is the 128-bit position to evaluate. As one number, `counter.x` holds
+  its least significant word.
+- `key` is the 64-bit sequence key, `key.x` first.
+
+For a fixed `key`, distinct counters give distinct results. The words are in
+Random123's order: `counter.x`, `key.x` and `result.x` are the first words of its
+`philox4x32_10` counter, key and output. For example, a zero counter and key give
+`vec4u(0x6627e8d5u, 0xe169c58du, 0xbc57ac4cu, 0x9b00dbd8u)`.
+
+<div class="nibe-variants" data-family="philox4x32_10_vec4u" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_10_vec4u">
+
+#### `nibe_gpu::rand::philox::philox4x32_10_vec4u`
+
+```wgsl
+@must_use
+public fn philox4x32_10_vec4u(counter: vec4u, key: vec2u) -> vec4u
+```
+
+</div>
+
+</div>
+
+### philox4x32_7_vec4u
+
+Returns four random `u32` values for `counter` under `key`, using seven-round
+Philox4x32, which costs less than the standard ten rounds.
+
+Takes the same `counter` and `key` as `philox4x32_10_vec4u` but gives different
+results. Prefer `philox4x32_10_vec4u` unless the saving matters:
+
+- Seven is the fewest rounds that Salmon et al. verified to pass the TestU01
+  SmallCrush, Crush and BigCrush statistical tests, so it leaves no safety margin.
+- Ten rounds add three rounds of margin, and the authors recommend ten.
+- Random123's documentation reports suspicious results for seven rounds in
+  extended SimpPoker tests, and no known statistical flaws from eight rounds up.
+
+For a fixed `key`, distinct counters give distinct results. The words are in
+Random123's order: `counter.x`, `key.x` and `result.x` are the first words of its
+`philox4x32_7` counter, key and output.
+
+<div class="nibe-variants" data-family="philox4x32_7_vec4u" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_7_vec4u">
+
+#### `nibe_gpu::rand::philox::philox4x32_7_vec4u`
+
+```wgsl
+@must_use
+public fn philox4x32_7_vec4u(counter: vec4u, key: vec2u) -> vec4u
+```
+
+</div>
+
+</div>
+
 ## Module `rand/sample`
 
 Map uniform random numbers in [0, 1) to points on shapes and to choices.

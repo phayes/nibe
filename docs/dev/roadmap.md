@@ -51,24 +51,20 @@ take values the caller has already loaded, so they need no texture parameters
 and also work on buffer data. They are high value; start them soon. Item 4
 comes later.
 
-1. [ ] **Texel coordinate math** (new `sampling::texel`).
-   - UV to continuous texel coordinate and back, with texel centres at +0.5.
-   - Mip level size (`max(dim >> level, 1)`) and mip count.
-   - Float UV address modes matching sampler addressing: repeat,
-     mirror-repeat and clamp-to-edge.
-   - Integer index modes in `memory::stride`: `mirror_index_2d` and
-     `mirror_index_3d` are done. Still to add: `reflect_index`, the
-     reflect-101 form that doesn't repeat the edge texel (OpenCV
-     `BORDER_REFLECT_101`, the usual border for filters and stencils; define
-     the result for size 1), and `mirror_clamp_index`, matching the
-     mirror-clamp-to-edge sampler mode.
-2. [ ] **Manual filtering weights** (new module in `sampling`; `trilinear` in
-   `math::interpolation` is done). From a continuous texel
-   coordinate, return the corner texels and their weights for bilinear (2D),
-   trilinear (3D), cubic B-spline and Catmull–Rom filtering, and the offsets
-   and weights for bicubic filtering in 4 (2D) or 8 (3D) hardware-bilinear
-   taps. For textures the hardware can't filter: `r32float`, integer formats,
-   storage textures in compute, and volumes that need better than linear.
+1. [x] **Texel coordinate math.** Done: `sampling::texel` (UV and texel
+   conversion, mip sizes and counts, float repeat, mirror-repeat and
+   clamp-to-edge), and `reflect_index` and `mirror_clamp_index` in
+   `memory::stride`. Follow-up: a clamp-to-border integer index mode that
+   returns a sentinel for out-of-range texels, as Vulkan's border colour
+   addressing does.
+2. [x] **Manual filtering weights.** Done: `sampling::filter_weights`
+   (corner texels and fractions, cubic B-spline and Catmull–Rom weights, and
+   hardware linear taps: 2 per axis for the B-spline, 3 per axis for
+   Catmull–Rom). Follow-ups: derivative weights for the B-spline and
+   Catmull–Rom; a family of cubic filters by Keys' `a` or Mitchell–Netravali
+   `(B, C)`; a note or prefilter pass for the interpolating B-spline; and
+   Csébfalvi's 2-, 4- or 8-fetch Catmull–Rom, which needs a checkerboard-
+   modulated texture.
 3. [ ] **Grid stencils** (the `diff` domain). From neighbour samples:
    central-difference gradient (6 samples in 3D; procgena stone
    `generate.wesl:156` has a copy), 5-point and 7-point Laplacian, divergence
@@ -132,6 +128,13 @@ Decisions to revisit. None blocks the work above.
   at a time to avoid a compiler defect at 17 to 31 lanes (see the
   [write-up](issues/metal-vec2-threadgroup-exchange/README.md)). Recheck on
   new macOS releases and remove the workaround once fixed.
+- [ ] **Tests that can't see a NaN on Metal.** Under Metal fast math,
+  `approx_eq_*` from `math::float::comparison` can report a NaN as a match,
+  so tests built on it may pass when a function returns NaN. The test helper
+  `within` in `src/shaders/testing/f32_bits.j2` compares order-preserving
+  integer keys and does catch NaN. New tests should use `within` where a NaN
+  must fail; decide whether to migrate the existing tests that use
+  `approx_eq_*`.
 
 ## MOPMesh adoption
 
@@ -210,17 +213,27 @@ E. **Storage-pointer collections and atomics** (behind the flag, built on the
    `collections::id_counter`, which hands out consecutive IDs from a counter
    with a capacity check (`id_counter_take` all or nothing,
    `id_counter_take_up_to` partial, `id_counter_take_batch` one request per
-   workgroup), and adds refused IDs to a saturating word for the host.
+   workgroup), and adds refused IDs to a saturating word for the host. The
+   `id_counter_set_take` family takes IDs from 2 to 4 counters at once
+   (vertex, edge and face), all or nothing or as many units as fit, with
+   workgroup batch forms, and never leaves IDs unused. Each counter in a set
+   needs a third, reserved word, so MOPMesh's allocator block grows by one
+   word per counter.
 
    Still to do:
    - [ ] ID allocation follow-ups:
      - Admission in lane order: admit a workgroup's lanes while they fit,
        instead of refusing the whole workgroup when the counter is nearly
-       full. MOPMesh's "admit as many splits as fit" wants this.
+       full. `id_counter_set_take_up_to_batch` grants a partial total but
+       shares it out in unspecified order; a form built on
+       `allocate_ranges_ordered` would give the lower lanes priority and the
+       same winners on every run.
      - Free lists for recycled IDs (the particle "dead list" pattern), when
        MOPMesh recycles IDs, with a way to tell a retired ID from its reuse.
-     - Taking IDs from several counters at once (vertex, edge and face)
-       without leaving unused IDs when one is refused.
+     - Separate reserve and claim calls for counter sets, so a caller can
+       resolve conflicts between admitting and claiming, if MOPMesh needs it.
+     - A test of counter-set contention across several workgroups, which
+       needs a new test fixture.
      - Reserving room with a counter before a bitset search (as ScatterAlloc
        and LLVM's GPU allocator do).
    - [ ] Hash table follow-ups from the design note: a bucketed cuckoo table
@@ -393,9 +406,11 @@ mesh-specific and stay in MOPMesh.
     ordered floats live in `bits::float::ordered`), `rand` (PCG32 generator,
     uniform and Gaussian distributions, low-discrepancy sequences including the
     Fibonacci sphere, triangle, disk and sphere sampling, stratified values, and
-    categorical choice by weight or by conditional probability), `hash::integer`
-    additions (XOR hash combine, a stateless counter stream, and rendezvous
-    scores and slot choice), `stats`
+    categorical choice by weight or by conditional probability, and the
+    Philox4x32 counter-based generator in `rand::philox`), `hash::integer`
+    additions (XOR hash combine, a stateless counter stream, rendezvous
+    scores and slot choice, weighted rendezvous scores, and JumpBackHash
+    slot choice for any `u32` slot count), `stats`
     (online mean, variance, covariance, skewness and excess kurtosis with
     merging, and workgroup-wide combination of one accumulator per invocation)
     and `linalg` (2×2, 3×3
@@ -439,8 +454,15 @@ mesh-specific and stay in MOPMesh.
 
     Remaining:
 
-    - geom — The rest of procgena area 3: segment–triangle crossing and BVH
-      traversal steps (see the [procgena porting plan](roadmap_procgena.md)).
+    - geom — The rest of procgena area 3: BVH traversal steps (see the
+      [procgena porting plan](roadmap_procgena.md)). Segment–triangle
+      crossing is done in `geom::triangle`. Its follow-ups: an exact grid
+      variant with symbolic perturbation (Simulation of Simplicity,
+      Edelsbrunner and Mücke 1990), so a segment through a shared edge
+      crosses exactly one triangle of a consistently wound mesh; and a
+      prepared-segment variant for testing one segment against many
+      triangles. Don't add a float tie-break that nudges vertices to settle
+      exact-zero edge values: several patents claim that trick.
     - geom — A prepared-ray variant of `box_ray_interval_conservative` for
       BVH loops, with the reciprocal direction padded once per ray (Ize's
       second method). Keep the division form's error bound: a precomputed
@@ -494,29 +516,41 @@ mesh-specific and stay in MOPMesh.
     Done: `sampling::triplanar` (projection UVs, height-blended and
     direction-only weights, whiteout normal blending), `sdf::primitives`
     (circle, sphere, box, rounded box, rounded box with four corner radii,
-    oriented box, line, plane, capsule, torus, and capped, oriented, infinite
-    and rounded cylinders) and `sdf::operators` (smooth and chamfer union,
+    oriented box, line, plane, capsule, torus, capped torus, box frame,
+    ellipsoid bound, gyroid field, and capped, oriented, infinite and rounded
+    cylinders), easing curves in `math::interpolation` (power ease in, out
+    and in-out, back in and out, and `smoothstep_or_step`) and
+    `sdf::operators` (smooth and chamfer union,
     intersection and subtraction with blend factors, fillet union, rounding,
     shells, infinite, limited, mirrored and polar repetition with cell
     indices, and mirroring).
 
     Remaining:
 
-    - sampling — Texture interpolation, boundary handling, importance
-      sampling and reconstruction. Texel math, filtering weights and texture
-      sampling are planned under [Textures and grids](#textures-and-grids).
+    - sampling — Importance sampling and texture functions. Texel math and
+      filtering weights are done; texture sampling is planned under
+      [Textures and grids](#textures-and-grids).
     - filter — Gaussian and bilateral filtering, edge detection and morphology.
     - sdf — More primitives and domain transformations. Follow-ups to
       `sdf::primitives`: property tests that don't depend on
       the formulas (gradient length near 1, and no change faster than the
-      distance between two points), and the rest of the wgsl-fns primitive
-      rows. Follow-ups to `sdf::operators`: a helper and example for checking
+      distance between two points), the rest of the wgsl-fns primitive
+      rows, and an exact 2D ellipse or spheroid distance (Newton iteration or
+      a quartic, from Quilez's ellipse-distance article). Follow-ups to
+      `sdf::operators`: a helper and example for checking
       neighbouring cells when a shape isn't symmetric (including a
       two-sector polar variant for shapes that aren't symmetric across the
       sector's axis), limited mirrored repetition, fillet intersection and
       subtraction, and the remaining wgsl-fns operator rows (twist and
       bend).
-    - animation — Easing, spring dynamics, spline interpolation and skinning.
+    - animation — Spring dynamics, spline interpolation and skinning, and the
+      rest of easing: elastic curves (Penner's form, not wgsl-fns'), an
+      in-out back curve with the overshoot as given and Penner's 1.525
+      convention documented, exponential curves rescaled to hit 0 and 1
+      exactly, and fixed-power curves by plain multiplication, exact at the
+      ends. Power easing is in `math::interpolation`.
+    - rand — An exponential distribution, from the accurate `-ln u` that
+      `hash::integer` uses privately for weighted rendezvous scores.
     - light — BRDFs, Fresnel, attenuation and physically based shading.
     - draw — Analytical shapes, strokes, fills and antialiasing.
 
