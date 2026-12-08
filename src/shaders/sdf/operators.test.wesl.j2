@@ -5,6 +5,8 @@
 import nibe_gpu::math::float::comparison::{approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
 import nibe_gpu::sdf::operators::{
     SdfRepeatPolarCell_vec2f,
+    sdf_bend_vec2f,
+    sdf_bend_vec3f,
     sdf_chamfer_intersection_f32,
     sdf_chamfer_subtraction_f32,
     sdf_chamfer_union_f32,
@@ -26,6 +28,7 @@ import nibe_gpu::sdf::operators::{
     sdf_smooth_subtraction_f32,
     sdf_smooth_union_blend_f32,
     sdf_smooth_union_f32,
+    sdf_twist_vec3f,
 };
 import nibe_gpu::sdf::primitives::{sdf_box_vec2f, sdf_circle_vec2f, sdf_sphere_vec3f};
 
@@ -1091,4 +1094,153 @@ fn test_sdf_repeat_polar_vec2f_circles() -> vec3<bool> {
         sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(0.0), 8u).local - centre, 0.25),
     );
     return approx_eq_each_vec3f(result, vec3f(0.25, -0.25, 0.75), polar_tolerance, 0.0);
+}
+
+// Twist and bend. `turn_tolerance` covers the documented error of about
+// 2^-10 times the distance from the axis or centre, for probes within 3 of
+// it, plus rounding of the larger axial coordinates used below.
+const turn_tolerance = 0.004;
+const quarter_turn_rate = 0.78539816;
+
+// Twisting about z at a quarter turn per 2 units: the slice at z = 2
+// turns a quarter turn counter-clockwise, so the point is turned back
+// clockwise: (1, 0) maps to (0, -1). At z = -2 it turns the other way,
+// and at z = 4 by half a turn. The slice through the origin is unchanged.
+@expects(vec4<bool>(true))
+fn test_sdf_twist_vec3f_turns() -> vec4<bool> {
+    let axis = vec3f(0.0, 0.0, 1.0);
+    return vec4(
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 2.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(0.0, 2.0, -2.0), axis, quarter_turn_rate), vec3f(-2.0, 0.0, -2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 1.0, 4.0), axis, quarter_turn_rate), vec3f(-1.0, -1.0, 4.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.5, -0.5, 0.0), axis, quarter_turn_rate), vec3f(1.5, -0.5, 0.0), turn_tolerance, 0.0)),
+    );
+}
+
+// A negative rate twists the other way: (1, 0) at z = 2 maps to (0, 1).
+// About the y axis, the slice at y = 2 turns a quarter turn from z
+// toward x, so (1, 2, 0) is turned back to (0, 2, 1). About x, the slice
+// at x = -2 turns a quarter turn from z toward y, so (-2, 0, 3) maps to
+// (-2, -3, 0).
+@expects(vec3<bool>(true))
+fn test_sdf_twist_vec3f_direction_and_axes() -> vec3<bool> {
+    return vec3(
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 2.0), vec3f(0.0, 0.0, 1.0), -quarter_turn_rate), vec3f(0.0, 1.0, 2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 2.0, 0.0), vec3f(0.0, 1.0, 0.0), quarter_turn_rate), vec3f(0.0, 2.0, 1.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(-2.0, 0.0, 3.0), vec3f(1.0, 0.0, 0.0), quarter_turn_rate), vec3f(-2.0, -3.0, 0.0), turn_tolerance, 0.0)),
+    );
+}
+
+// Points on the axis are unchanged, for steep twist rates. On a
+// coordinate axis, and at the origin, every cross-product term is exactly
+// zero, so the result is exactly `point`. On a diagonal axis, rounding in
+// the cross products leaves the point unchanged within `tolerance`.
+@expects(vec4<bool>(true))
+fn test_sdf_twist_vec3f_on_axis() -> vec4<bool> {
+    let diagonal = vec3f(0.57735027);
+    return vec4(
+        all(sdf_twist_vec3f(vec3f(0.0, 0.0, 5.0), vec3f(0.0, 0.0, 1.0), 3.0) == vec3f(0.0, 0.0, 5.0)),
+        all(sdf_twist_vec3f(vec3f(0.0, -7.0, 0.0), vec3f(0.0, 1.0, 0.0), 40.0) == vec3f(0.0, -7.0, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(2.0 * diagonal, diagonal, 2.0), 2.0 * diagonal, tolerance, 0.0)),
+        all(sdf_twist_vec3f(vec3f(0.0), diagonal, 100.0) == vec3f(0.0)),
+    );
+}
+
+// A third of a turn about the diagonal axis (1, 1, 1)/√3 takes x to y, y
+// to z and z to x. With rate 2π/(3√3), the slice through (3, 0, 0), at
+// height √3, turns by a third of a turn, so the point turns back to
+// (0, 0, 3). The slice through (0, -3, 0), at height -√3, turns the other
+// way, so the point turns to (0, 0, -3).
+@expects(vec2<bool>(true))
+fn test_sdf_twist_vec3f_oblique_axis() -> vec2<bool> {
+    let diagonal = vec3f(0.57735027);
+    let rate = 1.2091996;
+    return vec2(
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(3.0, 0.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, 3.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(0.0, -3.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, -3.0), turn_tolerance, 0.0)),
+    );
+}
+
+// Many turns: at z = ±1002 the twist is 125 turns plus or minus a quarter
+// turn. The angle's rounding, about 2^-22 · 787 radians, is far inside
+// `turn_tolerance` at distance 1 from the axis.
+@expects(vec2<bool>(true))
+fn test_sdf_twist_vec3f_many_turns() -> vec2<bool> {
+    let axis = vec3f(0.0, 0.0, 1.0);
+    return vec2(
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 1002.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 1002.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, -1002.0), axis, quarter_turn_rate), vec3f(0.0, 1.0, -1002.0), turn_tolerance, 0.0)),
+    );
+}
+
+// Twisting at rate 1 about z stretches most along a mix of the tangential
+// and axial directions. For two points 0.6 apart along that direction,
+// about 1 from the axis, the transformed points are about 1.596 times as
+// far apart. That stays within the documented factor, about 1.627 at the
+// pair's distance from the axis, but exceeds sqrt(1 + r^2), about 1.423,
+// so the transform does stretch beyond that smaller factor.
+@expects(vec2<bool>(true))
+fn test_sdf_twist_vec3f_lipschitz() -> vec2<bool> {
+    let axis = vec3f(0.0, 0.0, 1.0);
+    let p = vec3f(1.0, -0.15771933, 0.25519524);
+    let q = vec3f(1.0, 0.15771933, -0.25519524);
+    let ratio = length(sdf_twist_vec3f(p, axis, 1.0) - sdf_twist_vec3f(q, axis, 1.0)) / length(p - q);
+    let r = length(p.xy);
+    let factor = (r + sqrt(r * r + 4.0)) * 0.5;
+    return vec2(ratio <= factor, ratio > sqrt(1.0 + r * r));
+}
+
+// Bending at a quarter turn per 2 units: (2, 0) and (-2, 0) both turn back
+// by a quarter turn to (0, -2); (1, 1) turns back by an eighth to (√2, 0).
+// A point with x = 0 is unchanged. A negative rate bends the other way.
+@expects(vec4<bool>(true))
+fn test_sdf_bend_vec2f_turns() -> vec4<bool> {
+    return vec4(
+        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0))
+            && all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(-2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(1.0, 1.0), quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(0.0, 3.0), quarter_turn_rate), vec2f(0.0, 3.0), tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(1.0, -1.0), -quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
+    );
+}
+
+// The same turns in 3D leave z unchanged.
+@expects(vec4<bool>(true))
+fn test_sdf_bend_vec3f_turns() -> vec4<bool> {
+    return vec4(
+        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(2.0, 0.0, 5.0), quarter_turn_rate), vec3f(0.0, -2.0, 5.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(1.0, 1.0, -7.0), quarter_turn_rate), vec3f(1.4142136, 0.0, -7.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(0.0, 3.0, 2.0), quarter_turn_rate), vec3f(0.0, 3.0, 2.0), tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(1.0, -1.0, 0.5), -quarter_turn_rate), vec3f(1.4142136, 0.0, 0.5), turn_tolerance, 0.0)),
+    );
+}
+
+// At rate 0.1, the bent x axis follows y = x tan(0.1 x): at x = ±1 it
+// passes through y = tan(0.1) = 0.10033467, so those points map onto the
+// x axis. A negative rate curves it the other way. Measured as the
+// distance to the half-plane y < 0, the bent edge passes through them.
+@expects(vec4<bool>(true))
+fn test_sdf_bend_curve() -> vec4<bool> {
+    let result = vec4f(
+        sdf_bend_vec2f(vec2f(1.0, 0.10033467), 0.1).y,
+        sdf_bend_vec2f(vec2f(-1.0, 0.10033467), 0.1).y,
+        sdf_bend_vec2f(vec2f(1.0, -0.10033467), -0.1).y,
+        sdf_bend_vec3f(vec3f(-1.0, 0.10033467, 4.0), 0.1).y,
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.0), 0.001, 0.0);
+}
+
+// Bending at rate 1 stretches most along x at y = 1. For two points 0.6
+// apart there, the transformed points are about 1.940 times as far apart.
+// That stays within the documented factor 1 + r, about 2.044, but exceeds
+// the smaller twist factor for the same r, about 1.650.
+@expects(vec4<bool>(true))
+fn test_sdf_bend_lipschitz() -> vec4<bool> {
+    let p = vec2f(-0.3, 1.0);
+    let q = vec2f(0.3, 1.0);
+    let ratio = length(sdf_bend_vec2f(p, 1.0) - sdf_bend_vec2f(q, 1.0)) / length(p - q);
+    let ratio_3d = length(sdf_bend_vec3f(vec3f(p, 0.5), 1.0) - sdf_bend_vec3f(vec3f(q, 0.5), 1.0)) / length(p - q);
+    let r = length(p);
+    let twist_factor = (r + sqrt(r * r + 4.0)) * 0.5;
+    return vec4(ratio <= 1.0 + r, ratio > twist_factor, ratio_3d <= 1.0 + r, ratio_3d > twist_factor);
 }

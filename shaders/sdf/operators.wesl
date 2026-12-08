@@ -5,6 +5,11 @@
 //! repeat or mirror a shape, in a grid or around a centre, transform the
 //! query point before measuring its distance.
 //!
+//! Twisting and bending also transform the query point, but they stretch
+//! space. The distance measured at the transformed point can then exceed
+//! the true distance. Each of these functions gives a factor to divide the
+//! distance by to restore a bound.
+//!
 //! The repetition functions return a cell result you can use to give
 //! each repeated copy its own material or colour. Use the
 //! blend-factor functions to mix the materials or
@@ -50,7 +55,8 @@ import nibe_gpu::math::complex::{
     complex_mul_vec2f,
     complex_root_of_unity
 };
-import nibe_gpu::math::consts::{frac_1_sqrt_2, tau};
+import nibe_gpu::math::consts::{below_pi_f32, frac_1_sqrt_2, tau};
+import nibe_gpu::transforms::rotation::rotate_2d;
 
 /// Returns a distance bound for two shapes joined with a smooth blend.
 /// `a` and `b` are their signed distances at the same point.
@@ -766,4 +772,163 @@ public struct SdfRepeatPolarCell_vec2f {
     // Rotate back by the sector's angle: multiply by the conjugate root of unity.
     let turn = complex_conj_vec2f(complex_root_of_unity(index, count));
     return SdfRepeatPolarCell_vec2f(complex_mul_vec2f(turn, point), index);
+}
+
+// Returns `angle` minus the nearest whole number of turns, within [-π, π],
+// so `sin` and `cos` stay inside WGSL's accuracy bound. Subtracting the
+// rounded turn count is exact, and scaling the half-turn range by
+// `2 * below_pi_f32` instead of `tau` keeps the result from rounding past
+// π. The new error is the rounding of `angle / tau`, plus about one ULP of
+// the result.
+fn sdf_reduce_angle(angle: f32) -> f32 {
+    let turns = angle / tau;
+    return (2.0 * below_pi_f32) * (turns - round(turns));
+}
+
+/// Returns `point` rotated about `axis` by an angle that grows along the
+/// axis. Evaluate a shape's distance at the returned coordinates to twist
+/// the shape about the axis, like wringing a cloth.
+///
+/// `axis` must have length 1. It passes through the origin. `rate` is the
+/// twist in radians per distance unit along `axis`. The slice of the shape
+/// at `dot(point, axis) = h` turns by `rate * h` radians, counter-clockwise
+/// when viewed from the tip of `axis` looking toward the origin. A negative
+/// `rate` twists the other way. For the classic twist about the y axis,
+/// pass `axis = vec3f(0.0, 1.0, 0.0)`.
+///
+/// Points on the axis and the slice through the origin are unchanged. The
+/// result is defined everywhere, including on the axis, and has the same
+/// distance from the axis as `point`.
+///
+/// Twisting stretches space, so the shape's distance at the returned point
+/// can exceed the true distance to the twisted shape. Divide it by the
+/// factor $`L`$ below to get a bound, for example when choosing a
+/// ray-marching step:
+///
+/// ```math
+/// L = \frac{|k|\,r + \sqrt{k^2 r^2 + 4}}{2}
+/// ```
+///
+/// Here $`k`$ is `rate`, and $`r`$ is the larger of two distances from the
+/// axis: that of `point`, and the largest of any point of the shape.
+/// $`1 + |k|\,r`$ is a simpler, slightly larger factor that also works.
+/// To divide every step by the same factor, keep ray marching inside a
+/// region within a known distance of the axis, such as a bounding
+/// cylinder, and use that distance as $`r`$. Dividing keeps steps safe but
+/// shortens them, most of all far from the axis, so a tight bounding
+/// region also makes marching faster.
+///
+/// The angle is reduced by whole turns to the range from -π to π before
+/// rotating, so the WGSL accuracy bound for `sin` and `cos` applies to
+/// twists of any number of turns. For the exact angle, each component of
+/// the result is within about $`2^{-10}`$ times the distance from the axis
+/// of the exact value, plus a few ULP of the largest component of `point`.
+///
+/// The angle itself has an error of about
+/// $`2^{-22} \cdot |k| \sum_i |a_i\,p_i|`$ radians, where $`a`$ is `axis`
+/// and $`p`$ is `point`, from rounding `dot(point, axis)` and the reduction.
+/// It grows with the number of turns. When the terms of the dot product
+/// cancel, it can exceed the angle itself, so a steep twist far from the
+/// origin may leave a point nearly unrotated.
+///
+/// @family sdf_twist
+/// @variant type=vec3f
+@must_use public fn sdf_twist_vec3f(point: vec3f, axis: vec3f, rate: f32) -> vec3f {
+    // Undo the slice's turn: rotate the point back by `rate * h`.
+    let angle = -sdf_reduce_angle(rate * dot(point, axis));
+
+    // Rodrigues' rotation written with terms that vanish on the axis, so
+    // the sine and cosine errors scale with the distance from the axis.
+    let across = cross(axis, point);
+    return point + sin(angle) * across + (1.0 - cos(angle)) * cross(axis, across);
+}
+
+/// Returns `point` rotated about the origin by an angle proportional to
+/// `point.x`. Evaluate a shape's distance at the returned coordinates to
+/// bend the shape's x axis into a curve. This is a cheap approximation of
+/// a bend: it is fast, but does not keep lengths along the x axis.
+///
+/// `rate` is in radians per distance unit. Each point of the shape turns
+/// counter-clockwise about the origin by `rate` times the x coordinate it
+/// moves to. A positive `rate` curves both ends of the x axis toward
+/// positive y, and a negative `rate` toward negative y. Near the origin,
+/// the shape's x axis follows the curve $`y = x \tan(k\,x)`$, where $`k`$
+/// is `rate`, which bends with radius $`1 / (2|k|)`$ at the origin.
+///
+/// Points with `point.x` equal to zero are unchanged. The result is defined
+/// everywhere and has the same distance from the origin as `point`. Keep
+/// the shape within `1 / abs(rate)` of the origin: farther out, space can
+/// fold over and the bend turns inside out.
+///
+/// Bending stretches space, so the shape's distance at the returned point
+/// can exceed the true distance to the bent shape. Divide it by the
+/// factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
+/// ray-marching step. Here $`r`$ is the larger of two distances from
+/// the origin: that of `point`, and the largest of any point of the
+/// shape. To divide every step by the same factor, keep ray marching
+/// inside a region within a known distance of the origin, and use that
+/// distance as $`r`$. Dividing keeps steps safe but shortens them, most of
+/// all far from the origin, so a tight bounding region also makes
+/// marching faster.
+///
+/// The angle is reduced by whole turns to the range from -π to π before
+/// rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
+/// `point.x`. Each
+/// component of the result is within about $`2^{-10}`$ times the distance
+/// from the origin of the exact value. Rounding the angle adds about
+/// $`2^{-22} \cdot |k\,x|`$ radians of error.
+///
+/// @family sdf_bend
+/// @variant type=vec2f
+@must_use public fn sdf_bend_vec2f(point: vec2f, rate: f32) -> vec2f {
+    // Undo the turn the shape receives at this x coordinate.
+    let angle = sdf_reduce_angle(rate * point.x);
+    return rotate_2d(point, -angle);
+}
+
+/// Returns `point` rotated about the z axis by an angle proportional to
+/// `point.x`. Evaluate a shape's distance at the returned coordinates to
+/// bend the shape's x axis into a curve. This is a cheap approximation of
+/// a bend: it is fast, but does not keep lengths along the x axis.
+///
+/// The rotation is in the xy plane, so `point.z` is unchanged. To bend
+/// along other axes, swap coordinates before the call and swap them back
+/// in the result.
+///
+/// `rate` is in radians per distance unit. Each point of the shape turns
+/// counter-clockwise about the z axis by `rate` times the x coordinate it
+/// moves to. A positive `rate` curves both ends of the x axis toward
+/// positive y, and a negative `rate` toward negative y. Near the origin,
+/// the shape's x axis follows the curve $`y = x \tan(k\,x)`$, where $`k`$
+/// is `rate`, which bends with radius $`1 / (2|k|)`$ at the origin.
+///
+/// Points with `point.x` equal to zero are unchanged. The result is defined
+/// everywhere and has the same distance from the z axis as `point`. Keep
+/// the shape within `1 / abs(rate)` of the z axis: farther out, space can
+/// fold over and the bend turns inside out.
+///
+/// Bending stretches space, so the shape's distance at the returned point
+/// can exceed the true distance to the bent shape. Divide it by the
+/// factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
+/// ray-marching step. Here $`r`$ is the larger of two distances from
+/// the z axis: that of `point`, and the largest of any point of the
+/// shape. To divide every step by the same factor, keep ray marching
+/// inside a region within a known distance of the z axis, and use that
+/// distance as $`r`$. Dividing keeps steps safe but shortens them, most of
+/// all far from the z axis, so a tight bounding region also makes
+/// marching faster.
+///
+/// The angle is reduced by whole turns to the range from -π to π before
+/// rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
+/// `point.x`. Each
+/// component of the result is within about $`2^{-10}`$ times the distance
+/// from the z axis of the exact value. Rounding the angle adds about
+/// $`2^{-22} \cdot |k\,x|`$ radians of error.
+///
+/// @family sdf_bend
+/// @variant type=vec3f
+@must_use public fn sdf_bend_vec3f(point: vec3f, rate: f32) -> vec3f {
+    // Undo the turn the shape receives at this x coordinate.
+    let angle = sdf_reduce_angle(rate * point.x);
+    return vec3f(rotate_2d(point.xy, -angle), point.z);
 }
