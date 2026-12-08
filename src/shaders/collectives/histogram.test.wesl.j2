@@ -2,6 +2,10 @@ import nibe_gpu::collectives::histogram::{
     histogram, histogram_add, histogram_begin, histogram_claim, histogram_claim_start,
     histogram_create, histogram_finish, histogram_ok, histogram_read, histogram_release,
 };
+import nibe_gpu::collections::bitset::bitset_none;
+import nibe_gpu::collections::workgroup::bitset::{
+    bitset_claim, bitset_count, bitset_create, bitset_destroy, bitset_ok,
+};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -64,4 +68,33 @@ fn test_histogram_default_create_fails_without_room(ctx: WorkgroupContext) -> ve
     let whole = atomic_scratch_acquire(40u, ctx);
     if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
     return vec3u(h.first, atomic_scratch_max_missing(ctx), whole);
+}
+
+// A histogram at the stack end of `atomic_scratch` and a bitset at its pool
+// end stay live together, and each keeps its own words.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 1040u)
+@expects(vec4<bool>(true))
+fn test_histogram_default_coexists_with_a_pool_collection(ctx: WorkgroupContext) -> vec4<bool> {
+    let flags = bitset_create(64u, ctx);
+    let h = histogram_create(8u, ctx);
+    var result = vec4<bool>(false);
+    if bitset_ok(flags) && histogram_ok(h) {
+        let bin = ctx.index % 8u;
+        let counted = histogram(h, bin, bin, ctx);
+        let claimed = bitset_claim(flags, ctx.index % 64u);
+        workgroupBarrier();
+        result.x = h.first == 0u && flags.first_word == 62u;
+        result.y = counted.count == (WORKGROUP_SIZE - bin + 7u) / 8u
+            && histogram_read(h, bin).count == counted.count;
+        let winners = reduce_sum_u32(u32(claimed != bitset_none), ctx);
+        result.z = winners == min(WORKGROUP_SIZE, 64u) && bitset_count(flags) == winners;
+        workgroupBarrier();
+        histogram_release(h, ctx);
+        // The bitset's bits survive the histogram's release.
+        result.w = bitset_count(flags) == min(WORKGROUP_SIZE, 64u);
+        workgroupBarrier();
+        bitset_destroy(flags, ctx);
+    }
+    return result;
 }

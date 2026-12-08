@@ -1,8 +1,14 @@
 import nibe_gpu::collections::workgroup::id_counter::{
     id_counter_create, id_counter_destroy, id_counter_next, id_counter_ok, id_counter_refused,
-    id_counter_set_create_vec3u, id_counter_set_destroy_vec3u, id_counter_set_ok_vec3u,
-    id_counter_set_take_batch_vec3u, id_counter_take, id_counter_take_batch, id_counter_take_up_to,
+    id_counter_take, id_counter_take_batch, id_counter_take_up_to,
 };
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+import nibe_gpu::collections::workgroup::id_counter::{
+    id_counter_set_create_{{ t.name }}, id_counter_set_destroy_{{ t.name }}, id_counter_set_ok_{{ t.name }},
+    id_counter_set_take_{{ t.name }}, id_counter_set_take_batch_{{ t.name }},
+    id_counter_set_take_up_to_{{ t.name }}, id_counter_set_take_up_to_batch_{{ t.name }},
+};
+{% endfor %}
 import nibe_gpu::collections::workgroup::raw::id_counter::id_counter_none;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
@@ -75,3 +81,54 @@ fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -
     }
     return result;
 }
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+{% set n = t.lanes %}
+{% set per_unit = t.wgsl ~ "(" ~ (range(1, n + 1) | join("u, ")) ~ "u)" %}
+
+// Two sets of {{ n }} counters, each unit taking (1, ..., {{ n }}) IDs. Set `roomy`, created
+// first, sits above `tight`. Every lane takes one unit from `roomy` alone,
+// then one more in a batch. `tight` holds 5 units: lanes take up to one unit
+// alone, then up to one in a batch, until the 5 are gone.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, {{ 6 * n }}u)
+@pipeline_override(SCRATCH_SIZE, 1040u)
+@expects(vec4<bool>(true))
+fn test_id_counter_default_set_take_forms_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    let per_unit = {{ per_unit }};
+    // Room for two units per lane at up to 1024 lanes.
+    let roomy = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), {{ t.wgsl }}(8192u), ctx);
+    let tight = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), 5u * per_unit, ctx);
+    var result = vec4<bool>(false);
+    if id_counter_set_ok_{{ t.name }}(roomy) && id_counter_set_ok_{{ t.name }}(tight) {
+        result.x = roomy.next_words.x == {{ 3 * n }}u && tight.next_words.x == 0u
+            && all(tight.refused_words == {{ t.wgsl }}({{ range(2 * n, 3 * n) | join("u, ") }}u));
+        let single = id_counter_set_take_{{ t.name }}(roomy, per_unit, 1u);
+        let batch = id_counter_set_take_batch_{{ t.name }}(roomy, per_unit, 1u, ctx);
+        let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
+
+        let partial = id_counter_set_take_up_to_{{ t.name }}(tight, per_unit, 1u);
+        let partial_units = reduce_sum_u32(partial.units, ctx);
+        let rest = id_counter_set_take_up_to_batch_{{ t.name }}(tight, per_unit, 1u, ctx);
+        let rest_units = reduce_sum_u32(rest.units, ctx);
+        workgroupBarrier();
+
+        let n_lanes = WORKGROUP_SIZE;
+        let first_units = min(n_lanes, 5u);
+        let more_units = min(n_lanes, 5u - first_units);
+        var roomy_next = true;
+        var tight_next = true;
+        for (var k = 0u; k < {{ n }}u; k++) {
+            roomy_next = roomy_next && atomicLoad(&atomic_scratch[roomy.next_words[k]]) == 2u * n_lanes * per_unit[k];
+            tight_next = tight_next && atomicLoad(&atomic_scratch[tight.next_words[k]]) == (first_units + more_units) * per_unit[k];
+        }
+        result.y = roomy_units == 2u * n_lanes && roomy_next;
+        result.z = partial_units == first_units && rest_units == more_units && tight_next;
+        workgroupBarrier();
+        id_counter_set_destroy_{{ t.name }}(roomy, ctx);
+        id_counter_set_destroy_{{ t.name }}(tight, ctx);
+        let whole = atomic_scratch_acquire({{ 6 * n }}u, ctx);
+        result.w = whole == 0u;
+        if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
+    }
+    return result;
+}
+{% endfor %}

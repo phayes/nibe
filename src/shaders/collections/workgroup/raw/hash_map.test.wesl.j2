@@ -1,10 +1,12 @@
 import nibe_gpu::collections::hash_probe::probe_empty_key;
 import nibe_gpu::collections::workgroup::raw::hash_map::{
-    WorkgroupHashMap, hash_map_clear, hash_map_contains, hash_map_erase_hashed, hash_map_find,
-    hash_map_find_hashed, hash_map_full, hash_map_insert_exclusive_hashed,
-    hash_map_insert_if_absent, hash_map_insert_if_absent_hashed, hash_map_missing, hash_map_new,
-    hash_map_present, hash_map_value_index,
+    WorkgroupHashMap, hash_map_clear, hash_map_contains, hash_map_contains_hashed, hash_map_erase,
+    hash_map_erase_hashed, hash_map_find, hash_map_find_hashed, hash_map_full,
+    hash_map_insert_exclusive, hash_map_insert_exclusive_hashed, hash_map_insert_if_absent,
+    hash_map_insert_if_absent_hashed, hash_map_missing, hash_map_new, hash_map_present,
+    hash_map_value_index,
 };
+import nibe_gpu::hash::integer::lowbias32_u32;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -184,6 +186,45 @@ fn test_hash_map_full_set_then_clear_and_rebuild(ctx: WorkgroupContext) -> vec4<
         let rebuilt_winners = reduce_sum_u32(u32(rebuilt.status == hash_map_new), ctx);
         result.w = rebuilt_winners == stored;
         workgroupBarrier();
+        atomic_scratch_release(keys, ctx);
+    }
+    return result;
+}
+
+// Every lane inserts its own key exclusively, erases it with the default
+// hash, then inserts it again into the erased entries. Each phase gives every
+// lane its own entry, and the erase fills that entry's value word.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 2048u)
+@pipeline_override(SCRATCH_SIZE, 3072u)
+@expects(vec4<bool>(true))
+fn test_hash_map_exclusive_inserts_and_erases_of_distinct_keys(ctx: WorkgroupContext) -> vec4<bool> {
+    let keys = atomic_scratch_acquire(2048u, ctx);
+    let values = scratch_acquire(2048u, ctx);
+    var result = vec4<bool>(false);
+    if keys != ARENA_EXHAUSTED && values != ARENA_EXHAUSTED {
+        let map = WorkgroupHashMap(keys, values, 2048u, 1u);
+        hash_map_clear(&atomic_scratch, &scratch, map, 0u, ctx);
+        let key = 3u * ctx.index;
+        let first = hash_map_insert_exclusive(&atomic_scratch, map, key);
+        let new_count = reduce_sum_u32(u32(first.status == hash_map_new), ctx);
+        workgroupBarrier();
+        result.x = new_count == WORKGROUP_SIZE && hash_map_find(&atomic_scratch, map, key) == first.slot
+            && hash_map_contains_hashed(&atomic_scratch, map, key, lowbias32_u32(key));
+        workgroupBarrier();
+        let erased = hash_map_erase(&atomic_scratch, &scratch, map, key, 60u);
+        let erase_count = reduce_sum_u32(u32(erased == first.slot), ctx);
+        workgroupBarrier();
+        result.y = erase_count == WORKGROUP_SIZE && !hash_map_contains(&atomic_scratch, map, key)
+            && scratch[hash_map_value_index(map, first.slot, 0u)] == 60u;
+        workgroupBarrier();
+        let again = hash_map_insert_exclusive(&atomic_scratch, map, key);
+        let again_count = reduce_sum_u32(u32(again.status == hash_map_new), ctx);
+        workgroupBarrier();
+        result.z = again_count == WORKGROUP_SIZE && hash_map_find(&atomic_scratch, map, key) == again.slot;
+        // Keys never inserted stay missing.
+        result.w = !hash_map_contains(&atomic_scratch, map, key + 1u);
+        workgroupBarrier();
+        scratch_release(values, ctx);
         atomic_scratch_release(keys, ctx);
     }
     return result;

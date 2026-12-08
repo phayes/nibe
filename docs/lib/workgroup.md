@@ -1057,7 +1057,7 @@ required capacity free. On exhaustion, Nibe collectives skip accesses to the
 failed region and record the shortfall; their results must be discarded.
 Check `scratch_max_missing` before using those results for indexing,
 controlling execution or another operation's preconditions. Histograms can
-borrow regions of `atomic_scratch` through their buffer-pointer API,
+borrow regions of `atomic_scratch` through `collectives::raw::histogram`,
 keeping counts and claim cursors live across calls. Small algorithm-local
 variables are separate from these buffers.
 

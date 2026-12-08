@@ -93,7 +93,7 @@ import nibe_gpu::collections::hash_probe::{
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::hash::integer::lowbias32_u32;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::{ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE};
 
@@ -167,6 +167,7 @@ public fn hash_map_value_index(map: WorkgroupHashMap, slot: u32, word: u32) -> u
 /// Slots from before the call become invalid.
 @if(unrestricted_pointer_parameters)
 public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, fill: u32, ctx: WorkgroupContext) {
+    require_workgroup_config();
     // Let every invocation finish its earlier reads and writes.
     workgroupBarrier();
     for (var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {

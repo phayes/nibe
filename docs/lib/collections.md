@@ -3706,6 +3706,7 @@ import nibe_gpu::collections::workgroup::hash_map::{
     hash_map_ok, hash_map_read_value, hash_map_write_value,
 };
 import nibe_gpu::collections::workgroup::raw::hash_map::{hash_map_missing, hash_map_new};
+import nibe_gpu::workgroup::context::WorkgroupContext;
 
 // Returns the index of an invocation that inserted `key`, or `hash_map_missing`.
 fn first_holder(key: u32, ctx: WorkgroupContext) -> u32 {

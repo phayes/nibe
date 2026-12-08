@@ -422,6 +422,7 @@ fails when the buffer lacks room, and records the shortfall that
 import nibe_gpu::collectives::histogram::{
     histogram, histogram_create, histogram_ok, histogram_release,
 };
+import nibe_gpu::workgroup::context::WorkgroupContext;
 
 // Returns how many invocations share this invocation's low four bits, or 0
 // if the histogram can't be created.

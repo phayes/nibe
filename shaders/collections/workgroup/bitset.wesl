@@ -36,7 +36,7 @@ import nibe_gpu::collections::workgroup::raw::bitset::{
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::{
     atomic_scratch,
@@ -98,6 +98,7 @@ public fn bitset_destroy(flags: WorkgroupBitset, ctx: WorkgroupContext) {
 /// @scratch atomic
 @if(unrestricted_pointer_parameters)
 public fn bitset_clear(flags: WorkgroupBitset, ctx: WorkgroupContext) {
+    require_workgroup_config();
     workgroupBarrier();
     for(var w = ctx.index; w < bitset_word_count(flags.bits); w += WORKGROUP_SIZE) {
         atomicStore(&atomic_scratch[flags.first_word + w], 0u);
