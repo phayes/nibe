@@ -211,10 +211,10 @@ public fn wide() { }
     let repo = fixture(source);
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
-    let one_word = "**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.";
+    let one_word = "**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.";
     assert_eq!(page.matches(one_word).count(), 1);
     assert!(page.find(one_word).unwrap() < page.find("data-type=\"f32\"").unwrap());
-    assert!(page.contains("ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) pool"));
+    assert!(page.contains("ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer"));
     assert!(!page.contains("@scratch"));
 }
 

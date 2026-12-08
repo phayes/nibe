@@ -13,10 +13,18 @@ The scratch module owns two independent workgroup buffers and their arenas:
 - `scratch`: ordinary `u32` words, sized by `SCRATCH_SIZE`, defaulting to
   `4 * WORKGROUP_SIZE`.
 - `atomic_scratch`: `atomic<u32>` words, sized by `ATOMIC_SCRATCH_SIZE`,
-  defaulting to 32.
+  defaulting to `WORKGROUP_SIZE` and at least 32.
 
-Both sizes are in 4-byte words. An unused pool is removed by linking. Each
-retained arena adds 16 bytes of metadata, including exhaustion tracking.
+Both sizes are in 4-byte words. An unused buffer is removed by linking. Each
+retained arena adds 32 bytes of metadata, including exhaustion tracking.
+
+Each arena has two ends. Collectives take temporary regions from the **stack
+end** (`scratch_acquire`, `atomic_scratch_acquire`) and release them in
+reverse order. Collections that outlive several calls take whole blocks from
+the **pool end** (`scratch_pool_acquire`, `atomic_scratch_pool_acquire`) and
+may release them in any order. Claims at the pool end round up to whole blocks
+of `SCRATCH_POOL_BLOCK_WORDS` or `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words;
+document requirements in rounded words.
 Small algorithm-local counters, publication slots and persistent flags may stay
 in their owning modules; include them in the resource contract.
 
@@ -29,7 +37,7 @@ lane. Two- and three-component vectors retain this four-word stride. No
 
 Document required **free** capacity, including nested calls. Sequential phases
 reuse capacity; overlapping live allocations add together. Resource tags name
-pools, not their peak capacity. Successful computation requires sufficient free
+buffers, not their peak capacity. Successful computation requires sufficient free
 space; failed acquisitions must take a uniform return path before indexing or
 releasing the failed region. Results from a failed operation must be discarded.
 
@@ -92,7 +100,7 @@ finishes before reuse.
 
 ## Declare scratch resources
 
-At the end of each public function's doc comment, list the pools it reaches,
+At the end of each public function's doc comment, list the buffers it reaches,
 including through callees:
 
 ```jinja2
@@ -103,11 +111,13 @@ including through callees:
 {{ scratch("bits") }}
 ```
 
-Use `scratch("atomic")` for the atomic pool, or `scratch("bits", "atomic")`
-for both. `nibe check` verifies exact resource reachability in both subgroup
-modes and with pointer parameters enabled and disabled. It recognizes both
-buffer accesses and allocator-state accesses. Pointer-taking helpers describe
-the caller's buffer in their contract instead of claiming a module-owned pool.
+Use `scratch("atomic")` for the atomic buffer, or `scratch("bits", "atomic")`
+for both. Tags name buffers, not ends: a function using either end of a buffer
+lists that buffer. `nibe check` verifies exact resource reachability in both
+subgroup modes and with pointer parameters enabled and disabled. It recognizes
+both buffer accesses and allocator-state accesses. Pointer-taking helpers
+describe the caller's buffer in their contract instead of claiming a
+module-owned buffer.
 
 This check does not prove capacity, lifetimes or barriers. Test nonzero offsets,
 exhaustion, reuse and nesting with independent expected values. Host-side

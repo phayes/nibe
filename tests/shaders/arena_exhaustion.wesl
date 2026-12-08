@@ -32,7 +32,7 @@ fn main(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u) {
     let atomic_region = atomic_scratch_acquire(3u + 2u * group.x, ctx);
     if atomic_region != ARENA_EXHAUSTED { atomic_scratch_release(atomic_region, ctx); }
 
-    arena_init(&custom, CUSTOM_CAPACITY, ctx);
+    arena_init(&custom, CUSTOM_CAPACITY, 0u, ctx);
     let custom_parent = arena_acquire(&custom, 2u, ctx);
     let custom_child = arena_acquire(&custom, group.x + 4u, ctx);
     if custom_child != ARENA_EXHAUSTED { arena_release(&custom, custom_child, ctx); }

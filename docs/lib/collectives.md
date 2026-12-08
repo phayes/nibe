@@ -183,7 +183,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="allocate_ranges_ordered" data-axes="">
 
@@ -1120,7 +1120,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_and" data-axes="type">
 
@@ -1183,7 +1183,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_argmax" data-axes="type">
 
@@ -1272,7 +1272,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_argmin" data-axes="type">
 
@@ -1346,7 +1346,7 @@ The caller must:
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_max" data-axes="type">
 
@@ -1681,7 +1681,7 @@ The caller must:
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_min" data-axes="type">
 
@@ -2023,7 +2023,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_or" data-axes="type">
 
@@ -2078,7 +2078,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_product" data-axes="type">
 
@@ -2153,7 +2153,7 @@ The caller must:
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_sum" data-axes="type">
 
@@ -2523,7 +2523,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_xor" data-axes="type">
 
@@ -2661,7 +2661,7 @@ The caller must:
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_max" data-axes="type">
 
@@ -2996,7 +2996,7 @@ The caller must:
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_min" data-axes="type">
 
@@ -3331,7 +3331,7 @@ The caller must:
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_sum" data-axes="type">
 
@@ -3684,7 +3684,7 @@ With one invocation, returns `value` unchanged.
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_max" data-axes="type">
 
@@ -3997,7 +3997,7 @@ With one invocation, returns `value` unchanged.
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_min" data-axes="type">
 
@@ -4310,7 +4310,7 @@ With one invocation, returns `value` unchanged.
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum" data-axes="type">
 
@@ -4658,7 +4658,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum_total_u32" data-axes="">
 
@@ -4816,7 +4816,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="workgroup_search_lower_step" data-axes="type">
 
@@ -4931,7 +4931,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="workgroup_search_step" data-axes="">
 
@@ -4977,7 +4977,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="workgroup_search_upper_step" data-axes="type">
 
@@ -5137,7 +5137,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_max" data-axes="type">
 
@@ -5225,7 +5225,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_min" data-axes="type">
 
@@ -5313,7 +5313,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_sum" data-axes="type">
 
@@ -5406,7 +5406,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_max" data-axes="type">
 
@@ -5490,7 +5490,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_min" data-axes="type">
 
@@ -5574,7 +5574,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum" data-axes="type">
 
@@ -5671,7 +5671,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum_total_u32" data-axes="">
 
@@ -5709,7 +5709,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_max" data-axes="type">
 
@@ -5794,7 +5794,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_min" data-axes="type">
 
@@ -5879,7 +5879,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_sum" data-axes="type">
 
@@ -6102,7 +6102,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="bucket_rank" data-axes="">
 
@@ -6157,7 +6157,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_bucket_rank_u32" data-axes="">
 
@@ -6206,7 +6206,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_sort_rank_u32" data-axes="">
 
@@ -6256,7 +6256,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_rank_bits_u32" data-axes="">
 
@@ -6297,7 +6297,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_rank_u32" data-axes="">
 
@@ -6371,7 +6371,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall and returns without accessing either
 segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_segment_u32" data-axes="">
 
@@ -6448,7 +6448,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="all_true" data-axes="">
 
@@ -6486,7 +6486,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="any_true" data-axes="">
 
@@ -6525,7 +6525,7 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_true" data-axes="">
 

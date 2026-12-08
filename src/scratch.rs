@@ -47,7 +47,7 @@ pub fn sentence(pools: &[String]) -> String {
         })
         .collect();
     format!(
-        "**Workgroup scratch:** {} pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.",
+        "**Workgroup scratch:** {} buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.",
         resources.join(" and ")
     )
 }

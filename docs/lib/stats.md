@@ -1642,7 +1642,7 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_covariance" data-axes="type">
 
@@ -1769,7 +1769,7 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_covariance_fast" data-axes="type">
 
@@ -1888,7 +1888,7 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_moments" data-axes="type">
 
@@ -2009,7 +2009,7 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_stats" data-axes="type">
 
@@ -2136,7 +2136,7 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) pool in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_stats_fast" data-axes="type">
 

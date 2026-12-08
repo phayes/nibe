@@ -214,7 +214,7 @@ fn context_fields_and_reductions_follow_the_subgroup_feature() {
             // With `subgroups`, the reduction adds its two private variables.
             let mut expected = vec![
                 ("scratch".to_owned(), size * 16),
-                ("scratch_arena".to_owned(), 16),
+                ("scratch_arena".to_owned(), 32),
             ];
             if enabled {
                 expected.extend(reduction_subgroup_variables());
@@ -250,7 +250,7 @@ fn reduction_specializes_from_scalar_or_dimensional_configuration() {
             workgroup_variables(&module),
             [
                 ("scratch".to_owned(), x * y * z * 16),
-                ("scratch_arena".to_owned(), 16)
+                ("scratch_arena".to_owned(), 32)
             ]
         );
     }
@@ -328,7 +328,7 @@ fn entry_points_retain_only_used_pools_and_reuse_storage_across_types() {
         workgroup_variables(&module),
         [
             ("scratch".to_owned(), 112),
-            ("scratch_arena".to_owned(), 16)
+            ("scratch_arena".to_owned(), 32)
         ]
     );
     assert!(!link(source, &[]).unwrap().contains("atomic_scratch"));

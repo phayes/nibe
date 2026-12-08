@@ -1,12 +1,59 @@
-{# Shared by pointer-based arenas and module-owned scratch arenas. #}
-{% macro acquire(state, capacity) %}
+{# Shared by pointer-based arenas and module-owned scratch arenas.
+
+   `state` is an `Arena` place expression. `capacity` and `block` are u32
+   expressions giving the arena's capacity and pool block size in elements;
+   scratch passes its overrides, pointer arenas pass their own fields. A block
+   size of zero disables the pool. #}
+
+{# Private helpers over the pool's 64-bit used-block bitmap. Emit once in each
+   module that expands the pool macros. #}
+{% macro pool_helpers() %}
+// Whether block `b` (below 64) is marked used in the bitmap `used`.
+fn arena_pool_block_used(used: vec2u, b: u32) -> bool {
+    let word = select(used.x, used.y, b >= 32u);
+    return (word & (1u << (b & 31u))) != 0u;
+}
+
+// Returns `used` with block `b` (below 64) set to `value`.
+fn arena_pool_mark(used: vec2u, b: u32, value: bool) -> vec2u {
+    let bit = 1u << (b & 31u);
+    var result = used;
+    if b < 32u {
+        result.x = select(used.x & ~bit, used.x | bit, value);
+    } else {
+        result.y = select(used.y & ~bit, used.y | bit, value);
+    }
+    return result;
+}
+
+// The number of blocks up to and including the highest used block, or zero.
+fn arena_pool_extent(used: vec2u) -> u32 {
+    if used.y != 0u {
+        return 33u + firstLeadingBit(used.y);
+    }
+    if used.x != 0u {
+        return 1u + firstLeadingBit(used.x);
+    }
+    return 0u;
+}
+
+// The number of `block`-element blocks needed to hold `length` elements.
+// Requires `block > 0`; does not overflow.
+fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
+    return length / block + select(0u, 1u, length % block != 0u);
+}
+{% endmacro %}
+
+{% macro acquire(state, capacity, block) %}
     require_workgroup_config();
     // Finish earlier result reads before publishing another claim.
     workgroupBarrier();
     if ctx.index == 0u {
         {{ state }}.result = ARENA_EXHAUSTED;
+        // The stack may grow up to the lowest word of the pool's highest block.
+        let limit = {{ capacity }} - {{ state }}.pool_blocks * {{ block }};
         // Subtract first so oversized requests cannot wrap into the arena.
-        let remaining = {{ capacity }} - {{ state }}.top;
+        let remaining = limit - {{ state }}.top;
         if length > remaining {
             {{ state }}.max_missing = max({{ state }}.max_missing, length - remaining);
         } else if length > 0u {
@@ -15,6 +62,77 @@
         }
     }
     return workgroupUniformLoad(&{{ state }}.result);
+{% endmacro %}
+
+{% macro pool_acquire(state, capacity, block) %}
+    require_workgroup_config();
+    // Finish earlier result reads before publishing another claim.
+    workgroupBarrier();
+    if ctx.index == 0u {
+        {{ state }}.result = ARENA_EXHAUSTED;
+        let block = {{ block }};
+        if length > 0u && block == 0u {
+            // A disabled pool can hold nothing.
+            {{ state }}.max_missing = max({{ state }}.max_missing, length);
+        } else if length > 0u {
+            let needed = arena_pool_blocks_for(length, block);
+            // Blocks whose words lie wholly above the stack.
+            let reachable = min(ARENA_POOL_MAX_BLOCKS, ({{ capacity }} - {{ state }}.top) / block);
+            var used = vec2u({{ state }}.used_lo, {{ state }}.used_hi);
+
+            // Find the lowest run of `needed` clear blocks, and the longest run.
+            var run = 0u;
+            var longest = 0u;
+            var found = ARENA_EXHAUSTED;
+            for (var b = 0u; b < reachable && found == ARENA_EXHAUSTED; b++) {
+                if arena_pool_block_used(used, b) {
+                    run = 0u;
+                } else {
+                    run += 1u;
+                    longest = max(longest, run);
+                    if run == needed {
+                        found = b + 1u - needed;
+                    }
+                }
+            }
+
+            if found == ARENA_EXHAUSTED {
+                // Words still missing from the longest run, saturating at u32.
+                let short_blocks = needed - longest;
+                let missing = select(short_blocks * block, 0xffffffffu, short_blocks > 0xffffffffu / block);
+                {{ state }}.max_missing = max({{ state }}.max_missing, missing);
+            } else {
+                for (var b = found; b < found + needed; b++) {
+                    used = arena_pool_mark(used, b, true);
+                }
+                {{ state }}.used_lo = used.x;
+                {{ state }}.used_hi = used.y;
+                {{ state }}.pool_blocks = max({{ state }}.pool_blocks, found + needed);
+                {{ state }}.result = {{ capacity }} - (found + needed) * block;
+            }
+        }
+    }
+    return workgroupUniformLoad(&{{ state }}.result);
+{% endmacro %}
+
+{% macro pool_release(state, capacity, block) %}
+    require_workgroup_config();
+    workgroupBarrier();
+    if ctx.index == 0u {
+        let block = {{ block }};
+        let count = arena_pool_blocks_for(length, block);
+        // The returned word is the low end of the run's highest block.
+        let low = ({{ capacity }} - first) / block - count;
+        var used = vec2u({{ state }}.used_lo, {{ state }}.used_hi);
+        for (var b = low; b < low + count; b++) {
+            used = arena_pool_mark(used, b, false);
+        }
+        {{ state }}.used_lo = used.x;
+        {{ state }}.used_hi = used.y;
+        // Free blocks at the edge return to the stack.
+        {{ state }}.pool_blocks = arena_pool_extent(used);
+    }
+    workgroupBarrier();
 {% endmacro %}
 
 {% macro max_missing(state) %}

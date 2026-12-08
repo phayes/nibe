@@ -76,8 +76,8 @@ variants should remain visible without JavaScript and when printing.
 committed library and validates consumer fixtures and shader tests without a
 GPU. It also links each library module and uses Naga's analysis to confirm
 that every public function's `@scratch` tag lists exactly the shared scratch
-pools it reaches. [`src/scratch.rs`](../../src/scratch.rs) holds those
-pools and the `scratch(...)` template helper. [`src/shader.rs`](../../src/shader.rs)
+buffers it reaches. [`src/scratch.rs`](../../src/scratch.rs) holds those
+buffers' tag names and the `scratch(...)` template helper. [`src/shader.rs`](../../src/shader.rs)
 provides shared WESL linking and Naga validation. Fixtures under `tests/shaders/` exercise entry points,
 resource bindings, and consumer imports.
 

@@ -9,7 +9,7 @@ var<workgroup> atomic_words: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 16u)
 @expects(vec4<bool>(true))
 fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> vec4<bool> {
-    arena_init(&arena, 16u, ctx);
+    arena_init(&arena, 16u, 0u, ctx);
     let first = arena_acquire(&arena, 7u, ctx);
     var result = vec4<bool>(false);
     if first != ARENA_EXHAUSTED {
@@ -42,7 +42,7 @@ fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> 
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 1040u)
 @expects(vec2<bool>(true))
 fn test_arena_data_survives_a_neighbouring_histogram(ctx: WorkgroupContext) -> vec2<bool> {
-    arena_init(&arena, ATOMIC_SCRATCH_SIZE, ctx);
+    arena_init(&arena, ATOMIC_SCRATCH_SIZE, 0u, ctx);
     let data = arena_acquire(&arena, WORKGROUP_SIZE, ctx);
     var result = vec2<bool>(false);
     if data != ARENA_EXHAUSTED {

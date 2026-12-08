@@ -69,17 +69,17 @@ var<workgroup> scratch: array<f32, WORKGROUP_SIZE>;
 
 Nibe's collectives borrow regions from the ordinary buffer in
 `nibe_gpu::workgroup::scratch`. `SCRATCH_SIZE` defaults to
-`4 * WORKGROUP_SIZE` words; `ATOMIC_SCRATCH_SIZE` independently defaults to 32
-words. Both are measured in 4-byte words. User code may acquire regions from
-these same pools and retain them across library calls, leaving enough free
-capacity for each callee. See [scratch allocation and borrowing](contributing/collectives.md).
+`4 * WORKGROUP_SIZE` words; `ATOMIC_SCRATCH_SIZE` independently defaults to
+one word per lane, and at least 32 words. Both are measured in 4-byte words.
+User code may acquire regions from these same buffers and retain them across
+library calls, leaving enough free capacity for each callee. See [scratch allocation and borrowing](contributing/collectives.md).
 For host configuration, see [resizing the built-in scratch buffers](#resizing-the-built-in-scratch-buffers).
 
 The four modules under `nibe_gpu::workgroup` are `context` (configuration and
 builtins), `arena` (general allocation over caller-owned arrays), `scratch`
 (two general-purpose shared buffers and their arenas), and `dispatch` (dispatch sizing and
 indexing). The general arena measures capacity in backing-array elements;
-the scratch pools always measure it in four-byte words.
+the scratch buffers always measure it in four-byte words.
 
 Libraries that need X/Y/Z should call `require_dimensional_config()`.
 Expose host-configurable values through `public import` in the entry point;
@@ -171,10 +171,11 @@ reductions and scans require `4 * WORKGROUP_SIZE` free words, stored as scalar
 components with a four-word stride. Sequential scalar and vector calls reuse
 one buffer. Nested live regions add to the required capacity.
 
-At 1024 lanes, the default ordinary pool alone uses 16384 bytes. Its arena
-metadata and any algorithm-local variables require additional storage, so use
-a device with a higher `maxComputeWorkgroupStorageSize`, reduce the workgroup
-size, or override the pool capacity for algorithms needing fewer words. The
+At 1024 lanes, the default ordinary buffer alone uses 16384 bytes, and the
+default atomic buffer another 4096. Their arena metadata and any
+algorithm-local variables require additional storage, so use a device with a
+higher `maxComputeWorkgroupStorageSize`, reduce the workgroup size, or override
+the buffer capacities for algorithms needing fewer words. The
 GPU test runner requests the adapter's supported storage limit, including
 32 KiB where available, and reports optional configurations that do not fit.
 
@@ -201,14 +202,26 @@ workgroup:
   floating-point values stored through bitcasts. `SCRATCH_SIZE` defaults to
   `4 * WORKGROUP_SIZE`.
 - `atomic_scratch` is an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` for atomic
-  operations. `ATOMIC_SCRATCH_SIZE` defaults to 32, enough for 16 histogram bins
-  and 16 claim cursors.
+  operations. `ATOMIC_SCRATCH_SIZE` defaults to `WORKGROUP_SIZE`, and to no
+  less than 32: enough for 16 histogram bins and 16 claim cursors.
 
-Both capacities are in **4-byte words**, and each buffer has its own arena.
-All lanes cooperatively reserve regions with `scratch_acquire` or
-`atomic_scratch_acquire`, then release them in reverse acquisition order with
-the corresponding release function. The arenas start empty for each workgroup;
-initialize a region's contents before reading them.
+Both capacities are in **4-byte words**, and each buffer has its own arena
+with two ends:
+
+- The **stack end** grows up from word 0. All lanes cooperatively reserve
+  regions with `scratch_acquire` or `atomic_scratch_acquire`, then release them
+  in reverse acquisition order with the corresponding release function. Nibe's
+  collectives use this end for temporary work.
+- The **pool end** grows down from the last word, in blocks of
+  `SCRATCH_POOL_BLOCK_WORDS` or `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words. Reserve
+  regions with `scratch_pool_acquire` or `atomic_scratch_pool_acquire`, and
+  release them in any order with the matching `*_pool_release`, passing the
+  same length. Claims round up to whole blocks. Nibe's workgroup collections
+  keep their storage here. Each block size defaults to its buffer's capacity
+  divided by 64, rounded up, because a pool hands out at most 64 blocks.
+
+The ends share the free space between them. The arenas start empty for each
+workgroup; initialize a region's contents before reading them.
 
 Nibe's reductions, scans and sorting functions borrow ordinary scratch regions.
 Applications can keep their own regions live across those calls if they leave
@@ -355,7 +368,7 @@ dispatch counts to the dimensions; the launch example above is one-dimensional.
 
 ### Resizing the built-in scratch buffers
 
-Grow or shrink the two pools independently by setting `SCRATCH_SIZE` and
+Grow or shrink the two buffers independently by setting `SCRATCH_SIZE` and
 `ATOMIC_SCRATCH_SIZE` at pipeline creation. Omitting an override keeps its
 default. Expose the overrides in the entry-point shader:
 
@@ -364,7 +377,7 @@ public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 public import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, ATOMIC_SCRATCH_SIZE};
 ```
 
-For a linked shader that uses both pools, this variant of the pipeline helper
+For a linked shader that uses both buffers, this variant of the pipeline helper
 above accepts their capacities in words. It uses the same WESL name mapping:
 
 ```rust
@@ -418,7 +431,7 @@ let compact = create_scratch_pipeline(&device, &linked_wgsl, 128, 16);
 Choose capacities for the shader's peak simultaneous usage. The compact
 configuration can fit a scalar collective's 128-word region, but cannot fit a
 vector reduction or scan, or a live parent region alongside that scalar
-collective. Its atomic pool can hold 16 histogram bins without a separate
+collective. Its atomic buffer can hold 16 histogram bins without a separate
 16-word claim-cursor region. A direct acquisition reports `ARENA_EXHAUSTED`
 when it cannot fit. Nibe collectives record exhaustion and skip accesses to the
 failed region; their results must be discarded. Check the report before using
@@ -426,7 +439,7 @@ those results for indexing, controlling execution or another operation's
 preconditions, as shown below.
 
 The byte counts above cover the arrays only. Include each used arena's metadata
-(16 bytes, including exhaustion tracking), algorithm-local variables,
+(32 bytes, including exhaustion tracking), algorithm-local variables,
 and application workgroup storage when checking
 `device.limits().max_compute_workgroup_storage_size`. Request a sufficient
 supported limit when creating the device; increasing a pipeline override does
@@ -434,9 +447,12 @@ not increase the device limit.
 
 ### Reporting exhaustion and retrying
 
-Every arena records its largest failed nonzero acquisition's **shortfall**:
-requested elements minus remaining capacity. The ordinary and atomic scratch
-pools record it independently in 4-byte words. Custom arenas use their backing
+Every arena records its largest failed nonzero acquisition's **shortfall**.
+For the stack end, it is requested elements minus remaining capacity. For the
+pool end, it is the elements by which the longest reachable run of free blocks
+fell short, counted in whole blocks; a disabled pool records the whole request.
+The ordinary and atomic scratch buffers record it independently in 4-byte
+words. Custom arenas use their backing
 array's element units. Zero means no exhaustion; zero-length requests do not
 change this value even though they return `ARENA_EXHAUSTED`.
 
@@ -536,7 +552,11 @@ host-side wide arithmetic, and check representability and the device's total
 workgroup-storage limit. A successful retry reports zero in every slot.
 
 The reported shortfall is a lower bound for the next attempt: failure may have
-skipped later allocations. Retrying can reveal a larger requirement. Also reset
+skipped later allocations. A pool shortfall may also persist after adding
+capacity: free blocks split up by live claims do not combine, a pool never
+holds more than 64 blocks, and a block size of zero disables it. Raise the
+block-size override as well as the capacity when a pool needs longer runs.
+Retrying can reveal a larger requirement. Also reset
 any application state the failed attempt modified before retrying; the reporting
 helpers do not roll back storage writes. A report is not a completion flag—wait
 for the dispatch and readback, as above.
