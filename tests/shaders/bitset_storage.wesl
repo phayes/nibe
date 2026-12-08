@@ -1,7 +1,7 @@
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::bitset::{
-    bitset_claim_storage, bitset_none, bitset_try_clear_storage, bitset_try_set_storage,
-};
+import nibe_gpu::collections::bitset::bitset_none;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear, bitset_try_set};
 
 // Several workgroups racing over one storage buffer, which shader tests (one
 // workgroup each) can't cover. The buffer holds:
@@ -31,11 +31,11 @@ struct Results {
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn claim(@builtin(global_invocation_id) id: vec3u) {
-    results.claimed[id.x] = bitset_claim_storage(&words, FIRST_WORD, BITS, id.x % BITS);
-    if bitset_try_set_storage(&words, SHARED_WORD, SHARED_BIT) {
+    results.claimed[id.x] = bitset_claim(&words, FIRST_WORD, BITS, id.x % BITS);
+    if bitset_try_set(&words, SHARED_WORD, SHARED_BIT) {
         atomicAdd(&results.set_winners, 1u);
     }
-    if bitset_claim_storage(&words, FROM_ZERO_WORD, BITS, 0u) != bitset_none {
+    if bitset_claim(&words, FROM_ZERO_WORD, BITS, 0u) != bitset_none {
         atomicAdd(&results.from_zero_winners, 1u);
     }
 }
@@ -45,7 +45,7 @@ fn claim(@builtin(global_invocation_id) id: vec3u) {
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn release() {
-    if bitset_try_clear_storage(&words, SHARED_WORD, SHARED_BIT) {
+    if bitset_try_clear(&words, SHARED_WORD, SHARED_BIT) {
         atomicAdd(&results.clear_winners, 1u);
     }
 }

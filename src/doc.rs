@@ -720,7 +720,6 @@ fn render_section(section: &str, mut modules: Vec<Module>, names: &[String]) -> 
         .iter()
         .any(|module| module.path == section && module.unstable);
     let mut output = format!("{HEADER}# {section}{}\n\n", unstable_marker(unstable));
-    let mut family_modules = BTreeMap::new();
     for module in modules {
         if module.path != section {
             writeln!(
@@ -731,6 +730,8 @@ fn render_section(section: &str, mut modules: Vec<Module>, names: &[String]) -> 
             )?;
         }
         let mut families: BTreeMap<(Kind, String), Vec<Entry>> = BTreeMap::new();
+        // The kind and first member of each family in this module.
+        let mut family_kinds = BTreeMap::new();
         if !module.description.is_empty() {
             writeln!(output, "{}\n", module.description)?;
         }
@@ -747,19 +748,12 @@ fn render_section(section: &str, mut modules: Vec<Module>, names: &[String]) -> 
             .map(Entry::from)
             .chain(module.functions.into_iter().map(Entry::from));
         for entry in entries {
-            // A family groups related versions of a struct or function for documentation.
-            // Its members must share a module and cannot mix structs with functions.
-            let (path, kind, first) = family_modules
+            // A family groups related versions of a struct or function within one module
+            // for documentation. It cannot mix structs with functions. Modules may reuse
+            // a family name; each module documents its own family.
+            let (kind, first) = family_kinds
                 .entry(entry.family.clone())
-                .or_insert_with(|| (module.path.clone(), entry.kind, entry.name.clone()));
-            ensure!(
-                *path == module.path,
-                "family {} occurs in multiple modules: {kind} {first} in {path} and {} {} in {}",
-                entry.family,
-                entry.kind,
-                entry.name,
-                module.path
-            );
+                .or_insert_with(|| (entry.kind, entry.name.clone()));
             ensure!(
                 *kind == entry.kind,
                 "{}: family {} names both {kind} {first} and {} {}",

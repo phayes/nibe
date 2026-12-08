@@ -1,7 +1,7 @@
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::bitset::{
-    bitset_claim_storage, bitset_none, bitset_try_clear_storage,
-};
+import nibe_gpu::collections::bitset::bitset_none;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear};
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::hash::integer::lowbias32_u32;
 
@@ -16,7 +16,7 @@ const SLOTS: u32 = 1000u;
 @compute @workgroup_size(64)
 fn allocate(@builtin(global_invocation_id) id: vec3u) {
     let start = lowbias32_u32(id.x) % SLOTS;
-    slots[id.x] = bitset_claim_storage(&used, 0u, SLOTS, start);
+    slots[id.x] = bitset_claim(&used, 0u, SLOTS, start);
 }
 
 @if(unrestricted_pointer_parameters)
@@ -24,6 +24,6 @@ fn allocate(@builtin(global_invocation_id) id: vec3u) {
 fn release(@builtin(global_invocation_id) id: vec3u) {
     let slot = slots[id.x];
     if slot != bitset_none {
-        _ = bitset_try_clear_storage(&used, 0u, slot);
+        _ = bitset_try_clear(&used, 0u, slot);
     }
 }

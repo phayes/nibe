@@ -394,13 +394,23 @@ fn families_stay_under_their_module_even_without_module_comments() {
             "#### `nibe_gpu::math::other::beta`",
         ]
     );
-    // Duplicate family names across modules still fail instead of creating ambiguous anchors.
+    // A family name another module also uses stays under its own module.
     fs::write(
         repo.path().join("src/shaders/math/other.wesl.j2"),
         "public fn alpha() {}",
     )
     .unwrap();
-    assert!(!run(repo.path(), "doc").status.success());
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    let headings: Vec<_> = page.lines().filter(|line| line.starts_with('#')).collect();
+    assert_eq!(
+        &headings[headings.len() - 3..],
+        [
+            "## Module `math/other`",
+            "### alpha",
+            "#### `nibe_gpu::math::other::alpha`",
+        ]
+    );
 }
 
 #[test]
@@ -664,24 +674,24 @@ fn family_conflicts_name_the_module_and_both_declarations() {
         assert!(stderr.contains(expected), "{stderr}");
     }
 
-    // When a family spans two modules, the error must identify both members and their modules
-    // so the author can find the conflicting declarations.
+    // Modules on one page may reuse a name: each module documents its own family,
+    // and each member keeps its own qualified name and declaration.
     fs::write(
         repo.path().join("src/shaders/math/example.wesl.j2"),
-        "public fn alpha() {}",
+        "/// Example alpha.\npublic fn alpha() {}",
     )
     .unwrap();
-    fs::write(&other, "public struct alpha { a: u32 }").unwrap();
-    let result = run(repo.path(), "doc");
-    assert!(!result.status.success());
-    let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
-        stderr.contains(
-            "family alpha occurs in multiple modules: function alpha in math/example \
-             and struct alpha in math/other"
-        ),
-        "{stderr}"
-    );
+    fs::write(&other, "/// Other alpha.\npublic struct alpha { a: u32 }").unwrap();
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    let other_module = page.find("## Module `math/other`").unwrap();
+    let (example_part, other_part) = page.split_at(other_module);
+    assert!(example_part.contains("#### `nibe_gpu::math::example::alpha`"));
+    assert!(example_part.contains("Example alpha."));
+    assert!(!example_part.contains("Other alpha."));
+    assert!(other_part.contains("#### `nibe_gpu::math::other::alpha`"));
+    assert!(other_part.contains("Other alpha."));
+    assert!(other_part.contains("struct alpha"));
 }
 
 #[test]

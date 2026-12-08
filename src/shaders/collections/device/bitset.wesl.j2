@@ -1,0 +1,125 @@
+{% from "collections/bitset_atomic.j2" import atomic_functions -%}
+//! Share a bitset in a storage buffer between invocations of any workgroups,
+//! using atomic operations to set, clear and claim bits. Use it for membership
+//! flags many invocations update at once, or to allocate free slots across a
+//! whole dispatch.
+//!
+//! The bitset's layout and the value-level helpers, such as
+//! `bitset_word_index` and `bitset_mask`, are in `nibe_gpu::collections::bitset`.
+//! For a bitset in workgroup memory, use `nibe_gpu::collections::workgroup::bitset`
+//! or `nibe_gpu::collections::workgroup::raw::bitset`.
+//!
+//! ### Before you start
+//!
+//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
+//! that supports the WGSL feature of the same name. Every function in this
+//! module requires it. Without it, use the value-level helpers with WGSL's
+//! atomic builtins, as `nibe_gpu::collections::bitset` shows.
+//!
+//! Declare the words as `var<storage, read_write>` with type
+//! `array<atomic<u32>>`. Use atomic words for concurrent updates, even if
+//! invocations change different bits: two bits can share the same word.
+//!
+//! ### Set and clear bits
+//!
+//! - `bitset_try_set(&words, first_word, bit)` sets a bit and returns `true` if
+//!   this call changed it from clear to set.
+//! - `bitset_try_clear(&words, first_word, bit)` clears a bit and returns
+//!   `true` if this call changed it from set to clear.
+//!
+//! These functions can be called from compute or fragment shaders. Invocations
+//! in any workgroup may update the same words. Each call acts independently and
+//! requires no collective participation. To read a shared flag, pass the
+//! result of `atomicLoad` to `bitset_test`.
+//!
+//! ### Allocate and release slots
+//!
+//! To use a bitset as a slot pool, let a clear bit mean free and a set bit mean
+//! in use. `bitset_claim(&words, first_word, bits, start)` finds a free slot and
+//! sets its bit in one operation. It returns a bit index relative to the
+//! bitset, or `bitset_none` (`0xffffffffu`) if it found nothing to claim.
+//! Always check that result before using it as an index.
+//!
+//! The search runs upward from `start`, wrapping to bit 0 once. Pass
+//! `start < bits`; for an empty bitset, any start is accepted and the result
+//! is `bitset_none`. Unused bits in the last word are never claimed.
+//!
+//! This compute shader allocates one slot per invocation. Before dispatch,
+//! zero the 32 words in `used` (128 bytes) and allocate one `slots` element
+//! per dispatched invocation. Dispatch in one dimension. Each result is a
+//! slot from 0 to 999 or `bitset_none` when allocation fails. After all uses of
+//! the slots have finished, dispatch `release` with the same grid to free them.
+//!
+//! ```wesl
+//! import nibe_gpu::collections::bitset::bitset_none;
+//! import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear};
+//! import nibe_gpu::hash::integer::lowbias32_u32;
+//!
+//! const SLOTS: u32 = 1000u;
+//! @group(0) @binding(0) var<storage, read_write> used: array<atomic<u32>>;
+//! @group(0) @binding(1) var<storage, read_write> slots: array<u32>;
+//!
+//! @compute @workgroup_size(64)
+//! fn allocate(@builtin(global_invocation_id) id: vec3u) {
+//!     let start = lowbias32_u32(id.x) % SLOTS;
+//!     slots[id.x] = bitset_claim(&used, 0u, SLOTS, start);
+//! }
+//!
+//! @compute @workgroup_size(64)
+//! fn release(@builtin(global_invocation_id) id: vec3u) {
+//!     let slot = slots[id.x];
+//!     if slot != bitset_none {
+//!         _ = bitset_try_clear(&used, 0u, slot);
+//!     }
+//! }
+//! ```
+//!
+//! Only the owner of an allocated slot should release it. While its bit stays
+//! set, no other claim can return that slot. The same rule applies when
+//! claiming a particular slot with `bitset_try_set`: proceed only if it
+//! returns `true`. With no intervening clear, exactly one competing caller can
+//! change a given bit from clear to set.
+//!
+//! Use `start = 0u` to prefer low indices. With many callers, different starts
+//! spread the atomic updates across words; hashing the invocation index, as
+//! above, avoids having neighbouring invocations all start in the same word.
+//! A failed search visits every word, so allocation gets more expensive as a
+//! large pool fills up. If slots are released during a search, `bitset_none`
+//! means no slot was found during that search; a slot may now be available.
+//!
+//! To reserve a candidate within one word, use
+//! `bitset_claim_in_word(&words, first_word + w, candidates)`. It returns a
+//! position within word `w`, using `32u` for failure. Check for that sentinel
+//! before converting to a bitset index with `w * 32u + position`. Unlike the
+//! whole-bitset claim, this function needs you to mask out unused positions,
+//! for example with `bitset_valid_mask`. It reads the word even when
+//! `candidates` is zero, so the word index must always be valid.
+//!
+//! ### Count members
+//!
+//! `bitset_count(&words, first_word, bits)` counts the set bits, ignoring
+//! unused positions in the last word. It reads each word atomically, but the
+//! reads happen at different times. To obtain an exact total, finish updates
+//! and synchronize before counting. During concurrent updates, the total may
+//! not describe any single state of the bitset.
+//!
+//! ### Initialize and synchronize shared data
+//!
+//! Initialize all words before any invocation starts using the bitset, from the
+//! host or in an earlier dispatch. Within one workgroup, invocations can
+//! initialize separate words, then all execute `storageBarrier()` before using
+//! the bitset. A shader barrier does not synchronize different workgroups.
+//!
+//! Atomic bit updates do not make associated data visible. For example,
+//! claiming a slot and writing a record into it does not let another
+//! invocation safely read that record just because it sees the bit set.
+//! Separate writing and reading phases with a barrier within one workgroup, or
+//! with ordered dispatches across workgroups. Apply the same rule before
+//! reusing a released slot whose previous contents matter.
+
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collections::bitset::{
+    bitset_first_clear_in, bitset_mask, bitset_none, bitset_valid_mask,
+    bitset_word_count, bitset_word_index,
+};
+{{ atomic_functions("storage", "ptr<storage, array<atomic<u32>>, read_write>") }}

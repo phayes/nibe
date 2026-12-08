@@ -1,4 +1,4 @@
-import nibe_gpu::collections::id_counter::{
+import nibe_gpu::collections::device::id_counter::{
     IdCounter,
     id_counter_none,
     id_counter_take,
@@ -6,7 +6,7 @@ import nibe_gpu::collections::id_counter::{
     id_counter_take_up_to,
 };
 {% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
-import nibe_gpu::collections::id_counter::{
+import nibe_gpu::collections::device::id_counter::{
     IdCounterSet_{{ t.name }},
     IdCounterSetGrant_{{ t.name }},
     id_counter_set_take_{{ t.name }},

@@ -1,0 +1,54 @@
+{% from "collections/bitset_atomic.j2" import atomic_functions -%}
+{% from "unstable.j2" import unstable -%}
+//! Share a bitset in workgroup memory between the invocations of one
+//! workgroup, using atomic operations on words you pass in. Use it for flags or
+//! free slots that only one workgroup needs, without a storage buffer.
+//!
+//! This is the raw layer: each function takes a pointer to an atomic workgroup
+//! array and the bitset's first word in it. For a bitset that Nibe places in
+//! its own scratch memory, use `nibe_gpu::collections::workgroup::bitset`. The
+//! layout and the value-level helpers, such as `bitset_word_index`, are in
+//! `nibe_gpu::collections::bitset`; the storage-buffer form is
+//! `nibe_gpu::collections::device::bitset`, with the same operations.
+//!
+//! ### Before you start
+//!
+//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
+//! that supports the WGSL feature of the same name. The functions take a
+//! pointer to an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
+//! `ATOMIC_SCRATCH_SIZE` comes from `nibe_gpu::workgroup::scratch`: usually
+//! `atomic_scratch` itself, or your own array of that exact type. They run in
+//! compute shaders only.
+//!
+//! To use a region of `atomic_scratch`, collectively acquire
+//! `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
+//! `atomic_scratch_pool_acquire`, check for `ARENA_EXHAUSTED`, and pass the
+//! returned offset as `first_word`. Release the region after every invocation
+//! has finished accessing it. Acquisition and release are workgroup
+//! collectives; individual invocations can call the bitset operations.
+//!
+//! ### Operations
+//!
+//! `bitset_try_set`, `bitset_try_clear`, `bitset_claim`, `bitset_claim_in_word`
+//! and `bitset_count` behave as in `nibe_gpu::collections::device::bitset`,
+//! including its slot ownership rules, for the invocations of one workgroup.
+//!
+//! ### Initialize and synchronize shared data
+//!
+//! Initialize all words before any invocation starts using the bitset:
+//! invocations can initialize separate words, then all execute
+//! `workgroupBarrier()` before using it. Atomic bit updates do not make
+//! associated data visible; separate writing and reading phases with
+//! `workgroupBarrier()`, and apply the same rule before reusing a released slot
+//! whose previous contents matter.
+//!
+{{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
+
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collections::bitset::{
+    bitset_first_clear_in, bitset_mask, bitset_none, bitset_valid_mask,
+    bitset_word_count, bitset_word_index,
+};
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+{{ atomic_functions("workgroup", "ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>") }}

@@ -1,4 +1,4 @@
-// Generated from src/shaders/collections/hash_map.wesl.j2. Do not edit.
+// Generated from src/shaders/collections/device/hash_map.wesl.j2. Do not edit.
 //! Store `u32` keys and their values in a GPU storage buffer, with concurrent
 //! insertion and lookup from many workgroups. Use a map to associate each key
 //! with a record, count repeated keys, or keep a set of unique keys.
@@ -79,7 +79,7 @@
 //! 3. `read_owners`: the same number of workgroups as `insert_keys`.
 //!
 //! ```wesl
-//! import nibe_gpu::collections::hash_map::{
+//! import nibe_gpu::collections::device::hash_map::{
 //!     HashMap,
 //!     hash_map_clear,
 //!     hash_map_find,
@@ -202,7 +202,7 @@
 //! use ordinary indexing:
 //!
 //! ```wesl
-//! import nibe_gpu::collections::hash_map::{
+//! import nibe_gpu::collections::device::hash_map::{
 //!     HashMap, hash_map_find_read_only, hash_map_missing,
 //! };
 //!

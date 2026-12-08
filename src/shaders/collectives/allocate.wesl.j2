@@ -7,7 +7,7 @@
 //! leaves their order unspecified.
 //!
 //! For IDs unique across an entire compute dispatch, use a shared storage
-//! counter from `nibe_gpu::collections::id_counter`. Its `id_counter_take_batch`
+//! counter from `nibe_gpu::collections::device::id_counter`. Its `id_counter_take_batch`
 //! combines a workgroup's requests while reserving IDs unique across all
 //! workgroups using that counter. Use `id_counter_take` when invocations need
 //! to allocate independently, without collective participation.

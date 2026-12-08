@@ -1,4 +1,4 @@
-// The example from `collections::id_counter`'s module documentation: copies the
+// The example from `collections::device::id_counter`'s module documentation: copies the
 // nonzero values of `input` into `output` from any number of workgroups.
 // Needs the `unrestricted_pointer_parameters` flag; without it, this fixture is empty.
 @if(unrestricted_pointer_parameters)
@@ -6,7 +6,7 @@ public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
+import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
 
 @if(unrestricted_pointer_parameters)
 @group(0) @binding(0) var<storage, read> input: array<u32>;

@@ -1,5 +1,5 @@
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::hash_map::{
+import nibe_gpu::collections::device::hash_map::{
     HashMap,
     HashMapInsert,
     hash_map_erase,

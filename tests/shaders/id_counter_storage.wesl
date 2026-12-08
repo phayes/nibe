@@ -8,7 +8,7 @@ public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collections::id_counter::{
+import nibe_gpu::collections::device::id_counter::{
     IdCounter,
     id_counter_none,
     id_counter_take,

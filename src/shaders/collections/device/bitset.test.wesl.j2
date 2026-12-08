@@ -1,0 +1,10 @@
+{% from "collections/bitset_atomic_tests.j2" import atomic_tests -%}
+import nibe_gpu::collections::bitset::bitset_none;
+import nibe_gpu::collections::device::bitset::{
+    bitset_claim, bitset_claim_in_word, bitset_count, bitset_try_clear, bitset_try_set,
+};
+import nibe_gpu::collectives::reduce::reduce_sum_u32;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+
+@group(1) @binding(0) var<storage, read_write> words: array<atomic<u32>>;
+{{ atomic_tests("storage") }}
