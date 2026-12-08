@@ -398,6 +398,276 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
+## Module `collectives/histogram` (unstable)
+
+Count items by bin within a compute workgroup, then use the counts to
+reserve a contiguous output range for each bin, with the histogram kept in
+Nibe's workgroup scratch memory. Create a histogram, count and claim, then
+release it. You pass only the histogram's handle.
+
+`histogram_create` takes the histogram's counts and claim cursors from the
+stack end of `atomic_scratch` (see `nibe_gpu::workgroup::scratch`): release
+histograms in reverse creation order, after any stack regions acquired
+since. To place a histogram in your own array, use
+`nibe_gpu::collectives::raw::histogram`, which declares the `Histogram` and
+`BinRange` types and explains bins, ranges, and each step's rules; they
+apply here too.
+
+A histogram of `bins` bins uses `2 * bins` atomic words: `bins` counts,
+then `bins` claim cursors. Check `histogram_ok` before using one: creation
+fails when the buffer lacks room, and records the shortfall that
+`atomic_scratch_max_missing` reports.
+
+```wesl
+import nibe_gpu::collectives::histogram::{
+    histogram, histogram_create, histogram_ok, histogram_release,
+};
+
+// Returns how many invocations share this invocation's low four bits, or 0
+// if the histogram can't be created.
+fn digit_count(key: u32, ctx: WorkgroupContext) -> u32 {
+    let h = histogram_create(16u, ctx);
+    var count = 0u;
+    if histogram_ok(h) {
+        let digit = key & 15u;
+        count = histogram(h, digit, digit, ctx).count;
+        histogram_release(h, ctx);
+    }
+    return count;
+}
+```
+
+**Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+### histogram
+
+Counts one item per invocation in bin `bin` and returns bin `query`'s range;
+as the raw module's `histogram`. Workgroup collective; compute stage only.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram">
+
+#### `nibe_gpu::collectives::histogram::histogram`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram(h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+```
+
+</div>
+
+</div>
+
+### histogram_add
+
+Counts one item in bin `bin`; as the raw module's `histogram_add`.
+Invocation-local.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_add" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_add">
+
+#### `nibe_gpu::collectives::histogram::histogram_add`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_add(h: Histogram, bin: u32)
+```
+
+</div>
+
+</div>
+
+### histogram_begin
+
+Starts a count with every bin at zero; as the raw module's
+`histogram_begin`. Workgroup collective; compute stage only.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_begin" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_begin">
+
+#### `nibe_gpu::collectives::histogram::histogram_begin`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_begin(h: Histogram, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### histogram_claim
+
+Claims the next output slot in bin `bin`'s range; as the raw module's
+`histogram_claim`. Invocation-local.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_claim" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim">
+
+#### `nibe_gpu::collectives::histogram::histogram_claim`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_claim(h: Histogram, bin: u32) -> u32
+```
+
+</div>
+
+</div>
+
+### histogram_claim_start
+
+Starts claiming output slots, using the cursors `histogram_create` set
+aside; as the raw module's `histogram_claim_start`. Workgroup collective;
+compute stage only.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_claim_start" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim_start">
+
+#### `nibe_gpu::collectives::histogram::histogram_claim_start`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_claim_start(h: Histogram, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### histogram_create
+
+Creates a histogram of `bins` bins, with room for its claim cursors, and
+returns its handle. Workgroup collective; compute stage only.
+
+Every invocation must call in uniform control flow with the same `bins`,
+at least `1`, passing the entry point's `ctx` unchanged. Requires `2 * bins`
+to fit in `u32`. The result is workgroup-uniform. The counts are not yet
+zero: start counting with `histogram_begin`, or count once with
+`histogram`. Check the result with `histogram_ok`; on failure nothing is
+allocated and the shortfall is recorded. Uses two workgroup barriers.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_create" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_create">
+
+#### `nibe_gpu::collectives::histogram::histogram_create`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> Histogram
+```
+
+</div>
+
+</div>
+
+### histogram_finish
+
+Finishes a count so bins can be read; as the raw module's
+`histogram_finish`. Workgroup collective; compute stage only.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_finish" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_finish">
+
+#### `nibe_gpu::collectives::histogram::histogram_finish`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_finish(h: Histogram, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### histogram_ok
+
+Returns true if `h` is a histogram `histogram_create` succeeded in creating.
+
+<div class="nibe-variants" data-family="histogram_ok" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_ok">
+
+#### `nibe_gpu::collectives::histogram::histogram_ok`
+
+```wgsl
+@if(unrestricted_pointer_parameters) @must_use
+public fn histogram_ok(h: Histogram) -> bool
+```
+
+</div>
+
+</div>
+
+### histogram_read
+
+Returns bin `query`'s range; as the raw module's `histogram_read`.
+Invocation-local.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_read" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_read">
+
+#### `nibe_gpu::collectives::histogram::histogram_read`
+
+```wgsl
+@if(unrestricted_pointer_parameters) @must_use
+public fn histogram_read(h: Histogram, query: u32) -> BinRange
+```
+
+</div>
+
+</div>
+
+### histogram_release
+
+Frees the histogram `h`. Workgroup collective; compute stage only.
+
+Every invocation must call in uniform control flow with the same `h`, the
+most recently created histogram or stack region of `atomic_scratch` still
+live, passing the entry point's `ctx` unchanged, after finishing with it.
+Never pass a failed handle. Uses two workgroup barriers.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="histogram_release" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_release">
+
+#### `nibe_gpu::collectives::histogram::histogram_release`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn histogram_release(h: Histogram, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ## Module `collectives/raw/histogram` (unstable)
 
 Count items by bin within a compute workgroup, then use the counts to

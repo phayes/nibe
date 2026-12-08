@@ -1,0 +1,77 @@
+import nibe_gpu::collections::workgroup::id_counter::{
+    id_counter_create, id_counter_destroy, id_counter_next, id_counter_ok, id_counter_refused,
+    id_counter_set_create_vec3u, id_counter_set_destroy_vec3u, id_counter_set_ok_vec3u,
+    id_counter_set_take_batch_vec3u, id_counter_take, id_counter_take_batch, id_counter_take_up_to,
+};
+import nibe_gpu::collections::workgroup::raw::id_counter::id_counter_none;
+import nibe_gpu::collectives::reduce::reduce_sum_u32;
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{
+    ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE, atomic_scratch, atomic_scratch_acquire,
+    atomic_scratch_max_missing, atomic_scratch_release,
+};
+
+// With 64 atomic words, pool blocks hold one word. The ordinary buffer leaves
+// room for the reductions' `WORKGROUP_SIZE` words at every tested size up to 1024.
+
+// A counter starting at 5 with capacity 12 holds 7 IDs. Every lane asks for
+// all 7: one lane gets IDs 5 to 11 and the rest are refused. With nothing
+// left, a partial take grants none, and a batch of zero changes nothing.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
+@pipeline_override(SCRATCH_SIZE, 1040u)
+@expects(vec4<bool>(true))
+fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> {
+    let counter = id_counter_create(5u, 12u, ctx);
+    var result = vec4<bool>(false);
+    if id_counter_ok(counter) {
+        let id = id_counter_take(counter, 7u);
+        let granted = reduce_sum_u32(u32(id != id_counter_none), ctx);
+        workgroupBarrier();
+        let losers = WORKGROUP_SIZE - 1u;
+        result.x = counter.next_word == 62u && counter.refused_word == 63u;
+        result.y = granted == 1u && (id == id_counter_none || id == 5u);
+        result.z = id_counter_next(counter) == 12u && id_counter_refused(counter) == 7u * losers;
+        workgroupBarrier();
+        let partial = id_counter_take_up_to(counter, 3u);
+        let batch = id_counter_take_batch(counter, 0u, ctx);
+        workgroupBarrier();
+        result.w = partial.count == 0u && batch == id_counter_none
+            && id_counter_refused(counter) == 7u * losers + 3u * WORKGROUP_SIZE;
+        workgroupBarrier();
+        id_counter_destroy(counter, ctx);
+    }
+    return result;
+}
+
+// A set of three counters takes nine words below a single counter's two, and
+// a batch takes one unit of (1, 2, 3) IDs per lane from all three. Creation
+// without room fails cleanly; destroyed counters free the whole buffer.
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 11u)
+@pipeline_override(SCRATCH_SIZE, 1040u)
+@expects(vec4<bool>(true))
+fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -> vec4<bool> {
+    let counter = id_counter_create(0u, 10u, ctx);
+    let counters = id_counter_set_create_vec3u(vec3u(0u, 10u, 20u), vec3u(4096u), ctx);
+    let failed = id_counter_create(0u, 10u, ctx);
+    var result = vec4<bool>(false);
+    result.x = !id_counter_ok(failed) && atomic_scratch_max_missing(ctx) == 2u;
+    if id_counter_ok(counter) && id_counter_set_ok_vec3u(counters) {
+        result.y = all(counters.next_words == vec3u(0u, 1u, 2u))
+            && all(counters.reserved_words == vec3u(3u, 4u, 5u))
+            && all(counters.refused_words == vec3u(6u, 7u, 8u));
+        let grant = id_counter_set_take_batch_vec3u(counters, vec3u(1u, 2u, 3u), 1u, ctx);
+        workgroupBarrier();
+        let n = WORKGROUP_SIZE;
+        result.z = grant.units == 1u && grant.first.x < n && grant.first.y >= 10u && grant.first.z >= 20u
+            && atomicLoad(&atomic_scratch[0u]) == n && atomicLoad(&atomic_scratch[1u]) == 10u + 2u * n
+            && atomicLoad(&atomic_scratch[2u]) == 20u + 3u * n;
+        workgroupBarrier();
+        id_counter_destroy(counter, ctx);
+        id_counter_set_destroy_vec3u(counters, ctx);
+        let whole = atomic_scratch_acquire(11u, ctx);
+        result.w = whole == 0u;
+        if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
+    }
+    return result;
+}
