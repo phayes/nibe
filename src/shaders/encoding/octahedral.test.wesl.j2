@@ -28,7 +28,7 @@ import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f
 // this bound the relative difference is about 1e-13. This is a floating-point proxy
 // for the angle, not an exact angle calculation.
 fn within_round_trip_bound(direction: vec3f, decoded: vec3f) -> bool {
-    return length(normalize(direction) - decoded) <= 9.5367432e-7;
+    return within(length(normalize(direction) - decoded), 0.0, 9.5367432e-7);
 }
 
 // Build a comparison for one component. Use `"zero"` to require exact zero,
