@@ -133,6 +133,7 @@ fn test_hash_map_default_remove_then_clear(ctx: WorkgroupContext) -> array<u32, 
             lowest = min(lowest, hash_map_get(map, 10u + i, 777u));
         }
         result[1] = lowest;
+        workgroupBarrier();
         if ctx.index == 0u {
             outcome[0] = hash_map_insert(map, 14u, 30u);
             outcome[1] = hash_map_insert(map, 10u, 30u);
