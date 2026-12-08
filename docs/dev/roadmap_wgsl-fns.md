@@ -102,6 +102,13 @@ Read this before porting anything.
 | `easeIn`, `easeOut`, `easeInOut` | `math::interpolation` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
 | `backIn`, `backOut` | `math::interpolation` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
 | `rotate2D` | `transforms::rotation` `rotate_2d`, `rotation_matrix_2d` | Adds a `mat2x2f` constructor. Requires an angle from −π to π for the stated accuracy. |
+| `hslToRgb` | `colour::hsl_hsv` `hsl_to_rgb_vec3f`, `rgb_to_hsl_vec3f`, `hsv_to_rgb_vec3f`, `rgb_to_hsv_vec3f`, `hue_to_rgb_vec3f` | Written independently. Hue is in turns and wraps for any value; greys get hue and saturation 0. `rgb_to_hsl` has a fast-math known issue near white. |
+| `sdfCone`, `sdfRoundedCone` | `sdf::primitives` `sdf_capped_cone_vec3f`, `sdf_round_cone_vec2f`, `sdf_round_cone_vec3f` | Written independently, exact. The round cone takes endpoints and handles equal radii, coincident ends and one end containing the other. |
+| `sdfHexagonalPrism`, `sdfTriangularPrism` | `sdf::primitives` `sdf_hexagonal_prism_vec3f`, `sdf_triangular_prism_vec3f` | Written independently, exact, along y. Built on the public 2D `sdf_hexagon_vec2f` and `sdf_equilateral_triangle_vec2f`. |
+| `sdfOctahedron`, `sdfPyramid`, `sdfRhombus` | `sdf::primitives` `sdf_octahedron_vec3f`, `sdf_square_pyramid_vec3f`, `sdf_rhombus_vec2f` | Written independently, exact. The octahedron's size is the distance to a corner; the pyramid takes any base and height. |
+| `sdfTwist`, `sdfBend` | `sdf::operators` `sdf_twist_vec3f`, `sdf_bend_vec2f`, `sdf_bend_vec3f` | Written independently. The twist takes any unit axis and is defined on it. Both document the factor to divide the distance by. |
+| `sdfToSmoothSolid`, `sdfToSmoothStroke` | `sdf::draw` `sdf_fill_coverage_f32`, `sdf_stroke_coverage_f32` and their `_fwidth` variants | Written independently. Require a positive width; the `fwidth` variants step when the width is zero. A thin stroke fades out instead of blurring. |
+| `elasticIn`, `elasticOut` | `math::interpolation` `ease_in_elastic`, `ease_out_elastic`, `ease_in_out_elastic` | Written independently, with the 13π/2 frequency the row named. This is the glsl-easings form, not Penner's period-0.3 form, so values differ from easings.net. Bounce easing was added alongside. |
 
 ## Port directly
 
@@ -125,13 +132,6 @@ preconditions to add while porting.
 | Function | Notes |
 | --- | --- |
 | `bezierCubic` | Generalize to `f32`/`vec2f`/`vec3f` control points, and return the derivative from a separate function. Decide whether to clamp `t`. |
-
-### Phase 6: draw
-
-| Function | Notes |
-| --- | --- |
-| `sdfToSmoothSolid` | Require a non-zero smoothing width; `smoothstep(e, e, x)` is undefined in WGSL. Add a fragment-stage variant that takes the antialiasing width from `fwidth`. |
-| `sdfToSmoothStroke` | Same as `sdfToSmoothSolid`. |
 
 ## Port from a reference instead
 
@@ -158,39 +158,17 @@ polynomials of its own.
 | `fbm3D` | The JSDoc documents an `octaves` parameter, but the signature takes `seed` and hard-codes 5 octaves. | The same fBm design as `fbm2D`. |
 | `warpNoise3D` | Built on the fBm above, with magic channel offsets. | Rebuild on the new fBm, with the offsets as parameters. |
 
-### Phase 5: colour
-
-| Function | Problem upstream | Implement from |
-| --- | --- | --- |
-| `hslToRgb` | The hue wrap corrects only one period, so hue outside [−1, 2] gives wrong colours. | The branchless form built on `fract`. |
-
 ### Phase 6: sdf primitives
 
 | Function | Problem upstream | Implement from |
 | --- | --- | --- |
-| `sdfCone` | Neither Quilez's exact cone nor a documented bound; sign convention unclear. | Quilez `sdCone` (exact). |
-| `sdfHexagonalPrism` | No reflection step, and the length term is wrong. | Quilez `sdHexPrism`. |
-| `sdfTriangularPrism` | Matches no known reference; likely wrong. | Quilez `sdTriPrism`. |
-| `sdfOctahedron` | Wrong coordinate permutations, and the result is never negative inside, so it isn't a signed distance. | Quilez `sdOctahedron` (exact). |
-| `sdfPyramid` | Doesn't match Quilez; contains dead code. | Quilez `sdPyramid`. |
 | `sdfTetrahedron` | No known reference; likely not a correct SDF. | A verified exact construction (to be sourced). |
-| `sdfRhombus` | Its `h` term has no geometric meaning. | Quilez `sdRhombus`. |
-| `sdfRoundedCone` | Doesn't match Quilez; divides by zero when `radius1 == roundness`. | Quilez `sdRoundCone`. |
 | `sdfIcosahedron` | **Returns a sphere** of radius φ·`size`; every intermediate value is unused. | A verified exact construction (to be sourced). |
-
-### Phase 6: sdf operators and domain transforms
-
-| Function | Problem upstream | Implement from |
-| --- | --- | --- |
-| `sdfTwist` | NaN on the axis; doesn't document the Lipschitz factor callers must divide by. | Quilez `opTwist`, with the factor documented. |
-| `sdfBend` | Non-standard mapping, unverified. | Quilez `opCheapBend`, with the factor documented. |
 
 ### Phase 6: animation
 
 | Function | Problem upstream | Implement from |
 | --- | --- | --- |
-| `elasticIn` | **Uses `sin(13π·t)` where the standard form uses 13π/2**, so `elasticIn(1)` is about 0, not 1. | Penner's elastic easing. |
-| `elasticOut` | Same bug: `elasticOut(0)` is about 1, not 0. | Penner's elastic easing. |
 | `springPhysics` | Detects critical damping with an exact `zeta == 1.0` test, so values near 1 lose precision. Silently clamps parameters. | The analytic damped oscillator, with a tolerance band or series form near critical damping, and documented parameter ranges. |
 
 ## Skip
@@ -241,10 +219,21 @@ polynomials of its own.
 - **With Phase 4 (transforms):** the Euler rotation, folded into the rotation
   and quaternion design.
 - **With Phase 5:** noise depends on the hash module and should be ported as one
-  unit (gradient noise, value noise, fBm, domain warp). Also colour and the
-  cubic Bézier.
-- **With Phase 6:** sdf, then draw (its coverage functions consume SDF
-  results), and animation. Rebuild `sdfDisplace` after noise.
+  unit (gradient noise, value noise, fBm, domain warp). Also the cubic Bézier.
+- **With Phase 6:** the tetrahedron and icosahedron, once an exact
+  construction is sourced, and `springPhysics`. Rebuild `sdfDisplace` after
+  noise.
+
+Follow-ups noted while porting the Phase 5 and 6 rows, each waiting on a need:
+
+- `sdf::primitives`: a capped cone between two endpoints, to pair with
+  `sdf_oriented_cylinder_vec3f`, and an exact 2D trapezoid.
+- `sdf::operators`: the smaller factor `sqrt(1 + k^2 r^2)` for twisted shapes
+  whose distance doesn't change along the axis; an exact bend into a ring.
+- `filtering::dither`: a cheaper variant that adds the centred offset and
+  leaves the rounding to an 8-bit target; a strength parameter.
+- `colour::hsl_hsv`: hue rotation and blending along the shorter arc, HWB,
+  and `vec4f` variants that pass alpha through.
 
 No wgsl-fns function targets bits, memory, compute, atomic, linalg, encoding,
 rand, stats, diff, geom, collections, spatial, numerics, sampling, filtering, light

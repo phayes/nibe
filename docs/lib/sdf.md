@@ -2,6 +2,215 @@
 
 # sdf
 
+## Module `sdf/draw`
+
+Turn a signed distance into antialiased coverage, for drawing shapes from
+modules such as `sdf::primitives` and `sdf::operators`.
+
+Coverage runs from `0` (the pixel shows none of the shape) to `1` (fully
+covered). Use it as an alpha value, or to `mix` between a background and
+a shape colour.
+
+- `sdf_fill_coverage` draws the shape as a solid: `1` inside, `0` outside.
+- `sdf_stroke_coverage` draws an outline of the shape's surface.
+
+Both soften the edge over a transition width, measured in the same units
+as the distance and centred on the edge. The `_fwidth` variants take
+that width from how fast the distance changes between neighbouring
+pixels, which gives an edge about one pixel wide. They work only in
+fragment shaders. Elsewhere, or where the scale is known in advance,
+pass a width to the other variants: for example, the size of one pixel
+in distance units.
+
+This fragment shader draws a disc with a darker outline:
+
+```wesl
+import nibe_gpu::sdf::draw::{sdf_fill_coverage_fwidth_f32, sdf_stroke_coverage_fwidth_f32};
+import nibe_gpu::sdf::primitives::sdf_circle_vec2f;
+
+@fragment
+fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
+    let distance = sdf_circle_vec2f(uv - vec2f(0.5), 0.3);
+    let disc = sdf_fill_coverage_fwidth_f32(distance);
+    let outline = sdf_stroke_coverage_fwidth_f32(distance, 0.01);
+    let background = vec3f(1.0);
+    let colour = mix(mix(background, vec3f(0.9, 0.5, 0.1), disc), vec3f(0.3, 0.1, 0.0), outline);
+    return vec4f(colour, 1.0);
+}
+```
+
+### sdf_fill_coverage_f32
+
+Returns the coverage of a solid shape at a point with the given signed
+`distance`: `1` inside the shape and `0` outside, with a smooth edge of
+width `smoothing` centred on the surface.
+
+`smoothing` must be positive, in the same units as `distance`. The edge
+is `smoothing` wide where `distance` changes by one unit per unit moved,
+as an exact signed distance does. Some fields change faster or slower,
+such as `sdf_gyroid_vec3f`, the bound of `sdf_ellipsoid_vec3f` and the
+inside of `sdf_box_frame_vec3f`; their edges come out narrower or wider.
+The `_fwidth` variants measure the actual change, so they adapt.
+
+Coverage follows WGSL's `smoothstep` curve from exactly `1` at
+`distance <= -smoothing / 2` to exactly `0` at `distance >= smoothing / 2`.
+At the surface it is `0.5`, up to rounding. The edge is steepest there,
+where coverage changes at a rate of `1.5 / smoothing` per unit of
+distance.
+
+For an edge about one pixel wide in a fragment shader, use
+`sdf_fill_coverage_fwidth_f32`.
+
+<div class="nibe-variants" data-family="sdf_fill_coverage_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::draw::sdf_fill_coverage_f32">
+
+#### `nibe_gpu::sdf::draw::sdf_fill_coverage_f32`
+
+```wgsl
+@must_use
+public fn sdf_fill_coverage_f32(distance: f32, smoothing: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_fill_coverage_fwidth_f32
+
+Returns the coverage of a solid shape at a point with the given signed
+`distance`, with an edge about one pixel wide: `1` inside the shape and `0`
+outside.
+
+This is `sdf_fill_coverage_f32` with `fwidth(distance)` as the edge
+width.
+
+Fragment stage only, in uniform control flow: `fwidth` compares
+`distance` with the neighbouring fragments of a 2×2 quad, so those
+fragments must make the same call. Call it before any branch that
+depends on per-pixel values; WGSL rejects a call in non-uniform control
+flow by default. Where that check is turned off with the
+`derivative_uniformity` diagnostic, the result is indeterminate. To draw
+inside such a branch, compute `fwidth(distance)` before it and pass that
+to `sdf_fill_coverage_f32`, which requires the width to be positive.
+
+`fwidth` adds the absolute change of `distance` across one pixel
+horizontally and one vertically, so the edge is about one pixel wide,
+and up to about 1.4 pixels on diagonal edges.
+
+Where `distance` does not change across neighbouring pixels, `fwidth` is
+`0` and the edge becomes a hard step: `1` for `distance <= 0`, `0`
+otherwise.
+
+<div class="nibe-variants" data-family="sdf_fill_coverage_fwidth_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::draw::sdf_fill_coverage_fwidth_f32">
+
+#### `nibe_gpu::sdf::draw::sdf_fill_coverage_fwidth_f32`
+
+```wgsl
+@must_use
+public fn sdf_fill_coverage_fwidth_f32(distance: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_stroke_coverage_f32
+
+Returns the coverage of an outline along a shape's surface, at a point
+with the given signed `distance` to the shape: `1` on the line and `0`
+away from it, with smooth edges of width `smoothing`.
+
+`half_width` must be nonnegative. The line extends this far on each side
+of the surface, for a total width of twice `half_width`. To draw the line
+just outside the surface, pass `sdf_round_f32(distance, half_width)` from
+`sdf::operators`; just inside, pass `distance + half_width`.
+
+`smoothing` must be positive, in the same units as `distance`. The edge
+is `smoothing` wide where `distance` changes by one unit per unit moved,
+as an exact signed distance does. Some fields change faster or slower,
+such as `sdf_gyroid_vec3f`, the bound of `sdf_ellipsoid_vec3f` and the
+inside of `sdf_box_frame_vec3f`; their edges come out narrower or wider.
+The `_fwidth` variants measure the actual change, so they adapt.
+
+Coverage is the fill coverage of the shape grown by `half_width`, minus
+that of the shape shrunk by `half_width`. Each edge of the line follows
+WGSL's `smoothstep` curve, centred `half_width` from the surface.
+
+- Coverage is exactly `0` where `abs(distance)` is at least
+  `half_width + smoothing / 2`, and exactly `1` where it is at most
+  `half_width - smoothing / 2`.
+- When `half_width` is at least `smoothing / 2`, the result matches
+  `sdf_fill_coverage_f32` of `sdf_shell_f32(distance, half_width)`, up to
+  rounding.
+- A thinner line fades out instead of blurring: its coverage at the
+  surface is `2 * sdf_fill_coverage_f32(-half_width, smoothing) - 1`, up to
+  rounding, below `1`. A line of zero width gives exactly `0` everywhere.
+- Coverage never falls as `half_width` grows, up to rounding.
+
+For edges about one pixel wide in a fragment shader, use
+`sdf_stroke_coverage_fwidth_f32`.
+
+<div class="nibe-variants" data-family="sdf_stroke_coverage_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::draw::sdf_stroke_coverage_f32">
+
+#### `nibe_gpu::sdf::draw::sdf_stroke_coverage_f32`
+
+```wgsl
+@must_use
+public fn sdf_stroke_coverage_f32(distance: f32, half_width: f32, smoothing: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_stroke_coverage_fwidth_f32
+
+Returns the coverage of an outline along a shape's surface, at a point
+with the given signed `distance` to the shape, with edges about one pixel
+wide: `1` on the line and `0` away from it.
+
+This is `sdf_stroke_coverage_f32` with `fwidth(distance)` as the edge
+width. `half_width` must be nonnegative; the line extends this far on
+each side of the surface. A line thinner than a pixel fades out, and a
+line of zero width gives exactly `0`.
+
+Fragment stage only, in uniform control flow: `fwidth` compares
+`distance` with the neighbouring fragments of a 2×2 quad, so those
+fragments must make the same call. Call it before any branch that
+depends on per-pixel values; WGSL rejects a call in non-uniform control
+flow by default. Where that check is turned off with the
+`derivative_uniformity` diagnostic, the result is indeterminate. To draw
+inside such a branch, compute `fwidth(distance)` before it and pass that
+to `sdf_stroke_coverage_f32`, which requires the width to be positive.
+
+`fwidth` adds the absolute change of `distance` across one pixel
+horizontally and one vertically, so the edge is about one pixel wide,
+and up to about 1.4 pixels on diagonal edges.
+
+Where `distance` does not change across neighbouring pixels, `fwidth` is
+`0` and the edges become hard steps: `1` for
+`-half_width < distance <= half_width`, `0` otherwise.
+
+<div class="nibe-variants" data-family="sdf_stroke_coverage_fwidth_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::draw::sdf_stroke_coverage_fwidth_f32">
+
+#### `nibe_gpu::sdf::draw::sdf_stroke_coverage_fwidth_f32`
+
+```wgsl
+@must_use
+public fn sdf_stroke_coverage_fwidth_f32(distance: f32, half_width: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `sdf/gradient`
 
 Signed distances that come with their gradient: the direction in which
@@ -359,6 +568,11 @@ fillets, round edges, or turn a solid shape into a hollow shell. To
 repeat or mirror a shape, in a grid or around a centre, transform the
 query point before measuring its distance.
 
+Twisting and bending also transform the query point, but they stretch
+space. The distance measured at the transformed point can then exceed
+the true distance. Each of these functions gives a factor to divide the
+distance by to restore a bound.
+
 The repetition functions return a cell result you can use to give
 each repeated copy its own material or colour. Use the
 blend-factor functions to mix the materials or
@@ -490,6 +704,108 @@ Fields:
 
   Sector number, from 0 to `count - 1`, counter-clockwise from the
   positive x axis. Use it to choose a colour or material for each copy.
+
+</div>
+
+</div>
+
+### sdf_bend
+
+<div class="nibe-variants" data-family="sdf_bend" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec2f">
+
+#### `nibe_gpu::sdf::operators::sdf_bend_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_bend_vec2f(point: vec2f, rate: f32) -> vec2f
+```
+
+Returns `point` rotated about the origin by an angle proportional to
+`point.x`. Evaluate a shape's distance at the returned coordinates to
+bend the shape's x axis into a curve. This is a cheap approximation of
+a bend: it is fast, but does not keep lengths along the x axis.
+
+`rate` is in radians per distance unit. Each point of the shape turns
+counter-clockwise about the origin by `rate` times the x coordinate it
+moves to. A positive `rate` curves both ends of the x axis toward
+positive y, and a negative `rate` toward negative y. Near the origin,
+the shape's x axis follows the curve $`y = x \tan(k\,x)`$, where $`k`$
+is `rate`, which bends with radius $`1 / (2|k|)`$ at the origin.
+
+Points with `point.x` equal to zero are unchanged. The result is defined
+everywhere and has the same distance from the origin as `point`. Keep
+the shape within `1 / abs(rate)` of the origin: farther out, space can
+fold over and the bend turns inside out.
+
+Bending stretches space, so the shape's distance at the returned point
+can exceed the true distance to the bent shape. Divide it by the
+factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
+ray-marching step. Here $`r`$ is the larger of two distances from
+the origin: that of `point`, and the largest of any point of the
+shape. To divide every step by the same factor, keep ray marching
+inside a region within a known distance of the origin, and use that
+distance as $`r`$. Dividing keeps steps safe but shortens them, most of
+all far from the origin, so a tight bounding region also makes
+marching faster.
+
+The angle is reduced by whole turns to the range from -π to π before
+rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
+`point.x`. Each
+component of the result is within about $`2^{-10}`$ times the distance
+from the origin of the exact value. Rounding the angle adds about
+$`2^{-22} \cdot |k\,x|`$ radians of error.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec3f">
+
+#### `nibe_gpu::sdf::operators::sdf_bend_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_bend_vec3f(point: vec3f, rate: f32) -> vec3f
+```
+
+Returns `point` rotated about the z axis by an angle proportional to
+`point.x`. Evaluate a shape's distance at the returned coordinates to
+bend the shape's x axis into a curve. This is a cheap approximation of
+a bend: it is fast, but does not keep lengths along the x axis.
+
+The rotation is in the xy plane, so `point.z` is unchanged. To bend
+along other axes, swap coordinates before the call and swap them back
+in the result.
+
+`rate` is in radians per distance unit. Each point of the shape turns
+counter-clockwise about the z axis by `rate` times the x coordinate it
+moves to. A positive `rate` curves both ends of the x axis toward
+positive y, and a negative `rate` toward negative y. Near the origin,
+the shape's x axis follows the curve $`y = x \tan(k\,x)`$, where $`k`$
+is `rate`, which bends with radius $`1 / (2|k|)`$ at the origin.
+
+Points with `point.x` equal to zero are unchanged. The result is defined
+everywhere and has the same distance from the z axis as `point`. Keep
+the shape within `1 / abs(rate)` of the z axis: farther out, space can
+fold over and the bend turns inside out.
+
+Bending stretches space, so the shape's distance at the returned point
+can exceed the true distance to the bent shape. Divide it by the
+factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
+ray-marching step. Here $`r`$ is the larger of two distances from
+the z axis: that of `point`, and the largest of any point of the
+shape. To divide every step by the same factor, keep ray marching
+inside a region within a known distance of the z axis, and use that
+distance as $`r`$. Dividing keeps steps safe but shortens them, most of
+all far from the z axis, so a tight bounding region also makes
+marching faster.
+
+The angle is reduced by whole turns to the range from -π to π before
+rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
+`point.x`. Each
+component of the result is within about $`2^{-10}`$ times the distance
+from the z axis of the exact value. Rounding the angle adds about
+$`2^{-22} \cdot |k\,x|`$ radians of error.
 
 </div>
 
@@ -1212,6 +1528,69 @@ public fn sdf_smooth_union_f32(a: f32, b: f32, width: f32) -> f32
 
 </div>
 
+### sdf_twist
+
+Returns `point` rotated about `axis` by an angle that grows along the
+axis. Evaluate a shape's distance at the returned coordinates to twist
+the shape about the axis, like wringing a cloth.
+
+`axis` must have length 1. It passes through the origin. `rate` is the
+twist in radians per distance unit along `axis`. The slice of the shape
+at `dot(point, axis) = h` turns by `rate * h` radians, counter-clockwise
+when viewed from the tip of `axis` looking toward the origin. A negative
+`rate` twists the other way. For the classic twist about the y axis,
+pass `axis = vec3f(0.0, 1.0, 0.0)`.
+
+Points on the axis and the slice through the origin are unchanged. The
+result is defined everywhere, including on the axis, and has the same
+distance from the axis as `point`.
+
+Twisting stretches space, so the shape's distance at the returned point
+can exceed the true distance to the twisted shape. Divide it by the
+factor $`L`$ below to get a bound, for example when choosing a
+ray-marching step:
+
+```math
+L = \frac{|k|\,r + \sqrt{k^2 r^2 + 4}}{2}
+```
+
+Here $`k`$ is `rate`, and $`r`$ is the larger of two distances from the
+axis: that of `point`, and the largest of any point of the shape.
+$`1 + |k|\,r`$ is a simpler, slightly larger factor that also works.
+To divide every step by the same factor, keep ray marching inside a
+region within a known distance of the axis, such as a bounding
+cylinder, and use that distance as $`r`$. Dividing keeps steps safe but
+shortens them, most of all far from the axis, so a tight bounding
+region also makes marching faster.
+
+The angle is reduced by whole turns to the range from -π to π before
+rotating, so the WGSL accuracy bound for `sin` and `cos` applies to
+twists of any number of turns. For the exact angle, each component of
+the result is within about $`2^{-10}`$ times the distance from the axis
+of the exact value, plus a few ULP of the largest component of `point`.
+
+The angle itself has an error of about
+$`2^{-22} \cdot |k| \sum_i |a_i\,p_i|`$ radians, where $`a`$ is `axis`
+and $`p`$ is `point`, from rounding `dot(point, axis)` and the reduction.
+It grows with the number of turns. When the terms of the dot product
+cancel, it can exceed the angle itself, so a steep twist far from the
+origin may leave a point nearly unrotated.
+
+<div class="nibe-variants" data-family="sdf_twist" data-axes="type">
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_twist_vec3f">
+
+#### `nibe_gpu::sdf::operators::sdf_twist_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_twist_vec3f(point: vec3f, axis: vec3f, rate: f32) -> vec3f
+```
+
+</div>
+
+</div>
+
 ## Module `sdf/primitives`
 
 Measure how far a point is from a basic 2D or 3D shape. Signed distance
@@ -1227,10 +1606,12 @@ ray-marching step of that size never crosses the surface.
 its surface but is neither a distance nor a bound, as its documentation
 explains.
 
-Most shapes sit at the origin, aligned with the axes; the torus, the
-capped torus and the cylinders without endpoints run along y. The capsule, oriented box and
-oriented cylinder instead take endpoints `a` and `b` in the same frame as
-`point`. To place a shape elsewhere, pass the point in the shape's own
+Most shapes are centred on the origin and aligned with the axes. Shapes
+with an axis, such as the torus, the capped torus, the capped cone, the
+prisms and the cylinders without endpoints, run along y. The square
+pyramid stands on the origin with its apex on the +y axis. The capsule,
+round cone, oriented box and oriented cylinder instead take endpoints `a`
+and `b` in the same frame as `point`. To place a shape elsewhere, pass the point in the shape's own
 frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
 to rotate it with an orthonormal matrix. For a uniform scale `s > 0`, pass
 `point / s` and multiply the result by `s`.
@@ -1325,6 +1706,39 @@ The result is exact outside the frame and a bound inside it:
 ```wgsl
 @must_use
 public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_capped_cone_vec3f
+
+Returns the signed distance from `point` to a solid cone with flat ends,
+cut off at both ends. It is centred on the origin with its axis along y.
+
+The end at y = `-half_height` has `bottom_radius`, and the end at
+y = `half_height` has `top_radius`; the side is straight between them.
+All three parameters must be nonnegative.
+
+- A zero radius gives a pointed cone with its tip at that end.
+- Equal radii give `sdf_capped_cylinder_vec3f`.
+- Zero `half_height` gives a flat disc with the larger radius, with no
+  negative results.
+- Zero radii give the distance to the segment along y between the ends,
+  with no negative results.
+
+For rounded ends, use `sdf_round_cone_vec3f`.
+
+<div class="nibe-variants" data-family="sdf_capped_cone_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capped_cone_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_capped_cone_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_capped_cone_vec3f(point: vec3f, bottom_radius: f32, top_radius: f32, half_height: f32) -> f32
 ```
 
 </div>
@@ -1497,6 +1911,35 @@ public fn sdf_ellipsoid_vec3f(point: vec3f, radii: vec3f) -> f32
 
 </div>
 
+### sdf_equilateral_triangle_vec2f
+
+Returns the signed distance from `point` to an equilateral triangle whose
+centre is at the origin.
+
+`apothem` is the distance from the centre to each side. One side is
+parallel to the x axis at y = `-apothem`, with corners at x = `-sqrt(3) * apothem`
+and x = `sqrt(3) * apothem`. The opposite corner is on the +y axis at
+y = `2 * apothem`.
+
+`apothem` must be nonnegative. Zero gives the distance to the origin.
+
+For a prism with this cross-section, use `sdf_triangular_prism_vec3f`.
+
+<div class="nibe-variants" data-family="sdf_equilateral_triangle_vec2f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_equilateral_triangle_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_equilateral_triangle_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_equilateral_triangle_vec2f(point: vec2f, apothem: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ### sdf_gyroid_vec3f
 
 Returns a field for a gyroid, a smooth surface that repeats in every
@@ -1548,6 +1991,66 @@ public fn sdf_gyroid_vec3f(point: vec3f, scale: f32) -> f32
 
 </div>
 
+### sdf_hexagon_vec2f
+
+Returns the signed distance from `point` to a regular hexagon centred on
+the origin.
+
+`apothem` is the distance from the centre to each side. Two sides are
+parallel to the x axis, at y = `-apothem` and y = `apothem`, and two
+corners lie on the x axis, `2 * apothem / sqrt(3)` from the centre.
+
+`apothem` must be nonnegative. Zero gives the distance to the origin.
+
+For a prism with this cross-section, use `sdf_hexagonal_prism_vec3f`.
+
+<div class="nibe-variants" data-family="sdf_hexagon_vec2f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_hexagon_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_hexagon_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_hexagon_vec2f(point: vec2f, apothem: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_hexagonal_prism_vec3f
+
+Returns the signed distance from `point` to a prism with a regular
+hexagon as its cross-section, centred on the origin with its axis along y.
+
+The hexagon lies in the xz plane. `apothem` is the distance from its centre
+to each side: two sides face ±z, and two corners lie on the x axis,
+`2 * apothem / sqrt(3)` from the centre. This is `sdf_hexagon_vec2f`
+with x and z as its coordinates. The ends are at y = `-half_height` and
+y = `half_height`.
+
+Both parameters must be nonnegative.
+
+- Zero `apothem` gives the distance to the segment along y between the
+  ends, with no negative results.
+- Zero `half_height` gives a flat hexagon, with no negative results.
+
+<div class="nibe-variants" data-family="sdf_hexagonal_prism_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_hexagonal_prism_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_hexagonal_prism_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_hexagonal_prism_vec3f(point: vec3f, apothem: f32, half_height: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ### sdf_infinite_cylinder_vec3f
 
 Returns the signed distance from `point` to a solid cylinder of unlimited
@@ -1593,6 +2096,31 @@ positive on the side `normal` points toward, and negative on the other side.
 ```wgsl
 @must_use
 public fn sdf_line_vec2f(point: vec2f, normal: vec2f, offset: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_octahedron_vec3f
+
+Returns the signed distance from `point` to a regular octahedron centred
+on the origin. Its six corners lie on the coordinate axes, `radius` from
+the origin, so it contains the points where
+`abs(x) + abs(y) + abs(z) <= radius`.
+
+`radius` must be nonnegative. Zero radius gives the distance to the
+origin.
+
+<div class="nibe-variants" data-family="sdf_octahedron_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_octahedron_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_octahedron_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_octahedron_vec3f(point: vec3f, radius: f32) -> f32
 ```
 
 </div>
@@ -1673,6 +2201,91 @@ positive on the side `normal` points toward, and negative on the other side.
 @must_use
 public fn sdf_plane_vec3f(point: vec3f, normal: vec3f, offset: f32) -> f32
 ```
+
+</div>
+
+</div>
+
+### sdf_rhombus_vec2f
+
+Returns the signed distance from `point` to a rhombus centred on the
+origin, with its corners on the axes.
+
+`half_diagonals` gives the distance from the centre to the corners on
+the x axis and on the y axis. Both components must be nonnegative.
+
+- Zero in one component gives the distance to the segment between the
+  other two corners, with no negative results.
+- Zero in both gives the distance to the origin.
+
+<div class="nibe-variants" data-family="sdf_rhombus_vec2f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rhombus_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_rhombus_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_rhombus_vec2f(point: vec2f, half_diagonals: vec2f) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_round_cone
+
+Both radii must be nonnegative.
+
+<div class="nibe-variants" data-family="sdf_round_cone" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec2f">
+
+#### `nibe_gpu::sdf::primitives::sdf_round_cone_vec2f`
+
+```wgsl
+@must_use
+public fn sdf_round_cone_vec2f(point: vec2f, a: vec2f, b: vec2f, radius_a: f32, radius_b: f32) -> f32
+```
+
+Returns the signed distance from `point` to a round cone: a circle of
+`radius_a` centred on `a` and a circle of `radius_b` centred on `b`,
+joined by the two lines that touch both. It is a capsule whose radius
+changes steadily from one end to the other.
+
+This shape is also known as an uneven capsule.
+
+- Equal radii give `sdf_capsule` with that radius.
+- Zero radii give the distance to the segment from `a` to `b`, with no
+  negative results.
+- When one circle contains the other, including when `a` and `b`
+  coincide, the result is the distance to the larger circle. This
+  happens when the distance between `a` and `b` is no greater than the
+  difference between the radii.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_round_cone_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_round_cone_vec3f(point: vec3f, a: vec3f, b: vec3f, radius_a: f32, radius_b: f32) -> f32
+```
+
+Returns the signed distance from `point` to a round cone: a sphere of
+`radius_a` centred on `a` and a sphere of `radius_b` centred on `b`,
+joined by the cone that touches both. It is a capsule whose radius
+changes steadily from one end to the other.
+
+- Equal radii give `sdf_capsule` with that radius.
+- Zero radii give the distance to the segment from `a` to `b`, with no
+  negative results.
+- When one sphere contains the other, including when `a` and `b`
+  coincide, the result is the distance to the larger sphere. This
+  happens when the distance between `a` and `b` is no greater than the
+  difference between the radii.
 
 </div>
 
@@ -1806,6 +2419,35 @@ public fn sdf_sphere_vec3f(point: vec3f, radius: f32) -> f32
 
 </div>
 
+### sdf_square_pyramid_vec3f
+
+Returns the signed distance from `point` to a pyramid with a square base.
+
+The base lies in the xz plane, centred on the origin, with sides parallel
+to the x and z axes and `half_base` from the centre. The apex is on the
++y axis at y = `height`.
+
+Both parameters must be nonnegative, and at least one must be positive.
+
+- Zero `height` gives a flat square, with no negative results.
+- Zero `half_base` gives the distance to the segment from the origin to
+  the apex, with no negative results.
+
+<div class="nibe-variants" data-family="sdf_square_pyramid_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_square_pyramid_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_square_pyramid_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_square_pyramid_vec3f(point: vec3f, half_base: f32, height: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ### sdf_torus_vec3f
 
 Returns the signed distance from `point` to a torus (a ring-shaped tube)
@@ -1828,6 +2470,41 @@ the y axis; the result is then exact outside but only a bound inside.
 ```wgsl
 @must_use
 public fn sdf_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32) -> f32
+```
+
+</div>
+
+</div>
+
+### sdf_triangular_prism_vec3f
+
+Returns the signed distance from `point` to a prism with an equilateral
+triangle as its cross-section, centred on the origin with its axis along y.
+The result is exact everywhere, including near the edges and corners;
+some widely used triangular prism functions are only a bound there.
+
+The triangle lies in the xz plane with its centre on the y axis.
+`apothem` is the distance from that centre to each side: one side lies
+along z = `-apothem`, and the opposite corner is on the +z axis at
+z = `2 * apothem`. This is `sdf_equilateral_triangle_vec2f` with x and z
+as its coordinates. The ends are at y = `-half_height` and
+y = `half_height`.
+
+Both parameters must be nonnegative.
+
+- Zero `apothem` gives the distance to the segment along y between the
+  ends, with no negative results.
+- Zero `half_height` gives a flat triangle, with no negative results.
+
+<div class="nibe-variants" data-family="sdf_triangular_prism_vec3f" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_triangular_prism_vec3f">
+
+#### `nibe_gpu::sdf::primitives::sdf_triangular_prism_vec3f`
+
+```wgsl
+@must_use
+public fn sdf_triangular_prism_vec3f(point: vec3f, apothem: f32, half_height: f32) -> f32
 ```
 
 </div>

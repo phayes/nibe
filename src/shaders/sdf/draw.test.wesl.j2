@@ -7,27 +7,23 @@
 // The division may carry up to 2.5 ULP of error, which the curve scales by at
 // most its largest slope, 1.5. That is under 3e-7 per fill; a stroke or a sum
 // of two fills adds two such errors and one rounding, still under 1e-6. Each
-// tolerance check accepts the bits of values within 1e-6 of the expected
-// value, so a NaN result fails. Results beyond an edge are exact.
+// tolerance check uses `near` with a tolerance of 1e-6, so a NaN result fails.
+// Results beyond an edge are exact.
 //
 // The `fwidth` variants work only in fragment shaders, so these compute tests
 // can't call them; `tests/shaders/sdf_draw_fragment.wesl` compiles them.
 
-{% from "testing/f32_bits.j2" import define_bits_within %}
+{% from "testing/f32_bits.j2" import define_within, define_near %}
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::sdf::draw::{sdf_fill_coverage_f32, sdf_stroke_coverage_f32};
 
-{{ define_bits_within() }}
+{{ define_within() }}
+{{ define_near() }}
 
-{# Bit ranges of the f32 values within 1e-6 of each expected value. #}
-{% set near = {
-    "0.15625": ["0x3e1fffbdu", "0x3e200043u"],
-    "0.5": ["0x3effffdfu", "0x3f000010u"],
-    "0.6875": ["0x3f2ffff0u", "0x3f300010u"],
-    "0.84375": ["0x3f57fff0u", "0x3f580010u"],
-    "1.0": ["0x3f7ffff0u", "0x3f800008u"],
-} %}
+const tol = 0.000001;
+
 {% macro near_check(expr, expected) -%}
-bits_within({{ expr }}, {{ near[expected][0] }}, {{ near[expected][1] }})
+near({{ expr }}, {{ expected }}, tol)
 {%- endmacro %}
 
 // Beyond the edge, from `distance = -2` inwards and `2` outwards, coverage is
