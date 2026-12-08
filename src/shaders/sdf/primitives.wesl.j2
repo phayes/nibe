@@ -11,10 +11,12 @@
 //! its surface but is neither a distance nor a bound, as its documentation
 //! explains.
 //!
-//! Most shapes sit at the origin, aligned with the axes; the torus, the
-//! capped torus and the cylinders without endpoints run along y. The capsule, oriented box and
-//! oriented cylinder instead take endpoints `a` and `b` in the same frame as
-//! `point`. To place a shape elsewhere, pass the point in the shape's own
+//! Most shapes are centred on the origin and aligned with the axes. Shapes
+//! with an axis, such as the torus, the capped torus, the capped cone, the
+//! prisms and the cylinders without endpoints, run along y. The square
+//! pyramid stands on the origin with its apex on the +y axis. The capsule,
+//! round cone, oriented box and oriented cylinder instead take endpoints `a`
+//! and `b` in the same frame as `point`. To place a shape elsewhere, pass the point in the shape's own
 //! frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
 //! to rotate it with an orthonormal matrix. For a uniform scale `s > 0`, pass
 //! `point / s` and multiply the result by `s`.
@@ -38,8 +40,8 @@
 //! involved. Close to a large or distant shape's surface, this error can be
 //! large compared with the small distance being measured.
 
-import nibe_gpu::geom::segment::{segment_distance_vec2f, segment_distance_vec3f};
-import nibe_gpu::math::consts::{below_pi_f32, tau};
+import nibe_gpu::geom::segment::{segment_distance_squared_vec2f, segment_distance_vec2f, segment_distance_vec3f};
+import nibe_gpu::math::consts::{below_pi_f32, sqrt_3, tau};
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
 {% macro max_component(v) -%}
 {% if t.lanes == 3 %}max(max({{ v }}.x, {{ v }}.y), {{ v }}.z){% else %}max({{ v }}.x, {{ v }}.y){% endif %}
@@ -131,7 +133,69 @@ public fn sdf_{{ flat }}_{{ t.name }}(point: {{ t.wgsl }}, normal: {{ t.wgsl }},
 public fn sdf_capsule_{{ t.name }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: {{ t.wgsl }}, radius: f32) -> f32 {
     return segment_distance_{{ t.name }}(point, a, b) - radius;
 }
+
+/// Returns the signed distance from `point` to a round cone: a {{ shape }} of
+/// `radius_a` centred on `a` and a {{ shape }} of `radius_b` centred on `b`,
+/// joined by the {% if t.lanes == 2 %}two lines that touch{% else %}cone that touches{% endif %} both. It is a capsule whose radius
+/// changes steadily from one end to the other.
+{%- if t.lanes == 2 %}
+///
+/// This shape is also known as an uneven capsule.
+{%- endif %}
+///
+/// Both radii must be nonnegative.
+///
+/// - Equal radii give `sdf_capsule` with that radius.
+/// - Zero radii give the distance to the segment from `a` to `b`, with no
+///   negative results.
+/// - When one {{ shape }} contains the other, including when `a` and `b`
+///   coincide, the result is the distance to the larger {{ shape }}. This
+///   happens when the distance between `a` and `b` is no greater than the
+///   difference between the radii.
+///
+{{ variant("sdf_round_cone", type=t) }}
+@must_use
+public fn sdf_round_cone_{{ t.name }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: {{ t.wgsl }}, radius_a: f32, radius_b: f32) -> f32 {
+    // When one end contains the other, the shape is the larger end alone.
+    let axis = b - a;
+    let axis_length = length(axis);
+    let radius_change = radius_a - radius_b;
+    if (axis_length <= abs(radius_change)) {
+        return select(length(point - b) - radius_b, length(point - a) - radius_a, radius_a >= radius_b);
+    }
+
+    // Measure the point by its position along the axis and its distance
+    // from it, with `a` at the origin.
+    let direction = axis / axis_length;
+    let offset = point - a;
+    let along = dot(offset, direction);
+    let across = length(offset - along * direction);
+
+    // The side touches both ends along a line whose outward normal is
+    // `(sine, cosine)` in these coordinates.
+    let sine = radius_change / axis_length;
+    let cosine = sqrt((axis_length - radius_change) * (axis_length + radius_change)) / axis_length;
+
+    // Points beyond the touching line at either end are nearest that end;
+    // the rest are nearest the side.
+    let along_side = along * cosine - across * sine;
+    if (along_side < 0.0) {
+        return length(offset) - radius_a;
+    }
+    if (along_side > axis_length * cosine) {
+        return length(point - b) - radius_b;
+    }
+    return along * sine + across * cosine - radius_a;
+}
 {% endfor %}
+
+// Returns the signed distance to a prism along y with the given half-height,
+// given the exact signed distance `section` from the point to its
+// cross-section in the xz plane.
+fn extrude_distance(section: f32, y: f32, half_height: f32) -> f32 {
+    let gap = vec2f(section, abs(y) - half_height);
+    return length(max(gap, vec2f(0.0))) + min(max(gap.x, gap.y), 0.0);
+}
 
 /// Returns the signed distance from `point` to a torus (a ring-shaped tube)
 /// centred on the origin, with its axis of symmetry along y.
@@ -250,6 +314,165 @@ public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32 {
 public fn sdf_rounded_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32, edge_radius: f32) -> f32 {
     // Round a smaller cylinder outward to keep the requested outer dimensions.
     return sdf_capped_cylinder_vec3f(point, radius - edge_radius, half_height - edge_radius) - edge_radius;
+}
+
+/// Returns the signed distance from `point` to a solid cone with flat ends,
+/// cut off at both ends. It is centred on the origin with its axis along y.
+///
+/// The end at y = `-half_height` has `bottom_radius`, and the end at
+/// y = `half_height` has `top_radius`; the side is straight between them.
+/// All three parameters must be nonnegative.
+///
+/// - A zero radius gives a pointed cone with its tip at that end.
+/// - Equal radii give `sdf_capped_cylinder_vec3f`.
+/// - Zero `half_height` gives a flat disc with the larger radius, with no
+///   negative results.
+/// - Zero radii give the distance to the segment along y between the ends,
+///   with no negative results.
+///
+/// For rounded ends, use `sdf_round_cone_vec3f`.
+///
+@must_use
+public fn sdf_capped_cone_vec3f(point: vec3f, bottom_radius: f32, top_radius: f32, half_height: f32) -> f32 {
+    // The cone is symmetric around y, so measure in the half-plane through
+    // the axis and the point. There its cross-section is a trapezoid.
+    let radial = length(point.xz);
+    let section_point = vec2f(radial, point.y);
+
+    // The nearest point on the boundary is on the end the point faces, or on
+    // the side.
+    let end_radius = select(top_radius, bottom_radius, point.y < 0.0);
+    let to_end = vec2f(radial - min(radial, end_radius), abs(point.y) - half_height);
+    let bottom_rim = vec2f(bottom_radius, -half_height);
+    let top_rim = vec2f(top_radius, half_height);
+    let to_side_squared = segment_distance_squared_vec2f(section_point, bottom_rim, top_rim);
+    let distance = sqrt(min(dot(to_end, to_end), to_side_squared));
+
+    // Inside lies between the ends and on the axis side of the side line.
+    let rim_step = top_rim - bottom_rim;
+    let from_rim = section_point - bottom_rim;
+    let inside = to_end.y < 0.0 && from_rim.x * rim_step.y < from_rim.y * rim_step.x;
+    return select(distance, -distance, inside);
+}
+
+/// Returns the signed distance from `point` to a regular octahedron centred
+/// on the origin. Its six corners lie on the coordinate axes, `radius` from
+/// the origin, so it contains the points where
+/// `abs(x) + abs(y) + abs(z) <= radius`.
+///
+/// `radius` must be nonnegative. Zero radius gives the distance to the
+/// origin.
+///
+@must_use
+public fn sdf_octahedron_vec3f(point: vec3f, radius: f32) -> f32 {
+    // The octahedron is symmetric across each coordinate plane, so fold the
+    // point into the positive octant, where the nearest face is the one
+    // facing (1, 1, 1).
+    let folded = abs(point);
+    let sum = folded.x + folded.y + folded.z;
+    if (sum <= radius) {
+        return (sum - radius) / sqrt_3;
+    }
+
+    // Outside, the nearest point of that face is `max(folded - shift, 0)`,
+    // where the shift is the largest of these candidates: one per corner,
+    // edge, and face of the face triangle. The offset from that point is
+    // `min(folded, shift)`.
+    let pairs = vec3f(folded.x + folded.y, folded.y + folded.z, folded.z + folded.x);
+    let single = max(max(folded.x, folded.y), folded.z) - radius;
+    let pair = 0.5 * (max(max(pairs.x, pairs.y), pairs.z) - radius);
+    let shift = max(max(single, pair), (sum - radius) / 3.0);
+    return length(min(folded, vec3f(shift)));
+}
+
+/// Returns the signed distance from `point` to a prism with a regular
+/// hexagon as its cross-section, centred on the origin with its axis along y.
+///
+/// The hexagon lies in the xz plane. `apothem` is the distance from its centre
+/// to each side: two sides face ±z, and two corners lie on the x axis,
+/// `2 * apothem / sqrt(3)` from the centre. This is `sdf_hexagon_vec2f`
+/// with x and z as its coordinates. The ends are at y = `-half_height` and
+/// y = `half_height`.
+///
+/// Both parameters must be nonnegative.
+///
+/// - Zero `apothem` gives the distance to the segment along y between the
+///   ends, with no negative results.
+/// - Zero `half_height` gives a flat hexagon, with no negative results.
+///
+@must_use
+public fn sdf_hexagonal_prism_vec3f(point: vec3f, apothem: f32, half_height: f32) -> f32 {
+    return extrude_distance(sdf_hexagon_vec2f(point.xz, apothem), point.y, half_height);
+}
+
+/// Returns the signed distance from `point` to a prism with an equilateral
+/// triangle as its cross-section, centred on the origin with its axis along y.
+/// The result is exact everywhere, including near the edges and corners;
+/// some widely used triangular prism functions are only a bound there.
+///
+/// The triangle lies in the xz plane with its centre on the y axis.
+/// `apothem` is the distance from that centre to each side: one side lies
+/// along z = `-apothem`, and the opposite corner is on the +z axis at
+/// z = `2 * apothem`. This is `sdf_equilateral_triangle_vec2f` with x and z
+/// as its coordinates. The ends are at y = `-half_height` and
+/// y = `half_height`.
+///
+/// Both parameters must be nonnegative.
+///
+/// - Zero `apothem` gives the distance to the segment along y between the
+///   ends, with no negative results.
+/// - Zero `half_height` gives a flat triangle, with no negative results.
+///
+@must_use
+public fn sdf_triangular_prism_vec3f(point: vec3f, apothem: f32, half_height: f32) -> f32 {
+    return extrude_distance(sdf_equilateral_triangle_vec2f(point.xz, apothem), point.y, half_height);
+}
+
+/// Returns the signed distance from `point` to a pyramid with a square base.
+///
+/// The base lies in the xz plane, centred on the origin, with sides parallel
+/// to the x and z axes and `half_base` from the centre. The apex is on the
+/// +y axis at y = `height`.
+///
+/// Both parameters must be nonnegative, and at least one must be positive.
+///
+/// - Zero `height` gives a flat square, with no negative results.
+/// - Zero `half_base` gives the distance to the segment from the origin to
+///   the apex, with no negative results.
+///
+@must_use
+public fn sdf_square_pyramid_vec3f(point: vec3f, half_base: f32, height: f32) -> f32 {
+    // The pyramid is symmetric across the xy and yz planes and the diagonal
+    // plane x = z, so fold the point to `across >= aside >= 0`. The nearest
+    // sloping face is then the one facing +x.
+    let flat = abs(point.xz);
+    let across = max(flat.x, flat.y);
+    let aside = min(flat.x, flat.y);
+    let y = point.y;
+
+    // That face's outward normal is `(normal.x, normal.y, 0)`, and it passes
+    // through the base edge at x = `half_base`.
+    let slant = length(vec2f(height, half_base));
+    let normal = vec2f(height, half_base) / slant;
+    let above_face = normal.x * (across - half_base) + normal.y * y;
+
+    // Inside, the depth is the distance to the nearer of the base and that face.
+    if (y > 0.0 && above_face < 0.0) {
+        return max(-y, above_face);
+    }
+
+    // Outside, the nearest point is on the base or on that face. Within the
+    // face's plane, measure up the slope from the base edge and sideways
+    // from its middle. The face's half on the point's side is a right
+    // triangle with corners (0, 0), (0, half_base) and (slant, 0). Its edge
+    // along the base belongs to the base too, so off the triangle only the
+    // sloping edge needs measuring here.
+    let face_point = vec2f(normal.x * y - normal.y * (across - half_base), aside);
+    let on_face = face_point.x >= 0.0 && face_point.y * slant + face_point.x * half_base < slant * half_base;
+    let to_edge = segment_distance_vec2f(face_point, vec2f(0.0, half_base), vec2f(slant, 0.0));
+    let to_face = length(vec2f(above_face, select(to_edge, 0.0, on_face)));
+    let to_base = length(vec3f(max(across - half_base, 0.0), y, max(aside - half_base, 0.0)));
+    return min(to_face, to_base);
 }
 
 /// Returns the signed distance from `point` to the frame of a box: its
@@ -438,4 +661,75 @@ public fn sdf_rounded_box_corners_vec2f(point: vec2f, half_extents: vec2f, radii
     let column = select(radii.zw, radii.xy, point.x > 0.0);
     let radius = select(column.y, column.x, point.y > 0.0);
     return sdf_rounded_box_vec2f(point, half_extents, radius);
+}
+
+/// Returns the signed distance from `point` to a rhombus centred on the
+/// origin, with its corners on the axes.
+///
+/// `half_diagonals` gives the distance from the centre to the corners on
+/// the x axis and on the y axis. Both components must be nonnegative.
+///
+/// - Zero in one component gives the distance to the segment between the
+///   other two corners, with no negative results.
+/// - Zero in both gives the distance to the origin.
+///
+@must_use
+public fn sdf_rhombus_vec2f(point: vec2f, half_diagonals: vec2f) -> f32 {
+    // The rhombus is symmetric across both axes, so fold the point into the
+    // positive quadrant and measure to the side there.
+    let folded = abs(point);
+    let side = segment_distance_vec2f(folded, vec2f(half_diagonals.x, 0.0), vec2f(0.0, half_diagonals.y));
+    let inside = dot(folded, half_diagonals.yx) < half_diagonals.x * half_diagonals.y;
+    return select(side, -side, inside);
+}
+
+/// Returns the signed distance from `point` to a regular hexagon centred on
+/// the origin.
+///
+/// `apothem` is the distance from the centre to each side. Two sides are
+/// parallel to the x axis, at y = `-apothem` and y = `apothem`, and two
+/// corners lie on the x axis, `2 * apothem / sqrt(3)` from the centre.
+///
+/// `apothem` must be nonnegative. Zero gives the distance to the origin.
+///
+/// For a prism with this cross-section, use `sdf_hexagonal_prism_vec3f`.
+///
+@must_use
+public fn sdf_hexagon_vec2f(point: vec2f, apothem: f32) -> f32 {
+    // Fold the point into the 60° wedge above +x, which holds one whole side:
+    // first across both axes, then across the line at 60°.
+    let mirror = vec2f(-0.5 * sqrt_3, 0.5);
+    var folded = abs(point);
+    folded -= 2.0 * max(dot(folded, mirror), 0.0) * mirror;
+
+    // Measure to that side, from the corner on +x to the corner at 60°.
+    let side = segment_distance_vec2f(folded, vec2f(apothem * (2.0 * sqrt_3 / 3.0), 0.0), vec2f(apothem * (sqrt_3 / 3.0), apothem));
+    let inside = dot(folded, vec2f(0.5 * sqrt_3, 0.5)) < apothem;
+    return select(side, -side, inside);
+}
+
+/// Returns the signed distance from `point` to an equilateral triangle whose
+/// centre is at the origin.
+///
+/// `apothem` is the distance from the centre to each side. One side is
+/// parallel to the x axis at y = `-apothem`, with corners at x = `-sqrt(3) * apothem`
+/// and x = `sqrt(3) * apothem`. The opposite corner is on the +y axis at
+/// y = `2 * apothem`.
+///
+/// `apothem` must be nonnegative. Zero gives the distance to the origin.
+///
+/// For a prism with this cross-section, use `sdf_triangular_prism_vec3f`.
+///
+@must_use
+public fn sdf_equilateral_triangle_vec2f(point: vec2f, apothem: f32) -> f32 {
+    // Fold the point across the y axis, then across the line through the
+    // corner at -30°, into the wedge from -30° to 90° that holds one whole side.
+    let mirror = vec2f(0.5, 0.5 * sqrt_3);
+    var folded = vec2f(abs(point.x), point.y);
+    folded -= 2.0 * min(dot(folded, mirror), 0.0) * mirror;
+
+    // Measure to that side, from the corner at -30° to the corner on +y.
+    let side = segment_distance_vec2f(folded, vec2f(sqrt_3 * apothem, -apothem), vec2f(0.0, 2.0 * apothem));
+    let inside = dot(folded, vec2f(0.5 * sqrt_3, 0.5)) < apothem;
+    return select(side, -side, inside);
 }

@@ -1,33 +1,60 @@
 // Check distances against hand-calculated values, using right triangles with
 // simple side lengths where needed. The absolute tolerance of 1e-5 allows
 // for floating-point rounding at the coordinate sizes used here.
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::math::consts::{pi, tau};
 import nibe_gpu::math::float::comparison::approx_eq_each_vec4f;
 import nibe_gpu::sdf::primitives::{
     sdf_box_frame_vec3f,
     sdf_box_vec2f,
     sdf_box_vec3f,
+    sdf_capped_cone_vec3f,
     sdf_capped_cylinder_vec3f,
     sdf_capped_torus_vec3f,
     sdf_capsule_vec2f,
     sdf_capsule_vec3f,
     sdf_circle_vec2f,
     sdf_ellipsoid_vec3f,
+    sdf_equilateral_triangle_vec2f,
     sdf_gyroid_vec3f,
+    sdf_hexagon_vec2f,
+    sdf_hexagonal_prism_vec3f,
     sdf_infinite_cylinder_vec3f,
     sdf_line_vec2f,
+    sdf_octahedron_vec3f,
     sdf_oriented_box_vec2f,
     sdf_oriented_cylinder_vec3f,
     sdf_plane_vec3f,
+    sdf_rhombus_vec2f,
+    sdf_round_cone_vec2f,
+    sdf_round_cone_vec3f,
     sdf_rounded_box_corners_vec2f,
     sdf_rounded_box_vec2f,
     sdf_rounded_box_vec3f,
     sdf_rounded_cylinder_vec3f,
     sdf_sphere_vec3f,
+    sdf_square_pyramid_vec3f,
     sdf_torus_vec3f,
+    sdf_triangular_prism_vec3f,
 };
 
 const tolerance = 0.00001;
+
+{% from "testing/f32_bits.j2" import define_within, define_near %}
+{{ define_within() }}
+{{ define_near() }}
+
+// Returns whether each component of `result` is within `tolerance` of the
+// matching component of `expected`. A NaN never matches, so degenerate
+// parameters that divide by zero fail.
+fn near_each(result: vec4f, expected: vec4f) -> vec4<bool> {
+    return vec4(
+        near(result.x, expected.x, tolerance),
+        near(result.y, expected.y, tolerance),
+        near(result.z, expected.z, tolerance),
+        near(result.w, expected.w, tolerance),
+    );
+}
 
 // Circle and sphere distances, including negative-radius behaviour.
 
@@ -816,4 +843,524 @@ fn test_sdf_gyroid_vec3f_gradient_bound() -> vec2<bool> {
     }
     let gradient_tolerance = 0.07;
     return vec2(longest <= sqrt(3.0) + gradient_tolerance, longest >= sqrt(3.0) - gradient_tolerance);
+}
+
+// Round cones. With axis length 5 and radii 4 and 1, the side's normal in
+// (along, across) coordinates is (0.6, 0.8), so the side is the line
+// 0.6 along + 0.8 across = 4. Taking the distance to either end's sphere
+// everywhere would give 1.66 for the first lane and -3 for the last.
+
+// With `a` at the origin and `b` at (0, 5, 0), check beside the side, behind
+// `a`, beyond `b` at an angle, and inside, where the side is nearer than the
+// sphere around `a`.
+@expects(vec4<bool>(true))
+fn test_sdf_round_cone_vec3f() -> vec4<bool> {
+    let a = vec3f(0.0, 0.0, 0.0);
+    let b = vec3f(0.0, 5.0, 0.0);
+    let result = vec4f(
+        sdf_round_cone_vec3f(vec3f(0.0, 4.0, -4.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(0.0, -6.0, 0.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(3.0, 9.0, 0.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(0.0, 1.0, 0.0), a, b, 4.0, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.6, 2.0, 4.0, -3.4), tolerance, 0.0);
+}
+
+// The same cone with its ends swapped, so the smaller radius is at `a`.
+@expects(vec4<bool>(true))
+fn test_sdf_round_cone_vec3f_swapped() -> vec4<bool> {
+    let a = vec3f(0.0, 5.0, 0.0);
+    let b = vec3f(0.0, 0.0, 0.0);
+    let result = vec4f(
+        sdf_round_cone_vec3f(vec3f(4.0, 4.0, 0.0), a, b, 1.0, 4.0),
+        sdf_round_cone_vec3f(vec3f(0.0, -6.0, 0.0), a, b, 1.0, 4.0),
+        sdf_round_cone_vec3f(vec3f(0.0, 9.0, -3.0), a, b, 1.0, 4.0),
+        sdf_round_cone_vec3f(vec3f(0.0, 1.0, 0.0), a, b, 1.0, 4.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.6, 2.0, 4.0, -3.4), tolerance, 0.0);
+}
+
+// The same values in 2D, with the axis along x and negative coordinates.
+@expects(vec4<bool>(true))
+fn test_sdf_round_cone_vec2f() -> vec4<bool> {
+    let a = vec2f(0.0, 0.0);
+    let b = vec2f(-5.0, 0.0);
+    let result = vec4f(
+        sdf_round_cone_vec2f(vec2f(-4.0, -4.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec2f(vec2f(6.0, 0.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec2f(vec2f(-9.0, 3.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec2f(vec2f(-1.0, 0.0), a, b, 4.0, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(1.6, 2.0, 4.0, -3.4), tolerance, 0.0);
+}
+
+// When one sphere contains the other, the result is the larger sphere's
+// distance, whichever end it is at, including for coincident ends. Equal
+// radii give a capsule.
+@expects(vec4<bool>(true))
+fn test_sdf_round_cone_vec3f_degenerate() -> vec4<bool> {
+    let origin = vec3f(0.0, 0.0, 0.0);
+    let x = vec3f(1.0, 0.0, 0.0);
+    let result = vec4f(
+        sdf_round_cone_vec3f(vec3f(-5.0, 0.0, 0.0), origin, x, 3.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(-5.0, 0.0, 0.0), origin, x, 1.0, 3.0),
+        sdf_round_cone_vec3f(vec3f(1.0, 1.0, 4.0), vec3f(1.0), vec3f(1.0), 1.0, 2.0),
+        sdf_round_cone_vec3f(vec3f(3.0, 2.0, 0.0), origin, vec3f(0.0, 4.0, 0.0), 1.0, 1.0),
+    );
+    return near_each(result, vec4f(2.0, 3.0, 1.0, 2.0));
+}
+
+// Zero radii give the distance to the segment, which is zero on it.
+@expects(vec2<bool>(true))
+fn test_sdf_round_cone_vec3f_zero_radii() -> vec2<bool> {
+    let a = vec3f(0.0, 0.0, 0.0);
+    let b = vec3f(0.0, 4.0, 0.0);
+    return vec2(
+        sdf_round_cone_vec3f(vec3f(0.0, 2.0, 0.0), a, b, 0.0, 0.0) == 0.0,
+        near(sdf_round_cone_vec3f(vec3f(0.0, 7.0, 4.0), a, b, 0.0, 0.0), 5.0, tolerance),
+    );
+}
+
+// Points on the lines where the nearest part switches between an end and
+// the side, for the cone in `test_sdf_round_cone_vec3f`. Each line runs
+// through an end's centre along the side's normal (0.6, 0.8). Check 5 from
+// `a` and 3 beyond `b` outside, then 2.5 from `a` and 0.5 from `b` inside.
+// Both parts give the same distance there, so these fail only if a region
+// is measured wrongly.
+@expects(vec4<bool>(true))
+fn test_sdf_round_cone_vec3f_region_boundaries() -> vec4<bool> {
+    let a = vec3f(0.0, 0.0, 0.0);
+    let b = vec3f(0.0, 5.0, 0.0);
+    let result = vec4f(
+        sdf_round_cone_vec3f(vec3f(0.0, 3.0, 4.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(2.4, 6.8, 0.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(0.0, 1.5, -2.0), a, b, 4.0, 1.0),
+        sdf_round_cone_vec3f(vec3f(0.4, 5.3, 0.0), a, b, 4.0, 1.0),
+    );
+    return near_each(result, vec4f(1.0, 2.0, -1.5, -0.5));
+}
+
+// Capped cones. With bottom radius 4, top radius 1 and half-height 2, the
+// side runs from (4, -2) to (1, 2) in (radial, y) coordinates, with outward
+// normal (0.8, 0.6): the side is the line 4 radial + 3 y = 10.
+
+// Check beside the side, measuring the radial distance in the xz plane;
+// above the top; below the bottom; and beyond the top rim.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_outside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(2.4, 2.0, -3.2), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.5, 5.0, 0.0), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, -3.0, -3.0), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(-2.0, 3.0, 0.0), 4.0, 1.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.4, 3.0, 1.0, sqrt(2.0)), tolerance, 0.0);
+}
+
+// Check inside near the bottom, where the bottom is nearer than the side;
+// near the top, where the side is nearer; just outside the side above the
+// middle; and at the centre.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_inside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(0.0, -1.5, 2.0), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(1.0, 1.0, 0.0), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(2.0, 1.0, 0.0), 4.0, 1.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 0.0, 0.0), 4.0, 1.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-0.5, -0.6, 0.2, -2.0), tolerance, 0.0);
+}
+
+// A pointed cone with its tip at the bottom: check below the tip and beside
+// the side, whose outward normal is (0.8, -0.6). Equal radii give a capped
+// cylinder: check outside and at the centre.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_pointed_and_cylinder() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(0.0, -5.0, 0.0), 0.0, 3.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(-4.0, -2.0, 0.0), 0.0, 3.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 0.0, -3.0), 2.0, 2.0, 1.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 0.0, 0.0), 2.0, 2.0, 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, 3.2, 1.0, -1.0), tolerance, 0.0);
+}
+
+// Zero half-height gives a disc with the larger radius, 3, with zero distance
+// at its centre. Zero radii give the segment along y from -2 to 2.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_degenerate() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(0.0, 0.0, 5.0), 1.0, 3.0, 0.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, -2.0, 2.0), 1.0, 3.0, 0.0),
+        sdf_capped_cone_vec3f(vec3f(3.0, 0.0, 4.0), 0.0, 0.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 3.0, 0.0), 0.0, 0.0, 2.0),
+    );
+    let flat_centre = sdf_capped_cone_vec3f(vec3f(0.0, 0.0, 0.0), 1.0, 3.0, 0.0);
+    return near_each(result, vec4f(2.0, 2.0, 5.0, 1.0)) & vec4(flat_centre == 0.0);
+}
+
+// A cone wider at the top: bottom radius 1, top radius 4, half-height 2. The
+// side runs from (1, -2) to (4, 2) in (radial, y) coordinates, with outward
+// normal (0.8, -0.6): the side is the line 4 radial - 3 y = 10.
+
+// Check above the top inside its rim, below the bottom, beyond the top rim
+// at (1, 1) from it, and 2 out from the side's middle.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_top_wider_outside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(0.0, 5.0, 3.0), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.5, -4.0, 0.0), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 3.0, -5.0), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(4.1, -1.2, 0.0), 1.0, 4.0, 2.0),
+    );
+    return near_each(result, vec4f(3.0, 2.0, sqrt(2.0), 2.0));
+}
+
+// Check beside the side at mid-height, measuring the radial distance in the
+// xz plane; inside near the top, which is nearer than the side; inside near
+// the side; and at the centre.
+@expects(vec4<bool>(true))
+fn test_sdf_capped_cone_vec3f_top_wider_inside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_capped_cone_vec3f(vec3f(-2.4, 0.0, -3.2), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 1.5, 0.0), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(2.0, 0.0, 0.0), 1.0, 4.0, 2.0),
+        sdf_capped_cone_vec3f(vec3f(0.0, 0.0, 0.0), 1.0, 4.0, 2.0),
+    );
+    return near_each(result, vec4f(1.2, -0.5, -0.4, -2.0));
+}
+
+// Octahedra with radius 1. Outside, the nearest point can be a corner, an
+// edge or a face; a distance measured to the face's plane alone would give
+// 1.1547 and 1.7321 for the first two lanes.
+
+// Check beyond a corner, beyond the middle of an edge, beyond the middle of a
+// face, and beyond a corner from a point off the axis, in different octants.
+@expects(vec4<bool>(true))
+fn test_sdf_octahedron_vec3f_outside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_octahedron_vec3f(vec3f(-3.0, 0.0, 0.0), 1.0),
+        sdf_octahedron_vec3f(vec3f(0.0, -2.0, 2.0), 1.0),
+        sdf_octahedron_vec3f(vec3f(-1.0, 1.0, -1.0), 1.0),
+        sdf_octahedron_vec3f(vec3f(1.0, 0.0, -2.0), 1.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 1.5 * sqrt(2.0), 2.0 / sqrt(3.0), sqrt(2.0)), tolerance, 0.0);
+}
+
+// Inside, the depth is the distance to the nearest face's plane: check the
+// centre and a point near a corner, where the corner's distance along the
+// axis, 0.1, would be wrong. Zero radius gives the distance to the origin.
+@expects(vec4<bool>(true))
+fn test_sdf_octahedron_vec3f_inside_and_point() -> vec4<bool> {
+    let result = vec4f(
+        sdf_octahedron_vec3f(vec3f(0.0, 0.0, 0.0), 1.0),
+        sdf_octahedron_vec3f(vec3f(0.0, 0.0, -0.9), 1.0),
+        sdf_octahedron_vec3f(vec3f(0.0, 0.0, 0.0), 2.0),
+        sdf_octahedron_vec3f(vec3f(3.0, -4.0, 0.0), 0.0),
+    );
+    return near_each(result, vec4f(-1.0 / sqrt(3.0), -0.1 / sqrt(3.0), -2.0 / sqrt(3.0), 5.0));
+}
+
+// Hexagonal prisms with apothem 1 and half-height 2: flat sides face ±z,
+// and corners lie on the x axis at 2 / sqrt(3).
+
+// Check 3 units from the centre along the normals of four different sides,
+// one in each quadrant of the xz plane, at different heights.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagonal_prism_vec3f_sides() -> vec4<bool> {
+    let c = 1.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, 1.0, 3.0), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(c, -1.0, 1.5), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(-c, 0.0, -1.5), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(-c, 0.5, 1.5), 1.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0), tolerance, 0.0);
+}
+
+// Check beyond the corner on -x, beyond an end, beyond the edge where an end
+// meets the side facing -z, and inside at (0.5, 0.5) in the xz plane. There
+// the nearest side is the one with outward normal (sqrt(3) / 2, 1 / 2), at
+// (3 - sqrt(3)) / 4, nearer than the side facing +z at 0.5.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagonal_prism_vec3f_corners_and_ends() -> vec4<bool> {
+    let result = vec4f(
+        sdf_hexagonal_prism_vec3f(vec3f(-3.0, 0.0, 0.0), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, -5.0, 0.0), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, 3.0, -2.0), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.5, 0.0, 0.5), 1.0, 2.0),
+    );
+    let expected = vec4f(3.0 - 2.0 / sqrt(3.0), 3.0, sqrt(2.0), (sqrt(3.0) - 3.0) / 4.0);
+    return approx_eq_each_vec4f(result, expected, tolerance, 0.0);
+}
+
+// Inside near an end; zero apothem, giving the segment along y; and zero
+// half-height, giving a flat hexagon, above it and at its centre.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagonal_prism_vec3f_degenerate() -> vec4<bool> {
+    let result = vec4f(
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, 1.5, 0.0), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(3.0, 1.0, 4.0), 0.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, 2.0, 0.0), 1.0, 0.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.0, 0.0, 0.0), 1.0, 0.0),
+    );
+    return near_each(result, vec4f(-0.5, 5.0, 2.0, 0.0));
+}
+
+// Points on the lines at 60° and 240° from +x in the xz plane, where the
+// folding reflects the point. Outside they are nearest a corner, 2 / sqrt(3)
+// from the centre; inside, 0.5 from the centre, two sides are equally near.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagonal_prism_vec3f_fold_lines() -> vec4<bool> {
+    let c = 0.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_hexagonal_prism_vec3f(vec3f(1.5, 0.5, 3.0 * c), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(-1.5, 0.0, -3.0 * c), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(0.25, 0.0, 0.5 * c), 1.0, 2.0),
+        sdf_hexagonal_prism_vec3f(vec3f(-0.25, -1.0, -0.5 * c), 1.0, 2.0),
+    );
+    let inside = 0.25 * sqrt(3.0) - 1.0;
+    return near_each(result, vec4f(3.0 - 2.0 / sqrt(3.0), 3.0 - 2.0 / sqrt(3.0), inside, inside));
+}
+
+// Triangular prisms with apothem 1 and half-height 2: one side lies along
+// z = -1, between corners at x = ±sqrt(3), and the third corner is at z = 2.
+
+// Check 3 units from the centre along the normal of each side, then beyond
+// the corner on +z.
+@expects(vec4<bool>(true))
+fn test_sdf_triangular_prism_vec3f_sides() -> vec4<bool> {
+    let c = 1.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_triangular_prism_vec3f(vec3f(0.0, 1.0, -3.0), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(c, -1.0, 1.5), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(-c, 0.0, 1.5), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, 0.5, 5.0), 1.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, 2.0, 3.0), tolerance, 0.0);
+}
+
+// Check 2 units beyond each lower corner, away from the centre; inside near
+// the +z corner, where the two sides that meet there are nearer than the
+// side along z = -1; and at the centre.
+@expects(vec4<bool>(true))
+fn test_sdf_triangular_prism_vec3f_corners_and_inside() -> vec4<bool> {
+    let c = 2.0 * sqrt(3.0);
+    let result = vec4f(
+        sdf_triangular_prism_vec3f(vec3f(c, 0.0, -2.0), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(-c, 0.0, -2.0), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, 0.0, 1.5), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, 0.0, 0.0), 1.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, -0.25, -1.0), tolerance, 0.0);
+}
+
+// Beyond the edge where an end meets the side along z = -1; inside near an
+// end; zero apothem, giving the segment along y; and zero half-height, giving
+// a flat triangle.
+@expects(vec4<bool>(true))
+fn test_sdf_triangular_prism_vec3f_ends_and_degenerate() -> vec4<bool> {
+    let result = vec4f(
+        sdf_triangular_prism_vec3f(vec3f(0.0, -3.0, -2.0), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, 1.5, 0.0), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(3.0, -1.0, 4.0), 0.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, -1.0, 0.0), 1.0, 0.0),
+    );
+    return near_each(result, vec4f(sqrt(2.0), -0.5, 5.0, 1.0));
+}
+
+// Points on the lines where the folding reflects the point: the x = 0
+// plane, and the lines from the centre toward the lower corners, at -30°
+// and 210° from +x in the xz plane. Inside, two sides are equally near, at
+// 0.75. The last point is outside on x = 0, 2 below the side along z = -1.
+@expects(vec4<bool>(true))
+fn test_sdf_triangular_prism_vec3f_fold_lines() -> vec4<bool> {
+    let c = 0.25 * sqrt(3.0);
+    let result = vec4f(
+        sdf_triangular_prism_vec3f(vec3f(c, 0.0, -0.25), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(-c, 1.0, -0.25), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, 0.0, 0.5), 1.0, 2.0),
+        sdf_triangular_prism_vec3f(vec3f(0.0, -1.0, -3.0), 1.0, 2.0),
+    );
+    return near_each(result, vec4f(-0.75, -0.75, -0.75, 2.0));
+}
+
+// Square pyramids with half-base 3 and height 4: each sloping face is 5 long
+// from base edge to apex, and the face toward +x has outward normal
+// (0.8, 0.6, 0).
+
+// Check 2 units out from the middle of a face, toward +x and toward -z;
+// beyond a base corner; and beside a sloping edge, whose distance from
+// (3, 3, 3) is 9 / sqrt(17).
+@expects(vec4<bool>(true))
+fn test_sdf_square_pyramid_vec3f_outside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_square_pyramid_vec3f(vec3f(3.1, 3.2, 0.0), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(0.0, 3.2, -3.1), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(-4.0, -1.0, 5.0), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(3.0, 3.0, -3.0), 3.0, 4.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, sqrt(6.0), 9.0 / sqrt(17.0)), tolerance, 0.0);
+}
+
+// Check below the base, above the apex, and inside, nearer the base and
+// then nearer a sloping face.
+@expects(vec4<bool>(true))
+fn test_sdf_square_pyramid_vec3f_base_apex_inside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_square_pyramid_vec3f(vec3f(1.0, -2.0, -1.0), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(0.0, 6.0, 0.0), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(0.0, 1.0, 0.0), 3.0, 4.0),
+        sdf_square_pyramid_vec3f(vec3f(-1.5, 1.0, -2.0), 3.0, 4.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, -1.0, -0.2), tolerance, 0.0);
+}
+
+// Beyond a base edge, below the base and outside it, the nearest point is
+// on that edge: (5, -1, 0) is (2, -1) from the edge at x = 3. The same
+// offset toward -z with the point moved along the edge gives the same
+// distance.
+@expects(vec2<bool>(true))
+fn test_sdf_square_pyramid_vec3f_base_edge() -> vec2<bool> {
+    return vec2(
+        near(sdf_square_pyramid_vec3f(vec3f(5.0, -1.0, 0.0), 3.0, 4.0), sqrt(5.0), tolerance),
+        near(sdf_square_pyramid_vec3f(vec3f(1.0, -1.0, -5.0), 3.0, 4.0), sqrt(5.0), tolerance),
+    );
+}
+
+// Zero height gives a flat square: check above it, beside it, and at its
+// centre. Zero half-base gives the segment from the origin to the apex.
+@expects(vec4<bool>(true))
+fn test_sdf_square_pyramid_vec3f_degenerate() -> vec4<bool> {
+    let result = vec4f(
+        sdf_square_pyramid_vec3f(vec3f(1.0, 2.0, -1.0), 3.0, 0.0),
+        sdf_square_pyramid_vec3f(vec3f(0.0, 0.0, 5.0), 3.0, 0.0),
+        sdf_square_pyramid_vec3f(vec3f(0.0, 0.0, 0.0), 3.0, 0.0),
+        sdf_square_pyramid_vec3f(vec3f(3.0, 2.0, 4.0), 0.0, 4.0),
+    );
+    return near_each(result, vec4f(2.0, 2.0, 0.0, 5.0));
+}
+
+// Rhombi with half-diagonals (4, 3): each side is 5 long, and the side in
+// the positive quadrant is the line 3x + 4y = 12.
+
+// Check the centre, beyond the middle of a side in the negative quadrant,
+// beyond the corner on +x, and inside near that corner.
+@expects(vec4<bool>(true))
+fn test_sdf_rhombus_vec2f() -> vec4<bool> {
+    let half_diagonals = vec2f(4.0, 3.0);
+    let result = vec4f(
+        sdf_rhombus_vec2f(vec2f(0.0, 0.0), half_diagonals),
+        sdf_rhombus_vec2f(vec2f(-4.0, -3.0), half_diagonals),
+        sdf_rhombus_vec2f(vec2f(6.0, 0.0), half_diagonals),
+        sdf_rhombus_vec2f(vec2f(3.5, 0.0), half_diagonals),
+    );
+    return approx_eq_each_vec4f(result, vec4f(-2.4, 2.4, 2.0, -0.3), tolerance, 0.0);
+}
+
+// One zero half-diagonal gives a segment, with zero distance on it; two give
+// a point.
+@expects(vec4<bool>(true))
+fn test_sdf_rhombus_vec2f_degenerate() -> vec4<bool> {
+    let result = vec4f(
+        sdf_rhombus_vec2f(vec2f(-2.0, 1.0), vec2f(4.0, 0.0)),
+        sdf_rhombus_vec2f(vec2f(0.0, 0.0), vec2f(4.0, 0.0)),
+        sdf_rhombus_vec2f(vec2f(3.0, -2.0), vec2f(0.0, 3.0)),
+        sdf_rhombus_vec2f(vec2f(3.0, -4.0), vec2f(0.0, 0.0)),
+    );
+    return near_each(result, vec4f(1.0, 0.0, 3.0, 5.0));
+}
+
+// Regular hexagons with apothem 1: flat sides at y = ±1, and corners on the
+// x axis at 2 / sqrt(3), then every 60°.
+
+// Check 3 from the centre along the normals of three different sides, in
+// different quadrants, and beyond the corner on -x.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagon_vec2f_outside() -> vec4<bool> {
+    let c = 1.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_hexagon_vec2f(vec2f(0.0, 3.0), 1.0),
+        sdf_hexagon_vec2f(vec2f(-c, -1.5), 1.0),
+        sdf_hexagon_vec2f(vec2f(c, -1.5), 1.0),
+        sdf_hexagon_vec2f(vec2f(-3.0, 0.0), 1.0),
+    );
+    return near_each(result, vec4f(2.0, 2.0, 2.0, 3.0 - 2.0 / sqrt(3.0)));
+}
+
+// Check points on the 60° and 240° lines, where the folding reflects the
+// point: 3 from the centre they are beyond a corner; 0.5 from the centre,
+// two sides are equally near.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagon_vec2f_fold_lines() -> vec4<bool> {
+    let c = 0.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_hexagon_vec2f(vec2f(1.5, 3.0 * c), 1.0),
+        sdf_hexagon_vec2f(vec2f(-1.5, -3.0 * c), 1.0),
+        sdf_hexagon_vec2f(vec2f(0.25, 0.5 * c), 1.0),
+        sdf_hexagon_vec2f(vec2f(-0.25, -0.5 * c), 1.0),
+    );
+    let corner = 3.0 - 2.0 / sqrt(3.0);
+    let inside = 0.25 * sqrt(3.0) - 1.0;
+    return near_each(result, vec4f(corner, corner, inside, inside));
+}
+
+// Check the centre and inside near the top side. Zero apothem gives the
+// distance to the origin, zero at the origin itself.
+@expects(vec4<bool>(true))
+fn test_sdf_hexagon_vec2f_inside_and_point() -> vec4<bool> {
+    let result = vec4f(
+        sdf_hexagon_vec2f(vec2f(0.0, 0.0), 1.0),
+        sdf_hexagon_vec2f(vec2f(0.0, 0.9), 1.0),
+        sdf_hexagon_vec2f(vec2f(3.0, -4.0), 0.0),
+        sdf_hexagon_vec2f(vec2f(0.0, 0.0), 0.0),
+    );
+    return near_each(result, vec4f(-1.0, -0.1, 5.0, 0.0));
+}
+
+// Equilateral triangles with apothem 1: one side along y = -1 between
+// corners at x = ±sqrt(3), and the third corner at (0, 2).
+
+// Check 3 from the centre along the normal of each side, and beyond the
+// corner on +y.
+@expects(vec4<bool>(true))
+fn test_sdf_equilateral_triangle_vec2f_outside() -> vec4<bool> {
+    let c = 1.5 * sqrt(3.0);
+    let result = vec4f(
+        sdf_equilateral_triangle_vec2f(vec2f(0.0, -3.0), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(c, 1.5), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(-c, 1.5), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(0.0, 5.0), 1.0),
+    );
+    return near_each(result, vec4f(2.0, 2.0, 2.0, 3.0));
+}
+
+// Check points on the lines from the centre through the lower corners, at
+// -30° and 210°, where the folding reflects the point: 2 beyond each corner,
+// and 0.5 from the centre, where two sides are equally near. Points on the
+// y axis, the other fold line, are in the other tests.
+@expects(vec4<bool>(true))
+fn test_sdf_equilateral_triangle_vec2f_fold_lines() -> vec4<bool> {
+    let c = 0.25 * sqrt(3.0);
+    let result = vec4f(
+        sdf_equilateral_triangle_vec2f(vec2f(2.0 * sqrt(3.0), -2.0), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(-2.0 * sqrt(3.0), -2.0), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(c, -0.25), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(-c, -0.25), 1.0),
+    );
+    return near_each(result, vec4f(2.0, 2.0, -0.75, -0.75));
+}
+
+// Check the centre and inside on the y axis, nearer the two upper sides than
+// the lower one. Zero apothem gives the distance to the origin, zero at the
+// origin itself.
+@expects(vec4<bool>(true))
+fn test_sdf_equilateral_triangle_vec2f_inside_and_point() -> vec4<bool> {
+    let result = vec4f(
+        sdf_equilateral_triangle_vec2f(vec2f(0.0, 0.0), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(0.0, 0.5), 1.0),
+        sdf_equilateral_triangle_vec2f(vec2f(3.0, 4.0), 0.0),
+        sdf_equilateral_triangle_vec2f(vec2f(0.0, 0.0), 0.0),
+    );
+    return near_each(result, vec4f(-1.0, -0.75, 5.0, 0.0));
 }
