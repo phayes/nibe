@@ -507,7 +507,13 @@ mesh-specific and stay in MOPMesh.
     - collections — Queues and sparse arrays. A hash set is
       `collections::device::hash_map` with one word per entry, or a workgroup
       `hash_map` with no value words; its follow-ups are under MOPMesh
-      adoption E. Possibly double hashing for the device hash map, which the
+      adoption E.
+    - collections — A dedicated workgroup hash set, designed independently of
+      the hash map. Without values, keys need not keep stable slots, so a set
+      can relocate them: bucketed cuckoo tables (as in BGHT) for higher load
+      and bounded lookups, two packed 16-bit keys per word, or a bitset when
+      the key range is small. Offer a default layer over `atomic_scratch` and a
+      raw layer, as for the other workgroup collections. Possibly double hashing for the device hash map, which the
       workgroup map uses, once host builders and readers can follow it.
     - spatial — Device-wide BVH build (needs adoption D) and traversal.
 
