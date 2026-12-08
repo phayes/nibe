@@ -18,15 +18,23 @@
 //!   the end, or both.
 //! - `ease_in_back` and `ease_out_back` are easing curves that overshoot: they
 //!   pull back below `0` before starting, or run past `1` before settling.
+//! - `ease_in_elastic`, `ease_out_elastic` and `ease_in_out_elastic` are easing
+//!   curves that swing back and forth like a spring, around `0` before
+//!   starting or around `1` before settling.
+//! - `ease_in_bounce`, `ease_out_bounce` and `ease_in_out_bounce` are easing
+//!   curves that bounce like a dropped ball, off `0` before starting or off `1`
+//!   before settling.
 //!
 //! The easing curves map progress `t` from 0 to 1 onto a value that also runs
-//! from 0 to 1, apart from the overshoot of the back curves.
+//! from 0 to 1, apart from the overshoot of the back and elastic curves.
 //!
 //! `inverse_lerp`, `remap`, `bilinear` and `trilinear` accept values outside
 //! their ranges and extrapolate linearly. `inverse_lerp`, `remap`,
 //! `smootherstep` and `smoothstep_or_step` accept reversed ranges, where the
 //! first endpoint is the larger. Vector variants work component by component
 //! with vector endpoints.
+
+import nibe_gpu::math::consts::below_pi_f32;
 
 /// Returns `(value - a) / (b - a)`: `0` at `a`, `1` at `b`, and a proportional
 /// value elsewhere, including outside the range from `a` to `b`.
@@ -1686,4 +1694,836 @@ public fn trilinear_vec4f(
     // Written so that `t = 0` and `t = 1` give exact results.
     let u = t - vec4f(1.0);
     return vec4f(1.0) + u * u * (u + overshoot * t);
+}
+
+/// Returns an easing curve that swings around `0` with growing amplitude, then
+/// rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
+///
+/// The curve makes three and a quarter oscillations. Its deepest swing, to about
+/// `-0.36` near `t = 0.86`, comes just before it rises to `1`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_elastic
+/// @variant type=f32
+@must_use public fn ease_in_elastic_f32(t: f32) -> f32 {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `sin` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the sine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = -exp2(10.0 * s - 10.0) * sin(below_pi_f32 * half_turns);
+
+    // `sin` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == 0.0) | (s == 1.0));
+}
+
+/// Returns an easing curve that runs past `1`, then swings around it with
+/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
+/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+///
+/// The curve makes three and a quarter oscillations. Its largest swing, to about
+/// `1.36` near `t = 0.14`, comes first.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_out_elastic
+/// @variant type=f32
+@must_use public fn ease_out_elastic_f32(t: f32) -> f32 {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `cos` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the cosine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = 1.0 + exp2(-10.0 * s) * cos(below_pi_f32 * half_turns);
+
+    // `cos` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == 0.0) | (s == 1.0));
+}
+
+/// Returns an easing curve that swings around `0`, crosses the middle, then
+/// swings around `1` as it settles: `ease_in_elastic` over the first half,
+/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+///
+/// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point. It swings to about `-0.18`
+/// and `1.18`.
+///
+/// Each half has the full three and a quarter oscillations, so the curve swings
+/// twice as fast as `ease_in_elastic` or `ease_out_elastic`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_out_elastic
+/// @variant type=f32
+@must_use public fn ease_in_out_elastic_f32(t: f32) -> f32 {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_elastic_f32(2.0 * min(s, 1.0 - s));
+    return select(half, 1.0 - half, s > 0.5);
+}
+
+/// Returns an easing curve that swings around `0` with growing amplitude, then
+/// rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its deepest swing, to about
+/// `-0.36` near `t = 0.86`, comes just before it rises to `1`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_elastic
+/// @variant type=vec2f
+@must_use public fn ease_in_elastic_vec2f(t: vec2f) -> vec2f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `sin` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the sine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = -exp2(10.0 * s - 10.0) * sin(below_pi_f32 * half_turns);
+
+    // `sin` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec2f(0.0)) | (s == vec2f(1.0)));
+}
+
+/// Returns an easing curve that runs past `1`, then swings around it with
+/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
+/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its largest swing, to about
+/// `1.36` near `t = 0.14`, comes first.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_out_elastic
+/// @variant type=vec2f
+@must_use public fn ease_out_elastic_vec2f(t: vec2f) -> vec2f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `cos` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the cosine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = 1.0 + exp2(-10.0 * s) * cos(below_pi_f32 * half_turns);
+
+    // `cos` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec2f(0.0)) | (s == vec2f(1.0)));
+}
+
+/// Returns an easing curve that swings around `0`, crosses the middle, then
+/// swings around `1` as it settles: `ease_in_elastic` over the first half,
+/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point. It swings to about `-0.18`
+/// and `1.18`.
+///
+/// Each half has the full three and a quarter oscillations, so the curve swings
+/// twice as fast as `ease_in_elastic` or `ease_out_elastic`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_out_elastic
+/// @variant type=vec2f
+@must_use public fn ease_in_out_elastic_vec2f(t: vec2f) -> vec2f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_elastic_vec2f(2.0 * min(s, vec2f(1.0) - s));
+    return select(half, vec2f(1.0) - half, s > vec2f(0.5));
+}
+
+/// Returns an easing curve that swings around `0` with growing amplitude, then
+/// rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its deepest swing, to about
+/// `-0.36` near `t = 0.86`, comes just before it rises to `1`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_elastic
+/// @variant type=vec3f
+@must_use public fn ease_in_elastic_vec3f(t: vec3f) -> vec3f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `sin` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the sine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = -exp2(10.0 * s - 10.0) * sin(below_pi_f32 * half_turns);
+
+    // `sin` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec3f(0.0)) | (s == vec3f(1.0)));
+}
+
+/// Returns an easing curve that runs past `1`, then swings around it with
+/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
+/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its largest swing, to about
+/// `1.36` near `t = 0.14`, comes first.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_out_elastic
+/// @variant type=vec3f
+@must_use public fn ease_out_elastic_vec3f(t: vec3f) -> vec3f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `cos` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the cosine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = 1.0 + exp2(-10.0 * s) * cos(below_pi_f32 * half_turns);
+
+    // `cos` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec3f(0.0)) | (s == vec3f(1.0)));
+}
+
+/// Returns an easing curve that swings around `0`, crosses the middle, then
+/// swings around `1` as it settles: `ease_in_elastic` over the first half,
+/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point. It swings to about `-0.18`
+/// and `1.18`.
+///
+/// Each half has the full three and a quarter oscillations, so the curve swings
+/// twice as fast as `ease_in_elastic` or `ease_out_elastic`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_out_elastic
+/// @variant type=vec3f
+@must_use public fn ease_in_out_elastic_vec3f(t: vec3f) -> vec3f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_elastic_vec3f(2.0 * min(s, vec3f(1.0) - s));
+    return select(half, vec3f(1.0) - half, s > vec3f(0.5));
+}
+
+/// Returns an easing curve that swings around `0` with growing amplitude, then
+/// rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its deepest swing, to about
+/// `-0.36` near `t = 0.86`, comes just before it rises to `1`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_elastic
+/// @variant type=vec4f
+@must_use public fn ease_in_elastic_vec4f(t: vec4f) -> vec4f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `sin` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the sine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = -exp2(10.0 * s - 10.0) * sin(below_pi_f32 * half_turns);
+
+    // `sin` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec4f(0.0)) | (s == vec4f(1.0)));
+}
+
+/// Returns an easing curve that runs past `1`, then swings around it with
+/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
+/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+///
+/// Works on each component separately.
+///
+/// The curve makes three and a quarter oscillations. Its largest swing, to about
+/// `1.36` near `t = 0.14`, comes first.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_out_elastic
+/// @variant type=vec4f
+@must_use public fn ease_out_elastic_vec4f(t: vec4f) -> vec4f {
+    let s = saturate(t);
+
+    // Wrap the phase, `3.25 * s` turns, to one cycle and shift it by half a
+    // turn, so the `cos` argument stays in [-π, π], where WGSL bounds its
+    // error. The shift flips the sign of the cosine.
+    let half_turns = 2.0 * fract(3.25 * s) - 1.0;
+    let curve = 1.0 + exp2(-10.0 * s) * cos(below_pi_f32 * half_turns);
+
+    // `cos` and `exp2` are only approximate, so pin the ends.
+    return select(curve, s, (s == vec4f(0.0)) | (s == vec4f(1.0)));
+}
+
+/// Returns an easing curve that swings around `0`, crosses the middle, then
+/// swings around `1` as it settles: `ease_in_elastic` over the first half,
+/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point. It swings to about `-0.18`
+/// and `1.18`.
+///
+/// Each half has the full three and a quarter oscillations, so the curve swings
+/// twice as fast as `ease_in_elastic` or `ease_out_elastic`.
+///
+/// This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
+/// form glsl-easings uses. Its values differ from the Penner and easings.net
+/// elastic curves, which use a period of `0.3`. It is continuous at both ends,
+/// so the exact `0` and `1` there come with no jump. The shape is fixed: there
+/// is no amplitude or period parameter.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
+/// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
+/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// `5e-4`.
+///
+/// @family ease_in_out_elastic
+/// @variant type=vec4f
+@must_use public fn ease_in_out_elastic_vec4f(t: vec4f) -> vec4f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_elastic_vec4f(2.0 * min(s, vec4f(1.0) - s));
+    return select(half, vec4f(1.0) - half, s > vec4f(0.5));
+}
+
+/// Returns an easing curve that rises to `1` like a falling ball, then bounces
+/// off it three times, each bounce lower than the last.
+///
+/// With `x = 2.75t`, the curve is made of four parabolas:
+///
+/// - `x^2` for `x < 1`, the fall;
+/// - `(x - 1.5)^2 + 0.75` for `1 <= x < 2`, dipping to `0.75`;
+/// - `(x - 2.25)^2 + 0.9375` for `2 <= x < 2.5`, dipping to `0.9375`;
+/// - `(x - 2.625)^2 + 0.984375` for `x >= 2.5`, dipping to `0.984375`.
+///
+/// It touches `1` at `t = 4/11`, `8/11` and `10/11`, where its slope changes
+/// sign, and ends there at `t = 1`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_out_bounce
+/// @variant type=f32
+@must_use public fn ease_out_bounce_f32(t: f32) -> f32 {
+    let x = 2.75 * saturate(t);
+
+    // Pick the parabola's centre and the height of its lowest point.
+    let centre = select(select(select(2.625, 2.25, x < 2.5), 1.5, x < 2.0), 0.0, x < 1.0);
+    let low = select(select(select(0.984375, 0.9375, x < 2.5), 0.75, x < 2.0), 0.0, x < 1.0);
+    let d = x - centre;
+    return d * d + low;
+}
+
+/// Returns an easing curve that bounces off `0` three times, each bounce higher
+/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// reversed in time, `1 - ease_out_bounce(1 - t)`.
+///
+/// The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
+/// between them at `t = 1/11`, `3/11` and `7/11`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_bounce
+/// @variant type=f32
+@must_use public fn ease_in_bounce_f32(t: f32) -> f32 {
+    return 1.0 - ease_out_bounce_f32(1.0 - saturate(t));
+}
+
+/// Returns an easing curve that bounces off `0`, crosses the middle, then
+/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
+/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+///
+/// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_out_bounce
+/// @variant type=f32
+@must_use public fn ease_in_out_bounce_f32(t: f32) -> f32 {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_bounce_f32(2.0 * min(s, 1.0 - s));
+    return select(half, 1.0 - half, s > 0.5);
+}
+
+/// Returns an easing curve that rises to `1` like a falling ball, then bounces
+/// off it three times, each bounce lower than the last.
+///
+/// Works on each component separately.
+///
+/// With `x = 2.75t`, the curve is made of four parabolas:
+///
+/// - `x^2` for `x < 1`, the fall;
+/// - `(x - 1.5)^2 + 0.75` for `1 <= x < 2`, dipping to `0.75`;
+/// - `(x - 2.25)^2 + 0.9375` for `2 <= x < 2.5`, dipping to `0.9375`;
+/// - `(x - 2.625)^2 + 0.984375` for `x >= 2.5`, dipping to `0.984375`.
+///
+/// It touches `1` at `t = 4/11`, `8/11` and `10/11`, where its slope changes
+/// sign, and ends there at `t = 1`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_out_bounce
+/// @variant type=vec2f
+@must_use public fn ease_out_bounce_vec2f(t: vec2f) -> vec2f {
+    let x = 2.75 * saturate(t);
+
+    // Pick the parabola's centre and the height of its lowest point.
+    let centre = select(
+            select(select(vec2f(2.625), vec2f(2.25), x < vec2f(2.5)), vec2f(1.5), x < vec2f(2.0)),
+            vec2f(0.0),
+            x < vec2f(1.0),
+        );
+    let low = select(
+            select(
+                select(vec2f(0.984375), vec2f(0.9375), x < vec2f(2.5)),
+                vec2f(0.75),
+                x < vec2f(2.0),
+            ),
+            vec2f(0.0),
+            x < vec2f(1.0),
+        );
+    let d = x - centre;
+    return d * d + low;
+}
+
+/// Returns an easing curve that bounces off `0` three times, each bounce higher
+/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// reversed in time, `1 - ease_out_bounce(1 - t)`.
+///
+/// Works on each component separately.
+///
+/// The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
+/// between them at `t = 1/11`, `3/11` and `7/11`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_bounce
+/// @variant type=vec2f
+@must_use public fn ease_in_bounce_vec2f(t: vec2f) -> vec2f {
+    return vec2f(1.0) - ease_out_bounce_vec2f(vec2f(1.0) - saturate(t));
+}
+
+/// Returns an easing curve that bounces off `0`, crosses the middle, then
+/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
+/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_out_bounce
+/// @variant type=vec2f
+@must_use public fn ease_in_out_bounce_vec2f(t: vec2f) -> vec2f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_bounce_vec2f(2.0 * min(s, vec2f(1.0) - s));
+    return select(half, vec2f(1.0) - half, s > vec2f(0.5));
+}
+
+/// Returns an easing curve that rises to `1` like a falling ball, then bounces
+/// off it three times, each bounce lower than the last.
+///
+/// Works on each component separately.
+///
+/// With `x = 2.75t`, the curve is made of four parabolas:
+///
+/// - `x^2` for `x < 1`, the fall;
+/// - `(x - 1.5)^2 + 0.75` for `1 <= x < 2`, dipping to `0.75`;
+/// - `(x - 2.25)^2 + 0.9375` for `2 <= x < 2.5`, dipping to `0.9375`;
+/// - `(x - 2.625)^2 + 0.984375` for `x >= 2.5`, dipping to `0.984375`.
+///
+/// It touches `1` at `t = 4/11`, `8/11` and `10/11`, where its slope changes
+/// sign, and ends there at `t = 1`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_out_bounce
+/// @variant type=vec3f
+@must_use public fn ease_out_bounce_vec3f(t: vec3f) -> vec3f {
+    let x = 2.75 * saturate(t);
+
+    // Pick the parabola's centre and the height of its lowest point.
+    let centre = select(
+            select(select(vec3f(2.625), vec3f(2.25), x < vec3f(2.5)), vec3f(1.5), x < vec3f(2.0)),
+            vec3f(0.0),
+            x < vec3f(1.0),
+        );
+    let low = select(
+            select(
+                select(vec3f(0.984375), vec3f(0.9375), x < vec3f(2.5)),
+                vec3f(0.75),
+                x < vec3f(2.0),
+            ),
+            vec3f(0.0),
+            x < vec3f(1.0),
+        );
+    let d = x - centre;
+    return d * d + low;
+}
+
+/// Returns an easing curve that bounces off `0` three times, each bounce higher
+/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// reversed in time, `1 - ease_out_bounce(1 - t)`.
+///
+/// Works on each component separately.
+///
+/// The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
+/// between them at `t = 1/11`, `3/11` and `7/11`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_bounce
+/// @variant type=vec3f
+@must_use public fn ease_in_bounce_vec3f(t: vec3f) -> vec3f {
+    return vec3f(1.0) - ease_out_bounce_vec3f(vec3f(1.0) - saturate(t));
+}
+
+/// Returns an easing curve that bounces off `0`, crosses the middle, then
+/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
+/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_out_bounce
+/// @variant type=vec3f
+@must_use public fn ease_in_out_bounce_vec3f(t: vec3f) -> vec3f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_bounce_vec3f(2.0 * min(s, vec3f(1.0) - s));
+    return select(half, vec3f(1.0) - half, s > vec3f(0.5));
+}
+
+/// Returns an easing curve that rises to `1` like a falling ball, then bounces
+/// off it three times, each bounce lower than the last.
+///
+/// Works on each component separately.
+///
+/// With `x = 2.75t`, the curve is made of four parabolas:
+///
+/// - `x^2` for `x < 1`, the fall;
+/// - `(x - 1.5)^2 + 0.75` for `1 <= x < 2`, dipping to `0.75`;
+/// - `(x - 2.25)^2 + 0.9375` for `2 <= x < 2.5`, dipping to `0.9375`;
+/// - `(x - 2.625)^2 + 0.984375` for `x >= 2.5`, dipping to `0.984375`.
+///
+/// It touches `1` at `t = 4/11`, `8/11` and `10/11`, where its slope changes
+/// sign, and ends there at `t = 1`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_out_bounce
+/// @variant type=vec4f
+@must_use public fn ease_out_bounce_vec4f(t: vec4f) -> vec4f {
+    let x = 2.75 * saturate(t);
+
+    // Pick the parabola's centre and the height of its lowest point.
+    let centre = select(
+            select(select(vec4f(2.625), vec4f(2.25), x < vec4f(2.5)), vec4f(1.5), x < vec4f(2.0)),
+            vec4f(0.0),
+            x < vec4f(1.0),
+        );
+    let low = select(
+            select(
+                select(vec4f(0.984375), vec4f(0.9375), x < vec4f(2.5)),
+                vec4f(0.75),
+                x < vec4f(2.0),
+            ),
+            vec4f(0.0),
+            x < vec4f(1.0),
+        );
+    let d = x - centre;
+    return d * d + low;
+}
+
+/// Returns an easing curve that bounces off `0` three times, each bounce higher
+/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// reversed in time, `1 - ease_out_bounce(1 - t)`.
+///
+/// Works on each component separately.
+///
+/// The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
+/// between them at `t = 1/11`, `3/11` and `7/11`.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_bounce
+/// @variant type=vec4f
+@must_use public fn ease_in_bounce_vec4f(t: vec4f) -> vec4f {
+    return vec4f(1.0) - ease_out_bounce_vec4f(vec4f(1.0) - saturate(t));
+}
+
+/// Returns an easing curve that bounces off `0`, crosses the middle, then
+/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
+/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+///
+/// Works on each component separately.
+///
+/// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
+/// `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
+/// at `t = 0.5` and is symmetric about that point.
+///
+/// This is Penner's standard bounce: each rebound is a quarter the height of
+/// the one before.
+///
+/// Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
+/// `1` give `1`.
+///
+/// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
+/// absolute error of a few times `1e-7`.
+///
+/// @family ease_in_out_bounce
+/// @variant type=vec4f
+@must_use public fn ease_in_out_bounce_vec4f(t: vec4f) -> vec4f {
+    let s = saturate(t);
+
+    // Ease in from the nearer end, then mirror the second half.
+    let half = 0.5 * ease_in_bounce_vec4f(2.0 * min(s, vec4f(1.0) - s));
+    return select(half, vec4f(1.0) - half, s > vec4f(0.5));
 }
