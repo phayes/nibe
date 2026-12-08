@@ -1,4 +1,4 @@
-{% from "unstable.j2" import unstable -%}
+// Generated from src/shaders/collectives/raw/histogram.wesl.j2. Do not edit.
 //! Count items by bin within a compute workgroup, then use the counts to
 //! reserve a contiguous output range for each bin. Typical uses include counting
 //! radix digits, grouping items by category, and building neighbour lists.
@@ -15,6 +15,11 @@
 //!
 //! Each workgroup has its own histogram. Combining counts across workgroups or
 //! assigning them disjoint output ranges is the application's responsibility.
+//!
+//! This is the raw layer: every function takes the atomic workgroup array that
+//! holds the counts, and you choose where in it each histogram lives. For a
+//! histogram that Nibe places in its own scratch memory, so that you pass only
+//! a handle, use `nibe_gpu::collectives::histogram`.
 //!
 //! ### Bins, counts, and ranges
 //!
@@ -81,7 +86,7 @@
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 //! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 //! import nibe_gpu::workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collectives::histogram::{
+//! import nibe_gpu::collectives::raw::histogram::{
 //!     Histogram, histogram, histogram_read,
 //! };
 //!
@@ -133,7 +138,7 @@
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 //! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 //! import nibe_gpu::workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collectives::histogram::{
+//! import nibe_gpu::collectives::raw::histogram::{
 //!     Histogram,
 //!     histogram_begin,
 //!     histogram_add,
@@ -198,7 +203,7 @@
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 //! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 //! import nibe_gpu::workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collectives::histogram::{
+//! import nibe_gpu::collectives::raw::histogram::{
 //!     Histogram,
 //!     histogram_add,
 //!     histogram_begin,
@@ -288,7 +293,9 @@
 //! last read or claim. When the words came from `arena_acquire`, `arena_release`
 //! supplies that barrier. Reusing the storage ends access to the previous histogram.
 //!
-{{ unstable("A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.", "//!") }}
+//! @unstable
+//!
+//! **Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
 
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
@@ -335,13 +342,17 @@ var<workgroup> histogram_chunk: u32;
 /// When it returns, any lane may call `histogram_add` with `h`, and earlier
 /// counts in `h`'s words can no longer be read.
 @if(unrestricted_pointer_parameters)
-public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext) {
+public fn histogram_begin(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    ctx: WorkgroupContext,
+) {
     require_workgroup_config();
     // Every lane has finished reading whatever used these words before any bin is
     // cleared. This leading barrier releases the previous count, so reads and the
     // one-shot function end without one.
     workgroupBarrier();
-    for (var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
+    for(var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
         atomicStore(&(*pool)[h.first + b], 0u);
     }
     // Every bin is zero before any lane adds.
@@ -357,7 +368,11 @@ public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 /// - A `bin` of `h.bins` or more is ignored.
 /// - Adds are atomic; adds from different lanes need no ordering.
 @if(unrestricted_pointer_parameters)
-public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32) {
+public fn histogram_add(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    bin: u32,
+) {
     require_workgroup_config();
     if bin < h.bins {
         atomicAdd(&(*pool)[h.first + bin], 1u);
@@ -383,7 +398,11 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 /// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 @if(unrestricted_pointer_parameters)
-public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext) {
+public fn histogram_finish(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    ctx: WorkgroupContext,
+) {
     require_workgroup_config();
     // Lane `0`'s subgroup turns counts into running totals, one chunk of bins
     // per step, each lane handling the bin at its `rank` in the chunk. Each lane
@@ -399,7 +418,7 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
         // Every lane's adds land, and the chunk size is visible, before the totals.
         let chunk = workgroupUniformLoad(&histogram_chunk);
         var carried = 0u;
-        for (var base = 0u; base < h.bins; base += chunk) {
+        for(var base = 0u; base < h.bins; base += chunk) {
             let b = base + rank;
             let owned = writer && b < h.bins;
             var count = 0u;
@@ -418,7 +437,7 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
         workgroupBarrier();
         if ctx.index == 0u {
             var running = 0u;
-            for (var b = 0u; b < h.bins; b++) {
+            for(var b = 0u; b < h.bins; b++) {
                 running += atomicLoad(&(*pool)[h.first + b]);
                 atomicStore(&(*pool)[h.first + b], running);
             }
@@ -443,7 +462,11 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
 /// than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 /// 2^32 adds in all.
 @if(unrestricted_pointer_parameters)
-public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange {
+public fn histogram_read(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    query: u32,
+) -> BinRange {
     require_workgroup_config();
     let through = atomicLoad(&(*pool)[h.first + min(query, h.bins - 1u)]);
     var before = through;
@@ -473,12 +496,17 @@ public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 /// Reads may come before it, during it and after it. It costs two workgroup
 /// barriers: the first releases whatever last used the cursors' words.
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext) {
+public fn histogram_claim_start(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    cursors: u32,
+    ctx: WorkgroupContext,
+) {
     require_workgroup_config();
     // Every lane has finished with whatever used the cursors' words before any
     // is cleared.
     workgroupBarrier();
-    for (var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
+    for(var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
         atomicStore(&(*pool)[cursors + b], 0u);
     }
     // Every cursor is zero before any lane claims.
@@ -501,7 +529,12 @@ public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 /// - A `bin` of `h.bins` or more claims nothing and returns the number of counted
 ///   adds.
 @if(unrestricted_pointer_parameters)
-public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32 {
+public fn histogram_claim(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    cursors: u32,
+    bin: u32,
+) -> u32 {
     require_workgroup_config();
     if bin >= h.bins {
         return atomicLoad(&(*pool)[h.first + h.bins - 1u]);
@@ -544,7 +577,13 @@ public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 /// With `subgroups`, also uses the 4-byte workgroup variable of
 /// `histogram_finish`, which counts as 16 bytes.
 @if(unrestricted_pointer_parameters)
-public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange {
+public fn histogram(
+    pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
+    h: Histogram,
+    bin: u32,
+    query: u32,
+    ctx: WorkgroupContext,
+) -> BinRange {
     require_workgroup_config();
     histogram_begin(pool, h, ctx);
     histogram_add(pool, h, bin);

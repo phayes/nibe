@@ -79,6 +79,19 @@
 //! to other invocations: a `find` in the same dispatch can see the key before
 //! its value. Read values after a `storageBarrier` (same workgroup) or in a
 //! later dispatch.
+//!
+//! ### Double hashing
+//!
+//! Instead of moving one entry at a time, a search can move by a per-key
+//! stride: start at `probe_first(hash, capacity)`, then step with
+//! `probe_next_stride(slot, probe_stride(key), capacity)` ([double hashing](https://en.wikipedia.org/wiki/Double_hashing)).
+//! Keys that start at the same entry then follow different paths, so crowded
+//! tables need fewer probes. The stride is odd, so a search still visits every
+//! entry of a power-of-two table once within `capacity` steps. Every search and
+//! insert on one table must use the same probe order.
+//! `nibe_gpu::collections::workgroup::raw::hash_map` probes this way.
+
+import nibe_gpu::hash::integer::lowbias32_u32;
 
 /// Key value of an entry that has never held a key. Searches stop at it.
 public const probe_empty_key: u32 = 0xffffffffu;
@@ -107,6 +120,30 @@ public fn probe_first(hash: u32, capacity: u32) -> u32 {
 @must_use
 public fn probe_next(slot: u32, capacity: u32) -> u32 {
     return (slot + 1u) & (capacity - 1u);
+}
+
+/// Seed mixed into a key before hashing it for its double-hashing stride, so
+/// the stride does not follow from the key's starting entry.
+public const probe_stride_seed: u32 = 0x27d4eb2fu;
+
+/// Returns the double-hashing stride of `key`: an odd number, so stepping by
+/// it from any entry visits every entry of a power-of-two table once. Equals
+/// `lowbias32_u32(key ^ probe_stride_seed) | 1u`. Any `key` is accepted.
+@must_use
+public fn probe_stride(key: u32) -> u32 {
+    return lowbias32_u32(key ^ probe_stride_seed) | 1u;
+}
+
+/// Returns the entry `stride` entries after `slot`, wrapping round the table:
+/// `(slot + stride) % capacity`.
+///
+/// Requires `capacity` to be a power of two from `1` to `2147483648`. With an
+/// odd `stride`, such as `probe_stride(key)`, `capacity - 1` calls starting
+/// from any entry visit every other entry once. Any `slot` and `stride` are
+/// accepted; the sum may wrap round `u32` without changing the result.
+@must_use
+public fn probe_next_stride(slot: u32, stride: u32, capacity: u32) -> u32 {
+    return (slot + stride) & (capacity - 1u);
 }
 
 /// Returns the buffer index of the first word of entry `slot`, in a table

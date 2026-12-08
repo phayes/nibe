@@ -3,7 +3,38 @@ import nibe_gpu::collections::hash_probe::{
     probe_entry_offset,
     probe_first,
     probe_next,
+    probe_next_stride,
+    probe_stride,
 };
+
+// Literals from an independent CPU evaluation of lowbias32(key ^ 0x27d4eb2f) | 1.
+@expects(vec4u(0xc7922d59u, 0x31382be5u, 0x18ce168bu, 0x453edc45u))
+fn test_probe_stride_hashes_the_seeded_key_and_is_odd() -> vec4u {
+    return vec4u(probe_stride(0u), probe_stride(7u), probe_stride(13u), probe_stride(0xfffffffdu));
+}
+
+@expects(vec4u(5u, 3u, 0u, 2147483646u))
+fn test_probe_next_stride_wraps_round_the_table_and_u32() -> vec4u {
+    return vec4u(
+        probe_next_stride(6u, 7u, 8u),
+        // 0xffffffff + 4 wraps round u32 to 3, still 3 mod 8.
+        probe_next_stride(0xffffffffu, 4u, 8u),
+        probe_next_stride(5u, 0xc7922d59u, 1u),
+        probe_next_stride(2147483647u, 0xffffffffu, 2147483648u),
+    );
+}
+
+// Stepping by an odd stride from entry 3 of a 16-entry table visits every entry once.
+@expects(0xffffu)
+fn test_probe_next_stride_odd_stride_covers_the_table() -> u32 {
+    var seen = 0u;
+    var slot = 3u;
+    for (var i = 0u; i < 16u; i++) {
+        seen |= 1u << slot;
+        slot = probe_next_stride(slot, 0x18ce168bu, 16u);
+    }
+    return seen;
+}
 
 @expects(vec4u(8u, 0u, 0x7fffffffu, 5u))
 fn test_probe_first_keeps_low_bits() -> vec4u {

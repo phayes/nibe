@@ -6,7 +6,7 @@ public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::context::WorkgroupContext;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{
+import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_add,
     histogram_begin,

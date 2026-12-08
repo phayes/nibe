@@ -8,7 +8,7 @@ import nibe_gpu::collectives::reduce::reduce_sum_u32;
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
 
 @group(0) @binding(0) var<storage, read_write> output: array<u32>;
 

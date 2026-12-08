@@ -43,7 +43,7 @@
 //!
 //! @unstable
 //!
-//! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+//! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::{
@@ -75,7 +75,7 @@ import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 @if(unrestricted_pointer_parameters)
 public fn bitset_try_set(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -104,7 +104,7 @@ public fn bitset_try_set(
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 @if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -139,7 +139,7 @@ public fn bitset_try_clear(
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 @if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -200,7 +200,7 @@ public fn bitset_claim_in_word(
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 @if(unrestricted_pointer_parameters)
 public fn bitset_claim(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -253,7 +253,7 @@ public fn bitset_claim(
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+/// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 @if(unrestricted_pointer_parameters)
 @must_use
 public fn bitset_count(

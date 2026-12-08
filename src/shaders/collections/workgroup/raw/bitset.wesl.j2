@@ -42,7 +42,7 @@
 //! `workgroupBarrier()`, and apply the same rule before reusing a released slot
 //! whose previous contents matter.
 //!
-{{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
+{{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
 
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::{

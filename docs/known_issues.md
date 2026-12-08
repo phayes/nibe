@@ -442,7 +442,7 @@ validation, as `Argument 0 value ... doesn't match the type ...`. Arrays passed
 by value, and aliases of structs and vectors, are not affected.
 
 **What callers can do.** Write the array type directly in both the function's
-pointer parameter and the storage declaration, as `collectives::histogram`
+pointer parameter and the storage declaration, as `collectives::raw::histogram`
 does. If a function uses an alias, declare its storage with that same alias.
 
 The [investigation](dev/issues/naga-array-alias-pointer/README.md) has the

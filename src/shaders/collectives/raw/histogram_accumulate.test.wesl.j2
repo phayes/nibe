@@ -1,7 +1,7 @@
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::collectives::histogram::{
+import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram,
     histogram_add,

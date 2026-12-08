@@ -398,7 +398,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-## Module `collectives/histogram` (unstable)
+## Module `collectives/raw/histogram` (unstable)
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin. Typical uses include counting
@@ -417,8 +417,13 @@ You assign each item a `u32` bin number. Choose the interface to match your inpu
 Each workgroup has its own histogram. Combining counts across workgroups or
 assigning them disjoint output ranges is the application's responsibility.
 
+This is the raw layer: every function takes the atomic workgroup array that
+holds the counts, and you choose where in it each histogram lives. For a
+histogram that Nibe places in its own scratch memory, so that you pass only
+a handle, use `nibe_gpu::collectives::histogram`.
 
-<h3 id="collectives-histogram-bins-counts-and-ranges">Bins, counts, and ranges</h3>
+
+<h3 id="collectives-raw-histogram-bins-counts-and-ranges">Bins, counts, and ranges</h3>
 
 
 Bins are numbered from zero to `bins - 1`. The module counts bin numbers;
@@ -440,7 +445,7 @@ such a bin returns `count = 0` and `start = total`, where `total` is the number
 of items counted. An empty histogram returns zero for both fields.
 
 
-<h3 id="collectives-histogram-set-up-the-pool-and-pipeline">Set up the pool and pipeline</h3>
+<h3 id="collectives-raw-histogram-set-up-the-pool-and-pipeline">Set up the pool and pipeline</h3>
 
 
 The module requires WGSL's `unrestricted_pointer_parameters` language feature
@@ -472,7 +477,7 @@ up to a multiple of 16 for the device limit. With `subgroups` enabled, the modul
 See `nibe_gpu::workgroup::context` for workgroup configuration and subgroup setup.
 
 
-<h3 id="collectives-histogram-count-one-item-per-invocation">Count one item per invocation</h3>
+<h3 id="collectives-raw-histogram-count-one-item-per-invocation">Count one item per invocation</h3>
 
 
 `histogram(pool, h, bin, query, ctx)` counts each invocation's `bin` and returns
@@ -488,7 +493,7 @@ are not processed.
 public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::histogram::{
+import nibe_gpu::collectives::raw::histogram::{
     Histogram, histogram, histogram_read,
 };
 
@@ -523,7 +528,7 @@ the later reads. Those reads can run independently, without recounting the
 input or requiring every invocation to read the same number of bins.
 
 
-<h3 id="collectives-histogram-count-several-items-per-invocation">Count several items per invocation</h3>
+<h3 id="collectives-raw-histogram-count-several-items-per-invocation">Count several items per invocation</h3>
 
 
 For an input larger than the workgroup, split counting into three phases:
@@ -542,7 +547,7 @@ writes all 16 counts. Dispatch exactly one workgroup and set
 public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::histogram::{
+import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_begin,
     histogram_add,
@@ -579,7 +584,7 @@ below that limit. Keep the overall total below that limit when using ranges
 as output indices.
 
 
-<h3 id="collectives-histogram-build-lists-with-claims">Build lists with claims</h3>
+<h3 id="collectives-raw-histogram-build-lists-with-claims">Build lists with claims</h3>
 
 
 Once counting is complete, `histogram_claim_start` initializes a separate set
@@ -609,7 +614,7 @@ endpoints, and keep that bound below $`2^{32}`$.
 public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::histogram::{
+import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_add,
     histogram_begin,
@@ -663,7 +668,7 @@ order. Dispatching more workgroups with these bindings would make them write
 overlapping output ranges.
 
 
-<h3 id="collectives-histogram-participation-and-storage-reuse">Participation and storage reuse</h3>
+<h3 id="collectives-raw-histogram-participation-and-storage-reuse">Participation and storage reuse</h3>
 
 
 `histogram`, `histogram_begin`, `histogram_finish`, and `histogram_claim_start`
@@ -709,9 +714,9 @@ The result of a histogram query for one bin.
 
 <div class="nibe-variants" data-family="BinRange" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::BinRange">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::BinRange">
 
-#### `nibe_gpu::collectives::histogram::BinRange`
+#### `nibe_gpu::collectives::raw::histogram::BinRange`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -743,9 +748,9 @@ A histogram's place in the pool: `bins` words starting at word
 
 <div class="nibe-variants" data-family="Histogram" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::Histogram">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::Histogram">
 
-#### `nibe_gpu::collectives::histogram::Histogram`
+#### `nibe_gpu::collectives::raw::histogram::Histogram`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -805,9 +810,9 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 
 <div class="nibe-variants" data-family="histogram" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram">
 
-#### `nibe_gpu::collectives::histogram::histogram`
+#### `nibe_gpu::collectives::raw::histogram::histogram`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -831,9 +836,9 @@ Invocation-local; compute stage only.
 
 <div class="nibe-variants" data-family="histogram_add" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_add">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_add">
 
-#### `nibe_gpu::collectives::histogram::histogram_add`
+#### `nibe_gpu::collectives::raw::histogram::histogram_add`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -862,9 +867,9 @@ counts in `h`'s words can no longer be read.
 
 <div class="nibe-variants" data-family="histogram_begin" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_begin">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_begin">
 
-#### `nibe_gpu::collectives::histogram::histogram_begin`
+#### `nibe_gpu::collectives::raw::histogram::histogram_begin`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -895,9 +900,9 @@ Invocation-local; compute stage only.
 
 <div class="nibe-variants" data-family="histogram_claim" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_claim">
 
-#### `nibe_gpu::collectives::histogram::histogram_claim`
+#### `nibe_gpu::collectives::raw::histogram::histogram_claim`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -929,9 +934,9 @@ barriers: the first releases whatever last used the cursors' words.
 
 <div class="nibe-variants" data-family="histogram_claim_start" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim_start">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_claim_start">
 
-#### `nibe_gpu::collectives::histogram::histogram_claim_start`
+#### `nibe_gpu::collectives::raw::histogram::histogram_claim_start`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -965,9 +970,9 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="histogram_finish" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_finish">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_finish">
 
-#### `nibe_gpu::collectives::histogram::histogram_finish`
+#### `nibe_gpu::collectives::raw::histogram::histogram_finish`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -997,9 +1002,9 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 
 <div class="nibe-variants" data-family="histogram_read" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_read">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::histogram_read">
 
-#### `nibe_gpu::collectives::histogram::histogram_read`
+#### `nibe_gpu::collectives::raw::histogram::histogram_read`
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
@@ -5959,7 +5964,7 @@ Radix functions sort one key bit per round:
 - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
   and the lane's rank among lanes with the same key, as a `BucketRank`. It
   counts the buckets in a histogram whose storage the caller provides (see
-  `nibe_gpu::collectives::histogram`), so it exists only when the WESL flag
+  `nibe_gpu::collectives::raw::histogram`), so it exists only when the WESL flag
   `unrestricted_pointer_parameters` is set.
 
 Counting functions compare every pair of keys:
@@ -5989,7 +5994,7 @@ begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::histogram::Histogram;
+import nibe_gpu::collectives::raw::histogram::Histogram;
 import nibe_gpu::collectives::sort::bucket_rank;
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
@@ -6067,10 +6072,10 @@ Fields:
 Returns where this lane's `key` falls when the workgroup's keys are sorted
 into buckets `0` to `h.bins - 1`, keeping lanes with equal keys in `ctx.index`
 order. Counts the buckets in histogram `h` of `pool`; see
-`nibe_gpu::collectives::histogram` for the pool and its rules.
+`nibe_gpu::collectives::raw::histogram` for the pool and its rules.
 Workgroup collective; compute stage only.
 
-**Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
+**Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
 
 The caller must:
 

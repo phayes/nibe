@@ -1,5 +1,8 @@
 use minijinja::{Environment, Error, ErrorKind, Value, value::Kwargs};
-use std::{collections::BTreeSet, sync::Mutex};
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, Mutex},
+};
 
 use crate::types::Registry;
 
@@ -23,14 +26,28 @@ pub fn identifier(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// The family/type pairs `variant` has emitted since it was registered or
+/// last cleared.
+#[derive(Clone, Default)]
+pub struct Seen(Arc<Mutex<BTreeSet<(String, String)>>>);
+
+impl Seen {
+    /// Forgets every pair, so the next render may repeat them. Call it before
+    /// rendering each module: families are unique within a module only.
+    pub fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+}
+
 /// Registers `variant(family, type=...)` to emit function documentation tags.
 /// For example, `{{ variant("square", type="f32") }}` emits `@family square`
 /// and `@variant type=f32` doc lines. `type` also accepts a template type record.
-/// Invalid names and duplicate family/type pairs fail rendering; use a fresh
-/// registration for each independent render that repeats those pairs.
-pub fn register(env: &mut Environment<'_>, registry: &Registry) {
+/// Invalid names and duplicate family/type pairs fail rendering. Returns the
+/// pairs seen so far; clear them between independent renders that repeat pairs.
+pub fn register(env: &mut Environment<'_>, registry: &Registry) -> Seen {
     let names = type_names(registry);
-    let seen = Mutex::new(BTreeSet::new());
+    let seen = Seen::default();
+    let pairs = seen.clone();
     env.add_function("variant", move |family: String, kwargs: Kwargs| {
         let ty: Value = kwargs.get("type")?;
         kwargs.assert_all_used()?;
@@ -48,11 +65,17 @@ pub fn register(env: &mut Environment<'_>, registry: &Registry) {
         if !names.contains(&name) {
             return Err(invalid(&format!("unknown type {name:?}")));
         }
-        if !seen.lock().unwrap().insert((family.clone(), name.clone())) {
+        if !pairs
+            .0
+            .lock()
+            .unwrap()
+            .insert((family.clone(), name.clone()))
+        {
             return Err(invalid(&format!("duplicate variant {family} type={name}")));
         }
         Ok(format!("/// @family {family}\n/// @variant type={name}"))
     });
+    seen
 }
 
 fn invalid(message: &str) -> Error {
@@ -93,5 +116,17 @@ mod tests {
             register(&mut env, &registry);
             assert!(env.render_str(source, ()).is_err(), "{source}");
         }
+    }
+
+    #[test]
+    fn clearing_allows_a_later_render_to_repeat_pairs() {
+        let registry: Registry = toml::from_str(include_str!("types.toml")).unwrap();
+        let mut env = Environment::new();
+        let seen = register(&mut env, &registry);
+        let source = "{{ variant('foo', type='u32') }}";
+        assert!(env.render_str(source, ()).is_ok());
+        assert!(env.render_str(source, ()).is_err());
+        seen.clear();
+        assert!(env.render_str(source, ()).is_ok());
     }
 }

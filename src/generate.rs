@@ -68,7 +68,7 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
     let mut env = Environment::new();
     crate::literal::register(&mut env, &registry);
     crate::query::register(&mut env, &registry);
-    crate::variant::register(&mut env, &registry);
+    let variants = crate::variant::register(&mut env, &registry);
     crate::scratch::register(&mut env);
     env.set_undefined_behavior(UndefinedBehavior::Strict);
     env.set_keep_trailing_newline(true);
@@ -112,6 +112,8 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
         matrices => registry.matrices(),
     };
     for (output, template) in outputs {
+        // Each module may reuse family names other modules use.
+        variants.clear();
         let rendered = env
             .get_template(&template)?
             .render(&context)

@@ -11,7 +11,7 @@
 //! - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
 //!   and the lane's rank among lanes with the same key, as a `BucketRank`. It
 //!   counts the buckets in a histogram whose storage the caller provides (see
-//!   `nibe_gpu::collectives::histogram`), so it exists only when the WESL flag
+//!   `nibe_gpu::collectives::raw::histogram`), so it exists only when the WESL flag
 //!   `unrestricted_pointer_parameters` is set.
 //!
 //! Counting functions compare every pair of keys:
@@ -41,7 +41,7 @@
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
 //! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 //! import nibe_gpu::workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collectives::histogram::Histogram;
+//! import nibe_gpu::collectives::raw::histogram::Histogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
 //!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
@@ -80,7 +80,7 @@
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 @if(unrestricted_pointer_parameters)
-import nibe_gpu::collectives::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
 @if(unrestricted_pointer_parameters)
 import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
@@ -178,12 +178,12 @@ fn exchange_scratch(
 /// Returns where this lane's `key` falls when the workgroup's keys are sorted
 /// into buckets `0` to `h.bins - 1`, keeping lanes with equal keys in `ctx.index`
 /// order. Counts the buckets in histogram `h` of `pool`; see
-/// `nibe_gpu::collectives::histogram` for the pool and its rules.
+/// `nibe_gpu::collectives::raw::histogram` for the pool and its rules.
 /// Workgroup collective; compute stage only.
 ///
 /// @unstable
 ///
-/// **Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
+/// **Unstable API:** may change incompatibly in any release. It takes its storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180) or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164).
 ///
 /// The caller must:
 ///

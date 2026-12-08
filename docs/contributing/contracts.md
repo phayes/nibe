@@ -187,7 +187,7 @@ spurious failure, and the bound on probes.
 A collective that needs workgroup storage can take a pointer to storage the
 caller declares, instead of declaring its own variable. Then several calls can
 use separate storage at the same time, and the caller can reuse it between
-calls. `nibe_gpu::collectives::histogram` works this way.
+calls. `nibe_gpu::collectives::raw::histogram` works this way.
 
 - **Gate it.** Put every declaration that takes or names such a pointer behind
   `@if(unrestricted_pointer_parameters)`, including the imports only they use.

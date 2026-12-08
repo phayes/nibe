@@ -1,0 +1,76 @@
+{% from "collections/id_counter_impl.j2" import id_counter_api -%}
+{% from "unstable.j2" import unstable -%}
+//! Allocate unique IDs within one workgroup from a counter in workgroup memory.
+//! Invocations reserve consecutive ranges of `u32` IDs, up to a capacity you
+//! choose, when the number each needs is only known while the shader runs.
+//!
+//! This is the raw layer: each function takes the atomic workgroup array that
+//! holds the counter's words. For a counter that Nibe places in its own scratch
+//! memory, use `nibe_gpu::collections::workgroup::id_counter`. For IDs unique
+//! across a whole dispatch, use `nibe_gpu::collections::device::id_counter`,
+//! which has the same operations and explains them in more detail. To give
+//! each lane a range in one collective call, without a counter that persists
+//! between calls, use `allocate_ranges` in `nibe_gpu::collectives::allocate`.
+//!
+//! ### Set up a counter
+//!
+//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
+//! that supports the WGSL feature of the same name. The functions run in
+//! compute shaders only, and take a pointer to an
+//! `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where `ATOMIC_SCRATCH_SIZE` comes
+//! from `nibe_gpu::workgroup::scratch`: usually `atomic_scratch` itself, or
+//! your own array of exactly that type.
+//!
+//! `IdCounter(next_word, refused_word, capacity)` names two distinct words of
+//! that array and the number of IDs:
+//!
+//! - `next_word` holds the next ID to hand out. Initialize it to `0`, or to the
+//!   number of existing items when appending.
+//! - `refused_word` adds up requested IDs that were not granted. Initialize it
+//!   to `0`.
+//! - Every ID handed out is below `capacity`, at most `0xffffffff`.
+//!
+//! Initialize the words before any invocation takes IDs: write them from one
+//! invocation, then have every invocation reach `workgroupBarrier()`. Workgroup
+//! memory starts uninitialized in each workgroup.
+//!
+//! ### Take IDs from several counters at once
+//!
+//! `IdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
+//! that hand out IDs together, for example one vertex and two edge IDs per
+//! unit. Each counter uses three words: the two of an `IdCounter`, and a
+//! `reserved_words` word initialized to the same value as its next word. The
+//! `id_counter_set_take` functions take the same number of units from every
+//! counter, or none. While calls are in progress, take from these counters only
+//! through those functions.
+//!
+//! ### Read results and reuse the counter
+//!
+//! Taking IDs does not make the data you then write visible to other
+//! invocations. Separate writing from reading with a `workgroupBarrier()` that
+//! every invocation reaches. Read the next and refused words after such a
+//! barrier too: while calls are in progress they change separately.
+//!
+//! IDs stay unique until you reset the counter. Reset its words only between
+//! uses, after every invocation has finished with the earlier IDs and has
+//! reached a barrier. For a counter in a set, set its reserved word to its new
+//! next word too.
+//!
+//! The counter never advances past `capacity` and never wraps;
+//! `id_counter_none` is never a valid ID. The refused word saturates at
+//! `0xffffffff`. Which invocation gets lower IDs is unspecified. Concurrent
+//! requests retry atomic compare-exchanges, so retries have no fixed bound;
+//! no function waits on another invocation.
+//!
+{{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
+
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::workgroup::context::WorkgroupContext;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collectives::allocate::allocate_ranges;
+@if(unrestricted_pointer_parameters)
+import nibe_gpu::collectives::broadcast::{broadcast_u32, broadcast_vec2u, broadcast_vec3u, broadcast_vec4u};
+
+{{ id_counter_api("ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>") }}
