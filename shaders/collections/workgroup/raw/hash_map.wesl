@@ -163,19 +163,19 @@ public const hash_map_missing: u32 = 0xffffffffu;
 }
 
 /// Empties the table `map`: sets every key word to `probe_empty_key` and every
-/// value word to `fill`. Workgroup collective; compute stage only.
+/// value word to `default_value`. Workgroup collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same `map` and
-/// `fill`, passing the entry point's `ctx` unchanged. Uses two workgroup
-/// barriers: the first lets earlier accesses to the table finish, the second
-/// publishes the empty table. Each invocation clears its own share of entries.
+/// `default_value`, passing the entry point's `ctx` unchanged. Uses two
+/// workgroup barriers: the first lets earlier accesses to the table finish, the
+/// second publishes the empty table. Each invocation clears its own share of entries.
 /// Slots from before the call become invalid.
 @if(unrestricted_pointer_parameters)
 public fn hash_map_clear(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
-    fill: u32,
+    default_value: u32,
     ctx: WorkgroupContext,
 ) {
     require_workgroup_config();
@@ -184,7 +184,7 @@ public fn hash_map_clear(
     for(var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {
         atomicStore(&(*keys)[map.keys_first + slot], probe_empty_key);
         for(var word = 0u; word < map.values_per_entry; word++) {
-            (*values)[hash_map_value_index(map, slot, word)] = fill;
+            (*values)[hash_map_value_index(map, slot, word)] = default_value;
         }
     }
     workgroupBarrier();
@@ -422,12 +422,12 @@ public fn hash_map_contains_hashed(
 }
 
 /// Removes `key` from the table `map`, sets each of its entry's value words to
-/// `fill`, and returns the entry's slot, or `hash_map_missing` if the key isn't
-/// there. Uses `lowbias32_u32(key)` as the starting hash; see
+/// `default_value`, and returns the entry's slot, or `hash_map_missing` if the
+/// key isn't there. Uses `lowbias32_u32(key)` as the starting hash; see
 /// `hash_map_erase_hashed` to pass your own.
 ///
 /// When several invocations erase the same key at once, exactly one gets the
-/// slot and writes `fill`; the rest get `hash_map_missing`. Only that
+/// slot and writes `default_value`; the rest get `hash_map_missing`. Only that
 /// invocation may use the entry's value words in this phase. A later
 /// `hash_map_insert_exclusive` can reuse the entry; `hash_map_insert_if_absent`
 /// cannot. Invocation-local.
@@ -440,14 +440,14 @@ public fn hash_map_erase(
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
     key: u32,
-    fill: u32,
+    default_value: u32,
 ) -> u32 {
-    return hash_map_erase_hashed(keys, values, map, key, lowbias32_u32(key), fill);
+    return hash_map_erase_hashed(keys, values, map, key, lowbias32_u32(key), default_value);
 }
 
 /// Removes `key`, whose starting hash is `hash`, from the table `map`, sets each
-/// of its entry's value words to `fill`, and returns the entry's slot, or
-/// `hash_map_missing` if the key isn't there.
+/// of its entry's value words to `default_value`, and returns the entry's slot,
+/// or `hash_map_missing` if the key isn't there.
 ///
 /// The same as `hash_map_erase`, with your own starting hash. Every operation
 /// on the table must use the same `hash` for `key`.
@@ -458,7 +458,7 @@ public fn hash_map_erase_hashed(
     map: WorkgroupHashMap,
     key: u32,
     hash: u32,
-    fill: u32,
+    default_value: u32,
 ) -> u32 {
     let stride = probe_stride(key);
     var slot = probe_first(hash, map.capacity);
@@ -476,7 +476,7 @@ public fn hash_map_erase_hashed(
             let claim = atomicCompareExchangeWeak(&(*keys)[at], key, probe_erased_key);
             if claim.exchanged {
                 for(var word = 0u; word < map.values_per_entry; word++) {
-                    (*values)[hash_map_value_index(map, slot, word)] = fill;
+                    (*values)[hash_map_value_index(map, slot, word)] = default_value;
                 }
                 return slot;
             }

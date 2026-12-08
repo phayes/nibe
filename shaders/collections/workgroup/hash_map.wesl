@@ -95,8 +95,8 @@ import nibe_gpu::workgroup::scratch::{
 };
 
 /// Creates an empty table of `capacity` entries, each with `values_per_entry`
-/// value words set to `fill`, and returns its handle. Workgroup collective;
-/// compute stage only.
+/// value words set to `default_value`, and returns its handle. Workgroup
+/// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. `capacity` must be a power of
@@ -111,7 +111,7 @@ import nibe_gpu::workgroup::scratch::{
 public fn hash_map_create(
     capacity: u32,
     values_per_entry: u32,
-    fill: u32,
+    default_value: u32,
     ctx: WorkgroupContext,
 ) -> WorkgroupHashMap {
     let failed = WorkgroupHashMap(ARENA_EXHAUSTED, ARENA_EXHAUSTED, capacity, values_per_entry);
@@ -129,7 +129,7 @@ public fn hash_map_create(
         }
     }
     let map = WorkgroupHashMap(keys, values, capacity, values_per_entry);
-    raw_clear(&atomic_scratch, &scratch, map, fill, ctx);
+    raw_clear(&atomic_scratch, &scratch, map, default_value, ctx);
     return map;
 }
 
@@ -154,12 +154,13 @@ public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext) {
     atomic_scratch_pool_release(map.keys_first, map.capacity, ctx);
 }
 
-/// Empties the table `map` and sets every value word to `fill`. Workgroup
-/// collective with two barriers, as in the raw module's `hash_map_clear`.
+/// Empties the table `map` and sets every value word to `default_value`.
+/// Workgroup collective with two barriers, as in the raw module's
+/// `hash_map_clear`.
 /// @scratch bits atomic
 @if(unrestricted_pointer_parameters)
-public fn hash_map_clear(map: WorkgroupHashMap, fill: u32, ctx: WorkgroupContext) {
-    raw_clear(&atomic_scratch, &scratch, map, fill, ctx);
+public fn hash_map_clear(map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext) {
+    raw_clear(&atomic_scratch, &scratch, map, default_value, ctx);
 }
 
 /// Returns value word `word` of entry `slot` of the table `map`.
@@ -258,19 +259,25 @@ public fn hash_map_insert_exclusive_hashed(
     return raw_contains_hashed(&atomic_scratch, map, key, hash);
 }
 
-/// Removes `key`, fills its value words with `fill`, and returns its slot, or
-/// `hash_map_missing`; as the raw module's `hash_map_erase`. Invocation-local.
+/// Removes `key`, fills its value words with `default_value`, and returns its
+/// slot, or `hash_map_missing`; as the raw module's `hash_map_erase`.
+/// Invocation-local.
 /// @scratch bits atomic
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase(map: WorkgroupHashMap, key: u32, fill: u32) -> u32 {
-    return raw_erase(&atomic_scratch, &scratch, map, key, fill);
+public fn hash_map_erase(map: WorkgroupHashMap, key: u32, default_value: u32) -> u32 {
+    return raw_erase(&atomic_scratch, &scratch, map, key, default_value);
 }
 
 /// Removes `key`, whose starting hash is `hash`, fills its value words with
-/// `fill`, and returns its slot, or `hash_map_missing`; as the raw module's
-/// `hash_map_erase_hashed`. Invocation-local.
+/// `default_value`, and returns its slot, or `hash_map_missing`; as the raw
+/// module's `hash_map_erase_hashed`. Invocation-local.
 /// @scratch bits atomic
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase_hashed(map: WorkgroupHashMap, key: u32, hash: u32, fill: u32) -> u32 {
-    return raw_erase_hashed(&atomic_scratch, &scratch, map, key, hash, fill);
+public fn hash_map_erase_hashed(
+    map: WorkgroupHashMap,
+    key: u32,
+    hash: u32,
+    default_value: u32,
+) -> u32 {
+    return raw_erase_hashed(&atomic_scratch, &scratch, map, key, hash, default_value);
 }

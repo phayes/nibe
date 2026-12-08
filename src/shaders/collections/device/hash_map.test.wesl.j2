@@ -307,7 +307,7 @@ fn test_capacity_one_insert_full_erase() -> vec4u {
     return vec4u(first.entry_word, second.status, removed, again.status);
 }
 
-// Insert-exclusive reuses the erased entry, which keeps the erase's fill.
+// Insert-exclusive reuses the erased entry, which keeps the erase's default value.
 @buffer(table, 4u, 0xffffffffu)
 @expects(vec4u(0u, 1u, 3u, 0xffffffffu))
 fn test_capacity_one_insert_exclusive_reuses_entry() -> vec4u {
@@ -493,7 +493,7 @@ fn insert_three_wide(lane: u32) {
     }
 }
 
-// Every lane erases 51 with its own fill, `lane + 100`, and the winner records
+// Every lane erases 51 with its own default value, `lane + 100`, and the winner records
 // its lane in counter 2.
 fn erase_51_everywhere(lane: u32) {
     let at = hash_map_erase_hashed(&table, wide, 51u, 6u, lane + 100u);

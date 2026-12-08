@@ -903,7 +903,7 @@ value your application should prefer.
 To combine contributions from duplicate keys, initialize the value words
 before insertion, then use atomic read-modify-write operations. For
 example, replace `insert_keys` above with this entry point to count keys.
-Keep the clear dispatch's fill of `0u` and run it before counting.
+Keep the clear dispatch's default value of `0u` and run it before counting.
 
 ```wesl
 @compute @workgroup_size(64)
@@ -977,11 +977,11 @@ work in compute and fragment shaders, but not vertex shaders.
 
 
 Run `hash_map_erase` in a separate phase from insertion and value access.
-It removes the key, fills all of that entry's value words with `fill`,
-and returns the key word's index. If the key was missing, it returns
+It removes the key, fills all of that entry's value words with
+`default_value`, and returns the key word's index. If the key was missing, it returns
 `hash_map_missing`. If several invocations erase the same key, exactly one
 succeeds; only that invocation may use the returned entry in that phase.
-The fill has already replaced the old values when the call returns.
+The default value has already replaced the old values when the call returns.
 
 Deletion leaves an erased marker so searches can still reach keys farther
 along the same probe sequence. Whether a later insertion can use that
@@ -1218,7 +1218,7 @@ Fields:
 
 Empties part of the table `map` in `buffer`: sets the key word of each of
 entries `first`, `first + step`, `first + 2 * step`, ... below `capacity`
-to `probe_empty_key`, and each of their value words to `fill`.
+to `probe_empty_key`, and each of their value words to `default_value`.
 
 Spread a clear over many invocations by giving each a different `first`
 and the same `step`, such as its global invocation index and the number of
@@ -1238,7 +1238,7 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, fill: u32, first: u32, step: u32)
+public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, default_value: u32, first: u32, step: u32)
 ```
 
 </div>
@@ -1301,12 +1301,12 @@ public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read
 ### hash_map_erase
 
 Removes `key` from the table `map` in `buffer`, sets each of its entry's
-value words to `fill`, and returns the entry's key word index. Returns
-`hash_map_missing` if the key isn't there. Uses `lowbias32_u32(key)` as the
-hash; see `hash_map_erase_hashed` to pass your own.
+value words to `default_value`, and returns the entry's key word index.
+Returns `hash_map_missing` if the key isn't there. Uses `lowbias32_u32(key)`
+as the hash; see `hash_map_erase_hashed` to pass your own.
 
 When several invocations erase the same key at once, exactly one gets the
-entry and writes `fill`; the rest get `hash_map_missing`. Only that
+entry and writes `default_value`; the rest get `hash_map_missing`. Only that
 invocation may use the entry's value words in this phase. A later
 `hash_map_insert_exclusive` can reuse the entry;
 `hash_map_insert_if_absent` cannot. See "Erase keys and reuse entries".
@@ -1323,7 +1323,7 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, fill: u32) -> u32
+public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -1333,8 +1333,8 @@ public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, m
 ### hash_map_erase_hashed
 
 Removes `key`, whose hash is `hash`, from the table `map` in `buffer`, sets
-each of its entry's value words to `fill`, and returns the entry's key word
-index, or `hash_map_missing` if the key isn't there.
+each of its entry's value words to `default_value`, and returns the entry's
+key word index, or `hash_map_missing` if the key isn't there.
 
 The same as `hash_map_erase`, with your own hash. Every operation on the
 table must hash `key` to the same `hash`. Requires the WESL flag
@@ -1348,7 +1348,7 @@ table must hash `key` to the same `hash`. Requires the WESL flag
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32, fill: u32) -> u32
+public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -3736,8 +3736,9 @@ lacks room, and records the shortfall that `scratch_max_missing` and
 
 ### hash_map_clear
 
-Empties the table `map` and sets every value word to `fill`. Workgroup
-collective with two barriers, as in the raw module's `hash_map_clear`.
+Empties the table `map` and sets every value word to `default_value`.
+Workgroup collective with two barriers, as in the raw module's
+`hash_map_clear`.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -3749,7 +3750,7 @@ collective with two barriers, as in the raw module's `hash_map_clear`.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_clear(map: WorkgroupHashMap, fill: u32, ctx: WorkgroupContext)
+public fn hash_map_clear(map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -3803,8 +3804,8 @@ public fn hash_map_contains_hashed(map: WorkgroupHashMap, key: u32, hash: u32) -
 ### hash_map_create
 
 Creates an empty table of `capacity` entries, each with `values_per_entry`
-value words set to `fill`, and returns its handle. Workgroup collective;
-compute stage only.
+value words set to `default_value`, and returns its handle. Workgroup
+collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same arguments,
 passing the entry point's `ctx` unchanged. `capacity` must be a power of
@@ -3825,7 +3826,7 @@ table with `hash_map_destroy`. Uses up to six workgroup barriers.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_create(capacity: u32, values_per_entry: u32, fill: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
+public fn hash_map_create(capacity: u32, values_per_entry: u32, default_value: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
 ```
 
 </div>
@@ -3860,8 +3861,9 @@ public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext)
 
 ### hash_map_erase
 
-Removes `key`, fills its value words with `fill`, and returns its slot, or
-`hash_map_missing`; as the raw module's `hash_map_erase`. Invocation-local.
+Removes `key`, fills its value words with `default_value`, and returns its
+slot, or `hash_map_missing`; as the raw module's `hash_map_erase`.
+Invocation-local.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -3873,7 +3875,7 @@ Removes `key`, fills its value words with `fill`, and returns its slot, or
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase(map: WorkgroupHashMap, key: u32, fill: u32) -> u32
+public fn hash_map_erase(map: WorkgroupHashMap, key: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -3883,8 +3885,8 @@ public fn hash_map_erase(map: WorkgroupHashMap, key: u32, fill: u32) -> u32
 ### hash_map_erase_hashed
 
 Removes `key`, whose starting hash is `hash`, fills its value words with
-`fill`, and returns its slot, or `hash_map_missing`; as the raw module's
-`hash_map_erase_hashed`. Invocation-local.
+`default_value`, and returns its slot, or `hash_map_missing`; as the raw
+module's `hash_map_erase_hashed`. Invocation-local.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -3896,7 +3898,7 @@ Removes `key`, whose starting hash is `hash`, fills its value words with
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase_hashed(map: WorkgroupHashMap, key: u32, hash: u32, fill: u32) -> u32
+public fn hash_map_erase_hashed(map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -5174,12 +5176,12 @@ Fields:
 ### hash_map_clear
 
 Empties the table `map`: sets every key word to `probe_empty_key` and every
-value word to `fill`. Workgroup collective; compute stage only.
+value word to `default_value`. Workgroup collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same `map` and
-`fill`, passing the entry point's `ctx` unchanged. Uses two workgroup
-barriers: the first lets earlier accesses to the table finish, the second
-publishes the empty table. Each invocation clears its own share of entries.
+`default_value`, passing the entry point's `ctx` unchanged. Uses two
+workgroup barriers: the first lets earlier accesses to the table finish, the
+second publishes the empty table. Each invocation clears its own share of entries.
 Slots from before the call become invalid.
 
 <div class="nibe-variants" data-family="hash_map_clear" data-axes="">
@@ -5190,7 +5192,7 @@ Slots from before the call become invalid.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, fill: u32, ctx: WorkgroupContext)
+public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -5248,12 +5250,12 @@ public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMI
 ### hash_map_erase
 
 Removes `key` from the table `map`, sets each of its entry's value words to
-`fill`, and returns the entry's slot, or `hash_map_missing` if the key isn't
-there. Uses `lowbias32_u32(key)` as the starting hash; see
+`default_value`, and returns the entry's slot, or `hash_map_missing` if the
+key isn't there. Uses `lowbias32_u32(key)` as the starting hash; see
 `hash_map_erase_hashed` to pass your own.
 
 When several invocations erase the same key at once, exactly one gets the
-slot and writes `fill`; the rest get `hash_map_missing`. Only that
+slot and writes `default_value`; the rest get `hash_map_missing`. Only that
 invocation may use the entry's value words in this phase. A later
 `hash_map_insert_exclusive` can reuse the entry; `hash_map_insert_if_absent`
 cannot. Invocation-local.
@@ -5269,7 +5271,7 @@ follow the module guide.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, fill: u32) -> u32
+public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -5279,8 +5281,8 @@ public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 ### hash_map_erase_hashed
 
 Removes `key`, whose starting hash is `hash`, from the table `map`, sets each
-of its entry's value words to `fill`, and returns the entry's slot, or
-`hash_map_missing` if the key isn't there.
+of its entry's value words to `default_value`, and returns the entry's slot,
+or `hash_map_missing` if the key isn't there.
 
 The same as `hash_map_erase`, with your own starting hash. Every operation
 on the table must use the same `hash` for `key`.
@@ -5293,7 +5295,7 @@ on the table must use the same `hash` for `key`.
 
 ```wgsl
 @if(unrestricted_pointer_parameters)
-public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32, fill: u32) -> u32
+public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
 </div>

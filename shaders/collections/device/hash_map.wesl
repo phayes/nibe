@@ -154,7 +154,7 @@
 //! To combine contributions from duplicate keys, initialize the value words
 //! before insertion, then use atomic read-modify-write operations. For
 //! example, replace `insert_keys` above with this entry point to count keys.
-//! Keep the clear dispatch's fill of `0u` and run it before counting.
+//! Keep the clear dispatch's default value of `0u` and run it before counting.
 //!
 //! ```wesl
 //! @compute @workgroup_size(64)
@@ -224,11 +224,11 @@
 //! ### Erase keys and reuse entries
 //!
 //! Run `hash_map_erase` in a separate phase from insertion and value access.
-//! It removes the key, fills all of that entry's value words with `fill`,
-//! and returns the key word's index. If the key was missing, it returns
+//! It removes the key, fills all of that entry's value words with
+//! `default_value`, and returns the key word's index. If the key was missing, it returns
 //! `hash_map_missing`. If several invocations erase the same key, exactly one
 //! succeeds; only that invocation may use the returned entry in that phase.
-//! The fill has already replaced the old values when the call returns.
+//! The default value has already replaced the old values when the call returns.
 //!
 //! Deletion leaves an erased marker so searches can still reach keys farther
 //! along the same probe sequence. Whether a later insertion can use that
@@ -651,12 +651,12 @@ public fn hash_map_contains_hashed(
 }
 
 /// Removes `key` from the table `map` in `buffer`, sets each of its entry's
-/// value words to `fill`, and returns the entry's key word index. Returns
-/// `hash_map_missing` if the key isn't there. Uses `lowbias32_u32(key)` as the
-/// hash; see `hash_map_erase_hashed` to pass your own.
+/// value words to `default_value`, and returns the entry's key word index.
+/// Returns `hash_map_missing` if the key isn't there. Uses `lowbias32_u32(key)`
+/// as the hash; see `hash_map_erase_hashed` to pass your own.
 ///
 /// When several invocations erase the same key at once, exactly one gets the
-/// entry and writes `fill`; the rest get `hash_map_missing`. Only that
+/// entry and writes `default_value`; the rest get `hash_map_missing`. Only that
 /// invocation may use the entry's value words in this phase. A later
 /// `hash_map_insert_exclusive` can reuse the entry;
 /// `hash_map_insert_if_absent` cannot. See "Erase keys and reuse entries".
@@ -669,14 +669,14 @@ public fn hash_map_erase(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
     key: u32,
-    fill: u32,
+    default_value: u32,
 ) -> u32 {
-    return hash_map_erase_hashed(buffer, map, key, lowbias32_u32(key), fill);
+    return hash_map_erase_hashed(buffer, map, key, lowbias32_u32(key), default_value);
 }
 
 /// Removes `key`, whose hash is `hash`, from the table `map` in `buffer`, sets
-/// each of its entry's value words to `fill`, and returns the entry's key word
-/// index, or `hash_map_missing` if the key isn't there.
+/// each of its entry's value words to `default_value`, and returns the entry's
+/// key word index, or `hash_map_missing` if the key isn't there.
 ///
 /// The same as `hash_map_erase`, with your own hash. Every operation on the
 /// table must hash `key` to the same `hash`. Requires the WESL flag
@@ -687,7 +687,7 @@ public fn hash_map_erase_hashed(
     map: HashMap,
     key: u32,
     hash: u32,
-    fill: u32,
+    default_value: u32,
 ) -> u32 {
     var slot = probe_first(hash, map.capacity);
     var probes = 0u;
@@ -704,7 +704,7 @@ public fn hash_map_erase_hashed(
             let claim = atomicCompareExchangeWeak(&(*buffer)[at], key, probe_erased_key);
             if claim.exchanged {
                 for(var word = 1u; word < map.words_per_entry; word++) {
-                    atomicStore(&(*buffer)[at + word], fill);
+                    atomicStore(&(*buffer)[at + word], default_value);
                 }
                 return at;
             }
@@ -723,7 +723,7 @@ public fn hash_map_erase_hashed(
 
 /// Empties part of the table `map` in `buffer`: sets the key word of each of
 /// entries `first`, `first + step`, `first + 2 * step`, ... below `capacity`
-/// to `probe_empty_key`, and each of their value words to `fill`.
+/// to `probe_empty_key`, and each of their value words to `default_value`.
 ///
 /// Spread a clear over many invocations by giving each a different `first`
 /// and the same `step`, such as its global invocation index and the number of
@@ -738,7 +738,7 @@ public fn hash_map_erase_hashed(
 public fn hash_map_clear(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
-    fill: u32,
+    default_value: u32,
     first: u32,
     step: u32,
 ) {
@@ -746,7 +746,7 @@ public fn hash_map_clear(
         let at = probe_entry_offset(map.offset, slot, map.words_per_entry);
         atomicStore(&(*buffer)[at], probe_empty_key);
         for(var word = 1u; word < map.words_per_entry; word++) {
-            atomicStore(&(*buffer)[at + word], fill);
+            atomicStore(&(*buffer)[at + word], default_value);
         }
     }
 }

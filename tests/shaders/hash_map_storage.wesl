@@ -55,7 +55,7 @@ fn insert(@builtin(global_invocation_id) id: vec3u) {
     }
 }
 
-// Every invocation erases even old key `(id % 50) * 2` with its own fill,
+// Every invocation erases even old key `(id % 50) * 2` with its own default value,
 // `id + 1000`, so five or six invocations erase each of those keys.
 @if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)

@@ -38,7 +38,7 @@ fn test_hash_map_default_round_trip_through_scratch(ctx: WorkgroupContext) -> ve
         workgroupBarrier();
         let slot = hash_map_find(map, key);
         let holder = hash_map_read_value(map, slot, 0u);
-        // Keys go at the top of the atomic buffer; untouched words keep the fill.
+        // Keys go at the top of the atomic buffer; untouched words keep the default value.
         result.x = map.keys_first == 48u && winners == min(WORKGROUP_SIZE, 7u);
         result.y = slot == inserted.slot && holder % 7u == key && holder < WORKGROUP_SIZE;
         result.z = hash_map_read_value(map, slot, 1u) == 9u;
@@ -118,7 +118,7 @@ fn test_hash_map_default_tables_destroy_in_any_order(ctx: WorkgroupContext) -> a
 // starting at entry 0 of four, keys 10 to 13 step by 3 (literals from an
 // independent CPU evaluation of probe_stride), filling entries 0, 3, 2 and 1.
 // Erasing 11 leaves a tombstone at entry 3 that only an exclusive insert
-// reuses. Clearing then empties the table and resets the values to the fill.
+// reuses. Clearing then empties the table and resets the values to the default value.
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 64u)
 @expects(array<u32, 10>(0u, 3u, 2u, 1u, 3u, 77u, 3u, 0u, 9u, 0u))
