@@ -1,93 +1,68 @@
 // Generated from src/shaders/workgroup/arena.wesl.j2. Do not edit.
-//! Share workgroup buffer space between cooperating functions. An arena manages
-//! one buffer from both ends:
+//! Allocation of reusable regions in a caller-owned workgroup array. Cooperating
+//! functions can share the array instead of each declaring separate storage.
+//! `workgroup::scratch` provides built-in arrays and arenas when caller-owned
+//! storage is not needed.
 //!
-//! - The **stack end** starts at element `0` and grows upward. Acquire a
-//!   temporary region, use it, then release it in reverse acquisition order.
-//!   Nested calls can acquire their own space while preserving their caller's
-//!   live regions. Sorts, scans and other short-lived work use this end.
-//! - The **pool end** starts at the last element and grows downward. It hands
-//!   out runs of equal-sized blocks that you may release in any order, for data
-//!   that lives longer, such as a hash map kept across several algorithm steps.
+//! An arena supports two allocation lifetimes in the same array:
 //!
-//! The two ends share the space between them: an acquisition fails only when
-//! it would overlap the other end. Space at the pool's edge returns to the
-//! stack when its blocks are released. An arena that never uses its pool gives
-//! the whole buffer to the stack.
+//! - Stack: temporary regions, released in reverse acquisition order.
+//! - Pool (heap): runs of fixed-size blocks, released in any order.
 //!
-//! ### Storage and ownership
+//! The stack grows from the start of the buffer; the pool grows from the end.
+//! They share the available space without overlapping live allocations. With no
+//! pool claims, the stack can use the entire buffer.
 //!
-//! The application declares an `Arena` in workgroup memory and supplies its
-//! capacity and pool block size to `arena_init`. The arena manages offsets
-//! only: it neither owns nor clears the backing buffer. Use the offsets with a
-//! separate workgroup array of `u32`, `atomic<u32>`, or another element type.
-//! Capacity and lengths are in elements of that array; stack allocation adds no
-//! alignment padding. Use separate arenas for separate buffers, and keep the
-//! metadata outside the managed space. An `Arena` occupies 32 bytes, including
-//! exhaustion tracking.
+//! ![Stack and pool growing toward each other in a shared buffer](../assets/workgroup-arena.svg)
 //!
-//! All invocations must call initialization, acquisition, and release in the
-//! same order, in workgroup-uniform control flow. Each call receives the same
-//! arena pointer and arguments, with the entry point's `WorkgroupContext` passed
-//! unchanged. Enable the WESL `unrestricted_pointer_parameters` flag and use a
-//! compiler supporting that WGSL language feature.
+//! ### Backing storage and participation
 //!
-//! `arena_acquire` returns the first element of a region. Zero-length requests
-//! and requests exceeding the remaining capacity return `ARENA_EXHAUSTED`
-//! without changing the allocation cursor. The returned scalar is
-//! workgroup-uniform, including for WGSL's uniformity analysis, so it can guard
-//! a branch containing more collective calls. A successful claim of `length`
-//! elements owns indices from `first` up to, but excluding, `first + length`.
-//! `BufferSlice(first, length)` can describe that region when passing it to helpers.
+//! The caller owns an `Arena` and a separate backing array in workgroup memory.
+//! `arena_init` initializes the allocation state; it does not own or clear the
+//! array. Allocation, release and reporting require an initialized arena.
 //!
-//! Release each successful claim exactly once, most recent first. A release
-//! waits for all invocations to finish accessing the region before making it
-//! available again. Helpers may borrow a region, but must finish before its
-//! owner releases it. Copies of offsets and slices become invalid on release.
-//! The allocator does not check ownership, release order, or accesses to the
-//! backing buffer. It does not allocate independently for individual lanes.
+//! - Capacity, lengths and offsets are measured in array elements, not bytes.
+//!   The array may hold `u32`, `atomic<u32>`, or another element type.
+//! - Each buffer has one arena. Its 32 bytes of metadata must be outside the
+//!   managed space; the backing array must contain at least `capacity` elements.
+//! - `WORKGROUP_SIZE` must match the entry point's total invocation count.
+//!   The API requires the WESL `unrestricted_pointer_parameters` flag and a
+//!   compiler supporting that WGSL language feature.
+//! - Every arena operation is a workgroup collective for the compute stage.
+//!   All invocations call in the same order, in workgroup-uniform control flow,
+//!   with identical arguments and the entry point's `WorkgroupContext` unchanged.
 //!
-//! ### Pool claims
+//! Both acquire functions return the region's first index, or `ARENA_EXHAUSTED`
+//! for a zero-length request or a request that cannot fit. Failure leaves live
+//! claims unchanged. The result is uniform, including for WGSL's uniformity
+//! analysis, so it can guard a branch containing collective calls.
 //!
-//! `arena_pool_acquire` rounds a request up to whole blocks of the size given
-//! to `arena_init`, and returns the first element of a contiguous run of free
-//! blocks, or `ARENA_EXHAUSTED`. Block `0` holds the arena's last
-//! `block_words` elements, block `1` the ones before it, and so on; the pool
-//! uses the lowest run of free blocks that fits, and at most
-//! `ARENA_POOL_MAX_BLOCKS` blocks in all. Choose a block size that suits your
-//! claims: a claim smaller than a block still uses a whole block, and an arena
-//! with more than 64 blocks' worth of capacity leaves the rest to the stack.
+//! ### Allocation lifetime
 //!
-//! Release a pool claim with `arena_pool_release`, passing the offset and the
-//! same length you acquired, at any time and in any order relative to other
-//! pool claims and to stack claims. The same synchronization rules apply as for
-//! the stack: every invocation must finish using the region before releasing.
-//! A block size of `0` disables the pool; every nonzero pool request then fails.
+//! A successful allocation reserves an uninitialized region. The caller must
+//! initialize elements before reading them and provide barriers for data
+//! exchanged between invocations. Helpers may borrow the region, but all
+//! accesses must finish before its owner releases it exactly once. Offsets and
+//! `BufferSlice` copies become invalid on release. `ARENA_EXHAUSTED` is not a
+//! live allocation and must never be released.
 //!
-//! ### Exhaustion reporting
+//! Release synchronizes workgroup memory before reuse; it does not synchronize
+//! storage-buffer writes. Ownership, release order and buffer accesses are caller
+//! responsibilities, not runtime checks. Arenas do not allocate per invocation or
+//! coordinate different workgroups.
 //!
-//! Each arena retains the largest shortfall from a failed nonzero acquisition
-//! at either end, in backing-array elements. For the stack, it is the number of
-//! elements the request lacked. For the pool, it is the number of elements by
-//! which the longest reachable run of free blocks fell short, in whole blocks,
-//! or the whole request when the pool is disabled. Free pool blocks separated
-//! by claims, or the 64-block limit, can make a pool request fail even after
-//! capacity grows by that amount. `arena_max_missing` reads it collectively;
-//! `arena_report_exhaustion` merges it into a caller-owned storage atomic for
-//! host readback. Zero means no exhaustion since initialization. Releases and
-//! reporting do not clear it; `arena_init` does. Report before reinitializing.
-//! Zero-length requests return `ARENA_EXHAUSTED` without recording exhaustion.
+//! ### Stack allocation
 //!
-//! Give each independently sized arena its own report slot, initialized to zero
-//! before dispatch. Reports from workgroups using the same capacity and element
-//! units may share a slot. Read it after GPU completion. It measures the largest
-//! observed shortfall, not allocations skipped because of a previous failure.
+//! The stack suits temporary storage whose lifetimes nest, such as a helper's
+//! workspace released before the helper returns. `arena_acquire` reserves
+//! `length` elements starting at the returned index, with no alignment padding.
+//! `arena_release` releases the most recent live stack claim.
+//! `BufferSlice(first, length)` describes a region for helpers that borrow it.
 //!
-//! ### Use a region
-//!
-//! This entry point exchanges one value per invocation through a temporary
-//! region. Dispatch one workgroup and provide `WORKGROUP_SIZE` output elements.
-//! The host sets `WORKGROUP_SIZE`; no arena-specific override is needed.
+//! In this example, each invocation reads its neighbour's value through a
+//! temporary shared region, wrapping the last invocation to the first. The
+//! example requires one dispatched workgroup, `WORKGROUP_SIZE` output elements,
+//! and a host-supplied `WORKGROUP_SIZE`. A block size of `0u` disables the pool.
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
@@ -113,11 +88,93 @@
 //! }
 //! ```
 //!
-//! Acquisition leaves the region's contents unspecified; initialize elements
-//! before reading them. Synchronization within a claim is the algorithm's job:
-//! the example needs a barrier between writes and cross-invocation reads.
-//! Release synchronizes workgroup memory, not storage-buffer writes. Arenas do
-//! not coordinate different workgroups or manage device-wide storage lifetimes.
+//! Nested calls may acquire more space while the caller's region stays live.
+//! An inner claim must be released before its outer claim; their combined
+//! lengths count toward the required free capacity.
+//!
+//! ### Pool allocation
+//!
+//! The pool suits regions whose lifetimes do not follow stack order. For example,
+//! two collections may share an arena while either one can be destroyed first.
+//! `arena_pool_acquire` reserves a region; `arena_pool_release` releases it.
+//!
+//! - Requests round up to whole blocks of `block_words` elements, as set by
+//!   `arena_init`. Even a one-element claim uses a whole block.
+//! - The pool holds at most `ARENA_POOL_MAX_BLOCKS` (64) blocks. Any remaining
+//!   capacity is available only to the stack. A block size of zero disables it.
+//! - Blocks are numbered from the buffer's end: block `0` holds its last
+//!   `block_words` elements. Allocation chooses the lowest-numbered free run
+//!   that fits above the stack.
+//! - Release requires the original offset and requested length. Pool claims may
+//!   be released in any order, independently of stack claims. Free space at the
+//!   pool's edge becomes available to the stack again.
+//!
+//! The following example demonstrates out-of-order release: `older` is released
+//! while `newer` stays live, and `reused` occupies the freed space. The output
+//! combines values from the two remaining regions. Each block holds one value
+//! per invocation. The example requires one dispatched workgroup,
+//! `WORKGROUP_SIZE` output elements, and a host-supplied `WORKGROUP_SIZE`.
+//!
+//! ```wesl
+//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! import nibe_gpu::workgroup::arena::{
+//!     Arena, ARENA_EXHAUSTED, arena_init, arena_pool_acquire, arena_pool_release,
+//! };
+//!
+//! var<workgroup> arena: Arena;
+//! var<workgroup> buffer: array<u32, 2u * WORKGROUP_SIZE>;
+//! @group(0) @binding(0) var<storage, read_write> output: array<u32>;
+//!
+//! @compute @workgroup_size(WORKGROUP_SIZE)
+//! fn main(ctx: WorkgroupContext) {
+//!     arena_init(&arena, 2u * WORKGROUP_SIZE, WORKGROUP_SIZE, ctx);
+//!     let older = arena_pool_acquire(&arena, WORKGROUP_SIZE, ctx);
+//!     if older != ARENA_EXHAUSTED {
+//!         let newer = arena_pool_acquire(&arena, WORKGROUP_SIZE, ctx);
+//!         if newer != ARENA_EXHAUSTED {
+//!             buffer[newer + ctx.index] = 10u + ctx.index;
+//!             arena_pool_release(&arena, older, WORKGROUP_SIZE, ctx);
+//!
+//!             let reused = arena_pool_acquire(&arena, WORKGROUP_SIZE, ctx);
+//!             if reused != ARENA_EXHAUSTED {
+//!                 buffer[reused + ctx.index] = 20u + ctx.index;
+//!                 workgroupBarrier();
+//!                 let next = (ctx.index + 1u) % WORKGROUP_SIZE;
+//!                 output[ctx.index] = buffer[newer + next] + buffer[reused + next];
+//!                 arena_pool_release(&arena, reused, WORKGROUP_SIZE, ctx);
+//!             }
+//!             arena_pool_release(&arena, newer, WORKGROUP_SIZE, ctx);
+//!         } else {
+//!             arena_pool_release(&arena, older, WORKGROUP_SIZE, ctx);
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! ### Exhaustion reporting
+//!
+//! An arena records the largest shortfall from failed nonzero requests, in
+//! backing-array elements:
+//!
+//! - Stack: requested length minus available space.
+//! - Pool: requested blocks minus the longest reachable free run, measured in
+//!   whole blocks. A disabled pool records the full requested length.
+//!
+//! `arena_max_missing` reads the value collectively; `arena_report_exhaustion`
+//! merges it into a storage atomic so the host can detect allocation failures.
+//! Zero means no nonzero request has failed since initialization. Releases and
+//! reporting keep the record; `arena_init` clears it, so reporting must precede
+//! reinitialization when the previous record is needed.
+//! Zero-length requests do not affect the record.
+//!
+//! Each independently sized arena needs its own report slot, initialized to zero
+//! before dispatch. Workgroups with the same capacity and element units may share
+//! a slot. The host can read the report after GPU completion.
+//!
+//! The report measures observed shortfalls, not allocations skipped after a
+//! failure. Adding that much capacity may still be insufficient: pool free space
+//! can be fragmented, and the 64-block limit still applies.
 //!
 import nibe_gpu::workgroup::context::{WorkgroupContext, require_workgroup_config};
 
@@ -194,18 +251,18 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
     return length / block + select(0u, 1u, length % block != 0u);
 }
 
-/// Initializes an empty arena of `capacity` elements, which may be zero, whose
-/// pool hands out blocks of `block_words` elements. Pass `0u` as `block_words`
-/// for an arena used only as a stack. Workgroup collective; compute stage only.
+/// Initializes an empty arena with `capacity` backing-array elements.
+/// Set `block_words` to the pool block size in elements, or `0u` to disable the
+/// pool. Capacity may be zero. Clears the exhaustion record, not the array.
 ///
-/// Every invocation must call in uniform control flow with the same arena,
-/// capacity and block size, passing the entry point's `ctx` unchanged. Set
-/// `WORKGROUP_SIZE` to the entry point's total invocations. Any backing array
-/// accessed through these claims must contain at least `capacity` elements and
-/// must not overlap the arena metadata.
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// arena, capacity and block size in uniform control flow, with the entry point's
+/// `ctx` unchanged. `WORKGROUP_SIZE` must match the entry point's total invocations.
 ///
-/// May reinitialize an arena only after all its successful claims have been
-/// released. Does not initialize the backing array. Uses two workgroup barriers.
+/// - The backing array must have at least `capacity` elements and must not overlap
+///   the arena metadata.
+/// - Release all live claims before reinitializing.
+/// - Uses two workgroup barriers.
 @if(unrestricted_pointer_parameters)
 public fn arena_init(
     arena: ptr<workgroup, Arena>,
@@ -228,23 +285,20 @@ public fn arena_init(
     workgroupBarrier();
 }
 
-/// Reserves `length` contiguous elements at the stack end and returns their
-/// first index, or `ARENA_EXHAUSTED` if `length` is zero or exceeds the space
-/// between the stack and the pool.
-/// Failure leaves all existing claims and the allocation cursor unchanged.
-/// Records the largest nonzero request's shortfall for exhaustion reporting;
-/// zero-length requests do not change that report.
-/// Workgroup collective; compute stage only.
+/// Reserves `length` contiguous stack elements and returns their first index.
+/// Returns `ARENA_EXHAUSTED` for zero length or insufficient space between the
+/// stack and pool. Failure leaves existing claims and the cursor unchanged.
 ///
-/// Every invocation must call in uniform control flow with the same initialized
-/// arena and length, passing the entry point's `ctx` unchanged. The result is
-/// workgroup-uniform and may control a branch containing collectives.
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and length in uniform control flow, with the entry point's
+/// `ctx` unchanged.
 ///
-/// The region is uninitialized and remains owned until `arena_release`. New
-/// claims do not overlap live claims. Arithmetic does not wrap, including at
-/// capacity `0xffffffffu`. Uses two workgroup barriers, one through
-/// `workgroupUniformLoad`; subsequent arena operations synchronize reuse of
-/// the result slot.
+/// - The result is workgroup-uniform and may guard collective calls.
+/// - The region is uninitialized and does not overlap live claims. Release it
+///   with `arena_release` in reverse stack acquisition order.
+/// - Arithmetic does not wrap, even at capacity `0xffffffffu`.
+/// - Failed nonzero requests update the exhaustion record; zero length does not.
+/// - Uses two workgroup barriers.
 @if(unrestricted_pointer_parameters)
 public fn arena_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
@@ -266,20 +320,22 @@ public fn arena_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: Workgrou
     return workgroupUniformLoad(&(*arena).result);
 }
 
-/// Releases the most recently acquired live stack region, identified by `first`.
-/// Workgroup collective; compute stage only.
+/// Releases the most recently acquired live stack region at `first`.
+/// Earlier stack regions and all pool claims remain live.
 ///
-/// Every invocation must call in uniform control flow with the same initialized
-/// arena and first index, passing the entry point's `ctx` unchanged. `first`
-/// must be a successful, unreleased result of `arena_acquire` on that arena,
-/// and all later successful stack claims must already have been released. Pool
-/// claims may stay live. These conditions are caller preconditions, not
-/// runtime checks. Never release `ARENA_EXHAUSTED`.
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and first index in uniform control flow, with the entry
+/// point's `ctx` unchanged.
 ///
-/// Every invocation must finish using the region before calling. Two workgroup
-/// barriers protect its last accesses and publish the restored allocation
-/// cursor. Earlier live regions remain intact. Does not clear the backing array
-/// or synchronize storage-buffer accesses.
+/// Caller preconditions, not runtime checks:
+///
+/// - `first` is a successful, unreleased `arena_acquire` result from this arena.
+///   Never pass `ARENA_EXHAUSTED`.
+/// - All later stack claims have been released.
+/// - Every invocation has finished accessing the region.
+///
+/// Uses two workgroup barriers to protect the last accesses and publish the
+/// freed space. Does not clear the array or synchronize storage-buffer accesses.
 @if(unrestricted_pointer_parameters)
 public fn arena_release(arena: ptr<workgroup, Arena>, first: u32, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -290,22 +346,21 @@ public fn arena_release(arena: ptr<workgroup, Arena>, first: u32, ctx: Workgroup
     workgroupBarrier();
 }
 
-/// Reserves a run of whole pool blocks holding at least `length` elements, and
-/// returns the run's first index, or `ARENA_EXHAUSTED` if `length` is zero, the
-/// pool is disabled, or no run of free blocks fits above the stack.
-/// Workgroup collective; compute stage only.
+/// Reserves enough whole pool blocks for `length` elements and returns their
+/// first index. Returns `ARENA_EXHAUSTED` for zero length, a disabled pool, or
+/// no contiguous free run that fits above the stack.
 ///
-/// Every invocation must call in uniform control flow with the same initialized
-/// arena and length, passing the entry point's `ctx` unchanged. The result is
-/// workgroup-uniform and may control a branch containing collectives.
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and length in uniform control flow, with the entry point's
+/// `ctx` unchanged.
 ///
-/// The claim owns every element of its blocks, from the returned index up to
-/// the end of its last block: `length` rounded up to a multiple of the block
-/// size. It is uninitialized and stays owned until `arena_pool_release`, which
-/// may happen in any order. New claims do not overlap live claims at either
-/// end. Failure leaves all claims unchanged and records the shortfall described
-/// in the module's "Exhaustion reporting" section; zero-length requests record
-/// nothing. Uses two workgroup barriers, one through `workgroupUniformLoad`.
+/// - The result is workgroup-uniform and may guard collective calls.
+/// - The claim owns `length` rounded up to a multiple of the block size, starting
+///   at the returned index. It is uninitialized and does not overlap live claims.
+/// - Release with `arena_pool_release` in any order, using the original length.
+/// - Failure leaves all claims unchanged. Failed nonzero requests update the
+///   record described under "Exhaustion reporting"; zero length does not.
+/// - Uses two workgroup barriers.
 @if(unrestricted_pointer_parameters)
 public fn arena_pool_acquire(
     arena: ptr<workgroup, Arena>,
@@ -366,20 +421,23 @@ public fn arena_pool_acquire(
     return workgroupUniformLoad(&(*arena).result);
 }
 
-/// Releases the live pool claim that starts at `first` and was acquired with
-/// `length`. Workgroup collective; compute stage only.
+/// Releases the pool claim at `first`, acquired with `length` elements.
+/// Other pool and stack claims may remain live. Free blocks at the pool's edge
+/// become available to the stack again.
 ///
-/// Every invocation must call in uniform control flow with the same initialized
-/// arena, first index and length, passing the entry point's `ctx` unchanged.
-/// `first` must be a successful, unreleased result of `arena_pool_acquire` on
-/// that arena, and `length` the length passed to it. Other claims at either end
-/// may stay live. These conditions are caller preconditions, not runtime
-/// checks. Never release `ARENA_EXHAUSTED`.
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena, first index and length in uniform control flow, with the
+/// entry point's `ctx` unchanged.
 ///
-/// Every invocation must finish using the region before calling. Uses two
-/// workgroup barriers. If the claim was at the pool's edge, the space it and
-/// any free blocks below it held returns to the stack. Does not clear the
-/// backing array or synchronize storage-buffer accesses.
+/// Caller preconditions, not runtime checks:
+///
+/// - `first` is a successful, unreleased `arena_pool_acquire` result from this
+///   arena. Never pass `ARENA_EXHAUSTED`.
+/// - `length` is the original requested length, before rounding to whole blocks.
+/// - Every invocation has finished accessing the region.
+///
+/// Uses two workgroup barriers. Does not clear the array or synchronize
+/// storage-buffer accesses.
 @if(unrestricted_pointer_parameters)
 public fn arena_pool_release(
     arena: ptr<workgroup, Arena>,
@@ -406,25 +464,30 @@ public fn arena_pool_release(
     workgroupBarrier();
 }
 
-/// Returns the largest allocation shortfall since `arena_init`, or zero when
-/// no nonzero request has failed. Measured in backing-buffer elements.
-/// Workgroup collective; compute stage only. Every lane passes the same
-/// initialized arena and entry-point `ctx`, in uniform control flow.
-/// Uses one workgroup barrier; the result is workgroup-uniform. Does not clear it.
+/// Returns the largest allocation shortfall since `arena_init`, measured in
+/// backing-array elements. Returns zero if no nonzero request has failed.
+///
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena in uniform control flow, with the entry point's `ctx`
+/// unchanged. Uses one workgroup barrier and returns a workgroup-uniform value.
+/// Does not clear the record.
 @if(unrestricted_pointer_parameters)
 public fn arena_max_missing(arena: ptr<workgroup, Arena>, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     return workgroupUniformLoad(&(*arena).max_missing);
 }
 
-/// Merges this arena's largest shortfall into `destination` with `atomicMax`.
-/// Workgroup collective; compute stage only. Every lane passes the same
-/// initialized arena, storage atomic and entry-point `ctx` in uniform control
-/// flow. Uses one workgroup barrier and at most one storage atomic operation.
-/// Initialize the destination to zero before dispatch and read it after GPU
-/// completion. Concurrent reporters must use the same capacity and element
-/// units. Reporting is repeatable and clears neither value. It does not publish
-/// other storage writes or signal dispatch completion.
+/// Merges the arena's largest shortfall into `destination` using `atomicMax`.
+///
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and storage atomic in uniform control flow, with the entry
+/// point's `ctx` unchanged. Uses one workgroup barrier and at most one storage
+/// atomic operation.
+///
+/// - Initialize `destination` to zero before dispatch; read it after GPU completion.
+/// - Reporters sharing a destination must use the same capacity and element units.
+/// - Repeated reports are safe and clear neither value.
+/// - Reporting does not publish other storage writes or signal dispatch completion.
 @if(unrestricted_pointer_parameters)
 public fn arena_report_exhaustion(
     arena: ptr<workgroup, Arena>,
