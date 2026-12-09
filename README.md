@@ -17,6 +17,8 @@ Nibe is a toolkit providing reusable algorithms, data structures, and computatio
 
 Nibe aims to make GPU programming more modular, composable, and portable through a comprehensive collection of shader modules that can be imported directly into WESL kernels.
 
+**Status**: Early development. Expect frequent breaking changes until this notice is removed. 
+
 ## Getting Started
 
 - [The Nibe Book](https://phayes.github.io/nibe/) - Comprehensive documentation, concepts, and examples.
@@ -132,8 +134,9 @@ Nibe is under active development, with the following broad priorities (see the [
 2. **Better Memory Management.** Allow users to bring their own buffers (BYOB). Requires naga to support [`unrestricted_pointer_parameters`](https://github.com/gfx-rs/wgpu/issues/5158).
 3. **Introduce kernel-level parallelism.** Extend Nibe beyond individual workgroups to device-wide algorithms and coordinated execution across compute dispatches.
 
-## License
+## AI Usage Policy
+AI use is allowed for the following:
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
-[MIT license](LICENSE-MIT) at your option. Some modules port third-party code;
-their notices are in the module sources.
+ - Code exploration and understanding
+ - Generating tests
+ - Creating normal code / function blocks as long as the code is then reviewed by a human. 
