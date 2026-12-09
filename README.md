@@ -37,7 +37,7 @@ Nibe is built around several principles:
 - **Explicit contracts:** Clearly documented requirements for correctness.
 - **Extensibility:** A shared foundation for increasingly sophisticated GPU kernels.
 
-## Companion Libraries
+## Companion Projects
 
 Nibe is part of a larger effort to enable general purpose GPU programming using WESL. Other projects include:
 
