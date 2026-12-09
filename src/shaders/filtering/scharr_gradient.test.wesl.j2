@@ -1,0 +1,93 @@
+import nibe_gpu::filtering::edge::{scharr_gradient_2d, sobel_gradient_2d};
+
+// Every sample and result here is a small dyadic value, so each result is
+// exact in `f32`. No spacing is 1/32, where `32 * spacing` would be 1 and hide
+// a missing division.
+
+// f = 3x² - 2xy + 5y + 1, with gradient (6x - 2y, -2x + 5).
+fn quadratic(p: vec2f) -> f32 {
+    return 3.0 * p.x * p.x - 2.0 * p.x * p.y + 5.0 * p.y + 1.0;
+}
+
+// f = xy², with gradient (y², 2xy).
+fn x_y_squared(p: vec2f) -> f32 {
+    return p.x * p.y * p.y;
+}
+
+// Samples of `quadratic` at x - h, x and x + h.
+fn quadratic_row(p: vec2f, h: f32) -> vec3f {
+    return vec3f(quadratic(p - vec2f(h, 0.0)), quadratic(p), quadratic(p + vec2f(h, 0.0)));
+}
+
+// Samples of `x_y_squared` at x - h, x and x + h.
+fn x_y_squared_row(p: vec2f, h: f32) -> vec3f {
+    return vec3f(x_y_squared(p - vec2f(h, 0.0)), x_y_squared(p), x_y_squared(p + vec2f(h, 0.0)));
+}
+
+// Distinct samples, worked by hand. Along x the row differences are 3, 5 and
+// 11, so (3·3 + 10·5 + 3·11) / (32 · 0.25) = 11.5. Along y the column
+// differences are 4, 5 and 12, so (3·4 + 10·5 + 3·12) / (32 · 2) = 1.53125.
+// Swapping the axes, the sign or the weights changes the result, and the
+// centre of 100 is ignored.
+@expects(vec2f(11.5, 1.53125))
+fn test_scharr_gradient_2d_weights() -> vec2f {
+    return scharr_gradient_2d(vec3f(1.0, 2.0, 4.0), vec3f(3.0, 100.0, 8.0), vec3f(5.0, 7.0, 16.0), vec2f(0.25, 2.0));
+}
+
+// At (0.5, 3) the gradient is (-3, 4).
+@expects(vec2f(-3.0, 4.0))
+fn test_scharr_gradient_2d_quadratic() -> vec2f {
+    let p = vec2f(0.5, 3.0);
+    let h = vec2f(0.25, 2.0);
+    return scharr_gradient_2d(
+        quadratic_row(p - vec2f(0.0, h.y), h.x),
+        quadratic_row(p, h.x),
+        quadratic_row(p + vec2f(0.0, h.y), h.x),
+        h,
+    );
+}
+
+// For xy² the smoothing across rows gives y² + 3 h.y²/8 along x rather than
+// y²: at (0.5, 1) with h = (0.25, 0.5) it is 1.09375, where the true
+// derivative is 1. Along y the field is quadratic, so the result is exactly
+// 2xy = 1.
+@expects(vec2f(1.09375, 1.0))
+fn test_scharr_gradient_2d_cubic_truncation() -> vec2f {
+    let p = vec2f(0.5, 1.0);
+    let h = vec2f(0.25, 0.5);
+    return scharr_gradient_2d(
+        x_y_squared_row(p - vec2f(0.0, h.y), h.x),
+        x_y_squared_row(p, h.x),
+        x_y_squared_row(p + vec2f(0.0, h.y), h.x),
+        h,
+    );
+}
+
+// f = u³ with u = 2x + y, a ramp at an angle to the grid. At (0.5, 0), where
+// u = 1, the true gradient is (6, 3), whose y/x ratio is 0.5. With unit
+// spacing the samples are the cubes of 1 + 2i + j for i, j in {-1, 0, 1},
+// worked by hand:
+// - Sobel gives (17, 10): ratio 0.588, about 3.9 degrees off the true
+//   direction.
+// - Scharr gives (16.25, 8.5): ratio 0.523, about 1.0 degree off.
+// Swapping the kernels swaps the pairs, so the test fails.
+fn ramp(p: vec2f) -> f32 {
+    let u = 2.0 * p.x + p.y;
+    return u * u * u;
+}
+
+// Samples of `ramp` at x - 1, x and x + 1.
+fn ramp_row(p: vec2f) -> vec3f {
+    return vec3f(ramp(p - vec2f(1.0, 0.0)), ramp(p), ramp(p + vec2f(1.0, 0.0)));
+}
+
+@expects(vec4f(17.0, 10.0, 16.25, 8.5))
+fn test_scharr_gradient_2d_direction_closer_than_sobel() -> vec4f {
+    let p = vec2f(0.5, 0.0);
+    let row_minus = ramp_row(p - vec2f(0.0, 1.0));
+    let row_centre = ramp_row(p);
+    let row_plus = ramp_row(p + vec2f(0.0, 1.0));
+    let sobel = sobel_gradient_2d(row_minus, row_centre, row_plus, vec2f(1.0));
+    let scharr = scharr_gradient_2d(row_minus, row_centre, row_plus, vec2f(1.0));
+    return vec4f(sobel, scharr);
+}
