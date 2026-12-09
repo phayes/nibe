@@ -5,6 +5,7 @@ import nibe_gpu::memory::stride::{
     mirror_index_2d, mirror_index_3d,
     reflect_index_2d, reflect_index_3d,
     mirror_clamp_index_2d, mirror_clamp_index_3d,
+    border_index_2d, border_index_3d,
 };
 
 // Each case gives a name, grid sizes (`dims`), and expected `strides`.
@@ -512,4 +513,97 @@ fn mirror_clamp_reference_3d(coord: vec3i, size: vec3i) -> vec3i {
         mirror_clamp_reference(coord.y, size.y),
         mirror_clamp_reference(coord.z, size.z),
     );
+}
+
+// Cases contain a name, signed `coord`, `dims`, and expected result, all
+// worked out by hand. An outside coordinate gives `0xffffffff` in every
+// component, written as `4294967295` so the constant's value is checked too.
+// Single-axis cases (`minus_one_y`, `at_extent_z`) check that one outside
+// component replaces the whole result. The `huge` cases use grid sizes above
+// the `i32` range, where a negative component reinterpreted as unsigned would
+// fall below `dims` without its own sign test.
+{% set outside2 = [4294967295, 4294967295] %}
+{% set outside3 = [4294967295, 4294967295, 4294967295] %}
+{% set border_cases = [
+    ("2d_origin", [0, 0], [5, 3], [0, 0]),
+    ("2d_last", [4, 2], [5, 3], [4, 2]),
+    ("2d_inside", [3, 1], [5, 3], [3, 1]),
+    ("2d_minus_one_x", [-1, 1], [5, 3], outside2),
+    ("2d_minus_one_y", [2, -1], [5, 3], outside2),
+    ("2d_at_extent_x", [5, 1], [5, 3], outside2),
+    ("2d_at_extent_y", [2, 3], [5, 3], outside2),
+    ("2d_both_outside", [-1, 3], [5, 3], outside2),
+    ("2d_i32_limits", [2147483647, -2147483648], [5, 3], outside2),
+    ("2d_unit_all", [0, 0], [1, 1], [0, 0]),
+    ("2d_unit_at_extent", [1, 0], [1, 1], outside2),
+    ("2d_unit_minus_one", [0, -1], [1, 1], outside2),
+    ("2d_huge_inside", [2147483647, 0], [4294967295, 1], [2147483647, 0]),
+    ("2d_huge_edge", [2147483647, 2147483646], [2147483648, 2147483647], [2147483647, 2147483646]),
+    ("2d_huge_at_extent", [0, 2147483647], [1, 2147483647], outside2),
+    ("2d_huge_minus_two", [-2, 0], [4294967295, 1], outside2),
+    ("2d_huge_i32_min", [0, -2147483648], [1, 2147483649], outside2),
+    ("3d_origin", [0, 0, 0], [5, 3, 4], [0, 0, 0]),
+    ("3d_last", [4, 2, 3], [5, 3, 4], [4, 2, 3]),
+    ("3d_inside", [3, 1, 2], [5, 3, 4], [3, 1, 2]),
+    ("3d_minus_one_z", [1, 1, -1], [5, 3, 4], outside3),
+    ("3d_at_extent_z", [1, 1, 4], [5, 3, 4], outside3),
+    ("3d_at_extent_y", [1, 3, 1], [5, 3, 4], outside3),
+    ("3d_i32_limits", [-2147483648, 2147483647, 0], [5, 3, 4], outside3),
+    ("3d_unit_all", [0, 0, 0], [1, 1, 1], [0, 0, 0]),
+    ("3d_unit_z", [5, 6, 1], [6, 7, 1], outside3),
+    ("3d_huge_inside", [2147483647, 2147483647, 5], [4294967295, 4294967295, 4294967295], [2147483647, 2147483647, 5]),
+    ("3d_huge_minus_two", [0, 0, -2], [1, 1, 4294967295], outside3),
+] %}
+
+{% for name, coord, dims, expected in border_cases %}
+{% set n = coord | length %}
+
+@expects({{ literal("vec" ~ n ~ "u", expected) }})
+fn test_border_index_{{ name }}() -> vec{{ n }}u {
+    return border_index_{{ n }}d({{ literal("vec" ~ n ~ "i", coord) }}, {{ literal("vec" ~ n ~ "u", dims) }});
+}
+{% endfor %}
+
+// Each lane tests a different coordinate. Each axis cycles from `-1` through
+// the grid to `dims`, with cycle lengths 7, 5 and 4: every axis crosses both
+// edges within its first 7 lanes. The cycle lengths share no factors, so
+// within 35 lanes (2D) and 140 lanes (3D) every combination of inside, below
+// and beyond across the axes appears. Each result is compared with a reference
+// that tests each axis with signed arithmetic.
+@expects(vec2<bool>(true))
+fn test_border_index_lane_sweep(lane: u32) -> vec2<bool> {
+    let step = i32(lane);
+
+    let a_coord = vec2i(step % 7i - 1i, step % 5i - 1i);
+    let a_dims = vec2i(5i, 3i);
+    let a = border_index_2d(a_coord, vec2u(a_dims));
+    let a_ok = all(a == border_reference_2d(a_coord, a_dims));
+
+    let b_coord = vec3i(step % 7i - 1i, step % 5i - 1i, step % 4i - 1i);
+    let b_dims = vec3i(5i, 3i, 2i);
+    let b = border_index_3d(b_coord, vec3u(b_dims));
+    let b_ok = all(b == border_reference_3d(b_coord, b_dims));
+
+    return vec2(a_ok, b_ok);
+}
+
+// True when `i` is a valid index on an axis of `size` elements.
+fn border_reference_inside(i: i32, size: i32) -> bool {
+    return i >= 0i && i < size;
+}
+
+fn border_reference_2d(coord: vec2i, size: vec2i) -> vec2u {
+    if (border_reference_inside(coord.x, size.x) && border_reference_inside(coord.y, size.y)) {
+        return vec2u(coord);
+    }
+    return vec2u(4294967295u);
+}
+
+fn border_reference_3d(coord: vec3i, size: vec3i) -> vec3u {
+    if (border_reference_inside(coord.x, size.x)
+        && border_reference_inside(coord.y, size.y)
+        && border_reference_inside(coord.z, size.z)) {
+        return vec3u(coord);
+    }
+    return vec3u(4294967295u);
 }
