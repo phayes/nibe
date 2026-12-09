@@ -473,8 +473,10 @@ mesh-specific and stay in MOPMesh.
 
     Done: `encoding` (quantization, normalized integers, octahedral,
     hemi-octahedral and spherical-cap encoding, magnitude-ordered vector
-    packing for `atomicMax`, and value-and-delta pairs in `encoding::pack`;
-    ordered floats live in `bits::float::ordered`), `diff::stencil` (grid
+    packing for `atomicMax`, value-and-delta pairs in `encoding::pack`, and
+    `rgb9e5ufloat`, `rg11b10ufloat` and `rgb10a2unorm` texel words in
+    `encoding::texture_format`; ordered floats live in
+    `bits::float::ordered`), `diff::stencil` (grid
     stencils: central-difference gradient, Laplacian, divergence and curl),
     `rand` (PCG32 generator,
     uniform, Gaussian and exponential distributions, low-discrepancy sequences including the
@@ -493,7 +495,6 @@ mesh-specific and stay in MOPMesh.
     Remaining:
 
     - linalg — Decompositions, linear systems and eigenvalues.
-    - encoding — Compact numeric formats.
     - rand — The exponential distribution's PDF and CDF, and the truncated
       (pbrt's "trimmed") exponential with its PDF and CDF, are done in
       `rand::distribution`. A log-density was considered and dropped: the
@@ -519,7 +520,7 @@ mesh-specific and stay in MOPMesh.
     circumradius; 2D line intersection and point–line distances), `transforms`
     (quaternions, rotations, orthonormal, tangent and look-at frames, similarity
     and affine transforms, normal transforms, projection matrices, linear depth
-    and motion vectors), `math::vector` `angle_between`, `collections` (bitset
+    and motion vectors, spherical and cylindrical coordinates), `math::vector` `angle_between`, `collections` (bitset
     with atomic set, clear and claim, CSR rows, hash-table probing, a
     concurrent hash table, a step-at-a-time binary search over sorted
     keys), `spatial` (bounded and unbounded grid cells and cell ranges,
@@ -583,9 +584,10 @@ mesh-specific and stay in MOPMesh.
 
     Done: `curve` (quadratic and cubic Bézier with derivatives and de Casteljau
     split, Hermite and Catmull–Rom, arc length by Gauss–Legendre quadrature,
-    rotation-minimizing frames) and `noise` (split coordinates; gradient, value,
-    seeded simplex, cellular and periodic noise; fBm, ridged, turbulence and
-    derivative-damped fBm), and `colour` (sRGB transfer curves extended to
+    rotation-minimizing frames, bilinear and bicubic Bézier patches with partial
+    derivatives and normals) and `noise` (split coordinates; gradient, 1D to 3D
+    value, seeded simplex, cellular and periodic noise; 2D and 3D fBm, ridged,
+    turbulence and domain warp, and 2D derivative-damped fBm), and `colour` (sRGB transfer curves extended to
     negative values, with `vec4f` variants that leave alpha unchanged,
     Rec. 709 luminance, cosine palette, and in `colour::adjust` retinting,
     luminance-preserving tint and luminance banding). See the
@@ -596,7 +598,13 @@ mesh-specific and stay in MOPMesh.
 
     - numerics — Root finding, numerical integration, optimization and differential equation solvers.
     - signal — Fourier transforms, convolution, correlation and window functions.
-    - curve — Parametric surfaces.
+    - curve — Follow-ups to `curve::bezier_patch`: public second
+      derivatives (`uu`, `vv` and the mixed `uv`) for curvature, and one
+      evaluator that returns the point and both partial derivatives together.
+    - noise — Follow-ups: periodic (tileable) value noise; a second derivative
+      for 1D value noise; a vector-valued gradient noise, which would cut the
+      3D domain warp from four fBm sums to about two; two-level and
+      progressive warps; ping-pong and weighted-strength fractal sums.
     - colour — Other colour spaces (HSL and HSV are done in
       `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations

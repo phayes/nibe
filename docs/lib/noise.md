@@ -247,16 +247,17 @@ missed, giving a slightly larger result.
 Fractal sums of noise ([fBm](https://en.wikipedia.org/wiki/Fractional_Brownian_motion)): several octaves of noise at doubling
 frequencies and shrinking amplitudes, for detail at many scales.
 
-- `fbm_gradient_split` sums 2D [gradient noise](https://en.wikipedia.org/wiki/Gradient_noise) from `nibe_gpu::noise::gradient`
-  at a split coordinate, doubling the frequency exactly each octave, so
-  detail doesn't fade far from the origin.
-- `fbm_gradient` sums 2D gradient noise at an `f32` position, with any
+- `fbm_gradient_split` sums 2D or 3D [gradient noise](https://en.wikipedia.org/wiki/Gradient_noise) from
+  `nibe_gpu::noise::gradient` at a split coordinate, doubling the frequency
+  exactly each octave, so detail doesn't fade far from the origin.
+- `fbm_gradient` sums 2D or 3D gradient noise at an `f32` position, with any
   [lacunarity](https://en.wikipedia.org/wiki/Lacunarity) (frequency ratio) and a rotation between octaves.
 - `ridged_gradient_split` turns each octave's zero crossings into sharp
   crests, for mountain ridges; `turbulence_gradient_split` sums each
   octave's magnitude, for billowing clouds and fire.
 - `eroded_gradient_split` damps each octave where the octaves below it are
   steep, for terrain with smooth slopes and detailed valleys and crests.
+  It is 2D only.
 - `warp_gradient_split` samples fBm at a position moved by more fBm, for
   swirling, folded patterns.
 - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
@@ -290,8 +291,9 @@ fn value_fbm(p: Split_vec2f, seed: u32) -> f32 {
 ```
 
 Every sum is divided by the total amplitude. fBm, turbulence and eroded
-noise then stay within the range of one octave of 2D gradient noise: at most
-`sqrt(2) / 2`, about `0.7071`, in magnitude. Ridged noise is from `0` to `1`.
+noise then stay within the range of one octave of gradient noise: at most
+`sqrt(2) / 2`, about `0.7071`, in magnitude in 2D, and `sqrt(3) / 2`, about
+`0.8660`, in 3D. Ridged noise is from `0` to `1`.
 
 ### eroded_gradient_split
 
@@ -309,8 +311,9 @@ of `0` gives the same noise as `fbm_gradient_split`, up to rounding.
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. `erosion` is the strength of the damping, from
-`0` to 2^90.
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+`erosion` is the strength of the damping, from `0` to 2^90.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -351,8 +354,9 @@ damping's own rate of change, from each octave's second derivatives.
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. `erosion` is the strength of the damping, from
-`0` to 2^90.
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+`erosion` is the strength of the damping, from `0` to 2^90.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -375,17 +379,10 @@ public fn eroded_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u
 
 ### fbm_gradient
 
-Returns fractal 2D gradient noise at `position` for `seed`.
-
 Octave `i`, from `0`, samples `gradient_noise` at
 `(lacunarity * rotation)^i * position` shifted by
 `fractal_octave_offset(seed, i)`, with seed `fractal_octave_seed(seed, i)`,
 and amplitude `gain^i`.
-
-`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
-count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. The sum is divided by the total amplitude, so it is
-at most `sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
 
 `lacunarity` is each octave's frequency relative to the one before, at least
 `1`; values just off `2`, such as `2.03`, keep octave lattices from lining up.
@@ -413,22 +410,47 @@ position of 2^16 is already rounded to 2^-7 of a cell. Use
 public fn fbm_gradient_vec2f(position: vec2f, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: mat2x2f) -> f32
 ```
 
+Returns fractal 2D gradient noise at `position` for `seed`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_vec3f">
+
+#### `nibe_gpu::noise::fractal::fbm_gradient_vec3f`
+
+```wgsl
+@must_use
+public fn fbm_gradient_vec3f(position: vec3f, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: mat3x3f) -> f32
+```
+
+Returns fractal 3D gradient noise at `position` for `seed`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
+
+A ready-made `rotation` is a turn of 60 degrees about the `(1, 1, 1)`
+diagonal, given by columns:
+`(1.0 / 3.0) * mat3x3f(vec3f(2.0, 2.0, -1.0), vec3f(-1.0, 2.0, 2.0), vec3f(2.0, -1.0, 2.0))`.
+
 </div>
 
 </div>
 
 ### fbm_gradient_grad
 
-Returns fractal 2D gradient noise at `position` for `seed`, with its
-gradient: `(value, d/dx, d/dy)`.
-
 The value is the same as `fbm_gradient` gives, up to rounding. The gradient
 is the rate of change per unit of `position`, along each axis.
-
-`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
-count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. The sum is divided by the total amplitude, so it is
-at most `sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
 
 `lacunarity` is each octave's frequency relative to the one before, at least
 `1`; values just off `2`, such as `2.03`, keep octave lattices from lining up.
@@ -456,23 +478,51 @@ position of 2^16 is already rounded to 2^-7 of a cell. Use
 public fn fbm_gradient_grad_vec2f(position: vec2f, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: mat2x2f) -> vec3f
 ```
 
+Returns fractal 2D gradient noise at `position` for `seed`, with its
+gradient: `(value, d/dx, d/dy)`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_grad_vec3f">
+
+#### `nibe_gpu::noise::fractal::fbm_gradient_grad_vec3f`
+
+```wgsl
+@must_use
+public fn fbm_gradient_grad_vec3f(position: vec3f, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: mat3x3f) -> vec4f
+```
+
+Returns fractal 3D gradient noise at `position` for `seed`, with its
+gradient: `(value, d/dx, d/dy, d/dz)`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
+
+A ready-made `rotation` is a turn of 60 degrees about the `(1, 1, 1)`
+diagonal, given by columns:
+`(1.0 / 3.0) * mat3x3f(vec3f(2.0, 2.0, -1.0), vec3f(-1.0, 2.0, 2.0), vec3f(2.0, -1.0, 2.0))`.
+
 </div>
 
 </div>
 
 ### fbm_gradient_split
 
-Returns fractal 2D gradient noise at split coordinate `p` for `seed`.
-
 Octave `i`, from `0`, samples `gradient_noise_split` at `2^i p` shifted by
 `fractal_octave_offset(seed, i)`, with seed `fractal_octave_seed(seed, i)`,
 and amplitude `gain^i`. Doubling is exact, so every octave keeps full detail
 at any distance from the origin.
-
-`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
-count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. The sum is divided by the total amplitude, so it is
-at most `sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -489,22 +539,43 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 public fn fbm_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> f32
 ```
 
+Returns fractal 2D gradient noise at split coordinate `p` for `seed`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_vec3f">
+
+#### `nibe_gpu::noise::fractal::fbm_gradient_split_vec3f`
+
+```wgsl
+@must_use
+public fn fbm_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> f32
+```
+
+Returns fractal 3D gradient noise at split coordinate `p` for `seed`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
+
 </div>
 
 </div>
 
 ### fbm_gradient_split_grad
 
-Returns fractal 2D gradient noise at split coordinate `p` for `seed`, with
-its gradient: `(value, d/dx, d/dy)`.
-
 The value is the same as `fbm_gradient_split` gives, up to rounding. The
 gradient is the rate of change per cell of `p`, along each axis.
-
-`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
-count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`. The sum is divided by the total amplitude, so it is
-at most `sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -520,6 +591,37 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 @must_use
 public fn fbm_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> vec3f
 ```
+
+Returns fractal 2D gradient noise at split coordinate `p` for `seed`, with
+its gradient: `(value, d/dx, d/dy)`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(2) / 2`, about `0.7071`, in magnitude, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec3f">
+
+#### `nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec3f`
+
+```wgsl
+@must_use
+public fn fbm_gradient_split_grad_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> vec4f
+```
+
+Returns fractal 3D gradient noise at split coordinate `p` for `seed`, with
+its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+The sum is divided by the total amplitude, so it is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
 
 </div>
 
@@ -586,17 +688,6 @@ public fn fractal_octave_seed_u32(seed: u32, octave: u32) -> u32
 
 ### ridged_gradient_split
 
-Returns ridged fractal 2D gradient noise at split coordinate `p` for
-`seed`.
-
-Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
-`r = max(1 - sqrt(2) |n|, 0)^2`: `1` where `n` crosses zero, falling to `0`
-at the noise's largest magnitude. Each crest is weighted by the one below
-it, `w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
-octave, so higher octaves add detail along ridges and less in valleys. The
-result is the sum of `gain^i * r * w`, divided by the total amplitude, from
-`0` to `1`, up to rounding.
-
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
 before, and `feedback` how strongly each crest is weighted by the one below;
@@ -617,14 +708,8 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 public fn ridged_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, feedback: f32) -> f32
 ```
 
-</div>
-
-</div>
-
-### ridged_gradient_split_grad
-
 Returns ridged fractal 2D gradient noise at split coordinate `p` for
-`seed`, with its gradient: `(value, d/dx, d/dy)`.
+`seed`.
 
 Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
 `r = max(1 - sqrt(2) |n|, 0)^2`: `1` where `n` crosses zero, falling to `0`
@@ -633,6 +718,35 @@ it, `w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
 octave, so higher octaves add detail along ridges and less in valleys. The
 result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 `0` to `1`, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_vec3f">
+
+#### `nibe_gpu::noise::fractal::ridged_gradient_split_vec3f`
+
+```wgsl
+@must_use
+public fn ridged_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32, feedback: f32) -> f32
+```
+
+Returns ridged fractal 3D gradient noise at split coordinate `p` for
+`seed`.
+
+Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
+`r = max(1 - sqrt(2) |n|, 0)^2`, the same as in 2D: `1` where `n` crosses
+zero, falling to `0` where `|n|` reaches `sqrt(2) / 2`, about `0.7071`, and
+`0` beyond. Each crest is weighted by the one below it,
+`w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
+octave, so higher octaves add detail along ridges and less in valleys. The
+result is the sum of `gain^i * r * w`, divided by the total amplitude, from
+`0` to `1`, up to rounding.
+
+</div>
+
+</div>
+
+### ridged_gradient_split_grad
 
 The value is the same as `ridged_gradient_split` gives, up to rounding. The
 gradient is the rate of change per cell of `p`. On a crest, where an
@@ -659,23 +773,50 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 public fn ridged_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, feedback: f32) -> vec3f
 ```
 
+Returns ridged fractal 2D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy)`.
+
+Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
+`r = max(1 - sqrt(2) |n|, 0)^2`: `1` where `n` crosses zero, falling to `0`
+at the noise's largest magnitude. Each crest is weighted by the one below
+it, `w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
+octave, so higher octaves add detail along ridges and less in valleys. The
+result is the sum of `gain^i * r * w`, divided by the total amplitude, from
+`0` to `1`, up to rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec3f">
+
+#### `nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec3f`
+
+```wgsl
+@must_use
+public fn ridged_gradient_split_grad_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32, feedback: f32) -> vec4f
+```
+
+Returns ridged fractal 3D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
+`r = max(1 - sqrt(2) |n|, 0)^2`, the same as in 2D: `1` where `n` crosses
+zero, falling to `0` where `|n|` reaches `sqrt(2) / 2`, about `0.7071`, and
+`0` beyond. Each crest is weighted by the one below it,
+`w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
+octave, so higher octaves add detail along ridges and less in valleys. The
+result is the sum of `gain^i * r * w`, divided by the total amplitude, from
+`0` to `1`, up to rounding.
+
 </div>
 
 </div>
 
 ### turbulence_gradient_split
 
-Returns turbulence from 2D gradient noise at split coordinate `p` for
-`seed`.
-
-Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
-is summed with amplitude `gain^i`. The sum is divided by the total
-amplitude, so the result is from `0` to `sqrt(2) / 2`, about `0.7071`, up to
-rounding.
-
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`.
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -692,19 +833,38 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 public fn turbulence_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> f32
 ```
 
-</div>
-
-</div>
-
-### turbulence_gradient_split_grad
-
 Returns turbulence from 2D gradient noise at split coordinate `p` for
-`seed`, with its gradient: `(value, d/dx, d/dy)`.
+`seed`.
 
 Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
 is summed with amplitude `gain^i`. The sum is divided by the total
 amplitude, so the result is from `0` to `sqrt(2) / 2`, about `0.7071`, up to
 rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_vec3f">
+
+#### `nibe_gpu::noise::fractal::turbulence_gradient_split_vec3f`
+
+```wgsl
+@must_use
+public fn turbulence_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> f32
+```
+
+Returns turbulence from 3D gradient noise at split coordinate `p` for
+`seed`.
+
+Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
+is summed with amplitude `gain^i`. The sum is divided by the total
+amplitude, so the result is from `0` to `sqrt(3) / 2`, about `0.8660`, up to
+rounding.
+
+</div>
+
+</div>
+
+### turbulence_gradient_split_grad
 
 The value is the same as `turbulence_gradient_split` gives, up to rounding.
 The gradient is the rate of change per cell of `p`. Where an octave's noise
@@ -713,7 +873,8 @@ that octave's slope.
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`.
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -730,11 +891,54 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 public fn turbulence_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> vec3f
 ```
 
+Returns turbulence from 2D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy)`.
+
+Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
+is summed with amplitude `gain^i`. The sum is divided by the total
+amplitude, so the result is from `0` to `sqrt(2) / 2`, about `0.7071`, up to
+rounding.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec3f">
+
+#### `nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec3f`
+
+```wgsl
+@must_use
+public fn turbulence_gradient_split_grad_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> vec4f
+```
+
+Returns turbulence from 3D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
+is summed with amplitude `gain^i`. The sum is divided by the total
+amplitude, so the result is from `0` to `sqrt(3) / 2`, about `0.8660`, up to
+rounding.
+
 </div>
 
 </div>
 
 ### warp_gradient_split
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+
+<div class="nibe-variants" data-family="warp_gradient_split" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec2f">
+
+#### `nibe_gpu::noise::fractal::warp_gradient_split_vec2f`
+
+```wgsl
+@must_use
+public fn warp_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strength: f32, offset_x: vec2f, offset_y: vec2f) -> f32
+```
 
 Returns domain-warped fractal 2D gradient noise at split coordinate `p` for
 `seed`: fBm sampled at a position moved by more fBm, for swirling, folded
@@ -749,10 +953,6 @@ samples are unrelated. `strength` is in cells: each displacement is at most
 `0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about `0.7071`,
 in magnitude, up to rounding.
 
-`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
-count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`.
-
 Requires, where `n` is the number of octaves summed:
 - finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
   2^20;
@@ -761,16 +961,37 @@ Requires, where `n` is the number of octaves summed:
   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
   domain.
 
-<div class="nibe-variants" data-family="warp_gradient_split" data-axes="type">
+</div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec2f">
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec3f">
 
-#### `nibe_gpu::noise::fractal::warp_gradient_split_vec2f`
+#### `nibe_gpu::noise::fractal::warp_gradient_split_vec3f`
 
 ```wgsl
 @must_use
-public fn warp_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strength: f32, offset_x: vec2f, offset_y: vec2f) -> f32
+public fn warp_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32, strength: f32, offset_x: vec3f, offset_y: vec3f, offset_z: vec3f) -> f32
 ```
+
+Returns domain-warped fractal 3D gradient noise at split coordinate `p` for
+`seed`: fBm sampled at a position moved by more fBm, for swirling, folded
+patterns such as marble, smoke or eroded rock.
+
+The position is first moved by `strength` times three fBm samples: at `p`
+shifted by `offset_x`, `offset_y` and `offset_z`, for the x, y and z
+displacements. The result is `fbm_gradient_split` at the moved position.
+All four samples use `seed`, `octaves` and `gain`; pick offsets several
+cells apart, such as `(5.2, 1.3, 2.8)`, `(-17.7, 9.2, 4.1)` and
+`(8.3, -2.8, -11.4)`, so the samples are unrelated. `strength` is in cells:
+each displacement is at most `0.8660 * |strength|`. The result is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
+
+Requires, where `n` is the number of octaves summed:
+- finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
+  `|strength|` at most 2^20;
+- every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
+  `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
+  `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
+  sample is within `fbm_gradient_split`'s domain.
 
 </div>
 
@@ -778,33 +999,14 @@ public fn warp_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gai
 
 ### warp_gradient_split_grad
 
-Returns domain-warped fractal 2D gradient noise at split coordinate `p` for
-`seed`, with its gradient: `(value, d/dx, d/dy)`.
-
 The value is the same as `warp_gradient_split` gives, up to rounding. The
 gradient is the full analytic derivative per cell of `p`, by the chain
 rule: it includes how the displacement changes with `p`.
 
-The position is first moved by `strength` times two fBm samples: one at `p`
-shifted by `offset_x`, for the x displacement, and one at `p` shifted by
-`offset_y`, for the y displacement. The result is `fbm_gradient_split` at
-the moved position. All three samples use `seed`, `octaves` and `gain`; pick
-offsets several cells apart, such as `(5.2, 1.3)` and `(-17.7, 9.2)`, so the
-samples are unrelated. `strength` is in cells: each displacement is at most
-`0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about `0.7071`,
-in magnitude, up to rounding.
-
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
-before, from `0` to `1`.
-
-Requires, where `n` is the number of octaves summed:
-- finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-  2^20;
-- every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
-  `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
-  to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
-  domain.
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 
 <div class="nibe-variants" data-family="warp_gradient_split_grad" data-axes="type">
 
@@ -816,6 +1018,57 @@ Requires, where `n` is the number of octaves summed:
 @must_use
 public fn warp_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strength: f32, offset_x: vec2f, offset_y: vec2f) -> vec3f
 ```
+
+Returns domain-warped fractal 2D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy)`.
+
+The position is first moved by `strength` times two fBm samples: one at `p`
+shifted by `offset_x`, for the x displacement, and one at `p` shifted by
+`offset_y`, for the y displacement. The result is `fbm_gradient_split` at
+the moved position. All three samples use `seed`, `octaves` and `gain`; pick
+offsets several cells apart, such as `(5.2, 1.3)` and `(-17.7, 9.2)`, so the
+samples are unrelated. `strength` is in cells: each displacement is at most
+`0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about `0.7071`,
+in magnitude, up to rounding.
+
+Requires, where `n` is the number of octaves summed:
+- finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
+  2^20;
+- every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
+  `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
+  to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
+  domain.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f">
+
+#### `nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f`
+
+```wgsl
+@must_use
+public fn warp_gradient_split_grad_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32, strength: f32, offset_x: vec3f, offset_y: vec3f, offset_z: vec3f) -> vec4f
+```
+
+Returns domain-warped fractal 3D gradient noise at split coordinate `p` for
+`seed`, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+The position is first moved by `strength` times three fBm samples: at `p`
+shifted by `offset_x`, `offset_y` and `offset_z`, for the x, y and z
+displacements. The result is `fbm_gradient_split` at the moved position.
+All four samples use `seed`, `octaves` and `gain`; pick offsets several
+cells apart, such as `(5.2, 1.3, 2.8)`, `(-17.7, 9.2, 4.1)` and
+`(8.3, -2.8, -11.4)`, so the samples are unrelated. `strength` is in cells:
+each displacement is at most `0.8660 * |strength|`. The result is at most
+`sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
+
+Requires, where `n` is the number of octaves summed:
+- finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
+  `|strength|` at most 2^20;
+- every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
+  `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
+  `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
+  sample is within `fbm_gradient_split`'s domain.
 
 </div>
 
@@ -1764,7 +2017,7 @@ public fn split_translate_vec3f(split: Split_vec3f, offset: vec3f) -> Split_vec3
 
 ## Module `noise/value`
 
-Value noise in 2D and 3D, with analytic gradients.
+Value noise in 1D, 2D and 3D, with analytic gradients.
 
 [Value noise](https://en.wikipedia.org/wiki/Value_noise) gives smoothly varying [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values: every integer
 lattice point gets a pseudo-random value from `seed`, from `-1` to just
@@ -1776,8 +2029,10 @@ the position to choose their size.
 - `value_noise` takes an `f32` position. It's convenient near the origin,
   but loses detail as the position grows.
 - `value_noise_split` takes a split coordinate from `nibe_gpu::noise::split`,
-  and keeps full detail at any distance from the origin.
-- The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
+  and keeps full detail at any distance from the origin. It's available in
+  2D and 3D only.
+- The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
+  or in 1D the derivative.
 
 ```wesl
 import nibe_gpu::noise::value::value_noise_grad_vec3f;
@@ -1795,14 +2050,27 @@ The same position and seed give the same result on every device, up to
 
 ### value_noise
 
-The same as `value_noise_split` at `split_from(position)`.
-
-Requires finite `position` with every component above the `i32` minimum and
-below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
-split version there.
-
 <div class="nibe-variants" data-family="value_noise" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_f32">
+
+#### `nibe_gpu::noise::value::value_noise_f32`
+
+```wgsl
+@must_use
+public fn value_noise_f32(position: f32, seed: u32) -> f32
+```
+
+Returns 1D value noise at `position` for `seed`.
+
+The result is from `-1` to below `1`, up to rounding, and equals the lattice
+value at each lattice point. It has continuous first and second derivatives.
+
+Requires finite `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+the position is already rounded to 2^-7 of a cell.
+
+</div>
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_vec2f">
 
@@ -1814,6 +2082,13 @@ public fn value_noise_vec2f(position: vec2f, seed: u32) -> f32
 ```
 
 Returns 2D value noise at `position` for `seed`.
+
+The same as `value_noise_split` at `split_from(position)`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
 
 </div>
 
@@ -1828,20 +2103,42 @@ public fn value_noise_vec3f(position: vec3f, seed: u32) -> f32
 
 Returns 3D value noise at `position` for `seed`.
 
-</div>
-
-</div>
-
-### value_noise_grad
-
-The same as `value_noise_split_grad` at `split_from(position)`.
+The same as `value_noise_split` at `split_from(position)`.
 
 Requires finite `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
 
+</div>
+
+</div>
+
+### value_noise_grad
+
 <div class="nibe-variants" data-family="value_noise_grad" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_f32">
+
+#### `nibe_gpu::noise::value::value_noise_grad_f32`
+
+```wgsl
+@must_use
+public fn value_noise_grad_f32(position: f32, seed: u32) -> vec2f
+```
+
+Returns 1D value noise at `position` for `seed`, with its derivative:
+`(value, d/dx)`.
+
+The value is the same as `value_noise` gives, up to rounding. The
+derivative is the rate of change per cell, and is zero at lattice points.
+For noise sampled at `position * k`, multiply the derivative by `k`.
+
+Requires finite `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+the position is already rounded to 2^-7 of a cell.
+
+</div>
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_vec2f">
 
@@ -1854,6 +2151,13 @@ public fn value_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f
 
 Returns 2D value noise at `position` for `seed`, with its gradient:
 `(value, d/dx, d/dy)`.
+
+The same as `value_noise_split_grad` at `split_from(position)`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
 
 </div>
 
@@ -1868,6 +2172,13 @@ public fn value_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f
 
 Returns 3D value noise at `position` for `seed`, with its gradient:
 `(value, d/dx, d/dy, d/dz)`.
+
+The same as `value_noise_split_grad` at `split_from(position)`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
 
 </div>
 

@@ -1,0 +1,27 @@
+{#
+  Central-difference gradients of scalar functions, for checking analytic
+  gradients. Import the macro, then call it once per function at module scope,
+  with a call block that renders the function at a moved point:
+
+      {% from "testing/central_differences.j2" import define_central_gradient %}
+      {% call(e) define_central_gradient("central_grad_vec2f", "vec2f", "vec2f", 2, "h", ", seed: u32") -%}
+          simplex_noise_vec2f(p + {{ e }}, seed)
+      {%- endcall %}
+
+  This defines `fn name(p: point_type, params) -> vector_type`, whose component
+  `k` is `(f(p + h e_k) - f(p - h e_k)) / (2 h)`, with `e_k` the unit vector
+  along axis `k` and `h` the WGSL expression `step`. The call block receives
+  the WGSL expression `e` or `-e` for the displacement `h e_k` or `-h e_k`,
+  and must add it to `p`, or to `p.fraction` for a split coordinate.
+#}
+{% macro define_central_gradient(name, point_type, vector_type, lanes, step, params="") -%}
+fn {{ name }}(p: {{ point_type }}{{ params }}) -> {{ vector_type }} {
+    var g = {{ vector_type }}(0.0);
+    for (var k = 0u; k < {{ lanes }}u; k++) {
+        var e = {{ vector_type }}(0.0);
+        e[k] = {{ step }};
+        g[k] = {{ caller("e") }} - {{ caller("-e") }};
+    }
+    return g / (2.0 * {{ step }});
+}
+{%- endmacro %}

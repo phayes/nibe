@@ -140,18 +140,14 @@ fn test_simplex_noise_continuous_at_ties_vec3f() -> vec3<bool> {
 
 const h = 0.0078125;
 
-fn central_grad_vec2f(p: vec2f, seed: u32) -> vec2f {
-    let dx = simplex_noise_vec2f(p + vec2f(h, 0.0), seed) - simplex_noise_vec2f(p - vec2f(h, 0.0), seed);
-    let dy = simplex_noise_vec2f(p + vec2f(0.0, h), seed) - simplex_noise_vec2f(p - vec2f(0.0, h), seed);
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% from "testing/central_differences.j2" import define_central_gradient %}
+{% for n in [2, 3, 4] %}
+{% set v = "vec" ~ n ~ "f" %}
+{% call(e) define_central_gradient("central_grad_" ~ v, v, v, n, "h", ", seed: u32") -%}
+simplex_noise_vec{{ n }}f(p + {{ e }}, seed)
+{%- endcall %}
 
-fn central_grad_vec3f(p: vec3f, seed: u32) -> vec3f {
-    let dx = simplex_noise_vec3f(p + vec3f(h, 0.0, 0.0), seed) - simplex_noise_vec3f(p - vec3f(h, 0.0, 0.0), seed);
-    let dy = simplex_noise_vec3f(p + vec3f(0.0, h, 0.0), seed) - simplex_noise_vec3f(p - vec3f(0.0, h, 0.0), seed);
-    let dz = simplex_noise_vec3f(p + vec3f(0.0, 0.0, h), seed) - simplex_noise_vec3f(p - vec3f(0.0, 0.0, h), seed);
-    return vec3f(dx, dy, dz) / (2.0 * h);
-}
+{% endfor %}
 
 @expects(vec4<bool>(true))
 fn test_simplex_noise_grad_matches_differences() -> vec4<bool> {
@@ -232,14 +228,8 @@ fn test_simplex_noise_continuous_at_ties_vec4f() -> vec4<bool> {
 
 // The gradient against central differences of the value with `h = 2^-7`.
 // Sampling the reference found third derivatives below 290, so truncation is
-// below 3.0e-3 and rounding adds 5.1e-4. Tolerance 1e-2.
-fn central_grad_vec4f(p: vec4f, seed: u32) -> vec4f {
-    let dx = simplex_noise_vec4f(p + vec4f(h, 0.0, 0.0, 0.0), seed) - simplex_noise_vec4f(p - vec4f(h, 0.0, 0.0, 0.0), seed);
-    let dy = simplex_noise_vec4f(p + vec4f(0.0, h, 0.0, 0.0), seed) - simplex_noise_vec4f(p - vec4f(0.0, h, 0.0, 0.0), seed);
-    let dz = simplex_noise_vec4f(p + vec4f(0.0, 0.0, h, 0.0), seed) - simplex_noise_vec4f(p - vec4f(0.0, 0.0, h, 0.0), seed);
-    let dw = simplex_noise_vec4f(p + vec4f(0.0, 0.0, 0.0, h), seed) - simplex_noise_vec4f(p - vec4f(0.0, 0.0, 0.0, h), seed);
-    return vec4f(dx, dy, dz, dw) / (2.0 * h);
-}
+// below 3.0e-3 and rounding adds 5.1e-4. Tolerance 1e-2. `central_grad_vec4f`
+// is defined above.
 
 @expects(vec2<bool>(true))
 fn test_simplex_noise_grad_matches_differences_vec4f() -> vec2<bool> {

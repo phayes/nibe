@@ -139,19 +139,14 @@ fn test_fbm_gradient_grad_vec2f() -> vec2<bool> {
 const h = 0.00390625;
 const fd_tol = 0.02;
 
-fn split_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
-    let dx = fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(h, 0.0)), seed, 4u, 0.5)
-        - fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(h, 0.0)), seed, 4u, 0.5);
-    let dy = fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(0.0, h)), seed, 4u, 0.5)
-        - fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(0.0, h)), seed, 4u, 0.5);
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% from "testing/central_differences.j2" import define_central_gradient %}
+{% call(e) define_central_gradient("split_central_grad", "Split_vec2f", "vec2f", 2, "h", ", seed: u32") -%}
+fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5)
+{%- endcall %}
 
-fn f32_central_grad(p: vec2f, seed: u32) -> vec2f {
-    let dx = fbm_gradient_vec2f(p + vec2f(h, 0.0), seed, 4u, 2.03, 0.5, rotation()) - fbm_gradient_vec2f(p - vec2f(h, 0.0), seed, 4u, 2.03, 0.5, rotation());
-    let dy = fbm_gradient_vec2f(p + vec2f(0.0, h), seed, 4u, 2.03, 0.5, rotation()) - fbm_gradient_vec2f(p - vec2f(0.0, h), seed, 4u, 2.03, 0.5, rotation());
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% call(e) define_central_gradient("f32_central_grad", "vec2f", "vec2f", 2, "h", ", seed: u32") -%}
+fbm_gradient_vec2f(p + {{ e }}, seed, 4u, 2.03, 0.5, rotation())
+{%- endcall %}
 
 @expects(vec4<bool>(true))
 fn test_fbm_gradient_grad_matches_differences() -> vec4<bool> {
@@ -249,21 +244,13 @@ fn test_ridged_and_turbulence_zero_octaves() -> vec4<bool> {
 // truncation is below `4000 h^2 / 6`, 1.1e-2. Rounding adds at most
 // `2 * 2e-5 / (2h)`, 5.1e-3. Tolerance 2e-2.
 
-fn ridged_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
-    let dx = ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(h, 0.0)), seed, 4u, 0.5, 0.45)
-        - ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(h, 0.0)), seed, 4u, 0.5, 0.45);
-    let dy = ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(0.0, h)), seed, 4u, 0.5, 0.45)
-        - ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(0.0, h)), seed, 4u, 0.5, 0.45);
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% call(e) define_central_gradient("ridged_central_grad", "Split_vec2f", "vec2f", 2, "h", ", seed: u32") -%}
+ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5, 0.45)
+{%- endcall %}
 
-fn turbulence_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
-    let dx = turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(h, 0.0)), seed, 4u, 0.5)
-        - turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(h, 0.0)), seed, 4u, 0.5);
-    let dy = turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(0.0, h)), seed, 4u, 0.5)
-        - turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(0.0, h)), seed, 4u, 0.5);
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% call(e) define_central_gradient("turbulence_central_grad", "Split_vec2f", "vec2f", 2, "h", ", seed: u32") -%}
+turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5)
+{%- endcall %}
 
 @expects(vec4<bool>(true))
 fn test_ridged_and_turbulence_grad_match_differences() -> vec4<bool> {
@@ -323,14 +310,9 @@ fn test_eroded_gradient_split_limits() -> vec3<bool> {
 // 2.0e-2. Tolerance 3e-2; the damping term changes these gradients by 0.12 or
 // more in some component.
 
-fn eroded_central_grad(p: Split_vec2f, seed: u32, erosion: f32) -> vec2f {
-    let k = 0.0009765625;
-    let dx = eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(k, 0.0)), seed, 4u, 0.5, erosion)
-        - eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(k, 0.0)), seed, 4u, 0.5, erosion);
-    let dy = eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(0.0, k)), seed, 4u, 0.5, erosion)
-        - eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(0.0, k)), seed, 4u, 0.5, erosion);
-    return vec2f(dx, dy) / (2.0 * k);
-}
+{% call(e) define_central_gradient("eroded_central_grad", "Split_vec2f", "vec2f", 2, "0.0009765625", ", seed: u32, erosion: f32") -%}
+eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5, erosion)
+{%- endcall %}
 
 @expects(vec2<bool>(true))
 fn test_eroded_gradient_split_grad_matches_differences() -> vec2<bool> {
@@ -392,14 +374,9 @@ fn test_warp_gradient_split_zero_strength() -> bool {
 // `2 * 2e-5 / (2h)`, 1.0e-2. Tolerance 3e-2; the chain-rule term is 0.16 or
 // more at these points.
 
-fn warp_central_grad(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strength: f32) -> vec2f {
-    let k = 0.001953125;
-    let dx = warp_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(k, 0.0)), seed, octaves, gain, strength, warp_offset_x(), warp_offset_y())
-        - warp_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(k, 0.0)), seed, octaves, gain, strength, warp_offset_x(), warp_offset_y());
-    let dy = warp_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + vec2f(0.0, k)), seed, octaves, gain, strength, warp_offset_x(), warp_offset_y())
-        - warp_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction - vec2f(0.0, k)), seed, octaves, gain, strength, warp_offset_x(), warp_offset_y());
-    return vec2f(dx, dy) / (2.0 * k);
-}
+{% call(e) define_central_gradient("warp_central_grad", "Split_vec2f", "vec2f", 2, "0.001953125", ", seed: u32, octaves: u32, gain: f32, strength: f32") -%}
+warp_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + {{ e }}), seed, octaves, gain, strength, warp_offset_x(), warp_offset_y())
+{%- endcall %}
 
 @expects(vec2<bool>(true))
 fn test_warp_gradient_split_grad_matches_differences() -> vec2<bool> {
@@ -458,11 +435,6 @@ fn rotation_3d() -> mat3x3f {
         vec3f(-0.33333334, 0.6666667, 0.6666667),
         vec3f(0.6666667, -0.33333334, 0.6666667),
     );
-}
-
-// Unit vector along axis `k`.
-fn axis_3d(k: u32) -> vec3f {
-    return vec3f(f32(k == 0u), f32(k == 1u), f32(k == 2u));
 }
 
 // 3D split fBm.
@@ -524,24 +496,13 @@ fn test_fbm_gradient_grad_vec3f() -> vec2<bool> {
 // `2400 h^2 / 6`, 6.1e-3; rounding adds at most `2 * 1e-5 / (2h)`, 2.6e-3.
 // Tolerance 2e-2, as in 2D.
 
-fn split_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
-    var g = vec3f(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        let e = h * axis_3d(k);
-        g[k] = fbm_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - fbm_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction - e), seed, 4u, 0.5);
-    }
-    return g / (2.0 * h);
-}
+{% call(e) define_central_gradient("split_central_grad_3d", "Split_vec3f", "vec3f", 3, "h", ", seed: u32") -%}
+fbm_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5)
+{%- endcall %}
 
-fn f32_central_grad_3d(p: vec3f, seed: u32) -> vec3f {
-    var g = vec3f(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        let e = h * axis_3d(k);
-        g[k] = fbm_gradient_vec3f(p + e, seed, 4u, 2.03, 0.5, rotation_3d()) - fbm_gradient_vec3f(p - e, seed, 4u, 2.03, 0.5, rotation_3d());
-    }
-    return g / (2.0 * h);
-}
+{% call(e) define_central_gradient("f32_central_grad_3d", "vec3f", "vec3f", 3, "h", ", seed: u32") -%}
+fbm_gradient_vec3f(p + {{ e }}, seed, 4u, 2.03, 0.5, rotation_3d())
+{%- endcall %}
 
 @expects(vec4<bool>(true))
 fn test_fbm_gradient_grad_3d_matches_differences() -> vec4<bool> {
@@ -617,25 +578,13 @@ fn test_ridged_and_turbulence_3d_zero_octaves() -> vec4<bool> {
 // truncation is below `3600 h^2 / 6`, 9.2e-3. Rounding adds at most
 // `2 * 2e-5 / (2h)`, 5.1e-3. Tolerance 2e-2, as in 2D.
 
-fn ridged_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
-    var g = vec3f(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        let e = h * axis_3d(k);
-        g[k] = ridged_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5, 0.45)
-            - ridged_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction - e), seed, 4u, 0.5, 0.45);
-    }
-    return g / (2.0 * h);
-}
+{% call(e) define_central_gradient("ridged_central_grad_3d", "Split_vec3f", "vec3f", 3, "h", ", seed: u32") -%}
+ridged_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5, 0.45)
+{%- endcall %}
 
-fn turbulence_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
-    var g = vec3f(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        let e = h * axis_3d(k);
-        g[k] = turbulence_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - turbulence_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction - e), seed, 4u, 0.5);
-    }
-    return g / (2.0 * h);
-}
+{% call(e) define_central_gradient("turbulence_central_grad_3d", "Split_vec3f", "vec3f", 3, "h", ", seed: u32") -%}
+turbulence_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + {{ e }}), seed, 4u, 0.5)
+{%- endcall %}
 
 @expects(vec4<bool>(true))
 fn test_ridged_and_turbulence_3d_grad_match_differences() -> vec4<bool> {
@@ -699,16 +648,9 @@ fn test_warp_gradient_split_3d_zero_strength() -> bool {
 // so truncation is below `9400 h^2 / 6`, 6.0e-3; rounding adds at most
 // `2 * 2e-5 / (2h)`, 1.0e-2. Tolerance 3e-2, as in 2D.
 
-fn warp_central_grad_3d(p: Split_vec3f, seed: u32, octaves: u32, gain: f32, strength: f32) -> vec3f {
-    let k = 0.001953125;
-    var g = vec3f(0.0);
-    for (var j = 0u; j < 3u; j++) {
-        let e = k * axis_3d(j);
-        g[j] = warp_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, octaves, gain, strength, warp_offset_3x(), warp_offset_3y(), warp_offset_3z())
-            - warp_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction - e), seed, octaves, gain, strength, warp_offset_3x(), warp_offset_3y(), warp_offset_3z());
-    }
-    return g / (2.0 * k);
-}
+{% call(e) define_central_gradient("warp_central_grad_3d", "Split_vec3f", "vec3f", 3, "0.001953125", ", seed: u32, octaves: u32, gain: f32, strength: f32") -%}
+warp_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + {{ e }}), seed, octaves, gain, strength, warp_offset_3x(), warp_offset_3y(), warp_offset_3z())
+{%- endcall %}
 
 @expects(vec2<bool>(true))
 fn test_warp_gradient_split_grad_3d_matches_differences() -> vec2<bool> {

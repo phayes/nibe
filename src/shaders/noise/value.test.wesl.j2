@@ -137,20 +137,13 @@ fn shifted_vec3f(p: Split_vec3f, step: vec3f) -> Split_vec3f {
     return Split_vec3f(p.cell, p.fraction + step);
 }
 
-fn central_grad_vec2f(p: Split_vec2f, seed: u32) -> vec2f {
-    let h = fd_h;
-    let dx = value_noise_split_vec2f(shifted_vec2f(p, vec2f(h, 0.0)), seed) - value_noise_split_vec2f(shifted_vec2f(p, vec2f(-h, 0.0)), seed);
-    let dy = value_noise_split_vec2f(shifted_vec2f(p, vec2f(0.0, h)), seed) - value_noise_split_vec2f(shifted_vec2f(p, vec2f(0.0, -h)), seed);
-    return vec2f(dx, dy) / (2.0 * h);
-}
+{% from "testing/central_differences.j2" import define_central_gradient %}
+{% for v in ["vec2f", "vec3f"] %}
+{% call(e) define_central_gradient("central_grad_" ~ v, "Split_" ~ v, v, v[3] | int, "fd_h", ", seed: u32") -%}
+value_noise_split_{{ v }}(shifted_{{ v }}(p, {{ e }}), seed)
+{%- endcall %}
 
-fn central_grad_vec3f(p: Split_vec3f, seed: u32) -> vec3f {
-    let h = fd_h;
-    let dx = value_noise_split_vec3f(shifted_vec3f(p, vec3f(h, 0.0, 0.0)), seed) - value_noise_split_vec3f(shifted_vec3f(p, vec3f(-h, 0.0, 0.0)), seed);
-    let dy = value_noise_split_vec3f(shifted_vec3f(p, vec3f(0.0, h, 0.0)), seed) - value_noise_split_vec3f(shifted_vec3f(p, vec3f(0.0, -h, 0.0)), seed);
-    let dz = value_noise_split_vec3f(shifted_vec3f(p, vec3f(0.0, 0.0, h)), seed) - value_noise_split_vec3f(shifted_vec3f(p, vec3f(0.0, 0.0, -h)), seed);
-    return vec3f(dx, dy, dz) / (2.0 * h);
-}
+{% endfor %}
 
 @expects(vec2<bool>(true))
 fn test_value_noise_split_grad_matches_differences_vec2f() -> vec2<bool> {
