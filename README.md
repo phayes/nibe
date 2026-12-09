@@ -50,19 +50,18 @@ Nibe is built around several principles:
 | [Collections](https://phayes.github.io/nibe/lib/collections.html) | Bitsets, hash maps, hash sets, queues, sparse arrays, and CSR structures. | 🚧 |
 | [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans, votes, broadcasts, sorting, histograms, and compaction. | ✅ |
 | [Colour](https://phayes.github.io/nibe/lib/colour.html) | Colour spaces, transfer functions, luminance, blending, and tone mapping. | 🚧 |
-| [Workgroup](https://phayes.github.io/nibe/lib/workgroup.html) | Workgroup configuration, dispatch indexing, and shared shader functionality. | ✅ |
-| [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. | 🚧 |
-| Diff | Finite differences, gradients, Jacobians, divergence, curl, and Laplacians. |  |
+| [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. | ✅ |
+| [Diff](https://phayes.github.io/nibe/lib/diff.html) | Finite differences, gradients, Jacobians, divergence, curl, and Laplacians. | 🚧 |
 | Draw | Analytical shapes, strokes, fills, and antialiasing. |  |
-| [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. | 🚧 |
-| Filter | Gaussian and bilateral filtering, edge detection, and morphology. |  |
+| [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. | ✅ |
+| [Filtering](https://phayes.github.io/nibe/lib/filtering.html) | Gaussian and bilateral filtering, edge detection, and morphology. | 🚧 |
 | [Geom](https://phayes.github.io/nibe/lib/geom.html) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. | 🚧 |
 | [Hash](https://phayes.github.io/nibe/lib/hash.html) | Integer, floating-point, and vector hash functions. | ✅ |
 | Light | BRDFs, Fresnel functions, attenuation, and physically based shading. |  |
 | [Linalg](https://phayes.github.io/nibe/lib/linalg.html) | Linear algebra, matrix operations, decompositions, linear systems, and eigenvalues. | 🚧 |
 | [Math](https://phayes.github.io/nibe/lib/math.html) | Arithmetic, complex numbers, interpolation, numerical functions, and vector operations. | ✅ |
 | [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, alignment, and buffer layout utilities. | ✅ |
-| [Noise](https://phayes.github.io/nibe/lib/noise.html) | Perlin, simplex, Worley, and fractal noise. | 🚧 |
+| [Noise](https://phayes.github.io/nibe/lib/noise.html) | Perlin, simplex, Worley, and fractal noise. | ✅ |
 | Numerics | Root finding, numerical integration, optimization, and differential equation solvers. |  |
 | [Rand](https://phayes.github.io/nibe/lib/rand.html) | Pseudorandom generators, probability distributions, shape sampling, and low-discrepancy sequences. | ✅ |
 | [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texture interpolation, boundary handling, importance sampling, and reconstruction. | 🚧 |
@@ -70,7 +69,8 @@ Nibe is built around several principles:
 | Signal | Fourier transforms, convolution, correlation, and window functions. |  |
 | [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Morton codes, spatial hashing, grids, bounding volume hierarchies, and neighbourhood queries. | 🚧 |
 | [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments, mean, variance, covariance, and online statistics. | ✅ |
-| [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, projections, affine transformations, and coordinate systems. | 🚧 |
+| [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, projections, affine transformations, and coordinate systems. | ✅ |
+| [Workgroup](https://phayes.github.io/nibe/lib/workgroup.html) | Workgroup configuration, dispatch indexing, and shared shader functionality. | ✅ |
 
 ✅ Done · 🚧 Work in progress · Blank: not started.
 
