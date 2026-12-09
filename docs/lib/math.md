@@ -853,6 +853,11 @@ A component matches when `|a - b| <= max(abs_tol, rel_tol * max(|a|, |b|))`.
 larger magnitude, useful for large values. Swapping `a` and `b` never changes
 the result.
 
+A NaN or an infinity never matches anything, including itself, on every
+backend. This makes the functions safe for checking results in tests: a
+result that came out as NaN or overflowed to infinity is reported as a
+mismatch.
+
 ### approx_eq
 
 Returns `true` when every component of `a` and `b` satisfies
@@ -863,7 +868,9 @@ give `abs_tol` a small positive value when values can be close to zero.
 
 Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 
-Positive and negative zero compare equal.
+Positive and negative zero compare equal. A component where `a` or `b` is
+a NaN or an infinity never matches; the values' bits are checked, so this
+holds on backends that compile with fast math too.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The comparison may report a match for values that would differ if
@@ -1026,7 +1033,9 @@ Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 
 Requires a finite nonnegative `tol`.
 
-Positive and negative zero compare equal.
+Positive and negative zero compare equal. A component where `a` or `b` is
+a NaN or an infinity never matches; the values' bits are checked, so this
+holds on backends that compile with fast math too.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The comparison may report a match for values that would differ if
@@ -1185,7 +1194,9 @@ public fn approx_eq_abs_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 
 Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 
-Positive and negative zero compare equal.
+Positive and negative zero compare equal. A component where `a` or `b` is
+a NaN or an infinity never matches; the values' bits are checked, so this
+holds on backends that compile with fast math too.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The comparison may report a match for values that would differ if
@@ -1425,7 +1436,9 @@ zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero
 
 Requires a `tol` from `0` to `1` inclusive.
 
-Positive and negative zero compare equal.
+Positive and negative zero compare equal. A component where `a` or `b` is
+a NaN or an infinity never matches; the values' bits are checked, so this
+holds on backends that compile with fast math too.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The comparison may report a match for values that would differ if

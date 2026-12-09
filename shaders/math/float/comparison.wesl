@@ -9,6 +9,19 @@
 //! `abs_tol` is a fixed allowance, useful near zero; `rel_tol` scales with the
 //! larger magnitude, useful for large values. Swapping `a` and `b` never changes
 //! the result.
+//!
+//! A NaN or an infinity never matches anything, including itself, on every
+//! backend. This makes the functions safe for checking results in tests: a
+//! result that came out as NaN or overflowed to infinity is reported as a
+//! mismatch.
+
+import nibe_gpu::bits::float::classify::is_finite_bits_f32;
+
+import nibe_gpu::bits::float::classify::is_finite_bits_vec2f;
+
+import nibe_gpu::bits::float::classify::is_finite_bits_vec3f;
+
+import nibe_gpu::bits::float::classify::is_finite_bits_vec4f;
 
 /// Compares `a` and `b` using the tolerance rule
 /// `|a - b| <= max(abs_tol, rel_tol * max(|a|, |b|))`.
@@ -17,7 +30,9 @@
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -28,7 +43,10 @@
 /// @family approx_eq_each
 /// @variant type=f32
 @must_use public fn approx_eq_each_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool {
-    return abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b)));
+    // Classify by bits: fast math may assume floats are finite and fold a
+    // float-based check away.
+    let finite = is_finite_bits_f32(a) & is_finite_bits_f32(b);
+    return finite & (abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b))));
 }
 
 /// Compares `a` and `b` using the tolerance rule
@@ -38,7 +56,9 @@
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -50,7 +70,10 @@
 /// @variant type=vec2f
 @must_use
 public fn approx_eq_each_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -> vec2<bool> {
-    return abs(a - b) <= max(vec2f(abs_tol), rel_tol * max(abs(a), abs(b)));
+    // Classify by bits: fast math may assume floats are finite and fold a
+    // float-based check away.
+    let finite = is_finite_bits_vec2f(a) & is_finite_bits_vec2f(b);
+    return finite & (abs(a - b) <= max(vec2f(abs_tol), rel_tol * max(abs(a), abs(b))));
 }
 
 /// Compares `a` and `b` using the tolerance rule
@@ -60,7 +83,9 @@ public fn approx_eq_each_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -72,7 +97,10 @@ public fn approx_eq_each_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -
 /// @variant type=vec3f
 @must_use
 public fn approx_eq_each_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> vec3<bool> {
-    return abs(a - b) <= max(vec3f(abs_tol), rel_tol * max(abs(a), abs(b)));
+    // Classify by bits: fast math may assume floats are finite and fold a
+    // float-based check away.
+    let finite = is_finite_bits_vec3f(a) & is_finite_bits_vec3f(b);
+    return finite & (abs(a - b) <= max(vec3f(abs_tol), rel_tol * max(abs(a), abs(b))));
 }
 
 /// Compares `a` and `b` using the tolerance rule
@@ -82,7 +110,9 @@ public fn approx_eq_each_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -94,7 +124,10 @@ public fn approx_eq_each_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -
 /// @variant type=vec4f
 @must_use
 public fn approx_eq_each_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -> vec4<bool> {
-    return abs(a - b) <= max(vec4f(abs_tol), rel_tol * max(abs(a), abs(b)));
+    // Classify by bits: fast math may assume floats are finite and fold a
+    // float-based check away.
+    let finite = is_finite_bits_vec4f(a) & is_finite_bits_vec4f(b);
+    return finite & (abs(a - b) <= max(vec4f(abs_tol), rel_tol * max(abs(a), abs(b))));
 }
 
 /// Compares `a` and `b` component by component, accepting a component when
@@ -105,7 +138,9 @@ public fn approx_eq_each_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -131,7 +166,9 @@ public fn approx_eq_each_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -157,7 +194,9 @@ public fn approx_eq_each_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -183,7 +222,9 @@ public fn approx_eq_each_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -210,7 +251,9 @@ public fn approx_eq_each_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -237,7 +280,9 @@ public fn approx_eq_each_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -264,7 +309,9 @@ public fn approx_eq_each_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -292,7 +339,9 @@ public fn approx_eq_each_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -320,7 +369,9 @@ public fn approx_eq_each_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -348,7 +399,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -370,7 +423,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -392,7 +447,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -414,7 +471,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -436,7 +495,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -459,7 +520,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -482,7 +545,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -505,7 +570,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -529,7 +596,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -553,7 +622,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -577,7 +648,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -602,7 +675,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -627,7 +702,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -650,7 +727,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -670,7 +749,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -690,7 +771,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -710,7 +793,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -730,7 +815,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -750,7 +837,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -770,7 +859,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -790,7 +881,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -810,7 +903,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -830,7 +925,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -850,7 +947,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -870,7 +969,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -890,7 +991,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a finite nonnegative `tol`.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -913,7 +1016,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -936,7 +1041,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -959,7 +1066,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -982,7 +1091,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1005,7 +1116,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1028,7 +1141,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1051,7 +1166,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1074,7 +1191,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1097,7 +1216,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1120,7 +1241,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1143,7 +1266,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1166,7 +1291,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -1189,7 +1316,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if

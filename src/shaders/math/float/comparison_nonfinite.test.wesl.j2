@@ -1,0 +1,66 @@
+import nibe_gpu::math::float::comparison::{
+    approx_eq_f32, approx_eq_abs_f32, approx_eq_rel_f32, approx_eq_each_f32,
+    approx_eq_vec4f, approx_eq_rel_vec3f, approx_eq_each_vec4f, approx_eq_mat2x2f,
+};
+
+{% from "testing/f32_bits.j2" import define_f32_from_bits %}
+{{ define_f32_from_bits() }}
+
+// Each test returns one flag per comparison, true when the comparison reports
+// a match. Inputs are built from bits at runtime so that the shader compiler
+// can't fold them, and `sqrt` of a runtime negative gives a NaN computed by
+// the GPU itself.
+
+@expects(vec4<bool>(false))
+fn test_nan_never_matches_f32() -> vec4<bool> {
+    // A tolerance of 1 would accept any finite value near 0 or 1.
+    let nan = f32_from_bits(0x7fc00000u);
+    let computed_nan = sqrt(f32_from_bits(0xbf800000u));
+    return vec4(
+        approx_eq_abs_f32(nan, 0.0, 1.0),
+        approx_eq_f32(nan, nan, 1.0, 1.0),
+        approx_eq_rel_f32(1.0, computed_nan, 1.0),
+        approx_eq_each_f32(computed_nan, 0.0, 1.0, 0.0),
+    );
+}
+
+@expects(vec4<bool>(false))
+fn test_infinity_never_matches_f32() -> vec4<bool> {
+    // An infinity minus a finite value is infinite, and so is `rel_tol` times
+    // the larger magnitude, so the tolerance rule alone would accept the
+    // second and fourth comparisons.
+    let inf = f32_from_bits(0x7f800000u);
+    let negative_inf = f32_from_bits(0xff800000u);
+    return vec4(
+        approx_eq_abs_f32(inf, inf, 1.0),
+        approx_eq_rel_f32(inf, 1.0e38, 0.5),
+        approx_eq_abs_f32(negative_inf, negative_inf, 1.0),
+        approx_eq_f32(-3.0e38, negative_inf, 1.0, 1.0),
+    );
+}
+
+@expects(vec4<bool>(true, false, true, false))
+fn test_nonfinite_component_each_vec4f() -> vec4<bool> {
+    // Only the finite components can match, including the largest finite
+    // magnitude. The last pair differs by an infinite amount but would pass
+    // the tolerance rule with `rel_tol = 0.5`.
+    let inf = f32_from_bits(0x7f800000u);
+    let largest = f32_from_bits(0x7f7fffffu);
+    let a = vec4f(largest, f32_from_bits(0x7fc00000u), 1.0, inf);
+    let b = vec4f(largest, 0.0, 1.0, 1.0e38);
+    return approx_eq_each_vec4f(a, b, 1.0, 0.5);
+}
+
+@expects(vec4<bool>(true, false, false, false))
+fn test_nonfinite_component_fails_whole_comparison() -> vec4<bool> {
+    // The finite comparisons match; replacing one component with a NaN or an
+    // infinity makes the whole comparison fail.
+    let inf = f32_from_bits(0x7f800000u);
+    let nan = f32_from_bits(0x7fc00000u);
+    return vec4(
+        approx_eq_vec4f(vec4f(1.0, 2.0, 3.0, 4.0), vec4f(1.0, 2.0, 3.0, 4.0), 0.5, 0.5),
+        approx_eq_vec4f(vec4f(1.0, 2.0, nan, 4.0), vec4f(1.0, 2.0, 3.0, 4.0), 0.5, 0.5),
+        approx_eq_rel_vec3f(vec3f(1.0, inf, 3.0), vec3f(1.0, 3.0e38, 3.0), 0.5),
+        approx_eq_mat2x2f(mat2x2f(1.0, 2.0, 3.0, inf), mat2x2f(1.0, 2.0, 3.0, 3.0e38), 0.5, 0.5),
+    );
+}

@@ -152,13 +152,6 @@ Decisions to revisit. None blocks the work above.
   at a time to avoid a compiler defect at 17 to 31 lanes (see the
   [write-up](issues/metal-vec2-threadgroup-exchange/README.md)). Recheck on
   new macOS releases and remove the workaround once fixed.
-- [ ] **Tests that can't see a NaN on Metal.** Under Metal fast math,
-  `approx_eq_*` from `math::float::comparison` can report a NaN as a match,
-  so tests built on it may pass when a function returns NaN. The test helper
-  `within` in `src/shaders/testing/f32_bits.j2` compares order-preserving
-  integer keys and does catch NaN. New tests should use `within` where a NaN
-  must fail; decide whether to migrate the existing tests that use
-  `approx_eq_*`.
 
 ## MOPMesh adoption
 

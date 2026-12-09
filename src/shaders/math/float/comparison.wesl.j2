@@ -8,11 +8,22 @@
 //! `abs_tol` is a fixed allowance, useful near zero; `rel_tol` scales with the
 //! larger magnitude, useful for large values. Swapping `a` and `b` never changes
 //! the result.
+//!
+//! A NaN or an infinity never matches anything, including itself, on every
+//! backend. This makes the functions safe for checking results in tests: a
+//! result that came out as NaN or overflowed to infinity is reported as a
+//! mismatch.
+
+{% for t in types(kind="float") %}
+import nibe_gpu::bits::float::classify::is_finite_bits_{{ t.name }};
+{% endfor %}
 
 {% macro contract(tolerances) -%}
 /// Requires {{ tolerances }}.
 ///
-/// Positive and negative zero compare equal.
+/// Positive and negative zero compare equal. A component where `a` or `b` is
+/// a NaN or an infinity never matches; the values' bits are checked, so this
+/// holds on backends that compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if
@@ -35,7 +46,10 @@
 {{ variant("approx_eq_each", type=t) }}
 @must_use
 public fn approx_eq_each_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, abs_tol: f32, rel_tol: f32) -> {{ t.mask }} {
-    return abs(a - b) <= max({{ abs_bound }}, rel_tol * max(abs(a), abs(b)));
+    // Classify by bits: fast math may assume floats are finite and fold a
+    // float-based check away.
+    let finite = is_finite_bits_{{ t.name }}(a) & is_finite_bits_{{ t.name }}(b);
+    return finite & (abs(a - b) <= max({{ abs_bound }}, rel_tol * max(abs(a), abs(b))));
 }
 {% endfor %}
 {% for m in matrices %}
