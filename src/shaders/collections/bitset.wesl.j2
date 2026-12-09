@@ -89,7 +89,7 @@
 //! Its result is a position from 0 to 31, or `32u` if the word is full. To
 //! restrict the search, use `bitset_first_clear_in(word, candidates)`, where
 //! each set bit of `candidates` marks a permitted position. These helpers
-//! inspect a value; they do not reserve a bit.
+//! inspect a value and leave allocation to the caller.
 //!
 //! For example, the last word of a 70-bit set has only six valid positions.
 //! If it contains `0x0fu`, then

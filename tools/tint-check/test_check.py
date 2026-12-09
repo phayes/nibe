@@ -3,7 +3,7 @@
 A stand-in program responds to `--version` and, when launched as a browser,
 reads the file list and submits a report. `FAKE_CHROME_MODE` selects reports
 and failures such as an early exit or a stalled process. These tests check
-the Python checker, not shader compilation or the browser page.
+the Python checker's report handling and cleanup.
 
 Run from the repository root:
 

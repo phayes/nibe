@@ -91,8 +91,8 @@ fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -119,8 +119,8 @@ fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -230,8 +230,8 @@ fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -258,8 +258,8 @@ fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -369,8 +369,8 @@ fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -397,8 +397,8 @@ fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -516,8 +516,8 @@ fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -556,8 +556,8 @@ fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -712,8 +712,8 @@ fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -752,8 +752,8 @@ fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -908,8 +908,8 @@ fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -948,8 +948,8 @@ fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -1109,8 +1109,8 @@ fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -1153,8 +1153,8 @@ fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -1315,8 +1315,8 @@ fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -1359,8 +1359,8 @@ fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -1521,8 +1521,8 @@ fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -1565,8 +1565,8 @@ fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -1732,8 +1732,8 @@ fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -1777,8 +1777,8 @@ fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -1942,8 +1942,8 @@ fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -1987,8 +1987,8 @@ fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -2152,8 +2152,8 @@ fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2197,8 +2197,8 @@ fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupAdd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -2364,8 +2364,8 @@ fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2392,8 +2392,8 @@ fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMul(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -2503,8 +2503,8 @@ fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2531,8 +2531,8 @@ fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMul(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -2642,8 +2642,8 @@ fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2670,8 +2670,8 @@ fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMul(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -2779,8 +2779,8 @@ fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2807,8 +2807,8 @@ fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -2918,8 +2918,8 @@ fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -2946,8 +2946,8 @@ fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -3057,8 +3057,8 @@ fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -3085,8 +3085,8 @@ fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -3197,8 +3197,8 @@ fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -3237,8 +3237,8 @@ fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -3393,8 +3393,8 @@ fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -3433,8 +3433,8 @@ fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -3589,8 +3589,8 @@ fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -3629,8 +3629,8 @@ fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -3783,8 +3783,8 @@ fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -3827,8 +3827,8 @@ fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -3989,8 +3989,8 @@ fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -4033,8 +4033,8 @@ fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -4195,8 +4195,8 @@ fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -4239,8 +4239,8 @@ fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -4399,8 +4399,8 @@ fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -4444,8 +4444,8 @@ fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -4609,8 +4609,8 @@ fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -4654,8 +4654,8 @@ fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -4819,8 +4819,8 @@ fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -4864,8 +4864,8 @@ fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMin(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -5024,8 +5024,8 @@ fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5052,8 +5052,8 @@ fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -5163,8 +5163,8 @@ fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5191,8 +5191,8 @@ fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -5302,8 +5302,8 @@ fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5330,8 +5330,8 @@ fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -5442,8 +5442,8 @@ fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5482,8 +5482,8 @@ fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -5638,8 +5638,8 @@ fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5678,8 +5678,8 @@ fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -5834,8 +5834,8 @@ fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -5874,8 +5874,8 @@ fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec2u>(total), 0u, 0u);
@@ -6028,8 +6028,8 @@ fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -6072,8 +6072,8 @@ fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -6234,8 +6234,8 @@ fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -6278,8 +6278,8 @@ fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -6440,8 +6440,8 @@ fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -6484,8 +6484,8 @@ fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(bitcast<vec3u>(total), 0u);
@@ -6644,8 +6644,8 @@ fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -6689,8 +6689,8 @@ fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -6854,8 +6854,8 @@ fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -6899,8 +6899,8 @@ fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -7064,8 +7064,8 @@ fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7109,8 +7109,8 @@ fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
             }
             let total = subgroupMax(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = bitcast<vec4u>(total);
@@ -7269,8 +7269,8 @@ fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7297,8 +7297,8 @@ fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
             }
             let total = subgroupAnd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -7406,8 +7406,8 @@ fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7434,8 +7434,8 @@ fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
             }
             let total = subgroupAnd(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -7543,8 +7543,8 @@ fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7571,8 +7571,8 @@ fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
             }
             let total = subgroupOr(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -7680,8 +7680,8 @@ fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7708,8 +7708,8 @@ fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
             }
             let total = subgroupOr(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -7817,8 +7817,8 @@ fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7845,8 +7845,8 @@ fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
             }
             let total = subgroupXor(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -7954,8 +7954,8 @@ fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -7982,8 +7982,8 @@ fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
             }
             let total = subgroupXor(upper);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_result = bitcast<u32>(total);
@@ -8985,8 +8985,8 @@ fn reduce_min_max_f32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -9019,8 +9019,8 @@ fn reduce_min_max_f32_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -9167,8 +9167,8 @@ fn reduce_min_max_i32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -9201,8 +9201,8 @@ fn reduce_min_max_i32_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -9349,8 +9349,8 @@ fn reduce_min_max_u32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -9383,8 +9383,8 @@ fn reduce_min_max_u32_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -9535,8 +9535,8 @@ fn reduce_min_max_vec2f_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -9581,8 +9581,8 @@ fn reduce_min_max_vec2f_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -9780,8 +9780,8 @@ fn reduce_min_max_vec2i_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -9826,8 +9826,8 @@ fn reduce_min_max_vec2i_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -10025,8 +10025,8 @@ fn reduce_min_max_vec2u_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -10071,8 +10071,8 @@ fn reduce_min_max_vec2u_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -10286,8 +10286,8 @@ fn reduce_min_max_vec3f_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -10342,8 +10342,8 @@ fn reduce_min_max_vec3f_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -10576,8 +10576,8 @@ fn reduce_min_max_vec3i_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -10632,8 +10632,8 @@ fn reduce_min_max_vec3i_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -10866,8 +10866,8 @@ fn reduce_min_max_vec3u_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -10922,8 +10922,8 @@ fn reduce_min_max_vec3u_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -11155,8 +11155,8 @@ fn reduce_min_max_vec4f_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -11215,8 +11215,8 @@ fn reduce_min_max_vec4f_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -11461,8 +11461,8 @@ fn reduce_min_max_vec4i_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -11521,8 +11521,8 @@ fn reduce_min_max_vec4i_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -11767,8 +11767,8 @@ fn reduce_min_max_vec4u_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -11827,8 +11827,8 @@ fn reduce_min_max_vec4u_scratch(
             let total_min = subgroupMin(upper_min);
             let total_max = subgroupMax(upper_max);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_wide_result = array<vec4u, 2>(
@@ -12080,8 +12080,8 @@ fn reduce_sum_count_f32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -12114,8 +12114,8 @@ fn reduce_sum_count_f32_scratch(
             let total_sum = subgroupAdd(upper_sum);
             let total_count = subgroupAdd(upper_count);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -12255,8 +12255,8 @@ fn reduce_sum_count_i32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -12289,8 +12289,8 @@ fn reduce_sum_count_i32_scratch(
             let total_sum = subgroupAdd(upper_sum);
             let total_count = subgroupAdd(upper_count);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(
@@ -12430,8 +12430,8 @@ fn reduce_sum_count_u32_scratch(
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -12464,8 +12464,8 @@ fn reduce_sum_count_u32_scratch(
             let total_sum = subgroupAdd(upper_sum);
             let total_count = subgroupAdd(upper_count);
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 subgroup_vector_result = vec4u(

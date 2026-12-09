@@ -12,7 +12,7 @@ public const pi = 3.14159265358979323846264338327950288;
 
 /// The largest `f32` below π, about 3.14159250 (bits `0x40490fda`).
 ///
-/// Unlike `f32(pi)`, which rounds up past π, scaling a value in [-1, 1] by this
+/// Scaling a value in [-1, 1] by this
 /// constant keeps the angle within [-π, π], the range where WGSL bounds the
 /// error of `cos` and `sin`.
 public const below_pi_f32: f32 = 3.1415925025939941;

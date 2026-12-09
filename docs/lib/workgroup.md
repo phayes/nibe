@@ -20,9 +20,8 @@ calls can acquire their own regions while their caller's regions remain live.
 ## Module `workgroup/arena`
 
 Allocation of reusable regions in a caller-owned workgroup array. Cooperating
-functions can share the array instead of each declaring separate storage.
-`workgroup::scratch` provides built-in arrays and arenas when caller-owned
-storage is not needed.
+functions share storage through the array.
+`workgroup::scratch` provides built-in arrays and arenas.
 
 An arena supports two allocation lifetimes in the same array:
 
@@ -40,10 +39,10 @@ pool claims, the stack can use the entire buffer.
 
 
 The caller owns an `Arena` and a separate backing array in workgroup memory.
-`arena_init` initializes the allocation state; it does not own or clear the
-array. Allocation, release and reporting require an initialized arena.
+`arena_init` initializes the allocation state and preserves the array
+contents. Allocation, release and reporting require an initialized arena.
 
-- Capacity, lengths and offsets are measured in array elements, not bytes.
+- Capacity, lengths and offsets are measured in array elements.
   The array may hold `u32`, `atomic<u32>`, or another element type.
 - Each buffer has one arena. Its 32 bytes of metadata must be outside the
   managed space; the backing array must contain at least `capacity` elements.
@@ -73,10 +72,10 @@ accesses must finish before its owner releases it exactly once. Offsets and
 `BufferSlice` copies become invalid on release. `ARENA_EXHAUSTED` is not a
 live allocation and must never be released.
 
-Release synchronizes workgroup memory before reuse; it does not synchronize
-storage-buffer writes. Ownership, release order and buffer accesses are caller
-responsibilities, not runtime checks. Arenas do not allocate per invocation or
-coordinate different workgroups.
+Release synchronizes workgroup memory before reuse. Synchronize
+storage-buffer writes separately. The caller must enforce ownership, release
+order and valid buffer accesses. An arena shares each allocation among all
+invocations in one workgroup.
 
 
 <h3 id="workgroup-arena-stack-allocation">Stack allocation</h3>
@@ -205,9 +204,9 @@ Each independently sized arena needs its own report slot, initialized to zero
 before dispatch. Workgroups with the same capacity and element units may share
 a slot. The host can read the report after GPU completion.
 
-The report measures observed shortfalls, not allocations skipped after a
-failure. Adding that much capacity may still be insufficient: pool free space
-can be fragmented, and the 64-block limit still applies.
+The report measures observed shortfalls. A retry with that much extra
+capacity may fail on previously skipped allocations or fragmented pool free
+space. The 64-block limit also applies.
 
 ### Constants
 
@@ -339,7 +338,7 @@ initialized arena and length in uniform control flow, with the entry point's
 - The region is uninitialized and does not overlap live claims. Release it
   with `arena_release` in reverse stack acquisition order.
 - Arithmetic does not wrap, even at capacity `0xffffffffu`.
-- Failed nonzero requests update the exhaustion record; zero length does not.
+- Failed nonzero requests update the exhaustion record. Zero length preserves it.
 - Uses two workgroup barriers.
 
 <div class="nibe-variants" data-family="arena_acquire" data-axes="">
@@ -361,7 +360,8 @@ public fn arena_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: Workgrou
 
 Initializes an empty arena with `capacity` backing-array elements.
 Set `block_words` to the pool block size in elements, or `0u` to disable the
-pool. Capacity may be zero. Clears the exhaustion record, not the array.
+pool. Capacity may be zero. Clears the exhaustion record and preserves the
+array contents.
 
 Workgroup collective; compute stage only. Every invocation passes the same
 arena, capacity and block size in uniform control flow, with the entry point's
@@ -395,7 +395,7 @@ backing-array elements. Returns zero if no nonzero request has failed.
 Workgroup collective; compute stage only. Every invocation passes the same
 initialized arena in uniform control flow, with the entry point's `ctx`
 unchanged. Uses one workgroup barrier and returns a workgroup-uniform value.
-Does not clear the record.
+Preserves the record.
 
 <div class="nibe-variants" data-family="arena_max_missing" data-axes="">
 
@@ -427,7 +427,7 @@ initialized arena and length in uniform control flow, with the entry point's
   at the returned index. It is uninitialized and does not overlap live claims.
 - Release with `arena_pool_release` in any order, using the original length.
 - Failure leaves all claims unchanged. Failed nonzero requests update the
-  record described under "Exhaustion reporting"; zero length does not.
+  record described under "Exhaustion reporting". Zero length preserves it.
 - Uses two workgroup barriers.
 
 <div class="nibe-variants" data-family="arena_pool_acquire" data-axes="">
@@ -455,15 +455,15 @@ Workgroup collective; compute stage only. Every invocation passes the same
 initialized arena, first index and length in uniform control flow, with the
 entry point's `ctx` unchanged.
 
-Caller preconditions, not runtime checks:
+The caller must enforce these preconditions:
 
 - `first` is a successful, unreleased `arena_pool_acquire` result from this
   arena. Never pass `ARENA_EXHAUSTED`.
 - `length` is the original requested length, before rounding to whole blocks.
 - Every invocation has finished accessing the region.
 
-Uses two workgroup barriers. Does not clear the array or synchronize
-storage-buffer accesses.
+Uses two workgroup barriers. Preserves array contents. Synchronize
+storage-buffer accesses separately.
 
 <div class="nibe-variants" data-family="arena_pool_release" data-axes="">
 
@@ -523,7 +523,7 @@ Workgroup collective; compute stage only. Every invocation passes the same
 initialized arena and first index in uniform control flow, with the entry
 point's `ctx` unchanged.
 
-Caller preconditions, not runtime checks:
+The caller must enforce these preconditions:
 
 - `first` is a successful, unreleased `arena_acquire` result from this arena.
   Never pass `ARENA_EXHAUSTED`.
@@ -531,7 +531,8 @@ Caller preconditions, not runtime checks:
 - Every invocation has finished accessing the region.
 
 Uses two workgroup barriers to protect the last accesses and publish the
-freed space. Does not clear the array or synchronize storage-buffer accesses.
+freed space. Preserves array contents. Synchronize storage-buffer accesses
+separately.
 
 <div class="nibe-variants" data-family="arena_release" data-axes="">
 
@@ -559,8 +560,8 @@ atomic operation.
 
 - Initialize `destination` to zero before dispatch; read it after GPU completion.
 - Reporters sharing a destination must use the same capacity and element units.
-- Repeated reports are safe and clear neither value.
-- Reporting does not publish other storage writes or signal dispatch completion.
+- Repeated reports are safe and preserve both accumulated values.
+- Synchronize other storage writes and track dispatch completion separately.
 
 <div class="nibe-variants" data-family="arena_report_exhaustion" data-axes="">
 
@@ -871,7 +872,7 @@ needs workgroups on more than one dispatch axis. Using only
 Pass the entry point's total invocations per workgroup as `workgroup_size`.
 The examples use the shared `WORKGROUP_SIZE` override from
 `nibe_gpu::workgroup::context`; a fixed size works too. For a workgroup shaped `(8, 8,
-1)`, pass `64`, not `8`. See [workgroup integration](../workgroup.md) for
+1)`, pass `64`. See [workgroup integration](../workgroup.md) for
 configuring the shared overrides.
 
 
@@ -969,7 +970,7 @@ visit every item exactly once, even when there are fewer invocations than
 items. Invocations whose starting index is already at or beyond `count` do
 no work.
 
-Use `grid_stride_next` instead of an unchecked `i += stride`: near the end
+Use `grid_stride_next` to advance safely: near the end
 of the `u32` range, ordinary addition can wrap to a small index and keep the
 loop running. The stride must be positive; a zero stride never advances an
 in-range index.
@@ -994,7 +995,7 @@ neutral value for unused invocations, and have every invocation call it.
 
 
 The helpers accept item counts up to `4294967295`. Indices and invocation
-counts that exceed that value saturate instead of wrapping. The bounds
+counts that exceed that value saturate. The bounds
 checks above reject saturated indices, and grid-stride iteration still
 terminates. This arithmetic support does not remove device limits on buffer
 sizes, workgroup sizes, or dispatch dimensions.
@@ -1166,7 +1167,7 @@ workgroup memory pressure.
 
 `scratch` holds ordinary 4-byte words; `atomic_scratch` holds atomic 4-byte
 words. Their capacities are independent pipeline overrides, measured in
-words, not bytes. Each buffer has its own allocator with two ends, as in
+words. Each buffer has its own allocator with two ends, as in
 `nibe_gpu::workgroup::arena`:
 
 - The **stack end** grows up from word `0`. Release its regions in reverse
@@ -1187,8 +1188,8 @@ unchanged. Acquisition returns `ARENA_EXHAUSTED` for zero length or
 insufficient space without changing existing claims. Regions are
 uninitialized. Synchronization within a region is the caller's job.
 
-The `*_try_acquire` functions reserve a region the same way but record no
-shortfall when it does not fit. Use them to take a larger region when there
+The `*_try_acquire` functions reserve a region while preserving the
+shortfall record on failure. Use them to take a larger region when there
 is room and fall back to a smaller one otherwise.
 
 Callers can retain regions across nested library calls, leaving each callee's
@@ -1278,7 +1279,7 @@ Reserves `length` contiguous atomic 4-byte words at the stack end, returning
 the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage only.
 All lanes pass the same length and entry-point `ctx`. Zero length or
 exhaustion leaves existing regions unchanged. Contents are uninitialized.
-Nonzero failures retain the largest shortfall; zero requests do not.
+Nonzero failures retain the largest shortfall. Zero requests preserve the record.
 Uses two workgroup barriers. Release successful claims in reverse order.
 
 **Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
@@ -1301,7 +1302,7 @@ public fn atomic_scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32
 
 Returns the largest atomic allocation shortfall in 4-byte words,
 from either end, or zero when no nonzero request has failed in this
-workgroup. Releases do not clear it. Workgroup collective; compute stage
+workgroup. Releases preserve it. Workgroup collective; compute stage
 only. Every lane passes the entry-point `ctx` in uniform control flow. Uses
 one workgroup barrier; the result is workgroup-uniform and may guard a
 branch containing collectives.
@@ -1331,7 +1332,8 @@ All lanes pass the same length and entry-point `ctx`. Zero length,
 a disabled pool, or exhaustion leaves existing regions unchanged. The claim
 owns `length` rounded up to whole blocks; contents are uninitialized.
 Nonzero failures retain the largest shortfall, as `workgroup::arena`
-describes; zero requests do not. Uses two workgroup barriers. Release with
+describes. Zero requests preserve the record. Uses two workgroup barriers.
+Release with
 `atomic_scratch_pool_release`, in any order.
 
 **Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
@@ -1356,7 +1358,8 @@ Releases the atomic pool region at `first`, acquired with `length`.
 Workgroup collective; compute stage only. All lanes pass the same successful,
 unreleased offset, its acquisition length and entry-point `ctx`, after
 finishing their accesses. Other regions at either end may stay live. Uses
-two workgroup barriers. Does not clear storage or check ownership.
+two workgroup barriers. Preserves storage contents. The caller must enforce
+ownership.
 
 **Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -1408,8 +1411,8 @@ public fn atomic_scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) ->
 Releases the most recently acquired atomic stack region at `first`.
 Workgroup collective; compute stage only. All lanes pass the same successful,
 unreleased offset and entry-point `ctx`, after finishing their accesses.
-Pool regions may stay live. Uses two workgroup barriers. Does not clear
-storage or check ownership.
+Pool regions may stay live. Uses two workgroup barriers. Preserves storage
+contents. The caller must enforce ownership.
 
 **Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -1434,8 +1437,9 @@ Merges the atomic buffer's largest shortfall into `destination` with
 same storage atomic and entry-point `ctx` in uniform control flow. Uses one
 workgroup barrier and at most one storage atomic operation. Initialize the
 destination to zero before dispatch; read it after GPU completion. Only
-reporters using the same buffer capacity may share this slot. Repeatable;
-clears neither value and does not publish other storage writes or completion.
+reporters using the same buffer capacity may share this slot. Repeated
+reports preserve both accumulated values. Synchronize other storage writes
+and track completion separately.
 
 **Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -1489,7 +1493,7 @@ Reserves `length` contiguous 4-byte words at the stack end, returning
 the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage only.
 All lanes pass the same length and entry-point `ctx`. Zero length or
 exhaustion leaves existing regions unchanged. Contents are uninitialized.
-Nonzero failures retain the largest shortfall; zero requests do not.
+Nonzero failures retain the largest shortfall. Zero requests preserve the record.
 Uses two workgroup barriers. Release successful claims in reverse order.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
@@ -1512,7 +1516,7 @@ public fn scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32
 
 Returns the largest ordinary allocation shortfall in 4-byte words,
 from either end, or zero when no nonzero request has failed in this
-workgroup. Releases do not clear it. Workgroup collective; compute stage
+workgroup. Releases preserve it. Workgroup collective; compute stage
 only. Every lane passes the entry-point `ctx` in uniform control flow. Uses
 one workgroup barrier; the result is workgroup-uniform and may guard a
 branch containing collectives.
@@ -1542,7 +1546,8 @@ All lanes pass the same length and entry-point `ctx`. Zero length,
 a disabled pool, or exhaustion leaves existing regions unchanged. The claim
 owns `length` rounded up to whole blocks; contents are uninitialized.
 Nonzero failures retain the largest shortfall, as `workgroup::arena`
-describes; zero requests do not. Uses two workgroup barriers. Release with
+describes. Zero requests preserve the record. Uses two workgroup barriers.
+Release with
 `scratch_pool_release`, in any order.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
@@ -1567,7 +1572,8 @@ Releases the pool region at `first`, acquired with `length`.
 Workgroup collective; compute stage only. All lanes pass the same successful,
 unreleased offset, its acquisition length and entry-point `ctx`, after
 finishing their accesses. Other regions at either end may stay live. Uses
-two workgroup barriers. Does not clear storage or check ownership.
+two workgroup barriers. Preserves storage contents. The caller must enforce
+ownership.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -1619,8 +1625,8 @@ public fn scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) -> u32
 Releases the most recently acquired stack region at `first`.
 Workgroup collective; compute stage only. All lanes pass the same successful,
 unreleased offset and entry-point `ctx`, after finishing their accesses.
-Pool regions may stay live. Uses two workgroup barriers. Does not clear
-storage or check ownership.
+Pool regions may stay live. Uses two workgroup barriers. Preserves storage
+contents. The caller must enforce ownership.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
@@ -1645,8 +1651,9 @@ Merges the ordinary buffer's largest shortfall into `destination` with
 same storage atomic and entry-point `ctx` in uniform control flow. Uses one
 workgroup barrier and at most one storage atomic operation. Initialize the
 destination to zero before dispatch; read it after GPU completion. Only
-reporters using the same buffer capacity may share this slot. Repeatable;
-clears neither value and does not publish other storage writes or completion.
+reporters using the same buffer capacity may share this slot. Repeated
+reports preserve both accumulated values. Synchronize other storage writes
+and track completion separately.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 

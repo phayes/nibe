@@ -25,7 +25,7 @@ import nibe_gpu::rand::pcg::{
 // `m^n * state + increment * (m^n - 1) / (m - 1)` modulo 2^64.
 
 // Creates the demonstration generator when called with seed `42` and stream `54`.
-// Parameters ensure that seeding runs at runtime rather than during constant evaluation.
+// Parameters ensure that seeding runs at runtime.
 fn demo_rng(seed: u32, stream: u32) -> Pcg32 {
     return pcg32_from_seed_stream(u64_from_u32(seed), u64_from_u32(stream));
 }

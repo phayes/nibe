@@ -24,9 +24,9 @@ multiple of `1 / steps`, for flat toon shading.
 `base` is a surface's own colour and `lit` is the colour it shows after
 lighting. The light level is their luminance ratio,
 `luminance(lit) / luminance(base)`. The result keeps the hue and
-saturation of `base`, so coloured light changes only the level, not the
-colour. With `steps = 3`, the level becomes one of `0`, `1/3`, `2/3`, `1`,
-and so on above `1`. It rounds to the nearest band rather than down. A
+saturation of `base`, so coloured light changes only the level. With
+`steps = 3`, the level becomes one of `0`, `1/3`, `2/3`, `1`,
+and so on above `1`. It rounds to the nearest band. A
 level halfway between two bands rounds up, though one within rounding
 error of a halfway point may round either way.
 
@@ -62,7 +62,7 @@ multiple of `1 / steps`, keeping its hue and saturation.
 
 Use this for posterized or toon-style colours. With `steps = 4`, the
 luminance becomes one of `0`, `0.25`, `0.5`, `0.75`, `1`, and so on above
-`1`. It rounds to the nearest level rather than down, so with `steps = 4`
+`1`. It rounds to the nearest level, so with `steps = 4`
 any luminance from `0.875` up to, but not including, `1.125` becomes `1`. A luminance
 halfway between two levels rounds up, though one within rounding error of
 a halfway point may round either way. A colour whose luminance rounds to
@@ -318,7 +318,8 @@ Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The compiler may regroup the saturation's divisor into a form
 that cancels near white, so for colours whose components are all within a
 few ULP of `1` the saturation can be far outside the documented bound.
-Such a regrouping was observed to return saturation `0.75` instead of `1`.
+Such a regrouping was observed to return saturation `0.75` for an expected
+value of `1`.
 See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="rgb_to_hsl" data-axes="type">
@@ -385,7 +386,7 @@ rounding error. The ITU-R BT.709 weights are:
 
 If `rgb` is sRGB-encoded, first convert it to linear light with `srgb_decode`
 from `colour::transfer`. Applying these weights directly to encoded values
-gives luma, which is a different brightness measure, not luminance.
+gives luma, a brightness measure based on encoded colour components.
 
 <div class="nibe-variants" data-family="luminance" data-axes="type">
 
@@ -523,8 +524,8 @@ usual red, green, blue, alpha order. Use `unpack_srgb_bgra8_vec4f` to
 convert the word back, and `pack_srgb_rgba8_vec4f` for `rgba8unorm`.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
-give code `0` and values above `1` give code `255`. Unlike `srgb_encode`,
-packing does not keep colours outside the usual display range.
+give code `0` and values above `1` give code `255`. Packing restricts
+colours to the usual display range.
 
 Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
 codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
@@ -561,8 +562,8 @@ can be copied to or from such a texture. Use `unpack_srgb_rgba8_vec4f` to
 convert it back.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
-give code `0` and values above `1` give code `255`. Unlike `srgb_encode`,
-packing does not keep colours outside the usual display range.
+give code `0` and values above `1` give code `255`. Packing restricts
+colours to the usual display range.
 
 Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
 codes. Each code is within `0.503` of 255 times the exact sRGB encoding of

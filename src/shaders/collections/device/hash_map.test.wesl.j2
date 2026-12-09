@@ -188,8 +188,8 @@ fn test_insert_exclusive_full_table() -> vec4u {
     return vec4u(full.status, full.entry_word, reused.status, reused.entry_word);
 }
 
-// Table [erased, K, empty, empty]: inserting K exclusively must find it past
-// the erased entry instead of putting a second copy there.
+// Table [erased, K, empty, empty]: inserting K exclusively must find its
+// existing entry beyond the erased slot.
 @buffer(table, 12u, 0xffffffffu)
 @expects(vec4u(1u, 4u, 0xfffffffeu, 1u))
 fn test_insert_exclusive_finds_key_after_erased_entry() -> vec4u {

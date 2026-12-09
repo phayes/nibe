@@ -22,8 +22,7 @@
 // The 7-decimal expected values add 5e-8. A tolerance of 5e-4 covers all of
 // this. It still rejects the `sin(13π t)` mistake: each scalar elastic test
 // has at least two samples where that form is off by more than 0.05. The
-// elastic tests compare with `near`, which never matches a NaN, unlike
-// `approx_eq_*` under Metal fast math.
+// elastic tests compare with `near`, which rejects NaNs reliably under Metal fast math.
 //
 // Bounce curves: with `x = 2.75t` every parabola's centre and floor are
 // dyadic, so at dyadic `t` every intermediate is exact and those tests expect
@@ -232,7 +231,7 @@ fn test_ease_in_out_increasing_f32() -> vec3<bool> {
 //   `1 - t`;
 // - `ease_in` and `ease_in_out` at `t = 1.0 - f32(10u) * 0.1` receive a `t` of
 //   about -1.5e-8 from the caller.
-// Each curve must still give about the value at the nearer end, not NaN. Each
+// Each curve must still give a finite value close to the nearer endpoint. Each
 // test makes a single call and compares directly: a second call or a comparison
 // helper changed the generated code enough to hide the failure. Without the
 // clamp, all but `test_ease_in_out_fused_one_f32` fail on Metal; that case has

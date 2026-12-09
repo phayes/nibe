@@ -80,7 +80,7 @@ xcrun swiftc U32DivModRepro.swift -o U32DivModRepro
 ./U32DivModRepro
 ```
 
-Delete the built binaries afterwards; they are not part of the repository.
+Delete the temporary built binaries afterwards.
 
 ## Results
 
@@ -167,7 +167,8 @@ which needs a sign-in and was not read.
 So the "fixed in macOS 26.6" claim comes from Dawn and is about Dawn's
 pattern. It does not cover the constant-dividend case, which still fails. As
 Dawn's rewrite fixes this case too, Dawn on macOS 26.6.1 or later probably
-lets it through. That was read from Dawn's code, not tested in Chrome.
+lets it through. That conclusion comes from reading Dawn's code. Chrome testing
+is still needed.
 
 Dawn sources were read on 2026-12-01 from the main branch. The toggle was
 added in [a9a6ec35](https://dawn.googlesource.com/dawn/+/a9a6ec351486b901f0d1f6e6c46f256248bc90c0),

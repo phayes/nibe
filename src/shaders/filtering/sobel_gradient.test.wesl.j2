@@ -30,7 +30,7 @@ fn test_sobel_gradient_2d_quadratic() -> vec2f {
     );
 }
 
-// For xy² the smoothing across rows gives y² + h.y²/2 along x rather than y²:
+// For xy² the smoothing across rows gives y² + h.y²/2 along x:
 // at (0.5, 1) with h = (0.25, 0.5) it is 1.125, where the true derivative is
 // 1. Along y the field is quadratic, so the result is exactly 2xy = 1.
 @expects(vec2f(1.125, 1.0))
@@ -69,8 +69,8 @@ fn test_sobel_gradient_3d_quadratic() -> vec3f {
     );
 }
 
-// For x(y² + z²) the smoothing across y and z gives y² + z² + (h.y² + h.z²)/2 along x
-// rather than y² + z²: at (0.5, 1, 0.5) with h = (0.25, 0.5, 1) it is
+// For x(y² + z²) the smoothing across y and z gives y² + z² + (h.y² + h.z²)/2
+// along x: at (0.5, 1, 0.5) with h = (0.25, 0.5, 1) it is
 // 1.875, where the true derivative is 1.25. Along y and z the field is
 // quadratic, so the result is exactly (2xy, 2xz) = (1, 0.5).
 @expects(vec3f(1.875, 1.0, 0.5))
@@ -88,7 +88,7 @@ fn test_sobel_gradient_3d_cubic_truncation() -> vec3f {
 // Slices that are each constant: 2 at z - 0.5, 1000 at z and 7 at z + 0.5,
 // worked by hand. Only z varies, so x and y are exactly 0, and z is
 // (7 - 2) · 16 / (32 · 0.5) = 5. Reversing the slices flips the sign, and
-// taking z from the rows instead of the slices gives 0.
+// incorrectly taking z from the rows gives 0.
 @expects(vec3f(0.0, 0.0, 5.0))
 fn test_sobel_gradient_3d_varies_only_along_z() -> vec3f {
     let slice_minus = array(vec3f(2.0), vec3f(2.0), vec3f(2.0));

@@ -280,7 +280,7 @@ fn test_value_noise_grad_matches_differences_f32() -> vec2<bool> {
 // starts the next, `1 - 2^-24` against 1 and `-3 - 2^-22` against -3. The value
 // moves by at most `|derivative|` times the step and the derivative by at most
 // `|second derivative|` times the step, both below 1e-5. Using the wrong
-// neighbour gives -0.69 instead of 0.77, or -0.59 instead of -0.08.
+// neighbour gives -0.69 or -0.59; the expected values are 0.77 and -0.08.
 
 @expects(vec2<bool>(true))
 fn test_value_noise_continuous_across_edges_f32() -> vec2<bool> {

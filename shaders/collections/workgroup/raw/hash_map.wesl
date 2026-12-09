@@ -53,7 +53,7 @@
 //!
 //! - **Clear** with `hash_map_clear` or `hash_map_clear_keys`, workgroup
 //!   collectives that bring their own barriers. Call one before first use.
-//! - **Insert** with one of the two insert functions, not both. The invocation
+//! - **Insert** using the same insertion function throughout the phase. The invocation
 //!   that gets `hash_map_new` may write that entry's value words; nobody reads
 //!   them until a later phase.
 //! - **Read**: find keys and read value words. Updates to value words need one

@@ -45,7 +45,7 @@ fn test_central_gradient_3d_quadratic() -> vec3f {
     );
 }
 
-// For x³ the central difference is 3x² + h² rather than 3x²: at x = 0.5 with
+// For x³ the central difference is 3x² + h²: at x = 0.5 with
 // h = 0.25 it is 0.8125, where the true derivative is 0.75. The samples are
 // 0.25³ and 0.75³.
 @expects(vec3f(0.8125, 0.0, 0.0))

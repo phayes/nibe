@@ -11,16 +11,16 @@ Design note and measurements | 2026-12-09
 | `reduce_min_max_vec3f` as one fused tree (6 words per lane) | **Yes**, documenting that it needs `SCRATCH_SIZE >= 6 * WORKGROUP_SIZE` | 10–38% faster; within noise in one case |
 | `reduce_min_max_vec3f` as two trees in one region | **No** | +6% to −6%, within run-to-run noise in most cases |
 
-The fused one-tree forms run one tree pass instead of two, and that is where
+The fused one-tree forms run a single tree pass, and that is where
 the time goes: on this machine a reduction's cost follows the number of tree
-passes, not its barrier count. Sharing only the acquire and release (two trees
+passes. Sharing only the acquire and release (two trees
 in one region) removes 12–28% of the barriers but saves too little time to
 measure reliably.
 
 `reduce_min_vec2f(vec2f(v, -v))` already gets most of the `f32` range gain
 with no new code (9–42% faster than two scalar calls), but the fused tree is
-a further 3–13% faster, takes half the scratch (`2 *` instead of
-`4 * WORKGROUP_SIZE` words), and gives a clearer API. If the slot-list macro
+a further 3–13% faster, takes half the scratch (`2 * WORKGROUP_SIZE` words), and
+gives a clearer API. If the slot-list macro
 is built anyway, the `f32` pair costs nothing extra.
 
 For the fused `vec3f` tree, do not raise the default `SCRATCH_SIZE`: the
@@ -137,7 +137,7 @@ harness did not record the size), so no barrier falls between rounds. Without su
 
 The vec2 arm has the same counts as the fused `f32` tree, so its 3–13% gap
 comes from its 4-word stride (twice the scratch traffic, including padding
-words) and its larger scratch array, not from synchronization.
+words) and its larger scratch array.
 
 ## Scratch and workgroup variables
 

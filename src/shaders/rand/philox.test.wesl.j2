@@ -14,8 +14,7 @@ import nibe_gpu::rand::philox::{philox4x32_10_vec4u, philox4x32_7_vec4u};
 //
 // The module example's expected values were computed with the same Python code.
 
-// Evaluates both generators. Parameters ensure that the rounds run at runtime
-// rather than during constant evaluation.
+// Evaluates both generators. Parameters ensure that the rounds run at runtime.
 fn run_10(counter: vec4u, key: vec2u) -> vec4u {
     return philox4x32_10_vec4u(counter, key);
 }

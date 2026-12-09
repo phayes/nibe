@@ -14,7 +14,7 @@ import nibe_gpu::curve::bezier_patch::{bilinear_patch_normal_vec3f, bicubic_bezi
 
 // The 1D control values below are small integers and `uv` components are
 // multiples of 0.25, so every step is a dyadic rational. Expected values were
-// worked out from the tensor-product Bernstein form, not by composing curves.
+// worked out from the tensor-product Bernstein form.
 // 1e-5 allows a few ULP of values below 40.
 const tol = 0.00001;
 

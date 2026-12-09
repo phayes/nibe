@@ -26,7 +26,11 @@ Each collection is offered in two modules:
 - **Default** (for example `collections::hash_map`): operates on Nibe's built-in scratch buffers, so most callers pass only the handle and the operation's arguments.
 - **Raw** (for example `collections::raw::hash_map`): the explicit core API, where the caller brings their own buffer and passes the backing buffer(s).
 
-The default layer is a thin wrapper over `raw`, ideally emitted by `nibe generate` rather than hand-written. The same rule applies across the library (bitset, id_counter, and future collections): the plain name uses scratch, and `raw` takes your own buffers. The name follows the familiar Rust convention (for example hashbrown's `RawTable` beneath `HashMap`) rather than introducing a new term.
+The default layer is a thin wrapper over `raw`, ideally emitted by
+`nibe generate`. The same rule applies across the library (bitset, id_counter,
+and future collections): the plain name uses scratch, and `raw` takes your own
+buffers. The name follows the familiar Rust convention (for example hashbrown's
+`RawTable` beneath `HashMap`).
 
 ## Double-ended arena: stack and pool
 
@@ -39,27 +43,29 @@ The two ends grow toward each other; allocation fails only when they meet. Calle
 
 Prior art: the double-ended stack allocator (Jason Gregory, *Game Engine Architecture*) and the slab/pool allocator (Jeff Bonwick, Solaris).
 
-The layout mirrors a Unix process image, with a heap and a stack growing toward each other, except that the heap side is a fixed-block pool rather than a general malloc. There is no standard name for this exact combination; working name: **stack-pool arena**.
+The layout mirrors a Unix process image, with a heap and a stack growing toward
+each other, except that the heap side is a fixed-block pool. There is no
+standard name for this exact combination; working name: **stack-pool arena**.
 
 ## Pool design
 
 - The pool region is carved into equal-sized blocks. Multiple size classes may each keep their own free list.
 - Each free block stores the index of the next free block in its first word, forming an intrusive free list. A free bitmap, one bit per block, also records which blocks are free.
 - Allocate pops the head of the list; free pushes the block back onto the head. Both are O(1) and order-independent.
-- Concurrency: allocation and release happen cooperatively between workgroup barriers, with a single invocation performing claims on behalf of the workgroup, rather than relying on lock-free atomics (which carry ABA and contention costs).
+- Concurrency: allocation and release happen cooperatively between workgroup barriers, with a single invocation performing claims on behalf of the workgroup. This avoids the ABA and contention costs of lock-free atomics.
 
 ## Default arena size
 
 Keep the default at 4 words per invocation. At a workgroup size of 256 that is 4 KiB, a quarter of WebGPU's default 16 KiB workgroup storage limit; hosts can override it.
 
 - Double-ending needs no extra space on its own: both ends share the middle, and a program that never uses the pool loses nothing.
-- The workgroup radix sort currently needs the full 4 words per invocation, leaving no room for a pool allocation alongside it. Rather than raising the default, rework the sort to need less (see [Sort memory variants](#sort-memory-variants)).
+- The workgroup radix sort currently needs the full 4 words per invocation, leaving no room for a pool allocation alongside it. Rework the sort to fit alongside pool allocations at the default capacity (see [Sort memory variants](#sort-memory-variants)).
 - The 16 KiB budget is shared with other scratch buffers and the caller's own workgroup variables, so the default stays modest.
 - Running out must be easy to diagnose: each collective documents its exact requirement in words per invocation.
 
 ## Sort memory variants
 
-Offer sorts at more than one point on the speed–memory trade-off rather than one sort that consumes the whole arena.
+Offer sorts at several points on the speed–memory trade-off.
 
 - **Default sort (low memory):** the plain `sort` uses the smaller footprint, even if it is somewhat slower.
 - **Fast sort (high memory):** a separately named variant for callers with workgroup memory to spare.
@@ -74,7 +80,9 @@ Cost model: the extra barriers are close to free, because the sort runs in unifo
 
 ### Bitonic sort (separate use)
 
-Add a workgroup bitonic sort as its own collective, not as a radix sort variant. It is not stable, so it cannot serve as a pass of the kernel-level LSD radix sort, but it suits other jobs:
+Add a workgroup bitonic sort as its own collective. It is not stable, so it
+cannot serve as a pass of the kernel-level LSD radix sort, but it suits other
+jobs:
 
 - **Any comparator:** floats, signed or packed keys, and custom orderings, with no digit encoding needed.
 - **Low memory, no histogram:** sorts in place, about 1 word per invocation for keys only, or 2 with values.

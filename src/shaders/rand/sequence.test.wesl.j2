@@ -196,8 +196,8 @@ fn test_fibonacci_sphere_single_and_largest() -> vec2<bool> {
 
 // Of 64 directions, each has unit length and each height is 2/64 below the
 // previous one. The closest pair is about 0.386 apart. Turning a half, quarter or
-// 0.3 turn per index instead brings pairs within 0.313, and evenly spaced
-// latitudes instead of heights bring the polar points within 0.094.
+// 0.3 turn per index instead brings pairs within 0.313, and incorrectly spacing
+// latitudes evenly brings the polar points within 0.094.
 @expects(vec3<bool>(true))
 fn test_fibonacci_sphere_spacing() -> vec3<bool> {
     var unit = true;

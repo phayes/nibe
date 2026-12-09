@@ -80,7 +80,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// from `0` to `bucket_count - 1`.
 ///
 /// Buckets come from the high bits of `cell_hash_2d(cell)`, so any
-/// `bucket_count` spreads cells evenly, not only powers of two. A
+/// `bucket_count` spreads cells evenly. A
 /// `hash_probe` table picks its first entry from the low bits instead, so
 /// don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
 ///
@@ -110,7 +110,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// from `0` to `bucket_count - 1`.
 ///
 /// Buckets come from the high bits of `cell_hash_3d(cell)`, so any
-/// `bucket_count` spreads cells evenly, not only powers of two. A
+/// `bucket_count` spreads cells evenly. A
 /// `hash_probe` table picks its first entry from the low bits instead, so
 /// don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
 ///

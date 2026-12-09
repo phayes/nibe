@@ -82,7 +82,7 @@ in `flattened_member_names`. The parameter-emission loop uses that map for a
 
 Pass the resolved flattened name into initialization, or perform the same
 struct-member lookup there. Any other consumers of the saved builtin key
-should be checked too. This is a proposed fix, not a tested backend patch.
+should be checked too. This proposed fix still needs backend testing.
 
 Source at the reproduced fork commit:
 [argument naming](https://github.com/phayes/wgpu/blob/2227b0f3898bc606d07ef5c5614961d49741beba/naga/src/back/msl/writer.rs#L7913)
@@ -99,8 +99,9 @@ passed before runtime Metal compilation failed.
 The test helper now calls its parameter `slot`; all operations and assertions
 are preserved. `grid_stride_next` also uses `current` for its parameter so it
 can compose with scratch collectives, with a GPU regression test checking their
-combined result. Nibe's `WorkgroupContext.index` API stays unchanged. This avoids
-the observed collision, but does not fix Naga for arbitrary downstream shaders.
+combined result. Nibe's `WorkgroupContext.index` API stays unchanged. This
+avoids the observed collision. Other downstream shaders may still encounter Naga
+naming collisions.
 Renaming a colliding helper parameter is the verified workaround.
 
 See also Nibe's [known issues](https://phayes.github.io/nibe/known_issues.html#naga-metal-workgroup-initialization-name-collision).

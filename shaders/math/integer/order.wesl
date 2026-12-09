@@ -31,7 +31,7 @@ import nibe_gpu::math::integer::wide::{cmp_u64, mul_wide_u32};
 /// `cmp_ratio_u32(rank_a, weight_a, rank_b, weight_b) < 0i`. A larger weight
 /// never lowers a candidate’s priority for a fixed rank. With uniformly random
 /// ranks, a candidate with twice another's weight comes first with probability close
-/// to 3/4, not 2/3: priority grows with weight, but not in proportion to it.
+/// to 3/4: priority grows nonlinearly with weight.
 ///
 @must_use public fn cmp_ratio_u32(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32 {
     // Handle zero denominators before cross-multiplying, including 0 / 0.

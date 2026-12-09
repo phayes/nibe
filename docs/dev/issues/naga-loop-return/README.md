@@ -55,7 +55,7 @@ the validator still checks it against the declared return type and reports
 
 A possible fix: treat a trailing `Loop` whose body (outside nested loops and
 switches) contains no `Break` as already terminated, and append nothing. This
-is a proposal, not a tested patch.
+is a proposal awaiting testing.
 
 ## Effect on Nibe and workaround
 

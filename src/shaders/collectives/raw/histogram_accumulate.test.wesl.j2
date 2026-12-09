@@ -167,8 +167,8 @@ fn test_{{ test }}_counts_in_sequence(ctx: WorkgroupContext) -> vec4<bool> {
     let bottom = histogram_read(&pool, h, 0u);
     let top = histogram_read(&pool, h, {{ size.last }});
     // There are `(WORKGROUP_SIZE + 1) / 2` even lanes. With one bin, the last bin
-    // is bin `0`. The even-lane count is written out in each `select` rather than
-    // bound to a `let`, which Naga rejects here; see
+    // is bin `0`. Writing out the even-lane count in each `select` avoids a
+    // Naga rejection of a `let` binding here; see
     // docs/dev/issues/naga-select-override-let/README.md.
     let one_bin = {{ size.last }} == 0u;
     return vec4(

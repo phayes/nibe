@@ -252,7 +252,7 @@ public fn hemi_octahedral_decode(point: vec2f) -> vec3f {
 }
 
 // Returns the angle of `direction` from `+z`, in [0, pi]. Accurate near both
-// poles, unlike `acos(direction.z)`; `direction` need not have unit length.
+// poles; `direction` need not have unit length.
 fn polar_angle(direction: vec3f) -> f32 {
     return angle_between_vec2f(vec2f(1.0, 0.0), vec2f(direction.z, length(direction.xy)));
 }
@@ -260,7 +260,7 @@ fn polar_angle(direction: vec3f) -> f32 {
 // Returns the direction at angle `polar` from `+z` that has the same azimuth as
 // `xy`, or the azimuth of `+x` when `xy` is shorter than 2^-51. Pass the `xy` of
 // a unit vector, so that only directions within 2^-51 radians of a pole fall
-// back. The result's length is close to, but not exactly, one.
+// back. The result's length approximates one.
 fn with_polar_angle(xy: vec2f, polar: f32) -> vec3f {
     let around = normalize_or_vec2f(xy, vec2f(1.0, 0.0));
     return vec3f(around * sin(polar), cos(polar));

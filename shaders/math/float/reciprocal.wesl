@@ -14,13 +14,12 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using `fallback` wherever `value` is too small.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -40,13 +39,12 @@ const min_divisor = 1.1754943508222875e-38;
 ///
 /// Works on each component separately, using the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -66,13 +64,12 @@ const min_divisor = 1.1754943508222875e-38;
 ///
 /// Works on each component separately, using the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -92,13 +89,12 @@ const min_divisor = 1.1754943508222875e-38;
 ///
 /// Works on each component separately, using the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -119,7 +115,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -142,7 +138,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -165,7 +161,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -188,7 +184,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// When division is used, the reciprocal's magnitude is at most 2^126
 /// (about 8.5e37), so it cannot overflow.
@@ -207,13 +203,12 @@ const min_divisor = 1.1754943508222875e-38;
 /// Returns `numerator / denominator`, using `fallback` wherever the
 /// denominator is too small.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -241,13 +236,12 @@ const min_divisor = 1.1754943508222875e-38;
 /// Divides each component using the matching component of `denominator`
 /// or returns the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -275,13 +269,12 @@ const min_divisor = 1.1754943508222875e-38;
 /// Divides each component using the matching component of `denominator`
 /// or returns the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -309,13 +302,12 @@ const min_divisor = 1.1754943508222875e-38;
 /// Divides each component using the matching component of `denominator`
 /// or returns the matching component of `fallback`.
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -343,7 +335,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -369,7 +361,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -395,7 +387,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -421,7 +413,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 ///
 /// Wherever division is used, you must keep the quotient within the finite
 /// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not

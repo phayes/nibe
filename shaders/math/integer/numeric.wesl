@@ -74,10 +74,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     // their common divisors. When the remainder reaches zero, the other value
     // is the answer. At most 46 steps are needed for any pair of 32-bit inputs.
     //
-    // This remainder uses plain `%`, not the `floor_quotient` workaround for
-    // the Apple Metal compiler defect described in the known issue above. No
+    // This remainder uses plain `%`. No
     // wrong result from this function has been observed, probably because the
-    // dividend is a loop variable rather than a constant. The workaround would add
+    // dividend is a loop variable. The workaround would add
     // several operations to each of up to 46 steps. Route it through
     // `div_floor` if a failure is ever observed. See
     // docs/dev/issues/metal-u32-divmod/ for the investigation.
@@ -264,7 +263,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `a`; see `floor_quotient` in `math::integer::division`.
     return div_floor_u32(a, max(gcd_u32(a, b), 1u)) * b;
 }
@@ -313,7 +312,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `a`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec2u(a, max(gcd_vec2u(a, b), vec2u(1u))) * b;
 }
@@ -362,7 +361,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `a`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec3u(a, max(gcd_vec3u(a, b), vec3u(1u))) * b;
 }
@@ -411,7 +410,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `a`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec4u(a, max(gcd_vec4u(a, b), vec4u(1u))) * b;
 }

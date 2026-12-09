@@ -52,7 +52,7 @@ fn test_dither_tile_average() -> vec4<bool> {
 }
 
 // 0.2 at 2 levels is 0.8 of the four pixels of a 2×2 tile, which rounds to
-// one pixel at 1.0, not to none.
+// one pixel at 1.0.
 @expects(1u)
 fn test_dither_rounds_to_nearest() -> u32 {
     return tile_level_sum(0.2, 2u, 2u);

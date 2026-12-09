@@ -69,7 +69,7 @@ fn test_band_lighting_rounds_up_vec3f() -> vec3<bool> {
 fn test_band_lighting_keeps_base_colour_vec3f() -> vec3<bool> {
     // Grey light of luminance 0.3 on a base of luminance 0.61364 gives level
     // 0.48889; with 3 steps, 1.46666 rounds to 1. The result is `base / 3`,
-    // with the colour of `base`, not of the light.
+    // with the colour of `base`.
     let result = band_lighting_vec3f(vec3f(0.3), vec3f(0.8, 0.6, 0.2), 3.0);
     return approx_eq_each_vec3f(result, vec3f(0.26666666666666666, 0.2, 0.06666666666666667), 0.0, 1.1e-6);
 }

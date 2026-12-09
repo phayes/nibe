@@ -177,7 +177,8 @@ fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) ->
     return vec4u(map.keys_first, keys_missing, values_missing, whole);
 }
 
-// Room for keys but not values: creation gives the keys back, so the whole
+// Insufficient value capacity after allocating keys: creation gives the keys
+// back, so the whole
 // atomic buffer is free again, and records the ordinary shortfall of 64 value
 // words, in one-word blocks, against 40 available.
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)

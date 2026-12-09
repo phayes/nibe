@@ -11,7 +11,11 @@ Use a small family of deterministically translated Morton indices, built over th
 - Store a sorted `(u32 key, u32 object_id)` array per shift; keep the original geometry in a shared buffer.
 - Generate keys independently, radix-sort each array, select a prefix range for each query, and compact the exact hits using GPU scans and scatter.
 
-The principal advantage is **deterministic boundary avoidance without querying every neighboring cell or merging results across shifted indices**. This is an exact candidate-generation scheme when the indexed points and query envelope are constructed conservatively. Its speed is workload-dependent; it does not guarantee a particular GPU speedup or sublinear candidate counts.
+The principal advantage is **deterministic boundary avoidance without querying
+every neighboring cell or merging results across shifted indices**. This is an
+exact candidate-generation scheme when the indexed points and query envelope are
+constructed conservatively. GPU speed and candidate counts depend on the
+workload.
 
 ## 2. Morton codes and hierarchical ranges
 
@@ -29,9 +33,17 @@ first = P << t
 last  = first | (2^t - 1)
 ```
 
-Two binary searches in a sorted key array identify the candidate range. No explicit tree is required. The prefix can be computed from the keys of opposite corners of an axis-aligned query envelope: their deepest common whole-cell ancestor contains the entire envelope. This follows from the monotonic subdivision of each coordinate axis, not from a claim that numeric Morton distance equals geometric distance.
+Two binary searches in a sorted key array identify the candidate range. No
+explicit tree is required. The prefix can be computed from the keys of opposite
+corners of an axis-aligned query envelope: their deepest common whole-cell
+ancestor contains the entire envelope. This follows from the monotonic
+subdivision of each coordinate axis.
 
-Morton is the recommended encoder here because its bit spreading and decoding are inexpensive. Hilbert ordering can improve arbitrary range clustering [8], but cannot improve the one-cell/one-interval containment property: the translated hierarchical partitions are identical. The shift lemma is about geometry, not curve order. See [1, 2, 3].
+Morton is the recommended encoder here because its bit spreading and decoding
+are inexpensive. Hilbert ordering can improve arbitrary range clustering [8],
+but cannot improve the one-cell/one-interval containment property: the
+translated hierarchical partitions are identical. The shift lemma concerns
+geometry. See [1, 2, 3].
 
 ### 2.1 When Hilbert is worth using
 
@@ -54,26 +66,61 @@ The common-prefix calculation in Section 5.2 also works for a hierarchical Hilbe
 | Fixed-size contiguous workgroup tiles or sequential sweeps | Fewer traversal jumps may produce more spatially coherent tiles, improving reuse or reducing divergence in more expensive predicates. | Tile spatial diameter, active lanes, memory transactions, predicate time. |
 | Packed spatial hierarchies or LBVHs | Changing the linear ordering can change groups of nearby primitives and tree bounds. Better curve locality alone does not guarantee better hierarchy quality [10]. | Node visits, bounding-volume overlap, traversal and build time. |
 
-In the primary shifted-index architecture, the first row applies only if the query planner is deliberately extended to retrieve multiple intervals rather than one enclosing prefix. A long, thin window is an example where the single enclosing square/cube can be wasteful; a tighter range cover may reduce candidate tests at the cost of additional interval planning and searches. Hilbert can reduce fragmentation of such a cover, but a complete exact cover must still include every relevant cell. A fixed key-distance window is not a safe replacement for this coverage in an exact intersection algorithm.
+In the primary shifted-index architecture, the first row applies only if the
+query planner is deliberately extended to retrieve multiple intervals. A long,
+thin window is an example where the single enclosing square/cube can be
+wasteful; a tighter range cover may reduce candidate tests at the cost of
+additional interval planning and searches. Hilbert can reduce fragmentation of
+such a cover, but a complete exact cover must still include every relevant cell.
+A fixed key-distance window is not a safe replacement for this coverage in an
+exact intersection algorithm.
 
 For the other rows, cache benefits depend on the storage layout. Sorting only key/ID records leaves the geometry buffer in its original order, so each candidate fetch is indirect. Hilbert may improve reuse across successive queries or candidate tiles, but it does not automatically make geometry reads contiguous. A shared reordered geometry buffer can be useful for a stable primary ordering; duplicating all geometry for each shifted index is generally an expensive first step. Keep the baseline layout unchanged when measuring the encoder alone.
 
 #### Evidence and a small reproducible check
 
-Moon et al. [8] analyze the number of contiguous curve segments needed to cover spatial windows and show better clustering for Hilbert than Z-order. Their result concerns range fragmentation, not WebGPU execution time. To illustrate this distinction, a CPU enumeration of every nonempty grid-aligned rectangle in a fully occupied 16 x 16 grid (18,496 rectangles, equally weighted) yielded:
+Moon et al. [8] analyze the number of contiguous curve segments needed to cover
+spatial windows and show better clustering for Hilbert than Z-order. Their
+result concerns range fragmentation. To illustrate this distinction, a CPU
+enumeration of every nonempty grid-aligned rectangle in a fully occupied 16 x 16
+grid (18,496 rectangles, equally weighted) yielded:
 
 | Metric | Morton | Hilbert |
 |---|---:|---:|
 | Mean number of maximal contiguous key runs per rectangle | 9.287 | 5.595 |
 | Runs per complete dyadic cell (all depths) | 1 | 1 |
 
-Hilbert had fewer runs for 15,423 rectangles (83.38%), tied for 2,738 and had more runs for 335. The mean run count was about 39.8% lower. This is a finite exhaustive geometric example, not a timing benchmark or a result about sparse or shifted data. It uses an X-low-bit Morton encoder and a standard recursive 2D Hilbert orientation. Reproduce it by enumerating all four inclusive integer rectangle endpoints, mapping every covered cell to its key, sorting the keys and counting `1 + number_of_nonconsecutive_successor_pairs`. Repeating the check on complete aligned dyadic squares confirms that both curves require exactly one range.
+Hilbert had fewer runs for 15,423 rectangles (83.38%), tied for 2,738 and had
+more runs for 335. The mean run count was about 39.8% lower. This is a finite
+exhaustive geometric example for a fully occupied grid. It uses an X-low-bit
+Morton encoder and a standard recursive 2D Hilbert orientation. Reproduce it by
+enumerating all four inclusive integer rectangle endpoints, mapping every
+covered cell to its key, sorting the keys and counting
+`1 + number_of_nonconsecutive_successor_pairs`. Repeating the check on complete
+aligned dyadic squares confirms that both curves require exactly one range.
 
-Carensac, Pronost and Bouakaz [9] provide an application-level GPU example in CUDA particle-fluid simulation. Their Table 2 reports 302.8 ms (Morton) versus 285.7 ms (Hilbert) on GeForce, and 2343.7 ms versus 2170.0 ms on Quadro, for the sorted-neighbor rows. These are approximately 5.6% and 7.4% reductions relative to Morton, respectively. The authors emphasize hardware and workload dependence. These are computation timings for their application, not isolated key-generation measurements or benchmarks of shifted indices. Haverkort and van Walderveen [10] also distinguish curve locality from bounding-box quality; optimizing one does not automatically optimize the other.
+Carensac, Pronost and Bouakaz [9] provide an application-level GPU example in
+CUDA particle-fluid simulation. Their Table 2 reports 302.8 ms (Morton) versus
+285.7 ms (Hilbert) on GeForce, and 2343.7 ms versus 2170.0 ms on Quadro, for the
+sorted-neighbor rows. These are approximately 5.6% and 7.4% reductions relative
+to Morton, respectively. The authors emphasize hardware and workload dependence.
+These are computation timings for their application. Haverkort and van
+Walderveen [10] also distinguish curve locality from bounding-box quality;
+optimizing one does not automatically optimize the other.
 
 #### Integration into WESL
 
-Keep quantization, integer translation, prefix selection, binary search, and exact intersection independent of the curve. Bind one encoder implementation at build/link time, rather than choosing the curve per lane. For example, move the existing `morton(q)` implementation behind `encode(q)` in an encoder module and call that function in `shifted_key`. The optional Hilbert implementation must map the same translated lattice to a hierarchical d-bit-per-level u32 key, with 32 meaningful bits in 2D or 30 in 3D. Skilling [11] describes efficient multidimensional Hilbert bit transformations; a GPU implementation can use a fixed-depth bitwise or orientation-state routine and should be benchmarked for instruction cost, register pressure and divergence. No explicit Hilbert decoding is necessary for the one-prefix lookup path.
+Keep quantization, integer translation, prefix selection, binary search, and
+exact intersection independent of the curve. Bind one encoder implementation at
+build/link time. For example, move the existing `morton(q)` implementation
+behind `encode(q)` in an encoder module and call that function in `shifted_key`.
+The optional Hilbert implementation must map the same translated lattice to a
+hierarchical d-bit-per-level u32 key, with 32 meaningful bits in 2D or 30 in 3D.
+Skilling [11] describes efficient multidimensional Hilbert bit transformations;
+a GPU implementation can use a fixed-depth bitwise or orientation-state routine
+and should be benchmarked for instruction cost, register pressure and
+divergence. No explicit Hilbert decoding is necessary for the one-prefix lookup
+path.
 
 ```text
 quantize -> integer shift -> encode(q) -> sort
@@ -86,7 +133,13 @@ query corners -> same shift + encoder -> common prefix
 
 Use the same encoder in build and query passes. Verify uniqueness of fine-cell keys (within the lattice, before duplicate object positions), correct hierarchical prefixes, continuity for the chosen Hilbert variant, and identical selected candidate ID sets for the two encoders. Exact hit sets must match brute force. Use the same tie-breaking, key widths, sort implementation, geometry layout and tile sizes for a controlled comparison. Separately test a multi-interval query planner if range fragmentation is the target.
 
-For R query batches per index build, measure `T_total = T_build + R*T_query`. If Hilbert has a larger build time but a smaller query-batch time, its break-even reuse is `(T_build,H - T_build,M) / (T_query,M - T_query,H)` batches. Here build time includes all shifted key-generation and sort passes. Query time includes planning, candidate fetches, predicates and output handling. If there is no measured query saving, there is no amortization benefit. This comparison should use end-to-end GPU timings and representative scene distributions rather than isolated bit-operation counts.
+For R query batches per index build, measure `T_total = T_build + R*T_query`. If
+Hilbert has a larger build time but a smaller query-batch time, its break-even
+reuse is `(T_build,H - T_build,M) / (T_query,M - T_query,H)` batches. Here build
+time includes all shifted key-generation and sort passes. Query time includes
+planning, candidate fetches, predicates and output handling. If there is no
+measured query saving, there is no amortization benefit. This comparison should
+use end-to-end GPU timings and representative scene distributions.
 
 **Decision rule:** ship shifted Morton first for the single-prefix exact query. Add Hilbert when the actual workload is limited by range fragmentation, spatial access coherence or hierarchy quality, and retain it only if the total measured cost improves. The one-third containment guarantee and finite-precision considerations in the rest of this note apply equally to either hierarchical encoder.
 
@@ -121,7 +174,13 @@ Let Q be a closed axis-aligned query rectangle and w its maximum side length (L-
 
 The strict inequality avoids ambiguity for a query whose endpoints lie exactly on cell boundaries. Use half-open cells and inclusive query predicates consistently.
 
-Choose the smallest available dyadic h strictly greater than `3*w`. When that level exists, `3*w < h <= 6*w`. The chosen cell has area at most `36*w^2`. If the required scale exceeds the available fine levels, the padded root contains the entire translated query; if the query is smaller than the quantization resolution, the finest representable level is the limit. These are bounds on cell size, not the number of points or the ratio to the actual query area (which can be arbitrarily thin).
+Choose the smallest available dyadic h strictly greater than `3*w`. When that
+level exists, `3*w < h <= 6*w`. The chosen cell has area at most `36*w^2`. If
+the required scale exceeds the available fine levels, the padded root contains
+the entire translated query; if the query is smaller than the quantization
+resolution, the finest representable level is the limit. These bounds describe
+cell size. Point counts depend on the data, and the actual query can be
+arbitrarily thin.
 
 ### Generalization to 3D
 
@@ -140,7 +199,12 @@ Because m is odd, 2^k is invertible modulo m. At every level with h <= 1, the m 
 
 \*For positive w and an available dyadic level with h > m*w. The padded root provides a fallback when needed. The integer implementation below has an additional finite-resolution qualification.
 
-Three diagonal shifts are not sufficient for the same deterministic guarantee in 3D: each of the three axes could invalidate a different grid. Five is a straightforward odd-denominator choice, not a claim that no other construction can use fewer indices. The containment argument is a specialized application of shifted-quadtree techniques; [1] also develops stronger locality-sensitive orderings, which are not needed for this design.
+Three diagonal shifts are not sufficient for the same deterministic guarantee in
+3D: each of the three axes could invalidate a different grid. Five is a
+straightforward odd-denominator choice. Other constructions may use fewer
+indices. The containment argument is a specialized application of
+shifted-quadtree techniques; [1] also develops stronger locality-sensitive
+orderings, which are not needed for this design.
 
 ## 4. Finite-precision implementation
 
@@ -163,7 +227,10 @@ For robust floating-point inputs, reject NaN/infinity and invalid boxes; rebase 
 
 ## 5. WESL implementation
 
-The following core is ordinary WGSL syntax suitable for a WESL module. Specialize the dimension at link/build time. A 2D specialization uses `vec3u` as a convenience and ignores Z; a production 2D implementation can use `vec2u` throughout. The code is illustrative, not a compiled shader package.
+The following core is ordinary WGSL syntax suitable for a WESL module.
+Specialize the dimension at link/build time. A 2D specialization uses `vec3u` as
+a convenience and ignores Z; a production 2D implementation can use `vec2u`
+throughout. The illustrative code awaits compilation as a shader package.
 
 ### 5.1 Encoding and translation
 
@@ -258,7 +325,10 @@ fn choose_range(lo: vec3u, hi: vec3u) -> KeyRange {
 
 `countLeadingZeros(0u)` is 32, so a single finest-cell query has zero free bits. In 3D the unused top two bits are automatically excluded: the XOR has at most 30 meaningful bits and rounding is to multiples of three. `low_mask` explicitly handles the 32-bit root case in 2D. Equal-sized cells use a deterministic first-shift tie-breaker.
 
-Selecting the smallest cell minimizes the geometric side length, not necessarily its occupancy. It is a cheap default without measuring all candidate counts; dense or skewed data may merit evaluating occupancy in a future optimization.
+Selecting the smallest cell minimizes the geometric side length. Occupancy
+depends on the data. It is a cheap default without measuring all candidate
+counts; dense or skewed data may merit evaluating occupancy in a future
+optimization.
 
 ### 5.3 Locate the interval in a sorted buffer
 
@@ -301,7 +371,11 @@ fn candidate_range(r: KeyRange, n: u32) -> vec2u {
 }
 ```
 
-The returned range is half-open `[begin,end)`. Use the inclusive upper key directly rather than incrementing it: `0xffffffffu + 1u` would overflow. An empty index or empty range works without special loads. Require all segment offsets, buffer lengths and sums to fit the supported u32 indexing range and WebGPU device limits. An empty or clipped-out query should be identified before invoking these functions.
+The returned range is half-open `[begin,end)`. Use the inclusive upper key
+directly: `0xffffffffu + 1u` would overflow. An empty index or empty range works
+without special loads. Require all segment offsets, buffer lengths and sums to
+fit the supported u32 indexing range and WebGPU device limits. An empty or
+clipped-out query should be identified before invoking these functions.
 
 ## 6. Conservative AABB intersection queries
 
@@ -362,7 +436,13 @@ Queries --> conservative envelope + clipping
 
 ### Build
 
-Use a reduction to obtain scene bounds and maximum half-extents. Keep normalization stable across rebuilds when the domain is known in advance. Generate all shifted keys in a single map pass, writing to shift-major output segments; each shift's records are sorted independently. A segmented GPU radix sort with histogram, prefix scan and scatter is a natural fit [4]. Keep only key/ID pairs in the sort, not full geometry. Rebuild or invalidate the index whenever objects move outside the assumptions of the current snapshot.
+Use a reduction to obtain scene bounds and maximum half-extents. Keep
+normalization stable across rebuilds when the domain is known in advance.
+Generate all shifted keys in a single map pass, writing to shift-major output
+segments; each shift's records are sorted independently. A segmented GPU radix
+sort with histogram, prefix scan and scatter is a natural fit [4]. Sort key/ID
+pairs. Rebuild or invalidate the index whenever objects move outside the
+assumptions of the current snapshot.
 
 ### Many-to-one and many-to-many
 
@@ -370,7 +450,14 @@ For a single large query, distribute its candidate range across multiple workgro
 
 A candidate lane loads the object ID from the selected index, fetches its original AABB and evaluates the intersection predicate. Neighboring lanes read consecutive key/ID records; geometry fetches are indirect and may be less coherent. Only introduce geometry reordering or duplication if measurements justify the extra memory.
 
-For exact output collection, use a two-pass count/scan/scatter pipeline: count hits per tile, exclusive-scan tile counts to allocate output intervals, then repeat the predicate and scatter each hit to its assigned slot. Organize tiles in query order to produce CSR-style query offsets if needed. It avoids global per-hit atomics and provides an exact required output capacity before scattering. Ensure the data remains unchanged between passes; if output exceeds capacity, report overflow and resize or batch rather than silently dropping pairs. For count-only or any-hit workloads, reduce flags rather than materializing pairs.
+For exact output collection, use a two-pass count/scan/scatter pipeline: count
+hits per tile, exclusive-scan tile counts to allocate output intervals, then
+repeat the predicate and scatter each hit to its assigned slot. Organize tiles
+in query order to produce CSR-style query offsets if needed. It avoids global
+per-hit atomics and provides an exact required output capacity before
+scattering. Ensure the data remains unchanged between passes; if output exceeds
+capacity, report overflow and resize or batch to preserve all pairs. For
+count-only or any-hit workloads, reduce flags directly.
 
 When the WebGPU `subgroups` feature is enabled, `subgroupAdd` and `subgroupExclusiveAdd` can implement local counts and ranks, followed by workgroup aggregation for multi-subgroup tiles. Every participating invocation must reach the collective in valid control flow, with invalid lanes contributing zero. Do not assume a fixed subgroup width or a global in-dispatch barrier. Portable workgroup scans are the fallback. See [5, 6].
 
@@ -391,7 +478,12 @@ Let N be the number of indexed objects, M the number of queries, m the fixed shi
 
 For one million objects, the three 2D indices require approximately 24 MB; the five 3D indices require 40 MB (decimal MB). These figures exclude geometry, radix-sort scratch, staging buffers, and outputs. A second full-sized ping-pong index buffer alone would double the index allocation during sorting.
 
-Worst-case candidate work remains O(MN), for example with highly clustered centroids, a very large query, or a large global extent bound. The one-third trick guarantees a containing spatial cell of bounded side length at the appropriate scale; it does not guarantee low occupancy or output-sensitive time. The algorithm is most attractive when index build cost is amortized across many selective queries and the object size distribution is reasonably bounded.
+Worst-case candidate work remains O(MN), for example with highly clustered
+centroids, a very large query, or a large global extent bound. The one-third
+trick guarantees a containing spatial cell of bounded side length at the
+appropriate scale. Occupancy and query time depend on the data. The algorithm is
+most attractive when index build cost is amortized across many selective queries
+and the object size distribution is reasonably bounded.
 
 ## 9. Validation and acceptance criteria
 
@@ -402,7 +494,11 @@ Before integrating into a GPU spatial library:
 3. Exercise queries touching dyadic boundaries, the normalized upper endpoint, identical keys, zero-width dimensions, empty datasets and the maximum u32 key. Test 3D separately, including a scene where three diagonal shifts would fail.
 4. Include AABBs with far-away centroids that intersect the query through large extents. Validate conservative expansion with extreme sizes and near-touching floating-point inputs.
 5. Verify exact output counts, capacity checks, CSR offsets and uniqueness for self-joins. Test across supported subgroup widths and a subgroup-free implementation.
-6. Measure build time, candidate counts (including percentiles), query planning time, predicate throughput, output compaction time, peak allocation and end-to-end throughput. Record the number of queries per rebuild. Establish acceptance thresholds using representative workloads, not only uniform random distributions.
+6. Measure build time, candidate counts (including percentiles), query planning
+time, predicate throughput, output compaction time, peak allocation and
+end-to-end throughput. Record the number of queries per rebuild. Establish
+acceptance thresholds using representative workloads, including nonuniform
+distributions.
 
 Suggested WESL layout:
 
@@ -424,11 +520,17 @@ kernels/
     scatter_hits.wesl
 ```
 
-**Design conclusion:** use the one-third family in 2D and its five-shift counterpart in 3D, a padded nonperiodic root, integer translations, and a single selected hierarchical prefix interval per query. Combine conservative centroid envelopes with exact predicates and GPU compaction. The technique is a compact, deterministic spatial-index design rather than a universal replacement for BVHs. The performance recommendation requires benchmarking on the intended GPU and workloads.
+**Design conclusion:** use the one-third family in 2D and its five-shift counterpart in 3D, a padded nonperiodic root, integer translations, and a single selected hierarchical prefix interval per query. Combine conservative centroid envelopes with exact predicates and GPU compaction. The technique is a compact, deterministic spatial-index design. The performance recommendation requires benchmarking on the intended GPU and workloads.
 
 ## References
 
-1. Chan, T. M., Har-Peled, S., & Jones, M. (2020). *On Locality-Sensitive Orderings and Their Applications*. SIAM Journal on Computing, 49(3), 583–600. [DOI](https://doi.org/10.1137/19M1246493) · [Open manuscript, especially shifting lemma and its proof](https://arxiv.org/html/1809.11147). Establishes the shifted-quadtree containment technique and develops stronger orderings. The GPU pipeline and integer implementation in this note are engineering adaptations, not results benchmarked in that paper.
+1. Chan, T. M., Har-Peled, S., & Jones, M. (2020). *On Locality-Sensitive
+Orderings and Their Applications*. SIAM Journal on Computing, 49(3), 583–600.
+[DOI](https://doi.org/10.1137/19M1246493) · [Open manuscript, especially
+shifting lemma and its proof](https://arxiv.org/html/1809.11147). Establishes
+the shifted-quadtree containment technique and develops stronger orderings. The
+GPU pipeline and integer implementation in this note are engineering adaptations
+that require their own benchmarks.
 2. Morton, G. M. (1966). *A Computer Oriented Geodetic Data Base and a New Technique in File Sequencing*. IBM technical report. [Bibliographic entry in the references of the Chan et al. open manuscript](https://arxiv.org/html/1809.11147#bib.bib32). Original Z-order spatial indexing background.
 3. Karras, T. (2012). *Thinking Parallel, Part III: Tree Construction on the GPU*. NVIDIA Developer Blog. [Article](https://developer.nvidia.com/blog/thinking-parallel-part-iii-tree-construction-gpu/). Practical Morton bit expansion and common-prefix analysis on GPUs.
 4. Merrill, D., & Grimshaw, A. (2010). *Revisiting Sorting for GPGPU Stream Architectures*. Proceedings of PACT. [DOI](https://doi.org/10.1145/1854273.1854344). GPU integer sorting background; not a WebGPU performance claim.

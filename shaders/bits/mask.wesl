@@ -234,8 +234,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Values that are already multiples are returned unchanged.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_down` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_down` for
+/// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
 /// @variant type=u32
@@ -250,8 +251,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_down` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_down` for
+/// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
 /// @variant type=vec2u
@@ -266,8 +268,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_down` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_down` for
+/// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
 /// @variant type=vec3u
@@ -282,8 +285,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_down` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_down` for
+/// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
 /// @variant type=vec4u
@@ -296,8 +300,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Values that are already multiples are returned unchanged.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_up` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_up` for
+/// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 /// `0`. This happens only for values above the largest aligned value,
@@ -319,8 +324,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_up` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_up` for
+/// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 /// `0`. This happens only for values above the largest aligned value,
@@ -342,8 +348,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_up` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_up` for
+/// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 /// `0`. This happens only for values above the largest aligned value,
@@ -365,8 +372,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_up` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_up` for
+/// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 /// `0`. This happens only for values above the largest aligned value,
@@ -391,7 +399,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_down
 /// @variant type=u32
 @must_use public fn align_down_u32(value: u32, alignment: u32) -> u32 {
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     return div_floor_u32(value, alignment) * alignment;
 }
@@ -408,7 +416,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_down
 /// @variant type=vec2u
 @must_use public fn align_down_vec2u(value: vec2u, alignment: vec2u) -> vec2u {
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec2u(value, alignment) * alignment;
 }
@@ -425,7 +433,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_down
 /// @variant type=vec3u
 @must_use public fn align_down_vec3u(value: vec3u, alignment: vec3u) -> vec3u {
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec3u(value, alignment) * alignment;
 }
@@ -442,7 +450,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_down
 /// @variant type=vec4u
 @must_use public fn align_down_vec4u(value: vec4u, alignment: vec4u) -> vec4u {
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     return div_floor_vec4u(value, alignment) * alignment;
 }
@@ -462,11 +470,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_up
 /// @variant type=u32
 @must_use public fn align_up_u32(value: u32, alignment: u32) -> u32 {
-    // Add only the distance to the next multiple. Unlike the usual
-    // `(value + alignment - 1) / alignment * alignment`, nothing wraps unless the
-    // rounded result itself is too large.
+    // Add only the distance to the next multiple. Arithmetic stays in range
+    // whenever the rounded result fits.
     //
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     let remainder = value - div_floor_u32(value, alignment) * alignment;
     return select(value + (alignment - remainder), value, remainder == 0u);
@@ -489,11 +496,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_up
 /// @variant type=vec2u
 @must_use public fn align_up_vec2u(value: vec2u, alignment: vec2u) -> vec2u {
-    // Add only the distance to the next multiple. Unlike the usual
-    // `(value + alignment - 1) / alignment * alignment`, nothing wraps unless the
-    // rounded result itself is too large.
+    // Add only the distance to the next multiple. Arithmetic stays in range
+    // whenever the rounded result fits.
     //
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     let remainder = value - div_floor_vec2u(value, alignment) * alignment;
     return select(value + (alignment - remainder), value, remainder == vec2u(0u));
@@ -516,11 +522,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_up
 /// @variant type=vec3u
 @must_use public fn align_up_vec3u(value: vec3u, alignment: vec3u) -> vec3u {
-    // Add only the distance to the next multiple. Unlike the usual
-    // `(value + alignment - 1) / alignment * alignment`, nothing wraps unless the
-    // rounded result itself is too large.
+    // Add only the distance to the next multiple. Arithmetic stays in range
+    // whenever the rounded result fits.
     //
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     let remainder = value - div_floor_vec3u(value, alignment) * alignment;
     return select(value + (alignment - remainder), value, remainder == vec3u(0u));
@@ -543,11 +548,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// @family align_up
 /// @variant type=vec4u
 @must_use public fn align_up_vec4u(value: vec4u, alignment: vec4u) -> vec4u {
-    // Add only the distance to the next multiple. Unlike the usual
-    // `(value + alignment - 1) / alignment * alignment`, nothing wraps unless the
-    // rounded result itself is too large.
+    // Add only the distance to the next multiple. Arithmetic stays in range
+    // whenever the rounded result fits.
     //
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     let remainder = value - div_floor_vec4u(value, alignment) * alignment;
     return select(value + (alignment - remainder), value, remainder == vec4u(0u));

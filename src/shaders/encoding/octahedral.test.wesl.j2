@@ -26,7 +26,7 @@ import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f
 // Checks the documented 2^-20 radian round-trip bound using the distance between unit
 // vectors. That distance is `2 * sin(angle / 2)`, slightly smaller than `angle`; at
 // this bound the relative difference is about 1e-13. This is a floating-point proxy
-// for the angle, not an exact angle calculation.
+// for the angle.
 fn within_round_trip_bound(direction: vec3f, decoded: vec3f) -> bool {
     return within(length(normalize(direction) - decoded), 0.0, 9.5367432e-7);
 }
@@ -431,8 +431,8 @@ const cap_120_degrees = 2.0943951;
 const cap_180_degrees = 3.1415927;
 
 // Spherical cap results go through `sin`, `cos` and `atan`, so literal cases
-// accept each component within 4e-6 of the expected value instead of a ULP
-// range. Expected values were computed independently in double precision.
+// accept each component within 4e-6 of the expected value. Expected values were
+// computed independently in double precision.
 {% macro near(type, value, expected) -%}
 within_{{ type }}({{ value }}, {{ expected }} - {{ type }}(4e-6), {{ expected }} + {{ type }}(4e-6))
 {%- endmacro %}

@@ -9,7 +9,7 @@ second word wrong.
 The Metal source Naga generates is valid. Hand-written Metal fails the same way
 when it carries the `[[max_total_threads_per_threadgroup(N)]]` attribute, which
 Naga writes on every compute entry point. Without the attribute it is correct. So
-this is a defect in Apple's compiler, not in Naga or wgpu.
+this is a defect in Apple's compiler.
 
 ## Status
 
@@ -19,7 +19,7 @@ this is a defect in Apple's compiler, not in Naga or wgpu.
 - **Effect on Nibe:** `bucket_rank_*` and `sort_rank_u32` in
   `collectives::sort` exchange each lane's key and original lane between
   passes. They exchange them one word at
-  a time through a one-word bank instead of one two-word bank, which is not affected (see
+  a time through an unaffected one-word bank (see
   [Workaround](#workaround)). No public function is affected.
 
 ## The pattern
@@ -88,7 +88,7 @@ way. The same converter produced `exchange_naga.metal` from `exchange.wgsl`.
 
 With a third argument, `run` compiles [`hand.metal`](hand.metal) with the macros
 `N` and `VARIANT`, and with `MAX_THREADS` set it adds the attribute. Delete the
-built `run` binary afterwards; it is not part of the repository.
+temporary `run` binary afterwards.
 
 To check through wgpu, copy
 [`nibe_test_probe.test.wesl.j2`](nibe_test_probe.test.wesl.j2) into

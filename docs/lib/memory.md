@@ -83,7 +83,8 @@ Every component of `coord` must be less than the matching component of
 `dims`. The total element count, the product of all components of `dims`,
 must fit in `u32`. The returned index is less than that count.
 
-`dims.w` limits the valid coordinates but is not used to calculate the index.
+`dims.w` sets the bounds for valid coordinates. The index calculation uses
+the other dimensions.
 
 </div>
 
@@ -206,7 +207,7 @@ sampler's clamp-to-border addressing on integer texel indices: a texel is
 outside when any component is negative or at or beyond `dims`.
 
 Checking the `x` component against `border_index_outside` is enough. When it
-matches, use a border value instead of loading. Check before passing the
+matches, use a border value and skip the load. Check before passing the
 result to `dot` with strides: for an outside coordinate the products wrap
 and can give a valid-looking array index.
 

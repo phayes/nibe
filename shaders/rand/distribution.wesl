@@ -1,8 +1,8 @@
 // Generated from src/shaders/rand/distribution.wesl.j2. Do not edit.
 //! Turn random bits into random values with a chosen distribution.
 //!
-//! Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`, not raw counters
-//! or coordinates. To draw from a `Pcg32` generator instead, use
+//! Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`. To draw
+//! from a `Pcg32` generator instead, use
 //! `pcg32_next_range_f32` and `pcg32_next_normal_pair_vec2f` in `nibe_gpu::rand::pcg`.
 //! For a value in [0, 1), use `nibe_gpu::hash::float::hash_to_unit`.
 //!
@@ -212,7 +212,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// finite `f32`.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
-/// distribution by this mean, calling it the scale, instead of by the rate.
+/// distribution by this mean, calling it the scale.
 ///
 /// Results:
 ///
@@ -225,7 +225,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
 ///   $`2^{-33}`$.
-/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+/// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
 /// @family exponential
@@ -477,7 +477,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// finite `f32`.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
-/// distribution by this mean, calling it the scale, instead of by the rate.
+/// distribution by this mean, calling it the scale.
 ///
 /// Results:
 ///
@@ -490,7 +490,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
 ///   $`2^{-33}`$.
-/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+/// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
 /// @family exponential
@@ -755,7 +755,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// finite `f32`.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
-/// distribution by this mean, calling it the scale, instead of by the rate.
+/// distribution by this mean, calling it the scale.
 ///
 /// Results:
 ///
@@ -768,7 +768,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
 ///   $`2^{-33}`$.
-/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+/// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
 /// @family exponential
@@ -1033,7 +1033,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// finite `f32`.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
-/// distribution by this mean, calling it the scale, instead of by the rate.
+/// distribution by this mean, calling it the scale.
 ///
 /// Results:
 ///
@@ -1046,7 +1046,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
 ///   $`2^{-33}`$.
-/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+/// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
 /// @family exponential

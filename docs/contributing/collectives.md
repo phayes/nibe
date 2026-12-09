@@ -46,7 +46,7 @@ need `WORKGROUP_SIZE`. No
 
 Document required **free** capacity, including nested calls. Sequential phases
 reuse capacity; overlapping live allocations add together. Resource tags name
-buffers, not their peak capacity. Successful computation requires sufficient free
+buffers. Successful computation requires sufficient free
 space; failed acquisitions must take a uniform return path before indexing or
 releasing the failed region. Results from a failed operation must be discarded.
 
@@ -66,8 +66,8 @@ collectives that live in workgroup memory come in two layers:
   `*_destroy` or `*_release` frees it, and the other functions call the raw
   layer with `&scratch` or `&atomic_scratch`. When a raw function would reach
   a buffer the default function doesn't need, add a raw variant that takes
-  only the needed array, such as the hash map's `hash_map_clear_keys`, rather
-  than repeating raw logic in the default layer. Collections use the pool end;
+  only the needed array, such as the hash map's `hash_map_clear_keys`.
+  Collections use the pool end;
   temporary algorithms such as histograms use the stack end.
 
 The default layer may offer a smaller, higher-level API than the raw one.
@@ -118,7 +118,7 @@ slot and read the buffer after dispatch completion. See
 
 A parent can retain a region across child collective calls; children allocate
 after it. Helpers working on the same operation receive a borrowed offset,
-so they reuse the parent's region rather than allocating again. Borrowers must
+so they reuse the parent's region. Borrowers must
 finish before the owner releases it. Keep intermediate values invocation-local
 when that lets sequential phases reuse a region.
 
@@ -133,7 +133,7 @@ They can also use a caller-owned atomic array and the general allocator in
 2. Separate cross-invocation writes and reads with workgroup barriers.
 3. Protect a phase's last reads before another phase overwrites the region.
 4. Finish every lane's accesses before releasing a region. Release synchronizes
-   workgroup memory, not storage-buffer writes.
+   workgroup memory. Synchronize storage-buffer writes separately.
 
 Helpers borrowing an owner's region may rely on the owner's synchronization.
 Keep allocation and release outside divergent branches and balance every early
@@ -161,12 +161,11 @@ including through callees:
 ```
 
 Use `scratch("atomic")` for the atomic buffer, or `scratch("bits", "atomic")`
-for both. Tags name buffers, not ends: a function using either end of a buffer
+for both. Tags name buffers: a function using either end of a buffer
 lists that buffer. `nibe check` verifies exact resource reachability in both
 subgroup modes and with pointer parameters enabled and disabled. It recognizes
 both buffer accesses and allocator-state accesses. Pointer-taking helpers
-describe the caller's buffer in their contract instead of claiming a
-module-owned buffer.
+describe the caller's buffer in their contract.
 
 This check does not prove capacity, lifetimes or barriers. Test nonzero offsets,
 exhaustion, reuse and nesting with independent expected values. Host-side

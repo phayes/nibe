@@ -58,8 +58,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 {{ inverse_lerp_domain() }}
 ///
 /// Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-/// division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-/// guaranteed to equal, `0` and `1`.
+/// division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 ///
 {{ variant("inverse_lerp", type=t) }}
 @must_use
@@ -88,8 +87,8 @@ public fn inverse_lerp_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, value: {{ 
 ///
 /// Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 /// `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-/// have a large relative error. The results at `in_a` and `in_b` are close to, but
-/// not guaranteed to equal, `out_a` and `out_b`.
+/// have a large relative error. The results at `in_a` and `in_b` approximate
+/// `out_a` and `out_b`.
 ///
 {{ variant("remap", type=t) }}
 @must_use
@@ -116,8 +115,8 @@ public fn remap_{{ t.name }}(value: {{ t.wgsl }}, in_a: {{ t.wgsl }}, in_b: {{ t
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 {{ variant("bilinear", type=t) }}
@@ -151,8 +150,8 @@ public fn bilinear_{{ t.name }}(c00: {{ t.wgsl }}, c10: {{ t.wgsl }}, c01: {{ t.
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 {{ variant("trilinear", type=t) }}
@@ -327,8 +326,7 @@ public fn smoothstep_or_step_{{ t.name }}(edge0: {{ t.wgsl }}, edge1: {{ t.wgsl 
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -442,7 +440,7 @@ public fn ease_in_out_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t
 {{- per_component(t) }}
 ///
 /// Follows the same curve as `ease_in` with power `{{ p.power }}`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 {{ fixed_power_domain() }}
 ///
@@ -461,7 +459,7 @@ public fn ease_in_{{ p.name }}_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {{- per_component(t) }}
 ///
 /// Follows the same curve as `ease_out` with power `{{ p.power }}`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 {{ fixed_power_domain() }}
 ///
@@ -483,8 +481,7 @@ public fn ease_out_{{ p.name }}_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// The curve is `0.5 * (2t)^{{ p.power }}` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^{{ p.power }}` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `{{ p.power }}`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `{{ p.power }}`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `{{ p.power }}`, but the
 /// curvature jumps there from `{{ 2 * p.power * (p.power - 1) }}` to its negative.

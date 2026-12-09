@@ -15,7 +15,7 @@ Regenerate and include the corresponding output when templates change. Run the
 checks required by the contributor guide and report any checks that could not run.
 
 Consult [the roadmap](docs/dev/roadmap.md) when planning work; it describes planned
-features, not necessarily current behavior.
+features. Use source code and API documentation to establish current behavior.
 
 ## Make each test able to fail
 

@@ -36,7 +36,7 @@ import nibe_gpu::math::float::comparison::approx_eq_{{ t.name }};
 // 2^17 (pattern `2`), and every sum of them stays exact in `f32` in any order. The
 // means then differ only by one division. Each central sum is compared within
 // 2^-10 of the sum of the magnitudes of its terms, which the loop also computes:
-// rounding scales with those magnitudes, not with a total that cancels.
+// rounding scales with those magnitudes.
 
 const OFFSET_M2 = array<f32, 5>(0.0, 0.0, 2.0, 6.0, 12.0);
 const OFFSET_M3 = array<f32, 5>(0.0, 0.0, 0.0, 6.0, 24.0);
@@ -221,7 +221,8 @@ fn last_lane_only_{{ t.name }}(lane: u32) -> OnlineMoments_{{ t.name }} {
 
 // Compares with the last lane's accumulator, each field within 2^-16 relative.
 fn matches_last_lane_{{ t.name }}(actual: OnlineMoments_{{ t.name }}) -> vec4<bool> {
-    // A function call, not a struct literal: see the Naga `process_overrides` issue (gfx-rs/wgpu#7793) in docs/known_issues.md.
+    // A function call avoids the Naga defect documented in `process_overrides`
+    // issue gfx-rs/wgpu#7793; see docs/known_issues.md.
     let want = last_lane_moments_{{ t.name }}();
     return vec4(
         (actual.count == want.count) & approx_eq_{{ t.name }}(actual.mean, want.mean, 0.0000153, 0.0000153),

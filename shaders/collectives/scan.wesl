@@ -45,7 +45,7 @@
 //! - Scans work within one workgroup. The example handles at most
 //!   `WORKGROUP_SIZE` counts in one dispatched workgroup, with `offsets` at
 //!   least as long as `counts`.
-//! - For a single total rather than a running value per lane, use the reductions
+//! - For a single total, use the reductions
 //!   in `nibe_gpu::collectives::reduce`.
 //! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
 //!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
@@ -62,8 +62,8 @@ public struct ScanTotal {
     /// The sum over this lane and every lane before it in `ctx.index` order,
     /// modulo 2^32.
     through: u32,
-    /// The sum over every lane, modulo 2^32. The same on every lane, but not
-    /// workgroup-uniform.
+    /// The sum over every lane, modulo 2^32. The same on every lane; WGSL
+    /// treats it as potentially nonuniform.
     total: u32,
 }
 
@@ -10305,8 +10305,9 @@ fn exclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: 
 /// - pass `0u` from lanes with nothing to contribute; they still receive their
 ///   own result.
 ///
-/// Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the same
-/// on every lane but not workgroup-uniform; publish it with `broadcast_u32` from
+/// Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the
+/// same on every lane. To establish workgroup uniformity, publish it with
+/// `broadcast_u32` from
 /// `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///

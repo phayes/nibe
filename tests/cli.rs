@@ -389,7 +389,7 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     );
 
     // Repeating the command preserves file names. Declaration order can vary
-    // when imports are resolved, so compare names rather than file contents.
+    // when imports are resolved, so compare names.
     success(run(repo.path(), &["emit-wgsl", "out"]));
     let again = wgsl_files(&out);
     let names_again: Vec<&str> = again.iter().map(|(name, _)| name.as_str()).collect();

@@ -57,7 +57,7 @@
 //! the range readable before starting, and keep them unchanged until the search
 //! finishes. If another dispatch produces the keys, run it before the search
 //! dispatch. Indices are in the range you supplied: a search beginning at index
-//! `100` returns an index of at least `100`, not an offset from that position.
+//! `100` returns an index of at least `100`.
 //!
 //! ### Choose a lower or upper bound
 //!
@@ -165,8 +165,8 @@
 //!
 //! ### Plan repeated searches
 //!
-//! The number of probes depends only on the range length, not on the keys or
-//! the search value. `sorted_search_probe_count(end - start)` gives the exact
+//! The number of probes depends only on the range length.
+//! `sorted_search_probe_count(end - start)` gives the exact
 //! count: zero for an empty range, otherwise
 //! $`\lceil \log_2(end - start) \rceil + 1`$, up to a maximum of `33`.
 //! For example, searching eight keys always takes four probes. You can replace
@@ -183,8 +183,8 @@
 
 /// State for a search over a range of key indices.
 /// Create it with `sorted_search_begin`, save the state returned by each step,
-/// and read the completed result with `sorted_search_result`. Use these
-/// functions instead of reading or changing the fields directly.
+/// and read the completed result with `sorted_search_result`. Access the state
+/// through these functions.
 public struct SortedSearch {
     // Start of the remaining search window; the result when finished.
     base: u32,
@@ -334,7 +334,7 @@ public fn sorted_search_upper_step_i32(search: SortedSearch, key: i32, value: i3
 ///
 /// Do not pass NaN (not-a-number) as a key or as `value`. If either is NaN,
 /// probes still stay in `[start, end)` and take the same number of steps.
-/// The result stays in `[start, end]`, but is not a reliable insertion position.
+/// The result stays in `[start, end]` and may be an invalid insertion position.
 ///
 /// @family sorted_search_lower_step
 /// @variant type=f32
@@ -355,7 +355,7 @@ public fn sorted_search_lower_step_f32(search: SortedSearch, key: f32, value: f3
 ///
 /// Do not pass NaN (not-a-number) as a key or as `value`. If either is NaN,
 /// probes still stay in `[start, end)` and take the same number of steps.
-/// The result stays in `[start, end]`, but is not a reliable insertion position.
+/// The result stays in `[start, end]` and may be an invalid insertion position.
 ///
 /// @family sorted_search_upper_step
 /// @variant type=f32

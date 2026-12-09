@@ -34,8 +34,8 @@ fn test_prewitt_gradient_2d_quadratic() -> vec2<bool> {
     return approx_eq_each_vec2f(gradient, vec2f(-3.0, 4.0), 0.0, tolerance);
 }
 
-// For xy² the equal smoothing across rows gives y² + 2 h.y²/3 along x rather
-// than y²: at (0.5, 1) with h = (0.25, 0.5) it is 7/6, where Sobel gives 1.125
+// For xy² the equal smoothing across rows gives y² + 2 h.y²/3 along x: at (0.5,
+// 1) with h = (0.25, 0.5) it is 7/6, where Sobel gives 1.125
 // and the true derivative is 1. Along y the field is quadratic, so the result
 // is 2xy = 1.
 @expects(vec2<bool>(true))

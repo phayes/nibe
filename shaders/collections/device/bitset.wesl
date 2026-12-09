@@ -90,8 +90,8 @@
 //! To reserve a candidate within one word, use
 //! `bitset_claim_in_word(&words, first_word + w, candidates)`. It returns a
 //! position within word `w`, using `32u` for failure. Check for that sentinel
-//! before converting to a bitset index with `w * 32u + position`. Unlike the
-//! whole-bitset claim, this function needs you to mask out unused positions,
+//! before converting to a bitset index with `w * 32u + position`. This function
+//! needs you to mask out unused positions,
 //! for example with `bitset_valid_mask`. It reads the word even when
 //! `candidates` is zero, so the word index must always be valid.
 //!
@@ -181,8 +181,8 @@ public fn bitset_try_clear(
 ///
 /// It takes the lowest such bit that is clear when it looks. When another
 /// invocation sets that bit first, it moves on to the next candidate, so it
-/// tries each candidate at most once. A result of `32` therefore means no
-/// candidate was clear when tried, not that the word is full now: another
+/// tries each candidate at most once. A result of `32` therefore means every
+/// candidate was occupied when tried: another
 /// invocation may have cleared one since.
 ///
 /// Use `candidates` to keep the claim inside the bitset (see
@@ -237,8 +237,8 @@ public fn bitset_claim_in_word(
 ///   invocation index instead (see the module example).
 /// - A successful claim makes this invocation the bit's owner, as for
 ///   `bitset_try_set`.
-/// - `bitset_none` means it found no clear bit when it looked at each word,
-///   not that the bitset is full: another invocation may have cleared a bit
+/// - `bitset_none` means it found no clear bit when it looked at each word:
+///   another invocation may have cleared a bit
 ///   since.
 ///
 /// When `bits` is `0`, it returns `bitset_none` without accessing `words`,
@@ -288,8 +288,8 @@ public fn bitset_claim(
 /// Returns how many of the `bits` bits of the bitset whose first word is
 /// `(*words)[first_word]` are set.
 ///
-/// Ignores the unused bits past the end of the last word. Each word is read
-/// atomically, but not all at the same moment: while other invocations change
+/// Ignores the unused bits past the end of the last word. Each word is read in
+/// a separate atomic operation: while other invocations change
 /// the bitset, the total may match no single state of it.
 ///
 /// Requires `first_word + bitset_word_count(bits)` to fit in `u32` and to be at

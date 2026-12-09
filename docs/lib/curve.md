@@ -39,7 +39,7 @@ included very short legs, the relative error stayed below:
 - 3% for angles up to 120°;
 - 5% for sharper turns, where the curve can have a cusp.
 
-These are measured, not proven, bounds. Shorter parameter ranges are more
+These bounds come from measurements. Shorter parameter ranges are more
 accurate. When every sampled speed is zero or at least about 2^-63, rounding
 adds a few ULP of the result.
 
@@ -103,7 +103,7 @@ included very short legs, the relative error stayed below:
 - 0.02% for angles up to 120°;
 - 3% for sharper turns, where the curve can double back.
 
-These are measured, not proven, bounds. Shorter parameter ranges are more
+These bounds come from measurements. Shorter parameter ranges are more
 accurate. When every sampled speed is zero or at least about 2^-63, rounding
 adds a few ULP of the result.
 
@@ -669,8 +669,9 @@ Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
 When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 a control point coincides with the end point, the result is the direction
-from `p0` to `p3` instead. That is a fallback, not the limit of the
-tangent. When the chord from `p0` to `p3` is also shorter than about
+from `p0` to `p3` instead. This fallback uses the chord direction;
+the limiting tangent may differ. When the chord from `p0` to `p3` is
+also shorter than about
 2^-51, including when they coincide, the result is the zero vector.
 
 Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -785,7 +786,7 @@ points, including very short legs, the relative error stayed below:
 - 2% for angles up to 90°;
 - 4% for angles up to 120°.
 
-These are measured, not proven, bounds. Sharper turns, where the curve
+These bounds come from measurements. Sharper turns, where the curve
 doubles back, can be off by a third. For an
 accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
 
@@ -1004,8 +1005,9 @@ Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
 When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 a control point coincides with the end point, the result is the direction
-from `p0` to `p2` instead. That is a fallback, not the limit of the
-tangent. When the chord from `p0` to `p2` is also shorter than about
+from `p0` to `p2` instead. This fallback uses the chord direction;
+the limiting tangent may differ. When the chord from `p0` to `p2` is
+also shorter than about
 2^-51, including when they coincide, the result is the zero vector.
 
 Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -1841,8 +1843,8 @@ public fn bilinear_patch_point_vec4f(surface: BilinearPatch_vec4f, uv: vec2f) ->
 Rotation-minimizing frames along a sampled 3D curve.
 
 A rotation-minimizing frame follows a curve without twisting about its
-tangent, unlike the [Frenet frame](https://en.wikipedia.org/wiki/Frenet%E2%80%93Serret_formulas), which flips at [inflections](https://en.wikipedia.org/wiki/Inflection_point) and is undefined
-on straight parts. Use it to orient tubes, ribbons, branches, and cameras
+tangent, including through inflections and straight parts. Use it to orient
+tubes, ribbons, branches, and cameras
 along a path. Start with any unit reference vector perpendicular to the first
 tangent, then step it from sample to sample.
 

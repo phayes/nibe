@@ -38,7 +38,7 @@ public struct IdCounterGrant {
     count: u32,
 }
 
-/// The value returned instead of an ID when a request gets none. Never a valid
+/// The sentinel returned when a request receives no IDs. Never a valid
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 @if(unrestricted_pointer_parameters)
 public const id_counter_none: u32 = 0xffffffffu;
@@ -354,7 +354,7 @@ public fn id_counter_set_take_up_to_batch_{{ t.name }}(buffer: {{ pointer }}, co
 // counter of `counters`.
 //
 // Room is reserved on each counter's reserved word first. Reserved room is a
-// count, not a range of IDs, so reserving more than the final grant can be
+// count so reserving more than the final grant can be
 // undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
 // once every counter holds room for the grant does each next word advance,
 // and those `atomicAdd`s cannot exceed capacity: a next word never passes its

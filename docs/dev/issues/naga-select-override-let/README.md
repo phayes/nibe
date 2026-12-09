@@ -29,7 +29,7 @@ page.
 - **Effect on Nibe:** none on the library. One test,
   `test_histogram_{16,256,lanes}_counts_in_sequence` in
   `src/shaders/collectives/histogram_accumulate.test.wesl.j2`, writes the
-  override expression inside each `select` instead of binding it to a `let`.
+  override expression directly inside each `select`.
 
 ## Reduced shader
 
@@ -65,7 +65,7 @@ fn main() {
 | F | As C, with the override expression written inside the `select` | Passes |
 
 B and D passing shows the failure depends on where the folded expressions fall
-in the function's expression arena, not on the arm alone.
+in the function's expression arena.
 
 ## Cause
 

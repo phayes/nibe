@@ -189,7 +189,7 @@ fn test_affine_inverse() -> bool {
 
 @expects(vec4<bool>(true))
 fn test_transform_normal() -> vec4<bool> {
-    // Doubling x turns the normal (1, 1, 0) to (1, 2, 0)/sqrt(5), not toward x.
+    // Doubling x turns the normal (1, 1, 0) to (1, 2, 0)/sqrt(5).
     // The shear x += y turns the plane x = 0 into x = y, with normal
     // (1, -1, 0)/sqrt(2).
     let stretch = mat3x3f(vec3f(2.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));

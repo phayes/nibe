@@ -104,7 +104,7 @@ behavior.
 `nibe check`, and `nibe test`. The GPU Rust tests and the shader suite run
 on Mesa's lavapipe, a software Vulkan driver that executes on the CPU, selected
 with `WGPU_BACKEND=vulkan`. Passing CI establishes correctness on that one
-adapter only, not on GPU hardware or other backends.
+adapter only.
 
 Branch pushes and pull requests run each workflow only when files it depends
 on change; each workflow lists those paths in its `on:` section. Pushing a
@@ -116,7 +116,7 @@ Naga, which `nibe check` and `nibe test` use, accepts some shaders that
 Tint, the WGSL compiler in Chrome and Dawn, rejects. The main case is a barrier
 that not every invocation reaches. A second workflow,
 [Tint](../../.github/workflows/tint.yml), compiles every
-shader with Tint to catch these. It only compiles; it does not run shaders.
+shader with Tint to catch these. It performs compilation checks only.
 
 - `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) writes linked
   WGSL for every library module, consumer fixture, and shader test. It writes
@@ -140,7 +140,7 @@ Use a new or empty output directory, since leftover files are checked too. Set
 `CHROME` to choose the browser executable. The exit status is `0` when every
 file compiles, `1` when a shader has an error, and `2` when the check could not
 run or cannot be trusted, such as when Chrome or its adapter is missing. A
-status of `2` in CI points at the runner, not the shaders.
+status of `2` in CI points at the runner.
 
 Library modules have no entry points, so the fixtures and tests are what expose
 uniformity errors. Add a fixture under `tests/shaders/` for any pattern that
@@ -224,9 +224,9 @@ For path and git dependencies, [`crates/nibe_gpu`](../../crates/nibe_gpu)
 is a crate named `nibe_gpu` whose build script packages the committed
 `shaders/` tree with `wesl`'s `PackageBuilder`, so it always matches the
 checkout and needs no staging. It exposes the same
-`nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. It is its own
-Cargo workspace, not a member of the repository root's, and is not
-published; keep its version in step with the root `Cargo.toml`. Its tests
+`nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. It has an independent
+Cargo workspace and remains unpublished; keep its version in step with the root
+`Cargo.toml`. Its tests
 link a consumer kernel with and without the `unrestricted_pointer_parameters`
 flag: run `cargo test --locked` in that directory.
 

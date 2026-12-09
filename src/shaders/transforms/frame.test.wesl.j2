@@ -78,7 +78,7 @@ fn test_frame_from_tangent_turns_toward_reference() -> mat3x3f {
 fn test_frame_from_tangent_threshold() -> vec2<bool> {
     // An angle with sine about 2^-8 is outside the fallback range; one with sine
     // about 2^-12 is inside it. The fallback for +z points the second column
-    // along +x instead of +y.
+    // along +x.
     let tangent = vec3f(0.0, 0.0, 1.0);
     let outside = frame_from_tangent(tangent, vec3f(0.0, 0.00390625, 1.0));
     let inside = frame_from_tangent(tangent, vec3f(0.0, 0.000244140625, 1.0));

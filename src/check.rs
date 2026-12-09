@@ -78,7 +78,7 @@ fn check_scratch_tags(library: &Path, names: &[String]) -> Result<usize> {
         }
 
         // Analyze the module under each feature set; @if can remove functions.
-        // All capabilities are allowed: this checks scratch use, not portability.
+        // All capabilities are allowed: this checks scratch use.
         let mut analyses = Vec::new();
         for linker in &linkers {
             let wgsl = linker.link(path)?;

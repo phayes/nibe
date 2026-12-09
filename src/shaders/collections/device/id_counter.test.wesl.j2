@@ -236,7 +236,7 @@ fn test_take_up_to_at_largest_capacity() -> vec4u {
     return vec4u(grant.first, grant.count, next(), refused());
 }
 
-// `refused` stops at 0xffffffff instead of wrapping to a small count.
+// `refused` saturates at 0xffffffff.
 @buffer(ids, 4u, 0x5a5a5a5au)
 @expects(vec3u(0xfffffff8u, 0xffffffffu, 0xffffffffu))
 fn test_refused_saturates() -> vec3u {
@@ -1025,7 +1025,7 @@ fn test_set_take_every_id_at_once() -> vec4u {
     return vec4u(grant.units, grant.first.y, next.z, select(0u, 1u, settled));
 }
 
-// Each counter's refused word stops at 0xffffffff instead of wrapping.
+// Each counter's refused word saturates at 0xffffffff.
 // Refusals reserve nothing: the reserved and next words stay at 0.
 @buffer(ids, 16u, 0x5a5a5a5au)
 @expects(array<u32, 7>(0xfffffff8u, 24u, 0xffffffffu, 0xffffffffu, 120u, 0xffffffffu, 1u))

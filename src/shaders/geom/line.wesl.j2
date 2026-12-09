@@ -1,8 +1,8 @@
 //! Infinite lines through two points: where two 2D lines cross, and how far a
 //! point is from a line.
 //!
-//! The line through `a` and `b` is the set of points `a + t * (b - a)` for every
-//! real `t`, not only `t` in [0, 1]; `t` is the point's parameter. For segments,
+//! The line through `a` and `b` is the set of points `a + t * (b - a)` for
+//! every real `t`; `t` is the point's parameter. For segments,
 //! which stop at their endpoints, see `nibe_gpu::geom::segment`.
 //!
 //! Two points whose difference has a computed squared length below 2^-126, the

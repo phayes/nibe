@@ -2,8 +2,8 @@
 //!
 //! [Simplex noise](https://en.wikipedia.org/wiki/Simplex_noise) gives smoothly varying [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values, roughly from `-1`
 //! to `1`, with features about one lattice cell across. It samples a lattice of
-//! triangles (2D), [tetrahedra](https://en.wikipedia.org/wiki/Tetrahedron) (3D) or their 4D counterparts instead of squares
-//! or cubes, so it shows fewer axis-aligned artefacts than
+//! triangles (2D), [tetrahedra](https://en.wikipedia.org/wiki/Tetrahedron) (3D)
+//! or their 4D counterparts, so it shows fewer axis-aligned artefacts than
 //! `nibe_gpu::noise::gradient`, and each sample blends only 3, 4 or 5 lattice
 //! points. 4D noise suits 3D noise that changes smoothly over time.
 //!
@@ -56,8 +56,7 @@
 // Differences from webgl-noise:
 // - Corner gradients come from `hash_cell` of each corner's integer lattice
 //   cell and a seed, through the lattice gradients shared with
-//   `nibe_gpu::noise::gradient`, instead of the `mod289` permutation polynomial
-//   and its 41-point and 7x7 gradient grids. The noise therefore takes a seed
+//   `nibe_gpu::noise::gradient`. The noise therefore takes a seed
 //   and doesn't repeat every 289 cells. In 4D the gradient is one of the 32
 //   directions `(0, +-1, +-1, +-1)` and their permutations, scaled to unit
 //   length, number `k = hash_cell_vec4i(cell, seed).x & 31`: bits 3 and 4 of `k`

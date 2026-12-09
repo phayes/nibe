@@ -36,7 +36,7 @@ const y_words = vec4u(0xFFFFFFFFu, 0x80000000u, 0x00000001u, 0x7FFFFFFFu);
 
 // `u128_from_u64`
 
-// Both words have their top bit set; the new upper words must stay zero, not sign-extend.
+// Both words have their top bit set; the new upper words must stay zero.
 @expects(vec4u(0x80000000u, 0xFFFFFFFFu, 0u, 0u))
 fn test_u128_from_u64_high_bit_set() -> vec4u {
     return u128_from_u64(U64(vec2u(0x80000000u, 0xFFFFFFFFu))).words;

@@ -33,7 +33,7 @@
 //! At the edge of a grid, choose the samples to pass yourself, for example
 //! with the index modes in `memory::stride`. Clamping a missing neighbour to
 //! the centre sample halves the difference on that axis: the result becomes
-//! `(x_plus - centre) / (2 spacing.x)` rather than a one-sided derivative.
+//! `(x_plus - centre) / (2 spacing.x)`.
 //!
 //! ### Accuracy
 //!
@@ -44,7 +44,7 @@
 //! of `spacing`.
 //!
 //! Each difference subtracts nearby samples, so its rounding error is relative
-//! to the samples, not to the result. When the samples are large and nearly
+//! to the samples. When the samples are large and nearly
 //! equal, the result has few correct bits.
 //!
 //! ### Example

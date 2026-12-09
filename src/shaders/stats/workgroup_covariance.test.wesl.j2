@@ -144,8 +144,8 @@ fn last_lane_only_{{ t.name }}(lane: u32) -> OnlineCovariance_{{ t.name }} {
 //   the means for rounding pass. The fast variants get no test with this pattern.
 //
 // Measured from the bases, every sum of values is exact in `f32` in any order.
-// Rounding errors scale with the magnitudes of the terms, not with a total that
-// cancels, so `comoment` allows 2^-10 of their summed magnitude.
+// Rounding errors scale with the magnitudes of the terms, so `comoment` allows
+// 2^-10 of their summed magnitude.
 
 // Returns the bases of `x` and of `y` for `pattern`.
 fn base_x_{{ t.name }}(pattern: u32) -> {{ t.wgsl }} {

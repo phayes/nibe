@@ -54,7 +54,7 @@ const MODES: &[(&str, &[(&str, bool)])] = &[
 ///   supplied before they can run.
 ///
 /// Uses the current templates, so `shaders/` need not be up to date. No GPU is
-/// needed, and tests are compiled but not executed.
+/// needed, and tests undergo compilation checks.
 ///
 /// Unchanged templates produce the same file names on each run. Declaration
 /// order can vary, so the files are not suitable for byte-for-byte comparisons.

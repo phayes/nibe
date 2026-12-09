@@ -101,7 +101,7 @@ return the word as it was before the update.
 Its result is a position from 0 to 31, or `32u` if the word is full. To
 restrict the search, use `bitset_first_clear_in(word, candidates)`, where
 each set bit of `candidates` marks a permitted position. These helpers
-inspect a value; they do not reserve a bit.
+inspect a value and leave allocation to the caller.
 
 For example, the last word of a 70-bit set has only six valid positions.
 If it contains `0x0fu`, then
@@ -524,8 +524,8 @@ means no slot was found during that search; a slot may now be available.
 To reserve a candidate within one word, use
 `bitset_claim_in_word(&words, first_word + w, candidates)`. It returns a
 position within word `w`, using `32u` for failure. Check for that sentinel
-before converting to a bitset index with `w * 32u + position`. Unlike the
-whole-bitset claim, this function needs you to mask out unused positions,
+before converting to a bitset index with `w * 32u + position`. This function
+needs you to mask out unused positions,
 for example with `bitset_valid_mask`. It reads the word even when
 `candidates` is zero, so the word index must always be valid.
 
@@ -574,8 +574,8 @@ end of the last word.
   invocation index instead (see the module example).
 - A successful claim makes this invocation the bit's owner, as for
   `bitset_try_set`.
-- `bitset_none` means it found no clear bit when it looked at each word,
-  not that the bitset is full: another invocation may have cleared a bit
+- `bitset_none` means it found no clear bit when it looked at each word:
+  another invocation may have cleared a bit
   since.
 
 When `bits` is `0`, it returns `bitset_none` without accessing `words`,
@@ -612,8 +612,8 @@ none.
 
 It takes the lowest such bit that is clear when it looks. When another
 invocation sets that bit first, it moves on to the next candidate, so it
-tries each candidate at most once. A result of `32` therefore means no
-candidate was clear when tried, not that the word is full now: another
+tries each candidate at most once. A result of `32` therefore means every
+candidate was occupied when tried: another
 invocation may have cleared one since.
 
 Use `candidates` to keep the claim inside the bitset (see
@@ -647,8 +647,8 @@ public fn bitset_claim_in_word(words: ptr<storage, array<atomic<u32>>, read_writ
 Returns how many of the `bits` bits of the bitset whose first word is
 `(*words)[first_word]` are set.
 
-Ignores the unused bits past the end of the last word. Each word is read
-atomically, but not all at the same moment: while other invocations change
+Ignores the unused bits past the end of the last word. Each word is read in
+a separate atomic operation: while other invocations change
 the bitset, the total may match no single state of it.
 
 Requires `first_word + bitset_word_count(bits)` to fit in `u32` and to be at
@@ -775,7 +775,7 @@ Declare a writable table as `var<storage, read_write>` with type
 word followed by its value words:
 
 - `offset` is the buffer index of the first key word, measured in `u32`
-  words, not bytes.
+  words.
 - `capacity` is the number of entries. It must be a power of two from `1`
   through `2147483648`.
 - `words_per_entry` includes the key word and must be at least `1`. Use `1`
@@ -877,8 +877,8 @@ fn read_owners(@builtin(global_invocation_id) id: vec3u) {
 ```
 
 After insertion, `overflow` is `1u` if any key could not be added. The query
-writes `hash_map_missing` for those keys instead of accessing an invalid
-entry. To retry the whole build, allocate a larger table, update `map`
+writes `hash_map_missing` for those keys. To retry the whole build, allocate
+a larger table, update `map`
 and the clear dispatch's workgroup count to cover its capacity, then
 clear it and insert the input again.
 
@@ -890,11 +890,11 @@ An insert returns `HashMapInsert` with one of three statuses:
 - `hash_map_full`: no usable entry remained. `entry_word` is
   `hash_map_missing` and must not be used to access the buffer.
 
-For either successful status, `entry_word` is the buffer index of the key,
-not an entry number. The first value is at `entry_word + 1u`, the second
+For either successful status, `entry_word` is the buffer index of the key.
+The first value is at `entry_word + 1u`, the second
 at `entry_word + 2u`, and so on. When duplicates supply different values,
-the `hash_map_new` branch chooses one writer; it does not resolve which
-value your application should prefer.
+the `hash_map_new` branch chooses one writer. Applications that require a
+particular value must resolve duplicates separately.
 
 
 <h3 id="collections-device-hash_map-count-occurrences-of-each-key">Count occurrences of each key</h3>
@@ -970,7 +970,7 @@ fn lookup_owner(key: u32, fallback: u32) -> u32 {
 Use the read-only binding after the writes have finished, never alongside
 a writable binding that is changing the table. The read-only lookup
 functions work in every shader stage. Functions taking a writable buffer
-work in compute and fragment shaders, but not vertex shaders.
+work only in compute and fragment shaders.
 
 
 <h3 id="collections-device-hash_map-erase-keys-and-reuse-entries">Erase keys and reuse entries</h3>
@@ -1644,7 +1644,7 @@ shaders.
 
 You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
 descriptor identifying two words in that buffer and the capacity of the ID
-space; it does not allocate storage or initialize the counter.
+space. The caller allocates storage and initializes the counter.
 
 For a dedicated counter, allocate two words (8 bytes) and use
 `IdCounter(0u, 1u, capacity)`:
@@ -1754,8 +1754,8 @@ buffer and counter descriptor. Lanes needing no IDs pass zero and receive
 The whole batch succeeds or fails: if there is room for only some of the
 lanes' requests, no lane receives IDs.
 
-Here is the compaction example using batches. Unlike the independent version,
-lanes beyond the input must reach the allocation call too.
+Here is the compaction example using batches. All lanes, including those
+beyond the input, must reach the allocation call.
 
 ```wesl
 public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
@@ -1910,7 +1910,7 @@ The counter never advances beyond capacity and never wraps. Valid IDs are
 below `capacity`, whose maximum is `0xffffffff`; `id_counter_none` has that
 value and is never a valid ID.
 
-The refused word counts IDs, not calls. A failed exact request adds its whole
+The refused word counts IDs. A failed exact request adds its whole
 count; a partial grant adds only its ungranted count. Failed retries count
 again. This word saturates at `0xffffffff`, so that value means the actual
 refused count may be larger. Zero-length requests do not affect it.
@@ -1928,8 +1928,8 @@ output batches or separately identified counters.
 Allocation order depends on which invocations reach the counter first.
 Neither individual calls nor batches guarantee input order or reproducible
 assignment of IDs. `allocate_ranges_ordered` in
-`nibe_gpu::collectives::allocate` orders lanes within one workgroup only; it
-does not establish order across a dispatch. For stable output across
+`nibe_gpu::collectives::allocate` orders lanes within one workgroup. For
+stable output across
 workgroups, compute output offsets from input order in a separate pass.
 
 Concurrent requests retry atomic compare-exchanges as necessary. Retry counts
@@ -1947,7 +1947,7 @@ Module: `nibe_gpu::collections::device::id_counter`
 public const id_counter_none: u32 = 0xffffffffu;
 ```
 
-The value returned instead of an ID when a request gets none. Never a valid
+The sentinel returned when a request receives no IDs. Never a valid
 ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 
 ### IdCounter
@@ -2751,8 +2751,8 @@ later dispatch.
 <h3 id="collections-hash_probe-double-hashing">Double hashing</h3>
 
 
-Instead of moving one entry at a time, a search can move by a per-key
-stride: start at `probe_first(hash, capacity)`, then step with
+A search can move by a per-key stride: start at
+`probe_first(hash, capacity)`, then step with
 `probe_next_stride(slot, probe_stride(key), capacity)` ([double hashing](https://en.wikipedia.org/wiki/Double_hashing)).
 Keys that start at the same entry then follow different paths, so crowded
 tables need fewer probes. The stride is odd, so a search still visits every
@@ -2969,7 +2969,7 @@ The helpers perform no memory accesses or synchronization. Make all keys in
 the range readable before starting, and keep them unchanged until the search
 finishes. If another dispatch produces the keys, run it before the search
 dispatch. Indices are in the range you supplied: a search beginning at index
-`100` returns an index of at least `100`, not an offset from that position.
+`100` returns an index of at least `100`.
 
 
 <h3 id="collections-search-choose-a-lower-or-upper-bound">Choose a lower or upper bound</h3>
@@ -3085,8 +3085,8 @@ the result need not be a valid insertion position.
 <h3 id="collections-search-plan-repeated-searches">Plan repeated searches</h3>
 
 
-The number of probes depends only on the range length, not on the keys or
-the search value. `sorted_search_probe_count(end - start)` gives the exact
+The number of probes depends only on the range length.
+`sorted_search_probe_count(end - start)` gives the exact
 count: zero for an empty range, otherwise
 $`\lceil \log_2(end - start) \rceil + 1`$, up to a maximum of `33`.
 For example, searching eight keys always takes four probes. You can replace
@@ -3103,8 +3103,8 @@ search for `7` can begin there because its result cannot be earlier.
 
 State for a search over a range of key indices.
 Create it with `sorted_search_begin`, save the state returned by each step,
-and read the completed result with `sorted_search_result`. Use these
-functions instead of reading or changing the fields directly.
+and read the completed result with `sorted_search_result`. Access the state
+through these functions.
 
 <div class="nibe-variants" data-family="SortedSearch" data-axes="">
 
@@ -3190,7 +3190,7 @@ or search values may be treated as zero in comparisons.
 
 Do not pass NaN (not-a-number) as a key or as `value`. If either is NaN,
 probes still stay in `[start, end)` and take the same number of steps.
-The result stays in `[start, end]`, but is not a reliable insertion position.
+The result stays in `[start, end]` and may be an invalid insertion position.
 
 </div>
 
@@ -3345,7 +3345,7 @@ or search values may be treated as zero in comparisons.
 
 Do not pass NaN (not-a-number) as a key or as `value`. If either is NaN,
 probes still stay in `[start, end)` and take the same number of steps.
-The result stays in `[start, end]`, but is not a reliable insertion position.
+The result stays in `[start, end]` and may be an invalid insertion position.
 
 </div>
 
@@ -3837,7 +3837,7 @@ Returns the value of `key` in `map`, or `fallback` if the key isn't there.
 Invocation-local.
 
 Sees inserts and their values from before the last barrier. Call in a
-phase of gets, not during inserts or removes; see the module's "Phases"
+separate phase of gets; see the module's "Phases"
 section. `key` must be at most `0xfffffffdu`.
 
 **Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
@@ -4600,8 +4600,8 @@ end of the last word.
   invocation index instead (see the module example).
 - A successful claim makes this invocation the bit's owner, as for
   `bitset_try_set`.
-- `bitset_none` means it found no clear bit when it looked at each word,
-  not that the bitset is full: another invocation may have cleared a bit
+- `bitset_none` means it found no clear bit when it looked at each word:
+  another invocation may have cleared a bit
   since.
 
 When `bits` is `0`, it returns `bitset_none` without accessing `words`,
@@ -4641,8 +4641,8 @@ none.
 
 It takes the lowest such bit that is clear when it looks. When another
 invocation sets that bit first, it moves on to the next candidate, so it
-tries each candidate at most once. A result of `32` therefore means no
-candidate was clear when tried, not that the word is full now: another
+tries each candidate at most once. A result of `32` therefore means every
+candidate was occupied when tried: another
 invocation may have cleared one since.
 
 Use `candidates` to keep the claim inside the bitset (see
@@ -4679,8 +4679,8 @@ public fn bitset_claim_in_word(words: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 Returns how many of the `bits` bits of the bitset whose first word is
 `(*words)[first_word]` are set.
 
-Ignores the unused bits past the end of the last word. Each word is read
-atomically, but not all at the same moment: while other invocations change
+Ignores the unused bits past the end of the last word. Each word is read in
+a separate atomic operation: while other invocations change
 the bitset, the total may match no single state of it.
 
 Requires `first_word + bitset_word_count(bits)` to fit in `u32` and to be at
@@ -4839,7 +4839,7 @@ operation:
 
 - **Clear** with `hash_map_clear` or `hash_map_clear_keys`, workgroup
   collectives that bring their own barriers. Call one before first use.
-- **Insert** with one of the two insert functions, not both. The invocation
+- **Insert** using the same insertion function throughout the phase. The invocation
   that gets `hash_map_new` may write that entry's value words; nobody reads
   them until a later phase.
 - **Read**: find keys and read value words. Updates to value words need one
@@ -5477,7 +5477,7 @@ Module: `nibe_gpu::collections::workgroup::raw::id_counter`
 public const id_counter_none: u32 = 0xffffffffu;
 ```
 
-The value returned instead of an ID when a request gets none. Never a valid
+The sentinel returned when a request receives no IDs. Never a valid
 ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 
 ### IdCounter

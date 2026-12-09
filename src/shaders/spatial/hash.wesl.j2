@@ -82,7 +82,7 @@ public fn cell_hash_{{ lanes }}d(cell: {{ s.wgsl }}) -> u32 {
 /// from `0` to `bucket_count - 1`.
 ///
 /// Buckets come from the high bits of `cell_hash_{{ lanes }}d(cell)`, so any
-/// `bucket_count` spreads cells evenly, not only powers of two. A
+/// `bucket_count` spreads cells evenly. A
 /// `hash_probe` table picks its first entry from the low bits instead, so
 /// don't mix the two: pass `cell_hash_{{ lanes }}d(cell)` to `probe_first`.
 ///

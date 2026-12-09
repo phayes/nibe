@@ -34,8 +34,8 @@ fn test_repeat_uv_small_negative() -> f32 {
     return repeat_uv_1d(uv);
 }
 
-// Just below zero wraps to the last texel, and mirroring at one stays on it,
-// rather than giving one past the end. Power-of-two sizes keep the products
+// Just below zero wraps to the last texel, and mirroring at one stays on it.
+// Power-of-two sizes keep the products
 // exact.
 @expects(vec2i(3i, 7i))
 fn test_repeat_and_mirror_nearest_texel_inside() -> vec2i {

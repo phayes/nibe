@@ -14,7 +14,7 @@
 ///
 /// If `rgb` is sRGB-encoded, first convert it to linear light with `srgb_decode`
 /// from `colour::transfer`. Applying these weights directly to encoded values
-/// gives luma, which is a different brightness measure, not luminance.
+/// gives luma, a brightness measure based on encoded colour components.
 ///
 /// @family luminance
 /// @variant type=vec3f

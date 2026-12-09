@@ -13,8 +13,8 @@
 import nibe_gpu::colour::luminance::luminance_vec3f;
 import nibe_gpu::math::float::rounding::round_half_away_f32;
 
-// `band_luminance` divides by at least this luminance, so black gives `0`
-// instead of `0 / 0`. A colour with a smaller nonzero luminance gets a result
+// `band_luminance` divides by at least this luminance, so black gives `0`. A
+// colour with a smaller nonzero luminance gets a result
 // that is too dark only if its level rounds above `0`, which needs `steps` of
 // at least `0.5 / min_luminance_divisor` (about 5e29). That is beyond the
 // supported magnitude 2^60, and supported colours have a luminance of at
@@ -85,7 +85,7 @@ public fn tint_preserve_luminance_vec3f(rgb: vec3f, tint: vec3f, amount: f32) ->
 ///
 /// Use this for posterized or toon-style colours. With `steps = 4`, the
 /// luminance becomes one of `0`, `0.25`, `0.5`, `0.75`, `1`, and so on above
-/// `1`. It rounds to the nearest level rather than down, so with `steps = 4`
+/// `1`. It rounds to the nearest level, so with `steps = 4`
 /// any luminance from `0.875` up to, but not including, `1.125` becomes `1`. A luminance
 /// halfway between two levels rounds up, though one within rounding error of
 /// a halfway point may round either way. A colour whose luminance rounds to
@@ -116,9 +116,9 @@ public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f {
 /// `base` is a surface's own colour and `lit` is the colour it shows after
 /// lighting. The light level is their luminance ratio,
 /// `luminance(lit) / luminance(base)`. The result keeps the hue and
-/// saturation of `base`, so coloured light changes only the level, not the
-/// colour. With `steps = 3`, the level becomes one of `0`, `1/3`, `2/3`, `1`,
-/// and so on above `1`. It rounds to the nearest band rather than down. A
+/// saturation of `base`, so coloured light changes only the level. With
+/// `steps = 3`, the level becomes one of `0`, `1/3`, `2/3`, `1`,
+/// and so on above `1`. It rounds to the nearest band. A
 /// level halfway between two bands rounds up, though one within rounding
 /// error of a halfway point may round either way.
 ///

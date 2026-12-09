@@ -75,13 +75,13 @@
 //! a binary search takes 21 probes. The exact number of rounds can depend on
 //! the keys.
 //!
-//! A workgroup search saves waiting, not memory traffic. While the range is
+//! A workgroup search reduces the wait for dependent loads. While the range is
 //! wider than the workgroup, every lane loads a key in each round, from
 //! addresses spread across the range, so the workgroup loads about
 //! `WORKGROUP_SIZE` keys per round. Each round also costs a workgroup
 //! reduction, with its scratch acquisition and several barriers. In exchange,
-//! the result needs only a few rounds of dependent loads instead of a long
-//! chain. This suits large ranges in storage buffers, where each dependent load
+//! the result needs only a few rounds of dependent loads. This suits large
+//! ranges in storage buffers, where each dependent load
 //! waits on memory, or a workgroup that needs the result anyway. It has not been
 //! benchmarked against a search by one lane followed by a broadcast.
 //!

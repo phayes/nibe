@@ -61,7 +61,7 @@ fn test_pack_rgb9e5ufloat_ties_up() -> vec2u {
 // When the largest channel rounds up to 512 steps, the exponent goes up by one
 // and every channel is rounded again at the new step:
 // - 1.999 is 511.744 steps of 1/256, so exponent 17 is used: 1.999 gives 256 and
-//   green 0.501953125 gives 64 (64.25 steps of 1/128), not 128.
+//   green 0.501953125 gives 64 (64.25 steps of 1/128).
 // - 1.998046875 is exactly 511.5 steps, a tie that rounds up to 512.
 // - Green 0.50390625 is a whole 129 steps at exponent 16, but exactly 64.5 steps
 //   at exponent 17, a tie that rounds up to 65.

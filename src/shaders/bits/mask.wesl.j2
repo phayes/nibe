@@ -94,8 +94,9 @@ public fn rotate_right_{{ t.name }}(value: {{ t.wgsl }}, amount: {{ t.wgsl }}) -
 {%- endif %}
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_down` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_down` for
+/// alignments that are not powers of two.
 ///
 {{ variant("align_down_pow2", type=t) }}
 @must_use
@@ -115,8 +116,9 @@ public fn align_down_pow2_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl
 {%- endif %}
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-/// `2147483648`). Other alignments, including `0`, give meaningless results; this
-/// is not checked. Use `align_up` for alignments that are not powers of two.
+/// `2147483648`). Other alignments, including `0`, give meaningless results.
+/// The caller must enforce the alignment precondition. Use `align_up` for
+/// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 /// `0`. This happens only for values above the largest aligned value,
@@ -148,7 +150,7 @@ public fn align_up_pow2_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }
 {{ variant("align_down", type=t) }}
 @must_use
 public fn align_down_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     return div_floor_{{ t.name }}(value, alignment) * alignment;
 }
@@ -175,11 +177,10 @@ public fn align_down_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }}) 
 {{ variant("align_up", type=t) }}
 @must_use
 public fn align_up_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    // Add only the distance to the next multiple. Unlike the usual
-    // `(value + alignment - 1) / alignment * alignment`, nothing wraps unless the
-    // rounded result itself is too large.
+    // Add only the distance to the next multiple. Arithmetic stays in range
+    // whenever the rounded result fits.
     //
-    // `div_floor` instead of `%` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `value`; see `floor_quotient` in `math::integer::division`.
     let remainder = value - div_floor_{{ t.name }}(value, alignment) * alignment;
     return select(value + (alignment - remainder), value, remainder == {{ t.zero }});

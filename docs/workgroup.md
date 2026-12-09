@@ -146,7 +146,7 @@ The same entry point works in both link modes:
 
 Set `options.features.set("subgroups", true)` in the Rust linker and enable
 `wgpu::Features::SUBGROUP` on the device. Set the flag consistently across the
-linked shader. The flag chooses code at link time; it does not detect hardware.
+linked shader. The flag chooses code at link time. Check hardware support separately.
 Unsupported devices must use the disabled mode. For browser WebGPU, also check
 `navigator.gpu.wgslLanguageFeatures.has("subgroup_id")`, enable the device's
 `"subgroups"` feature, and emit `enable subgroups;` in the linked WGSL.
@@ -278,7 +278,7 @@ fn create_compute_pipeline(
     device: &wgpu::Device,
     linked_wgsl: &str,
 ) -> wgpu::ComputePipeline {
-    // Use the declaration's defining module, not the entry point's module.
+    // Use the declaration's defining module.
     let config_module = "nibe_gpu::workgroup::context".parse().unwrap();
     let workgroup_size = EscapeMangler.mangle(&config_module, "WORKGROUP_SIZE");
     let constants = [(workgroup_size.as_str(), f64::from(WORKGROUP_SIZE))];
@@ -501,7 +501,7 @@ record nor the destination. Without the pointer feature, built-in scratch
 getters still work: have lane zero apply `atomicMax` to your storage buffer
 directly after the collective getter returns.
 
-The host can read storage buffers, not workgroup memory. Allocate the three
+Use storage buffers for host readback. Allocate the three
 report words (12 bytes) and a readback buffer:
 
 ```rust
@@ -658,12 +658,13 @@ let (device, queue, pipeline) = pollster::block_on(create_subgroup_pipeline(
 ```
 
 Bind an output buffer of at least 512 bytes at group 0, binding 0, and dispatch
-one workgroup. The function checks the selected adapter; it does not search for
-a matching one. Leave internal `valid_*` overrides unset so validation applies.
+one workgroup. The function checks the selected adapter. Select a matching
+adapter before calling it. Leave internal `valid_*` overrides unset so
+validation applies.
 
 ### Error signaling
 
 An invalid requirement produces a division-by-zero error at pipeline creation.
 Check for a positive total, positive X when dimensions are required, a
 power-of-two total where required. Subgroup hardware support is a device feature
-requirement, not a pipeline constant check.
+requirement.

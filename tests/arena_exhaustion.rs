@@ -32,7 +32,7 @@ fn host_reads_independent_exhaustion_reports_and_retries_with_larger_pools() {
                 mapped_at_creation: false,
             });
             // Four workgroups need up to 4 + 8 ordinary words, 9 atomic words,
-            // and 2 + 7 custom elements. Shortfalls are maxima, not sums/counts.
+            // and 2 + 7 custom elements. Shortfalls are maxima.
             // The second dispatch reuses and clears the same report buffer.
             for (ordinary, atomic, custom, seed, expected) in [
                 (7, 3, 5, None, [5, 6, 4, 999, 999, 999, 999]),

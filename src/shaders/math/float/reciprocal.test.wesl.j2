@@ -50,7 +50,7 @@ const tiny_result_scale = 1.8446744073709552e19;
 {% set p_126 = "8.507059173023462e37" %}
 {#
     Distinct fallback values make it possible to detect a result that uses
-    the wrong component, returns zero, or divides instead of using the fallback.
+    the wrong component, returns zero, or incorrectly divides on a fallback path.
     None of these values equals an expected quotient.
 #}
 {% set fallbacks = ["7.0", "-9.0", "11.0", "-13.0"] %}
@@ -229,8 +229,7 @@ fn test_{{ family }}_{{ group }}_{{ t.name }}() -> vec{{ n }}<bool> {
 {#
     These numerators are subnormal: nonzero values with magnitude below
     2^-126. Each case lists the numerator's bits, the denominator, and the
-    exact quotient. The denominator's magnitude is 2^-126, so division is
-    used instead of the fallback. The tests accept either a result close to
+    exact quotient. The denominator's magnitude is 2^-126, so division is used. The tests accept either a result close to
     the exact quotient or zero, since WGSL may treat the numerator as zero
     before dividing.
 #}

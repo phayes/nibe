@@ -250,7 +250,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 }
 
 /// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
-/// Unlike `abs`, it is correct for the most negative value.
+/// Handles the most negative value correctly.
 ///
 /// Returns `u32`. The magnitude of `-2147483648` is `2147483648`, which
 /// doesn't fit in `i32`.
@@ -265,7 +265,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 }
 
 /// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
-/// Unlike `abs`, it is correct for the most negative value.
+/// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
@@ -282,7 +282,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 }
 
 /// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
-/// Unlike `abs`, it is correct for the most negative value.
+/// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
@@ -299,7 +299,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 }
 
 /// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
-/// Unlike `abs`, it is correct for the most negative value.
+/// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
@@ -315,7 +315,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(bits, vec4u(0u) - bits, value < vec4i(0i));
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Sums above `2147483647` return `2147483647`, and sums
 /// below `-2147483648` return `-2147483648`.
@@ -333,7 +333,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(sum, limit, overflowed);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Sums above `4294967295` return `4294967295`.
 ///
@@ -344,7 +344,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a + min(b, ~a);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -364,7 +364,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(sum, limit, overflowed);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -377,7 +377,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a + min(b, ~a);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -397,7 +397,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(sum, limit, overflowed);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -410,7 +410,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a + min(b, ~a);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -430,7 +430,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(sum, limit, overflowed);
 }
 
-/// Returns `a + b`, clamped to the type's range instead of wrapping around.
+/// Returns `a + b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -443,7 +443,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a + min(b, ~a);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Differences above `2147483647` return `2147483647`, and differences
 /// below `-2147483648` return `-2147483648`.
@@ -462,7 +462,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(difference, limit, overflowed);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Differences below `0` return `0`.
 ///
@@ -473,7 +473,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a - min(a, b);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -494,7 +494,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(difference, limit, overflowed);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -507,7 +507,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a - min(a, b);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -528,7 +528,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(difference, limit, overflowed);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -541,7 +541,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a - min(a, b);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -562,7 +562,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(difference, limit, overflowed);
 }
 
-/// Returns `a - b`, clamped to the type's range instead of wrapping around.
+/// Returns `a - b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -575,7 +575,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return a - min(a, b);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Products above `2147483647` return `2147483647`, and products
 /// below `-2147483648` return `-2147483648`.
@@ -594,7 +594,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(product, limit, overflowed);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Products above `4294967295` return `4294967295`.
 ///
@@ -605,7 +605,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(a * b, 4294967295u, mul_hi_u32(a, b) != 0u);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -626,7 +626,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(product, limit, overflowed);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -639,7 +639,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(a * b, vec2u(4294967295u), mul_hi_vec2u(a, b) != vec2u(0u));
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -660,7 +660,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(product, limit, overflowed);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -673,7 +673,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(a * b, vec3u(4294967295u), mul_hi_vec3u(a, b) != vec3u(0u));
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///
@@ -694,7 +694,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(product, limit, overflowed);
 }
 
-/// Returns `a * b`, clamped to the type's range instead of wrapping around.
+/// Returns `a * b`, clamped to the type's range.
 ///
 /// Works on each component separately.
 ///

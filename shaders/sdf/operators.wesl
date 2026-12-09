@@ -439,8 +439,8 @@ public struct SdfRepeatCell_vec2f {
 /// describe the same cell.
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
-/// fits strictly inside one cell, without touching its boundary. Unlike
-/// `sdf_repeat`, the shape need not be symmetric, so a shape placed off
+/// fits strictly inside one cell, without touching its boundary. Asymmetric
+/// shapes are supported, so a shape placed off
 /// centre or with a different shape on each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -558,8 +558,8 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
 /// fits strictly inside one cell, without touching its boundary. This holds
-/// beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
-/// symmetric, so a shape placed off centre or with a different shape on
+/// beyond the grid too. Asymmetric shapes are supported, so a shape placed off
+/// centre or with a different shape on
 /// each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -710,8 +710,8 @@ public struct SdfRepeatCell_vec3f {
 /// describe the same cell.
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
-/// fits strictly inside one cell, without touching its boundary. Unlike
-/// `sdf_repeat`, the shape need not be symmetric, so a shape placed off
+/// fits strictly inside one cell, without touching its boundary. Asymmetric
+/// shapes are supported, so a shape placed off
 /// centre or with a different shape on each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -829,8 +829,8 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
 /// fits strictly inside one cell, without touching its boundary. This holds
-/// beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
-/// symmetric, so a shape placed off centre or with a different shape on
+/// beyond the grid too. Asymmetric shapes are supported, so a shape placed off
+/// centre or with a different shape on
 /// each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -967,8 +967,8 @@ public struct SdfRepeatPolarCell_vec2f {
 // Returns `angle` minus the nearest whole number of turns, within [-π, π],
 // so `sin` and `cos` stay inside WGSL's accuracy bound. Subtracting the
 // rounded turn count is exact, and scaling the half-turn range by
-// `2 * below_pi_f32` instead of `tau` keeps the result from rounding past
-// π. The new error is the rounding of `angle / tau`, plus about one ULP of
+// `2 * below_pi_f32` keeps the rounded result within [-π, π]. The new error is
+// the rounding of `angle / tau`, plus about one ULP of
 // the result.
 fn sdf_reduce_angle(angle: f32) -> f32 {
     let turns = angle / tau;
@@ -1036,7 +1036,7 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// Returns `point` rotated about the origin by an angle proportional to
 /// `point.x`. Evaluate a shape's distance at the returned coordinates to
 /// bend the shape's x axis into a curve. This is a cheap approximation of
-/// a bend: it is fast, but does not keep lengths along the x axis.
+/// a bend: it is fast and changes lengths along the x axis.
 ///
 /// `rate` is in radians per distance unit. Each point of the shape turns
 /// counter-clockwise about the origin by `rate` times the x coordinate it
@@ -1079,7 +1079,7 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// Returns `point` rotated about the z axis by an angle proportional to
 /// `point.x`. Evaluate a shape's distance at the returned coordinates to
 /// bend the shape's x axis into a curve. This is a cheap approximation of
-/// a bend: it is fast, but does not keep lengths along the x axis.
+/// a bend: it is fast and changes lengths along the x axis.
 ///
 /// The rotation is in the xy plane, so `point.z` is unchanged. To bend
 /// along other axes, swap coordinates before the call and swap them back

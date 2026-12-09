@@ -10,7 +10,7 @@ import nibe_gpu::stats::online::{OnlineStats_{{ t.name }}, online_stats_init_{{ 
 // differences between samples. The ranges were also checked with a model that
 // allows each operation to round by one ULP (one representable step) in either
 // direction, and each division by up to three ULP. These allowances apply only
-// to these tests; they do not promise an error bound for callers. Comparing
+// to these tests. Comparing
 // integer bits avoids additional floating-point arithmetic in the check.
 
 {% from "testing/f32_bits.j2" import define_bits_within_for %}

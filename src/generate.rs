@@ -165,7 +165,8 @@ fn format_wesl(source: &str) -> Result<String> {
 }
 
 /// Checks that `root/shaders` matches a fresh render of the library templates.
-/// Returns an error for missing, extra, or changed files; does not update output.
+/// Checks output for missing, extra, or changed files and returns an error on a
+/// mismatch. Leaves output unchanged.
 pub fn check(root: &Path) -> Result<()> {
     let stage = render(root, Templates::Library)?;
     let output = root.join("shaders");

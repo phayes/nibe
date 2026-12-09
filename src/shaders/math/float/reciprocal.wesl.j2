@@ -15,7 +15,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// A `{{ divisor }}` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 /// `f32`) uses the fallback. This includes zero of either sign and all
 /// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+/// `f32`. A magnitude of exactly 2^-126 uses division.
 {%- endmacro %}
 {% macro recip_contract() -%}
 {{ divisor_contract("value") }}
@@ -49,8 +49,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// Works on each component separately, using the matching component of `fallback`.
 {%- endif %}
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 {{ recip_contract() }}
 ///
@@ -86,8 +85,7 @@ public fn recip_or_zero_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// or returns the matching component of `fallback`.
 {%- endif %}
 ///
-/// `fallback` is the finite value to return instead of dividing; it is not
-/// divided or rescaled.
+/// `fallback` must be finite and is returned unchanged when used.
 ///
 {{ div_contract() }}
 ///

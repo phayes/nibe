@@ -184,8 +184,8 @@ spurious failure, and the bound on probes.
 
 ### Workgroup storage the caller provides
 
-A collective that needs workgroup storage can take a pointer to storage the
-caller declares, instead of declaring its own variable. Then several calls can
+A collective that needs workgroup storage can take a pointer to caller-declared
+storage. Then several calls can
 use separate storage at the same time, and the caller can reuse it between
 calls. `nibe_gpu::collectives::raw::histogram` and the modules under
 `nibe_gpu::collections::workgroup::raw` work this way, with the arrays of
@@ -249,8 +249,9 @@ overflow, underflow, signed zero, and reduction order where they matter. Finite
 inputs alone do not ensure finite intermediate results; state any magnitude
 constraints the algorithm needs.
 
-Base claims on [WGSL floating-point evaluation](https://www.w3.org/TR/WGSL/#floating-point-evaluation),
-not a blanket assumption of IEEE-754 behavior. WGSL's finite-math assumptions
+Base claims on [WGSL floating-point
+evaluation](https://www.w3.org/TR/WGSL/#floating-point-evaluation). WGSL's
+finite-math assumptions
 allow implementations to assume runtime operands and results are finite;
 NaN propagation and infinity behavior are not general portable guarantees.
 Non-finite constant and override results cause creation errors. Subnormals may

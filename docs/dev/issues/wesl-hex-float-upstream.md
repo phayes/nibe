@@ -21,7 +21,8 @@ The details of how this was found are in
 
 ## Title
 
-Hexadecimal float literals apply the `p` exponent as a power of 16 instead of 2
+Hexadecimal float literals apply the `p` exponent as a power of 16, although the
+required base is 2
 
 ## Body
 

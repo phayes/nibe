@@ -32,7 +32,7 @@ const hypot_scale_down: f32 =
 // normal range by further arithmetic.
 const stable_tiny: f32 = 0.000000476837158203125;
 
-// For `x > 2^24`, `log1p` uses `log(x)` instead of `log(1 + x)`. This changes
+// For `x > 2^24`, `log1p` uses `log(x)`. This changes
 // the value by less than `1 / x`, below 2^-28 of the result, and avoids
 // overflowing `1 + x` at the largest `f32`.
 const log1p_large: f32 = 16777216.0;
@@ -770,8 +770,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Returns the logistic sigmoid `1 / (1 + exp(-x))`, which rises smoothly
 /// from `0` toward `1` and passes through `0.5` at zero.
 ///
-/// Large inputs of either sign are safe: unlike the direct formula, no
-/// intermediate value overflows. For a curve with steepness `k` and midpoint
+/// Large inputs of either sign keep intermediate values finite. For a curve
+/// with steepness `k` and midpoint
 /// `m`, pass `k * (x - m)`.
 ///
 /// The result is never less than `0`. Accuracy, when the implementation
@@ -802,8 +802,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Large inputs of either sign are safe: unlike the direct formula, no
-/// intermediate value overflows. For a curve with steepness `k` and midpoint
+/// Large inputs of either sign keep intermediate values finite. For a curve
+/// with steepness `k` and midpoint
 /// `m`, pass `k * (x - m)`.
 ///
 /// The result is never less than `0`. Accuracy, when the implementation
@@ -834,8 +834,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Large inputs of either sign are safe: unlike the direct formula, no
-/// intermediate value overflows. For a curve with steepness `k` and midpoint
+/// Large inputs of either sign keep intermediate values finite. For a curve
+/// with steepness `k` and midpoint
 /// `m`, pass `k * (x - m)`.
 ///
 /// The result is never less than `0`. Accuracy, when the implementation
@@ -866,8 +866,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Large inputs of either sign are safe: unlike the direct formula, no
-/// intermediate value overflows. For a curve with steepness `k` and midpoint
+/// Large inputs of either sign keep intermediate values finite. For a curve
+/// with steepness `k` and midpoint
 /// `m`, pass `k * (x - m)`.
 ///
 /// The result is never less than `0`. Accuracy, when the implementation
@@ -897,7 +897,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 ///
-/// Pass the same `x` you pass to `sigmoid`, not its result. For steepness `k`
+/// Pass the same `x` you pass to `sigmoid`. For steepness `k`
 /// and midpoint `m`, the slope of `sigmoid(k * (x - m))` with respect to `x`
 /// is `k * sigmoid_derivative(k * (x - m))`.
 ///
@@ -927,7 +927,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Pass the same `x` you pass to `sigmoid`, not its result. For steepness `k`
+/// Pass the same `x` you pass to `sigmoid`. For steepness `k`
 /// and midpoint `m`, the slope of `sigmoid(k * (x - m))` with respect to `x`
 /// is `k * sigmoid_derivative(k * (x - m))`.
 ///
@@ -957,7 +957,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Pass the same `x` you pass to `sigmoid`, not its result. For steepness `k`
+/// Pass the same `x` you pass to `sigmoid`. For steepness `k`
 /// and midpoint `m`, the slope of `sigmoid(k * (x - m))` with respect to `x`
 /// is `k * sigmoid_derivative(k * (x - m))`.
 ///
@@ -987,7 +987,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 ///
 /// Works on each component separately.
 ///
-/// Pass the same `x` you pass to `sigmoid`, not its result. For steepness `k`
+/// Pass the same `x` you pass to `sigmoid`. For steepness `k`
 /// and midpoint `m`, the slope of `sigmoid(k * (x - m))` with respect to `x`
 /// is `k * sigmoid_derivative(k * (x - m))`.
 ///

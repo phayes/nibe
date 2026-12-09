@@ -358,7 +358,7 @@ public fn cell_bucket_2d(cell: vec2i, bucket_count: u32) -> u32
 ```
 
 Buckets come from the high bits of `cell_hash_2d(cell)`, so any
-`bucket_count` spreads cells evenly, not only powers of two. A
+`bucket_count` spreads cells evenly. A
 `hash_probe` table picks its first entry from the low bits instead, so
 don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
 
@@ -374,7 +374,7 @@ public fn cell_bucket_3d(cell: vec3i, bucket_count: u32) -> u32
 ```
 
 Buckets come from the high bits of `cell_hash_3d(cell)`, so any
-`bucket_count` spreads cells evenly, not only powers of two. A
+`bucket_count` spreads cells evenly. A
 `hash_probe` table picks its first entry from the low bits instead, so
 don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
 
@@ -771,7 +771,7 @@ in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
 - To compare codes, use `math::integer::wide::cmp_u64`. Comparing the low
   words first does not give numeric order.
 - To build a tree over sorted codes, use `spatial::lbvh` with
-  `lbvh_common_prefix_64` instead of `lbvh_common_prefix`.
+  `lbvh_common_prefix_64`.
 
 The 64-bit encoders and hierarchical helpers have names ending in
 `_3d_64`. The box-query helpers support only 32-bit codes.

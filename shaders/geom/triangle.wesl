@@ -187,7 +187,7 @@ const min_normal = 1.1754943508222875e-38;
 /// This covers corners on a straight line or at the same point; a weight of 0
 /// makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 /// can give large results. Rounding can also make a degenerate corner return
-/// a large result instead of 0.
+/// a large result.
 ///
 /// Requires a result below about 3.4e38 in magnitude. Angles very close to
 /// 0 or π can exceed this limit.
@@ -243,7 +243,7 @@ const min_normal = 1.1754943508222875e-38;
 /// This covers corners on a straight line or at the same point; a weight of 0
 /// makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 /// can give large results. Rounding can also make a degenerate corner return
-/// a large result instead of 0.
+/// a large result.
 ///
 /// Each component of the edges `p - corner` and `q - corner` must be no
 /// larger than 2^31, about 2.1e9, in magnitude.
@@ -690,8 +690,7 @@ fn coplanar_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p
 /// its edges and corners.
 ///
 /// - `1`, **crossing**: `p0` and `p1` lie strictly on opposite sides of the
-///   triangle's plane, and the segment passes through the triangle's interior,
-///   not through an edge or corner.
+///   triangle's plane, and the segment passes strictly through the triangle's interior.
 /// - `0`, **touching**: they share at least one point without crossing. The
 ///   segment passes through an edge or a corner, an endpoint lies on the
 ///   triangle, or the segment lies in the triangle's plane and meets the
@@ -940,7 +939,7 @@ fn closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> TriangleCloses
 ///   are therefore much less precise than its distance.
 /// - When `p` is far from the triangle compared with the triangle's size,
 ///   these errors can exceed the triangle's size. The weights can then select
-///   any nearby part of it, such as a corner instead of the middle of an edge.
+///   any nearby part of it, such as a corner or the middle of an edge.
 ///
 /// A triangle counts as having zero area when its computed doubled area,
 /// squared, is below $`2^{-126}`$. The doubled area is the length of the cross
@@ -1144,7 +1143,7 @@ fn closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> TriangleCloses
 ///   are therefore much less precise than its distance.
 /// - When `p` is far from the triangle compared with the triangle's size,
 ///   these errors can exceed the triangle's size. The weights can then select
-///   any nearby part of it, such as a corner instead of the middle of an edge.
+///   any nearby part of it, such as a corner or the middle of an edge.
 ///
 /// A triangle counts as having zero area when its computed doubled area,
 /// squared, is below $`2^{-126}`$. The doubled area is the length of the cross

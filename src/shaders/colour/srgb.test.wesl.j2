@@ -15,14 +15,14 @@ import nibe_gpu::colour::transfer::{srgb_decode_f32, srgb_decode_vec3f, srgb_dec
 // the full error bound. Integer comparisons prevent fast math from merging
 // the range check into the calculation under test.
 //
-// A gamma-2.2 power curve approximates sRGB but is not the same curve. These
+// A gamma-2.2 power curve approximates sRGB with measurable error. These
 // checks catch that substitution: mid-tone results differ by more than 3e-3,
 // and near-black results also fall outside the accepted ranges.
 
 @expects(vec4<bool>(true))
 fn test_srgb_encode_unit_range_f32() -> vec4<bool> {
     return vec4(
-        // A mid-tone should encode to about 0.470214035, not the gamma-2.2 value 0.4672.
+        // A mid-tone should encode to about 0.470214035.
         within(srgb_encode_f32(0.1875), 0.47020402550697327, 0.4702240526676178),
         // Half the light intensity encodes to about 0.735356983; gamma 2.2 gives 0.7297.
         within(srgb_encode_f32(0.5), 0.7353469729423523, 0.7353670001029968),
@@ -45,7 +45,7 @@ fn test_srgb_encode_threshold_f32() -> vec4<bool> {
         within(srgb_encode_f32(0.0035), 0.044977907091379166, 0.044997911900281906),
         // Near black, expect 12.92 * 2^-10 = 0.0126171875; gamma 2.2 gives 0.0428.
         within(srgb_encode_f32(0.0009765625), 0.012607187032699585, 0.012627188116312027),
-        // This value needs the power part: about 0.0496692569, rather than 0.05047.
+        // This value needs the power part: about 0.0496692569.
         within(srgb_encode_f32(0.00390625), 0.049659255892038345, 0.04967925697565079),
     );
 }

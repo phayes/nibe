@@ -90,8 +90,8 @@
 //! To reserve a candidate within one word, use
 //! `bitset_claim_in_word(&words, first_word + w, candidates)`. It returns a
 //! position within word `w`, using `32u` for failure. Check for that sentinel
-//! before converting to a bitset index with `w * 32u + position`. Unlike the
-//! whole-bitset claim, this function needs you to mask out unused positions,
+//! before converting to a bitset index with `w * 32u + position`. This function
+//! needs you to mask out unused positions,
 //! for example with `bitset_valid_mask`. It reads the word even when
 //! `candidates` is zero, so the word index must always be valid.
 //!

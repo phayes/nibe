@@ -145,7 +145,7 @@ WGSL's `smoothstep` curve, centred `half_width` from the surface.
 - When `half_width` is at least `smoothing / 2`, the result matches
   `sdf_fill_coverage_f32` of `sdf_shell_f32(distance, half_width)`, up to
   rounding.
-- A thinner line fades out instead of blurring: its coverage at the
+- A thinner line fades out: its coverage at the
   surface is `2 * sdf_fill_coverage_f32(-half_width, smoothing) - 1`, up to
   rounding, below `1`. A line of zero width gives exactly `0` everywhere.
 - Coverage never falls as `half_width` grows, up to rounding.
@@ -725,7 +725,7 @@ public fn sdf_bend_vec2f(point: vec2f, rate: f32) -> vec2f
 Returns `point` rotated about the origin by an angle proportional to
 `point.x`. Evaluate a shape's distance at the returned coordinates to
 bend the shape's x axis into a curve. This is a cheap approximation of
-a bend: it is fast, but does not keep lengths along the x axis.
+a bend: it is fast and changes lengths along the x axis.
 
 `rate` is in radians per distance unit. Each point of the shape turns
 counter-clockwise about the origin by `rate` times the x coordinate it
@@ -771,7 +771,7 @@ public fn sdf_bend_vec3f(point: vec3f, rate: f32) -> vec3f
 Returns `point` rotated about the z axis by an angle proportional to
 `point.x`. Evaluate a shape's distance at the returned coordinates to
 bend the shape's x axis into a curve. This is a cheap approximation of
-a bend: it is fast, but does not keep lengths along the x axis.
+a bend: it is fast and changes lengths along the x axis.
 
 The rotation is in the xy plane, so `point.z` is unchanged. To bend
 along other axes, swap coordinates before the call and swap them back
@@ -1290,8 +1290,8 @@ cell.
 
 With an exact shape distance, repeated distances are exact when the shape
 fits strictly inside one cell, without touching its boundary. This holds
-beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
-symmetric, so a shape placed off centre or with a different shape on
+beyond the grid too. Asymmetric shapes are supported, so a shape placed off
+centre or with a different shape on
 each side still repeats exactly.
 
 If the shape touches the cell boundary, neighbouring copies meet there.
@@ -1367,8 +1367,8 @@ coordinate is within half a cell of zero. `local` and `index` always
 describe the same cell.
 
 With an exact shape distance, repeated distances are exact when the shape
-fits strictly inside one cell, without touching its boundary. Unlike
-`sdf_repeat`, the shape need not be symmetric, so a shape placed off
+fits strictly inside one cell, without touching its boundary. Asymmetric
+shapes are supported, so a shape placed off
 centre or with a different shape on each side still repeats exactly.
 
 If the shape touches the cell boundary, neighbouring copies meet there.
@@ -1857,7 +1857,7 @@ The result is exact outside the frame and a bound inside it:
   can be much less deep than the true distance.
 - When `2 * half_thickness` equals a component of `half_extents`,
   opposite bars just touch on the middle plane across that axis, and
-  the result is zero there instead of negative.
+  the result is zero there.
 
 <div class="nibe-variants" data-family="sdf_box_frame_vec3f" data-axes="">
 
@@ -2054,7 +2054,7 @@ result is exact. Otherwise the result is a bound:
   than the true distance, most of all in a strongly flattened or
   elongated ellipsoid.
 
-The result's gradient changes length, but not direction, as it crosses
+The result's gradient keeps its direction and changes length as it crosses
 the surface. For the most consistent normals, estimate them from points
 just outside, as a ray march does.
 
@@ -2128,7 +2128,7 @@ when a bound is needed, for example when choosing a ray-marching step.
 For a sheet around the surface, pass the bound to `sdf_shell_f32` in
 `sdf::operators`. The sheet is thicker where the field changes slowly,
 so its thickness varies over the surface: `half_thickness` sets the
-thinnest part, not a uniform wall.
+thinnest part.
 
 The result is within about $`3 \cdot 2^{-10} / |scale|`$ of the exact
 field for the rounded phase `point * scale / tau`; this accounts for the

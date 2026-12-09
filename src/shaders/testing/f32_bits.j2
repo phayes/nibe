@@ -23,7 +23,7 @@ fn f32_from_bits(bits: u32) -> f32 {
 {% macro define_bits_within() -%}
 // Returns whether the bits of `value` are between `lowest` and `highest`,
 // including both bounds. The bounds must represent values with the same sign.
-// Order them by bit pattern, not by floating-point value.
+// Order them by bit pattern.
 fn bits_within(value: f32, lowest: u32, highest: u32) -> bool {
     let bits = bitcast<u32>(value);
     return bits >= lowest && bits <= highest;

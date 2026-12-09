@@ -99,7 +99,7 @@ fn test_linear_invocation_index_{{ name }}() -> u32 {
 {# Cases give a name, `num_workgroups`, `workgroup_size`, and expected total
    invocations. Check exact counts, clamping, and empty dispatches. Wrapping
    would return `0` for `saturates_groups` and `saturates_size`, and
-   `4294705154` for `saturates_z`, instead of the required `4294967295`. #}
+   `4294705154` for `saturates_z`; the required value is `4294967295`. #}
 {% set count_cases = [
     ("single", [1, 1, 1], 1, 1),
     ("x_only", [8, 1, 1], 128, 1024),
@@ -155,7 +155,7 @@ fn test_grid_stride_next_{{ name }}() -> u32 {
 
 // Counts items visited from `start`, advancing by `stride` each time.
 // Stop after 16 iterations so a broken termination condition fails the test
-// instead of leaving it running indefinitely.
+// to bound its running time.
 fn grid_stride_visits(start: u32, stride: u32, count: u32) -> u32 {
     var visits = 0u;
     for (var i = start; i < count && visits < 16u; i = grid_stride_next(i, stride, count)) {

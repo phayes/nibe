@@ -774,7 +774,7 @@ Requires every component of `half_extents` to be nonnegative.
 public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f) -> Box_vec2f
 ```
 
-A zero half-extent makes the box flat along that axis, but not empty.
+A zero half-extent makes a nonempty box flat along that axis.
 Use `box_empty_vec2f` for a box containing no points.
 
 </div>
@@ -788,7 +788,7 @@ Use `box_empty_vec2f` for a box containing no points.
 public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f) -> Box_vec3f
 ```
 
-A zero half-extent makes the box flat along that axis, but not empty.
+A zero half-extent makes a nonempty box flat along that axis.
 Use `box_empty_vec3f` for a box containing no points.
 
 </div>
@@ -1764,7 +1764,7 @@ every grid point of the circle.
 
 Returns whether `point` is strictly inside the circle with the given
 `centre` and `radius`. Points on the edge are not contained, and a radius
-of `0` contains no point, not even the centre.
+of `0` contains no point.
 
 To check whether two points are closer than a distance `d`, pass one as
 `centre` with radius `d`.
@@ -1873,8 +1873,8 @@ Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside the circle with the given `centre`
 and `radius`, limited to `t_min` to `t_max`.
 
-The ray hits when `t_enter <= t_exit`. Unlike `circle_contains_point`,
-this counts the edge as inside, matching `box_ray_interval` in
+The ray hits when `t_enter <= t_exit`. This counts the edge as inside,
+matching `box_ray_interval` in
 `nibe_gpu::geom::box`:
 
 - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
@@ -1883,8 +1883,8 @@ this counts the edge as inside, matching `box_ray_interval` in
   zero. It hits, over the whole range, only when `origin` is inside.
 - `t_enter` and `t_exit` lose accuracy as the ray nears the edge, and as
   `origin` gets farther from `centre` compared with `radius`. A ray that
-  grazes the edge may hit or miss. As a rough guide, not a guaranteed
-  cutoff, expect unreliable results when `radius` is below about 2^-20
+  grazes the edge may hit or miss. As a rough guide, expect unreliable
+  results when `radius` is below about 2^-20
   times the distance from `origin` to `centre`.
 - If `t_min` is above `t_max`, the ray misses.
 
@@ -2614,8 +2614,8 @@ public fn frustum_overlaps_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, r
 Infinite lines through two points: where two 2D lines cross, and how far a
 point is from a line.
 
-The line through `a` and `b` is the set of points `a + t * (b - a)` for every
-real `t`, not only `t` in [0, 1]; `t` is the point's parameter. For segments,
+The line through `a` and `b` is the set of points `a + t * (b - a)` for
+every real `t`; `t` is the point's parameter. For segments,
 which stop at their endpoints, see `nibe_gpu::geom::segment`.
 
 Two points whose difference has a computed squared length below 2^-126, the
@@ -3046,10 +3046,10 @@ directions do not change the value, or a zero normal.
 
 In 4×4 terms, the result is the row vector `(normal, offset)` multiplied
 by `m`. Bringing a plane into the object's frame therefore needs only the
-transpose of `m`, not the inverse transpose that moving a plane needs.
+transpose of `m`.
 
-The result measures distance in the plane's original coordinates, not
-the object's local ones. A unit normal stays unit length only when
+The result measures distance in the plane's original coordinates. A unit
+normal stays unit length only when
 `linear` is a rotation, with or without mirroring.
 
 To measure distances in local units after scaling or shearing, call
@@ -3175,7 +3175,7 @@ outside, and near zero near the circle. The signs swap when `a`, `b`, `c`
 are clockwise.
 
 The magnitude grows with the fourth power of the distances between the
-points; it is not a distance. Requires distances whose fourth power stays
+points. Requires distances whose fourth power stays
 within the `f32` range, below about 1e9.
 
 No error bound is promised, so the sign of a small result can be wrong. Use
@@ -3206,8 +3206,8 @@ clockwise, the signs swap.
 Check the orientation of `a`, `b`, `c` with `orient2d_grid_i32` first:
 
 - When `a`, `b`, `c` are collinear and distinct, the result is `0` for `d`
-  on their line. Otherwise it is nonzero but is not an inside or outside
-  answer.
+  on their line. Otherwise it is nonzero, with inside/outside classification
+  undefined.
 - When two of `a`, `b`, `c` coincide, the result is `0`.
 
 Four cocircular points give `0`. Breaking that tie, for example to choose
@@ -3813,7 +3813,7 @@ every grid point of the sphere.
 
 Returns whether `point` is strictly inside the sphere with the given
 `centre` and `radius`. Points on the edge are not contained, and a radius
-of `0` contains no point, not even the centre.
+of `0` contains no point.
 
 To check whether two points are closer than a distance `d`, pass one as
 `centre` with radius `d`.
@@ -3922,8 +3922,8 @@ Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside the sphere with the given `centre`
 and `radius`, limited to `t_min` to `t_max`.
 
-The ray hits when `t_enter <= t_exit`. Unlike `sphere_contains_point`,
-this counts the edge as inside, matching `box_ray_interval` in
+The ray hits when `t_enter <= t_exit`. This counts the edge as inside,
+matching `box_ray_interval` in
 `nibe_gpu::geom::box`:
 
 - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
@@ -3932,8 +3932,8 @@ this counts the edge as inside, matching `box_ray_interval` in
   zero. It hits, over the whole range, only when `origin` is inside.
 - `t_enter` and `t_exit` lose accuracy as the ray nears the edge, and as
   `origin` gets farther from `centre` compared with `radius`. A ray that
-  grazes the edge may hit or miss. As a rough guide, not a guaranteed
-  cutoff, expect unreliable results when `radius` is below about 2^-20
+  grazes the edge may hit or miss. As a rough guide, expect unreliable
+  results when `radius` is below about 2^-20
   times the distance from `origin` to `centre`.
 - If `t_min` is above `t_max`, the ray misses.
 
@@ -4328,7 +4328,7 @@ distance is zero unless `p` is within rounding of an edge.
   are therefore much less precise than its distance.
 - When `p` is far from the triangle compared with the triangle's size,
   these errors can exceed the triangle's size. The weights can then select
-  any nearby part of it, such as a corner instead of the middle of an edge.
+  any nearby part of it, such as a corner or the middle of an edge.
 
 </div>
 
@@ -4358,7 +4358,7 @@ the triangle, that is the closest point.
   are therefore much less precise than its distance.
 - When `p` is far from the triangle compared with the triangle's size,
   these errors can exceed the triangle's size. The weights can then select
-  any nearby part of it, such as a corner instead of the middle of an edge.
+  any nearby part of it, such as a corner or the middle of an edge.
 
 </div>
 
@@ -4445,7 +4445,7 @@ magnitude of the cross product of the edge vectors computes below 2^-126.
 This covers corners on a straight line or at the same point; a weight of 0
 makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 can give large results. Rounding can also make a degenerate corner return
-a large result instead of 0.
+a large result.
 
 The stated accuracy requires the product of the two edge lengths to be at
 least 2^-100, about 7.9e-31.
@@ -4467,7 +4467,7 @@ length of the cross product of the edge vectors computes below 2^-126.
 This covers corners on a straight line or at the same point; a weight of 0
 makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 can give large results. Rounding can also make a degenerate corner return
-a large result instead of 0.
+a large result.
 
 Each component of the edges `p - corner` and `q - corner` must be no
 larger than 2^31, about 2.1e9, in magnitude.
@@ -4650,8 +4650,7 @@ only touches it, and `-1` when they share no point. The triangle includes
 its edges and corners.
 
 - `1`, **crossing**: `p0` and `p1` lie strictly on opposite sides of the
-  triangle's plane, and the segment passes through the triangle's interior,
-  not through an edge or corner.
+  triangle's plane, and the segment passes strictly through the triangle's interior.
 - `0`, **touching**: they share at least one point without crossing. The
   segment passes through an edge or a corner, an endpoint lies on the
   triangle, or the segment lies in the triangle's plane and meets the

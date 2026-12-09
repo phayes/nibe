@@ -30,7 +30,7 @@ fn test_lbvh_common_prefix_high_bits() -> u32 {
 // internal node. Expected nodes come from an independent top-down build that
 // splits each key range at the highest bit where its first and last keys
 // differ, comparing codes and then indices; Codex's separate Karras port
-// agreed on every case. Codes are returned from a `switch`, not a local array.
+// agreed on every case. Codes are returned from a `switch`.
 {% set cases = [
     ["top_bit", [0, 2147483648], [[0, 1, 0]]],
     ["duplicate_pair", [7, 7], [[0, 1, 0]]],

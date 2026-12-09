@@ -62,7 +62,7 @@ names its type another way:
 | G | Function pointer: alias parameter, written-out variable | Fails | Fails |
 | H | As G, aliasing a struct | Passes | Passes |
 | I | As G, aliasing a vector | Passes | Passes |
-| J | An array value, not a pointer: alias parameter, written-out argument | Passes | Passes |
+| J | An array value: alias parameter, written-out argument | Passes | Passes |
 
 Naga 30.0.2 doesn't support WGSL's `unrestricted_pointer_parameters`, so it
 rejects every workgroup pointer parameter, matching or not. Case G shows the

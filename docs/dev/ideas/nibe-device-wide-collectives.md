@@ -25,12 +25,14 @@ Subgroup operations / register-local accumulation
 Design objectives:
 
 - Keep all intermediate data on the GPU; no CPU readback between stages.
-- Minimize global memory traffic and atomic contention, not dispatch count in isolation.
-- Reuse Nibe's existing collectives instead of duplicating local algorithms.
+- Minimize global memory traffic and atomic contention.
+- Reuse Nibe's existing collectives.
 - Support caller-owned input, output and scratch buffers.
 - Provide a portable, deterministic where applicable, reference implementation before introducing specialized single-pass algorithms.
 
-Nibe's README and roadmap currently distinguish workgroup/subgroup functionality from planned device-wide algorithms and bring-your-own-buffer support [1, 2]. The APIs in this note are proposed, not existing Nibe APIs.
+Nibe's README and roadmap currently distinguish workgroup/subgroup functionality
+from planned device-wide algorithms and bring-your-own-buffer support [1, 2].
+The APIs in this note are proposals.
 
 ## 2. Memory hierarchy and execution model
 
@@ -43,7 +45,10 @@ Nibe's README and roadmap currently distinguish workgroup/subgroup functionality
 
 A good initial tile layout assigns adjacent invocations adjacent elements. For a workgroup of W lanes and E elements per lane, a tile has T = W × E elements. A striped load uses `tile_base + lane + k * W` for iteration k, generally enabling coalesced accesses. Register accumulation reduces shared-memory traffic before calling a workgroup collective. Tune W and E by measurement: increasing E may reduce intermediate writes but increase register pressure or reduce occupancy.
 
-Do not assume a particular hardware subgroup width. Honor Nibe's subgroup feature configuration and workgroup collective contracts. Workgroup barriers and collective calls must be reached by all required participants; tail invocations contribute identity values rather than returning before a barrier.
+Do not assume a particular hardware subgroup width. Honor Nibe's subgroup
+feature configuration and workgroup collective contracts. Workgroup barriers and
+collective calls must be reached by all required participants; tail invocations
+contribute identity values and continue through barriers.
 
 ## 3. Synchronization: the WebGPU portability boundary
 
@@ -51,7 +56,11 @@ WGSL `workgroupBarrier()` synchronizes workgroup memory and `storageBarrier()` s
 
 A global counter followed by a spin-wait is not a safe portable global barrier. Resident groups may occupy all available execution resources waiting for groups that have not been scheduled. Do not assume workgroup execution order or an arbitrary cross-workgroup forward-progress guarantee.
 
-Use ordered compute dispatches for general producer/consumer phases. WebGPU provides the necessary execution and resource synchronization for dependent dispatches [4]. A dispatch boundary is a logical dependency boundary, not a requirement to wait on the CPU, begin another compute pass, or submit a new command buffer.
+Use ordered compute dispatches for general producer/consumer phases. WebGPU
+provides the necessary execution and resource synchronization for dependent
+dispatches [4]. A dispatch boundary is a logical dependency boundary. Dependent
+dispatches can share a compute pass and command buffer and run asynchronously
+with the CPU.
 
 Exceptions must have their own correctness argument: independent atomic updates, disjoint writes, or a validated specialized protocol such as decoupled fallback. In particular, do not port a CUDA global last-arriver or acquire/release protocol directly to WGSL without checking both memory visibility and progress.
 
@@ -78,7 +87,9 @@ For W = 256, E = 4, T = 1024, and a 32-byte AABB layout:
 | First reduction | 1,000,000 | 977 | 31,264 |
 | Final reduction | 977 | 1 | 32 |
 
-Only two dispatches are required. The original 32 MB input is read once; the intermediate 31,264 bytes are written and read once. These are logical traffic estimates, not measured physical memory transactions.
+Only two dispatches are required. The original 32 MB input is read once; the
+intermediate 31,264 bytes are written and read once. These are logical traffic
+estimates.
 
 ### WESL-oriented kernel skeleton
 
@@ -167,15 +178,21 @@ if lane == 0u && total != 0u {
 }
 ```
 
-Initialize the counter before the dispatch and consume it after that dispatch, not by spinning on it within another workgroup. For 1,000,000 invocations and 256 lanes per workgroup, the maximum number of global additions falls from 1,000,000 to 3,907 (about 256× fewer). The throughput benefit depends on contention, cache behavior and the cost of local reduction.
+Initialize the counter before the dispatch and consume it after that dispatch
+completes. For 1,000,000 invocations and 256 lanes per workgroup, the maximum
+number of global additions falls from 1,000,000 to 3,907 (about 256× fewer). The
+throughput benefit depends on contention, cache behavior and the cost of local
+reduction.
 
-Good applications: integer sum/count, integer min/max, boolean any/all, modest histograms, and unordered output allocation. Core WGSL atomics support integer types; use a hierarchical reduction for floating-point AABB union rather than relying on float-bit tricks with tricky NaN, sign and zero semantics.
+Good applications: integer sum/count, integer min/max, boolean any/all, modest
+histograms, and unordered output allocation. Core WGSL atomics support integer
+types; use a hierarchical reduction for floating-point AABB union.
 
 For unordered compaction, each tile computes an exclusive local rank and count, reserves a contiguous global range with one `atomicAdd`, broadcasts the base inside the workgroup, and writes its passing elements at `base + rank`. Across workgroups the output order is unspecified. Bound all stores by output capacity, prevent counter overflow, and expose the attempted count or an overflow flag. The reservation counter is not a same-dispatch completion indicator for payload writes.
 
 ## 7. Device scan: local work plus global offsets
 
-Unlike reduction, scan must return information to each tile. Use the work-efficient hierarchical baseline:
+Scan must return information to each tile. Use the work-efficient hierarchical baseline:
 
 1. Scan each tile locally, producing local results and tile totals.
 2. Recursively scan tile totals to compute exclusive offsets.
@@ -217,7 +234,12 @@ For a stable LSD radix sort, each digit pass has three conceptual phases:
 - Determine digit bases and exclusive per-tile digit offsets across the device. Preserve logical tile order.
 - Scatter key/payload records at `digit_base + tile_digit_offset + local_stable_rank`.
 
-Ping-pong record buffers between passes. For 32-bit keys and four-bit digits there are eight digit passes. Wider digits reduce pass count but increase histogram storage and potentially shared-memory pressure. Choose digit width and records per invocation using measured throughput. Nibe already has local digit histograms and bucket ranking [5]; they are building blocks rather than a complete device radix sort.
+Ping-pong record buffers between passes. For 32-bit keys and four-bit digits
+there are eight digit passes. Wider digits reduce pass count but increase
+histogram storage and potentially shared-memory pressure. Choose digit width and
+records per invocation using measured throughput. Nibe already has local digit
+histograms and bucket ranking [5]; they provide building blocks for a device
+radix sort.
 
 A general device collective is not simply a reduction at the end of every kernel. Scan and sort also require global offsets or redistribution, which flow back into later stages.
 
@@ -241,7 +263,9 @@ Recommended sequence:
 3. Verify that the exact atomic state/payload representation is valid under the WGSL memory model. Do not substitute an unrelated non-atomic payload and relaxed ready flag.
 4. Benchmark against the hierarchical implementation on several GPU vendors and browser/native backends before choosing a default.
 
-Treat fallback as a specialized scan protocol, not a generic device-wide barrier or a blanket solution for arbitrary data structures. State packing, arithmetic overflow, noncommutative operators, floating-point behavior, and multiword payloads may restrict which scan types are supported.
+Treat fallback as a specialized scan protocol. State packing, arithmetic
+overflow, noncommutative operators, floating-point behavior, and multiword
+payloads may restrict which scan types are supported.
 
 ## 10. Nibe API and module organization
 
@@ -321,7 +345,11 @@ Both spatial indexing systems can share the same device infrastructure.
 
 For a shifted index, a range can contain very few candidates or thousands. Schedule small queries per lane or subgroup, and split large ranges into independently processed tiles. A device scan over tile counts can construct a flattened work queue without CPU intervention. Use bounded output allocation and exact AABB tests after conservative spatial filtering. For all-to-all self-collision, a consistent object-ID ordering suppresses symmetric duplicates when every object is queried against a complete index.
 
-For dynamic scenes, dirty-object compaction and parallel merge can support incremental updates. Full radix rebuild remains a useful reference. A BVH refit may avoid sorting while maintaining correctness, provided every parent conservatively encloses its updated children. Measure complete frame cost, including build, update, traversal and output generation, rather than isolated key encoding or scan throughput.
+For dynamic scenes, dirty-object compaction and parallel merge can support
+incremental updates. Full radix rebuild remains a useful reference. A BVH refit
+may avoid sorting while maintaining correctness, provided every parent
+conservatively encloses its updated children. Measure complete frame cost,
+including build, update, traversal and output generation.
 
 ## 12. Implementation roadmap
 
@@ -336,7 +364,8 @@ For dynamic scenes, dirty-object compaction and parallel merge can support incre
 | 7 | Decoupled fallback scan | Optimize bandwidth-intensive pipelines |
 | 8 | GPU-driven dispatch helpers | Compose variable-size pipelines without readbacks |
 
-Indirect dispatch support can be introduced earlier if needed by compaction consumers. The roadmap is dependency-oriented, not a rigid release sequence.
+Indirect dispatch support can be introduced earlier if needed by compaction
+consumers. The roadmap follows dependencies; release order can adapt.
 
 ## 13. Correctness and benchmarking
 
@@ -357,11 +386,23 @@ Use Nibe's existing shader generation, compiler validation, and GPU tests [1, 5]
 
 Measure GPU timestamp intervals where supported, separating setup/pipeline compilation from steady-state execution. Warm pipelines and buffers; compare identical input and output semantics. Report the device, driver/backend, feature set, tile configuration, data type, distribution and number of repetitions.
 
-Useful metrics include elements/s, logical GB/s, dispatch count, scratch bytes, output count, and complete pipeline latency. For an integer scan, a useful effective bandwidth metric is `2 * N * sizeof(element) / elapsed_seconds`, which counts compulsory input/output bytes, not actual memory traffic. Compare against a simple GPU copy kernel and against the hierarchical baseline. Benchmark small inputs (dispatch-dominated) through large inputs (bandwidth-dominated). For spatial workloads, also track candidate counts, actual hits and build/update costs.
+Useful metrics include elements/s, logical GB/s, dispatch count, scratch bytes,
+output count, and complete pipeline latency. For an integer scan, a useful
+effective bandwidth metric is `2 * N * sizeof(element) / elapsed_seconds`, which
+counts compulsory input/output bytes. Compare against a simple GPU copy kernel
+and against the hierarchical baseline. Benchmark small inputs
+(dispatch-dominated) through large inputs (bandwidth-dominated). For spatial
+workloads, also track candidate counts, actual hits and build/update costs.
 
 ## 14. Summary
 
-The default Nibe device-wide design should be hierarchical: accumulate in registers, cooperate in subgroups and workgroups, communicate via storage buffers, and coordinate through ordered dispatches. Global atomics are appropriate for independent aggregation and allocation, not a portable global barrier. Maintain a clean boundary between reusable shader functions and host-side execution plans. Optimize global scans and sorts with specialized protocols only after the reference implementations are correct and measured.
+The default Nibe device-wide design should be hierarchical: accumulate in
+registers, cooperate in subgroups and workgroups, communicate via storage
+buffers, and coordinate through ordered dispatches. Use global atomics for
+independent aggregation and allocation. Coordinate dependent phases through
+ordered dispatches. Maintain a clean boundary between reusable shader functions
+and host-side execution plans. Optimize global scans and sorts with specialized
+protocols only after the reference implementations are correct and measured.
 
 The goal is **local cooperation, global coordination, GPU-resident data, and minimal memory traffic**.
 
@@ -379,4 +420,4 @@ The goal is **local cooperation, global coordination, GPU-resident data, and min
 
 ---
 
-*Implementation status:* This is an architectural proposal. Kernel skeletons and host API examples are illustrative, not compiled or benchmarked implementations. Numerical examples are analytical record counts. Consult the linked specifications and Nibe's actual function contracts when implementing.
+*Implementation status:* This is an architectural proposal. Kernel skeletons and host API examples are illustrative and await compilation and benchmarking. Numerical examples are analytical record counts. Consult the linked specifications and Nibe's actual function contracts when implementing.

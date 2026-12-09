@@ -57,7 +57,7 @@ const weight_3 = 0.18134189168918099148;
 /// - 0.02% for angles up to 120°;
 /// - 3% for sharper turns, where the curve can double back.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///
@@ -104,7 +104,7 @@ public fn quadratic_bezier_arc_length_vec2f(curve: QuadraticBezier_vec2f, t0: f3
 /// - 3% for angles up to 120°;
 /// - 5% for sharper turns, where the curve can have a cusp.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///
@@ -150,7 +150,7 @@ public fn cubic_bezier_arc_length_vec2f(curve: CubicBezier_vec2f, t0: f32, t1: f
 /// - 0.02% for angles up to 120°;
 /// - 3% for sharper turns, where the curve can double back.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///
@@ -197,7 +197,7 @@ public fn quadratic_bezier_arc_length_vec3f(curve: QuadraticBezier_vec3f, t0: f3
 /// - 3% for angles up to 120°;
 /// - 5% for sharper turns, where the curve can have a cusp.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///
@@ -243,7 +243,7 @@ public fn cubic_bezier_arc_length_vec3f(curve: CubicBezier_vec3f, t0: f32, t1: f
 /// - 0.02% for angles up to 120°;
 /// - 3% for sharper turns, where the curve can double back.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///
@@ -290,7 +290,7 @@ public fn quadratic_bezier_arc_length_vec4f(curve: QuadraticBezier_vec4f, t0: f3
 /// - 3% for angles up to 120°;
 /// - 5% for sharper turns, where the curve can have a cusp.
 ///
-/// These are measured, not proven, bounds. Shorter parameter ranges are more
+/// These bounds come from measurements. Shorter parameter ranges are more
 /// accurate. When every sampled speed is zero or at least about 2^-63, rounding
 /// adds a few ULP of the result.
 ///

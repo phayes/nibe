@@ -330,8 +330,9 @@ Classification of `f32` values by their [IEEE-754](https://en.wikipedia.org/wiki
 
 `is_nan_bits`, `is_inf_bits`, `is_finite_bits`, and `is_subnormal_bits` report
 whether an `f32` encoding is a [NaN](https://en.wikipedia.org/wiki/NaN), an infinity, a finite value, or a
-[subnormal](https://en.wikipedia.org/wiki/Subnormal_number). They inspect the sign, exponent, and mantissa bits with integer
-operations instead of comparing floats, because WGSL lets implementations
+[subnormal](https://en.wikipedia.org/wiki/Subnormal_number). They inspect
+the sign, exponent, and mantissa bits with integer operations, because WGSL
+lets implementations
 assume that float values are finite and fold tests such as `x != x` away.
 
 Each family accepts either `f32` values (`f32`, `vec2f`, `vec3f`, `vec4f`) or the raw
@@ -1290,8 +1291,7 @@ The result is always normal or zero, so it cannot be flushed from a
 subnormal to zero. A zero result may have either sign.
 
 Each step is exact, including across powers of two where the spacing
-changes. Near zero, steps follow the rules above rather than visiting
-subnormal values.
+changes. Near zero, steps skip subnormal values according to the rules above.
 
 Accepts every finite `value`, including magnitudes beyond `2^60`.
 Requires the requested result to stay finite: do not step above the
@@ -1372,8 +1372,7 @@ Use `interleave_2d_64` to keep all 32 bits of each component, or
 WGSL has no 64-bit integer type. These functions use `U64` from
 `math::integer::wide`, which holds a 64-bit value in a `vec2u` of two
 32-bit words, `words`: `words.x` holds bits `0` to `31`, and `words.y`
-holds bits `32` to `63`. These two words store the combined value, not the
-original coordinate components.
+holds bits `32` to `63`. These two words store the combined value.
 
 Compare these values with `math::integer::wide::cmp_u64`, which checks
 the high word first. `cmp_lexicographic_vec2u` on `words` checks the low
@@ -1861,8 +1860,9 @@ power of two. For example, `value` `13` with `alignment` `4` returns `12`.
 Values that are already multiples are returned unchanged.
 
 Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-`2147483648`). Other alignments, including `0`, give meaningless results; this
-is not checked. Use `align_down` for alignments that are not powers of two.
+`2147483648`). Other alignments, including `0`, give meaningless results.
+The caller must enforce the alignment precondition. Use `align_down` for
+alignments that are not powers of two.
 
 <div class="nibe-variants" data-family="align_down_pow2" data-axes="type">
 
@@ -1993,8 +1993,9 @@ power of two. For example, `value` `13` with `alignment` `4` returns `16`.
 Values that are already multiples are returned unchanged.
 
 Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
-`2147483648`). Other alignments, including `0`, give meaningless results; this
-is not checked. Use `align_up` for alignments that are not powers of two.
+`2147483648`). Other alignments, including `0`, give meaningless results.
+The caller must enforce the alignment precondition. Use `align_up` for
+alignments that are not powers of two.
 
 When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
 `0`. This happens only for values above the largest aligned value,

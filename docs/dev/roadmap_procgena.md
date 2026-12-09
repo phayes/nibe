@@ -31,7 +31,7 @@ Each candidate was sorted into one of three bins:
    requires.
 3. **Multi-kernel pipelines.** Blocked on MOPMesh adoption D (the convention
    for device-wide algorithms, see the [roadmap](roadmap.md#mopmesh-adoption)).
-   Listed under [Deferred](#deferred), not assigned.
+   Listed under [Deferred](#deferred).
 
 Candidates in bins 1 and 2 were ranked by:
 
@@ -43,7 +43,7 @@ Candidates in bins 1 and 2 were ranked by:
 
 ## Parity with procgena's CPU code
 
-Matching procgena's CPU results is a nice-to-have, not a requirement. Where a
+Matching procgena's CPU results is optional. Where a
 more idiomatic or faster design gives different results, choose that design
 and record the difference, so procgena can update its CPU twin or keep its
 own copy. Nibe's existing functions already match procgena exactly for
@@ -58,7 +58,7 @@ these:
 These don't match yet:
 
 - **`pcg2(a, b) = pcg(a ^ pcg(b))`** (`core/.../hash.rs`, plant
-  `common.wesl:255`). Nibe's `hash_combine_u32` adds instead of XORs, so it
+  `common.wesl:255`). Nibe's `hash_combine_u32` uses addition, so it
   isn't a replacement.
 - **Counter stream:** `Rng::next_u32` is `pcg3d(counter, seed, 0x5eed).x`
   (`core/.../rng.rs:20`, clump `hash.wesl:35`). It isn't Nibe's PCG32 stream.
@@ -67,7 +67,7 @@ These don't match yet:
 - **Terrain noise** (`terrain/crates/procgena_terrain/src/noise.rs`). It uses
   a 16-direction gradient table, split `i64` cell and `f32` fraction
   coordinates, a quintic fade and a lacunarity of 2.03. The terrain plan
-  compares GPU and CPU noise within a tolerance, not bit for bit.
+  compares GPU and CPU noise within a tolerance.
 
 Decided: ship general, idiomatic APIs. Add an exact procgena variant only
 when it costs nothing extra, for example a rounding mode parameter on the
@@ -92,9 +92,9 @@ GPU1) starts with derivative-aware gradient noise.
 | Function | procgena source | Notes |
 | --- | --- | --- |
 | Gradient noise 2D with gradient and Hessian | `terrain/.../noise.rs:55` `gradient_noise`, `noise_hessian` (CPU only) | Takes a split coordinate (`vec2i` cell plus `vec2f` fraction), so detail doesn't degrade far from the origin. Never converts the cell to `f32`. Quintic fade with derivatives. Gradient chosen from a 16-entry table by hash. Also an `f32`-position version for small domains. |
-| Fractal sums: fBm, ridged, derivative-damped ("eroded"), with gradients | `noise.rs:214` `fbm`, `fbm_gradient`, `ridged`; stone `shaders/noise.wesl:40` `fbm`; deadwood and mushroom variants | WGSL has no function pointers, so ship per-octave step helpers, or one fBm per base noise. Split-coordinate fBm uses lacunarity 2 so octave scaling stays exact; decorrelate octaves with per-octave seeds and fractional offsets instead of procgena's 2.03 and arbitrary rotation. The `f32` fBm takes lacunarity, gain and a `mat2x2f` rotation as parameters. |
+| Fractal sums: fBm, ridged, derivative-damped ("eroded"), with gradients | `noise.rs:214` `fbm`, `fbm_gradient`, `ridged`; stone `shaders/noise.wesl:40` `fbm`; deadwood and mushroom variants | WGSL has no function pointers, so ship per-octave step helpers, or one fBm per base noise. Split-coordinate fBm uses lacunarity 2 so octave scaling stays exact; decorrelate octaves with per-octave seeds and fractional offsets. The `f32` fBm takes lacunarity, gain and a `mat2x2f` rotation as parameters. |
 | Value noise 2D and 3D | stone `noise.wesl:22` `value_noise` (CPU mirror `stone/.../noise.rs:31`); deadwood `deadwood_fragment.wesl:98` `noise2` | Built on `pcg3d_vec3u` and `hash_to_unit`. Cubic or quintic fade. Stone's version squares its output and has three channels; that part stays local. |
-| Simplex 3D (and 2D) | tree `shaders/wind.wesl:128` `simplex3` (Rust reference `tree/.../tests/wind.rs:181`) | Decided: keep Gustavson's simplex geometry from webgl-noise (full MIT notice, pinned upstream commit), but hash the corner cells with `hash_cell` plus a `seed` instead of the float `mod289`/`permute`. This adds a seed, removes the 289-cell period, and matches the other noise. Squared kernel radius 0.5 in 2D and 3D: procgena's copy uses 0.6, which jumps across simplex faces. Output scale derived for the chosen gradients. 3D gradients are the 12 cube edges by `hash % 12`, shared with gradient noise. `f32` positions first; a split-coordinate version is deferred. Not bit-compatible with webgl-noise or procgena. |
+| Simplex 3D (and 2D) | tree `shaders/wind.wesl:128` `simplex3` (Rust reference `tree/.../tests/wind.rs:181`) | Decided: keep Gustavson's simplex geometry from webgl-noise (full MIT notice, pinned upstream commit), but hash the corner cells with `hash_cell` plus a `seed`. This adds a seed, removes the 289-cell period, and matches the other noise. Squared kernel radius 0.5 in 2D and 3D: procgena's copy uses 0.6, which jumps across simplex faces. Output scale derived for the chosen gradients. 3D gradients are the 12 cube edges by `hash % 12`, shared with gradient noise. `f32` positions first; a split-coordinate version is deferred. Not bit-compatible with webgl-noise or procgena. |
 | Cellular F1/F2 3D | mushroom `mushroom_fragment.wesl:117` `voronoi`; clump `field.wesl:120` `lump_height` (sphere caps over 27 cells) | State when a 3×3×3 search is exact: it depends on jitter amplitude. |
 | Triplanar noise blend | stone `noise.wesl:58` | Weights come from area 6. Compose them; don't duplicate. |
 
@@ -129,8 +129,7 @@ Adds modules to the `geom` domain, plus `spatial::bvh`.
 ### 4. Transforms and curves
 
 New domains `transforms` and `curve`, both on Nibe's roadmap. This area owns the
-shared frame and rotation primitives. Other areas use them rather than writing
-their own.
+shared frame and rotation primitives. Other areas reuse them.
 
 | Function | procgena source | Notes |
 | --- | --- | --- |
@@ -347,14 +346,14 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - Still open: the power-of-two affine permutation and toroidal shift, byte bilinear and normalized byte multiply (`math::fixed`, skipped for now), and lattice jitter and cell ownership.
 - **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels; its coverage pattern (`coverage > threshold`) is the crossfade row. Still open: normal-map decode and blends, and distance-band LOD.
 - **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
-- **Later candidates done:** `smoothstep_or_step` in `math::interpolation`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count, not procgena D2's jump hash.
-- **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*_f32`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position rather than two unorm components, and the snorm delta pair stores the value with `quantize_snorm` rather than as a unorm of `v * 0.5 + 0.5`.
+- **Later candidates done:** `smoothstep_or_step` in `math::interpolation`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count.
+- **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*_f32`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
 
 ### Deviations from this plan
 
 - **Noise:**
-  - 3D gradient noise and simplex use the 12 cube-edge gradients chosen by `hash % 12`, not Perlin's 16-entry table.
+  - 3D gradient noise and simplex use the 12 cube-edge gradients chosen by `hash % 12`.
   - There is no 3D Hessian.
   - Gradient noise matches procgena's terrain noise only for cells with non-negative coordinates.
   - Simplex hashes its corners with `hash_cell` plus a seed. It uses squared kernel radius 0.5, and breaks ties between axes deterministically, which fixes upstream's duplicate corner on those tie sets. It doesn't match webgl-noise or procgena bit for bit.
@@ -364,14 +363,14 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - Ridged, turbulence and eroded sums take split coordinates only.
   - Sums are normalised by total amplitude, without procgena's standard-deviation calibration.
 - **Sampling (area 5):** chosen to follow published prior art over procgena parity, so the same inputs give different points from procgena.
-  - Triangles use Heitz's low-distortion map (as in pbrt-v4), not square-root barycentrics.
-  - Sphere directions and the Fibonacci sphere use `+z` as the polar axis, not procgena's `+y`, matching pbrt and `transforms::frame`.
+  - Triangles use Heitz's low-distortion map (as in pbrt-v4).
+  - Sphere directions and the Fibonacci sphere use `+z` as the polar axis, matching pbrt and `transforms::frame`.
   - Besides procgena's conditional choice (`categorical_conditional`), `categorical` adds the standard single-draw choice by weight.
 - **Fractal sums:** `noise::fractal` has per-octave seed and offset helpers that work with any base noise. Complete fBm, ridged, turbulence and eroded functions exist only for 2D gradient noise, procgena's terrain base. Eroded fBm has an exact gradient, computed from the 2D Hessian.
 - **Placement (area 5):**
   - Integer circle and sphere overlap and coverage are exact for every `i32` and `u32` input, so there are no coordinate bounds to state. Three-way versions report touching exactly.
   - Rank-ratio comparison calls procgena's `local` a weight. A weight of `0` is an infinite ratio, which comes last.
-  - `rendezvous_slot_u32` matches procgena's `choose_slot` but accepts counts above 256 instead of clamping. procgena keeps its 256 limit in its own validation. `rendezvous_score_u32` is the building block for subsets and top-`k` stands.
+  - `rendezvous_slot_u32` matches procgena's `choose_slot` but accepts counts above 256. procgena keeps its 256 limit in its own validation. `rendezvous_score_u32` is the building block for subsets and top-`k` stands.
   - The binary search takes a fixed number of probes for each range length, one more than the minimum when the length isn't a power of two.
 - **Triplanar (area 6):**
   - Images are mirrored from the negative end of each axis in a right-handed space, and +y is up. Z-up callers rotate positions and normals first.
@@ -380,7 +379,7 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - `triplanar_weights` requires a unit normal. procgena's noise blend accepts any length, so it needs to normalize first.
 - **Polygon signed area:** there is no separate function. The docs say to sum `triangle_signed_area` over a fan of triangles, which is the shoelace sum.
 - **`transforms::projection`:** the standard-depth perspective constructors require far/near ≤ 2^16, which rules out settings like near 0.1 m with far 10 km. Reversed-Z, or infinite reversed-Z, is the documented choice for larger ratios.
-- **Names:** the 2D vector helpers are `perp_vec2f` and `cross_vec2f`, not `perp_2d`/`cross_2d`. The matrix module is `nibe_gpu::linalg::matrix`.
+- **Names:** the 2D vector helpers are `perp_vec2f` and `cross_vec2f`. The matrix module is `nibe_gpu::linalg::matrix`.
 - **`incircle_grid_i32`:** keeps the full 2^31 − 1 span, backed by a written proof that `|det| ≤ L^4 < 2^124`.
 - **Segment and circumcircle:**
   - They use the direct formulas with bounded domains, after a rescaling attempt was dropped.
@@ -395,8 +394,8 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 
 Done:
 
-- `geom::barycentric`, `geom::segment`, `geom::line`, `geom::circumcircle` and `geom::triangle` use `math::vector::cross_vec2f` instead of private or written-out 2D cross products.
-- `noise` (lattice gradients, ridged noise) and `geom::triangle` (quality) use `math::consts` `frac_1_sqrt_2`, `sqrt_2` and `sqrt_3` instead of written-out literals.
+- `geom::barycentric`, `geom::segment`, `geom::line`, `geom::circumcircle` and `geom::triangle` use `math::vector::cross_vec2f`.
+- `noise` (lattice gradients, ridged noise) and `geom::triangle` (quality) use `math::consts` `frac_1_sqrt_2`, `sqrt_2` and `sqrt_3`.
 
 Left as they are, and why:
 

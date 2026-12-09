@@ -53,7 +53,7 @@
 //!
 //! You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
 //! descriptor identifying two words in that buffer and the capacity of the ID
-//! space; it does not allocate storage or initialize the counter.
+//! space. The caller allocates storage and initializes the counter.
 //!
 //! For a dedicated counter, allocate two words (8 bytes) and use
 //! `IdCounter(0u, 1u, capacity)`:
@@ -157,8 +157,8 @@
 //! The whole batch succeeds or fails: if there is room for only some of the
 //! lanes' requests, no lane receives IDs.
 //!
-//! Here is the compaction example using batches. Unlike the independent version,
-//! lanes beyond the input must reach the allocation call too.
+//! Here is the compaction example using batches. All lanes, including those
+//! beyond the input, must reach the allocation call.
 //!
 //! ```wesl
 //! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
@@ -307,7 +307,7 @@
 //! below `capacity`, whose maximum is `0xffffffff`; `id_counter_none` has that
 //! value and is never a valid ID.
 //!
-//! The refused word counts IDs, not calls. A failed exact request adds its whole
+//! The refused word counts IDs. A failed exact request adds its whole
 //! count; a partial grant adds only its ungranted count. Failed retries count
 //! again. This word saturates at `0xffffffff`, so that value means the actual
 //! refused count may be larger. Zero-length requests do not affect it.
@@ -325,8 +325,8 @@
 //! Allocation order depends on which invocations reach the counter first.
 //! Neither individual calls nor batches guarantee input order or reproducible
 //! assignment of IDs. `allocate_ranges_ordered` in
-//! `nibe_gpu::collectives::allocate` orders lanes within one workgroup only; it
-//! does not establish order across a dispatch. For stable output across
+//! `nibe_gpu::collectives::allocate` orders lanes within one workgroup. For
+//! stable output across
 //! workgroups, compute output offsets from input order in a separate pass.
 //!
 //! Concurrent requests retry atomic compare-exchanges as necessary. Retry counts
@@ -379,7 +379,7 @@ public struct IdCounterGrant {
     count: u32,
 }
 
-/// The value returned instead of an ID when a request gets none. Never a valid
+/// The sentinel returned when a request receives no IDs. Never a valid
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 @if(unrestricted_pointer_parameters)
 public const id_counter_none: u32 = 0xffffffffu;
@@ -734,7 +734,7 @@ public fn id_counter_set_take_up_to_batch_vec2u(
 // counter of `counters`.
 //
 // Room is reserved on each counter's reserved word first. Reserved room is a
-// count, not a range of IDs, so reserving more than the final grant can be
+// count so reserving more than the final grant can be
 // undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
 // once every counter holds room for the grant does each next word advance,
 // and those `atomicAdd`s cannot exceed capacity: a next word never passes its
@@ -1085,7 +1085,7 @@ public fn id_counter_set_take_up_to_batch_vec3u(
 // counter of `counters`.
 //
 // Room is reserved on each counter's reserved word first. Reserved room is a
-// count, not a range of IDs, so reserving more than the final grant can be
+// count so reserving more than the final grant can be
 // undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
 // once every counter holds room for the grant does each next word advance,
 // and those `atomicAdd`s cannot exceed capacity: a next word never passes its
@@ -1436,7 +1436,7 @@ public fn id_counter_set_take_up_to_batch_vec4u(
 // counter of `counters`.
 //
 // Room is reserved on each counter's reserved word first. Reserved room is a
-// count, not a range of IDs, so reserving more than the final grant can be
+// count so reserving more than the final grant can be
 // undone exactly with `atomicSub`, whatever other calls did meanwhile. Only
 // once every counter holds room for the grant does each next word advance,
 // and those `atomicAdd`s cannot exceed capacity: a next word never passes its

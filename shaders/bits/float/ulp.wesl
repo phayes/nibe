@@ -29,8 +29,7 @@
 /// subnormal to zero. A zero result may have either sign.
 ///
 /// Each step is exact, including across powers of two where the spacing
-/// changes. Near zero, steps follow the rules above rather than visiting
-/// subnormal values.
+/// changes. Near zero, steps skip subnormal values according to the rules above.
 ///
 /// Accepts every finite `value`, including magnitudes beyond `2^60`.
 /// Requires the requested result to stay finite: do not step above the
@@ -75,8 +74,7 @@
 /// subnormal to zero. A zero result may have either sign.
 ///
 /// Each step is exact, including across powers of two where the spacing
-/// changes. Near zero, steps follow the rules above rather than visiting
-/// subnormal values.
+/// changes. Near zero, steps skip subnormal values according to the rules above.
 ///
 /// Accepts every finite `value`, including magnitudes beyond `2^60`.
 /// Requires the requested result to stay finite: do not step above the
@@ -125,8 +123,7 @@
 /// subnormal to zero. A zero result may have either sign.
 ///
 /// Each step is exact, including across powers of two where the spacing
-/// changes. Near zero, steps follow the rules above rather than visiting
-/// subnormal values.
+/// changes. Near zero, steps skip subnormal values according to the rules above.
 ///
 /// Accepts every finite `value`, including magnitudes beyond `2^60`.
 /// Requires the requested result to stay finite: do not step above the
@@ -175,8 +172,7 @@
 /// subnormal to zero. A zero result may have either sign.
 ///
 /// Each step is exact, including across powers of two where the spacing
-/// changes. Near zero, steps follow the rules above rather than visiting
-/// subnormal values.
+/// changes. Near zero, steps skip subnormal values according to the rules above.
 ///
 /// Accepts every finite `value`, including magnitudes beyond `2^60`.
 /// Requires the requested result to stay finite: do not step above the

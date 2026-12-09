@@ -8,7 +8,7 @@
 //!   gradient's direction more accurately for edges that aren't aligned with
 //!   the grid axes.
 //! - `scharr_gradient_3d` uses the separable 3D extension of the 3×3 Scharr
-//!   kernel, not one of Scharr's published optimised 3D filters.
+//!   kernel.
 //! - `prewitt_gradient_2d` uses the Prewitt kernel, which weights the
 //!   neighbouring rows the same as the centre row.
 //!
@@ -51,8 +51,8 @@
 //! the border:
 //!
 //! - `clamp_index` repeats the edge sample. A missing column then takes the
-//!   centre column's values, so each row difference spans one step instead of
-//!   two, and the x component becomes half the weighted one-sided difference
+//!   centre column's values, so each row difference spans one step, and the x
+//!   component becomes half the weighted one-sided difference
 //!   `(z - y) / spacing.x`, or `(y - x) / spacing.x` at the other border. A
 //!   missing row or slice does the same to the y or z component.
 //! - `reflect_index` mirrors the grid without repeating the edge sample, so
@@ -72,7 +72,7 @@
 //! the error shrinks with the square of `spacing`.
 //!
 //! Each difference subtracts nearby samples, so its rounding error is relative
-//! to the samples, not to the result. When the samples are large and nearly
+//! to the samples. When the samples are large and nearly
 //! equal, the result has few correct bits.
 //!
 //! ### Example

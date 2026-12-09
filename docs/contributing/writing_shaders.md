@@ -15,8 +15,8 @@ For example, `math/integer/division.wesl.j2` groups ceiling, floor, and
 Euclidean division. Callers import its functions as
 `nibe_gpu::math::integer::division::div_ceil_u32`.
 
-Library modules import each other by the same path, `nibe_gpu::...`, not
-`package::...`. The npm packager links each module's bundle to the bundles it
+Library modules import each other through `nibe_gpu::...`. The npm packager
+links each module's bundle to the bundles it
 imports only through imports that name the package.
 
 - Group related operations by purpose. They can have separate implementations,
@@ -159,10 +159,10 @@ Place `{{ variant("family_name", type=t) }}` at the end of a specialized
 function or struct's doc comment, as in the square example above.
 
 - The helper accepts numeric records, matrix records, or registered type names.
-  It emits validated `@family` and `@variant` tags; use it instead of raw tags.
+  Use it to emit validated `@family` and `@variant` tags.
 - Each family/type pair must be unique. Struct and function families cannot
   share a name within a module.
-- Workgroup sizes are pipeline configuration, not variant axes.
+- Configure workgroup sizes through pipeline overrides.
 - Public functions without tags appear as standalone families.
 
 Use blank `///` lines between paragraphs. Identical paragraphs across variants
@@ -191,7 +191,7 @@ public struct Total_{{ t.name }} {
 }
 ```
 
-Describe fields here rather than in the module introduction. Field comments
+Describe fields here. Field comments
 cannot contain `variant(...)`, `scratch(...)` or `unstable(...)` tags. Scratch
 tags apply only to functions.
 

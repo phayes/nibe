@@ -26,7 +26,7 @@ fn test_circles_overlap_{{ t.name }}() -> vec3<bool> {
 }
 
 // With radius 5, offset `(3, 4)` is on the edge and `(3, 3)` is inside. A
-// radius of 0 contains nothing, not even the centre.
+// radius of 0 contains no point.
 @expects(vec3<bool>(false, true, false))
 fn test_circle_contains_point_{{ t.name }}() -> vec3<bool> {
     let centre = {{ literal(t, [-2, 1, 3][:n]) }};
@@ -39,8 +39,9 @@ fn test_circle_contains_point_{{ t.name }}() -> vec3<bool> {
 
 // A box from 0 to 4 on every axis. Its nearest point to the centre `(7, 8)`
 // is `(4, 4)`, 5 away: radius 5 only touches the box and radius 6 overlaps
-// it. A centre inside the box overlaps with any positive radius but not with
-// radius 0. A box that is empty because it is inverted on one axis overlaps
+// it. A centre inside the box overlaps with every positive radius. Radius 0
+// gives no overlap. A box that is empty because it is inverted on one axis
+// overlaps
 // nothing, even with the centre between its bounds and within reach of both.
 @expects(vec4<bool>(false, true, true, false))
 fn test_circle_overlaps_box_{{ t.name }}() -> vec4<bool> {

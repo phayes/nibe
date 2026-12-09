@@ -86,7 +86,7 @@ import nibe_gpu::math::interpolation::smoothstep_or_step_f32;
 /// - When `half_width` is at least `smoothing / 2`, the result matches
 ///   `sdf_fill_coverage_f32` of `sdf_shell_f32(distance, half_width)`, up to
 ///   rounding.
-/// - A thinner line fades out instead of blurring: its coverage at the
+/// - A thinner line fades out: its coverage at the
 ///   surface is `2 * sdf_fill_coverage_f32(-half_width, smoothing) - 1`, up to
 ///   rounding, below `1`. A line of zero width gives exactly `0` everywhere.
 /// - Coverage never falls as `half_width` grows, up to rounding.
@@ -95,7 +95,7 @@ import nibe_gpu::math::interpolation::smoothstep_or_step_f32;
 /// `sdf_stroke_coverage_fwidth_f32`.
 @must_use public fn sdf_stroke_coverage_f32(distance: f32, half_width: f32, smoothing: f32) -> f32 {
     // Summed over all distances, this coverage equals the line's width, so a
-    // thin line keeps its total weight instead of spreading to half coverage.
+    // thin line keeps its total weight.
     let grown = sdf_fill_coverage_f32(distance - half_width, smoothing);
     let shrunk = sdf_fill_coverage_f32(distance + half_width, smoothing);
     // Rounding can make `shrunk` exceed `grown` by a few ULP for a very thin

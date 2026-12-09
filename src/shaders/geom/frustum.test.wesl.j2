@@ -128,7 +128,7 @@ fn test_frustum_from_matrix_perspective() -> u32 {
 }
 
 // The projection helper produces the expected planes, allowing extra
-// trigonometric error for the side planes but not the depth planes.
+// trigonometric error for the side planes only.
 @expects(vec2u(0x0fu, 0x30u))
 fn test_frustum_from_matrix_projection_perspective() -> vec2u {
     let frustum = frustum_from_matrix_vec3f(perspective_matrix(0.5 * pi, 2.0, 1.0, 3.0));

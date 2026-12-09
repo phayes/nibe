@@ -167,7 +167,7 @@ fn test_scan_min_max_inactive_lanes_pass_identity_{{ t.name }}(ctx: WorkgroupCon
     let max_through = inclusive_scan_max_{{ t.name }}(select(max_identity, value, participating), ctx);
     let min_through = inclusive_scan_min_{{ t.name }}(select(min_identity, value, participating), ctx);
     // Remove trailing padding, then step back if the final lane is a gap.
-    // `highest` is the last active lane's contribution, not its index.
+    // `highest` is the last active lane's contribution.
     // An empty prefix keeps the identity for both operations.
     let last = active_range(lane + 1u);
     let highest = select(last, last - 1u, (last - min(last, 1u)) % 3u == 1u);
@@ -343,7 +343,7 @@ fn test_scan_sum_total_wraps(ctx: WorkgroupContext) -> bool {
 @expects(true)
 fn test_scan_sum_total_preserves_parent_region(ctx: WorkgroupContext) -> bool {
     let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
-    // Read the next lane's slot to check shared storage, not a local copy.
+    // Read the next lane's slot to check shared storage.
     let lane = ctx.index;
     scratch[parent + lane] = 0xa5000000u + lane;
     workgroupBarrier();
@@ -434,8 +434,7 @@ fn test_scan_sum_mixed_types_reuse_shared_scratch(ctx: WorkgroupContext) -> bool
 fn test_scan_sum_preserves_parent_region(ctx: WorkgroupContext) -> bool {
     let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
     // A scan must preserve a parent collective's state in `parent_region`.
-    // Read the next lane's slot to check shared storage, rather than a local
-    // copy of the value written by this lane.
+    // Read the next lane's slot to check shared storage.
     let lane = ctx.index;
     scratch[parent + lane] = 0xa5000000u + lane;
     workgroupBarrier();

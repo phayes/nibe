@@ -92,7 +92,7 @@ fn test_binomial7_high_edge_f32() -> vec4<bool> {
 }
 
 // At the low edge, a ramp of 0 to 3 over the kept taps gives
-// (15 + 12 + 3) / 42 = 5 / 7, not the centre value 0: the result leans
+// (15 + 12 + 3) / 42 = 5 / 7: the result leans
 // towards the inside of the row.
 @expects(true)
 fn test_binomial7_edge_ramp_f32() -> bool {

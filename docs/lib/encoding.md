@@ -442,7 +442,7 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 [-1, 1].
 
 `previous` is clamped to [-1, 1] and stored as the nearest whole number of
-`step`s from the decoded value, not from `value` itself, so its error doesn't
+`step`s from the decoded value, so its error doesn't
 add to the value's. A near-tie may round either way. Counts beyond the field's
 range, `-2^(delta_bits - 1)` to `2^(delta_bits - 1) - 1`, saturate at its ends.
 
@@ -482,7 +482,7 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 [0, 1].
 
 `previous` is clamped to [0, 1] and stored as the nearest whole number of
-`step`s from the decoded value, not from `value` itself, so its error doesn't
+`step`s from the decoded value, so its error doesn't
 add to the value's. A near-tie may round either way. Counts beyond the field's
 range, `-2^(delta_bits - 1)` to `2^(delta_bits - 1) - 1`, saturate at its ends.
 

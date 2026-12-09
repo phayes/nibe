@@ -6,8 +6,8 @@
 
 Turn random bits into random values with a chosen distribution.
 
-Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`, not raw counters
-or coordinates. To draw from a `Pcg32` generator instead, use
+Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`. To draw
+from a `Pcg32` generator instead, use
 `pcg32_next_range_f32` and `pcg32_next_normal_pair_vec2f` in `nibe_gpu::rand::pcg`.
 For a value in [0, 1), use `nibe_gpu::hash::float::hash_to_unit`.
 
@@ -24,7 +24,7 @@ Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
 finite `f32`.
 
 The mean of the distribution is `1 / rate`. Some libraries describe the
-distribution by this mean, calling it the scale, instead of by the rate.
+distribution by this mean, calling it the scale.
 
 Results:
 
@@ -37,7 +37,7 @@ Results:
   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
   A true exponential value exceeds that largest result with probability
   $`2^{-33}`$.
-- All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+- All 32 bits are used. Nearby
   bits can still give the same result after rounding.
 
 <div class="nibe-variants" data-family="exponential" data-axes="type">
@@ -722,8 +722,8 @@ many times, without computing the skipped values.
 `rng` must point to a generator created by `pcg32_from_seed` or
 `pcg32_from_seed_stream`. A `steps` of `0` leaves `rng` unchanged.
 
-The cost grows with the number of bits in `steps`, at most 32 loop iterations,
-not with `steps` itself. To give each
+The cost grows with the number of bits in `steps`, at most 32 loop
+iterations. To give each
 invocation its own block of `count` values from one sequence, create the same
 generator in each and advance it by `index * count`, keeping that product below
 2^32.
@@ -806,7 +806,7 @@ Preconditions:
   `pcg32_from_seed_stream`.
 - `bound` is nonzero.
 
-Unlike `pcg32_next_u32(rng) % bound`, small values are not favoured. Most calls
+Each value has equal probability. Most calls
 use one step, but a call can use more: each extra step happens with probability
 below `bound / 2^32`, and below one half for any `bound`. Invocations can
 therefore end up at different points in their sequences.
@@ -1375,8 +1375,7 @@ patterns, jitter and [numerical integration](https://en.wikipedia.org/wiki/Quasi
 - `kronecker`: a starting point plus a fixed step per index, wrapping at one.
 - `r1`: one-dimensional [Kronecker sequence](https://en.wikipedia.org/wiki/Low-discrepancy_sequence#Additive_recurrence) for any sample count.
 - `r2`: two-dimensional Kronecker sequence for any sample count.
-- `fibonacci_sphere`: `count` directions spread evenly over the unit sphere,
-  rather than points in [0, 1).
+- `fibonacci_sphere`: `count` directions spread evenly over the unit sphere.
 
 To use one sequence for several independent purposes, give each a different
 `kronecker` `offset`.

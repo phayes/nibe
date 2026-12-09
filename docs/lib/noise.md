@@ -1517,8 +1517,8 @@ Simplex noise in 2D, 3D and 4D, with analytic gradients.
 
 [Simplex noise](https://en.wikipedia.org/wiki/Simplex_noise) gives smoothly varying [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values, roughly from `-1`
 to `1`, with features about one lattice cell across. It samples a lattice of
-triangles (2D), [tetrahedra](https://en.wikipedia.org/wiki/Tetrahedron) (3D) or their 4D counterparts instead of squares
-or cubes, so it shows fewer axis-aligned artefacts than
+triangles (2D), [tetrahedra](https://en.wikipedia.org/wiki/Tetrahedron) (3D)
+or their 4D counterparts, so it shows fewer axis-aligned artefacts than
 `nibe_gpu::noise::gradient`, and each sample blends only 3, 4 or 5 lattice
 points. 4D noise suits 3D noise that changes smoothly over time.
 

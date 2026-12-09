@@ -9,7 +9,7 @@ import nibe_gpu::collectives::reduce::reduce_sum_f32;
 fn main(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u) {
     let i = group.x * WORKGROUP_SIZE + ctx.index;
 
-    // Lanes past the end add zero instead of returning early.
+    // Lanes past the end add zero and continue through the collective.
     var value = 0.0;
     if i < arrayLength(&values) {
         value = values[i];

@@ -35,7 +35,7 @@
 //!
 //! A sampler's address mode says what a UV outside the range `0` to `1` reads.
 //! These functions apply the same rule to the UV itself, so you can choose the
-//! rule per call rather than per sampler. On each axis:
+//! rule per call. On each axis:
 //!
 //! - `repeat_uv` tiles the texture, connecting each edge to the opposite edge.
 //! - `mirror_repeat_uv` tiles the texture with every other copy flipped.

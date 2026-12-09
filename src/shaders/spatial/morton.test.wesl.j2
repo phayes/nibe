@@ -22,7 +22,7 @@ import nibe_gpu::spatial::morton::{
 // rounding error at these cell counts.
 
 // In the box from 0 to 1024, the cell is the point's integer part. A box
-// 2^-102 wide is used as given, not widened: its point is
+// 2^-102 wide is used as given: its point is
 // 100.5, 700.5, and 5.5 cells in.
 {% set box_3d = ["vec3f(0.0)", "vec3f(1024.0)"] %}
 {% set cases_3d = [

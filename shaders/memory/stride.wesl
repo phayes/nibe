@@ -384,7 +384,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 /// outside when any component is negative or at or beyond `dims`.
 ///
 /// Checking the `x` component against `border_index_outside` is enough. When it
-/// matches, use a border value instead of loading. Check before passing the
+/// matches, use a border value and skip the load. Check before passing the
 /// result to `dot` with strides: for an outside coordinate the products wrap
 /// and can give a valid-looking array index.
 ///
@@ -418,7 +418,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 /// outside when any component is negative or at or beyond `dims`.
 ///
 /// Checking the `x` component against `border_index_outside` is enough. When it
-/// matches, use a border value instead of loading. Check before passing the
+/// matches, use a border value and skip the load. Check before passing the
 /// result to `dot` with strides: for an outside coordinate the products wrap
 /// and can give a valid-looking array index.
 ///

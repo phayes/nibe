@@ -41,7 +41,7 @@ fn test_pack_srgb_bgra8_rounds_to_nearest_vec4f() -> vec4u {
     // Each input encodes to 0.1 of a code below or above halfway between two
     // codes: 3.4 and 3.6 in the linear part of the curve, and 100.4 and 100.6
     // in the power part. Red takes the lower input and blue the higher one.
-    // Rounding down instead of to nearest returns 3 and 100 for both.
+    // Incorrectly rounding down returns 3 and 100 for both.
     let low = pack_srgb_bgra8_vec4f(vec4f(0.0010319917928427458, 0.0, 0.00109269714448601, 0.0));
     let high = pack_srgb_bgra8_vec4f(vec4f(0.12851324677467346, 0.0, 0.129052996635437, 0.0));
     return vec4u(

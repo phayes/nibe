@@ -222,8 +222,8 @@ fn same_hemisphere(a: vec4f, b: vec4f) -> vec4f {
 ///
 /// Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 /// `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
-/// `-b`. The rotation angle does not change at a constant rate in `t`, unlike
-/// `quat_slerp`, but the path is the same and the cost lower.
+/// `-b`. The rotation angle changes at a varying rate in `t`. It follows the
+/// same path as `quat_slerp` at lower cost.
 ///
 /// Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 /// The result is unit length, as for `quat_normalize`.

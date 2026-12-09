@@ -29,7 +29,7 @@
 //! word followed by its value words:
 //!
 //! - `offset` is the buffer index of the first key word, measured in `u32`
-//!   words, not bytes.
+//!   words.
 //! - `capacity` is the number of entries. It must be a power of two from `1`
 //!   through `2147483648`.
 //! - `words_per_entry` includes the key word and must be at least `1`. Use `1`
@@ -129,8 +129,8 @@
 //! ```
 //!
 //! After insertion, `overflow` is `1u` if any key could not be added. The query
-//! writes `hash_map_missing` for those keys instead of accessing an invalid
-//! entry. To retry the whole build, allocate a larger table, update `map`
+//! writes `hash_map_missing` for those keys. To retry the whole build, allocate
+//! a larger table, update `map`
 //! and the clear dispatch's workgroup count to cover its capacity, then
 //! clear it and insert the input again.
 //!
@@ -142,11 +142,11 @@
 //! - `hash_map_full`: no usable entry remained. `entry_word` is
 //!   `hash_map_missing` and must not be used to access the buffer.
 //!
-//! For either successful status, `entry_word` is the buffer index of the key,
-//! not an entry number. The first value is at `entry_word + 1u`, the second
+//! For either successful status, `entry_word` is the buffer index of the key.
+//! The first value is at `entry_word + 1u`, the second
 //! at `entry_word + 2u`, and so on. When duplicates supply different values,
-//! the `hash_map_new` branch chooses one writer; it does not resolve which
-//! value your application should prefer.
+//! the `hash_map_new` branch chooses one writer. Applications that require a
+//! particular value must resolve duplicates separately.
 //!
 //! ### Count occurrences of each key
 //!
@@ -218,7 +218,7 @@
 //! Use the read-only binding after the writes have finished, never alongside
 //! a writable binding that is changing the table. The read-only lookup
 //! functions work in every shader stage. Functions taking a writable buffer
-//! work in compute and fragment shaders, but not vertex shaders.
+//! work only in compute and fragment shaders.
 //!
 //! ### Erase keys and reuse entries
 //!

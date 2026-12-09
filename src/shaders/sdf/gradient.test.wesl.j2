@@ -4,7 +4,7 @@
 //
 // Hand-calculated values use an absolute tolerance of 1e-6: the inputs are
 // near 1, so a few ULP of rounding stays well below it. Where the result is
-// chosen rather than computed, such as a face normal, the test expects it
+// chosen directly, such as a face normal, the test expects it
 // exactly. Every comparison is NaN-safe: exact ones go through `@expects`,
 // and ranges through `within`, which compares integer keys.
 //

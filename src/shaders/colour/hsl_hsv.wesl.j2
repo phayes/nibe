@@ -32,7 +32,7 @@
 //! ```
 
 // The RGB-to-hue conversions divide by at least this amount, so greys,
-// black, and white give `0 / min_divisor = 0` instead of `0 / 0`. Every
+// black, and white give `0 / min_divisor = 0`. Every
 // divisor is at least the chroma, which callers keep either `0` or at least
 // `1e-30`, so the floor changes only the results for greys.
 const min_divisor = 1e-30;
@@ -99,7 +99,8 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// enabled. The compiler may regroup the saturation's divisor into a form
 /// that cancels near white, so for colours whose components are all within a
 /// few ULP of `1` the saturation can be far outside the documented bound.
-/// Such a regrouping was observed to return saturation `0.75` instead of `1`.
+/// Such a regrouping was observed to return saturation `0.75` for an expected
+/// value of `1`.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("rgb_to_hsl", type=named_types.vec3f) }}
@@ -141,7 +142,7 @@ public fn rgb_to_hsl_vec3f(rgb: vec3f) -> vec3f {
 public fn hsl_to_rgb_vec3f(hsl: vec3f) -> vec3f {
     // Centre the pure hue on lightness, scaled by the chroma, which is
     // largest at lightness `0.5` and falls to `0` at black and white. Taking
-    // twice the distance to black or white, rather than `1 - |2 l - 1|`,
+    // twice the distance to black or white
     // avoids cancellation near black, so the smallest component of a fully
     // saturated colour is exactly `0` and never negative.
     let chroma = 2.0 * min(hsl.z, 1.0 - hsl.z) * hsl.y;

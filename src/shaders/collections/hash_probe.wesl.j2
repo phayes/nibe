@@ -82,8 +82,8 @@
 //!
 //! ### Double hashing
 //!
-//! Instead of moving one entry at a time, a search can move by a per-key
-//! stride: start at `probe_first(hash, capacity)`, then step with
+//! A search can move by a per-key stride: start at
+//! `probe_first(hash, capacity)`, then step with
 //! `probe_next_stride(slot, probe_stride(key), capacity)` ([double hashing](https://en.wikipedia.org/wiki/Double_hashing)).
 //! Keys that start at the same entry then follow different paths, so crowded
 //! tables need fewer probes. The stride is odd, so a search still visits every

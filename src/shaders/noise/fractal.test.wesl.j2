@@ -133,7 +133,7 @@ fn test_fbm_gradient_grad_vec2f() -> vec2<bool> {
 // octaves. Sampling the reference found third derivatives below 2600 at gain
 // 0.5, so truncation is below `2600 h^2 / 6`, 6.7e-3, and rounding adds at most
 // `2 * 1e-5 / (2h)`, 2.6e-3. With the `f32` version's highest frequency,
-// 2.03^3, about 8.4 rather than 8, the bound grows by about 16%. Tolerance
+// 2.03^3, about 8.4, the bound grows by about 16%. Tolerance
 // 2e-2.
 
 const h = 0.00390625;
@@ -169,7 +169,7 @@ fn test_fbm_gradient_grad_matches_differences() -> vec4<bool> {
 // carry up to 2.9 times the octave error, 1.2e-5; tolerance 2e-5. Ridged
 // gradients scale octave gradients by up to `2 sqrt(2)` and add `n`'s error
 // times the octave gradient; tolerance 1e-3. Turbulence matches fBm's: 5e-6
-// and 2e-4. Dropping the weight's slope, or using `n` instead of `|n|`, is off
+// and 2e-4. Dropping the weight's slope, or omitting the absolute value of `n`, is off
 // by more than 0.05.
 
 // The reference points. At `point_c` and `point_d` every octave's `|n|` is
@@ -520,7 +520,7 @@ fn test_fbm_gradient_grad_3d_matches_differences() -> vec4<bool> {
 // `max(1 - sqrt(2) |n|, 0)^2`. 4 octaves, gain 0.5, feedback 0.45, and the 2D
 // tolerances. A crest scale of `2 / sqrt(3)` moves these values by 0.076 or
 // more; dropping the weight's slope moves each of these ridged gradients by
-// 0.02 to 0.15 in some component, and using `n` instead of `|n|` moves every
+// 0.02 to 0.15 in some component, and omitting the absolute value of `n` moves every
 // turbulence result by more than 0.05.
 
 @expects(vec3<bool>(true))

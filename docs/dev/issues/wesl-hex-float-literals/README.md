@@ -37,7 +37,7 @@ underflows).
 
 `spatial::grid` first padded its cell ranges by `0x1p-20f`. The range tests
 that depend on the padding failed, and a probe returning
-`0x1p-20f * 1048576.0` gave `8.6736174e-19` (2^-60) instead of `1.0`.
+`0x1p-20f * 1048576.0` gave `8.6736174e-19` (2^-60); the expected value is `1.0`.
 
 ## Cause
 

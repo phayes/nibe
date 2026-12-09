@@ -57,7 +57,8 @@ fn main(ctx: WorkgroupContext) {
 - Use `allocate_ranges` when each lane needs its own space and the order does
   not matter. For output in lane order, call `allocate_ranges_ordered` the same
   way; it is slower.
-- `total` is the same on every lane but not workgroup-uniform. Before branching
+- `total` is the same on every lane. WGSL treats it as potentially
+  nonuniform. Before branching
   on it around more collectives, publish it with `broadcast_u32` from
   `nibe_gpu::collectives::broadcast`:
 
@@ -92,8 +93,8 @@ Fields:
 
 - `total: u32`
 
-  The sum of every lane's `count`, modulo 2^32. The same on every lane, but
-  not workgroup-uniform.
+  The sum of every lane's `count`, modulo 2^32. The same on every lane;
+  WGSL treats it as potentially nonuniform.
 
 </div>
 
@@ -120,8 +121,9 @@ with `offset` at most `total`. If the sum reaches 2^32, this is not detected:
 There is no ordering guarantee: offsets need not follow `ctx.index`, and there
 is no guarantee of the same order between runs, feature settings or adapters.
 
-`offset` may differ between lanes. `total` is the same on every lane but not
-workgroup-uniform; publish it with `broadcast_u32(result.total, 0u, ctx)` from
+`offset` may differ between lanes. `total` is the same on every lane. To
+establish workgroup uniformity, publish it with
+`broadcast_u32(result.total, 0u, ctx)` from
 `nibe_gpu::collectives::broadcast` before branching on it around more
 collectives.
 
@@ -166,12 +168,13 @@ Each lane's `offset` is the sum of `count` over every lane before it:
 If the sum reaches 2^32, this is not detected: `total` and the offsets wrap
 modulo 2^32, and ranges overlap.
 
-`offset` may differ between lanes. `total` is the same on every lane but not
-workgroup-uniform; publish it with `broadcast_u32(result.total, 0u, ctx)` from
+`offset` may differ between lanes. `total` is the same on every lane. To
+establish workgroup uniformity, publish it with
+`broadcast_u32(result.total, 0u, ctx)` from
 `nibe_gpu::collectives::broadcast` before branching on it around more
 collectives.
 
-For the running sum through each lane instead of before it, use
+For the running sum through each lane, use
 `inclusive_scan_sum_total_u32` in `nibe_gpu::collectives::scan`.
 
 Cost: that of `inclusive_scan_sum_total_u32`.
@@ -3903,7 +3906,7 @@ Usage notes:
 - Scans work within one workgroup. The example handles at most
   `WORKGROUP_SIZE` counts in one dispatched workgroup, with `offsets` at
   least as long as `counts`.
-- For a single total rather than a running value per lane, use the reductions
+- For a single total, use the reductions
   in `nibe_gpu::collectives::reduce`.
 - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
@@ -3937,8 +3940,8 @@ Fields:
 
 - `total: u32`
 
-  The sum over every lane, modulo 2^32. The same on every lane, but not
-  workgroup-uniform.
+  The sum over every lane, modulo 2^32. The same on every lane; WGSL
+  treats it as potentially nonuniform.
 
 </div>
 
@@ -5936,8 +5939,9 @@ The caller must:
 - pass `0u` from lanes with nothing to contribute; they still receive their
   own result.
 
-Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the same
-on every lane but not workgroup-uniform; publish it with `broadcast_u32` from
+Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the
+same on every lane. To establish workgroup uniformity, publish it with
+`broadcast_u32` from
 `nibe_gpu::collectives::broadcast` before branching on it around more
 collectives.
 
@@ -6050,13 +6054,13 @@ For example, 128 lanes search a million keys in at most three rounds, where
 a binary search takes 21 probes. The exact number of rounds can depend on
 the keys.
 
-A workgroup search saves waiting, not memory traffic. While the range is
+A workgroup search reduces the wait for dependent loads. While the range is
 wider than the workgroup, every lane loads a key in each round, from
 addresses spread across the range, so the workgroup loads about
 `WORKGROUP_SIZE` keys per round. Each round also costs a workgroup
 reduction, with its scratch acquisition and several barriers. In exchange,
-the result needs only a few rounds of dependent loads instead of a long
-chain. This suits large ranges in storage buffers, where each dependent load
+the result needs only a few rounds of dependent loads. This suits large
+ranges in storage buffers, where each dependent load
 waits on memory, or a workgroup that needs the result anyway. It has not been
 benchmarked against a search by one lane followed by a broadcast.
 
@@ -6955,8 +6959,8 @@ The caller must:
   own result.
 
 Sums wrap modulo 2^32. `through - value` is the sum before this lane, such
-as its offset within a row. `total` is the same on every lane of a segment
-but not workgroup-uniform.
+as its offset within a row. `total` is the same on every lane of a segment.
+WGSL treats it as potentially nonuniform.
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.

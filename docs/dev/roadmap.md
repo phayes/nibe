@@ -148,13 +148,14 @@ Decisions to revisit. None blocks the work above.
   [draft upstream issue](issues/wesl-f32-literal-upstream.md) is not yet
   posted.
 - [ ] **Hexadecimal float literals in `wesl`.** `wgsl-parse` applies the `p`
-  exponent as a power of 16 instead of 2 (see
+  exponent as a power of 16, although the required base is 2 (see
   [known issues](../known_issues.md#hexadecimal-float-literals-in-wesl)). The
   [draft upstream issue](issues/wesl-hex-float-upstream.md) is not yet posted.
 - [ ] **Workgroup sort speed-ups already ruled out.** Follow-ups to
   `sort_segment_u32` (MOPMesh adoption F) should not revisit these. Several keys per
-  invocation was considered and dropped: it is a speed-up only, not worth the
-  extra workgroup memory. Tried and dropped on M1 Max: 4-bit digit passes with
+  invocation was considered and dropped: its speed benefit was too small to
+  justify the extra workgroup memory. Tried and dropped on M1 Max: 4-bit digit
+  passes with
   `subgroupBallot` (a digit pass costs about four one-bit passes) and packing
   key and origin into one exchange (slower).
 - [ ] **Apple Metal two-word workgroup exchanges.** The sort exchanges one word
@@ -166,7 +167,7 @@ Decisions to revisit. None blocks the work above.
 
 MOPMesh (`/opt/mopmesh`) is the first intended consumer. It uses the same WESL
 version as Nibe. Its spike branch builds on the same wgpu fork commit as
-Nibe's tooling (see C below); it does not import Nibe yet.
+Nibe's tooling (see C below). Importing Nibe remains future work.
 
 **MOPMesh's direction, decided 8 December 2026** (its
 `docs/refactor_plan.md` has the details):
@@ -298,9 +299,7 @@ E. **Storage-pointer collections and atomics** (behind the flag, built on the
    - [ ] ID allocation follow-ups:
      - Admission in lane order (needed by MOPMesh's workgroup tier for
        splits and face insertion, so that the same edits win on every run):
-       admit a workgroup's lanes while they fit,
-       instead of refusing the whole workgroup when the counter is nearly
-       full. `id_counter_set_take_up_to_batch` grants a partial total but
+       admit a workgroup's lanes while they fit, including partial admission when the counter is nearly full. `id_counter_set_take_up_to_batch` grants a partial total but
        shares it out in unspecified order; a form built on
        `allocate_ranges_ordered` would give the lower lanes priority and the
        same winners on every run.
@@ -402,7 +401,7 @@ mesh-specific and stay in MOPMesh.
      restriction and validate on hardware Vulkan and DX12; CI covers only the
      lavapipe software Vulkan driver.
      Keep optional feature selection in the host; runtime subgroup topology comes
-     from WorkgroupContext rather than size assumptions.
+     from WorkgroupContext.
 
 4. Oracle testing: check shader functions against established third-party Rust
    crates on many inputs, beyond the hand-picked literals in the shader tests.
@@ -630,8 +629,7 @@ mesh-specific and stay in MOPMesh.
         warp from four fBm sums to about two, and would also serve curl and
         flow fields, but the saving is unmeasured.
       - Considered and dropped: two-level and progressive warps. They are
-        the existing warp applied to an already-warped position, a recipe
-        rather than a library function.
+        the existing warp applied to an already-warped position, a composition recipe.
     - colour — Other colour spaces (HSL and HSV are done in
       `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations

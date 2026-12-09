@@ -758,8 +758,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p2` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p2` is also shorter than about
+/// from `p0` to `p2` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p2` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -776,8 +777,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p3` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p3` is also shorter than about
+/// from `p0` to `p3` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p3` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -803,7 +805,7 @@ public fn cubic_bezier_split_vec4f(
 /// - 2% for angles up to 90°;
 /// - 4% for angles up to 120°.
 ///
-/// These are measured, not proven, bounds. Sharper turns, where the curve
+/// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
 /// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
 ///
@@ -819,8 +821,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p2` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p2` is also shorter than about
+/// from `p0` to `p2` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p2` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -837,8 +840,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p3` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p3` is also shorter than about
+/// from `p0` to `p3` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p3` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -864,7 +868,7 @@ public fn cubic_bezier_split_vec4f(
 /// - 2% for angles up to 90°;
 /// - 4% for angles up to 120°.
 ///
-/// These are measured, not proven, bounds. Sharper turns, where the curve
+/// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
 /// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
 ///
@@ -880,8 +884,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p2` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p2` is also shorter than about
+/// from `p0` to `p2` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p2` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -898,8 +903,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
 /// a control point coincides with the end point, the result is the direction
-/// from `p0` to `p3` instead. That is a fallback, not the limit of the
-/// tangent. When the chord from `p0` to `p3` is also shorter than about
+/// from `p0` to `p3` instead. This fallback uses the chord direction;
+/// the limiting tangent may differ. When the chord from `p0` to `p3` is
+/// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
 /// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
@@ -925,7 +931,7 @@ public fn cubic_bezier_split_vec4f(
 /// - 2% for angles up to 90°;
 /// - 4% for angles up to 120°.
 ///
-/// These are measured, not proven, bounds. Sharper turns, where the curve
+/// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
 /// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
 ///

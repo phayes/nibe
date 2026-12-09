@@ -30,8 +30,7 @@ page.
   `NotInScope` error, and proposes a fix. No separate report is planned.
 - **Effect on Nibe:** none on the library. One test helper,
   `matches_last_lane_*` in `src/shaders/stats/workgroup_moments.test.wesl.j2`,
-  gets its expected accumulator from a helper function instead of a struct
-  literal.
+  gets its expected accumulator from a helper function.
 
 ## Reduced shader
 
@@ -65,8 +64,8 @@ fn main() {
 | --- | --- | --- |
 | A | The reduced shader above | Fails |
 | B | As A, with the override not used anywhere in the module | Passes |
-| C | As A, with the field compared using builtins instead of a user function | Passes |
-| D | As A, with the struct returned by a helper function instead of a literal | Passes |
+| C | As A, with the field compared directly using builtins | Passes |
+| D | As A, with the struct returned by a helper function | Passes |
 
 ## Cause
 
@@ -77,4 +76,4 @@ statement that uses it. `process_overrides` rebuilds each `Statement::Emit`
 range from its first and last mapped handles only
 (`naga/src/back/pipeline_constants.rs`), so the range no longer covers the
 expressions the call argument needs. Case D avoids the fold because the struct
-is a call result, not a constant.
+is a call result.

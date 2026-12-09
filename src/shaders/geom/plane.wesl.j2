@@ -183,10 +183,10 @@ public fn plane_transform_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation
 ///
 /// In 4×4 terms, the result is the row vector `(normal, offset)` multiplied
 /// by `m`. Bringing a plane into the object's frame therefore needs only the
-/// transpose of `m`, not the inverse transpose that moving a plane needs.
+/// transpose of `m`.
 ///
-/// The result measures distance in the plane's original coordinates, not
-/// the object's local ones. A unit normal stays unit length only when
+/// The result measures distance in the plane's original coordinates. A unit
+/// normal stays unit length only when
 /// `linear` is a rotation, with or without mirroring.
 ///
 /// To measure distances in local units after scaling or shearing, call

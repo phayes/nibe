@@ -98,8 +98,8 @@ standing in for `expm1`, the comparison
 `approx_eq_rel_f32(exp(x) - 1.0, expected, tol)` reported a match for
 `x = 2^-30` although the left side evaluates to zero on its own: the compiler
 merged the subtraction with the comparison's arithmetic. The other entries in
-the table come from reading each function's arithmetic, not from an observed
-failure. Every listed function passes its tests on that adapter as written.
+the table describe risks inferred from each function's arithmetic. Every listed
+function passes its tests on that adapter as written.
 
 | Function | Module | What can go wrong |
 | --- | --- | --- |
@@ -110,12 +110,12 @@ failure. Every listed function passes its tests on that adapter as written.
 | `complex_abs`, `complex_arg`, `complex_log`, `complex_sqrt`, `complex_pow` | `math::complex` | The documented error bounds are not guaranteed: their accuracy near the unit circle and for very large or small inputs depends on the order of operations. `complex_abs` inherits the `hypot` entry above. |
 | `triangle_centroid` | `geom::triangle` | The three divisions can be combined into one division of the sum, which can overflow to infinity for corners whose sum exceeds the `f32` range. Its tests pass on an Apple M1 Max. |
 | `is_nan_bits`, `is_inf_bits`, `is_finite_bits` (`f32` and float vector variants) | `bits::float::classify` | The compiler may assume a float is never a NaN or an infinity before the function sees it. The `u32` variants classify stored bits and are not affected. |
-| `octahedral_pack` | `encoding::octahedral` | When two stored codes recover nearly equally accurate directions, the chosen code can change. The documented error bounds of the octahedral functions were observed on an Apple M1 Max through Metal with fast math enabled; they are not guarantees for every input or device. |
+| `octahedral_pack` | `encoding::octahedral` | When two stored codes recover nearly equally accurate directions, the chosen code can change. The documented error bounds of the octahedral functions were observed on an Apple M1 Max through Metal with fast math enabled; their applicability to other inputs and devices requires validation. |
 | `transform_normal` | `transforms::affine` | For a nearly singular matrix, the determinant's sign can flip, reversing the normal. |
 | `point_in_triangle` | `geom::barycentric` | For points within a few ULP of an edge, the result can change. |
 | `triangle_ray_intersection` | `geom::triangle` | `hit` can change for rays within a few ULP of an edge, and a shared edge can be evaluated differently for the two triangles that share it, so the watertight guarantee is not promised. Its tests pass on an Apple M1 Max. |
 | `box_ray_interval_conservative` | `geom::box` | The widening covers the rounding of the slab arithmetic as written. If the compiler reorders that arithmetic or replaces the division with a reciprocal multiply, the error can exceed the widening, and a ray that touches a box, for example at an edge or corner, can miss it. Its tests pass on an Apple M1 Max. |
-| `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` instead of `1` on an Apple M1 Max; the current form passes its tests there. |
+| `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
 | `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid_i32` uses integer arithmetic and is not affected. |
@@ -144,7 +144,7 @@ functions; `u32` division in your own shader code is still affected.
 Apple's Metal shader compiler can produce a wrong result for `u32` division
 (`/`) and remainder (`%`).
 
-The defect is in Apple's compiler, not in wgpu or Naga:
+The defect is in Apple's compiler:
 
 - Compiling the MSL that wgpu generates directly through Metal, without wgpu,
   gives the same wrong results.
@@ -196,7 +196,7 @@ range by run-time divisors pass on the affected adapter.
 | Function | Module | Status |
 | --- | --- | --- |
 | `div_ceil`, `div_floor` (unsigned variants) | `math::integer::division` | Worked around. Without it, `div_floor_u32(4294967291u, 1u)` returned `4294967294`. |
-| `lcm` (unsigned variants) | `math::integer::numeric` | Worked around. Without it, `lcm_u32(4294967291u, 4294967279u)` returned `34` instead of `85`. |
+| `lcm` (unsigned variants) | `math::integer::numeric` | Worked around. Without it, `lcm_u32(4294967291u, 4294967279u)` returned `34` for an expected value of `85`. |
 | `align_down`, `align_up` | `bits::mask` | Worked around. Without it, `align_down_u32(4294967291u, 7u)` returned `4294967292`, expected `4294967285`. The `_pow2` variants use masks and were never affected. |
 | `unflatten_2d`, `unflatten_3d`, `unflatten_4d` | `memory::index` | Worked around, for every division. Without it, `unflatten_2d(4294967291u, vec2u(7u, 1u))` returned `(4294967295, 613566756)`, expected `(6, 613566755)`. |
 | `complex_root_of_unity` | `math::complex` | Worked around through `div_floor_u32`, for both the remainder of `k` and the octant division, because a caller can pass a constant `k` in the affected range with a run-time `n`. Not observed: with plain `%` and `/`, a constant `k` of `4294967291` and a run-time `n` of 8, 16, 32 or 64 gave correct results on an Apple M1 Max. A test covers that pattern. |
@@ -213,15 +213,14 @@ your own shader code on Apple Silicon, avoid using a constant of `4294967168`
 or more as the dividend of a `u32` `/` or `%`. If the value must be a constant,
 use one of these:
 
-- Call `div_floor_u32` or `div_ceil_u32` from `math::integer::division`
-  instead of `/`, and compute a remainder as `value - div_floor_u32(value, d) * d`.
+- Call `div_floor_u32` or `div_ceil_u32` from `math::integer::division`, and compute a remainder as `value - div_floor_u32(value, d) * d`.
 - Add a zero that the shader reads while it runs, such as a zero from a
   uniform buffer: `(4294967291u + zero) / d`.
 
 Both gave correct results for scalars and vectors in testing.
 
-These conditions come from probes on one adapter, not from a diagnosis of the
-compiler, so treat them as observed, not exhaustive. The
+These conditions describe observations from probes on one adapter. Further
+investigation may reveal other triggers. The
 [investigation](dev/issues/metal-u32-divmod/README.md) has the reproductions
 and the probe results.
 
@@ -320,8 +319,8 @@ own shaders can still hit it.
 When lanes pass `vec2<u32>` values to each other through a workgroup array, a lane
 can read the right first word and a wrong second word. Any workgroup array of
 two-word elements can be affected, including arrays your own shaders declare and
-Nibe's two-word scratch banks. The defect is in Apple's compiler, not in wgpu or
-Naga: hand-written Metal fails the same way.
+Nibe's two-word scratch banks. The defect is in Apple's compiler: hand-written
+Metal fails the same way.
 
 **Trigger, as observed.**
 
@@ -333,7 +332,7 @@ Naga: hand-written Metal fails the same way.
 - WESL's `subgroups` setting makes no difference.
 
 The smallest failing shader exchanges values one slot down in a workgroup of 31:
-lane 16 reads `(117, 0)` instead of `(117, 17)`.
+lane 16 reads `(117, 0)` for an expected value of `(117, 17)`.
 
 **How Nibe works around it.** Nibe exchanges such values one word at a time,
 through one-word workgroup arrays.
@@ -373,8 +372,7 @@ Expression [N] can't be introduced - it's already in scope
 Not every placement fails; the failure depends on the order of the
 expressions in the function.
 
-**What callers can do.** Write the override expression inside the `select`
-instead of binding it to a `let`, or make the condition depend on a runtime
+**What callers can do.** Write the override expression directly inside the `select`, or make the condition depend on a runtime
 value.
 
 The [investigation](dev/issues/naga-select-override-let/README.md) has the
@@ -408,9 +406,7 @@ Function [1] 'matches' is invalid: Call to [0] is invalid: Argument 0 expression
 Used by a statement before it was introduced into the scope by any of the dominating blocks
 ```
 
-**What callers can do.** Return the struct from a helper function instead of
-writing it as a literal, or compare the field with builtins instead of passing
-it to a function.
+**What callers can do.** Return the struct from a helper function, or compare the field directly with builtins.
 
 The [investigation](dev/issues/naga-struct-field-override/README.md) has the
 reduced shader and the cases that fail.
@@ -459,7 +455,7 @@ checked. Not yet reported upstream; no fixed version is established.
 A workgroup array length such as `2u * N`, where `N` is an override, creates an
 unnamed internal override. A later named override can trigger a
 `HandleVec::insert` assertion in `process_overrides`. Parsing and validation
-succeed; specialization panics instead of returning a shader or diagnostic.
+succeed; specialization ends in a panic.
 
 **What callers can do.** Name the derived length:
 

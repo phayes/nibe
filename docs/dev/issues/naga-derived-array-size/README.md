@@ -53,7 +53,7 @@ The same reproducer successfully specializes all three controls:
 - [`constant-length.wgsl`](constant-length.wgsl): use `array<u32, 8>`.
 
 The local Tint executable also accepted `minimal.wgsl` with `--format wgsl`.
-That is a parsing/validation check, not a test of Tint's pipeline specialization.
+That checks parsing and validation. Tint's pipeline specialization still needs testing.
 
 ## Cause
 

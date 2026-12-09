@@ -2,8 +2,10 @@
 //! Floating-point sign manipulation.
 //!
 //! `copysign` combines the magnitude of one value with the sign of another,
-//! reading and writing the [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) [sign bit](https://en.wikipedia.org/wiki/Sign_bit) directly. Unlike a comparison
-//! such as `sign_from < 0.0`, it reads the sign of a [zero](https://en.wikipedia.org/wiki/Signed_zero) too, but WGSL may
+//! reading and writing the [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754)
+//! [sign bit](https://en.wikipedia.org/wiki/Sign_bit) directly. It reads the
+//! sign of a [zero](https://en.wikipedia.org/wiki/Signed_zero) too, but WGSL
+//! may
 //! not keep the sign of a zero.
 
 /// Returns `magnitude` with its sign bit replaced by the sign bit of `sign_from`.

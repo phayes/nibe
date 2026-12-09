@@ -64,7 +64,7 @@ fn test_plane_project_point_unit_normal() -> vec4<bool> {
 
 // A zero normal leaves the point unchanged. A normal of length 2 scales
 // the movement by 2 * 2 = 4: from z = 5 toward the plane z = 2, the point
-// moves 12 instead of 3 and ends at z = -7.
+// incorrectly moves 12 and ends at z = -7; the required movement is 3.
 @expects(vec2<bool>(true))
 fn test_plane_project_point_other_normals() -> vec2<bool> {
     let zero = Plane_vec3f(vec3f(0.0), 7.0);
@@ -123,7 +123,7 @@ fn test_plane_from_points_degenerate() -> vec4<bool> {
 }
 
 // A normal of length 5 requires dividing both the normal and offset by 5.
-// The measured distance becomes 0.4 instead of the unnormalized value 2.
+// Normalization changes the measured distance from 2 to 0.4.
 @expects(vec4<bool>(true))
 fn test_plane_normalize_scales() -> vec4<bool> {
     let plane = Plane_vec3f(vec3f(0.0, 3.0, -4.0), 10.0);
@@ -310,8 +310,9 @@ fn test_plane_transform_shear() -> vec4<bool> {
 }
 
 // With a nonsymmetric `linear`, the local normal is `(dot(n, c0), dot(n, c1),
-// dot(n, c2))` for columns `c0`, `c1`, `c2`: `(4, 9, -2)`, not the
-// `linear * n = (5, 7, -1)` of a missing transpose. The offset gains
+// dot(n, c2))` for columns `c0`, `c1`, `c2`: `(4, 9,
+// -2)`. Omitting the transpose gives `linear * n = (5, 7, -1)`. The offset
+// gains
 // `dot(n, translation) = 6`. The local point `(1, 1, 1)` sits at world
 // `(4, 2, 3)`, where the world plane's value is 13.
 @expects(vec3<bool>(true))

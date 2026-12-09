@@ -13,9 +13,8 @@ MOPMesh adoption item F. Status: implemented as
     one rank per lane.
   - A single scalar rank can't describe a lane's share of a row longer than
     the workgroup.
-  - Calling them once per tile gives ranks within each tile, not within the
-    row.
-- **It isn't a device-wide sort.** One workgroup sorts one row in storage, as
+  - Calling them once per tile gives ranks within each tile.
+- **Each workgroup sorts one row.** The row lives in storage, as
   MOPMesh's `sort_rows` does.
 - **The existing functions are unchanged.**
   - The new function reuses the private counting helper,
@@ -78,7 +77,7 @@ A second run matched within a few percent, except rows of 1024 at 128 lanes:
   - At 2.1 M faces and patch size 512, MOPMesh's whole GPU build takes 146 ms
     on the grid (baseline report, patch size table).
   - The 41 ms baseline suggests `sort_rows` is roughly a quarter of that build.
-    This is an estimate from synthetic rows, not a profile.
+    This is an estimate from synthetic rows.
 - **Rows of one tile are 30% slower.** The scratch acquire and release and the
   storage barriers cost more than MOPMesh's dedicated 64-word workgroup array.
 - **Choosing a workgroup size.** Use 64 lanes until rows reach about 1,000
@@ -126,7 +125,7 @@ run `cargo run --release --example sort_bench`.
 These libraries merge in pairwise rounds because they sort thousands to
 millions of keys per block or device.
 
-- **Searching every other tile instead of merging.** It replaces
+- **Searching every other tile.** It replaces
   `log2(tiles)` merge rounds with one pass and no intermediate buffer. Its
   search work grows with the square of the tile count. At MOPMesh's 6 to 16
   tiles it is 3x to 3.6x faster than counting; it hasn't been compared with
@@ -136,7 +135,7 @@ millions of keys per block or device.
 
 ## Candidates considered
 
-These are operation counts per lane, not timings, for `(n, W)` = (512, 64),
+These are operation counts per lane for `(n, W)` = (512, 64),
 (512, 128), (1024, 64) and (1024, 128).
 
 | Candidate | Tile work | Cross-tile work | Storage | Stable |

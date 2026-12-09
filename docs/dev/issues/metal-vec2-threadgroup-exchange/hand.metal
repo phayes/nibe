@@ -28,7 +28,7 @@ kernel void main_(
     threadgroup Pairs pairs;
 #endif
 #if VARIANT == 6
-    // Two one-word arrays instead of one two-word array.
+    // Two one-word arrays.
     threadgroup uint xs[N];
     threadgroup uint ys[N];
     uint target = (position == 0u) ? (N - 1u) : (position - 1u);

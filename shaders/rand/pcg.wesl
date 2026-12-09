@@ -173,7 +173,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 ///   `pcg32_from_seed_stream`.
 /// - `bound` is nonzero.
 ///
-/// Unlike `pcg32_next_u32(rng) % bound`, small values are not favoured. Most calls
+/// Each value has equal probability. Most calls
 /// use one step, but a call can use more: each extra step happens with probability
 /// below `bound / 2^32`, and below one half for any `bound`. Invocations can
 /// therefore end up at different points in their sequences.
@@ -201,8 +201,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// `rng` must point to a generator created by `pcg32_from_seed` or
 /// `pcg32_from_seed_stream`. A `steps` of `0` leaves `rng` unchanged.
 ///
-/// The cost grows with the number of bits in `steps`, at most 32 loop iterations,
-/// not with `steps` itself. To give each
+/// The cost grows with the number of bits in `steps`, at most 32 loop
+/// iterations. To give each
 /// invocation its own block of `count` values from one sequence, create the same
 /// generator in each and advance it by `index * count`, keeping that product below
 /// 2^32.

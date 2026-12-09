@@ -1,4 +1,4 @@
-# Scalar element widths; vectors do not describe memory layout.
+# Scalar element widths. Use WGSL layout rules for vector memory layout.
 
 [types.f32]
 wgsl = "f32"

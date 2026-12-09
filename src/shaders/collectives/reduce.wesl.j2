@@ -155,8 +155,8 @@ fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% en
     require_workgroup_config();
     let lane = ctx.index;
 
-    // In large workgroups, every subgroup combines all the partials itself
-    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // In large workgroups, every subgroup combines all the partials itself. On
+    // Apple M1 Max, with
     // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
     // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
     // only one of the two stages.
@@ -193,8 +193,8 @@ fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% en
             let total{{ slot.tag }} = {{ subgroup_builtin(slot.op) }}(upper{{ slot.tag }});
 {%- endfor %}
 
-            // The result is the same everywhere but not workgroup-uniform to
-            // WGSL's analysis; publish it through a workgroup variable. The
+            // The result is the same everywhere. Publish it through a workgroup
+            // variable to establish uniformity for WGSL's analysis. The
             // previous call's readers finished before its release barrier.
             if lane == 0u {
                 {{ published }} = {{ pack_published(slots) }};

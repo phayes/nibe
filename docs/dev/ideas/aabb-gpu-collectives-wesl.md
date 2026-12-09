@@ -29,7 +29,7 @@ fn intersection(a: Aabb, b: Aabb) -> Aabb {
     return Aabb(max(a.min, b.min), min(a.max, b.max));
 }
 
-// Smallest AABB enclosing both boxes, not their exact set union.
+// Smallest AABB enclosing both boxes.
 fn merge(a: Aabb, b: Aabb) -> Aabb {
     return Aabb(min(a.min, b.min), max(a.max, b.max));
 }
@@ -43,7 +43,9 @@ WESL provides module imports and linking; the execution model and subgroup opera
 
 ## 2. Query patterns and results
 
-An individual predicate is cheap enough that the default mapping is one invocation per candidate pair. GPU collectives are useful for sharing operands and aggregating results, rather than splitting the six comparisons of one pair across lanes.
+An individual predicate is cheap enough that the default mapping is one
+invocation per candidate pair. Use GPU collectives to share operands and
+aggregate results.
 
 | Pattern | Meaning | Pairwise tests |
 |---|---|---:|
@@ -53,7 +55,8 @@ An individual predicate is cheap enough that the default mapping is one invocati
 | All-to-all within one set | Unique unordered pairs, excluding self | N(N−1)/2 |
 | Pair-list | Test K already-selected pairs | K |
 
-For many-to-many, define `R[i,j] = intersects(Q[i], B[j])`. This is a Cartesian product of the operands with an intersection predicate instead of multiplication.
+For many-to-many, define `R[i,j] = intersects(Q[i], B[j])`. This is a Cartesian
+product of the operands with an intersection predicate.
 
 Result requirements are independent of the mapping:
 
@@ -114,7 +117,10 @@ fn subgroup_merge_aabbs(a: Aabb) -> Aabb {
 }
 ```
 
-The reduction and ballot results are common to the participating lanes. Ballot bits are indexed by subgroup invocation ID, not global invocation ID; the `vec4u` ballot accommodates up to 128 lane positions [2]. Do not assume a subgroup size of 32 or infer its lane mapping from workgroup-local indices.
+The reduction and ballot results are common to the participating lanes. Ballot
+bits are indexed by subgroup invocation ID; the `vec4u` ballot accommodates up
+to 128 lane positions [2]. Do not assume a subgroup size of 32 or infer its lane
+mapping from workgroup-local indices.
 
 `subgroupBroadcastFirst` is appropriate when the first active lane owns the query. If all lanes can load a shared query directly, benchmark both approaches. Hardware caching can make broadcast unnecessary.
 
@@ -129,7 +135,7 @@ Exclusive rank:   0 1 1 2 2 2 3 4
 - Any hit: `true`.
 - Count: `4`.
 - Ballot: `0b01100101` in the low word.
-- Compact output: `[0, 2, 5, 6]` (lane IDs here, not necessarily candidate indices).
+- Compact output: `[0, 2, 5, 6]` (lane IDs here; map them to candidate indices as needed).
 
 For incomplete input tiles, keep lanes participating in collectives, but set invalid candidates' hit flags to false. For an all-hit reduction, use true for invalid candidates instead (the AND identity). For merge reductions, use neutral extrema appropriate to the validated input domain.
 
@@ -229,11 +235,14 @@ fn intersect_tiled(
 For a full tile:
 
 - 64 invocations and 64 comparisons.
-- 16 explicit input box loads instead of 128 in the naive source-level implementation.
+- 16 explicit input box loads, reduced from 128 in the naive source-level implementation.
 - 512 bytes of workgroup storage for the two tiles.
 - Each loaded box is reused eight times.
 
-This is not a guaranteed eightfold bandwidth or speed improvement. Hardware caches, memory coalescing, shared-memory access patterns, barriers and occupancy determine real performance. For larger tiles, a lane can also process several comparisons rather than allocating a distinct invocation to every tile cell.
+This is not a guaranteed eightfold bandwidth or speed improvement. Hardware
+caches, memory coalescing, shared-memory access patterns, barriers and occupancy
+determine real performance. For larger tiles, a lane can also process several
+comparisons.
 
 ## 6. Stream compaction: return only intersecting pairs
 
@@ -246,7 +255,10 @@ Count:      4
 Output:     [B0, B2, B5, B6]
 ```
 
-If the elected lane obtains `base` from an atomic add, hit lanes write to `base + rank`. A nonempty subgroup makes one global allocation rather than one per hit. The scan is geometry-agnostic and reusable for frustum culling, visibility, BVH traversal and other predicates.
+If the elected lane obtains `base` from an atomic add, hit lanes write to
+`base + rank`. A nonempty subgroup makes one global allocation for all its hits.
+The scan is geometry-agnostic and reusable for frustum culling, visibility, BVH
+traversal and other predicates.
 
 ### Reusable allocation collective
 
@@ -312,7 +324,7 @@ fn intersect_collect(@builtin(global_invocation_id) id: vec3u) {
         hit = intersects(queries[i], candidates[j]);
     }
 
-    // Invalid lanes contribute zero rather than returning early.
+    // Invalid lanes contribute zero and continue through the collective.
     let flag = select(0u, 1u, hit);
     let count = subgroupAdd(flag);
     let rank = subgroupExclusiveAdd(flag);
@@ -355,7 +367,7 @@ const device = await adapter.requestDevice({
 ### Output contract and limitations
 
 - Clear `pair_count` before each independent dispatch. Give the counter buffer the appropriate usage flags (including `COPY_DST` for `clearBuffer`).
-- Each pair occupies 8 bytes. The counter is the number of attempted writes, not the number actually stored. The readable length is `min(pair_count, capacity)`, provided the counter did not wrap.
+- Each pair occupies 8 bytes. The counter is the number of attempted writes. The readable length is `min(pair_count, capacity)`, provided the counter did not wrap.
 - If the attempted count exceeds capacity, the output is truncated and the retained subset is nondeterministic. Retry with a larger buffer or process in batches if no hits may be lost.
 - Prevent 32-bit counter overflow (including cumulative count across multiple dispatches). A conservative guarantee is at most `2^32 - 1` candidate pairs per counter reset.
 - Order within a subgroup follows its scan order. Global ordering across subgroups and workgroups is unspecified.
@@ -365,7 +377,7 @@ const device = await adapter.requestDevice({
 
 ### Alternative: stable, per-query output (CSR)
 
-For deterministic grouping and ordering, use a multi-pass approach instead of the single global append counter:
+For deterministic grouping and ordering, use a multi-pass approach:
 
 1. Count intersections per query or per query tile.
 2. Exclusive-scan the counts to construct row offsets.
@@ -448,13 +460,17 @@ fn subgroup_cartesian_count_safe(
 }
 ```
 
-Supply initialized finite dummy AABBs to invalid lanes. This computes all pairs between valid A and B operands held in the participating subgroup, even if some lane IDs are absent. It requires every participating invocation to call the function uniformly. The subgroup ballot describes those participants, not the whole dispatch.
+Supply initialized finite dummy AABBs to invalid lanes. This computes all pairs
+between valid A and B operands held in the participating subgroup, even if some
+lane IDs are absent. It requires every participating invocation to call the
+function uniformly. The subgroup ballot describes those participants.
 
 The register-resident approach avoids explicit shared-memory staging, but shuffles consume instructions and the S rounds are sequential within each invocation. It is most relevant when operands already reside in registers or when fusing a spatial traversal with intersection tests. Benchmark against workgroup tiling and the ordinary parallel baseline.
 
 ## 8. Scaling and spatial acceleration
 
-Parallelization reduces elapsed time but does not change the number of brute-force pairwise tests.
+Parallelization reduces elapsed time while preserving the number of brute-force
+pairwise tests.
 
 | N = M | Many-to-one tests | Unique self-pairs | Many-to-many tests | Dense u32 output | Packed bit output* |
 |---:|---:|---:|---:|---:|---:|
@@ -477,7 +493,10 @@ For large or sparse workloads, reduce the candidate set before testing pairs:
 
 A BVH stores enclosing AABBs at internal nodes. If a query fails to overlap an internal node, its descendants can be pruned. A dual traversal similarly rejects entire pairs of subtrees. Worst-case intersection workloads may still be quadratic, particularly if most boxes overlap.
 
-Karras [5] describes a highly parallel construction technique for BVHs based on sorted spatial keys. Le Grand [4] discusses broad-phase GPU collision detection and spatial subdivision. The intersection collective is the local predicate/compaction building block within these larger algorithms, not a replacement for them.
+Karras [5] describes a highly parallel construction technique for BVHs based on
+sorted spatial keys. Le Grand [4] discusses broad-phase GPU collision detection
+and spatial subdivision. The intersection collective is the local
+predicate/compaction building block within these larger algorithms.
 
 ## 9. Suggested WESL library layout
 
@@ -502,9 +521,16 @@ shaders/
     intersect_all_pairs.wesl
 ```
 
-This is a proposed package organization, not a complete source tree. WESL imports must match the configured package root. Keep subgroup-requiring entry points separate from portable fallbacks. The emitted WGSL module must contain the relevant `enable subgroups;` directive; check how the chosen WESL linker handles directives across imports [1].
+This is a proposed package organization. WESL imports must match the configured
+package root. Keep subgroup-requiring entry points separate from portable
+fallbacks. The emitted WGSL module must contain the relevant `enable subgroups;`
+directive; check how the chosen WESL linker handles directives across imports
+[1].
 
-The geometry layer should stay independent of bindings, workgroup sizes and collective strategy. In the collective layer, expose building blocks such as broadcast, reduce, ballot, scan and scatter rather than hard-wiring each algorithm to an output format.
+The geometry layer should stay independent of bindings, workgroup sizes and
+collective strategy. In the collective layer, expose building blocks such as
+broadcast, reduce, ballot, scan and scatter, with output formats chosen by
+callers.
 
 ## 10. Validation and benchmark plan
 
@@ -538,4 +564,10 @@ The central distinction is between **geometry** (whether two boxes overlap), **m
 
 ### Verification status
 
-The WESL import syntax, WGSL memory layout and subgroup operation semantics were checked against the linked specifications. The examples are original design/reference snippets, not an implementation extracted from those references. They have not been compiled, linked, executed on a GPU, or benchmarked. Workgroup dimensions and algorithms are illustrative starting choices, not experimentally established optima. The interactive diagrams from the chat are represented here by static text diagrams and tables to keep the Markdown file portable.
+The WESL import syntax, WGSL memory layout and subgroup operation semantics were
+checked against the linked specifications. The examples are original
+design/reference snippets. They have not been compiled, linked, executed on a
+GPU, or benchmarked. Workgroup dimensions and algorithms are illustrative
+starting choices that require experimental tuning. The interactive diagrams from
+the chat are represented here by static text diagrams and tables to keep the
+Markdown file portable.

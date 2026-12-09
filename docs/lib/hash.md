@@ -16,8 +16,8 @@ Convert integer hashes to [floating-point](https://en.wikipedia.org/wiki/Floatin
 Vector inputs are converted one component at a time.
 
 These conversions do not scramble the input. For pseudo-random results,
-pass a hash, such as one from `nibe_gpu::hash::integer`, rather than a raw
-counter or coordinate. Both ignore the low 8 bits, so inputs from `0`
+pass a hash, such as one from `nibe_gpu::hash::integer`. Both ignore the low
+8 bits, so inputs from `0`
 through `255` all map to `0.0`.
 
 ### hash_to_signed_unit
@@ -30,7 +30,7 @@ The result is exactly `k * 2^-23` for an integer `k` from `-2^23` to
 `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
 Uniformly distributed input bits give equal chances for each of the 2^24
-possible results, so the mean is `-2^-24` rather than exactly zero.
+possible results, so the mean is `-2^-24`.
 
 <div class="nibe-variants" data-family="hash_to_signed_unit" data-axes="type">
 
@@ -179,10 +179,9 @@ many words.
   including sets with gaps.
 - `weighted_rendezvous_score` does the same for slots with different
   weights, so each slot receives a share of keys proportional to its
-  weight. It uses floating point, so unlike the functions above, its
-  result can differ slightly between devices.
+  weight. It uses floating point, so its result can differ slightly between devices.
 - `jump_slot` spreads keys across any number of numbered slots with about
-  three hashes on average instead of one hash per slot, keeping
+  three hashes on average, keeping
   assignments stable when slots are added or removed from the end.
 
 This example chooses from slot numbers stored in your buffer, such as
@@ -287,7 +286,7 @@ With a fixed seed, different values produce different results. With a
 fixed value, different seeds also produce different results.
 The result equals `pcg_u32(seed ^ pcg_u32(value))`.
 
-`hash_combine_u32` uses addition instead of XOR. The two return the same
+`hash_combine_u32` uses addition. The two return the same
 result when `seed` and `pcg_u32(value)` have no bit positions where both
 are `1`, including when `seed` is `0`. Do not use them as independent
 hashes of the same inputs.
@@ -322,8 +321,8 @@ possible:
 - Removing slots from the end moves only keys assigned to those slots.
   All other keys keep their assignments.
 
-It computes about three hashes on average, whatever the slot count,
-instead of one hash per slot. The number of hashes varies by key without a
+It computes about three hashes on average, whatever the slot count. The
+number of hashes varies by key without a
 fixed limit, but each hash after the first two has an even or better chance
 of being the last. It uses only integer arithmetic, so every device returns
 the same slot. It chooses differently from `rendezvous_slot_u32`, and it

@@ -13,8 +13,8 @@ import nibe_gpu::collectives::search::{
     workgroup_search_upper_step_u32,
 };
 
-// The most rounds a test loop runs, so that a search that never finishes fails
-// instead of hanging the GPU. Every search here needs far fewer.
+// The most rounds a test loop runs, so that a search that never finishes
+// produces a bounded test failure. Every search here needs far fewer.
 const ROUND_LIMIT = 64u;
 
 // What a search loop saw: its result, how many rounds it took, whether every

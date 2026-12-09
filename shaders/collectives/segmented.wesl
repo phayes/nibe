@@ -154,8 +154,8 @@ fn active_lanes_lead_subgroup(lanes: u32) -> bool {
 // the ballot `heads`, or `NO_HEAD` when there is none.
 @if(subgroups)
 fn last_head_rank(heads: vec4u, rank: u32) -> u32 {
-    // Take the highest nonempty word. Constant swizzles instead of indexing
-    // by a runtime word number ran faster on Apple M1 Max.
+    // Take the highest nonempty word. Constant swizzles improved speed over
+    // runtime indexing on Apple M1 Max.
     let below = heads & ballot_low_bits(rank + 1u);
     let top = vec4u(0u, 32u, 64u, 96u) + firstLeadingBit(below);
     var result = select(NO_HEAD, top.x, below.x != 0u);
@@ -4349,8 +4349,8 @@ fn segmented_reduce_max_u32_scratch(
 ///   own result.
 ///
 /// Sums wrap modulo 2^32. `through - value` is the sum before this lane, such
-/// as its offset within a row. `total` is the same on every lane of a segment
-/// but not workgroup-uniform.
+/// as its offset within a row. `total` is the same on every lane of a segment.
+/// WGSL treats it as potentially nonuniform.
 ///
 /// With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 /// which counts as 16 bytes toward the device's workgroup storage limit.

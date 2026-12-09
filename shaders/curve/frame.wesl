@@ -2,8 +2,8 @@
 //! Rotation-minimizing frames along a sampled 3D curve.
 //!
 //! A rotation-minimizing frame follows a curve without twisting about its
-//! tangent, unlike the [Frenet frame](https://en.wikipedia.org/wiki/Frenet%E2%80%93Serret_formulas), which flips at [inflections](https://en.wikipedia.org/wiki/Inflection_point) and is undefined
-//! on straight parts. Use it to orient tubes, ribbons, branches, and cameras
+//! tangent, including through inflections and straight parts. Use it to orient
+//! tubes, ribbons, branches, and cameras
 //! along a path. Start with any unit reference vector perpendicular to the first
 //! tangent, then step it from sample to sample.
 //!

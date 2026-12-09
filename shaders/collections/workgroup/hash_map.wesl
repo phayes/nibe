@@ -192,7 +192,7 @@ public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32 {
 /// Invocation-local.
 ///
 /// Sees inserts and their values from before the last barrier. Call in a
-/// phase of gets, not during inserts or removes; see the module's "Phases"
+/// separate phase of gets; see the module's "Phases"
 /// section. `key` must be at most `0xfffffffdu`.
 /// @scratch bits atomic
 @if(unrestricted_pointer_parameters)

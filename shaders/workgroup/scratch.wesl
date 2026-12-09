@@ -7,7 +7,7 @@
 //!
 //! `scratch` holds ordinary 4-byte words; `atomic_scratch` holds atomic 4-byte
 //! words. Their capacities are independent pipeline overrides, measured in
-//! words, not bytes. Each buffer has its own allocator with two ends, as in
+//! words. Each buffer has its own allocator with two ends, as in
 //! `nibe_gpu::workgroup::arena`:
 //!
 //! - The **stack end** grows up from word `0`. Release its regions in reverse
@@ -28,8 +28,8 @@
 //! insufficient space without changing existing claims. Regions are
 //! uninitialized. Synchronization within a region is the caller's job.
 //!
-//! The `*_try_acquire` functions reserve a region the same way but record no
-//! shortfall when it does not fit. Use them to take a larger region when there
+//! The `*_try_acquire` functions reserve a region while preserving the
+//! shortfall record on failure. Use them to take a larger region when there
 //! is room and fall back to a smaller one otherwise.
 //!
 //! Callers can retain regions across nested library calls, leaving each callee's
@@ -140,7 +140,7 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
 /// the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage only.
 /// All lanes pass the same length and entry-point `ctx`. Zero length or
 /// exhaustion leaves existing regions unchanged. Contents are uninitialized.
-/// Nonzero failures retain the largest shortfall; zero requests do not.
+/// Nonzero failures retain the largest shortfall. Zero requests preserve the record.
 /// Uses two workgroup barriers. Release successful claims in reverse order.
 /// @scratch bits
 public fn scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
@@ -195,8 +195,8 @@ public fn scratch_try_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
 /// Releases the most recently acquired stack region at `first`.
 /// Workgroup collective; compute stage only. All lanes pass the same successful,
 /// unreleased offset and entry-point `ctx`, after finishing their accesses.
-/// Pool regions may stay live. Uses two workgroup barriers. Does not clear
-/// storage or check ownership.
+/// Pool regions may stay live. Uses two workgroup barriers. Preserves storage
+/// contents. The caller must enforce ownership.
 /// @scratch bits
 public fn scratch_release(first: u32, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -214,7 +214,8 @@ public fn scratch_release(first: u32, ctx: WorkgroupContext) {
 /// a disabled pool, or exhaustion leaves existing regions unchanged. The claim
 /// owns `length` rounded up to whole blocks; contents are uninitialized.
 /// Nonzero failures retain the largest shortfall, as `workgroup::arena`
-/// describes; zero requests do not. Uses two workgroup barriers. Release with
+/// describes. Zero requests preserve the record. Uses two workgroup barriers.
+/// Release with
 /// `scratch_pool_release`, in any order.
 /// @scratch bits
 public fn scratch_pool_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
@@ -331,7 +332,8 @@ public fn scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
 /// Workgroup collective; compute stage only. All lanes pass the same successful,
 /// unreleased offset, its acquisition length and entry-point `ctx`, after
 /// finishing their accesses. Other regions at either end may stay live. Uses
-/// two workgroup barriers. Does not clear storage or check ownership.
+/// two workgroup barriers. Preserves storage contents. The caller must enforce
+/// ownership.
 /// @scratch bits
 public fn scratch_pool_release(first: u32, length: u32, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -355,7 +357,7 @@ public fn scratch_pool_release(first: u32, length: u32, ctx: WorkgroupContext) {
 
 /// Returns the largest ordinary allocation shortfall in 4-byte words,
 /// from either end, or zero when no nonzero request has failed in this
-/// workgroup. Releases do not clear it. Workgroup collective; compute stage
+/// workgroup. Releases preserve it. Workgroup collective; compute stage
 /// only. Every lane passes the entry-point `ctx` in uniform control flow. Uses
 /// one workgroup barrier; the result is workgroup-uniform and may guard a
 /// branch containing collectives.
@@ -370,8 +372,9 @@ public fn scratch_max_missing(ctx: WorkgroupContext) -> u32 {
 /// same storage atomic and entry-point `ctx` in uniform control flow. Uses one
 /// workgroup barrier and at most one storage atomic operation. Initialize the
 /// destination to zero before dispatch; read it after GPU completion. Only
-/// reporters using the same buffer capacity may share this slot. Repeatable;
-/// clears neither value and does not publish other storage writes or completion.
+/// reporters using the same buffer capacity may share this slot. Repeated
+/// reports preserve both accumulated values. Synchronize other storage writes
+/// and track completion separately.
 /// @scratch bits
 @if(unrestricted_pointer_parameters)
 public fn scratch_report_exhaustion(
@@ -388,7 +391,7 @@ public fn scratch_report_exhaustion(
 /// the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage only.
 /// All lanes pass the same length and entry-point `ctx`. Zero length or
 /// exhaustion leaves existing regions unchanged. Contents are uninitialized.
-/// Nonzero failures retain the largest shortfall; zero requests do not.
+/// Nonzero failures retain the largest shortfall. Zero requests preserve the record.
 /// Uses two workgroup barriers. Release successful claims in reverse order.
 /// @scratch atomic
 public fn atomic_scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
@@ -448,8 +451,8 @@ public fn atomic_scratch_try_acquire(length: u32, ctx: WorkgroupContext) -> u32 
 /// Releases the most recently acquired atomic stack region at `first`.
 /// Workgroup collective; compute stage only. All lanes pass the same successful,
 /// unreleased offset and entry-point `ctx`, after finishing their accesses.
-/// Pool regions may stay live. Uses two workgroup barriers. Does not clear
-/// storage or check ownership.
+/// Pool regions may stay live. Uses two workgroup barriers. Preserves storage
+/// contents. The caller must enforce ownership.
 /// @scratch atomic
 public fn atomic_scratch_release(first: u32, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -467,7 +470,8 @@ public fn atomic_scratch_release(first: u32, ctx: WorkgroupContext) {
 /// a disabled pool, or exhaustion leaves existing regions unchanged. The claim
 /// owns `length` rounded up to whole blocks; contents are uninitialized.
 /// Nonzero failures retain the largest shortfall, as `workgroup::arena`
-/// describes; zero requests do not. Uses two workgroup barriers. Release with
+/// describes. Zero requests preserve the record. Uses two workgroup barriers.
+/// Release with
 /// `atomic_scratch_pool_release`, in any order.
 /// @scratch atomic
 public fn atomic_scratch_pool_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
@@ -596,7 +600,8 @@ public fn atomic_scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) ->
 /// Workgroup collective; compute stage only. All lanes pass the same successful,
 /// unreleased offset, its acquisition length and entry-point `ctx`, after
 /// finishing their accesses. Other regions at either end may stay live. Uses
-/// two workgroup barriers. Does not clear storage or check ownership.
+/// two workgroup barriers. Preserves storage contents. The caller must enforce
+/// ownership.
 /// @scratch atomic
 public fn atomic_scratch_pool_release(first: u32, length: u32, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -620,7 +625,7 @@ public fn atomic_scratch_pool_release(first: u32, length: u32, ctx: WorkgroupCon
 
 /// Returns the largest atomic allocation shortfall in 4-byte words,
 /// from either end, or zero when no nonzero request has failed in this
-/// workgroup. Releases do not clear it. Workgroup collective; compute stage
+/// workgroup. Releases preserve it. Workgroup collective; compute stage
 /// only. Every lane passes the entry-point `ctx` in uniform control flow. Uses
 /// one workgroup barrier; the result is workgroup-uniform and may guard a
 /// branch containing collectives.
@@ -635,8 +640,9 @@ public fn atomic_scratch_max_missing(ctx: WorkgroupContext) -> u32 {
 /// same storage atomic and entry-point `ctx` in uniform control flow. Uses one
 /// workgroup barrier and at most one storage atomic operation. Initialize the
 /// destination to zero before dispatch; read it after GPU completion. Only
-/// reporters using the same buffer capacity may share this slot. Repeatable;
-/// clears neither value and does not publish other storage writes or completion.
+/// reporters using the same buffer capacity may share this slot. Repeated
+/// reports preserve both accumulated values. Synchronize other storage writes
+/// and track completion separately.
 /// @scratch atomic
 @if(unrestricted_pointer_parameters)
 public fn atomic_scratch_report_exhaustion(

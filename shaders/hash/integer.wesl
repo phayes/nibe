@@ -24,10 +24,9 @@
 //!   including sets with gaps.
 //! - `weighted_rendezvous_score` does the same for slots with different
 //!   weights, so each slot receives a share of keys proportional to its
-//!   weight. It uses floating point, so unlike the functions above, its
-//!   result can differ slightly between devices.
+//!   weight. It uses floating point, so its result can differ slightly between devices.
 //! - `jump_slot` spreads keys across any number of numbered slots with about
-//!   three hashes on average instead of one hash per slot, keeping
+//!   three hashes on average, keeping
 //!   assignments stable when slots are added or removed from the end.
 //!
 //! This example chooses from slot numbers stored in your buffer, such as
@@ -205,7 +204,7 @@
 /// fixed value, different seeds also produce different results.
 /// The result equals `pcg_u32(seed ^ pcg_u32(value))`.
 ///
-/// `hash_combine_u32` uses addition instead of XOR. The two return the same
+/// `hash_combine_u32` uses addition. The two return the same
 /// result when `seed` and `pcg_u32(value)` have no bit positions where both
 /// are `1`, including when `seed` is `0`. Do not use them as independent
 /// hashes of the same inputs.
@@ -381,8 +380,8 @@ fn neg_log_unit(bits: u32) -> f32 {
 /// - Removing slots from the end moves only keys assigned to those slots.
 ///   All other keys keep their assignments.
 ///
-/// It computes about three hashes on average, whatever the slot count,
-/// instead of one hash per slot. The number of hashes varies by key without a
+/// It computes about three hashes on average, whatever the slot count. The
+/// number of hashes varies by key without a
 /// fixed limit, but each hash after the first two has an even or better chance
 /// of being the last. It uses only integer arithmetic, so every device returns
 /// the same slot. It chooses differently from `rendezvous_slot_u32`, and it

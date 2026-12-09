@@ -72,8 +72,8 @@ import nibe_gpu::math::complex::complex_arg;
 ///
 /// Requires components no larger than 2^63, about 9.2e18, in magnitude.
 ///
-/// The radius is within a few ULP of the exact value. Unlike `acos(p.y /
-/// radius)`, the polar angle stays accurate near the poles.
+/// The radius is within a few ULP of the exact value. The polar angle stays
+/// accurate near the poles.
 ///
 /// Very small coordinates lose accuracy, because squares below 2^-126 may be
 /// flushed to zero:

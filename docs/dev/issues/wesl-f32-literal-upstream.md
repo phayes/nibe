@@ -65,7 +65,7 @@ The first should be `f32::MAX` and the second the smallest normal `f32`.
 
 Cause: `wgsl-parse`'s `src/lexer.rs` parses hexadecimal floats with a
 `lexical` format whose `exponent_base` is 16, so the exponent after `p` is
-applied as a power of 16 instead of 2 (`0x1p4f` reads as 65536). See
+applied as a power of 16, although the required base is 2 (`0x1p4f` reads as 65536). See
 [the investigation](wesl-hex-float-literals/README.md).
 
 Reproduced with `wesl = "=0.6.0"`, `Compiler::compile_module` with default

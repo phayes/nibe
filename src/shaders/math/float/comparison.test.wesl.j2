@@ -31,7 +31,7 @@ fn test_approx_eq_abs_zero_tol_is_exact_f32() -> bool {
 
 @expects(true)
 fn test_approx_eq_rel_scales_with_magnitude_f32() -> bool {
-    // The same `0.5` difference is within 0.1% of `1000` but not of `1`.
+    // The same `0.5` difference is within 0.1% of `1000` and exceeds 0.1% of `1`.
     return approx_eq_rel_f32(1000.0, 1000.5, 0.001) & !approx_eq_rel_f32(1.0, 1.5, 0.001);
 }
 
@@ -85,7 +85,7 @@ fn test_approx_eq_rel_uses_larger_magnitude_{{ t.name }}() -> vec4<bool> {
 
 @expects(vec4<bool>(true))
 fn test_approx_eq_combined_rule_{{ t.name }}() -> vec4<bool> {
-    // Either bound alone can accept. The bounds take a max, not a sum:
+    // Either bound alone can accept. The bounds take a max:
     // `0.5 + 0.125 * 4` would accept a difference of `1`, but `max(0.5, 0.5)` does not.
     return vec4(
         approx_eq_{{ t.name }}({{ three }}, {{ four }}, 1.0, 0.0),

@@ -1,5 +1,4 @@
-// Expected values come from host C reference implementations, not from this
-// library's WESL:
+// Expected values come from host C reference implementations:
 // - `pcg`: the `pcg` listing in the supplement to Jarzynski and Olano, "Hash
 //   Functions for GPU Rendering", JCGT 9(3), 2020, cross-checked against a
 //   transcription of pcg-cpp's generic `rxs_m_xs_mixin::output` for `uint32_t`
@@ -233,7 +232,7 @@ fn test_rendezvous_slot_zero_and_one_slot() -> vec3u {
     return vec3u(rendezvous_slot_u32(0u, 0u), rendezvous_slot_u32(77u, 0u), rendezvous_slot_u32(77u, 1u));
 }
 
-// Using addition instead of XOR in the score would select slots `5`, `0`,
+// Incorrectly using addition in the score would select slots `5`, `0`,
 // `2`, and `87` here, and slot `3` in the maximum-key test below.
 @expects(vec4u(1u, 1u, 11u, 3u))
 fn test_rendezvous_slot_small_counts() -> vec4u {

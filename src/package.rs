@@ -208,7 +208,7 @@ fn cargo(root: &Path, metadata: &Metadata, modules: &[PathBuf], stage: &Path) ->
             .arg(stage.join("Cargo.toml")),
         "cargo package",
     )?;
-    // `cargo publish` takes the staged crate, not the archive.
+    // `cargo publish` takes the staged crate.
     println!(
         "Packaged {} WESL module(s) into {}",
         modules.len(),

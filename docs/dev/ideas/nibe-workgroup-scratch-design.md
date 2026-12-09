@@ -9,7 +9,7 @@ The shader library must work without the utility, without experimental WESL gene
 ## 2. Goals
 
 - Decouple scratch capacity from workgroup geometry while retaining a useful lane-dependent default.
-- Support algorithms whose workspace requirements depend on element count, bucket count, or other parameters rather than invocation count.
+- Support algorithms whose workspace requirements depend on element count, bucket count, or other parameters independent of invocation count.
 - Reuse scratch storage across sequential algorithms and non-overlapping internal lifetimes.
 - Preserve portable WGSL/WESL output usable by both Rust and JavaScript linkers.
 - Allow manual and automatically calculated pipeline overrides.
@@ -33,7 +33,7 @@ var<workgroup> scratch: array<u32, SCRATCH_BYTES / WORD_BYTES>;
 
 Allocation is fixed when the compute pipeline is created. It cannot grow during a dispatch. `WORKGROUP_SIZE` must reflect the total number of invocations across all three workgroup dimensions. A separate pipeline may choose different workgroup geometry or scratch capacity.
 
-The workspace is one allocation per workgroup, shared by its invocations; it is not a per-invocation array and is not shared between workgroups.
+The workspace is one allocation per workgroup, shared by all its invocations.
 
 ### Why not BYOB with arbitrary arrays?
 
@@ -53,7 +53,7 @@ Existing Nibe scratch contracts provide evidence for the initial growth factor. 
 | Selected workgroup statistics | `1a`, `4a` | 5 |
 | Histogram and broadcast | No declared shared bank | 0* |
 
-*No shared-bank tag does not imply zero total workgroup memory. Histogram and other dedicated globals may require additional storage. The five-word factor is a conservative initial estimate based on inspected contracts, not a proof of the peak requirements of all future implementations.*
+*No shared-bank tag does not imply zero total workgroup memory. Histogram and other dedicated globals may require additional storage. The five-word factor is a conservative initial estimate based on inspected contracts. Future implementations need their own peak-capacity analysis.*
 
 ### Default capacity by workgroup size
 
@@ -72,7 +72,9 @@ WebGPU's baseline `maxComputeWorkgroupStorageSize` is 16,384 bytes **per workgro
 
 ## 5. GPU occupancy
 
-Physical shared memory is typically provisioned per compute unit or streaming multiprocessor, not per entire GPU. The API's per-workgroup storage limit is distinct from that physical pool.
+Physical shared memory is typically provisioned per compute unit or streaming
+multiprocessor. The API's per-workgroup storage limit is distinct from that
+physical pool.
 
 A simplified upper bound on resident workgroups is:
 
@@ -101,7 +103,11 @@ For illustration, assume 1,536 resident invocations, a maximum of 24 resident wo
 | 100 KiB | 64 | 24 |
 | 100 KiB | 128 | 12 |
 
-Values are modeled resident workgroups, not measurements or claims about a particular GPU. Higher occupancy can improve latency hiding but does not guarantee higher throughput. Optimizing scratch capacity is most useful when workgroup memory is the actual occupancy bottleneck. It also frees capacity for other workgroup globals and permits larger algorithm configurations.
+Values are modeled resident workgroups for the stated hypothetical
+configuration. Higher occupancy can improve latency hiding. Its effect on
+throughput requires measurement. Optimizing scratch capacity is most useful when
+workgroup memory is the actual occupancy bottleneck. It also frees capacity for
+other workgroup globals and permits larger algorithm configurations.
 
 ## 6. Manual scratch layout and lifetime contracts
 
@@ -134,7 +140,10 @@ These internal helpers require callers to ensure `i < s.len` and that the region
 - Independent sequential public calls can reuse the same workspace under this contract.
 - If an API deliberately exposes persistent scratch state, its separate ownership and sizing contract must be explicit; it is outside the simple maximum-of-calls analysis.
 
-Example: a hypothetical sorting algorithm needs 256 words for keys, 128 words for a histogram during the first phase, and 128 words for scatter during a later phase. If the histogram and scatter lifetimes do not overlap, the same 128-word region may be reused, giving a peak requirement of 384 words rather than 512.
+Example: a hypothetical sorting algorithm needs 256 words for keys, 128 words
+for a histogram during the first phase, and 128 words for scatter during a later
+phase. If the histogram and scatter lifetimes do not overlap, the same 128-word
+region may be reused, giving a peak requirement of 384 words.
 
 Atomic scratch, if required, needs a separately typed `array<atomic<u32>>` workspace or dedicated globals. Do not alias ordinary `u32` scratch as atomic storage. Account for both allocations in device-limit checks. Retain dedicated workgroup globals where required by WGSL semantics or justified by performance.
 
@@ -142,7 +151,7 @@ Atomic scratch, if required, needs a separately typed `array<atomic<u32>>` works
 
 Every public scratch-consuming function declares a symbolic upper bound on its internal peak scratch usage, including all nested calls and overlapping lifetimes. Requirements are in bytes, consistent with the public override and analyzer interface. Internal offsets and lengths remain in words.
 
-Illustrative metadata syntax (a Nibe convention, not a WESL language feature):
+Illustrative metadata syntax for a Nibe convention:
 
 ```wesl
 /// @scratch_bytes 4 * WORKGROUP_SIZE
@@ -157,17 +166,28 @@ public fn workgroup_statistics_example(...) { ... }
 
 Requirements may also depend on compile-time constants, pipeline overrides or runtime values unrelated to lane count. The analyzer should resolve as much of each requirement as possible through constant propagation, call-site argument substitution, and conservative bound analysis. When an exact value or sufficient static upper bound cannot be established, preserve the unresolved runtime dependencies and report a symbolic capacity formula in bytes. Do not require a host-supplied upper bound merely to produce an analysis result.
 
-For example, if an algorithm requires `4 * bucket_count` bytes and `bucket_count` is runtime-dependent, report that formula. If another reachable algorithm requires 1,024 bytes, report the combined requirement as `max(1024, 4 * bucket_count)`. Resolve known arguments and constants before reporting the formula; identify the remaining runtime inputs and their provenance wherever possible. If a sufficient symbolic expression cannot be derived or mapped to meaningful runtime inputs, report the requirement as indeterminate rather than inventing a bound.
+For example, if an algorithm requires `4 * bucket_count` bytes and
+`bucket_count` is runtime-dependent, report that formula. If another reachable
+algorithm requires 1,024 bytes, report the combined requirement as
+`max(1024, 4 * bucket_count)`. Resolve known arguments and constants before
+reporting the formula; identify the remaining runtime inputs and their
+provenance wherever possible. If a sufficient symbolic expression cannot be
+derived or mapped to meaningful runtime inputs, report the requirement as
+indeterminate.
 
 Since allocation is fixed at pipeline creation, the consumer must evaluate the formula against a sufficient bound for all dispatches using that pipeline, or select a suitably sized pipeline for each workload. Runtime-dependent formulas do not imply dynamic workgroup memory allocation.
 
 Use a small, validated expression grammar or structured metadata representation, with checked arithmetic and explicit units. Define which identifiers are permitted and how conditional features alter requirements. Reject invalid expressions. Preserve valid unresolved runtime expressions as symbolic results; never silently treat them as zero or return an unverified numeric capacity. Metadata may be emitted as a machine-readable manifest alongside the shader library, keyed by canonical module path and public function name. Documentation and the analyzer should use the same source of truth.
 
-The minimum allocation for sequential calls obeying the lifetime contract is the maximum of their declared peak requirements, not their sum. For example, calls requiring 256, 1,024, 2,048 and 512 bytes need only 2,048 bytes (2 KiB) of shared scratch. Overlap within a public call is already reflected in its declared requirement.
+The minimum allocation for sequential calls obeying the lifetime contract is the
+maximum of their declared peak requirements. For example, calls requiring 256,
+1,024, 2,048 and 512 bytes need only 2,048 bytes (2 KiB) of shared scratch.
+Overlap within a public call is already reflected in its declared requirement.
 
 ## 8. Optional scratch analysis utility
 
-The utility is a **resource requirement calculator**, not a memory allocator or optimizing compiler. It does not infer scratch lifetimes; Nibe supplies them through its algorithm contracts.
+The utility is a **resource requirement calculator**. Nibe supplies scratch
+lifetimes through its algorithm contracts.
 
 ### Inputs
 
@@ -184,7 +204,11 @@ The utility is a **resource requirement calculator**, not a memory allocator or 
 2. Identify functions reachable from the selected compute entry point. Use linked syntax or Naga's IR and call relationships; account for conditional compilation and transitive calls.
 3. Map linked function identifiers to canonical Nibe declarations and look up their scratch contracts. Nibe's existing use of WESL `EscapeMangler` provides a precedent; the actual configured mangler must be respected.
 4. Resolve symbolic requirements using effective override values and call-site arguments. Attempt conservative static bound analysis for runtime-dependent inputs. Compute the maximum peak among reachable public scratch contracts, retaining unresolved runtime terms in the resulting formula. Avoid adding nested requirements twice.
-5. Determine the linked identifier or numeric override ID for `SCRATCH_BYTES`. Return a numeric pipeline constant when a sufficient capacity is resolved; otherwise return the simplified symbolic capacity formula and its unresolved inputs, or an explicit indeterminate diagnostic. If no scratch is reachable, omit the override rather than producing an invalid zero-length array.
+5. Determine the linked identifier or numeric override ID for `SCRATCH_BYTES`.
+Return a numeric pipeline constant when a sufficient capacity is resolved;
+otherwise return the simplified symbolic capacity formula and its unresolved
+inputs, or an explicit indeterminate diagnostic. If no scratch is reachable,
+omit the override.
 6. Validate total reachable workgroup storage, including dedicated and atomic globals, with the proposed overrides and device limits. Report unresolved formulas, indeterminate requirements and unsatisfied limits explicitly; defer numeric validation where runtime bounds remain unknown.
 
 The `wesl` crate handles linking and exposes linked syntax. Naga is suitable for IR and resource analysis. Existing Nibe `scratch_banks_used()` code in `src/check.rs` demonstrates transitive global-use detection with Naga `ModuleInfo`; this alone does not enumerate callees, so the new utility must also identify the reachable function declarations to evaluate individual contracts. No compiler modifications or experimental generics are required.
@@ -219,9 +243,29 @@ Provide a Rust library API and machine-readable CLI output for JavaScript consum
 | Manual | Supply a sufficient `SCRATCH_BYTES` pipeline override. |
 | Automatic | Use the analysis utility to calculate and validate the allocation. |
 
-The default is a convenience, not a universal capacity guarantee. Lane-independent algorithms can exceed it, even at small workgroup sizes. Insufficient scratch must not silently corrupt results or depend on out-of-bounds behavior.
+The default provides a convenient starting capacity. Lane-independent algorithms
+can exceed it, even at small workgroup sizes. Insufficient scratch must not
+silently corrupt results or depend on out-of-bounds behavior.
 
-Pipeline-time validation is mandatory for requirements expressible using pipeline constants. Reject non-positive or non-word-aligned capacities and insufficient capacity for any reachable algorithm. Nibe can use its existing override-expression division-by-zero guard pattern, with an algorithm-specific bound and a reachable validation expression. Internal validation overrides must not be supplied by consumers. This is a pipeline-creation error, not necessarily a shader-module compilation error. The guard mechanism must be verified on target backends; an unused guard may be eliminated and a host override could bypass an internal validation override. For example, a vector reduction requires `SCRATCH_BYTES >= 16u * WORKGROUP_SIZE`, whereas a scalar reduction requires only `4u * WORKGROUP_SIZE`. Do not enforce the default growth factor as a universal minimum. For runtime-dependent requirements, report the symbolic capacity formula when static resolution is insufficient. The host must provision capacity sufficient for all relevant runtime values, and the algorithm must define an explicit error/status contract or require host validation of a conservative bound. Any shader-side capacity checks must preserve collective uniformity and synchronization; an individual invocation must not return early while others reach a barrier. Diagnostic features may supplement, but must not replace, the documented capacity preconditions.
+Pipeline-time validation is mandatory for requirements expressible using
+pipeline constants. Reject non-positive or non-word-aligned capacities and
+insufficient capacity for any reachable algorithm. Nibe can use its existing
+override-expression division-by-zero guard pattern, with an algorithm-specific
+bound and a reachable validation expression. Internal validation overrides must
+not be supplied by consumers. This error is detected at pipeline creation. The
+guard mechanism must be verified on target backends; an unused guard may be
+eliminated and a host override could bypass an internal validation override. For
+example, a vector reduction requires `SCRATCH_BYTES >= 16u * WORKGROUP_SIZE`,
+whereas a scalar reduction requires only `4u * WORKGROUP_SIZE`. Do not enforce
+the default growth factor as a universal minimum. For runtime-dependent
+requirements, report the symbolic capacity formula when static resolution is
+insufficient. The host must provision capacity sufficient for all relevant
+runtime values, and the algorithm must define an explicit error/status contract
+or require host validation of a conservative bound. Any shader-side capacity
+checks must preserve collective uniformity and synchronization; an individual
+invocation must not return early while others reach a barrier. Diagnostic
+features may supplement, but must not replace, the documented capacity
+preconditions.
 
 ## 10. Verification and acceptance criteria
 

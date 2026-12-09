@@ -46,7 +46,7 @@ Function [0] 'f' is invalid: Expression [N] can't be introduced - it's already i
 
 `ConstantEvaluator::select` returns the handle of the chosen argument, which
 here is the already-emitted `evens`, so the adjusted `Emit` range stretches back
-over it, as in the `AccessIndex` case above. Writing `(W + 1u) / 2u` inside the
-`select` instead of through the `let` avoids it. With the accept arm and a
+over it, as in the `AccessIndex` case above. Writing `(W + 1u) / 2u` directly
+inside the `select` avoids it. With the accept arm and a
 constant `true`, or with a runtime `let` declared before `evens`, it passes,
 which fits the range explanation.

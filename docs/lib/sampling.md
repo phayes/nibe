@@ -149,8 +149,8 @@ one linear sample can stand for a pair of cubic taps whose weights have the
 same sign, scaled by their sum.
 
 - `cubic_bspline_linear_taps` gives the cubic B-spline filter from 2 linear
-  samples on each axis: 4 in 2D and 8 in 3D, instead of 16 and 64 texel
-  loads. Sample at every combination of the `low` and `high` coordinates on
+  samples on each axis: 4 in 2D and 8 in 3D. Sample at every combination of
+  the `low` and `high` coordinates on
   each axis, then blend the samples with `bilinear` or `trilinear` at
   `fraction`.
 - `catmull_rom_linear_taps` gives the Catmull–Rom filter from 3 samples on
@@ -163,8 +163,7 @@ same sign, scaled by their sum.
   two taps below the coordinate have negative slope weights and the two
   above it positive ones, so each pair shares a sample, and the slope is
   the difference of the two samples. On the other axes, use the samples of
-  `cubic_bspline_linear_taps`: the gradient takes 8 samples in 2D and 24 in
-  3D, instead of 16 and 64 texel loads.
+  `cubic_bspline_linear_taps`: the gradient takes 8 samples in 2D and 24 in 3D.
 
 The samples need a linear sampler, and they match filtering by hand only
 approximately:
@@ -1370,7 +1369,7 @@ every axis is one texel. `mip_level_dims` gives the size of one level, and
 
 A sampler's address mode says what a UV outside the range `0` to `1` reads.
 These functions apply the same rule to the UV itself, so you can choose the
-rule per call rather than per sampler. On each axis:
+rule per call. On each axis:
 
 - `repeat_uv` tiles the texture, connecting each edge to the opposite edge.
 - `mirror_repeat_uv` tiles the texture with every other copy flipped.

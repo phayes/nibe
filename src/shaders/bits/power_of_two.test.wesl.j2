@@ -69,8 +69,7 @@ fn test_ceil_log2_{{ id }}_{{ t.name }}() -> {{ t.wgsl }} {
 {% endfor %}
 
 {#
-  Vector cases mix an edge value with ordinary values so a condition computed
-  for the whole vector instead of per component gives a wrong lane.
+  Vector cases mix an edge value with ordinary values so a single condition computed for the whole vector gives a wrong lane.
 #}
 {% for t in types(kind="integer") if t.lanes > 1 %}
 {% if t.signed %}

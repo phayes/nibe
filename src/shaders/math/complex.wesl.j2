@@ -156,7 +156,7 @@ public fn complex_div_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ t.wgs
 /// component separately.
 {%- endif %}
 ///
-/// Unlike `length`, avoids overflow and underflow from squaring very large or
+/// Avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
@@ -229,7 +229,7 @@ public fn complex_recip(z: vec2f) -> vec2f {
 @must_use
 public fn complex_arg(z: vec2f) -> f32 {
     // Reduce to `atan` of a ratio in [0, 1]. WGSL bounds the accuracy of `atan`
-    // for every input, but not that of `atan2` when either operand is zero.
+    // for every input.
     let ax = abs(z.x);
     let ay = abs(z.y);
     let larger = max(ax, ay);

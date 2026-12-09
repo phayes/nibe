@@ -257,8 +257,8 @@
 /// convert it back.
 ///
 /// Every channel is clamped to [0, 1] before it is stored: negative values
-/// give code `0` and values above `1` give code `255`. Unlike `srgb_encode`,
-/// packing does not keep colours outside the usual display range.
+/// give code `0` and values above `1` give code `255`. Packing restricts
+/// colours to the usual display range.
 ///
 /// Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
 /// codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
@@ -302,8 +302,8 @@
 /// convert the word back, and `pack_srgb_rgba8_vec4f` for `rgba8unorm`.
 ///
 /// Every channel is clamped to [0, 1] before it is stored: negative values
-/// give code `0` and values above `1` give code `255`. Unlike `srgb_encode`,
-/// packing does not keep colours outside the usual display range.
+/// give code `0` and values above `1` give code `255`. Packing restricts
+/// colours to the usual display range.
 ///
 /// Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
 /// codes. Each code is within `0.503` of 255 times the exact sRGB encoding of

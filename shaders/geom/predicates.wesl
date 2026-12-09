@@ -92,8 +92,8 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// Check the orientation of `a`, `b`, `c` with `orient2d_grid_i32` first:
 ///
 /// - When `a`, `b`, `c` are collinear and distinct, the result is `0` for `d`
-///   on their line. Otherwise it is nonzero but is not an inside or outside
-///   answer.
+///   on their line. Otherwise it is nonzero, with inside/outside classification
+///   undefined.
 /// - When two of `a`, `b`, `c` coincide, the result is `0`.
 ///
 /// Four cocircular points give `0`. Breaking that tie, for example to choose
@@ -233,7 +233,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// are clockwise.
 ///
 /// The magnitude grows with the fourth power of the distances between the
-/// points; it is not a distance. Requires distances whose fourth power stays
+/// points. Requires distances whose fourth power stays
 /// within the `f32` range, below about 1e9.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use

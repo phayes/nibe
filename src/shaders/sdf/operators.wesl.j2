@@ -450,8 +450,8 @@ public fn sdf_repeat_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }}) -> Sd
 /// describe the same cell.
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
-/// fits strictly inside one cell, without touching its boundary. Unlike
-/// `sdf_repeat`, the shape need not be symmetric, so a shape placed off
+/// fits strictly inside one cell, without touching its boundary. Asymmetric
+/// shapes are supported, so a shape placed off
 /// centre or with a different shape on each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -568,8 +568,8 @@ public fn sdf_repeat_limited_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }
 ///
 /// With an exact shape distance, repeated distances are exact when the shape
 /// fits strictly inside one cell, without touching its boundary. This holds
-/// beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
-/// symmetric, so a shape placed off centre or with a different shape on
+/// beyond the grid too. Asymmetric shapes are supported, so a shape placed off
+/// centre or with a different shape on
 /// each side still repeats exactly.
 ///
 /// If the shape touches the cell boundary, neighbouring copies meet there.
@@ -701,8 +701,8 @@ public fn sdf_repeat_polar_vec2f(point: vec2f, count: u32) -> SdfRepeatPolarCell
 // Returns `angle` minus the nearest whole number of turns, within [-π, π],
 // so `sin` and `cos` stay inside WGSL's accuracy bound. Subtracting the
 // rounded turn count is exact, and scaling the half-turn range by
-// `2 * below_pi_f32` instead of `tau` keeps the result from rounding past
-// π. The new error is the rounding of `angle / tau`, plus about one ULP of
+// `2 * below_pi_f32` keeps the rounded result within [-π, π]. The new error is
+// the rounding of `angle / tau`, plus about one ULP of
 // the result.
 fn sdf_reduce_angle(angle: f32) -> f32 {
     let turns = angle / tau;
@@ -772,7 +772,7 @@ public fn sdf_twist_vec3f(point: vec3f, axis: vec3f, rate: f32) -> vec3f {
 /// Returns `point` rotated about {{ centre }} by an angle proportional to
 /// `point.x`. Evaluate a shape's distance at the returned coordinates to
 /// bend the shape's x axis into a curve. This is a cheap approximation of
-/// a bend: it is fast, but does not keep lengths along the x axis.
+/// a bend: it is fast and changes lengths along the x axis.
 {%- if t.lanes == 3 %}
 ///
 /// The rotation is in the xy plane, so `point.z` is unchanged. To bend

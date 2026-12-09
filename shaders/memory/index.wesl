@@ -60,7 +60,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// @family unflatten
 /// @variant type=vec2u
 @must_use public fn unflatten_2d(index: u32, dims: vec2u) -> vec2u {
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect
+    // `div_floor` works around an Apple Metal compiler defect
     // with a constant `index`; see `floor_quotient` in `math::integer::division`.
     let y = div_floor_u32(index, dims.x);
     return vec2u(index - y * dims.x, y);
@@ -76,10 +76,9 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// @family unflatten
 /// @variant type=vec3u
 @must_use public fn unflatten_3d(index: u32, dims: vec3u) -> vec3u {
-    // Divide by each extent in turn rather than by `dims.x * dims.y`, so no
-    // intermediate product is formed.
+    // Divide by each extent in turn to keep intermediate arithmetic within range.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect;
+    // `div_floor` works around an Apple Metal compiler defect;
     // see `floor_quotient` in `math::integer::division`. Every division needs
     // it: with a constant `dims.x`, `row` is a constant too.
     let row = div_floor_u32(index, dims.x);
@@ -95,7 +94,8 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// `dims`. The total element count, the product of all components of `dims`,
 /// must fit in `u32`. The returned index is less than that count.
 ///
-/// `dims.w` limits the valid coordinates but is not used to calculate the index.
+/// `dims.w` sets the bounds for valid coordinates. The index calculation uses
+/// the other dimensions.
 ///
 /// @family flatten
 /// @variant type=vec4u
@@ -119,7 +119,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
     // Divide by one axis size at a time to avoid multiplying sizes together.
     // Their product could exceed the `u32` range even for a valid `index`.
     //
-    // `div_floor` instead of `/` works around an Apple Metal compiler defect;
+    // `div_floor` works around an Apple Metal compiler defect;
     // see `floor_quotient` in `math::integer::division`. Every division needs
     // it: with constant leading extents, `row` and `plane` are constants too.
     let row = div_floor_u32(index, dims.x);

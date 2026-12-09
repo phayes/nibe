@@ -9,8 +9,7 @@ Library functions that take workgroup storage use one buffer type,
 `nibe_gpu::workgroup::scratch`. An application declares one such buffer and manages it
 with an arena. Histograms and other code take regions of the same storage.
 
-We kept atomics in the histogram and made the shared buffer atomic, rather
-than making the buffer plain `u32` and removing atomics from the histogram.
+We kept atomics in the histogram and made the shared buffer atomic.
 On the one machine measured, the faster atomic-free variant (chunks) was 2 to
 160 times slower than the atomic histogram, and the other (pairs) slower still,
 while atomic words cost other users of the buffer at most about 12%.
@@ -108,7 +107,7 @@ word-addressed buffer requires.
   stores on DX12 and Vulkan; check those before relying on the access figures.
 - The subgroup path of `histogram_finish`, and a subgroup ballot path for the
   atomic-free histogram (bins matched with one ballot per key bit). The work
-  per item, not the counting method, decided the result.
+  per item decided the result.
 
 ## Reproduce
 

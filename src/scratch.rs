@@ -1,4 +1,4 @@
-//! Scratch pool resource tags. These identify resources, not peak capacity.
+//! Scratch pool resource tags identify the buffers a function uses.
 use anyhow::{Result, ensure};
 use minijinja::{Environment, Error, ErrorKind, value::Rest};
 use wesl::Mangler;

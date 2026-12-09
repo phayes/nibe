@@ -185,7 +185,7 @@ fn test_sdf_round_f32() -> vec4<bool> {
 // Expanding the points (-1, 0) and (1, 0) by radius 3 creates two
 // overlapping discs. At (0, 4), the result is the exact outside distance,
 // √17 - 3. At the origin, the result is -2, but the joined shape's boundary
-// is √8 ≈ 2.83 away. The inside result is a bound, not an exact distance.
+// is √8 ≈ 2.83 away. The inside result is a distance bound.
 @expects(vec2<bool>(true))
 fn test_sdf_round_f32_two_points() -> vec2<bool> {
     let left = vec2f(-1.0, 0.0);
@@ -584,7 +584,7 @@ fn test_sdf_repeat_limited_index_vec2f() -> vec4<bool> {
 
 // Check cell indices inside and beyond a 3 by 1 by 4 grid. The single
 // y cell always has index 0. With z spacing -2, numbering starts at the
-// positive end: point (4.1, 5, 5.1) selects z cell 0 instead of cell 3.
+// positive end: point (4.1, 5, 5.1) selects z cell 0.
 // Check the largest supported even and odd counts too, using points near
 // the grid midpoint and beyond its ends.
 @expects(vec4<bool>(true))
@@ -967,8 +967,8 @@ fn test_sdf_repeat_mirrored_vec2f() -> vec4<bool> {
     );
 }
 
-// Negative x spacing reverses the numbering, giving index (-1, 0) instead
-// of (1, 0), but keeps the mirrored local coordinates (0.5, 0.4).
+// Negative x spacing reverses the numbering, giving index (-1, 0), but keeps
+// the mirrored local coordinates (0.5, 0.4).
 @expects(vec2<bool>(true))
 fn test_sdf_repeat_mirrored_vec2f_negative_cell() -> vec2<bool> {
     let result = sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.4), vec2f(-2.0, 3.0));

@@ -359,8 +359,8 @@ fn test_sdf_torus_vec3f_thick() -> vec4<bool> {
 
 // Shapes between endpoints. Each test uses a tilted axis that starts away
 // from the origin, and places the test points at simple offsets from the
-// segment's midpoint along and across it. Measuring from `a` instead of
-// the midpoint would change the lane beyond the far end.
+// segment's midpoint along and across it. Incorrectly measuring from `a` would
+// change the lane beyond the far end.
 
 // The cylinder runs from (1, 1, 1) to (3, 4, 7): length 7 along the unit
 // direction (2, 3, 6) / 7, with midpoint (2, 2.5, 4). The directions
@@ -616,7 +616,7 @@ fn test_sdf_box_frame_vec3f_boundaries() -> vec4<bool> {
 }
 
 // For the frame of full size (6, 4, 2) with bars 0.5 wide, check points
-// whose nearest bar runs along y or z, not x: the centre of the +x face
+// whose nearest bar runs along y or z: the centre of the +x face
 // (0.5 to a y bar), the middle of a y bar (-0.25), the middle of a z bar
 // (-0.25), and a point 1 beyond a z bar in both x and y (√2).
 @expects(vec4<bool>(true))

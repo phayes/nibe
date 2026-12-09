@@ -32,7 +32,7 @@ bitcast<f32>(0x7f7fffffu)
 {# Emits the WESL value to use when a lane has no input for operation `op` and type `t`. #}
 {% macro collective_identity(op, t) -%}
 {%- if t.kind == "float" and t.lanes > 1 and op in ["min", "max"] -%}
-{#- The `f32` extremes are expressions, not literals, so vectors splat them. -#}
+{#- The `f32` extremes are expressions, so vectors splat them. -#}
 {{ t.wgsl }}({{ scalar_identity(op, t) }})
 {%- else -%}
 {{ scalar_identity(op, t) }}

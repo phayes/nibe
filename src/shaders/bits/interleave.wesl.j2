@@ -17,8 +17,7 @@
 //! WGSL has no 64-bit integer type. These functions use `U64` from
 //! `math::integer::wide`, which holds a 64-bit value in a `vec2u` of two
 //! 32-bit words, `words`: `words.x` holds bits `0` to `31`, and `words.y`
-//! holds bits `32` to `63`. These two words store the combined value, not the
-//! original coordinate components.
+//! holds bits `32` to `63`. These two words store the combined value.
 //!
 //! Compare these values with `math::integer::wide::cmp_u64`, which checks
 //! the high word first. `cmp_lexicographic_vec2u` on `words` checks the low

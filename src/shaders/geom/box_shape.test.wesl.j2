@@ -160,7 +160,7 @@ fn test_box_transform_shear_vec2f() -> vec2<bool> {
 }
 
 // An identity transform leaves the corners unchanged, even near `1e7`,
-// where `f32` can represent these corners but not their midpoint.
+// where `f32` represents these corners exactly and rounds their midpoint.
 @expects(vec2<bool>(true))
 fn test_box_transform_identity_exact_vec3f() -> vec2<bool> {
     let box = Box_vec3f(vec3f(10000001.0, -10000003.0, 5.0), vec3f(10000002.0, -10000000.0, 5.0));

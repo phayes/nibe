@@ -373,7 +373,7 @@ fn test_root_of_unity_twelfths() -> vec4<bool> {
 fn test_root_of_unity_large_n() -> vec3<bool> {
     // n = 2^20 with k just below n / 3, and k = n - 1, one step short of a full
     // turn, for n = 2^20 and for the largest supported n, 2^29. These check the
-    // octant logic within the documented bound, not extra accuracy.
+    // octant logic within the documented bound.
     let n = 1048576u;
     let largest = 536870912u;
     return vec3(

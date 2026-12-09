@@ -519,8 +519,8 @@ treated as either sign.
 
 Requires components no larger than 2^63, about 9.2e18, in magnitude.
 
-The radius is within a few ULP of the exact value. Unlike `acos(p.y /
-radius)`, the polar angle stays accurate near the poles.
+The radius is within a few ULP of the exact value. The polar angle stays
+accurate near the poles.
 
 Very small coordinates lose accuracy, because squares below 2^-126 may be
 flushed to zero:
@@ -1338,8 +1338,8 @@ Returns the normalized linear interpolation from `a` (at `t` = 0) to `b`
 
 Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
-`-b`. The rotation angle does not change at a constant rate in `t`, unlike
-`quat_slerp`, but the path is the same and the cost lower.
+`-b`. The rotation angle changes at a varying rate in `t`. It follows the
+same path as `quat_slerp` at lower cost.
 
 Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 The result is unit length, as for `quat_normalize`.

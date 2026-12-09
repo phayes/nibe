@@ -282,7 +282,7 @@ it is not, so each pixel shows exactly one of them.
 `dither` accepts values in [0, 1]. Clamp brighter or negative values, such
 as HDR colours, with `saturate` first.
 
-Dither the value as it will be stored, not the light it represents. For an
+Dither the value as it will be stored. For an
 sRGB-encoded target, encode the colour to sRGB first, then dither it, so
 the levels match the stored codes.
 
@@ -458,7 +458,7 @@ block of samples around a point that you have already loaded.
   gradient's direction more accurately for edges that aren't aligned with
   the grid axes.
 - `scharr_gradient_3d` uses the separable 3D extension of the 3×3 Scharr
-  kernel, not one of Scharr's published optimised 3D filters.
+  kernel.
 - `prewitt_gradient_2d` uses the Prewitt kernel, which weights the
   neighbouring rows the same as the centre row.
 
@@ -505,8 +505,8 @@ with the index modes in `memory::stride`. They give different results at
 the border:
 
 - `clamp_index` repeats the edge sample. A missing column then takes the
-  centre column's values, so each row difference spans one step instead of
-  two, and the x component becomes half the weighted one-sided difference
+  centre column's values, so each row difference spans one step, and the x
+  component becomes half the weighted one-sided difference
   `(z - y) / spacing.x`, or `(y - x) / spacing.x` at the other border. A
   missing row or slice does the same to the y or z component.
 - `reflect_index` mirrors the grid without repeating the edge sample, so
@@ -528,7 +528,7 @@ the kernels differ from each other and from the central difference, and
 the error shrinks with the square of `spacing`.
 
 Each difference subtracts nearby samples, so its rounding error is relative
-to the samples, not to the result. When the samples are large and nearly
+to the samples. When the samples are large and nearly
 equal, the result has few correct bits.
 
 

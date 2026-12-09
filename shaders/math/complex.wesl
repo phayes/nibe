@@ -374,7 +374,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Not the same as WGSL's `abs(z)`, which returns the absolute value of each
 /// component separately.
 ///
-/// Unlike `length`, avoids overflow and underflow from squaring very large or
+/// Avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
@@ -389,7 +389,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 
 /// Returns |z|, the distance of `z` from zero, for each column.
 ///
-/// Unlike `length`, avoids overflow and underflow from squaring very large or
+/// Avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
@@ -405,7 +405,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 
 /// Returns |z|, the distance of `z` from zero, for each column.
 ///
-/// Unlike `length`, avoids overflow and underflow from squaring very large or
+/// Avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
@@ -421,7 +421,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 
 /// Returns |z|, the distance of `z` from zero, for each column.
 ///
-/// Unlike `length`, avoids overflow and underflow from squaring very large or
+/// Avoids overflow and underflow from squaring very large or
 /// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 /// applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
@@ -569,7 +569,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// [known issues](../known_issues.md#fast-math-on-metal).
 @must_use public fn complex_arg(z: vec2f) -> f32 {
     // Reduce to `atan` of a ratio in [0, 1]. WGSL bounds the accuracy of `atan`
-    // for every input, but not that of `atan2` when either operand is zero.
+    // for every input.
     let ax = abs(z.x);
     let ay = abs(z.y);
     let larger = max(ax, ay);

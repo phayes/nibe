@@ -146,7 +146,7 @@ fn test_triangle_normal_tiny_vec3f() -> vec2<bool> {
     // exact component and its square is exact. Legs of 2^-25 and 2^-26 give a
     // squared length of exactly 2^-102, the cutoff, which still normalizes. Making
     // the second leg 2^-26 * (1 - 2^-23) puts the squared length just below it:
-    // normal, not flushed, so the result is zero.
+    // normal, so it is preserved and the result is zero.
     let o = vec3f(0.0);
     let x = vec3f(2.9802322387695312e-8, 0.0, 0.0);
     let at_cutoff = vec3f(0.0, 1.4901161193847656e-8, 0.0);

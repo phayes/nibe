@@ -111,7 +111,7 @@ public fn spheres_overlap_vec3f(
 
 /// Returns whether `point` is strictly inside the sphere with the given
 /// `centre` and `radius`. Points on the edge are not contained, and a radius
-/// of `0` contains no point, not even the centre.
+/// of `0` contains no point.
 ///
 /// Requires a radius that is not negative. Points on or near the edge may be
 /// reported either way.
@@ -164,8 +164,8 @@ public fn spheres_overlap_vec3f(
 /// `origin + t * direction` is inside the sphere with the given `centre`
 /// and `radius`, limited to `t_min` to `t_max`.
 ///
-/// The ray hits when `t_enter <= t_exit`. Unlike `sphere_contains_point`,
-/// this counts the edge as inside, matching `box_ray_interval` in
+/// The ray hits when `t_enter <= t_exit`. This counts the edge as inside,
+/// matching `box_ray_interval` in
 /// `nibe_gpu::geom::box`:
 ///
 /// - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
@@ -174,8 +174,8 @@ public fn spheres_overlap_vec3f(
 ///   zero. It hits, over the whole range, only when `origin` is inside.
 /// - `t_enter` and `t_exit` lose accuracy as the ray nears the edge, and as
 ///   `origin` gets farther from `centre` compared with `radius`. A ray that
-///   grazes the edge may hit or miss. As a rough guide, not a guaranteed
-///   cutoff, expect unreliable results when `radius` is below about 2^-20
+///   grazes the edge may hit or miss. As a rough guide, expect unreliable
+///   results when `radius` is below about 2^-20
 ///   times the distance from `origin` to `centre`.
 /// - If `t_min` is above `t_max`, the ray misses.
 ///
@@ -205,7 +205,7 @@ public fn sphere_ray_interval_vec3f(
     }
 
     // Find the offset from the centre to the nearest point on the line. Using
-    // the direction as given, not normalized, avoids the rounding error of
+    // the direction as given avoids the rounding error of
     // normalizing, which can exceed a small radius for a distant origin.
     let length2 = dot(direction, direction);
     let along = dot(from_centre, direction);
@@ -317,7 +317,7 @@ public fn spheres_overlap_vec3i(
 
 /// Returns whether `point` is strictly inside the sphere with the given
 /// `centre` and `radius`. Points on the edge are not contained, and a radius
-/// of `0` contains no point, not even the centre.
+/// of `0` contains no point.
 ///
 /// The result is exact for every input. Use `sphere_point_side_vec3i` to tell
 /// points on the edge from points outside.

@@ -50,8 +50,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Requires `a` to differ from `b` in every component.
 ///
 /// Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-/// division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-/// guaranteed to equal, `0` and `1`.
+/// division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 ///
 /// @family inverse_lerp
 /// @variant type=f32
@@ -67,8 +66,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Requires `a` to differ from `b` in every component.
 ///
 /// Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-/// division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-/// guaranteed to equal, `0` and `1`.
+/// division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 ///
 /// @family inverse_lerp
 /// @variant type=vec2f
@@ -84,8 +82,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Requires `a` to differ from `b` in every component.
 ///
 /// Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-/// division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-/// guaranteed to equal, `0` and `1`.
+/// division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 ///
 /// @family inverse_lerp
 /// @variant type=vec3f
@@ -101,8 +98,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Requires `a` to differ from `b` in every component.
 ///
 /// Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-/// division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-/// guaranteed to equal, `0` and `1`.
+/// division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 ///
 /// @family inverse_lerp
 /// @variant type=vec4f
@@ -125,8 +121,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 /// `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-/// have a large relative error. The results at `in_a` and `in_b` are close to, but
-/// not guaranteed to equal, `out_a` and `out_b`.
+/// have a large relative error. The results at `in_a` and `in_b` approximate
+/// `out_a` and `out_b`.
 ///
 /// @family remap
 /// @variant type=f32
@@ -151,8 +147,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 /// `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-/// have a large relative error. The results at `in_a` and `in_b` are close to, but
-/// not guaranteed to equal, `out_a` and `out_b`.
+/// have a large relative error. The results at `in_a` and `in_b` approximate
+/// `out_a` and `out_b`.
 ///
 /// @family remap
 /// @variant type=vec2f
@@ -178,8 +174,8 @@ public fn remap_vec2f(value: vec2f, in_a: vec2f, in_b: vec2f, out_a: vec2f, out_
 ///
 /// Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 /// `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-/// have a large relative error. The results at `in_a` and `in_b` are close to, but
-/// not guaranteed to equal, `out_a` and `out_b`.
+/// have a large relative error. The results at `in_a` and `in_b` approximate
+/// `out_a` and `out_b`.
 ///
 /// @family remap
 /// @variant type=vec3f
@@ -205,8 +201,8 @@ public fn remap_vec3f(value: vec3f, in_a: vec3f, in_b: vec3f, out_a: vec3f, out_
 ///
 /// Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 /// `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-/// have a large relative error. The results at `in_a` and `in_b` are close to, but
-/// not guaranteed to equal, `out_a` and `out_b`.
+/// have a large relative error. The results at `in_a` and `in_b` approximate
+/// `out_a` and `out_b`.
 ///
 /// @family remap
 /// @variant type=vec4f
@@ -227,8 +223,8 @@ public fn remap_vec4f(value: vec4f, in_a: vec4f, in_b: vec4f, out_a: vec4f, out_
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family bilinear
@@ -252,8 +248,8 @@ public fn remap_vec4f(value: vec4f, in_a: vec4f, in_b: vec4f, out_a: vec4f, out_
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family bilinear
@@ -278,8 +274,8 @@ public fn bilinear_vec2f(c00: vec2f, c10: vec2f, c01: vec2f, c11: vec2f, t: vec2
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family bilinear
@@ -304,8 +300,8 @@ public fn bilinear_vec3f(c00: vec3f, c10: vec3f, c01: vec3f, c11: vec3f, t: vec2
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family bilinear
@@ -333,8 +329,8 @@ public fn bilinear_vec4f(c00: vec4f, c10: vec4f, c01: vec4f, c11: vec4f, t: vec2
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family trilinear
@@ -377,8 +373,8 @@ public fn trilinear_f32(
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family trilinear
@@ -421,8 +417,8 @@ public fn trilinear_vec2f(
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family trilinear
@@ -465,8 +461,8 @@ public fn trilinear_vec3f(
 /// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 /// forms must be finite. This limits how far `t` may extrapolate.
 ///
-/// Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-/// to, but not guaranteed to equal, the corner values: when corners differ
+/// Follows WGSL `f32` evaluation of `mix`. The results at the corners
+/// approximate the corner values: when corners differ
 /// greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 ///
 /// @family trilinear
@@ -1103,8 +1099,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1133,8 +1128,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1170,8 +1164,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1206,8 +1199,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1238,8 +1230,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1277,8 +1268,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1313,8 +1303,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1345,8 +1334,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1384,8 +1372,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1420,8 +1407,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1452,8 +1438,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1491,8 +1476,7 @@ public fn trilinear_vec4f(
 /// Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 /// power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 /// largest allowed power. Results near `0` can therefore have a large relative
-/// error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-/// equal, `0` and `1`.
+/// error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 ///
 /// Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 /// which is outside its finite-math rules. A result of `0` there has been
@@ -1514,7 +1498,7 @@ public fn trilinear_vec4f(
 /// starts slowly and speeds up towards `1`.
 ///
 /// Follows the same curve as `ease_in` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1533,7 +1517,7 @@ public fn trilinear_vec4f(
 /// reversed in time.
 ///
 /// Follows the same curve as `ease_out` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1555,8 +1539,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -1582,7 +1565,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1603,7 +1586,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1627,8 +1610,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -1654,7 +1636,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1675,7 +1657,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1699,8 +1681,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -1726,7 +1707,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1747,7 +1728,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `2`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1771,8 +1752,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -1796,7 +1776,7 @@ public fn trilinear_vec4f(
 /// starts slowly and speeds up towards `1`.
 ///
 /// Follows the same curve as `ease_in` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1815,7 +1795,7 @@ public fn trilinear_vec4f(
 /// reversed in time.
 ///
 /// Follows the same curve as `ease_out` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1837,8 +1817,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -1864,7 +1843,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1885,7 +1864,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1909,8 +1888,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -1936,7 +1914,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1957,7 +1935,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -1981,8 +1959,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -2008,7 +1985,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2029,7 +2006,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `3`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2053,8 +2030,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -2078,7 +2054,7 @@ public fn trilinear_vec4f(
 /// starts slowly and speeds up towards `1`.
 ///
 /// Follows the same curve as `ease_in` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2097,7 +2073,7 @@ public fn trilinear_vec4f(
 /// reversed in time.
 ///
 /// Follows the same curve as `ease_out` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2119,8 +2095,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -2146,7 +2121,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2167,7 +2142,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2191,8 +2166,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -2218,7 +2192,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2239,7 +2213,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2263,8 +2237,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -2290,7 +2263,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2311,7 +2284,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `4`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2335,8 +2308,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -2360,7 +2332,7 @@ public fn trilinear_vec4f(
 /// starts slowly and speeds up towards `1`.
 ///
 /// Follows the same curve as `ease_in` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2379,7 +2351,7 @@ public fn trilinear_vec4f(
 /// reversed in time.
 ///
 /// Follows the same curve as `ease_out` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2401,8 +2373,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -2428,7 +2399,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2449,7 +2420,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2473,8 +2444,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -2500,7 +2470,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2521,7 +2491,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2545,8 +2515,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -2572,7 +2541,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_in` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2593,7 +2562,7 @@ public fn trilinear_vec4f(
 /// Works on each component separately.
 ///
 /// Follows the same curve as `ease_out` with power `5`, computed by
-/// multiplication instead of `pow`.
+/// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
 /// `|t| <= 2^23`, so that every intermediate stays finite.
@@ -2617,8 +2586,7 @@ public fn trilinear_vec4f(
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication instead
-/// of `pow`.
+/// `ease_in_out` with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.

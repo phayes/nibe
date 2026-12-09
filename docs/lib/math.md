@@ -40,7 +40,7 @@ fn dft_term(x: vec2f, j: u32, k: u32, n: u32) -> vec2f {
 
 ### complex_abs
 
-Unlike `length`, avoids overflow and underflow from squaring very large or
+Avoids overflow and underflow from squaring very large or
 very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 applied to the real and imaginary parts; its requirements, accuracy and
 known issue apply.
@@ -717,7 +717,7 @@ public const below_pi_f32: f32 = 3.1415925025939941;
 
 The largest `f32` below π, about 3.14159250 (bits `0x40490fda`).
 
-Unlike `f32(pi)`, which rounds up past π, scaling a value in [-1, 1] by this
+Scaling a value in [-1, 1] by this
 constant keeps the angle within [-π, π], the range where WGSL bounds the
 error of `cos` and `sin`.
 
@@ -1610,13 +1610,12 @@ component independently.
 Returns `numerator / denominator`, using `fallback` wherever the
 denominator is too small.
 
-`fallback` is the finite value to return instead of dividing; it is not
-divided or rescaled.
+`fallback` must be finite and is returned unchanged when used.
 
 A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 `f32`) uses the fallback. This includes zero of either sign and all
 subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+`f32`. A magnitude of exactly 2^-126 uses division.
 
 Wherever division is used, you must keep the quotient within the finite
 `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -1693,7 +1692,7 @@ is too small.
 A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 `f32`) uses the fallback. This includes zero of either sign and all
 subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+`f32`. A magnitude of exactly 2^-126 uses division.
 
 Wherever division is used, you must keep the quotient within the finite
 `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
@@ -1763,13 +1762,12 @@ Divides each component using the matching component of `denominator`.
 
 Returns `1 / value`, using `fallback` wherever `value` is too small.
 
-`fallback` is the finite value to return instead of dividing; it is not
-divided or rescaled.
+`fallback` must be finite and is returned unchanged when used.
 
 A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 `f32`) uses the fallback. This includes zero of either sign and all
 subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+`f32`. A magnitude of exactly 2^-126 uses division.
 
 When division is used, the reciprocal's magnitude is at most 2^126
 (about 8.5e37), so it cannot overflow.
@@ -1840,7 +1838,7 @@ Returns `1 / value`, using zero wherever `value` is too small.
 A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
 `f32`) uses the fallback. This includes zero of either sign and all
 subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division instead of the fallback.
+`f32`. A magnitude of exactly 2^-126 uses division.
 
 When division is used, the reciprocal's magnitude is at most 2^126
 (about 8.5e37), so it cannot overflow.
@@ -2239,8 +2237,10 @@ Rounds each component using the matching component of `step`.
 Floating-point sign manipulation.
 
 `copysign` combines the magnitude of one value with the sign of another,
-reading and writing the [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) [sign bit](https://en.wikipedia.org/wiki/Sign_bit) directly. Unlike a comparison
-such as `sign_from < 0.0`, it reads the sign of a [zero](https://en.wikipedia.org/wiki/Signed_zero) too, but WGSL may
+reading and writing the [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754)
+[sign bit](https://en.wikipedia.org/wiki/Sign_bit) directly. It reads the
+sign of a [zero](https://en.wikipedia.org/wiki/Signed_zero) too, but WGSL
+may
 not keep the sign of a zero.
 
 ### copysign
@@ -2570,8 +2570,8 @@ Works on each component separately.
 Returns the logistic sigmoid `1 / (1 + exp(-x))`, which rises smoothly
 from `0` toward `1` and passes through `0.5` at zero.
 
-Large inputs of either sign are safe: unlike the direct formula, no
-intermediate value overflows. For a curve with steepness `k` and midpoint
+Large inputs of either sign keep intermediate values finite. For a curve
+with steepness `k` and midpoint
 `m`, pass `k * (x - m)`.
 
 The result is never less than `0`. Accuracy, when the implementation
@@ -2643,7 +2643,7 @@ Returns the slope of `sigmoid` at `x`, equal to
 `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 falls toward `0` on both sides.
 
-Pass the same `x` you pass to `sigmoid`, not its result. For steepness `k`
+Pass the same `x` you pass to `sigmoid`. For steepness `k`
 and midpoint `m`, the slope of `sigmoid(k * (x - m))` with respect to `x`
 is `k * sigmoid_derivative(k * (x - m))`.
 
@@ -2958,7 +2958,7 @@ Works on each component separately.
 
 ### saturating_add
 
-Returns `a + b`, clamped to the type's range instead of wrapping around.
+Returns `a + b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_add" data-axes="type">
 
@@ -3086,7 +3086,7 @@ Sums above `4294967295` return `4294967295`.
 
 ### saturating_mul
 
-Returns `a * b`, clamped to the type's range instead of wrapping around.
+Returns `a * b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_mul" data-axes="type">
 
@@ -3214,7 +3214,7 @@ Products above `4294967295` return `4294967295`.
 
 ### saturating_sub
 
-Returns `a - b`, clamped to the type's range instead of wrapping around.
+Returns `a - b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_sub" data-axes="type">
 
@@ -3343,7 +3343,7 @@ Differences below `0` return `0`.
 ### unsigned_abs
 
 Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
-Unlike `abs`, it is correct for the most negative value.
+Handles the most negative value correctly.
 
 <div class="nibe-variants" data-family="unsigned_abs" data-axes="type">
 
@@ -4670,7 +4670,7 @@ For example, to give priority to the candidate with the smaller
 `cmp_ratio_u32(rank_a, weight_a, rank_b, weight_b) < 0i`. A larger weight
 never lowers a candidate’s priority for a fixed rank. With uniformly random
 ranks, a candidate with twice another's weight comes first with probability close
-to 3/4, not 2/3: priority grows with weight, but not in proportion to it.
+to 3/4: priority grows nonlinearly with weight.
 
 <div class="nibe-variants" data-family="cmp_ratio_u32" data-axes="">
 
@@ -4705,7 +4705,7 @@ overflow-free test references.
 - `add_carry` and `sub_borrow` add or subtract with a [carry or borrow](https://en.wikipedia.org/wiki/Carry_%28arithmetic%29) word, so multi-word
   numbers can be processed one 32-bit word at a time, least significant word first. Their
   result is `vec2u(word, carry)`, where `y` is the carry or borrow count to pass to the
-  next word, not a high word.
+  next word.
 
 
 <h3 id="math-integer-wide-wide-integer-types">Wide integer types</h3>
@@ -5756,8 +5756,8 @@ WGSL implementations may evaluate `mix` as
 `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 forms must be finite. This limits how far `t` may extrapolate.
 
-Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-to, but not guaranteed to equal, the corner values: when corners differ
+Follows WGSL `f32` evaluation of `mix`. The results at the corners
+approximate the corner values: when corners differ
 greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 <div class="nibe-variants" data-family="bilinear" data-axes="type">
@@ -5834,8 +5834,7 @@ Requires `0 < power <= 64`.
 Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-equal, `0` and `1`.
+error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 
 Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 which is outside its finite-math rules. A result of `0` there has been
@@ -6046,7 +6045,7 @@ Returns `t^3`, the cube of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
 Follows the same curve as `ease_in` with power `3`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -6282,8 +6281,7 @@ Requires `0 < power <= 64`.
 Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-equal, `0` and `1`.
+error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 
 Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 which is outside its finite-math rules. A result of `0` there has been
@@ -6507,8 +6505,7 @@ end at `0.5`, and `ease_out_cubic` over the second half.
 The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `3`, computed by multiplication instead
-of `pow`.
+`ease_in_out` with power `3`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `3`, but the
 curvature jumps there from `12` to its negative.
@@ -6743,8 +6740,7 @@ end at `0.5`, and `ease_out_quadratic` over the second half.
 The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `2`, computed by multiplication instead
-of `pow`.
+`ease_in_out` with power `2`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `2`, but the
 curvature jumps there from `4` to its negative.
@@ -6818,8 +6814,7 @@ end at `0.5`, and `ease_out_quartic` over the second half.
 The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `4`, computed by multiplication instead
-of `pow`.
+`ease_in_out` with power `4`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `4`, but the
 curvature jumps there from `24` to its negative.
@@ -6893,8 +6888,7 @@ end at `0.5`, and `ease_out_quintic` over the second half.
 The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `5`, computed by multiplication instead
-of `pow`.
+`ease_in_out` with power `5`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `5`, but the
 curvature jumps there from `40` to its negative.
@@ -6965,7 +6959,7 @@ Returns `t^2`, the square of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
 Follows the same curve as `ease_in` with power `2`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7033,7 +7027,7 @@ Returns `t^4`, the fourth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
 Follows the same curve as `ease_in` with power `4`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7101,7 +7095,7 @@ Returns `t^5`, the fifth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
 Follows the same curve as `ease_in` with power `5`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7180,8 +7174,7 @@ Requires `0 < power <= 64`.
 Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
 power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
 largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` are close to, but not guaranteed to
-equal, `0` and `1`.
+error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
 
 Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
 which is outside its finite-math rules. A result of `0` there has been
@@ -7400,7 +7393,7 @@ down as it reaches `1`. It is `ease_in_cubic` turned upside down and
 reversed in time.
 
 Follows the same curve as `ease_out` with power `3`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7621,7 +7614,7 @@ down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
 reversed in time.
 
 Follows the same curve as `ease_out` with power `2`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7690,7 +7683,7 @@ down as it reaches `1`. It is `ease_in_quartic` turned upside down and
 reversed in time.
 
 Follows the same curve as `ease_out` with power `4`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -7759,7 +7752,7 @@ down as it reaches `1`. It is `ease_in_quintic` turned upside down and
 reversed in time.
 
 Follows the same curve as `ease_out` with power `5`, computed by
-multiplication instead of `pow`.
+multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
 `|t| <= 2^23`, so that every intermediate stays finite.
@@ -8222,8 +8215,7 @@ value elsewhere, including outside the range from `a` to `b`.
 Requires `a` to differ from `b` in every component.
 
 Follows WGSL `f32` evaluation: both subtractions are correctly rounded and the
-division is within 2.5 ULP. The results at `a` and `b` are close to, but not
-guaranteed to equal, `0` and `1`.
+division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 
 <div class="nibe-variants" data-family="inverse_lerp" data-axes="type">
 
@@ -8296,8 +8288,8 @@ how far `value` may extrapolate.
 
 Follows WGSL `f32` evaluation. The error in `t`, a few ULP, is scaled by
 `|out_b - out_a|`, and `mix` adds rounding of its own, so results near zero can
-have a large relative error. The results at `in_a` and `in_b` are close to, but
-not guaranteed to equal, `out_a` and `out_b`.
+have a large relative error. The results at `in_a` and `in_b` approximate
+`out_a` and `out_b`.
 
 <div class="nibe-variants" data-family="remap" data-axes="type">
 
@@ -8513,8 +8505,8 @@ WGSL implementations may evaluate `mix` as
 `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
 forms must be finite. This limits how far `t` may extrapolate.
 
-Follows WGSL `f32` evaluation of `mix`. The results at the corners are close
-to, but not guaranteed to equal, the corner values: when corners differ
+Follows WGSL `f32` evaluation of `mix`. The results at the corners
+approximate the corner values: when corners differ
 greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 <div class="nibe-variants" data-family="trilinear" data-axes="type">

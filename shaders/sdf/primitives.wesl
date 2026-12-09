@@ -653,7 +653,7 @@ public fn sdf_triangular_prism_vec3f(point: vec3f, apothem: f32, half_height: f3
 ///   can be much less deep than the true distance.
 /// - When `2 * half_thickness` equals a component of `half_extents`,
 ///   opposite bars just touch on the middle plane across that axis, and
-///   the result is zero there instead of negative.
+///   the result is zero there.
 ///
 @must_use
 public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness: f32) -> f32 {
@@ -698,7 +698,7 @@ public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness:
 ///   than the true distance, most of all in a strongly flattened or
 ///   elongated ellipsoid.
 ///
-/// The result's gradient changes length, but not direction, as it crosses
+/// The result's gradient keeps its direction and changes length as it crosses
 /// the surface. For the most consistent normals, estimate them from points
 /// just outside, as a ray march does.
 ///
@@ -742,7 +742,7 @@ public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness:
 /// For a sheet around the surface, pass the bound to `sdf_shell_f32` in
 /// `sdf::operators`. The sheet is thicker where the field changes slowly,
 /// so its thickness varies over the surface: `half_thickness` sets the
-/// thinnest part, not a uniform wall.
+/// thinnest part.
 ///
 /// The result is within about $`3 \cdot 2^{-10} / |scale|`$ of the exact
 /// field for the rounded phase `point * scale / tau`; this accounts for the

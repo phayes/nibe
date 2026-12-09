@@ -115,8 +115,8 @@ struct HashInsert { status: u32, entry_word: u32 }
   entries for `insert_if_absent`, never-used or erased ones for
   `insert_exclusive`.
 - **Probe limit** is a separate result, returned only by variants that cap
-  the number of entries probed. It means "stopped early", not "full" or
-  "missing".
+  the number of entries probed. It means "stopped early"; table fullness and key
+  presence remain undetermined.
 - A weak compare-and-exchange that fails spuriously is retried at the same
   entry. Moving on would leave a key behind an empty entry, where `find` stops.
   So probing visits at most `capacity` entries, but the number of retries is
@@ -190,7 +190,7 @@ does not depend on any fill limit; speed does.
 
 ## Wide keys through record IDs
 
-A key word can hold a 32-bit record ID instead of the key itself. The full
+A key word can hold a 32-bit record ID. The full
 key lives in a record array written in an earlier dispatch and not changed
 while the table is in use. An inserter claims an empty entry with its record
 ID. When the compare-and-exchange finds another record ID, it compares the
@@ -205,7 +205,7 @@ For tables built once and then queried, at high load. Based on
 [BGHT](https://github.com/owensgroup/BGHT) and
 [CUDPP](https://github.com/cudpp/cudpp) (Alcantara et al.).
 
-- Buckets of a fixed number of slots, not tied to the subgroup width. Each key
+- Buckets with a fixed slot count chosen independently of subgroup width. Each key
   has two or three candidate buckets, from separately seeded hashes.
 - Each slot holds one atomic `u32`: the key, or a record ID. Values live in
   records that never move, so moving an entry is one atomic word and callers
@@ -268,8 +268,7 @@ hashing.
 
 ## Open questions
 
-- Final function names, and whether `insert_exclusive` should require the key
-  to be absent instead of searching for it.
+- Final function names, and whether `insert_exclusive` should require the key to be absent and skip the search.
 - Whether erase takes a single fill value for all value words, or the caller
   always runs its own cleanup using the returned entry.
 - Probe-limited variants: separate functions, or a limit parameter on each.

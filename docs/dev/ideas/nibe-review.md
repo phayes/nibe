@@ -14,7 +14,7 @@ The main risk is expanding the catalogue before settling numerical semantics, pu
 
 | Priority | Finding | Recommended action |
 | --- | --- | --- |
-| High | The current CI workflow validates shaders but does not run the GPU correctness suite. | Add GPU execution to CI when practical; evaluate a software Vulkan adapter for routine tests and use real hardware for release validation. |
+| High | The current CI workflow is limited to shader validation. | Add GPU execution to CI when practical; evaluate a software Vulkan adapter for routine tests and use real hardware for release validation. |
 | Medium | GPU test execution uses an indefinite device poll. | Consider configurable timeouts and process isolation as concurrent algorithms become more complex. |
 | Resolved | Approximate equality: finite-input semantics, inconsistent result shapes, and missing relative tolerance. Resolved by the `approx_eq`, `approx_eq_abs`, `approx_eq_rel`, and `approx_eq_each` families. | See §1.1. |
 | Deferred | Scratch composition: resolved by `nibe::collectives::scratch`, whose shared one-, two-, and four-word size classes replace per-type arrays; an entry point pays once per class it uses. Caller-provided scratch remains open. | Keep library-owned scratch and the scratch-user rules in the contract guide. Defer caller-provided scratch until `unrestricted_pointer_parameters` is more widely available; review NVIDIA CUB for design ideas. |
@@ -32,7 +32,14 @@ Resolved. The original single absolute-tolerance family promised NaN and infinit
 | `approx_eq_rel` | Relative tolerance; one `bool` |
 | `approx_eq_each` | Combined tolerance per component; a boolean mask, or a 0/1 f32 matrix for matrices |
 
-A component matches when `abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b)))`. This is the max form, not the sum form, and it is symmetric in `a` and `b`. A whole value matches when every component does, not by a norm. The contract requires finite inputs and finite `a - b`, a finite nonnegative `abs_tol`, and `rel_tol` in `[0, 1]` so the relative bound cannot overflow. NaNs and infinities are outside the input domain. Relative bounds may flush to zero near zero, which the documentation addresses by recommending a positive `abs_tol` floor.
+A component matches when
+`abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b)))`. This is the max
+form, and it is symmetric in `a` and `b`. A whole value matches when every
+component does. The contract requires finite inputs and finite `a - b`, a finite
+nonnegative `abs_tol`, and `rel_tol` in `[0, 1]` so the relative bound cannot
+overflow. NaNs and infinities are outside the input domain. Relative bounds may
+flush to zero near zero, which the documentation addresses by recommending a
+positive `abs_tol` floor.
 
 Deferred: per-component tolerance vectors.
 
@@ -61,9 +68,19 @@ The original composition issue, separate live scratch arrays for each collective
 
 Keep the convenient self-contained collective API with library-owned scratch allocation. Explicitly defer caller-provided scratch and related scratch-sharing interfaces until the WGSL language extension [`unrestricted_pointer_parameters`](https://www.w3.org/TR/WGSL/#language-extension-unrestricted_pointer_parameters) is more widely available across Nibe’s target toolchains and implementations, and real consumer workloads justify the additional complexity.
 
-Review [NVIDIA CUB](https://nvidia.github.io/cccl/cub/) for design ideas, particularly its block-level collectives, internally allocated versus caller-provided temporary storage, storage reuse, and synchronization contracts. Treat CUB as an API design reference rather than a direct implementation model, since CUDA and WGSL have different memory and pointer capabilities.
+Review [NVIDIA CUB](https://nvidia.github.io/cccl/cub/) for design ideas,
+particularly its block-level collectives, internally allocated versus
+caller-provided temporary storage, storage reuse, and synchronization contracts.
+Treat CUB as an API design reference, since CUDA and WGSL have different memory
+and pointer capabilities.
 
-All reductions together use `4 * WORKGROUP_SIZE` bytes of shared scratch, whatever their types and operations. The host supplies the total directly or derives it from X/Y/Z; it must match the entry point’s invocation count. Tests cover one-lane, odd, prime, and power-of-two totals, as well as dimensional consumers. The CLI configuration matrix lives in `src/test_command.rs`; it is test coverage, not a restriction on library sizes.
+All reductions together use `4 * WORKGROUP_SIZE` bytes of shared scratch,
+whatever their types and operations. The host supplies the total directly or
+derives it from X/Y/Z; it must match the entry point’s invocation count. Tests
+cover one-lane, odd, prime, and power-of-two totals, as well as dimensional
+consumers. The CLI configuration matrix lives in `src/test_command.rs`; it
+defines the tested sizes. The library accepts other sizes that meet its
+contracts.
 
 ## 2. Architecture and public API
 
@@ -71,13 +88,16 @@ Source: [architecture.md](https://github.com/phayes/nibe/blob/master/docs/dev/ar
 
 Retain the following architectural decisions:
 
-- MiniJinja as an offline authoring and specialization tool, not a consumer dependency.
+- MiniJinja as an offline authoring and specialization tool.
 - Committed generated WESL, with templates as the authoritative source.
 - A central type registry and predictable concrete names such as `div_ceil_u32`, `div_ceil_vec3i` and `reduce_sum_f32`.
 - Separation of portable shader functions from host-specific orchestration.
 - A baseline without mandatory optional GPU capabilities; optional subgroup reductions selected at link time.
 
-Use `{operation}_{type}` for concrete type variants. Workgroup size is a pipeline override, not part of the function name. Document execution scope when several implementations of an operation exist. Keep specialization policy consistent without introducing an unnecessarily elaborate template DSL.
+Use `{operation}_{type}` for concrete type variants. Workgroup size is a
+pipeline override. Document execution scope when several implementations of an
+operation exist. Keep specialization policy consistent without introducing an
+unnecessarily elaborate template DSL.
 
 Classify execution independently from shader stage:
 
@@ -117,7 +137,10 @@ libraries must match the intended numerical and overflow contracts.
 
 Current CI checks formatting, Clippy, Rust tests and shader validation. It does not invoke `nibe test`. Compilation and Naga validation are necessary but cannot establish numerical or synchronization correctness on hardware.
 
-Evaluate routine software-adapter GPU testing and separate real-hardware validation. Report unavailable GPU execution as not run, not passed. Before claiming broad portability, verify representative shaders across actual supported backends and both Rust and JavaScript WESL toolchains.
+Evaluate routine software-adapter GPU testing and separate real-hardware
+validation. Report unavailable GPU execution as not run. Before claiming broad
+portability, verify representative shaders across actual supported backends and
+both Rust and JavaScript WESL toolchains.
 
 Targeted runtime-only tests for compiler and hardware numerical discrepancies can be added later if needed.
 
@@ -138,7 +161,11 @@ The planned generated documentation, family/variant annotations and progressive 
 /// Requires positive WORKGROUP_SIZE matching the entry point.
 ```
 
-Use WESL conditional compilation for optional capabilities rather than introducing separate capability metadata. Start with the fields required for reliable documentation. Avoid over-engineering a metadata schema before it has consumers. Human-readable contracts should remain authoritative and complete enough to explain resource layout, aliasing, participation, synchronization and numerical assumptions.
+Use WESL conditional compilation for optional capabilities. Start with the
+fields required for reliable documentation. Avoid over-engineering a metadata
+schema before it has consumers. Human-readable contracts should remain
+authoritative and complete enough to explain resource layout, aliasing,
+participation, synchronization and numerical assumptions.
 
 The current [README](https://github.com/phayes/nibe/blob/master/README.md) mainly addresses contributors. Add a consumer-facing description, experimental status, supported toolchains and a minimal import example once packaging is available:
 
@@ -184,4 +211,10 @@ The broader existing roadmap is a useful catalogue, but should not become a prer
 
 ## Review scope and limitations
 
-This is a static review of selected repository files in the current workspace, including architecture, roadmap, generation, validation, CI, test harness and representative shader templates. The compiler, GPU tests and benchmarks were not run. Not every Rust source file was audited. Current WESL packaging APIs and backend-specific behaviour were not independently verified. Proposed API names are illustrative. Resource composition and portability concerns are design risks, not experimentally reproduced failures.
+This is a static review of selected repository files in the current workspace,
+including architecture, roadmap, generation, validation, CI, test harness and
+representative shader templates. The compiler, GPU tests and benchmarks were not
+run. Not every Rust source file was audited. Current WESL packaging APIs and
+backend-specific behaviour were not independently verified. Proposed API names
+are illustrative. Resource composition and portability concerns are design
+risks.

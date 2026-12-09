@@ -58,8 +58,8 @@ fn test_tint_preserve_luminance_half_vec3f() -> vec3<bool> {
 @expects(vec4<bool>(true))
 fn test_tint_preserve_luminance_keeps_luminance_vec3f() -> vec4<bool> {
     // Every amount keeps luminance 0.3573, including extrapolation past 1.
-    // A greenish tint checks that the weights, not the tint's scale, set the
-    // result. Amount 0 returns the input exactly. The tolerances add 5e-7 to
+    // A greenish tint checks that the weights set the result. Amount 0 returns
+    // the input exactly. The tolerances add 5e-7 to
     // the documented bound for the check's own `luminance_vec3f` call.
     // Extrapolating mixes terms of opposite sign, so that check allows twice
     // the rounding error.

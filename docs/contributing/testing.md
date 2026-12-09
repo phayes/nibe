@@ -231,7 +231,7 @@ with the WESL `subgroups` flag off, and `subgroups`, with it on and subgroup
 operations allowed. `nibe check` compiles both modes without a GPU.
 `nibe test` runs both when the adapter supports `SUBGROUP`; otherwise it
 reports every test in the `subgroups` mode as skipped and still runs `plain`.
-Subgroup sizes are chosen by the GPU, not set by pipeline overrides.
+Subgroup sizes are chosen by the GPU.
 
 `nibe test` also tries **257, 511, 512, 1023, and 1024** invocations. Each
 test at one of these sizes runs only if it fits the device's limits, such as
@@ -277,11 +277,11 @@ For nested algorithms, acquire a parent region, write distinctive values,
 call a real collective, and check the parent values from another lane against
 independent expectations. Check the child result too, release the parent, and
 repeat to exercise reuse. Size the pool for overlapping live allocations.
-A test must fail if a child writes at offset zero instead of its acquired base.
+A test must fail if a child ignores its acquired base and writes at offset zero.
 Test the ordinary and atomic capacities independently, including zero requests,
 exhaustion, nonzero offsets and reverse-order release.
 
-Write ordinary functions, not `@compute` entry points. Test modules can
+Write tests as ordinary functions. Test modules can
 declare storage buffers, as the next section describes, but no other resource
 bindings. See the [workgroup integration guide](../workgroup.md)
 for more about workgroup configuration.

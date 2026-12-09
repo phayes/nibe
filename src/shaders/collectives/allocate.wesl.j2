@@ -51,7 +51,8 @@
 //! - Use `allocate_ranges` when each lane needs its own space and the order does
 //!   not matter. For output in lane order, call `allocate_ranges_ordered` the same
 //!   way; it is slower.
-//! - `total` is the same on every lane but not workgroup-uniform. Before branching
+//! - `total` is the same on every lane. WGSL treats it as potentially
+//!   nonuniform. Before branching
 //!   on it around more collectives, publish it with `broadcast_u32` from
 //!   `nibe_gpu::collectives::broadcast`:
 //!
@@ -72,8 +73,8 @@ public struct RangeAllocation {
     /// This lane's first slot. Its range is `offset` up to, but not including,
     /// `offset + count`.
     offset: u32,
-    /// The sum of every lane's `count`, modulo 2^32. The same on every lane, but
-    /// not workgroup-uniform.
+    /// The sum of every lane's `count`, modulo 2^32. The same on every lane;
+    /// WGSL treats it as potentially nonuniform.
     total: u32,
 }
 
@@ -96,8 +97,9 @@ public struct RangeAllocation {
 /// There is no ordering guarantee: offsets need not follow `ctx.index`, and there
 /// is no guarantee of the same order between runs, feature settings or adapters.
 ///
-/// `offset` may differ between lanes. `total` is the same on every lane but not
-/// workgroup-uniform; publish it with `broadcast_u32(result.total, 0u, ctx)` from
+/// `offset` may differ between lanes. `total` is the same on every lane. To
+/// establish workgroup uniformity, publish it with
+/// `broadcast_u32(result.total, 0u, ctx)` from
 /// `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///
@@ -159,12 +161,13 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation 
 /// If the sum reaches 2^32, this is not detected: `total` and the offsets wrap
 /// modulo 2^32, and ranges overlap.
 ///
-/// `offset` may differ between lanes. `total` is the same on every lane but not
-/// workgroup-uniform; publish it with `broadcast_u32(result.total, 0u, ctx)` from
+/// `offset` may differ between lanes. `total` is the same on every lane. To
+/// establish workgroup uniformity, publish it with
+/// `broadcast_u32(result.total, 0u, ctx)` from
 /// `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///
-/// For the running sum through each lane instead of before it, use
+/// For the running sum through each lane, use
 /// `inclusive_scan_sum_total_u32` in `nibe_gpu::collectives::scan`.
 ///
 /// Cost: that of `inclusive_scan_sum_total_u32`.

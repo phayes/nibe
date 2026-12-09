@@ -5,7 +5,7 @@ import nibe_gpu::bits::field::parity_{{ t.name }};
 {#
   Each case gives a test name, an input value, and the expected parity.
   Several results differ from the input's lowest bit, catching implementations
-  that return that bit instead of counting whether the set bits are odd or even.
+  that incorrectly use that bit as the parity.
 #}
 {% set cases = [
     ("zero", "0x00000000u", "0u"),
@@ -29,8 +29,7 @@ fn test_parity_{{ name }}_u32() -> u32 {
 {% endfor %}
 
 {#
-  Vector components alternate between odd and even parity. This catches mixing
-  components with different parity, but not swaps between components with equal parity.
+  Vector components alternate between odd and even parity. This catches mixing components with different parity. Swaps between equal-parity components preserve the expected result.
 #}
 {% set lane_value = ["0x80000000u", "0x00000003u", "0x12345678u", "0xFFFFFFFFu"] %}
 {% set lane_expected = ["1u", "0u", "1u", "0u"] %}

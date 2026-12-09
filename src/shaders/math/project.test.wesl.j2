@@ -12,8 +12,7 @@ const tol = 0.000004;
 {% for t in vectors %}
 {% set n = t.lanes %}
 {#
-  Per width: `onto` is off-axis and not unit length, so dividing by its length
-  instead of its squared length, or swapping the arguments, changes the result.
+  Per width: `onto` is off-axis and not unit length, so incorrectly dividing by its length or swapping the arguments changes the result.
   `along` is the expected projection and `across` the expected rejection.
 #}
 {% set onto = {2: [2, 2], 3: [1, 2, 2], 4: [1, 1, 1, 1]}[n] %}

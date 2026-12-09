@@ -223,7 +223,7 @@ public fn box_half_extents_{{ t.name }}(box: Box_{{ t.name }}) -> {{ t.wgsl }} {
 /// distance to each side along each axis. Its corners are
 /// `centre - half_extents` and `centre + half_extents`.
 ///
-/// A zero half-extent makes the box flat along that axis, but not empty.
+/// A zero half-extent makes a nonempty box flat along that axis.
 /// Use `box_empty_{{ t.name }}` for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.

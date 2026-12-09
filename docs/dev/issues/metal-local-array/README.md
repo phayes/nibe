@@ -92,7 +92,7 @@ fast math: 4.984375 3.3333333 4.625 3.0
 ```
 
 `b.mean` should be `14 / 3 = 4.6666665`. `4.625` is what the pushes of `4, 5,
-5` give when the third divides by 4 instead of 3, while `b.count` still reads 3.
+5` give when the third incorrectly divides by 4, while `b.count` still reads 3.
 The final value follows from that `b.mean`.
 
 A model of the computation on the CPU confirms this for every wrong output
@@ -112,7 +112,7 @@ pushes appear to read the first call's count in place of their own.
 The trigger is fragile. In `reduced.metal` each of these changes alone gives
 the correct `5.0`:
 
-- an array of 16 floats instead of 32;
+- reducing the array from 32 floats to 16;
 - `__attribute__((noinline))` on `over`;
 - writing `if (i < end)` in place of the copy `uint _e7 = i; if (_e7 < end)`;
 - a constant in place of the count-based merge weight, or any simpler merge
@@ -160,8 +160,7 @@ Apple M1 Max Version 26.7.3 (Build 25G342)
 
 The expected first value is `5.0`. The `.metal` files declare their output as
 `[[user(fake0)]]`, as Naga writes it; `run.swift` rewrites that to
-`[[buffer(0)]]` before compiling. Delete the built `run` binary afterwards; it
-is not part of the repository.
+`[[buffer(0)]]` before compiling. Delete the temporary `run` binary afterwards.
 
 ## Results
 
@@ -183,8 +182,8 @@ What the results establish:
   result is correct.
 - **The array size matters.** See the table below.
 - **The index clamp is not needed.** Naga clamps every run-time index
-  (`metal::min(i, N - 1)`) to keep reads in bounds. Removing the clamp fixes
-  the `vec4f` case but not the 32-float case, so the clamp makes the defect
+  (`metal::min(i, N - 1)`) to keep reads in bounds. Removing the clamp fixes the
+  `vec4f` case; the 32-float case still fails, so the clamp makes the defect
   more likely without being its cause.
 
 ### Array sizes
@@ -237,7 +236,7 @@ described above, or check out a commit before the workaround.
   `online_stats_push` or `online_covariance_push` calls with constant indices,
   such as `samples[6]`, and the `push_samples`, `stats_over`, `push_pairs` and
   `covariance_over` helpers are removed. There is no run-time index into a
-  local array left. This removes the trigger, not just one form of it.
+  local array left. This removes the trigger.
 - **One array by pointer.** The test declares `var samples` (or `var xs`,
   `var ys`) once and passes `&samples` to the helpers, which index
   `(*samples)[i]` without copying. This keeps the loop but matches a form that

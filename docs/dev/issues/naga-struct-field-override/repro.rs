@@ -10,7 +10,7 @@
 //
 //     A let struct, field to call: ERR Function [1] 'matches' is invalid
 //     B no override use: ok
-//     C builtin instead of call: ok
+//     C builtin comparison: ok
 //     D helper function: ok
 
 use naga::valid::{Capabilities, ValidationFlags, Validator};
@@ -42,11 +42,11 @@ fn matches(actual: Pair) -> bool {{ let want = Pair(5u, 1.0); return near(actual
     run("B no override use", &format!("{HEAD}
 fn matches(actual: Pair) -> bool {{ let want = Pair(5u, 1.0); return near(actual.b, want.b); }}
 @compute @workgroup_size(1) fn main() {{ out[0] = u32(matches(Pair(out[0], 1.0))); }}"));
-    // C: the field compared with builtins instead of passed to a call.
+    // C: the field compared directly with builtins.
     run("C builtin instead of call", &format!("{HEAD}
 fn matches(actual: Pair) -> bool {{ let want = Pair(5u, 1.0); return abs(actual.b - want.b) < 0.5; }}
 @compute @workgroup_size(1) fn main() {{ out[0] = u32(matches(Pair(W, 1.0))); }}"));
-    // D: the struct returned by a helper function instead of written as a literal.
+    // D: the struct returned by a helper function.
     run("D helper function", &format!("{HEAD}
 fn want_pair() -> Pair {{ return Pair(5u, 1.0); }}
 fn matches(actual: Pair) -> bool {{ let want = want_pair(); return near(actual.b, want.b); }}

@@ -64,8 +64,8 @@ public fn bitset_try_clear(words: {{ pointer }}, first_word: u32, bit: u32) -> b
 ///
 /// It takes the lowest such bit that is clear when it looks. When another
 /// invocation sets that bit first, it moves on to the next candidate, so it
-/// tries each candidate at most once. A result of `32` therefore means no
-/// candidate was clear when tried, not that the word is full now: another
+/// tries each candidate at most once. A result of `32` therefore means every
+/// candidate was occupied when tried: another
 /// invocation may have cleared one since.
 ///
 /// Use `candidates` to keep the claim inside the bitset (see
@@ -114,8 +114,8 @@ public fn bitset_claim_in_word(words: {{ pointer }}, at: u32, candidates: u32) -
 ///   invocation index instead (see the module example).
 /// - A successful claim makes this invocation the bit's owner, as for
 ///   `bitset_try_set`.
-/// - `bitset_none` means it found no clear bit when it looked at each word,
-///   not that the bitset is full: another invocation may have cleared a bit
+/// - `bitset_none` means it found no clear bit when it looked at each word:
+///   another invocation may have cleared a bit
 ///   since.
 ///
 /// When `bits` is `0`, it returns `bitset_none` without accessing `words`,
@@ -158,8 +158,8 @@ public fn bitset_claim(words: {{ pointer }}, first_word: u32, bits: u32, start: 
 /// Returns how many of the `bits` bits of the bitset whose first word is
 /// `(*words)[first_word]` are set.
 ///
-/// Ignores the unused bits past the end of the last word. Each word is read
-/// atomically, but not all at the same moment: while other invocations change
+/// Ignores the unused bits past the end of the last word. Each word is read in
+/// a separate atomic operation: while other invocations change
 /// the bitset, the total may match no single state of it.
 ///
 /// Requires `first_word + bitset_word_count(bits)` to fit in `u32` and to be at

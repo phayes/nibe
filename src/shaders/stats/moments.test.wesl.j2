@@ -18,14 +18,13 @@ import nibe_gpu::stats::moments::{OnlineMoments_{{ t.name }}, online_moments_ini
 //   data offset by `100` and `1000`;
 // - skewness and excess kurtosis within an absolute 2^-12, or 2^-9 and 2^-8
 //   for data offset by `100` and `1000`. Skewness of symmetric data is zero, so
-//   these use absolute rather than relative ranges.
+//   these use absolute ranges.
 // In 300 trials of every build order below, a model that rounds each operation
 // by up to one ULP (one representable step) in either direction, and each
 // division or square root by up to three, stayed at least eight times inside
 // every range. Larger
 // offsets need more allowance because rounding the mean loses small
-// differences between samples. These allowances apply only to these tests;
-// they do not promise an error bound for callers.
+// differences between samples. These allowances apply only to these tests.
 
 // Each dataset has eight samples. The exact statistics are:
 // - `spread`: samples `2, 4, 4, 4, 5, 5, 7, 9`; mean `5`, `m2 = 32`,
@@ -228,7 +227,7 @@ fn test_online_moments_small_count_ignores_sums_{{ t.name }}() -> vec4<bool> {
 
 // Pushing the same value three times leaves every sum exactly zero, since
 // each difference from the mean is zero. Skewness and kurtosis must then be
-// zero, not `-3`.
+// zero.
 @expects(vec3<bool>(true))
 fn test_online_moments_constant_samples_{{ t.name }}() -> vec3<bool> {
     var moments = online_moments_init_{{ t.name }}();

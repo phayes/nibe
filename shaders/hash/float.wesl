@@ -11,8 +11,8 @@
 //! Vector inputs are converted one component at a time.
 //!
 //! These conversions do not scramble the input. For pseudo-random results,
-//! pass a hash, such as one from `nibe_gpu::hash::integer`, rather than a raw
-//! counter or coordinate. Both ignore the low 8 bits, so inputs from `0`
+//! pass a hash, such as one from `nibe_gpu::hash::integer`. Both ignore the low
+//! 8 bits, so inputs from `0`
 //! through `255` all map to `0.0`.
 
 /// Returns a floating-point value from hash bits, at least `0.0` and strictly
@@ -101,7 +101,7 @@
 /// `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 /// `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
 /// Uniformly distributed input bits give equal chances for each of the 2^24
-/// possible results, so the mean is `-2^-24` rather than exactly zero.
+/// possible results, so the mean is `-2^-24`.
 ///
 /// @family hash_to_signed_unit
 /// @variant type=f32
@@ -121,7 +121,7 @@
 /// `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 /// `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
 /// Uniformly distributed input bits give equal chances for each of the 2^24
-/// possible results, so the mean is `-2^-24` rather than exactly zero.
+/// possible results, so the mean is `-2^-24`.
 ///
 /// @family hash_to_signed_unit
 /// @variant type=vec2f
@@ -141,7 +141,7 @@
 /// `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 /// `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
 /// Uniformly distributed input bits give equal chances for each of the 2^24
-/// possible results, so the mean is `-2^-24` rather than exactly zero.
+/// possible results, so the mean is `-2^-24`.
 ///
 /// @family hash_to_signed_unit
 /// @variant type=vec3f
@@ -161,7 +161,7 @@
 /// `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 /// `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
 /// Uniformly distributed input bits give equal chances for each of the 2^24
-/// possible results, so the mean is `-2^-24` rather than exactly zero.
+/// possible results, so the mean is `-2^-24`.
 ///
 /// @family hash_to_signed_unit
 /// @variant type=vec4f

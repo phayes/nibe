@@ -16,8 +16,8 @@
 // compiler can see, from `4294967168` upward, and the divisor is known only
 // when the shader runs. For example, `4294967291u / d` with `d == 1u` returns
 // `4294967294`. A constant reaches these functions whenever a caller passes a
-// literal and the call is inlined. The defect is in Apple's GPU compiler, not
-// in wgpu or Naga, and fast math does not affect it. It was observed on an
+// literal and the call is inlined. The defect is in Apple's GPU compiler and
+// occurs with fast math both enabled and disabled. It was observed on an
 // Apple M1 Max with macOS 26.5.2 and 26.7.3. Every public unsigned division
 // and remainder in Nibe whose dividend may be such a constant goes through
 // this function, directly or through `div_floor`.
@@ -55,8 +55,8 @@ fn floor_quotient_u32(value: u32, divisor: u32) -> u32 {
 // compiler can see, from `4294967168` upward, and the divisor is known only
 // when the shader runs. For example, `4294967291u / d` with `d == 1u` returns
 // `4294967294`. A constant reaches these functions whenever a caller passes a
-// literal and the call is inlined. The defect is in Apple's GPU compiler, not
-// in wgpu or Naga, and fast math does not affect it. It was observed on an
+// literal and the call is inlined. The defect is in Apple's GPU compiler and
+// occurs with fast math both enabled and disabled. It was observed on an
 // Apple M1 Max with macOS 26.5.2 and 26.7.3. Every public unsigned division
 // and remainder in Nibe whose dividend may be such a constant goes through
 // this function, directly or through `div_floor`.
@@ -94,8 +94,8 @@ fn floor_quotient_vec2u(value: vec2u, divisor: vec2u) -> vec2u {
 // compiler can see, from `4294967168` upward, and the divisor is known only
 // when the shader runs. For example, `4294967291u / d` with `d == 1u` returns
 // `4294967294`. A constant reaches these functions whenever a caller passes a
-// literal and the call is inlined. The defect is in Apple's GPU compiler, not
-// in wgpu or Naga, and fast math does not affect it. It was observed on an
+// literal and the call is inlined. The defect is in Apple's GPU compiler and
+// occurs with fast math both enabled and disabled. It was observed on an
 // Apple M1 Max with macOS 26.5.2 and 26.7.3. Every public unsigned division
 // and remainder in Nibe whose dividend may be such a constant goes through
 // this function, directly or through `div_floor`.
@@ -133,8 +133,8 @@ fn floor_quotient_vec3u(value: vec3u, divisor: vec3u) -> vec3u {
 // compiler can see, from `4294967168` upward, and the divisor is known only
 // when the shader runs. For example, `4294967291u / d` with `d == 1u` returns
 // `4294967294`. A constant reaches these functions whenever a caller passes a
-// literal and the call is inlined. The defect is in Apple's GPU compiler, not
-// in wgpu or Naga, and fast math does not affect it. It was observed on an
+// literal and the call is inlined. The defect is in Apple's GPU compiler and
+// occurs with fast math both enabled and disabled. It was observed on an
 // Apple M1 Max with macOS 26.5.2 and 26.7.3. Every public unsigned division
 // and remainder in Nibe whose dividend may be such a constant goes through
 // this function, directly or through `div_floor`.

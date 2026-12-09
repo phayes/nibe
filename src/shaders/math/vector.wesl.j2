@@ -96,7 +96,7 @@ const min_angle_part = 1.1754943508222875e-38;
 // (nonnegative) and `cosine`, or 0 when both are below 2^-126.
 fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
     // Reduce to `atan` of a ratio in [0, 1]. WGSL bounds the accuracy of `atan`
-    // for every input, but not that of `atan2` when either operand is zero.
+    // for every input.
     let abs_cosine = abs(cosine);
     let larger = max(sine, abs_cosine);
     let usable = larger >= min_angle_part;

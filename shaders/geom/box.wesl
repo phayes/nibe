@@ -205,7 +205,7 @@ public struct Box_vec2f {
 /// distance to each side along each axis. Its corners are
 /// `centre - half_extents` and `centre + half_extents`.
 ///
-/// A zero half-extent makes the box flat along that axis, but not empty.
+/// A zero half-extent makes a nonempty box flat along that axis.
 /// Use `box_empty_vec2f` for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.
@@ -892,7 +892,7 @@ public struct Box_vec3f {
 /// distance to each side along each axis. Its corners are
 /// `centre - half_extents` and `centre + half_extents`.
 ///
-/// A zero half-extent makes the box flat along that axis, but not empty.
+/// A zero half-extent makes a nonempty box flat along that axis.
 /// Use `box_empty_vec3f` for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.

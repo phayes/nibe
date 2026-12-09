@@ -201,7 +201,7 @@ public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direc
 {%- endmacro %}
 {% macro delta_rule(lo) -%}
 /// `previous` is clamped to [{{ lo }}, 1] and stored as the nearest whole number of
-/// `step`s from the decoded value, not from `value` itself, so its error doesn't
+/// `step`s from the decoded value, so its error doesn't
 /// add to the value's. A near-tie may round either way. Counts beyond the field's
 /// range, `-2^(delta_bits - 1)` to `2^(delta_bits - 1) - 1`, saturate at its ends.
 {%- endmacro %}

@@ -62,7 +62,7 @@
 //! Pass the entry point's total invocations per workgroup as `workgroup_size`.
 //! The examples use the shared `WORKGROUP_SIZE` override from
 //! `nibe_gpu::workgroup::context`; a fixed size works too. For a workgroup shaped `(8, 8,
-//! 1)`, pass `64`, not `8`. See [workgroup integration](../workgroup.md) for
+//! 1)`, pass `64`. See [workgroup integration](../workgroup.md) for
 //! configuring the shared overrides.
 //!
 //! ### Let the GPU size an indirect dispatch
@@ -156,7 +156,7 @@
 //! items. Invocations whose starting index is already at or beyond `count` do
 //! no work.
 //!
-//! Use `grid_stride_next` instead of an unchecked `i += stride`: near the end
+//! Use `grid_stride_next` to advance safely: near the end
 //! of the `u32` range, ordinary addition can wrap to a small index and keep the
 //! loop running. The stride must be positive; a zero stride never advances an
 //! in-range index.
@@ -177,7 +177,7 @@
 //! ### Respect size limits
 //!
 //! The helpers accept item counts up to `4294967295`. Indices and invocation
-//! counts that exceed that value saturate instead of wrapping. The bounds
+//! counts that exceed that value saturate. The bounds
 //! checks above reject saturated indices, and grid-stride iteration still
 //! terminates. This arithmetic support does not remove device limits on buffer
 //! sizes, workgroup sizes, or dispatch dimensions.
@@ -268,7 +268,7 @@ public fn linear_invocation_index(
     local_index: u32,
     workgroup_size: u32,
 ) -> u32 {
-    // Flatten the workgroup position and lane, saturating instead of wrapping.
+    // Flatten the workgroup position and lane, saturating on overflow.
     let slab = saturating_add_u32(workgroup_id.y, saturating_mul_u32(num_workgroups.y, workgroup_id.z));
     let group = saturating_add_u32(workgroup_id.x, saturating_mul_u32(num_workgroups.x, slab));
     return saturating_add_u32(saturating_mul_u32(group, workgroup_size), local_index);
