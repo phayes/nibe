@@ -1298,89 +1298,12 @@ result, and WGSL's uniformity analysis accepts it as workgroup-uniform. Use it
 to control branches or loops that call more collectives, which require all
 lanes to participate together.
 
-`reduce_argmin` and `reduce_argmax` also return the lowest `ctx.index` of a
-lane that holds the result, as a `LaneValue`.
+`reduce_argmin` and `reduce_argmax` take an index with each value, such as the
+position of the lane's element in the caller's data, and return the winning
+value with the lowest index passed alongside it, as a `ValueIndex`.
 
 `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
 one pass over the workgroup, in place of two separate calls.
-
-### LaneValue
-
-A workgroup's minimum or maximum `value` and the lane that holds it, from
-`reduce_argmin` or `reduce_argmax`.
-
-<div class="nibe-variants" data-family="LaneValue" data-axes="type">
-
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::LaneValue_f32">
-
-#### `nibe_gpu::collectives::reduce::LaneValue_f32`
-
-```wgsl
-public struct LaneValue_f32 {
-    value: f32,
-    index: u32,
-}
-```
-
-Fields:
-
-- `value: f32`
-
-  The minimum or maximum of all lanes' `value` contributions.
-
-- `index: u32`
-
-  The `ctx.index` of the lowest-indexed lane that passed `value`.
-
-</div>
-
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::LaneValue_i32">
-
-#### `nibe_gpu::collectives::reduce::LaneValue_i32`
-
-```wgsl
-public struct LaneValue_i32 {
-    value: i32,
-    index: u32,
-}
-```
-
-Fields:
-
-- `value: i32`
-
-  The minimum or maximum of all lanes' `value` contributions.
-
-- `index: u32`
-
-  The `ctx.index` of the lowest-indexed lane that passed `value`.
-
-</div>
-
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::LaneValue_u32">
-
-#### `nibe_gpu::collectives::reduce::LaneValue_u32`
-
-```wgsl
-public struct LaneValue_u32 {
-    value: u32,
-    index: u32,
-}
-```
-
-Fields:
-
-- `value: u32`
-
-  The minimum or maximum of all lanes' `value` contributions.
-
-- `index: u32`
-
-  The `ctx.index` of the lowest-indexed lane that passed `value`.
-
-</div>
-
-</div>
 
 ### MinMax
 
@@ -1743,6 +1666,84 @@ Fields:
 
 </div>
 
+### ValueIndex
+
+A workgroup's minimum or maximum `value` and the index passed with it, from
+`reduce_argmin` or `reduce_argmax`.
+
+<div class="nibe-variants" data-family="ValueIndex" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_f32">
+
+#### `nibe_gpu::collectives::reduce::ValueIndex_f32`
+
+```wgsl
+public struct ValueIndex_f32 {
+    value: f32,
+    index: u32,
+}
+```
+
+Fields:
+
+- `value: f32`
+
+  The minimum or maximum of all lanes' `value` contributions.
+
+- `index: u32`
+
+  The lowest `index` that a lane passed together with `value`.
+
+</div>
+
+<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_i32">
+
+#### `nibe_gpu::collectives::reduce::ValueIndex_i32`
+
+```wgsl
+public struct ValueIndex_i32 {
+    value: i32,
+    index: u32,
+}
+```
+
+Fields:
+
+- `value: i32`
+
+  The minimum or maximum of all lanes' `value` contributions.
+
+- `index: u32`
+
+  The lowest `index` that a lane passed together with `value`.
+
+</div>
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_u32">
+
+#### `nibe_gpu::collectives::reduce::ValueIndex_u32`
+
+```wgsl
+public struct ValueIndex_u32 {
+    value: u32,
+    index: u32,
+}
+```
+
+Fields:
+
+- `value: u32`
+
+  The minimum or maximum of all lanes' `value` contributions.
+
+- `index: u32`
+
+  The lowest `index` that a lane passed together with `value`.
+
+</div>
+
+</div>
+
 ### reduce_and
 
 Returns the bitwise AND of all lanes' `value` contributions to every lane.
@@ -1801,17 +1802,22 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32
 ### reduce_argmax
 
 Returns the maximum of all lanes' `value` contributions, and the lowest
-`ctx.index` of a lane that passed it, to every lane.
+`index` passed together with it, to every lane.
 Workgroup collective; compute stage only.
 
-When you only need the value, `reduce_max` is cheaper.
+`index` identifies the lane's `value` for the caller, such as the position of
+the lane's element in the caller's data. Pass `ctx.index` to get the lowest
+lane holding the maximum. When you only need the value, `reduce_max` is cheaper.
 
 The caller must:
 
-When several lanes pass the maximum, `index` names the lowest of them.
-Lanes that pass the identity take part in this tie-break, so `index` can name
-one of them when no lane passes a larger value. When every lane passes
-the identity, `index` is `0`.
+When several lanes pass the maximum, the result's `index` is the lowest
+`index` among them. Lanes with no data take part in this tie-break with the
+`index` they pass.
+
+Lanes may pass the same `index`; the result is still the lowest `index` passed
+with the maximum. To elect a single lane by comparing its own `index`
+with the result's, every lane must pass a different `index`.
 
 Both fields of the result are workgroup-uniform, so they can control a branch
 or loop that calls more collectives.
@@ -1832,21 +1838,30 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 #### `nibe_gpu::collectives::reduce::reduce_argmax_f32`
 
 ```wgsl
-public fn reduce_argmax_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32
+public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `-bitcast<f32>(0x7f7fffffu)` from lanes with no data to contribute; they must still call.
+- pass `-bitcast<f32>(0x7f7fffffu)` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `-bitcast<f32>(0x7f7fffffu)`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `-bitcast<f32>(0x7f7fffffu)`.
+  If they all do, a workgroup with no data returns `-bitcast<f32>(0x7f7fffffu)` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 For `f32`:
 
-- Zeros of either sign count as equal, so the lowest-indexed zero wins.
+- Zeros of either sign count as equal, so the lowest `index` passed with a zero wins.
 - A zero result is returned as `0.0`, even if the winning lanes passed `-0.0`.
-- A normal result keeps the winning lane's exact bits.
-- A lane's subnormal may count as zero, which can change which lane wins.
+- A normal result keeps the exact bits of the winning lanes' `value`.
+- A lane's subnormal may count as zero, which can change which `index` wins.
 
 Zeros and subnormals are subject to the library's
 [limits on subnormals and the sign of zero](../contributing/contracts.md#subnormals-and-the-sign-of-zero).
@@ -1858,14 +1873,23 @@ Zeros and subnormals are subject to the library's
 #### `nibe_gpu::collectives::reduce::reduce_argmax_i32`
 
 ```wgsl
-public fn reduce_argmax_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32
+public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `(-2147483647i - 1i)` from lanes with no data to contribute; they must still call.
+- pass `(-2147483647i - 1i)` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `(-2147483647i - 1i)`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `(-2147483647i - 1i)`.
+  If they all do, a workgroup with no data returns `(-2147483647i - 1i)` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 </div>
 
@@ -1874,14 +1898,23 @@ public fn reduce_argmax_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32
 #### `nibe_gpu::collectives::reduce::reduce_argmax_u32`
 
 ```wgsl
-public fn reduce_argmax_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32
+public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `0u` from lanes with no data to contribute; they must still call.
+- pass `0u` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `0u`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `0u`.
+  If they all do, a workgroup with no data returns `0u` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 </div>
 
@@ -1890,17 +1923,22 @@ public fn reduce_argmax_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32
 ### reduce_argmin
 
 Returns the minimum of all lanes' `value` contributions, and the lowest
-`ctx.index` of a lane that passed it, to every lane.
+`index` passed together with it, to every lane.
 Workgroup collective; compute stage only.
 
-When you only need the value, `reduce_min` is cheaper.
+`index` identifies the lane's `value` for the caller, such as the position of
+the lane's element in the caller's data. Pass `ctx.index` to get the lowest
+lane holding the minimum. When you only need the value, `reduce_min` is cheaper.
 
 The caller must:
 
-When several lanes pass the minimum, `index` names the lowest of them.
-Lanes that pass the identity take part in this tie-break, so `index` can name
-one of them when no lane passes a smaller value. When every lane passes
-the identity, `index` is `0`.
+When several lanes pass the minimum, the result's `index` is the lowest
+`index` among them. Lanes with no data take part in this tie-break with the
+`index` they pass.
+
+Lanes may pass the same `index`; the result is still the lowest `index` passed
+with the minimum. To elect a single lane by comparing its own `index`
+with the result's, every lane must pass a different `index`.
 
 Both fields of the result are workgroup-uniform, so they can control a branch
 or loop that calls more collectives.
@@ -1921,21 +1959,30 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 #### `nibe_gpu::collectives::reduce::reduce_argmin_f32`
 
 ```wgsl
-public fn reduce_argmin_f32(value: f32, ctx: WorkgroupContext) -> LaneValue_f32
+public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `bitcast<f32>(0x7f7fffffu)` from lanes with no data to contribute; they must still call.
+- pass `bitcast<f32>(0x7f7fffffu)` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `bitcast<f32>(0x7f7fffffu)`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `bitcast<f32>(0x7f7fffffu)`.
+  If they all do, a workgroup with no data returns `bitcast<f32>(0x7f7fffffu)` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 For `f32`:
 
-- Zeros of either sign count as equal, so the lowest-indexed zero wins.
+- Zeros of either sign count as equal, so the lowest `index` passed with a zero wins.
 - A zero result is returned as `0.0`, even if the winning lanes passed `-0.0`.
-- A normal result keeps the winning lane's exact bits.
-- A lane's subnormal may count as zero, which can change which lane wins.
+- A normal result keeps the exact bits of the winning lanes' `value`.
+- A lane's subnormal may count as zero, which can change which `index` wins.
 
 Zeros and subnormals are subject to the library's
 [limits on subnormals and the sign of zero](../contributing/contracts.md#subnormals-and-the-sign-of-zero).
@@ -1947,14 +1994,23 @@ Zeros and subnormals are subject to the library's
 #### `nibe_gpu::collectives::reduce::reduce_argmin_i32`
 
 ```wgsl
-public fn reduce_argmin_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32
+public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `2147483647i` from lanes with no data to contribute; they must still call.
+- pass `2147483647i` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `2147483647i`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `2147483647i`.
+  If they all do, a workgroup with no data returns `2147483647i` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 </div>
 
@@ -1963,14 +2019,23 @@ public fn reduce_argmin_i32(value: i32, ctx: WorkgroupContext) -> LaneValue_i32
 #### `nibe_gpu::collectives::reduce::reduce_argmin_u32`
 
 ```wgsl
-public fn reduce_argmin_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32
+public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32
 ```
 
 - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
   size, including one and sizes that are not powers of two);
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
-- pass `4294967295u` from lanes with no data to contribute; they must still call.
+- pass `4294967295u` as `value` from lanes with no data to contribute; they
+  must still call.
+
+- When every lane passes `4294967295u`, the result's `index` is the lowest `index`
+  any lane passed.
+- Lanes with no data that pass `0xffffffffu` as `index` lose every tie to a lane
+  with data whose `index` is lower, even when that lane's `value` is `4294967295u`.
+  If they all do, a workgroup with no data returns `4294967295u` with `index`
+  `0xffffffffu`; keep the indices of lanes with data below `0xffffffffu` to tell
+  this case apart.
 
 </div>
 
