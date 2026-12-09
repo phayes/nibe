@@ -1,5 +1,5 @@
 // Generated from src/shaders/noise/value.wesl.j2. Do not edit.
-//! Value noise in 2D and 3D, with analytic gradients.
+//! Value noise in 1D, 2D and 3D, with analytic gradients.
 //!
 //! [Value noise](https://en.wikipedia.org/wiki/Value_noise) gives smoothly varying [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values: every integer
 //! lattice point gets a pseudo-random value from `seed`, from `-1` to just
@@ -11,8 +11,10 @@
 //! - `value_noise` takes an `f32` position. It's convenient near the origin,
 //!   but loses detail as the position grows.
 //! - `value_noise_split` takes a split coordinate from `nibe_gpu::noise::split`,
-//!   and keeps full detail at any distance from the origin.
-//! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
+//!   and keeps full detail at any distance from the origin. It's available in
+//!   2D and 3D only.
+//! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
+//!   or in 1D the derivative.
 //!
 //! ```wesl
 //! import nibe_gpu::noise::value::value_noise_grad_vec3f;
@@ -33,17 +35,25 @@
 //
 // Lattice values: `hash_to_signed_unit(hash_cell(cell, seed).x)`, blended with
 // the quintic fade. Every blend weight is from 0 to 1 and they sum to 1, so the
-// result lies between the smallest and largest corner value.
+// result lies between the smallest and largest corner value. In 1D, with no
+// scalar `hash_cell`, the lattice hash is `pcg2d((cell, seed)).x`, so 1D noise
+// is unrelated to any row of the 2D noise.
 
 import nibe_gpu::hash::float::hash_to_signed_unit_f32;
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
+import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i, pcg2d_vec2u};
 import nibe_gpu::math::interpolation::{
+    fade_quintic_derivative_f32,
     fade_quintic_derivative_vec2f,
     fade_quintic_derivative_vec3f,
+    fade_quintic_f32,
     fade_quintic_vec2f,
     fade_quintic_vec3f
 };
 import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
+
+fn lattice_value_f32(cell: i32, seed: u32) -> f32 {
+    return hash_to_signed_unit_f32(pcg2d_vec2u(vec2u(bitcast<u32>(cell), seed)).x);
+}
 
 fn lattice_value_vec2f(cell: vec2i, seed: u32) -> f32 {
     return hash_to_signed_unit_f32(hash_cell_vec2i(cell, seed).x);
@@ -80,6 +90,52 @@ fn coefficients_vec3f(cell: vec3i, seed: u32) -> mat2x4f {
             vec4f(a, b - a, c - a, e - a),
             vec4f(a - b - c + d, a - c - e + g, a - b - e + f, -a + b + c - d + e - f - g + h),
         );
+}
+
+// The cell holding `position` and the blend coefficients there, so that the
+// noise is `k.x + k.y u` with `u` the fade of `k.z`, the fraction. The fraction
+// is from 0 to 1: it can round to exactly 1 just below a lattice point, which
+// still gives that lattice point's value and a zero derivative.
+fn coefficients_f32(position: f32, seed: u32) -> vec3f {
+    let whole = floor(position);
+    let cell = i32(whole);
+    let a = lattice_value_f32(cell, seed);
+    let b = lattice_value_f32(cell + 1i, seed);
+    return vec3f(a, b - a, position - whole);
+}
+
+/// Returns 1D value noise at `position` for `seed`.
+///
+/// The result is from `-1` to below `1`, up to rounding, and equals the lattice
+/// value at each lattice point. It has continuous first and second derivatives.
+///
+/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+/// the position is already rounded to 2^-7 of a cell.
+///
+/// @family value_noise
+/// @variant type=f32
+@must_use public fn value_noise_f32(position: f32, seed: u32) -> f32 {
+    let k = coefficients_f32(position, seed);
+    return k.x + k.y * fade_quintic_f32(k.z);
+}
+
+/// Returns 1D value noise at `position` for `seed`, with its derivative:
+/// `(value, d/dx)`.
+///
+/// The value is the same as `value_noise` gives, up to rounding. The
+/// derivative is the rate of change per cell, and is zero at lattice points.
+/// For noise sampled at `position * k`, multiply the derivative by `k`.
+///
+/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+/// the position is already rounded to 2^-7 of a cell.
+///
+/// @family value_noise_grad
+/// @variant type=f32
+@must_use public fn value_noise_grad_f32(position: f32, seed: u32) -> vec2f {
+    let k = coefficients_f32(position, seed);
+    return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
 }
 
 /// Returns 2D value noise at split coordinate `p` for `seed`.
