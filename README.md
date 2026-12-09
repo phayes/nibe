@@ -21,9 +21,6 @@ Nibe aims to make GPU programming more modular, composable, and portable through
 
 - [The Nibe Book](https://phayes.github.io/nibe/) - Comprehensive documentation, concepts, and examples.
 - [Getting Started](https://phayes.github.io/nibe/getting-started.html) - Add Nibe to your project and write your first shader.
-  - [First Shaders](https://phayes.github.io/nibe/tutorial/first_shaders.html) - Hashes, random number generators, and noise.
-  - [Workgroup Configuration](https://phayes.github.io/nibe/tutorial/workgroups.html) - Cooperate across a workgroup and set its size from the host.
-  - [Subgroups](https://phayes.github.io/nibe/tutorial/subgroups.html) - Turn on subgroups from the host so Nibe's collectives can use them.
 - [Library Reference](https://phayes.github.io/nibe/lib/) - Detailed function signatures, documentation, and API contracts.
 - [Workgroup Integration](https://phayes.github.io/nibe/workgroup.html) - Configure workgroup dimensions, invocation contexts, and subgroup functionality.
 - [Known Issues](https://phayes.github.io/nibe/known_issues.html) - Floating-point rules and platform defects that can affect results.
@@ -39,6 +36,13 @@ Nibe is built around several principles:
 - **Performance:** Efficient algorithms designed around GPU parallelism and hierarchical memory.
 - **Explicit contracts:** Clearly documented requirements for correctness.
 - **Extensibility:** A shared foundation for increasingly sophisticated GPU kernels.
+
+## Companion Projects
+
+Nibe is part of a larger effort to enable general purpose GPU programming using WESL. Other projects include:
+
+ - [niffer](https://github.com/phayes/niffer) - WESL GPU testing framework
+ - [workgroup](https://github.com/phayes/workgroup) - Small foundational WESL package that helps downstream shader libraries and applications coordinate shared workgroup configuration and memory
 
 ## Library Structure
 
