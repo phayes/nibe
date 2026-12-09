@@ -6,13 +6,21 @@ Delete sections and revise roadmap as tasks are completed.
 
 The next work to start. Details are in the linked sections below.
 
-The value-level functions MOPMesh can replace today are in place (see the
-table under [MOPMesh adoption](#mopmesh-adoption)). MOPMesh is moving to the
-same wgpu fork as Nibe, so functions behind the `unrestricted_pointer_parameters`
-flag are now usable by it. Library work next, in order:
+MOPMesh changed direction on 8 December 2026 (see
+[MOPMesh adoption](#mopmesh-adoption)). Its spike branch builds on the same
+wgpu fork as Nibe, and its new core is written with storage-pointer
+functions, so it needs the `unrestricted_pointer_parameters` flag throughout.
+Library work next, in order:
 
-1. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
-   MOPMesh's `radix_sort`, `scan` and `reduce`.
+1. [ ] **A `nibe_gpu` crate MOPMesh can depend on by path** (MOPMesh
+   adoption A). This blocks MOPMesh's first use of Nibe.
+2. [ ] **Admission in a stable order for ID counters** (MOPMesh adoption
+   E), needed when MOPMesh adds edge splits and face insertion. Lane order
+   is stable only if requests reach the lanes in a stable order, which
+   MOPMesh's candidate lists do not guarantee; settle the form with MOPMesh.
+3. [ ] **Device-wide algorithm convention** (MOPMesh adoption D), then port
+   MOPMesh's `radix_sort`, `scan` and `reduce`. No longer first: MOPMesh
+   needs it for its device tier, which comes after its workgroup tier.
 
 `collections::device::hash_map`, the atomic `collections::device::bitset`
 operations and `collections::device::id_counter` (ID allocation for MOPMesh's
@@ -20,8 +28,9 @@ growth phase) are done.
 
 Also: the arena-backed workgroup sort needs fresh performance measurements
 after its scratch allocation and synchronization changes. Measure the cost of
-the scratch pools at 128 lanes as well, since MOPMesh's per-patch kernels
-are limited by workgroup memory.
+the scratch pools at 128 and 256 lanes as well: MOPMesh's new flat kernel
+keeps its own scratch in storage, but reaches `workgroup::scratch` through
+the reductions and `allocate_ranges_ordered`.
 
 Items 1 to 3 under [Textures and grids](#textures-and-grids) are done; item 4,
 functions that take textures, needs its policy decided first.
@@ -151,10 +160,46 @@ Decisions to revisit. None blocks the work above.
 ## MOPMesh adoption
 
 MOPMesh (`/opt/mopmesh`) is the first intended consumer. It uses the same WESL
-version as Nibe and is moving from wgpu 30.0.2 on crates.io to the same wgpu
-fork as Nibe's tooling (see C below), but does not import Nibe yet. These are
-the preconditions for bringing its utility functions into Nibe and switching
-MOPMesh over:
+version as Nibe. Its spike branch builds on the same wgpu fork commit as
+Nibe's tooling (see C below); it does not import Nibe yet.
+
+**MOPMesh's direction, decided 8 December 2026** (its
+`docs/refactor_plan.md` has the details):
+
+- It will have two supported tiers on one flat mesh layout. In the
+  *workgroup tier*, one workgroup owns one whole mesh and many meshes run at
+  once. In the *device tier*, one mesh spans many workgroups as patches with
+  ribbons.
+- The workgroup tier comes first. Its kernel takes the caller's buffers by
+  storage pointer and keeps its claim tables and candidate lists in storage.
+  The spike's version declared about 20 bytes of workgroup memory of its
+  own.
+- The device tier is rebuilt later on the workgroup tier's kernel.
+- MOPMesh's existing patch code is frozen until then and will not be ported
+  to Nibe.
+- MOPMesh takes Nibe as a path or git dependency on this repository, so the
+  two can change together.
+
+What this changes below:
+
+- The replacement table at the end of this section was written against the
+  frozen patch code. Its value-level rows still apply. The rows for
+  `patch_map.wesl`, `local_query.wesl`, `exclusive_scan_64`,
+  `build_patch_rows.wesl` and `radix_sort.wesl` have no counterpart in the
+  workgroup tier and wait for the device tier.
+- The workgroup tier is expected to use `workgroup::context` and
+  `workgroup::dispatch`, `hash::integer`, `collectives::broadcast`, `reduce`
+  and `allocate`, `collections::bitset` and `collections::device::bitset`,
+  `collections::device::id_counter`, `geom::triangle`, `geom::delaunay`,
+  `math::vector` and `bits::float`.
+- B's migration guide is still needed, for the `WORKGROUP_SIZE` override,
+  `WorkgroupContext`, and sizing the scratch pools for the collectives that
+  use them. MOPMesh turns off wgpu's workgroup zero-fill in its legacy
+  pipelines; the guide should say that kernels reaching Nibe scratch need it
+  on.
+
+These are the preconditions for bringing its utility functions into Nibe and
+switching MOPMesh over:
 
 A. **Packaging.** `nibe package cargo` and `nibe package npm` build the
    packages (see the [architecture guide](../contributing/architecture.md#distribution-boundary)),
@@ -163,6 +208,16 @@ A. **Packaging.** `nibe package cargo` and `nibe package npm` build the
    named wide-integer types, so MOPMesh needs the next release. Still to do:
    test that a clean consumer project can import `nibe_gpu::...` from each
    package, including that the npm per-module bundles link as one package.
+
+   Also to do, and first: a `nibe_gpu` crate inside this repository that a
+   consumer can take as a path or git dependency and that reads `shaders/`
+   directly. The root crate is `nibe-cli`, and the copy staged under
+   `target/nibe-package/cargo` is stale (0.1.1, without the `workgroup`
+   submodules) and is not committed. Mechanism to verify: a small crate whose
+   `build.rs` scans `shaders/` with `wesl`'s package builder, or failing that
+   a committed generated `lib.rs` like the one `nibe package cargo` writes.
+   Check that a consumer's package validation accepts the dependency with the
+   `unrestricted_pointer_parameters` flag set.
 
 B. **Workgroup configuration migration.** MOPMesh fixes workgroup sizes in the
    shader (`@workgroup_size(64)`, `PATCH_LANES`) and indexes with
@@ -215,6 +270,8 @@ D. **Convention for device-wide algorithms.** Radix sort and multi-block scan
    `radix_sort`, `scan` or `reduce`. Storage pointers now allow the first
    form without fixed bindings: each kernel body is a function that takes its
    buffers as pointers, and the caller writes the entry points and bindings.
+   MOPMesh needs this for its device tier (partitioning large meshes), after
+   its workgroup tier.
 
 E. **Storage-pointer collections and atomics** (behind the flag, built on the
    value-level helpers of C). From MOPMesh's `patch_map.wesl` and its growth
@@ -236,7 +293,9 @@ E. **Storage-pointer collections and atomics** (behind the flag, built on the
 
    Still to do:
    - [ ] ID allocation follow-ups:
-     - Admission in lane order: admit a workgroup's lanes while they fit,
+     - Admission in lane order (needed by MOPMesh's workgroup tier for
+       splits and face insertion, so that the same edits win on every run):
+       admit a workgroup's lanes while they fit,
        instead of refusing the whole workgroup when the counter is nearly
        full. `id_counter_set_take_up_to_batch` grants a partial total but
        shares it out in unspecified order; a form built on
