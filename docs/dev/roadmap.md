@@ -598,13 +598,27 @@ mesh-specific and stay in MOPMesh.
 
     - numerics — Root finding, numerical integration, optimization and differential equation solvers.
     - signal — Fourier transforms, convolution, correlation and window functions.
-    - curve — Follow-ups to `curve::bezier_patch`: public second
-      derivatives (`uu`, `vv` and the mixed `uv`) for curvature, and one
-      evaluator that returns the point and both partial derivatives together.
-    - noise — Follow-ups: periodic (tileable) value noise; a second derivative
-      for 1D value noise; a vector-valued gradient noise, which would cut the
-      3D domain warp from four fBm sums to about two; two-level and
-      progressive warps; ping-pong and weighted-strength fractal sums.
+    - curve — Follow-ups to `curve::bezier_patch`:
+      - Next: public bicubic second derivatives (`uu`, `vv` and the mixed
+        `uv`) for curvature, matching `curve::bezier`'s
+        `*_second_derivative`, and the constant mixed derivative of a
+        bilinear patch (its `uu` and `vv` are zero).
+      - Considered and dropped: one evaluator returning the point and both
+        partial derivatives together. The separate calls repeat the same row
+        evaluations, which the compiler can share after inlining, so it would
+        add result types for no measured gain.
+    - noise — Follow-ups:
+      - Next: periodic (tileable) value noise in 1D to 3D, with gradients
+        and the 2D and 3D split forms, following `gradient_noise_periodic`.
+      - Waiting for a user who needs it: a second derivative for 1D value
+        noise; ping-pong and weighted-strength fractal sums.
+      - Waiting for a benchmark: a vector-valued gradient noise that shares
+        one lattice walk across its components. It could cut the 3D domain
+        warp from four fBm sums to about two, and would also serve curl and
+        flow fields, but the saving is unmeasured.
+      - Considered and dropped: two-level and progressive warps. They are
+        the existing warp applied to an already-warped position, a recipe
+        rather than a library function.
     - colour — Other colour spaces (HSL and HSV are done in
       `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations
