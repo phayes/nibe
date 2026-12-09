@@ -15,7 +15,7 @@
 //! one pass over the workgroup, in place of two separate calls.
 
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
@@ -606,21 +606,25 @@ public struct MinMax_{{ t.name }} {
 /// entry point, which count as 16 bytes each toward the device's workgroup
 /// storage limit.
 {% else -%}
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `{{ words }} * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `{{ words }} * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `{{ words }} * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 {% endif -%}
 ///
 {{ variant("reduce_min_max", type=t) }}
-/// Successful computation requires at least `{{ words }} * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `{{ words if t.lanes < 3 else 4 }} * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 {{ scratch("bits") }}
 public fn reduce_min_max_{{ t.name }}(low: {{ t.wgsl }}, high: {{ t.wgsl }}, ctx: WorkgroupContext) -> MinMax_{{ t.name }} {
+{% if t.lanes < 3 %}
     let first = scratch_acquire({{ words }}u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_{{ t.name }}();
@@ -628,6 +632,25 @@ public fn reduce_min_max_{{ t.name }}(low: {{ t.wgsl }}, high: {{ t.wgsl }}, ctx
     let result = reduce_min_max_{{ t.name }}_scratch(low, high, ctx, first);
     scratch_release(first, ctx);
     return result;
+{% else %}
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire({{ words }}u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_{{ t.name }}_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_{{ t.name }}();
+    }
+    let low_min = reduce_min_{{ t.name }}_scratch(low, ctx, first);
+    let high_max = reduce_max_{{ t.name }}_scratch(high, ctx, first);
+    scratch_release(first, ctx);
+    return MinMax_{{ t.name }}(low_min, high_max);
+{% endif %}
 }
 
 {{ reduce_scratch_fn("reduce_min_max_" ~ t.name ~ "_scratch", slots, "MinMax_" ~ t.name) }}

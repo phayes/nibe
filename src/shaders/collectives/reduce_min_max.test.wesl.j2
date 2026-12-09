@@ -41,22 +41,6 @@ import nibe_gpu::collectives::reduce::reduce_min_max_{{ t.name }};
 )
 {%- endmacro %}
 
-{#
-  Emits `check`, a `bool` assertion about a reduction's result, for a test
-  whose calls need `needed` scratch words in all. Tests of three- and
-  four-component vectors run at sizes where the scratch is smaller than that.
-  There the result is to be discarded, so the assertion becomes that exactly
-  the missing words were recorded. The test must define `missing` as
-  `scratch_max_missing(ctx)`, read after its calls. Use this only for
-  assertions about results: assertions about other scratch stay as they are.
-#}
-{% macro result_check(t, needed, check) -%}
-{%- if t.lanes >= 3 -%}
-select(missing + SCRATCH_SIZE == {{ needed }}, {{ check }}, SCRATCH_SIZE >= {{ needed }})
-{%- else -%}
-{{ check }}
-{%- endif -%}
-{%- endmacro %}
 {% for t in types() %}
 {#
   `lowest` and `highest` are the type's lowest and highest finite values. Build
@@ -67,21 +51,21 @@ select(missing + SCRATCH_SIZE == {{ needed }}, {{ check }}, SCRATCH_SIZE >= {{ n
 {% set highest = t.wgsl ~ "(bitcast<f32>(0x7f7fffffu))" if t.kind == "float" else literal(t, t.max) %}
 {# One element of the fused tree holds both values of a lane. #}
 {% set words = 2 * t.lanes %}
-{# Three- and four-component vectors need more than the default `4 * WORKGROUP_SIZE` words. #}
+{#
+  Three- and four-component vectors make a single pass only with more than the
+  default `4 * WORKGROUP_SIZE` free words; with fewer they make two passes.
+#}
 {% set fits_default = words <= 4 %}
 {#
-  A pipeline override is one literal for every workgroup size, so tests that
-  raise `SCRATCH_SIZE` size it for `sized_for` lanes. No override exceeds
-  5120 words, so that the mandatory workgroup sizes fit devices with small
-  workgroup storage limits. Three- and four-component vectors are therefore
-  sized for 512 lanes, and at larger sizes check the recorded shortfall
-  instead; see `result_check`.
+  A pipeline override is one literal for every workgroup size. Tests of three-
+  and four-component vectors raise `SCRATCH_SIZE` to 5120 words, the most that
+  the mandatory workgroup sizes are known to fit on devices with small
+  workgroup storage limits. That holds the single pass at every mandatory
+  size, and the two passes at the larger sizes.
 #}
-{% set sized_for = 512 if t.lanes >= 3 else 1024 %}
-{% set needed = words ~ "u * WORKGROUP_SIZE" %}
 
 {% if not fits_default %}
-@pipeline_override(SCRATCH_SIZE, {{ words * sized_for }}u)
+@pipeline_override(SCRATCH_SIZE, 5120u)
 {% endif %}
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_opposite_ends_and_reuse_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
@@ -89,17 +73,35 @@ fn test_reduce_min_max_opposite_ends_and_reuse_{{ t.name }}(ctx: WorkgroupContex
     let first = reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 0) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 0) }}, ctx);
     // The second call's inputs are 7 higher, so a stale result from the first fails.
     let second = reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 7) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 7) }}, ctx);
-    let missing = scratch_max_missing(ctx);
     return vec4(
-        {{ result_check(t, needed, "all(first.min == " ~ range_expected(t, "min", "WORKGROUP_SIZE", 0) ~ ")") }},
-        {{ result_check(t, needed, "all(first.max == " ~ range_expected(t, "max", "WORKGROUP_SIZE", 0) ~ ")") }},
-        {{ result_check(t, needed, "all(second.min == " ~ range_expected(t, "min", "WORKGROUP_SIZE", 7) ~ ")") }},
-        {{ result_check(t, needed, "all(second.max == " ~ range_expected(t, "max", "WORKGROUP_SIZE", 7) ~ ")") }},
+        all(first.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 0) }}),
+        all(first.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 0) }}),
+        all(second.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 7) }}),
+        all(second.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 7) }}),
     );
 }
+{% if not fits_default %}
+
+@expects(vec4<bool>(true))
+fn test_reduce_min_max_two_passes_at_default_scratch_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    // The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` words cannot hold the
+    // single pass, so the call makes two passes. It must return the same
+    // result and record no shortfall.
+    let lane = ctx.index;
+    let first = reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 0) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 0) }}, ctx);
+    // The second call's inputs are 7 higher, so a stale result from the first fails.
+    let second = reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 7) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 7) }}, ctx);
+    return vec4(
+        all(first.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 0) }}) & all(first.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 0) }}),
+        all(second.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 7) }}),
+        all(second.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 7) }}),
+        scratch_max_missing(ctx) == 0u,
+    );
+}
+{% endif %}
 
 {% if not fits_default %}
-@pipeline_override(SCRATCH_SIZE, {{ words * sized_for }}u)
+@pipeline_override(SCRATCH_SIZE, 5120u)
 {% endif %}
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_identity_lanes_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
@@ -115,17 +117,16 @@ fn test_reduce_min_max_identity_lanes_{{ t.name }}(ctx: WorkgroupContext) -> vec
     let empty = reduce_min_max_{{ t.name }}({{ highest }}, {{ lowest }}, ctx);
     // With three or fewer lanes, nobody contributes.
     let none = live == 0u;
-    let missing = scratch_max_missing(ctx);
     return vec4(
-        {{ result_check(t, needed, "all(partial.min == " ~ range_expected(t, "min", "live", 0) ~ ") | none") }},
-        {{ result_check(t, needed, "all(partial.max == " ~ range_expected(t, "max", "live", 0) ~ ") | none") }},
-        {{ result_check(t, needed, "all(empty.min == " ~ highest ~ ")") }},
-        {{ result_check(t, needed, "all(empty.max == " ~ lowest ~ ")") }},
+        all(partial.min == {{ range_expected(t, "min", "live", 0) }}) | none,
+        all(partial.max == {{ range_expected(t, "max", "live", 0) }}) | none,
+        all(empty.min == {{ highest }}),
+        all(empty.max == {{ lowest }}),
     );
 }
 
 {% if not fits_default %}
-@pipeline_override(SCRATCH_SIZE, {{ words * sized_for }}u)
+@pipeline_override(SCRATCH_SIZE, 5120u)
 {% endif %}
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_single_contributor_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
@@ -146,17 +147,17 @@ fn test_reduce_min_max_single_contributor_{{ t.name }}(ctx: WorkgroupContext) ->
         select({{ lowest }}, {{ highest }}, lane == last),
         ctx,
     );
-    let missing = scratch_max_missing(ctx);
     return vec4(
-        {{ result_check(t, needed, "all(once.min == expected)") }},
-        {{ result_check(t, needed, "all(once.max == expected)") }},
-        {{ result_check(t, needed, "all(extremes.min == " ~ lowest ~ ")") }},
-        {{ result_check(t, needed, "all(extremes.max == " ~ highest ~ ")") }},
+        all(once.min == expected),
+        all(once.max == expected),
+        all(extremes.min == {{ lowest }}),
+        all(extremes.max == {{ highest }}),
     );
 }
 
+{# The parent's `WORKGROUP_SIZE` words and the call's fit 5120 words at every size. #}
 {% if words > 2 %}
-@pipeline_override(SCRATCH_SIZE, {{ (words + 1) * sized_for }}u)
+@pipeline_override(SCRATCH_SIZE, 5120u)
 {% endif %}
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_keeps_parent_scratch_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
@@ -171,24 +172,24 @@ fn test_reduce_min_max_keeps_parent_scratch_{{ t.name }}(ctx: WorkgroupContext) 
     let kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
     scratch_release(parent, ctx);
-    let missing = scratch_max_missing(ctx);
-    // The parent's words must survive whether or not the call had room.
-{% set with_parent = (words + 1) ~ "u * WORKGROUP_SIZE" %}
     return vec4(
-        {{ result_check(t, with_parent, "all(bounds.min == " ~ range_expected(t, "min", "WORKGROUP_SIZE", 0) ~ ")") }},
-        {{ result_check(t, with_parent, "all(bounds.max == " ~ range_expected(t, "max", "WORKGROUP_SIZE", 0) ~ ")") }},
+        all(bounds.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 0) }}),
+        all(bounds.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 0) }}),
         kept & (parent != ARENA_EXHAUSTED),
-        {{ result_check(t, with_parent, "missing == 0u") }},
+        scratch_max_missing(ctx) == 0u,
     );
 }
-{% if fits_default %}
 
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_exhaustion_under_a_parent_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
-    // A live parent leaves one word fewer than the call needs. The call must
-    // fail without changing any scratch word, in the parent or beyond it.
+    // A live parent leaves one word fewer than the call needs{{ "" if fits_default else " for two passes" }}. The call must
+    // fail without changing any scratch word, in the parent or beyond it{{ "." if fits_default else "," }}
+{% if not fits_default %}
+    // and record only that one missing word: the single pass it could not
+    // attempt records nothing.
+{% endif %}
     let lane = ctx.index;
-    let parent_words = SCRATCH_SIZE - {{ words }}u * WORKGROUP_SIZE + 1u;
+    let parent_words = SCRATCH_SIZE - {{ words if fits_default else 4 }}u * WORKGROUP_SIZE + 1u;
     let parent = scratch_acquire(parent_words, ctx);
     for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
         scratch[slot] = 7u * slot + 3u;
@@ -213,53 +214,14 @@ fn test_reduce_min_max_exhaustion_under_a_parent_{{ t.name }}(ctx: WorkgroupCont
         all(after.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 0) }}),
     );
 }
-{% else %}
-
-@expects(vec4<bool>(true))
-fn test_reduce_min_max_exhausts_default_scratch_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
-    // The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` words is
-    // `{{ words - 4 }} * WORKGROUP_SIZE` short of what the call needs. The call must fail
-    // without changing any scratch word.
-    let lane = ctx.index;
-    for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
-        scratch[slot] = 7u * slot + 3u;
-    }
-    workgroupBarrier();
-    reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 0) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 0) }}, ctx);
-    // Check words written by other lanes.
-    var kept = true;
-    for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
-        let other = (slot + 1u) % SCRATCH_SIZE;
-        kept &= scratch[other] == 7u * other + 3u;
-    }
-    workgroupBarrier();
-    let missing = scratch_max_missing(ctx);
-    // The failed call kept no claim: the whole scratch can still be acquired.
-    let whole = scratch_acquire(SCRATCH_SIZE, ctx);
-    let unclaimed = whole != ARENA_EXHAUSTED;
-    if unclaimed {
-        scratch_release(whole, ctx);
-    }
-    // A collective that fits still works, and records no further shortfall.
-    let lanes = reduce_sum_u32(1u, ctx);
-    return vec4(
-        kept,
-        missing == {{ words - 4 }}u * WORKGROUP_SIZE,
-        unclaimed,
-        (lanes == WORKGROUP_SIZE) & (scratch_max_missing(ctx) == missing),
-    );
-}
-{% endif %}
 {% endfor %}
 
-@pipeline_override(SCRATCH_SIZE, 3072u)
+@pipeline_override(SCRATCH_SIZE, 5120u)
 @expects(vec4<bool>(true))
 fn test_reduce_min_max_result_controls_branch_around_collective(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane indices have minimum `0` and maximum `WORKGROUP_SIZE - 1`. Every
     // lane must take the first branch of each pair and skip the second, for a
-    // scalar result and for a vector result. The scratch holds the vector
-    // call up to 512 lanes; above that its result is to be discarded, and the
-    // test checks the recorded shortfall in its place.
+    // scalar result and for a vector result.
     let lane = ctx.index;
     let bounds = reduce_min_max_u32(lane, lane, ctx);
     var taken = 0u;
@@ -279,13 +241,11 @@ fn test_reduce_min_max_result_controls_branch_around_collective(ctx: WorkgroupCo
     if wide.min.z == WORKGROUP_SIZE {
         wide_skipped = reduce_sum_u32(3u, ctx);
     }
-    let fits = SCRATCH_SIZE >= 6u * WORKGROUP_SIZE;
-    let short = scratch_max_missing(ctx) + SCRATCH_SIZE == 6u * WORKGROUP_SIZE;
     return vec4(
         taken == 2u * WORKGROUP_SIZE,
         skipped == 7u,
-        select(short, wide_taken == 3u * WORKGROUP_SIZE, fits),
-        select(short, wide_skipped == 7u, fits),
+        wide_taken == 3u * WORKGROUP_SIZE,
+        wide_skipped == 7u,
     );
 }
 

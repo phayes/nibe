@@ -2897,15 +2897,18 @@ Combines each component separately.
 `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
 combines their `high` in the same order as `reduce_max`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -2937,15 +2940,18 @@ Compares integers exactly across the full input range.
 
 `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -2977,15 +2983,18 @@ Compares integers exactly across the full input range.
 
 `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -3016,15 +3025,18 @@ Combines each component separately.
 `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
 combines their `high` in the same order as `reduce_max`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -3056,15 +3068,18 @@ Compares integers exactly across the full input range.
 
 `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -3096,15 +3111,18 @@ Compares integers exactly across the full input range.
 
 `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
 
-With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-entry point, which count as 16 and 32 bytes toward the device's workgroup
-storage limit.
+With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+variable per entry point, which count as 16, 16 and 32 bytes toward the
+device's workgroup storage limit.
 
-The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-words already in use when it is called.
+The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+the same result and is no faster than the two separate calls. To get the
+single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+scratch words already in use when the function is called.
 
-Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 

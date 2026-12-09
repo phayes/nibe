@@ -27,6 +27,10 @@
 //! insufficient space without changing existing claims. Regions are
 //! uninitialized. Synchronization within a region is the caller's job.
 //!
+//! The `*_try_acquire` functions reserve a region the same way but record no
+//! shortfall when it does not fit. Use them to take a larger region when there
+//! is room and fall back to a smaller one otherwise.
+//!
 //! Callers can retain regions across nested library calls, leaving each callee's
 //! required capacity free. On exhaustion, Nibe collectives skip accesses to the
 //! failed region and record the shortfall; their results must be discarded.
@@ -108,6 +112,21 @@ public fn {{ prefix }}scratch_acquire(length: u32, ctx: WorkgroupContext) -> u32
 {{ acquire(prefix ~ "scratch_arena", size, block) }}
 }
 
+/// Reserves `length` contiguous {{ kind }}4-byte words at the stack end when they
+/// are free, returning the first offset or `ARENA_EXHAUSTED`. Workgroup
+/// collective; compute stage only. Behaves as `{{ prefix }}scratch_acquire`, except that a
+/// request that does not fit retains no shortfall, so
+/// `{{ prefix }}scratch_max_missing` is unchanged. Use it to take a larger region when
+/// there is room and fall back to a smaller one otherwise.
+/// All lanes pass the same length and entry-point `ctx`. Zero length or
+/// insufficient space leaves existing regions unchanged. Contents are
+/// uninitialized. Uses two workgroup barriers. Release successful claims with
+/// `{{ prefix }}scratch_release`, in reverse order.
+{{ scratch(tag) }}
+public fn {{ prefix }}scratch_try_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
+{{ acquire(prefix ~ "scratch_arena", size, block, record=false) }}
+}
+
 /// Releases the most recently acquired {{ kind }}stack region at `first`.
 /// Workgroup collective; compute stage only. All lanes pass the same successful,
 /// unreleased offset and entry-point `ctx`, after finishing their accesses.
@@ -130,6 +149,21 @@ public fn {{ prefix }}scratch_release(first: u32, ctx: WorkgroupContext) {
 {{ scratch(tag) }}
 public fn {{ prefix }}scratch_pool_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
 {{ pool_acquire(prefix ~ "scratch_arena", size, block) }}
+}
+
+/// Reserves whole blocks of `{{ block }}` {{ kind }}words at the pool end
+/// when a run of them is free, holding at least `length` words, and returns
+/// the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage
+/// only. Behaves as `{{ prefix }}scratch_pool_acquire`, except that a request that does
+/// not fit retains no shortfall, so `{{ prefix }}scratch_max_missing` is unchanged.
+/// All lanes pass the same length and entry-point `ctx`. Zero length,
+/// a disabled pool, or insufficient space leaves existing regions unchanged.
+/// The claim owns `length` rounded up to whole blocks; contents are
+/// uninitialized. Uses two workgroup barriers. Release with
+/// `{{ prefix }}scratch_pool_release`, in any order.
+{{ scratch(tag) }}
+public fn {{ prefix }}scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) -> u32 {
+{{ pool_acquire(prefix ~ "scratch_arena", size, block, record=false) }}
 }
 
 /// Releases the {{ kind }}pool region at `first`, acquired with `length`.

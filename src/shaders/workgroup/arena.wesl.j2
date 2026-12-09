@@ -36,6 +36,9 @@
 //! for a zero-length request or a request that cannot fit. Failure leaves live
 //! claims unchanged. The result is uniform, including for WGSL's uniformity
 //! analysis, so it can guard a branch containing collective calls.
+//! `arena_try_acquire` and `arena_pool_try_acquire` do the same but leave the
+//! exhaustion record unchanged on failure, for callers that fall back to a
+//! smaller request.
 //!
 //! ### Allocation lifetime
 //!
@@ -264,6 +267,26 @@ public fn arena_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: Workgrou
 {{ acquire("(*arena)", "(*arena).capacity", "(*arena).block_words") }}
 }
 
+/// Reserves `length` contiguous stack elements when they are free and returns
+/// their first index, as `arena_acquire` does, but leaves the exhaustion record
+/// unchanged when they are not. Returns `ARENA_EXHAUSTED` for zero length or
+/// insufficient space between the stack and pool. Use it to take a larger
+/// region when there is room and fall back to a smaller one otherwise.
+///
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and length in uniform control flow, with the entry point's
+/// `ctx` unchanged.
+///
+/// - The result is workgroup-uniform and may guard collective calls.
+/// - The region is uninitialized and does not overlap live claims. Release it
+///   with `arena_release` in reverse stack acquisition order.
+/// - Failure leaves existing claims and the cursor unchanged.
+/// - Uses two workgroup barriers.
+@if(unrestricted_pointer_parameters)
+public fn arena_try_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32 {
+{{ acquire("(*arena)", "(*arena).capacity", "(*arena).block_words", record=false) }}
+}
+
 /// Releases the most recently acquired live stack region at `first`.
 /// Earlier stack regions and all pool claims remain live.
 ///
@@ -303,6 +326,27 @@ public fn arena_release(arena: ptr<workgroup, Arena>, first: u32, ctx: Workgroup
 @if(unrestricted_pointer_parameters)
 public fn arena_pool_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32 {
 {{ pool_acquire("(*arena)", "(*arena).capacity", "(*arena).block_words") }}
+}
+
+/// Reserves enough whole pool blocks for `length` elements when a run of them
+/// is free and returns their first index, as `arena_pool_acquire` does, but
+/// leaves the exhaustion record unchanged when none is. Returns
+/// `ARENA_EXHAUSTED` for zero length, a disabled pool, or no contiguous free
+/// run that fits above the stack.
+///
+/// Workgroup collective; compute stage only. Every invocation passes the same
+/// initialized arena and length in uniform control flow, with the entry point's
+/// `ctx` unchanged.
+///
+/// - The result is workgroup-uniform and may guard collective calls.
+/// - The claim owns `length` rounded up to a multiple of the block size, starting
+///   at the returned index. It is uninitialized and does not overlap live claims.
+/// - Release with `arena_pool_release` in any order, using the original length.
+/// - Failure leaves all claims unchanged.
+/// - Uses two workgroup barriers.
+@if(unrestricted_pointer_parameters)
+public fn arena_pool_try_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32 {
+{{ pool_acquire("(*arena)", "(*arena).capacity", "(*arena).block_words", record=false) }}
 }
 
 /// Releases the pool claim at `first`, acquired with `length` elements.

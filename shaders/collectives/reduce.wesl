@@ -16,7 +16,12 @@
 //! one pass over the workgroup, in place of two separate calls.
 
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::scratch::{
+    scratch,
+    scratch_acquire,
+    scratch_release,
+    scratch_try_acquire
+};
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
@@ -9993,28 +9998,41 @@ fn reduce_min_max_vec2u_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec3f
-/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec3f(low: vec3f, high: vec3f, ctx: WorkgroupContext) -> MinMax_vec3f {
-    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec3f_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec3f();
     }
-    let result = reduce_min_max_vec3f_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec3f_scratch(low, ctx, first);
+    let high_max = reduce_max_vec3f_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec3f(low_min, high_max);
 }
 
 fn reduce_min_max_vec3f_scratch(
@@ -10270,28 +10288,41 @@ fn reduce_min_max_vec3f_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec3i
-/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec3i(low: vec3i, high: vec3i, ctx: WorkgroupContext) -> MinMax_vec3i {
-    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec3i_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec3i();
     }
-    let result = reduce_min_max_vec3i_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec3i_scratch(low, ctx, first);
+    let high_max = reduce_max_vec3i_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec3i(low_min, high_max);
 }
 
 fn reduce_min_max_vec3i_scratch(
@@ -10547,28 +10578,41 @@ fn reduce_min_max_vec3i_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `6 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec3u
-/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec3u(low: vec3u, high: vec3u, ctx: WorkgroupContext) -> MinMax_vec3u {
-    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec3u_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec3u();
     }
-    let result = reduce_min_max_vec3u_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec3u_scratch(low, ctx, first);
+    let high_max = reduce_max_vec3u_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec3u(low_min, high_max);
 }
 
 fn reduce_min_max_vec3u_scratch(
@@ -10823,28 +10867,41 @@ fn reduce_min_max_vec3u_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec4f
-/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec4f(low: vec4f, high: vec4f, ctx: WorkgroupContext) -> MinMax_vec4f {
-    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec4f_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec4f();
     }
-    let result = reduce_min_max_vec4f_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec4f_scratch(low, ctx, first);
+    let high_max = reduce_max_vec4f_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec4f(low_min, high_max);
 }
 
 fn reduce_min_max_vec4f_scratch(
@@ -11116,28 +11173,41 @@ fn reduce_min_max_vec4f_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec4i
-/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec4i(low: vec4i, high: vec4i, ctx: WorkgroupContext) -> MinMax_vec4i {
-    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec4i_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec4i();
     }
-    let result = reduce_min_max_vec4i_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec4i_scratch(low, ctx, first);
+    let high_max = reduce_max_vec4i_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec4i(low_min, high_max);
 }
 
 fn reduce_min_max_vec4i_scratch(
@@ -11409,28 +11479,41 @@ fn reduce_min_max_vec4i_scratch(
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
-/// entry point, which count as 16 and 32 bytes toward the device's workgroup
-/// storage limit.
+/// With `subgroups`, also uses a 4-byte, a 16-byte and a 32-byte workgroup
+/// variable per entry point, which count as 16, 16 and 32 bytes toward the
+/// device's workgroup storage limit.
 ///
-/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
-/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
-/// words already in use when it is called.
+/// The single pass needs `8 * WORKGROUP_SIZE` free scratch words, more than the
+/// default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` holds. With fewer free words
+/// the function makes two passes in `4 * WORKGROUP_SIZE` words, which returns
+/// the same result and is no faster than the two separate calls. To get the
+/// single pass, set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any
+/// scratch words already in use when the function is called.
 ///
 /// @family reduce_min_max
 /// @variant type=vec4u
-/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
 public fn reduce_min_max_vec4u(low: vec4u, high: vec4u, ctx: WorkgroupContext) -> MinMax_vec4u {
-    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    // Reduce both values in one pass when the scratch has room for them.
+    let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
+    if wide != ARENA_EXHAUSTED {
+        let result = reduce_min_max_vec4u_scratch(low, high, ctx, wide);
+        scratch_release(wide, ctx);
+        return result;
+    }
+
+    // Otherwise reduce one value after the other in a region that holds one.
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
     if first == ARENA_EXHAUSTED {
         return MinMax_vec4u();
     }
-    let result = reduce_min_max_vec4u_scratch(low, high, ctx, first);
+    let low_min = reduce_min_vec4u_scratch(low, ctx, first);
+    let high_max = reduce_max_vec4u_scratch(high, ctx, first);
     scratch_release(first, ctx);
-    return result;
+    return MinMax_vec4u(low_min, high_max);
 }
 
 fn reduce_min_max_vec4u_scratch(

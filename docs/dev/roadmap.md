@@ -56,6 +56,14 @@ only a handle. Storage-buffer collections are in `collections::device`. See the
   default and a separately named fast variant, as the workgroup memory note
   describes, so sorts coexist with live pool claims at the default sizes.
 
+- [ ] **Use the `workgroup` package as a dependency.** Replace
+  `workgroup::context`, `workgroup::arena` and `workgroup::scratch` with the
+  standalone `workgroup` package, where the scratch functions are thin
+  wrappers that pass their arena to `workgroup::arena` by pointer. That makes
+  every function built on scratch need WGSL's
+  `unrestricted_pointer_parameters`, so wait until released Naga supports it.
+  Nibe's copy keeps the shared allocator templates until then.
+
 - [ ] **Host-side lifetime checking.** Define module contracts for claims,
   borrowing, and releases, then check composed entry points for overlapping live
   regions, stale uses, and invalid release order. Distinguish proven-safe paths

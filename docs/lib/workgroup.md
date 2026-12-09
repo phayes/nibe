@@ -58,6 +58,9 @@ Both acquire functions return the region's first index, or `ARENA_EXHAUSTED`
 for a zero-length request or a request that cannot fit. Failure leaves live
 claims unchanged. The result is uniform, including for WGSL's uniformity
 analysis, so it can guard a branch containing collective calls.
+`arena_try_acquire` and `arena_pool_try_acquire` do the same but leave the
+exhaustion record unchanged on failure, for callers that fall back to a
+smaller request.
 
 
 <h3 id="workgroup-arena-allocation-lifetime">Allocation lifetime</h3>
@@ -477,6 +480,40 @@ public fn arena_pool_release(arena: ptr<workgroup, Arena>, first: u32, length: u
 
 </div>
 
+### arena_pool_try_acquire
+
+Reserves enough whole pool blocks for `length` elements when a run of them
+is free and returns their first index, as `arena_pool_acquire` does, but
+leaves the exhaustion record unchanged when none is. Returns
+`ARENA_EXHAUSTED` for zero length, a disabled pool, or no contiguous free
+run that fits above the stack.
+
+Workgroup collective; compute stage only. Every invocation passes the same
+initialized arena and length in uniform control flow, with the entry point's
+`ctx` unchanged.
+
+- The result is workgroup-uniform and may guard collective calls.
+- The claim owns `length` rounded up to a multiple of the block size, starting
+  at the returned index. It is uninitialized and does not overlap live claims.
+- Release with `arena_pool_release` in any order, using the original length.
+- Failure leaves all claims unchanged.
+- Uses two workgroup barriers.
+
+<div class="nibe-variants" data-family="arena_pool_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::arena::arena_pool_try_acquire">
+
+#### `nibe_gpu::workgroup::arena::arena_pool_try_acquire`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn arena_pool_try_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
 ### arena_release
 
 Releases the most recently acquired live stack region at `first`.
@@ -534,6 +571,39 @@ atomic operation.
 ```wgsl
 @if(unrestricted_pointer_parameters)
 public fn arena_report_exhaustion(arena: ptr<workgroup, Arena>, destination: ptr<storage, atomic<u32>, read_write>, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### arena_try_acquire
+
+Reserves `length` contiguous stack elements when they are free and returns
+their first index, as `arena_acquire` does, but leaves the exhaustion record
+unchanged when they are not. Returns `ARENA_EXHAUSTED` for zero length or
+insufficient space between the stack and pool. Use it to take a larger
+region when there is room and fall back to a smaller one otherwise.
+
+Workgroup collective; compute stage only. Every invocation passes the same
+initialized arena and length in uniform control flow, with the entry point's
+`ctx` unchanged.
+
+- The result is workgroup-uniform and may guard collective calls.
+- The region is uninitialized and does not overlap live claims. Release it
+  with `arena_release` in reverse stack acquisition order.
+- Failure leaves existing claims and the cursor unchanged.
+- Uses two workgroup barriers.
+
+<div class="nibe-variants" data-family="arena_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::arena::arena_try_acquire">
+
+#### `nibe_gpu::workgroup::arena::arena_try_acquire`
+
+```wgsl
+@if(unrestricted_pointer_parameters)
+public fn arena_try_acquire(arena: ptr<workgroup, Arena>, length: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -1117,6 +1187,10 @@ unchanged. Acquisition returns `ARENA_EXHAUSTED` for zero length or
 insufficient space without changing existing claims. Regions are
 uninitialized. Synchronization within a region is the caller's job.
 
+The `*_try_acquire` functions reserve a region the same way but record no
+shortfall when it does not fit. Use them to take a larger region when there
+is room and fall back to a smaller one otherwise.
+
 Callers can retain regions across nested library calls, leaving each callee's
 required capacity free. On exhaustion, Nibe collectives skip accesses to the
 failed region and record the shortfall; their results must be discarded.
@@ -1300,6 +1374,35 @@ public fn atomic_scratch_pool_release(first: u32, length: u32, ctx: WorkgroupCon
 
 </div>
 
+### atomic_scratch_pool_try_acquire
+
+Reserves whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` atomic words at the pool end
+when a run of them is free, holding at least `length` words, and returns
+the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage
+only. Behaves as `atomic_scratch_pool_acquire`, except that a request that does
+not fit retains no shortfall, so `atomic_scratch_max_missing` is unchanged.
+All lanes pass the same length and entry-point `ctx`. Zero length,
+a disabled pool, or insufficient space leaves existing regions unchanged.
+The claim owns `length` rounded up to whole blocks; contents are
+uninitialized. Uses two workgroup barriers. Release with
+`atomic_scratch_pool_release`, in any order.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="atomic_scratch_pool_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::scratch::atomic_scratch_pool_try_acquire">
+
+#### `nibe_gpu::workgroup::scratch::atomic_scratch_pool_try_acquire`
+
+```wgsl
+public fn atomic_scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
 ### atomic_scratch_release
 
 Releases the most recently acquired atomic stack region at `first`.
@@ -1345,6 +1448,35 @@ clears neither value and does not publish other storage writes or completion.
 ```wgsl
 @if(unrestricted_pointer_parameters)
 public fn atomic_scratch_report_exhaustion(destination: ptr<storage, atomic<u32>, read_write>, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### atomic_scratch_try_acquire
+
+Reserves `length` contiguous atomic 4-byte words at the stack end when they
+are free, returning the first offset or `ARENA_EXHAUSTED`. Workgroup
+collective; compute stage only. Behaves as `atomic_scratch_acquire`, except that a
+request that does not fit retains no shortfall, so
+`atomic_scratch_max_missing` is unchanged. Use it to take a larger region when
+there is room and fall back to a smaller one otherwise.
+All lanes pass the same length and entry-point `ctx`. Zero length or
+insufficient space leaves existing regions unchanged. Contents are
+uninitialized. Uses two workgroup barriers. Release successful claims with
+`atomic_scratch_release`, in reverse order.
+
+**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="atomic_scratch_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::scratch::atomic_scratch_try_acquire">
+
+#### `nibe_gpu::workgroup::scratch::atomic_scratch_try_acquire`
+
+```wgsl
+public fn atomic_scratch_try_acquire(length: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -1453,6 +1585,35 @@ public fn scratch_pool_release(first: u32, length: u32, ctx: WorkgroupContext)
 
 </div>
 
+### scratch_pool_try_acquire
+
+Reserves whole blocks of `SCRATCH_POOL_BLOCK_WORDS` words at the pool end
+when a run of them is free, holding at least `length` words, and returns
+the first offset or `ARENA_EXHAUSTED`. Workgroup collective; compute stage
+only. Behaves as `scratch_pool_acquire`, except that a request that does
+not fit retains no shortfall, so `scratch_max_missing` is unchanged.
+All lanes pass the same length and entry-point `ctx`. Zero length,
+a disabled pool, or insufficient space leaves existing regions unchanged.
+The claim owns `length` rounded up to whole blocks; contents are
+uninitialized. Uses two workgroup barriers. Release with
+`scratch_pool_release`, in any order.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="scratch_pool_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::scratch::scratch_pool_try_acquire">
+
+#### `nibe_gpu::workgroup::scratch::scratch_pool_try_acquire`
+
+```wgsl
+public fn scratch_pool_try_acquire(length: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
 ### scratch_release
 
 Releases the most recently acquired stack region at `first`.
@@ -1498,6 +1659,35 @@ clears neither value and does not publish other storage writes or completion.
 ```wgsl
 @if(unrestricted_pointer_parameters)
 public fn scratch_report_exhaustion(destination: ptr<storage, atomic<u32>, read_write>, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+### scratch_try_acquire
+
+Reserves `length` contiguous 4-byte words at the stack end when they
+are free, returning the first offset or `ARENA_EXHAUSTED`. Workgroup
+collective; compute stage only. Behaves as `scratch_acquire`, except that a
+request that does not fit retains no shortfall, so
+`scratch_max_missing` is unchanged. Use it to take a larger region when
+there is room and fall back to a smaller one otherwise.
+All lanes pass the same length and entry-point `ctx`. Zero length or
+insufficient space leaves existing regions unchanged. Contents are
+uninitialized. Uses two workgroup barriers. Release successful claims with
+`scratch_release`, in reverse order.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="scratch_try_acquire" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::workgroup::scratch::scratch_try_acquire">
+
+#### `nibe_gpu::workgroup::scratch::scratch_try_acquire`
+
+```wgsl
+public fn scratch_try_acquire(length: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>

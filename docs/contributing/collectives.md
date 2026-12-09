@@ -36,7 +36,8 @@ Reductions that combine two values in one pass (`reduce_min_max`,
 `reduce_sum_count`) store both values of a lane back to back with no padding:
 `2 * WORKGROUP_SIZE` words for scalars, and `4`, `6` or `8 * WORKGROUP_SIZE`
 for the minimum and maximum of two-, three- or four-component vectors. The
-last two exceed the default `SCRATCH_SIZE`. No
+last two exceed the default `SCRATCH_SIZE`; when that much is not free, they
+make two passes in `4 * WORKGROUP_SIZE` words instead. No
 `vec2` workgroup array is used; see the
 [Apple Silicon exchange issue](../known_issues.md#two-word-workgroup-exchanges-on-apple-silicon).
 
@@ -82,6 +83,16 @@ hash map's clear, needs only `atomic`.
 regions collectively and return workgroup-uniform offsets. A zero request or
 exhaustion returns `ARENA_EXHAUSTED` without changing existing claims. Both
 arenas start empty for every workgroup; no initialization call is needed.
+
+`scratch_try_acquire` and `atomic_scratch_try_acquire` reserve a region the
+same way but record no shortfall when it does not fit; the pool end has
+`scratch_pool_try_acquire` and `atomic_scratch_pool_try_acquire`, and custom
+arenas have `arena_try_acquire` and `arena_pool_try_acquire`. Use them when an
+algorithm has a faster layout that needs more words and a fallback that needs
+fewer: try the larger region, and acquire the smaller one normally if the try
+fails, so that only a request the algorithm cannot do without is recorded.
+Document the smaller requirement as the function's capacity, and say what the
+larger one buys.
 
 Release successful claims with `scratch_release(first, ctx)` or
 `atomic_scratch_release(first, ctx)` in reverse acquisition order. All lanes

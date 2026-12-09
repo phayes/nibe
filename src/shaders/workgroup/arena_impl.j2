@@ -44,7 +44,8 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
 }
 {% endmacro %}
 
-{% macro acquire(state, capacity, block) %}
+{# With `record` false, a request that does not fit leaves `max_missing` unchanged. #}
+{% macro acquire(state, capacity, block, record=true) %}
     require_workgroup_config();
     // Finish earlier result reads before publishing another claim.
     workgroupBarrier();
@@ -54,9 +55,13 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
         let limit = {{ capacity }} - {{ state }}.pool_blocks * {{ block }};
         // Subtract first so oversized requests cannot wrap into the arena.
         let remaining = limit - {{ state }}.top;
+{%- if record %}
         if length > remaining {
             {{ state }}.max_missing = max({{ state }}.max_missing, length - remaining);
         } else if length > 0u {
+{%- else %}
+        if length > 0u && length <= remaining {
+{%- endif %}
             {{ state }}.result = {{ state }}.top;
             {{ state }}.top += length;
         }
@@ -64,17 +69,23 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
     return workgroupUniformLoad(&{{ state }}.result);
 {% endmacro %}
 
-{% macro pool_acquire(state, capacity, block) %}
+{# With `record` false, a request that does not fit leaves `max_missing` unchanged. #}
+{% macro pool_acquire(state, capacity, block, record=true) %}
     require_workgroup_config();
     // Finish earlier result reads before publishing another claim.
     workgroupBarrier();
     if ctx.index == 0u {
         {{ state }}.result = ARENA_EXHAUSTED;
         let block = {{ block }};
+{%- if record %}
         if length > 0u && block == 0u {
             // A disabled pool can hold nothing.
             {{ state }}.max_missing = max({{ state }}.max_missing, length);
         } else if length > 0u {
+{%- else %}
+        // A disabled pool can hold nothing.
+        if length > 0u && block != 0u {
+{%- endif %}
             let needed = arena_pool_blocks_for(length, block);
             // Blocks whose words lie wholly above the stack.
             let reachable = min(ARENA_POOL_MAX_BLOCKS, ({{ capacity }} - {{ state }}.top) / block);
@@ -96,12 +107,18 @@ fn arena_pool_blocks_for(length: u32, block: u32) -> u32 {
                 }
             }
 
+{%- if record %}
+
             if found == ARENA_EXHAUSTED {
                 // Words still missing from the longest run, saturating at u32.
                 let short_blocks = needed - longest;
                 let missing = select(short_blocks * block, 0xffffffffu, short_blocks > 0xffffffffu / block);
                 {{ state }}.max_missing = max({{ state }}.max_missing, missing);
             } else {
+{%- else %}
+
+            if found != ARENA_EXHAUSTED {
+{%- endif %}
                 for (var b = found; b < found + needed; b++) {
                     used = arena_pool_mark(used, b, true);
                 }
