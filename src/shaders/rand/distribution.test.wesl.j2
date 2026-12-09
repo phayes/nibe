@@ -1,10 +1,30 @@
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::rand::distribution::{
+    exponential_cdf_f32,
+    exponential_cdf_vec2f,
+    exponential_cdf_vec3f,
+    exponential_cdf_vec4f,
     exponential_f32,
+    exponential_pdf_f32,
+    exponential_pdf_vec2f,
+    exponential_pdf_vec3f,
+    exponential_pdf_vec4f,
     exponential_vec2f,
     exponential_vec3f,
     exponential_vec4f,
     normal_pair_vec2f,
+    truncated_exponential_cdf_f32,
+    truncated_exponential_cdf_vec2f,
+    truncated_exponential_cdf_vec3f,
+    truncated_exponential_cdf_vec4f,
+    truncated_exponential_f32,
+    truncated_exponential_pdf_f32,
+    truncated_exponential_pdf_vec2f,
+    truncated_exponential_pdf_vec3f,
+    truncated_exponential_pdf_vec4f,
+    truncated_exponential_vec2f,
+    truncated_exponential_vec3f,
+    truncated_exponential_vec4f,
     uniform_range_f32,
     uniform_range_vec2f,
     uniform_range_vec3f,
@@ -278,5 +298,433 @@ fn test_exponential_rate_limits_f32() -> vec2<bool> {
     return vec2(
         exponential_close(exponential_f32(0u, f32_from_bits(0x6d800000u)), 2.3509887017814206e-38),
         exponential_close(exponential_f32(0xffffffffu, f32_from_bits(0x02800000u)), 1.2161828416315529e38),
+    );
+}
+
+// Tests for the exponential density and distribution functions, and for the
+// truncated exponential in `truncated_exponential` and its density.
+//
+// Expected values come from 50-digit `mpmath` evaluation of the closed forms
+// on the exact inputs, with $`p = (bits + 0.5) / 2^{32}`$ for the sampler.
+// Tolerances are the documented relative error bounds.
+
+// Checks `actual` against `expected` within `tolerance` relative to `expected`.
+// The bounds come from the expected value alone and are compared with `within`,
+// so a NaN or infinite `actual` fails.
+fn relative_close(actual: f32, expected: f32, tolerance: f32) -> bool {
+    return within(actual, expected * (1.0 - tolerance), expected * (1.0 + tolerance));
+}
+
+// Checks an `exponential_pdf` result against its documented bound,
+// $`(1 + y) \cdot 2^{-21}`$ with $`y = \mathit{rate} \cdot x`$.
+fn pdf_close(actual: f32, expected: f32, y: f32) -> bool {
+    return relative_close(actual, expected, (1.0 + y) * 4.76837158203125e-7);
+}
+
+// Checks an `exponential_cdf` result within its documented 2^-19.
+fn cdf_close(actual: f32, expected: f32) -> bool {
+    return relative_close(actual, expected, 1.9073486328125e-6);
+}
+
+// Checks a `truncated_exponential` result within its documented 2^-18.
+fn truncated_close(actual: f32, expected: f32) -> bool {
+    return relative_close(actual, expected, 3.814697265625e-6);
+}
+
+// Checks a `truncated_exponential_pdf` result against its documented bound,
+// $`(4 + y) \cdot 2^{-21}`$ with $`y = \mathit{rate} \cdot x`$.
+fn truncated_pdf_close(actual: f32, expected: f32, y: f32) -> bool {
+    return relative_close(actual, expected, (4.0 + y) * 4.76837158203125e-7);
+}
+
+// The density at zero is the rate. Small, moderate and large `rate * x`
+// follow $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$, up to `rate * x = 80`,
+// where the result is about 2.3e-35 and the allowed error is widest.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_exponential_pdf_values_f32() -> array<bool, 6> {
+    return array<bool, 6>(
+        pdf_close(exponential_pdf_f32(0.0, 3.75), 3.75, 0.0),
+        pdf_close(exponential_pdf_f32(0.0009765625, 3.0), 2.99122379953962, 0.0029296875),
+        pdf_close(exponential_pdf_f32(1.0, 0.375), 0.25773347954661457, 0.375),
+        pdf_close(exponential_pdf_f32(0.5, 2.5), 0.71626199215047525, 1.25),
+        pdf_close(exponential_pdf_f32(10.0, 1.5), 4.5885348075273868e-7, 15.0),
+        pdf_close(exponential_pdf_f32(64.0, 1.25), 2.256064234806769e-35, 80.0),
+    );
+}
+
+// Components use their own `x` and rate.
+@expects(vec2<bool>(true))
+fn test_exponential_pdf_components_vec2f() -> vec2<bool> {
+    let z = exponential_pdf_vec2f(vec2f(0.75, 12.0), vec2f(3.5, 0.625));
+    return vec2(
+        pdf_close(z.x, 0.25353914961988012, 2.625),
+        pdf_close(z.y, 0.00034567773134239599, 7.5),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_exponential_pdf_components_vec3f() -> vec3<bool> {
+    let z = exponential_pdf_vec3f(vec3f(1.0, 0.0, 10.0), vec3f(0.375, 3.75, 1.5));
+    return vec3(
+        pdf_close(z.x, 0.25773347954661457, 0.375),
+        pdf_close(z.y, 3.75, 0.0),
+        pdf_close(z.z, 4.5885348075273868e-7, 15.0),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_exponential_pdf_components_vec4f() -> vec4<bool> {
+    let z = exponential_pdf_vec4f(vec4f(0.5, 12.0, 0.0009765625, 64.0), vec4f(2.5, 0.625, 3.0, 1.25));
+    return vec4(
+        pdf_close(z.x, 0.71626199215047525, 1.25),
+        pdf_close(z.y, 0.00034567773134239599, 7.5),
+        pdf_close(z.z, 2.99122379953962, 0.0029296875),
+        pdf_close(z.w, 2.256064234806769e-35, 80.0),
+    );
+}
+
+// Tiny `rate * x` keeps its relative accuracy: for `x = 2^-30`, computing
+// `1.0 - exp(-rate * x)` in `f32` would give `0.0` or about 6e-8. The other
+// values cover both sides of `rate * x = 0.5`.
+@expects(array<bool, 7>(true, true, true, true, true, true, true))
+fn test_exponential_cdf_values_f32() -> array<bool, 7> {
+    return array<bool, 7>(
+        cdf_close(exponential_cdf_f32(f32_from_bits(0x30800000u), 3.75), 3.4924596487094072e-9),
+        cdf_close(exponential_cdf_f32(0.00000095367431640625, 0.375), 3.5762780470350515e-7),
+        cdf_close(exponential_cdf_f32(0.15625, 1.25), 0.17742243760133541),
+        cdf_close(exponential_cdf_f32(0.25, 2.0), 0.39346934028736658),
+        cdf_close(exponential_cdf_f32(0.5, 1.5), 0.52763344725898529),
+        cdf_close(exponential_cdf_f32(3.0, 0.75), 0.89460077543813566),
+        cdf_close(exponential_cdf_f32(6.0, 2.5), 0.9999996940976795),
+    );
+}
+
+// Zero `x` gives exactly zero, and `rate * x` of 18 or more gives one or the
+// `f32` just below it, since WGSL lets the final subtraction round either way.
+@expects(vec3<bool>(true))
+fn test_exponential_cdf_ends_f32() -> vec3<bool> {
+    return vec3(
+        exponential_cdf_f32(0.0, 3.75) == 0.0,
+        bits_within(exponential_cdf_f32(4.0, 4.5), 0x3f7fffffu, 0x3f800000u),
+        bits_within(exponential_cdf_f32(64.0, 1.25), 0x3f7fffffu, 0x3f800000u),
+    );
+}
+
+// Components use their own `x` and rate.
+@expects(vec2<bool>(true))
+fn test_exponential_cdf_components_vec2f() -> vec2<bool> {
+    let z = exponential_cdf_vec2f(vec2f(f32_from_bits(0x30800000u), 0.75), vec2f(3.75, 3.5));
+    return vec2(cdf_close(z.x, 3.4924596487094072e-9), cdf_close(z.y, 0.92756024296574854));
+}
+
+@expects(vec3<bool>(true))
+fn test_exponential_cdf_components_vec3f() -> vec3<bool> {
+    let z = exponential_cdf_vec3f(vec3f(12.0, 0.15625, 0.5), vec3f(0.625, 1.25, 1.5));
+    return vec3(
+        cdf_close(z.x, 0.99944691562985217),
+        cdf_close(z.y, 0.17742243760133541),
+        cdf_close(z.z, 0.52763344725898529),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_exponential_cdf_components_vec4f() -> vec4<bool> {
+    let z = exponential_cdf_vec4f(
+        vec4f(0.00000095367431640625, 0.25, 3.0, 0.75),
+        vec4f(0.375, 2.0, 0.75, 3.5),
+    );
+    return vec4(
+        cdf_close(z.x, 3.5762780470350515e-7),
+        cdf_close(z.y, 0.39346934028736658),
+        cdf_close(z.z, 0.89460077543813566),
+        cdf_close(z.w, 0.92756024296574854),
+    );
+}
+
+// With `rate = 1.25` and `limit = 2.0`, about 92% of an untruncated draw's
+// probability lies in range, so the truncation changes every result. The
+// values cover zero and small bits, interior bits, and bits on either side of
+// $`p \cdot (1 - e^{-2.5}) = 0.5`$, near `0x8b724b60`, where the computation
+// changes method.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_truncated_exponential_moderate_f32() -> array<bool, 6> {
+    return array<bool, 6>(
+        truncated_close(truncated_exponential_f32(0u, 1.25, 2.0), 8.5487496240543678e-11),
+        truncated_close(truncated_exponential_f32(0x12345678u, 1.25, 2.0), 0.054001434641197416),
+        truncated_close(truncated_exponential_f32(0x40000000u, 1.25, 2.0), 0.20855043655488565),
+        truncated_close(truncated_exponential_f32(0x8b700000u, 1.25, 2.0), 0.5544663275486533),
+        truncated_close(truncated_exponential_f32(0x8b750000u, 1.25, 2.0), 0.55457837836511025),
+        truncated_close(truncated_exponential_f32(0xffffffffu, 1.25, 2.0), 1.9999999989585491),
+    );
+}
+
+// With `rate * limit = 30`, $`e^{-30}`$ is about 9e-14, which still moves
+// the largest result about 3.5e-5 relative below the untruncated value, nine
+// times the tolerance. Small bits keep their relative accuracy near zero.
+@expects(array<bool, 4>(true, true, true, true))
+fn test_truncated_exponential_large_depth_f32() -> array<bool, 4> {
+    return array<bool, 4>(
+        truncated_close(truncated_exponential_f32(167u, 1.5, 20.0), 2.5999422381657142e-8),
+        truncated_close(truncated_exponential_f32(0x00000400u, 1.5, 20.0), 1.5902334858189561e-7),
+        truncated_close(truncated_exponential_f32(0xfffff000u, 1.5, 20.0), 9.2420437272192825),
+        truncated_close(truncated_exponential_f32(0xffffffffu, 1.5, 20.0), 15.24870231178074),
+    );
+}
+
+// With `rate * limit = 150`, the truncation is negligible, and the results
+// match the untruncated values for the same bits and rate.
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_huge_depth_f32() -> vec3<bool> {
+    return vec3(
+        truncated_close(truncated_exponential_f32(0u, 3.75, 40.0), 3.1044085822322954e-11),
+        truncated_close(truncated_exponential_f32(0x9e3779b9u, 3.75, 40.0), 0.25664630669890538),
+        truncated_close(truncated_exponential_f32(0xffffffffu, 3.75, 40.0), 6.0996951889275187),
+    );
+}
+
+// With `rate * limit` below `ln 2`, every result comes from the same method.
+// With `rate * limit` about 3.3e-15, the result is nearly `p * limit`, from
+// about 2^-83 for zero bits up to `limit` itself.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_truncated_exponential_shallow_f32() -> array<bool, 6> {
+    let limit = f32_from_bits(0x26800000u);
+    return array<bool, 6>(
+        truncated_close(truncated_exponential_f32(0x80000000u, 0.375, 1.5), 0.64589306407634743),
+        truncated_close(truncated_exponential_f32(0xc0000001u, 0.375, 1.5), 1.0388964554174723),
+        truncated_close(truncated_exponential_f32(0xffffffffu, 0.375, 1.5), 1.4999999997656002),
+        truncated_close(truncated_exponential_f32(0u, 3.75, limit), 1.0339757656912829e-25),
+        truncated_close(truncated_exponential_f32(0x9e3779b9u, 3.75, limit), 5.4892445144941899e-16),
+        truncated_close(truncated_exponential_f32(0xffffffffu, 3.75, limit), 8.8817841959672766e-16),
+    );
+}
+
+// Checks a `truncated_exponential` result within its documented 2^-18 below
+// `expected`, and no higher than `limit`.
+fn truncated_at_most_limit(actual: f32, expected: f32, limit: f32) -> bool {
+    return within(actual, expected * (1.0 - 3.814697265625e-6), limit);
+}
+
+// All-ones bits give results just below `limit`, within the error bound of
+// it, but never above it.
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_never_above_limit_f32() -> vec3<bool> {
+    let tiny_limit = f32_from_bits(0x26800000u);
+    return vec3(
+        truncated_at_most_limit(truncated_exponential_f32(0xffffffffu, 1.25, 2.0), 1.9999999989585491, 2.0),
+        truncated_at_most_limit(truncated_exponential_f32(0xffffffffu, 0.375, 1.5), 1.4999999997656002, 1.5),
+        truncated_at_most_limit(
+            truncated_exponential_f32(0xffffffffu, 3.75, tiny_limit),
+            8.8817841959672766e-16,
+            tiny_limit,
+        ),
+    );
+}
+
+// Components use their own bits, rates and limits.
+@expects(vec2<bool>(true))
+fn test_truncated_exponential_components_vec2f() -> vec2<bool> {
+    let z = truncated_exponential_vec2f(vec2u(0x00000001u, 0xfffffffeu), vec2f(2.5, 0.5), vec2f(0.75, 6.0));
+    return vec2(truncated_close(z.x, 1.1827494482699446e-10), truncated_close(z.y, 5.9999999866689065));
+}
+
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_components_vec3f() -> vec3<bool> {
+    let z = truncated_exponential_vec3f(
+        vec3u(0x7fffffffu, 0x55555555u, 0xfffff000u),
+        vec3f(6.0, 0.25, 1.5),
+        vec3f(0.125, 4.0, 20.0),
+    );
+    return vec3(
+        truncated_close(z.x, 0.05104602906026813),
+        truncated_close(z.y, 0.9464699385637457),
+        truncated_close(z.z, 9.2420437272192825),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_truncated_exponential_components_vec4f() -> vec4<bool> {
+    let z = truncated_exponential_vec4f(
+        vec4u(0x8b750000u, 0x00000001u, 0x80000000u, 0x9e3779b9u),
+        vec4f(1.25, 2.5, 0.375, 3.75),
+        vec4f(2.0, 0.75, 1.5, 40.0),
+    );
+    return vec4(
+        truncated_close(z.x, 0.55457837836511025),
+        truncated_close(z.y, 1.1827494482699446e-10),
+        truncated_close(z.z, 0.64589306407634743),
+        truncated_close(z.w, 0.25664630669890538),
+    );
+}
+
+// The mean of 4096 draws at evenly spaced bits, `i * 2^20 + 2^19`, with
+// `rate = 1.25` and `limit = 2.0`, matches the distribution's exact mean
+// $`(1 - (b + 1) e^{-b}) / (\mathit{rate} (1 - e^{-b}))`$ with $`b = 2.5`$,
+// about 0.62114902, well below the untruncated `0.8`. The exact mean of these
+// evenly spaced draws differs from it by about 3e-8 relative. Each draw is
+// within 2^-18 relative, and summing 64 groups of 64 positive values adds at
+// most about 126 roundings of 2^-24 relative, so the total is below 1.5e-5
+// relative.
+@expects(true)
+fn test_truncated_exponential_stratified_mean_f32() -> bool {
+    var total = 0.0;
+    for (var group = 0u; group < 64u; group++) {
+        var partial = 0.0;
+        for (var i = 0u; i < 64u; i++) {
+            let index = group * 64u + i;
+            partial += truncated_exponential_f32(index * 0x100000u + 0x80000u, 1.25, 2.0);
+        }
+        total += partial;
+    }
+    let mean = total / 4096.0;
+    return relative_close(mean, 0.62114902033229597, 1.5e-5);
+}
+
+// The density is largest at zero and falls by $`e^{-\mathit{rate} \cdot x}`$
+// toward `limit`. With `rate * limit` about 3.3e-15, it is nearly the uniform
+// density `1 / limit = 2^50`. With `rate * limit = 150`, it is the untruncated
+// density.
+@expects(array<bool, 8>(true, true, true, true, true, true, true, true))
+fn test_truncated_exponential_pdf_values_f32() -> array<bool, 8> {
+    return array<bool, 8>(
+        truncated_pdf_close(truncated_exponential_pdf_f32(0.0, 1.25, 2.0), 1.361781862292315, 0.0),
+        truncated_pdf_close(truncated_exponential_pdf_f32(1.0, 1.25, 2.0), 0.39015703582395108, 1.25),
+        truncated_pdf_close(truncated_exponential_pdf_f32(2.0, 1.25, 2.0), 0.11178186229231502, 2.5),
+        truncated_pdf_close(truncated_exponential_pdf_f32(0.125, 2.0, 0.25), 3.9586351633020004, 0.25),
+        truncated_pdf_close(truncated_exponential_pdf_f32(20.0, 1.5, 20.0), 1.4036434453261575e-13, 30.0),
+        truncated_pdf_close(truncated_exponential_pdf_f32(0.0, 3.75, 40.0), 3.75, 0.0),
+        truncated_pdf_close(
+            truncated_exponential_pdf_f32(f32_from_bits(0x26000000u), 3.75, f32_from_bits(0x26800000u)),
+            1125899906842624.0,
+            1.6653345369377348e-15,
+        ),
+        truncated_pdf_close(truncated_exponential_pdf_f32(0.75, 0.375, 1.5), 0.65795804309494706, 0.28125),
+    );
+}
+
+// Components use their own `x`, rates and limits.
+@expects(vec2<bool>(true))
+fn test_truncated_exponential_pdf_components_vec2f() -> vec2<bool> {
+    let z = truncated_exponential_pdf_vec2f(vec2f(0.375, 5.0), vec2f(2.5, 0.5), vec2f(0.75, 6.0));
+    return vec2(
+        truncated_pdf_close(z.x, 1.1563453730350784, 0.9375),
+        truncated_pdf_close(z.y, 0.043192949649140879, 2.5),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_pdf_components_vec3f() -> vec3<bool> {
+    let z = truncated_exponential_pdf_vec3f(vec3f(0.0625, 3.5, 20.0), vec3f(6.0, 0.25, 1.5), vec3f(0.125, 4.0, 20.0));
+    return vec3(
+        truncated_pdf_close(z.x, 7.8155312066896425, 0.375),
+        truncated_pdf_close(z.y, 0.16486650127747577, 0.875),
+        truncated_pdf_close(z.z, 1.4036434453261575e-13, 30.0),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_truncated_exponential_pdf_components_vec4f() -> vec4<bool> {
+    let z = truncated_exponential_pdf_vec4f(
+        vec4f(1.0, 0.375, 0.0, 0.125),
+        vec4f(1.25, 2.5, 3.75, 2.0),
+        vec4f(2.0, 0.75, 40.0, 0.25),
+    );
+    return vec4(
+        truncated_pdf_close(z.x, 0.39015703582395108, 1.25),
+        truncated_pdf_close(z.y, 1.1563453730350784, 0.9375),
+        truncated_pdf_close(z.z, 3.75, 0.0),
+        truncated_pdf_close(z.w, 3.9586351633020004, 0.25),
+    );
+}
+
+// Checks a `truncated_exponential_cdf` result within its documented 2^-18.
+fn truncated_cdf_close(actual: f32, expected: f32) -> bool {
+    return relative_close(actual, expected, 3.814697265625e-6);
+}
+
+// Tiny `x` keeps its relative accuracy, and nearly uniform, moderate and deep
+// ranges follow $`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_truncated_exponential_cdf_values_f32() -> array<bool, 6> {
+    return array<bool, 6>(
+        truncated_cdf_close(truncated_exponential_cdf_f32(f32_from_bits(0x30800000u), 3.75, 2.0), 3.4943923424972067e-9),
+        truncated_cdf_close(truncated_exponential_cdf_f32(0.25, 1.25, 2.0), 0.29238477489855506),
+        truncated_cdf_close(truncated_exponential_cdf_f32(1.0, 1.25, 2.0), 0.77729986117469115),
+        truncated_cdf_close(truncated_exponential_cdf_f32(0.125, 2.0, 0.25), 0.5621765008857981),
+        truncated_cdf_close(truncated_exponential_cdf_f32(10.0, 1.5, 20.0), 0.99999969409777307),
+        truncated_cdf_close(
+            truncated_exponential_cdf_f32(f32_from_bits(0x26000000u), 3.75, f32_from_bits(0x26800000u)),
+            0.50000000000000042,
+        ),
+    );
+}
+
+// Zero `x` gives exactly zero, and `x = limit` gives one within the error
+// bound but never above it.
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_cdf_ends_f32() -> vec3<bool> {
+    return vec3(
+        truncated_exponential_cdf_f32(0.0, 1.25, 2.0) == 0.0,
+        within(truncated_exponential_cdf_f32(2.0, 1.25, 2.0), 1.0 - 3.814697265625e-6, 1.0),
+        within(truncated_exponential_cdf_f32(1.5, 0.375, 1.5), 1.0 - 3.814697265625e-6, 1.0),
+    );
+}
+
+// Components use their own `x`, rates and limits.
+@expects(vec2<bool>(true))
+fn test_truncated_exponential_cdf_components_vec2f() -> vec2<bool> {
+    let z = truncated_exponential_cdf_vec2f(vec2f(0.375, 5.0), vec2f(2.5, 0.5), vec2f(0.75, 6.0));
+    return vec2(truncated_cdf_close(z.x, 0.71859439257085616), truncated_cdf_close(z.y, 0.96600979719297419));
+}
+
+@expects(vec3<bool>(true))
+fn test_truncated_exponential_cdf_components_vec3f() -> vec3<bool> {
+    let z = truncated_exponential_cdf_vec3f(vec3f(0.0625, 3.5, 1.0), vec3f(6.0, 0.25, 1.25), vec3f(0.125, 4.0, 2.0));
+    return vec3(
+        truncated_cdf_close(z.x, 0.59266659995406976),
+        truncated_cdf_close(z.y, 0.92251070175942335),
+        truncated_cdf_close(z.z, 0.77729986117469115),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_truncated_exponential_cdf_components_vec4f() -> vec4<bool> {
+    let z = truncated_exponential_cdf_vec4f(
+        vec4f(10.0, 0.125, f32_from_bits(0x30800000u), 0.25),
+        vec4f(1.5, 2.0, 3.75, 1.25),
+        vec4f(20.0, 0.25, 2.0, 2.0),
+    );
+    return vec4(
+        truncated_cdf_close(z.x, 0.99999969409777307),
+        truncated_cdf_close(z.y, 0.5621765008857981),
+        truncated_cdf_close(z.z, 3.4943923424972067e-9),
+        truncated_cdf_close(z.w, 0.29238477489855506),
+    );
+}
+
+// Checks that `truncated_exponential_cdf` maps a `truncated_exponential` result
+// back to $`p = (bits + 0.5) / 2^{32}`$, given here from `mpmath`. The sampler is
+// within 2^-18 relative, and the CDF's relative change is at most the relative
+// change in `x` (the CDF is concave and starts at zero), so that error carries
+// through at most once. Adding the CDF's own 2^-18 gives 2^-17, plus a margin of
+// 2^-22 for second-order terms.
+fn round_trip(bits: u32, rate: f32, limit: f32, expected_p: f32) -> bool {
+    let p = truncated_exponential_cdf_f32(truncated_exponential_f32(bits, rate, limit), rate, limit);
+    return relative_close(p, expected_p, 7.867813110351562e-6);
+}
+
+// Round trips cover small, interior and seam bits with moderate depth, a deep
+// range, and a nearly uniform one.
+@expects(array<bool, 8>(true, true, true, true, true, true, true, true))
+fn test_truncated_exponential_cdf_round_trip_f32() -> array<bool, 8> {
+    let tiny_limit = f32_from_bits(0x26800000u);
+    return array<bool, 8>(
+        round_trip(0u, 1.25, 2.0, 1.1641532182693481e-10),
+        round_trip(0x12345678u, 1.25, 2.0, 0.071111111086793244),
+        round_trip(0x8b700000u, 1.25, 2.0, 0.54467773449141532),
+        round_trip(0x8b750000u, 1.25, 2.0, 0.54475402843672782),
+        round_trip(0xfffff000u, 1.25, 2.0, 0.99999904644209892),
+        round_trip(167u, 1.5, 20.0, 3.8999132812023163e-8),
+        round_trip(0xfffff000u, 1.5, 20.0, 0.99999904644209892),
+        round_trip(0x9e3779b9u, 3.75, tiny_limit, 0.61803398875053972),
     );
 }
