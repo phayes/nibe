@@ -1,0 +1,346 @@
+{% set families = [
+    "bilinear_patch_point", "bilinear_patch_derivative_u", "bilinear_patch_derivative_v",
+    "bicubic_bezier_patch_point", "bicubic_bezier_patch_derivative_u", "bicubic_bezier_patch_derivative_v",
+] %}
+{% for t in types(kind="float") %}
+import nibe_gpu::curve::bezier::CubicBezier_{{ t.name }};
+import nibe_gpu::curve::bezier_patch::{BilinearPatch_{{ t.name }}, BicubicBezierPatch_{{ t.name }}};
+{% for family in families %}
+import nibe_gpu::curve::bezier_patch::{{ family }}_{{ t.name }};
+{% endfor %}
+import nibe_gpu::math::float::comparison::approx_eq_abs_{{ t.name }};
+{% endfor %}
+import nibe_gpu::curve::bezier_patch::{bilinear_patch_normal_vec3f, bicubic_bezier_patch_normal_vec3f};
+
+// The 1D control values below are small integers and `uv` components are
+// multiples of 0.25, so every step is a dyadic rational. Expected values were
+// worked out from the tensor-product Bernstein form, not by composing curves.
+// 1e-5 allows a few ULP of values below 40.
+const tol = 0.00001;
+
+{#
+  `lit(t, x)` scales a 1D value per component: component k holds (k + 1) * x.
+  Points and derivatives are linear in the control points, so each component
+  checks the 1D case with a different factor.
+#}
+{% macro lit(t, x) -%}
+{{ literal(t, x) if t.lanes == 1 else literal(t, [x, 2 * x, 3 * x, 4 * x][:t.lanes]) }}
+{%- endmacro %}
+{% macro row(t, a, b, c, d) -%}
+CubicBezier_{{ t.name }}({{ lit(t, a) }}, {{ lit(t, b) }}, {{ lit(t, c) }}, {{ lit(t, d) }})
+{%- endmacro %}
+{% for t in types(kind="float") %}
+
+// Bilinear corners 1, 5, -3, 2 and bicubic rows (1, 5, -3, 2), (0, 2, 4, 6),
+// (3, -1, 0, 8), (2, 2, 2, 2), for `{{ t.name }}`.
+
+fn bilinear_{{ t.name }}() -> BilinearPatch_{{ t.name }} {
+    return BilinearPatch_{{ t.name }}({{ lit(t, 1) }}, {{ lit(t, 5) }}, {{ lit(t, -3) }}, {{ lit(t, 2) }});
+}
+
+fn bicubic_{{ t.name }}() -> BicubicBezierPatch_{{ t.name }} {
+    return BicubicBezierPatch_{{ t.name }}(
+        {{ row(t, 1, 5, -3, 2) }},
+        {{ row(t, 0, 2, 4, 6) }},
+        {{ row(t, 3, -1, 0, 8) }},
+        {{ row(t, 2, 2, 2, 2) }},
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bilinear_patch_point_corners_{{ t.name }}() -> vec4<bool> {
+    let p = bilinear_{{ t.name }}();
+    return vec4(
+        all(bilinear_patch_point_{{ t.name }}(p, vec2f(0.0, 0.0)) == p.p00),
+        all(bilinear_patch_point_{{ t.name }}(p, vec2f(1.0, 0.0)) == p.p10),
+        all(bilinear_patch_point_{{ t.name }}(p, vec2f(0.0, 1.0)) == p.p01),
+        all(bilinear_patch_point_{{ t.name }}(p, vec2f(1.0, 1.0)) == p.p11),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bilinear_patch_point_and_derivatives_{{ t.name }}() -> vec4<bool> {
+    // At (0.25, 0.75): edges 2 and -1.75 blend to -0.8125. At (0.75, 0.25):
+    // edges 4 and 0.75 blend to 3.1875. The u derivative blends 4 and 5 by
+    // v = 0.75 to 4.75; the v derivative blends -4 and -3 by u = 0.25 to -3.75.
+    let p = bilinear_{{ t.name }}();
+    let uv = vec2f(0.25, 0.75);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bilinear_patch_point_{{ t.name }}(p, uv), {{ lit(t, -0.8125) }}, tol),
+        approx_eq_abs_{{ t.name }}(bilinear_patch_point_{{ t.name }}(p, uv.yx), {{ lit(t, 3.1875) }}, tol),
+        approx_eq_abs_{{ t.name }}(bilinear_patch_derivative_u_{{ t.name }}(p, uv), {{ lit(t, 4.75) }}, tol),
+        approx_eq_abs_{{ t.name }}(bilinear_patch_derivative_v_{{ t.name }}(p, uv), {{ lit(t, -3.75) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_point_corners_{{ t.name }}() -> vec4<bool> {
+    let p = bicubic_{{ t.name }}();
+    return vec4(
+        all(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(0.0, 0.0)) == p.row0.p0),
+        all(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(1.0, 0.0)) == p.row0.p3),
+        all(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(0.0, 1.0)) == p.row3.p0),
+        all(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(1.0, 1.0)) == p.row3.p3),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_point_and_derivatives_{{ t.name }}() -> vec4<bool> {
+    // Sums of control values times Bernstein weights in u and v:
+    // 739/512 = 1.443359375 at (0.25, 0.5) and 1.912109375 at (0.5, 0.25);
+    // the u derivative is 0.5390625 and the v derivative -0.50390625 at
+    // (0.25, 0.5).
+    let p = bicubic_{{ t.name }}();
+    let uv = vec2f(0.25, 0.5);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_point_{{ t.name }}(p, uv), {{ lit(t, 1.443359375) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_point_{{ t.name }}(p, uv.yx), {{ lit(t, 1.912109375) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_u_{{ t.name }}(p, uv), {{ lit(t, 0.5390625) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_v_{{ t.name }}(p, uv), {{ lit(t, -0.50390625) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_edges_{{ t.name }}() -> vec4<bool> {
+    // Edge v = 0 is row0, whose point at u = 0.25 is 2.140625 and whose
+    // derivative there is -1.3125. Edge u = 1 is the curve 2, 6, 8, 2, which
+    // is 5.75 at v = 0.5 with v derivative 1.5.
+    let p = bicubic_{{ t.name }}();
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(0.25, 0.0)), {{ lit(t, 2.140625) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_u_{{ t.name }}(p, vec2f(0.25, 0.0)), {{ lit(t, -1.3125) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(1.0, 0.5)), {{ lit(t, 5.75) }}, tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_v_{{ t.name }}(p, vec2f(1.0, 0.5)), {{ lit(t, 1.5) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_patches_share_edges_{{ t.name }}() -> vec4<bool> {
+    // A second patch to the +u side of the first, sharing its u = 1 edge, and
+    // a third to the +v side, sharing its v = 1 edge. Its other control
+    // points differ, so only the shared edge can make the points equal.
+    let a = bicubic_{{ t.name }}();
+    let right = BicubicBezierPatch_{{ t.name }}(
+        CubicBezier_{{ t.name }}(a.row0.p3, {{ lit(t, 7) }}, {{ lit(t, -6) }}, {{ lit(t, 9) }}),
+        CubicBezier_{{ t.name }}(a.row1.p3, {{ lit(t, 1) }}, {{ lit(t, 3) }}, {{ lit(t, -2) }}),
+        CubicBezier_{{ t.name }}(a.row2.p3, {{ lit(t, 0) }}, {{ lit(t, 5) }}, {{ lit(t, 4) }}),
+        CubicBezier_{{ t.name }}(a.row3.p3, {{ lit(t, -5) }}, {{ lit(t, 6) }}, {{ lit(t, 1) }}),
+    );
+    let above = BicubicBezierPatch_{{ t.name }}(
+        a.row3,
+        {{ row(t, 9, -7, 3, 1) }},
+        {{ row(t, 4, 4, -8, 0) }},
+        {{ row(t, -1, 6, 2, 5) }},
+    );
+    let b = bilinear_{{ t.name }}();
+    let b_right = BilinearPatch_{{ t.name }}(b.p10, {{ lit(t, 9) }}, b.p11, {{ lit(t, -7) }});
+    let b_above = BilinearPatch_{{ t.name }}(b.p01, b.p11, {{ lit(t, 6) }}, {{ lit(t, 4) }});
+    return vec4(
+        all(bicubic_bezier_patch_point_{{ t.name }}(a, vec2f(1.0, 0.375)) == bicubic_bezier_patch_point_{{ t.name }}(right, vec2f(0.0, 0.375))),
+        all(bicubic_bezier_patch_point_{{ t.name }}(a, vec2f(0.625, 1.0)) == bicubic_bezier_patch_point_{{ t.name }}(above, vec2f(0.625, 0.0))),
+        all(bilinear_patch_point_{{ t.name }}(b, vec2f(1.0, 0.375)) == bilinear_patch_point_{{ t.name }}(b_right, vec2f(0.0, 0.375))),
+        all(bilinear_patch_point_{{ t.name }}(b, vec2f(0.625, 1.0)) == bilinear_patch_point_{{ t.name }}(b_above, vec2f(0.625, 0.0))),
+    );
+}
+{% endfor %}
+
+// The saddle (2u, 2v, 4uv), scaled by `scale`, as a bilinear patch.
+fn saddle(scale: f32) -> BilinearPatch_vec3f {
+    return BilinearPatch_vec3f(vec3f(0.0), vec3f(2.0, 0.0, 0.0) * scale, vec3f(0.0, 2.0, 0.0) * scale, vec3f(2.0, 2.0, 4.0) * scale);
+}
+
+// A bicubic height field over the square [0, 3]²: x = 3u, y = 3v, and the
+// heights are the 1D control values of the tests above.
+fn height_field() -> BicubicBezierPatch_vec3f {
+    return BicubicBezierPatch_vec3f(
+        CubicBezier_vec3f(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 5.0), vec3f(2.0, 0.0, -3.0), vec3f(3.0, 0.0, 2.0)),
+        CubicBezier_vec3f(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 1.0, 2.0), vec3f(2.0, 1.0, 4.0), vec3f(3.0, 1.0, 6.0)),
+        CubicBezier_vec3f(vec3f(0.0, 2.0, 3.0), vec3f(1.0, 2.0, -1.0), vec3f(2.0, 2.0, 0.0), vec3f(3.0, 2.0, 8.0)),
+        CubicBezier_vec3f(vec3f(0.0, 3.0, 2.0), vec3f(1.0, 3.0, 2.0), vec3f(2.0, 3.0, 2.0), vec3f(3.0, 3.0, 2.0)),
+    );
+}
+
+// `height_field`, with every control point scaled by `scale`.
+fn scaled_height_field(scale: f32) -> BicubicBezierPatch_vec3f {
+    let p = height_field();
+    return BicubicBezierPatch_vec3f(
+        CubicBezier_vec3f(p.row0.p0 * scale, p.row0.p1 * scale, p.row0.p2 * scale, p.row0.p3 * scale),
+        CubicBezier_vec3f(p.row1.p0 * scale, p.row1.p1 * scale, p.row1.p2 * scale, p.row1.p3 * scale),
+        CubicBezier_vec3f(p.row2.p0 * scale, p.row2.p1 * scale, p.row2.p2 * scale, p.row2.p3 * scale),
+        CubicBezier_vec3f(p.row3.p0 * scale, p.row3.p1 * scale, p.row3.p2 * scale, p.row3.p3 * scale),
+    );
+}
+
+// At (0.25, 0.5) the saddle's partials are (2, 0, 2) and (0, 2, 1), whose
+// cross product (-4, -2, 4) has length 6.
+const saddle_normal = vec3f(-0.6666666666666666, -0.3333333333333333, 0.6666666666666666);
+
+// At (0.25, 0.5) the height field's partials are (3, 0, 0.5390625) and
+// (0, 3, -0.50390625), so its normal is along (-3 * 0.5390625, 3 * 0.50390625, 9).
+const height_field_normal = vec3f(-0.17448669032108782, 0.1631071235610169, 0.9710563635260541);
+
+@expects(vec4<bool>(true))
+fn test_bilinear_patch_normal_vec3f() -> vec4<bool> {
+    // A flat patch on the ground, u along +x and v along -z, faces +y.
+    let ground = BilinearPatch_vec3f(vec3f(0.0), vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, -1.0), vec3f(1.0, 0.0, -1.0));
+    // With u and v swapped, the saddle's partials are (2, 0, 1) and (0, 2, 2).
+    return vec4(
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(ground, vec2f(0.25, 0.5)), vec3f(0.0, 1.0, 0.0), tol),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.25, 0.5)), saddle_normal, tol),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.5, 0.25)), vec3f(-1.0, -2.0, 2.0) / 3.0, tol),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.0, 0.0)), vec3f(0.0, 0.0, 1.0), tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_normal_vec3f() -> vec4<bool> {
+    // Flat in the xz plane: the height field with u along +x and v along -z.
+    let ground = BicubicBezierPatch_vec3f(
+        CubicBezier_vec3f(vec3f(0.0, 0.0, 0.0), vec3f(1.0, 0.0, 0.0), vec3f(2.0, 0.0, 0.0), vec3f(3.0, 0.0, 0.0)),
+        CubicBezier_vec3f(vec3f(0.0, 0.0, -1.0), vec3f(1.0, 0.0, -1.0), vec3f(2.0, 0.0, -1.0), vec3f(3.0, 0.0, -1.0)),
+        CubicBezier_vec3f(vec3f(0.0, 0.0, -2.0), vec3f(1.0, 0.0, -2.0), vec3f(2.0, 0.0, -2.0), vec3f(3.0, 0.0, -2.0)),
+        CubicBezier_vec3f(vec3f(0.0, 0.0, -3.0), vec3f(1.0, 0.0, -3.0), vec3f(2.0, 0.0, -3.0), vec3f(3.0, 0.0, -3.0)),
+    );
+    // At (0.5, 0.25) the height's partials are 0.94921875 in u and 1.1015625
+    // in v. At (0, 0) the partials are 3 * (1, 0, 4) and 3 * (0, 1, -1).
+    let swapped = normalize(vec3f(-3.0 * 0.94921875, -3.0 * 1.1015625, 9.0));
+    return vec4(
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(ground, vec2f(0.25, 0.5)), vec3f(0.0, 1.0, 0.0), tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.25, 0.5)), height_field_normal, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.5, 0.25)), swapped, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.0, 0.0)), normalize(vec3f(-12.0, 3.0, 3.0)), tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_patch_normal_scale_vec3f() -> vec4<bool> {
+    // 2^-40 and 2^40: the squared lengths of the partials' cross product would
+    // underflow or approach overflow, but the normal does not depend on scale.
+    let tiny = 9.094947017729282e-13;
+    let huge = 1099511627776.0;
+    return vec4(
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(saddle(tiny), vec2f(0.25, 0.5)), saddle_normal, tol),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(saddle(huge), vec2f(0.25, 0.5)), saddle_normal, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(scaled_height_field(tiny), vec2f(0.25, 0.5)), height_field_normal, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(scaled_height_field(huge), vec2f(0.25, 0.5)), height_field_normal, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bilinear_patch_normal_collapsed_edge_vec3f() -> vec4<bool> {
+    // p00 = p10, so `du` vanishes along v = 0. The triangle 0, (0, 2, 0),
+    // (2, 2, 2) is flat, with normal along (-1, 0, 1).
+    let wedge = BilinearPatch_vec3f(vec3f(0.0), vec3f(0.0), vec3f(0.0, 2.0, 0.0), vec3f(2.0, 2.0, 2.0));
+    // p01 = p11, so `du` vanishes along v = 1. The triangle 0, (2, 0, 0),
+    // (1, 2, 0) faces +z; the mixed derivative must be negated to keep that.
+    let cap = BilinearPatch_vec3f(vec3f(0.0), vec3f(2.0, 0.0, 0.0), vec3f(1.0, 2.0, 0.0), vec3f(1.0, 2.0, 0.0));
+    return vec4(
+        all(bilinear_patch_derivative_u_vec3f(wedge, vec2f(0.25, 0.0)) == vec3f(0.0)),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(wedge, vec2f(0.25, 0.0)), vec3f(-0.7071067811865476, 0.0, 0.7071067811865476), tol),
+        all(bilinear_patch_derivative_u_vec3f(cap, vec2f(0.25, 1.0)) == vec3f(0.0)),
+        approx_eq_abs_vec3f(bilinear_patch_normal_vec3f(cap, vec2f(0.25, 1.0)), vec3f(0.0, 0.0, 1.0), tol),
+    );
+}
+
+// The curve (2, 1, 0), (2, 1, 1), (1, 1, 2), (0, 1, 2), scaled by `s`.
+fn rim(s: f32) -> CubicBezier_vec3f {
+    return CubicBezier_vec3f(vec3f(2.0, 1.0, 0.0) * s, vec3f(2.0, 1.0, 1.0) * s, vec3f(1.0, 1.0, 2.0) * s, vec3f(0.0, 1.0, 2.0) * s);
+}
+
+// Control point `j` of `rim(1)` scaled by 0, 1/3, 2/3 and 1, or in reverse:
+// row `j` of a cone patch whose apex is at u = 0 or u = 1.
+fn cone_column(j: u32, apex_at_end: bool) -> CubicBezier_vec3f {
+    let c = rim(1.0);
+    var points = array(c.p0, c.p1, c.p2, c.p3);
+    let p = points[j];
+    if (apex_at_end) {
+        return CubicBezier_vec3f(p, p * (2.0 / 3.0), p * (1.0 / 3.0), vec3f(0.0));
+    }
+    return CubicBezier_vec3f(vec3f(0.0), p * (1.0 / 3.0), p * (2.0 / 3.0), p);
+}
+
+// Normals of the cone `v * rim(u)`, whose apex is the origin. Every generator
+// line through the apex has one normal, along `cross(rim', rim)`. At u = 0 the
+// rim is (2, 1, 0) heading along +z, giving (-1, 2, 0) / √5. At u = 0.5 the
+// rim is (11/8, 1, 11/8) heading along (-1, 0, 1), giving (-4, 11, -4) / √153.
+const cone_normal_0 = vec3f(-0.4472135954999579, 0.8944271909999159, 0.0);
+const cone_normal_half = vec3f(-0.32338083338177731, 0.88929729179988761, -0.32338083338177731);
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_normal_pole_v_vec3f() -> vec4<bool> {
+    // The apex at v = 0: the cone `v * rim(u)`. At v = 1 instead: the cone
+    // `(1 - v) * rim(u)`, whose `dv` and so normal are reversed.
+    let at_start = BicubicBezierPatch_vec3f(rim(0.0), rim(1.0 / 3.0), rim(2.0 / 3.0), rim(1.0));
+    let at_end = BicubicBezierPatch_vec3f(rim(1.0), rim(2.0 / 3.0), rim(1.0 / 3.0), rim(0.0));
+    return vec4(
+        all(bicubic_bezier_patch_derivative_u_vec3f(at_start, vec2f(0.5, 0.0)) == vec3f(0.0)) &&
+            approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.0)), cone_normal_0, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.5, 0.0)), cone_normal_half, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_end, vec2f(0.0, 1.0)), -cone_normal_0, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_end, vec2f(0.5, 1.0)), -cone_normal_half, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_normal_pole_u_vec3f() -> vec4<bool> {
+    // The apex at u = 0: the cone `u * rim(v)`, which swaps the roles of u and
+    // v and so reverses the normal. At u = 1: `(1 - u) * rim(v)`, reversed twice.
+    let at_start = BicubicBezierPatch_vec3f(cone_column(0u, false), cone_column(1u, false), cone_column(2u, false), cone_column(3u, false));
+    let at_end = BicubicBezierPatch_vec3f(cone_column(0u, true), cone_column(1u, true), cone_column(2u, true), cone_column(3u, true));
+    return vec4(
+        all(bicubic_bezier_patch_derivative_v_vec3f(at_start, vec2f(0.0, 0.5)) == vec3f(0.0)) &&
+            approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.0)), -cone_normal_0, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.5)), -cone_normal_half, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_end, vec2f(1.0, 0.0)), cone_normal_0, tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(at_end, vec2f(1.0, 0.5)), cone_normal_half, tol),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_bicubic_bezier_patch_normal_fold_vec3f() -> vec3<bool> {
+    // Control points (x[i], j, 0) with x = 0, 2, -3, 9. The corners form a
+    // rectangle, but x(u) turns back between u = 1/4 and u = 1/2, so the patch
+    // folds. At u = 1/4 `du` vanishes for every v and so does the mixed
+    // derivative, leaving the diagonal fallback, +z. At u = 5/16 the patch
+    // faces -z, and at u = 1/2 +z again.
+    var rows: array<CubicBezier_vec3f, 4>;
+    for (var j = 0u; j < 4u; j++) {
+        let y = f32(j);
+        rows[j] = CubicBezier_vec3f(vec3f(0.0, y, 0.0), vec3f(2.0, y, 0.0), vec3f(-3.0, y, 0.0), vec3f(9.0, y, 0.0));
+    }
+    let fold = BicubicBezierPatch_vec3f(rows[0], rows[1], rows[2], rows[3]);
+    return vec3(
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.25, 0.5)), vec3f(0.0, 0.0, 1.0), tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.3125, 0.5)), vec3f(0.0, 0.0, -1.0), tol),
+        approx_eq_abs_vec3f(bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.5, 0.5)), vec3f(0.0, 0.0, 1.0), tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_patch_normal_degenerate_vec3f() -> vec4<bool> {
+    // A patch collapsed to a point, and one whose points all lie on a line,
+    // have no normal and no fallback. The line runs along (1, 2, 3) with
+    // uneven spacing, so its normalized directions differ by rounding.
+    let point = BilinearPatch_vec3f(vec3f(1.0, 2.0, 3.0), vec3f(1.0, 2.0, 3.0), vec3f(1.0, 2.0, 3.0), vec3f(1.0, 2.0, 3.0));
+    let d = vec3f(1.0, 2.0, 3.0);
+    let line = BilinearPatch_vec3f(vec3f(0.0), d, 3.0 * d, 7.0 * d);
+    let q = vec3f(1.0, 2.0, 3.0);
+    let point_bicubic = BicubicBezierPatch_vec3f(
+        CubicBezier_vec3f(q, q, q, q),
+        CubicBezier_vec3f(q, q, q, q),
+        CubicBezier_vec3f(q, q, q, q),
+        CubicBezier_vec3f(q, q, q, q),
+    );
+    let line_bicubic = BicubicBezierPatch_vec3f(
+        CubicBezier_vec3f(0.0 * d, 1.0 * d, 3.0 * d, 7.0 * d),
+        CubicBezier_vec3f(2.0 * d, 5.0 * d, 6.0 * d, 9.0 * d),
+        CubicBezier_vec3f(4.0 * d, -1.0 * d, 8.0 * d, 11.0 * d),
+        CubicBezier_vec3f(13.0 * d, 10.0 * d, 12.0 * d, 17.0 * d),
+    );
+    return vec4(
+        all(bilinear_patch_normal_vec3f(point, vec2f(0.25, 0.5)) == vec3f(0.0)),
+        all(bilinear_patch_normal_vec3f(line, vec2f(0.25, 0.5)) == vec3f(0.0)),
+        all(bicubic_bezier_patch_normal_vec3f(point_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
+        all(bicubic_bezier_patch_normal_vec3f(line_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
+    );
+}
