@@ -20,7 +20,6 @@ fn test_exhausted_collectives_preserve_parent_and_report_independently(ctx: Work
         if ctx.index == 0u { scratch[parent] = 173u; }
         // Keep the results unused: on exhaustion only the report is meaningful.
         let sum = reduce_sum_u32(1u, ctx);
-        let arg = reduce_argmin_u32(ctx.index, ctx.index, ctx);
         let scan = inclusive_scan_sum_u32(1u, ctx);
         let total = inclusive_scan_sum_total_u32(1u, ctx);
         let segment = segmented_reduce_sum_u32(1u, false, ctx);
@@ -28,6 +27,16 @@ fn test_exhausted_collectives_preserve_parent_and_report_independently(ctx: Work
         let sorted = sort_rank_u32(ctx.index, ctx);
         let counted = count_sort_rank_u32(ctx.index, true, ctx);
         result.x = scratch_max_missing(ctx) == WORKGROUP_SIZE && scratch[parent] == 173u;
+        // Argmin needs `2 * WORKGROUP_SIZE` words, or `WORKGROUP_SIZE` on its
+        // subgroup path above 256 lanes, so check its shortfall on its own.
+        var arg_missing = 2u * WORKGROUP_SIZE;
+        @if(subgroups) {
+            if WORKGROUP_SIZE > 256u {
+                arg_missing = WORKGROUP_SIZE;
+            }
+        }
+        let arg = reduce_argmin_u32(ctx.index, ctx.index, ctx);
+        result.x = result.x && scratch_max_missing(ctx) == arg_missing && scratch[parent] == 173u;
         let vector_sum = reduce_sum_vec4u(vec4u(1u), ctx);
         let vector_scan = exclusive_scan_sum_vec4u(vec4u(1u), ctx);
         result.y = scratch_max_missing(ctx) == 4u * WORKGROUP_SIZE && scratch[parent] == 173u;

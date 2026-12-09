@@ -26,8 +26,7 @@ import nibe_gpu::workgroup::scratch::{
 import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
-// In workgroups of up to 128 lanes, lane `0` stores the subgroup count here for
-// a workgroup-uniform read.
+// Lane `0` stores the subgroup count here for a workgroup-uniform read.
 @if(subgroups)
 var<workgroup> subgroup_count: u32;
 
@@ -8100,10 +8099,11 @@ fn argmin_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     // With subgroups, each subgroup finds its own winner, then every subgroup
     // combines all the winners itself, so key and index travel together and
     // need no second reduction. On Apple M1 Max, with 32-lane subgroups, this
-    // was faster from 128 lanes up and slower below. `WORKGROUP_SIZE` is fixed
-    // at pipeline creation, so each pipeline compiles only one path.
+    // was faster than the pair tree below from 320 lanes up and slower up to 256.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one path.
     @if(subgroups)
-    if WORKGROUP_SIZE >= 128u {
+    if WORKGROUP_SIZE > 256u {
         let first = scratch_acquire(WORKGROUP_SIZE, ctx);
         if first == ARENA_EXHAUSTED {
             return ArgKey(0x80000000u, 0u);
@@ -8191,10 +8191,82 @@ fn argmin_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         return ArgKey(published.x, published.y);
     }
 
-    // Reduce the key, then the lowest index among the lanes holding it.
-    let best = reduce_min_u32(key, ctx);
-    let best_index = reduce_min_u32(select(0xffffffffu, index, key == best), ctx);
-    return ArgKey(best, best_index);
+    // Otherwise reduce (key, index) pairs in one tree. Element `slot` holds its
+    // key at `scratch[first + 2 * slot]` and its index in the next word.
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return ArgKey(0x80000000u, 0u);
+    }
+    let lane = ctx.index;
+
+    // Store one pair per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_key = subgroupMin(key);
+        let partial_index = subgroupMin(select(0xffffffffu, index, key == partial_key));
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * ctx.subgroup_id] = partial_key;
+            scratch[first + 2u * ctx.subgroup_id + 1u] = partial_index;
+        }
+        // Store the count for a uniform read below, as `ctx.num_subgroups`
+        // is not uniform to WGSL's analysis.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * lane] = key;
+        scratch[first + 2u * lane + 1u] = index;
+    }
+
+    // Wait for the pairs before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single pair skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine elements pairwise into the lower slots, leaving any unpaired
+        // one there. The smaller key wins, and equal keys keep the lower index.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower = first + 2u * lane;
+            let upper = first + 2u * (lane + remaining);
+            let lower_key = scratch[lower];
+            let lower_index = scratch[lower + 1u];
+            let upper_key = scratch[upper];
+            let upper_index = scratch[upper + 1u];
+            let better = (upper_key < lower_key)
+                | ((upper_key == lower_key) & (upper_index < lower_index));
+            scratch[lower] = select(lower_key, upper_key, better);
+            scratch[lower + 1u] = select(lower_index, upper_index, better);
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = ArgKey(
+            workgroupUniformLoad(&scratch[first]),
+            workgroupUniformLoad(&scratch[first + 1u]),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    scratch_release(first, ctx);
+    return result;
 }
 
 // Returns the maximum of every lane's `key` and the lowest `index` passed
@@ -8203,10 +8275,11 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     // With subgroups, each subgroup finds its own winner, then every subgroup
     // combines all the winners itself, so key and index travel together and
     // need no second reduction. On Apple M1 Max, with 32-lane subgroups, this
-    // was faster from 128 lanes up and slower below. `WORKGROUP_SIZE` is fixed
-    // at pipeline creation, so each pipeline compiles only one path.
+    // was faster than the pair tree below from 320 lanes up and slower up to 256.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one path.
     @if(subgroups)
-    if WORKGROUP_SIZE >= 128u {
+    if WORKGROUP_SIZE > 256u {
         let first = scratch_acquire(WORKGROUP_SIZE, ctx);
         if first == ARENA_EXHAUSTED {
             return ArgKey(0x80000000u, 0u);
@@ -8294,10 +8367,82 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         return ArgKey(published.x, published.y);
     }
 
-    // Reduce the key, then the lowest index among the lanes holding it.
-    let best = reduce_max_u32(key, ctx);
-    let best_index = reduce_min_u32(select(0xffffffffu, index, key == best), ctx);
-    return ArgKey(best, best_index);
+    // Otherwise reduce (key, index) pairs in one tree. Element `slot` holds its
+    // key at `scratch[first + 2 * slot]` and its index in the next word.
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return ArgKey(0x80000000u, 0u);
+    }
+    let lane = ctx.index;
+
+    // Store one pair per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_key = subgroupMax(key);
+        let partial_index = subgroupMin(select(0xffffffffu, index, key == partial_key));
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * ctx.subgroup_id] = partial_key;
+            scratch[first + 2u * ctx.subgroup_id + 1u] = partial_index;
+        }
+        // Store the count for a uniform read below, as `ctx.num_subgroups`
+        // is not uniform to WGSL's analysis.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * lane] = key;
+        scratch[first + 2u * lane + 1u] = index;
+    }
+
+    // Wait for the pairs before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single pair skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine elements pairwise into the lower slots, leaving any unpaired
+        // one there. The larger key wins, and equal keys keep the lower index.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower = first + 2u * lane;
+            let upper = first + 2u * (lane + remaining);
+            let lower_key = scratch[lower];
+            let lower_index = scratch[lower + 1u];
+            let upper_key = scratch[upper];
+            let upper_index = scratch[upper + 1u];
+            let better = (upper_key > lower_key)
+                | ((upper_key == lower_key) & (upper_index < lower_index));
+            scratch[lower] = select(lower_key, upper_key, better);
+            scratch[lower + 1u] = select(lower_index, upper_index, better);
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = ArgKey(
+            workgroupUniformLoad(&scratch[first]),
+            workgroupUniformLoad(&scratch[first + 1u]),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    scratch_release(first, ctx);
+    return result;
 }
 
 /// Returns the minimum of all lanes' `value` contributions, and the lowest
@@ -8346,12 +8491,14 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmin
 /// @variant type=f32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
@@ -8402,12 +8549,14 @@ public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmin
 /// @variant type=i32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
@@ -8456,12 +8605,14 @@ public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmin
 /// @variant type=u32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
@@ -8519,12 +8670,14 @@ public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmax
 /// @variant type=f32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
@@ -8575,12 +8728,14 @@ public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmax
 /// @variant type=i32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits
@@ -8629,12 +8784,14 @@ public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 /// Both fields of the result are workgroup-uniform, so they can control a branch
 /// or loop that calls more collectives.
 ///
-/// With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-/// entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
 ///
 /// @family reduce_argmax
 /// @variant type=u32
-/// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+/// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @scratch bits

@@ -1,6 +1,6 @@
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::{reduce_sum_u32, reduce_sum_vec4u, reduce_max_vec4u, ValueIndex_u32};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_max_missing};
 import nibe_gpu::hash::integer::lowbias32_u32;
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::{reduce_argmin_{{ t.name }}, reduce_argmax_{{ t.name }}};
@@ -161,7 +161,75 @@ fn test_arg{{ op }}_largest_indices_win_{{ t.name }}(ctx: WorkgroupContext) -> v
     let near = {{ fn }}(select({{ other }}, {{ tied }}, ctx.index >= first_tied), select(ctx.index, tied_index, ctx.index >= first_tied), ctx);
     return vec4(alone.value == {{ tied }}, alone.index == 0xffffffffu, near.value == {{ tied }}, near.index == 0xfffffffeu);
 }
+
+@expects(vec2<bool>(true))
+fn test_arg{{ op }}_ties_meet_at_every_depth_{{ t.name }}(ctx: WorkgroupContext) -> vec2<bool> {
+    // Without subgroups, a tree round over `remaining` elements pairs element
+    // `0` with element `(remaining + 1) / 2`. For each round, only lanes `0`
+    // and that partner hold the {{ op }}, so the tie is settled in that round.
+    // `swapped` gives the partner the lower index, `kept` gives it lane `0`.
+    // With `subgroups` the tree runs over subgroups instead, so these ties
+    // reach every round only where lanes fill subgroups in `ctx.index` order.
+    var swapped = true;
+    var kept = true;
+    var remaining = WORKGROUP_SIZE;
+    while remaining > 1u {
+        let partner = (remaining + 1u) / 2u;
+        let holds = (ctx.index == 0u) | (ctx.index == partner);
+        let value = select({{ other }}, {{ tied }}, holds);
+        let low = select(0xffffffffu, 0xfffffffeu, ctx.index == partner);
+        let high = select(0xffffffffu, 0xfffffffeu, ctx.index == 0u);
+        let a = {{ fn }}(value, select(ctx.index, low, holds), ctx);
+        let b = {{ fn }}(value, select(ctx.index, high, holds), ctx);
+        swapped = swapped & (a.value == {{ tied }}) & (a.index == 0xfffffffeu);
+        kept = kept & (b.value == {{ tied }}) & (b.index == 0xfffffffeu);
+        remaining = partner;
+    }
+    return vec2(swapped, kept);
+}
 {% endfor %}
+{% endfor %}
+{% for op in ["min", "max"] %}
+
+@expects(vec4<bool>(true))
+fn test_arg{{ op }}_exhausts_between_one_and_two_words_per_lane(ctx: WorkgroupContext) -> vec4<bool> {
+    // A parent claim leaves `2 * WORKGROUP_SIZE - 1` of the default
+    // `4 * WORKGROUP_SIZE` words free: enough for the subgroup path, which
+    // needs `WORKGROUP_SIZE` and runs with `subgroups` above 256 lanes, but one
+    // short of the pair tree's `2 * WORKGROUP_SIZE`.
+    var pair_tree = true;
+    @if(subgroups) {
+        pair_tree = WORKGROUP_SIZE <= 256u;
+    }
+    let parent = scratch_acquire(2u * WORKGROUP_SIZE + 1u, ctx);
+    let first_free = 2u * WORKGROUP_SIZE + 1u;
+    // Mark every word of the parent claim and every free word, so a write to
+    // either shows up.
+    for (var word = ctx.index; word < first_free; word += WORKGROUP_SIZE) {
+        scratch[parent + word] = 173u;
+    }
+    for (var word = first_free + ctx.index; word < 4u * WORKGROUP_SIZE; word += WORKGROUP_SIZE) {
+        scratch[word] = 0x5eedu;
+    }
+    workgroupBarrier();
+    let result = reduce_arg{{ op }}_u32(select(9u, 3u, ctx.index == 0u), 7u, ctx);
+    let missing = scratch_max_missing(ctx);
+    var untouched = true;
+    for (var word = first_free; word < 4u * WORKGROUP_SIZE; word++) {
+        untouched = untouched & (scratch[word] == 0x5eedu);
+    }
+    var parent_kept = true;
+    for (var word = 0u; word < first_free; word++) {
+        parent_kept = parent_kept & (scratch[parent + word] == 173u);
+    }
+    workgroupBarrier();
+    scratch_release(parent, ctx);
+    if pair_tree {
+        return vec4(parent == 0u, missing == 1u, untouched, parent_kept);
+    }
+    // This branch runs only above 256 lanes, so lanes other than `0` pass `9u`.
+    return vec4(parent == 0u, missing == 0u, (result.value == {{ "3u" if op == "min" else "9u" }}) & (result.index == 7u), parent_kept);
+}
 {% endfor %}
 {% for t in types(lanes=1) %}
 
@@ -257,12 +325,14 @@ fn test_argmin_argmax_interleaved_with_vector_reductions(ctx: WorkgroupContext) 
 // Calls `reduce_arg{{ op }}_u32` with more subgroups than fit two scratch words each,
 // as when subgroups are sparsely filled. The context claims more subgroups than
 // exist; the slots of the missing ones hold `{{ fill }}`, which callers must keep
-// from winning as a key or as an index.
+// from winning as a key or as an index. Up to 256 lanes, the pair tree reads two
+// words per claimed subgroup, so the first `2 * WORKGROUP_SIZE` words are filled.
 fn arg{{ op }}_u32_many_subgroups(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32 {
     var context = ctx;
     @if(subgroups) {
         context.num_subgroups = max(ctx.num_subgroups, WORKGROUP_SIZE / 2u + 1u);
         scratch[ctx.index] = {{ fill }};
+        scratch[WORKGROUP_SIZE + ctx.index] = {{ fill }};
         workgroupBarrier();
     }
     return reduce_arg{{ op }}_u32(value, index, context);
