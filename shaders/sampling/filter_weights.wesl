@@ -1,6 +1,7 @@
 // Generated from src/shaders/sampling/filter_weights.wesl.j2. Do not edit.
 //! Find the texels and weights for filtering a texture or grid by hand:
-//! linear, cubic B-spline and Catmull–Rom filtering in 1D, 2D and 3D.
+//! linear, cubic B-spline, Catmull–Rom and other Mitchell–Netravali cubic
+//! filtering in 1D, 2D and 3D, and the slope of the filtered value.
 //!
 //! Filter by hand when the hardware can't: for formats that aren't filterable,
 //! such as `r32float` and integer formats, for storage textures and buffers, and
@@ -18,9 +19,9 @@
 //!   them with `fraction` to `bilinear` or `trilinear` in
 //!   `nibe_gpu::math::interpolation`.
 //! - Cubic filtering reads texels `base - 1` to `base + 2` on each axis: 16
-//!   texels in 2D and 64 in 3D. Weigh them with `cubic_bspline_weights` or
-//!   `catmull_rom_weights` of each axis's `fraction`, multiplying the weights
-//!   of the axes together.
+//!   texels in 2D and 64 in 3D. Weigh them with `cubic_bspline_weights`,
+//!   `catmull_rom_weights` or `mitchell_netravali_weights` of each axis's
+//!   `fraction`, multiplying the weights of the axes together.
 //!
 //! Some of these texels lie outside the texture near its edges, and their
 //! indices can be negative. In 2D and 3D, pass each one to `wrap_index`,
@@ -36,6 +37,10 @@
 //! - Catmull–Rom keeps detail: the result at a texel centre is that texel's
 //!   value. Its outer weights are negative, so the result can overshoot the
 //!   texels read near sharp edges. Clamp it if that matters.
+//! - `mitchell_netravali_weights` covers both and the filters between them,
+//!   chosen by two parameters `b` and `c`. Mitchell and Netravali recommend
+//!   `b` and `c` of `1/3`, which blurs less than the B-spline and overshoots
+//!   less than Catmull–Rom.
 //!
 //! This example filters an `r32float` texture, which the hardware can't filter,
 //! with clamp-to-edge addressing.
@@ -76,6 +81,45 @@
 //!         sum += weights_y[j] * row;
 //!     }
 //!     return sum;
+//! }
+//! ```
+//!
+//! ### Slopes of a filtered value
+//!
+//! `cubic_bspline_derivative_weights`, `catmull_rom_derivative_weights` and
+//! `mitchell_netravali_derivative_weights` weigh the same texels to give how
+//! fast the filtered value changes along an axis, per texel. For the gradient
+//! in 2D or 3D, use the derivative weights on the axis of each component and
+//! the ordinary weights on the other axes. Multiply by the texture's size to
+//! get the slope per unit of UV.
+//!
+//! This example finds the slope of a height field smoothed with the cubic
+//! B-spline, whose slope changes smoothly, such as for lighting the surface.
+//!
+//! ```wesl
+//! import nibe_gpu::memory::stride::clamp_index_2d;
+//! import nibe_gpu::sampling::filter_weights::{cubic_bspline_derivative_weights, cubic_bspline_weights, filter_taps_2d};
+//! import nibe_gpu::sampling::texel::uv_to_texel_2d;
+//!
+//! @group(0) @binding(0) var heights: texture_2d<f32>;
+//!
+//! fn height_slope(uv: vec2f) -> vec2f {
+//!     let dims = textureDimensions(heights);
+//!     let taps = filter_taps_2d(uv_to_texel_2d(uv, dims));
+//!     let weights_x = cubic_bspline_weights(taps.fraction.x);
+//!     let weights_y = cubic_bspline_weights(taps.fraction.y);
+//!     let slopes_x = cubic_bspline_derivative_weights(taps.fraction.x);
+//!     let slopes_y = cubic_bspline_derivative_weights(taps.fraction.y);
+//!     var slope = vec2f(0.0);
+//!     for (var j = 0; j < 4; j++) {
+//!         for (var i = 0; i < 4; i++) {
+//!             let texel = clamp_index_2d(taps.base + vec2i(i - 1, j - 1), dims);
+//!             let height = textureLoad(heights, texel, 0).r;
+//!             slope += height * vec2f(slopes_x[i] * weights_y[j], weights_x[i] * slopes_y[j]);
+//!         }
+//!     }
+//!     // Height per texel to height per unit of UV.
+//!     return slope * vec2f(dims);
 //! }
 //! ```
 //!
@@ -140,7 +184,7 @@
 
 // Provenance: original Nibe code.
 
-import nibe_gpu::curve::hermite::catmull_rom_point_vec4f;
+import nibe_gpu::curve::hermite::{catmull_rom_derivative_vec4f, catmull_rom_point_vec4f};
 
 /// The texels around a continuous texel coordinate, and the position of the
 /// coordinate between their centres.
@@ -338,6 +382,166 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
             vec4f(0.0, 0.0, 1.0, 0.0),
             vec4f(0.0, 0.0, 0.0, 1.0),
             fraction,
+        );
+}
+
+/// Returns how fast the cubic B-spline weights of the four texels `base - 1`
+/// to `base + 2` change as the texel coordinate moves along one axis, for the
+/// `fraction` from `filter_taps`.
+///
+/// Weighing the texels with these gives the slope of the B-spline filtered
+/// value along that axis, per texel. Multiply it by the texture's size along
+/// the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
+/// weights on one axis and `cubic_bspline_weights` on the others.
+///
+/// The weights sum to `0` within rounding. At a texel centre, a `fraction` of
+/// `0`, they are `(-1/2, 0, 1/2, 0)`; halfway between centres they are
+/// `(-1/8, -5/8, 5/8, 1/8)`. For texel values on a straight line the result
+/// is the line's slope.
+///
+/// The slope is continuous across texel centres, so a `fraction` of `1` gives
+/// the same slope as the next `base` with a `fraction` of `0`.
+///
+/// Requires `fraction` from `0` to `1`.
+@must_use public fn cubic_bspline_derivative_weights(fraction: f32) -> vec4f {
+    // The derivatives of `bspline_outer_weight` and `bspline_inner_weight`,
+    // negated for the taps whose argument is `1 - fraction`.
+    let rest = 1.0 - fraction;
+    return vec4f(
+            -0.5 * rest * rest,
+            fraction * (1.5 * fraction - 2.0),
+            rest * (2.0 - 1.5 * rest),
+            0.5 * fraction * fraction,
+        );
+}
+
+/// Returns how fast the Catmull–Rom weights of the four texels `base - 1` to
+/// `base + 2` change as the texel coordinate moves along one axis, for the
+/// `fraction` from `filter_taps`.
+///
+/// Weighing the texels with these gives the slope of the Catmull–Rom filtered
+/// value along that axis, per texel. Multiply it by the texture's size along
+/// the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
+/// weights on one axis and `catmull_rom_weights` on the others.
+///
+/// The weights sum to `0` within rounding. At a texel centre, a `fraction` of
+/// `0`, they are `(-1/2, 0, 1/2, 0)`, the central difference of the texels
+/// either side; halfway between centres they are `(1/8, -11/8, 11/8, -1/8)`.
+/// For texel values on a parabola the result is the parabola's slope at the
+/// coordinate.
+///
+/// The slope is continuous across texel centres, so a `fraction` of `1` gives
+/// the same slope as the next `base` with a `fraction` of `0`.
+///
+/// To find the slope along one row of four values, `catmull_rom_derivative` in
+/// `nibe_gpu::curve::hermite` gives the same result directly.
+///
+/// Requires `fraction` from `0` to `1`.
+@must_use public fn catmull_rom_derivative_weights(fraction: f32) -> vec4f {
+    // As in `catmull_rom_weights`, the derivative for the unit vectors is the
+    // derivative of each point's weight.
+    return catmull_rom_derivative_vec4f(
+            vec4f(1.0, 0.0, 0.0, 0.0),
+            vec4f(0.0, 1.0, 0.0, 0.0),
+            vec4f(0.0, 0.0, 1.0, 0.0),
+            vec4f(0.0, 0.0, 0.0, 1.0),
+            fraction,
+        );
+}
+
+// The Mitchell–Netravali weight of a tap up to one texel centre from the
+// coordinate, where `x` is the distance between them:
+// `1 - b/3 + (2 * b + c - 3) x^2 + (2 - 3 * b / 2 - c) x^3`.
+fn mitchell_netravali_inner_weight(x: f32, b: f32, c: f32) -> f32 {
+    return 1.0 - b * (1.0 / 3.0) + x * x * ((2.0 * b + c - 3.0) + (2.0 - 1.5 * b - c) * x);
+}
+
+// The Mitchell–Netravali weight of a tap from one to two texel centres from
+// the coordinate, where `x` is two minus the distance between them:
+// `(b/6 + c) x^3 - c x^2`.
+fn mitchell_netravali_outer_weight(x: f32, b: f32, c: f32) -> f32 {
+    return x * x * ((b * (1.0 / 6.0) + c) * x - c);
+}
+
+// The derivative of `mitchell_netravali_inner_weight` with respect to `x`.
+fn mitchell_netravali_inner_slope(x: f32, b: f32, c: f32) -> f32 {
+    return x * ((4.0 * b + 2.0 * c - 6.0) + (6.0 - 4.5 * b - 3.0 * c) * x);
+}
+
+// The derivative of `mitchell_netravali_outer_weight` with respect to `x`.
+fn mitchell_netravali_outer_slope(x: f32, b: f32, c: f32) -> f32 {
+    return x * ((0.5 * b + 3.0 * c) * x - 2.0 * c);
+}
+
+/// Returns the weights of the four texels `base - 1` to `base + 2` along one
+/// axis for the Mitchell–Netravali cubic filter with parameters `b` and `c`,
+/// for the `fraction` from `filter_taps`.
+///
+/// `b` and `c` trade blur against sharpness and ringing:
+///
+/// - `(1, 0)` is the cubic B-spline of `cubic_bspline_weights`.
+/// - `(0, 1/2)` is the Catmull–Rom filter of `catmull_rom_weights`.
+/// - `(1/3, 1/3)` is the filter Mitchell and Netravali recommend, a little
+///   blur and a little ringing.
+/// - `(0, 0)` is the Hermite filter, which blends only the two nearest texels.
+/// - `b` of `0` and `c` of `-a` give Keys' cubic with parameter `a`. Keys'
+///   `a` of `-1/2` is Catmull–Rom, and `a` of `-3/4`, `(0, 3/4)`, is a common
+///   sharper choice.
+///
+/// The weights sum to `1` for any `b` and `c`, within about
+/// `2e-6 * max(1, abs(b), abs(c))`. At a texel centre, a `fraction` of `0`,
+/// they are `(b/6, 1 - b/3, b/6, 0)`, so the result there is that texel's
+/// value only when `b` is `0`. When `c` is positive the outer weights are
+/// negative near texel centres, so the result can overshoot the texels read.
+///
+/// For texel values on a straight line, the result is the line's value at the
+/// coordinate only for filters on the line `b + 2 * c = 1`, such as those with
+/// `c` of `(1 - b) / 2`. The B-spline, Catmull–Rom and the recommended filter
+/// lie on it; the Hermite filter and Keys' `a` of `-3/4` don't. Off the line,
+/// the result is that of a coordinate up to `0.1 * abs(b + 2 * c - 1)` texels
+/// away, and exact only at texel centres and halfway between them.
+///
+/// Requires `fraction` from `0` to `1`, and `b` and `c` from `-16` to `16`.
+@must_use public fn mitchell_netravali_weights(fraction: f32, b: f32, c: f32) -> vec4f {
+    let rest = 1.0 - fraction;
+    return vec4f(
+            mitchell_netravali_outer_weight(rest, b, c),
+            mitchell_netravali_inner_weight(fraction, b, c),
+            mitchell_netravali_inner_weight(rest, b, c),
+            mitchell_netravali_outer_weight(fraction, b, c),
+        );
+}
+
+/// Returns how fast the Mitchell–Netravali weights of the four texels
+/// `base - 1` to `base + 2`, with parameters `b` and `c`, change as the texel
+/// coordinate moves along one axis, for the `fraction` from `filter_taps`.
+///
+/// Weighing the texels with these gives the slope of the filtered value along
+/// that axis, per texel. Multiply it by the texture's size along the axis for
+/// the slope per unit of UV. For a gradient in 2D or 3D, use these weights on
+/// one axis and `mitchell_netravali_weights` with the same `b` and `c` on the
+/// others. `mitchell_netravali_weights` describes the choice of `b` and `c`.
+///
+/// The weights sum to `0` for any `b` and `c`, within about
+/// `5e-6 * max(1, abs(b), abs(c))`. At a texel centre, a `fraction`
+/// of `0`, they are `(-(b/2 + c), 0, b/2 + c, 0)`. For texel values on a
+/// straight line the result is the line's slope only when `b + 2 * c` is `1`,
+/// which also makes the weights at a texel centre `(-1/2, 0, 1/2, 0)`.
+///
+/// The slope is continuous across texel centres for any `b` and `c`, so a
+/// `fraction` of `1` gives the same slope as the next `base` with a `fraction`
+/// of `0`.
+///
+/// Requires `fraction` from `0` to `1`, and `b` and `c` from `-16` to `16`.
+@must_use public fn mitchell_netravali_derivative_weights(fraction: f32, b: f32, c: f32) -> vec4f {
+    // The taps whose argument is `1 - fraction` change in the opposite
+    // direction to the coordinate.
+    let rest = 1.0 - fraction;
+    return vec4f(
+            -mitchell_netravali_outer_slope(rest, b, c),
+            mitchell_netravali_inner_slope(fraction, b, c),
+            -mitchell_netravali_inner_slope(rest, b, c),
+            mitchell_netravali_outer_slope(fraction, b, c),
         );
 }
 
