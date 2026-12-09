@@ -496,8 +496,9 @@ mesh-specific and stay in MOPMesh.
     - encoding — Compact numeric formats.
     - rand — The exponential distribution's PDF and CDF, and the truncated
       (pbrt's "trimmed") exponential with its PDF and CDF, are done in
-      `rand::distribution`. A log-density would avoid the PDFs underflowing
-      to zero once `rate * x` is above about 87.
+      `rand::distribution`. A log-density was considered and dropped: the
+      samplers never return `rate * x` above about 22, so their own samples
+      never underflow, and callers can write `log(rate) - rate * x` themselves.
       `hash::integer` keeps its own private `-ln` of 32 random bits for
       weighted rendezvous scores, the same value as `exponential_f32(~bits,
       1.0)`. It stays separate on purpose: `hash::integer` imports nothing,
