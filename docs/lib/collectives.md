@@ -1822,10 +1822,12 @@ with the result's, every lane must pass a different `index`.
 Both fields of the result are workgroup-uniform, so they can control a branch
 or loop that calls more collectives.
 
-With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
 
-Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
@@ -1943,10 +1945,12 @@ with the result's, every lane must pass a different `index`.
 Both fields of the result are workgroup-uniform, so they can control a branch
 or loop that calls more collectives.
 
-With `subgroups`, also uses two 4-byte and one 16-byte workgroup variables per
-entry point, which count as 16 bytes each toward the device's workgroup storage limit.
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
 
-Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words,
+or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 

@@ -376,8 +376,9 @@ mesh-specific and stay in MOPMesh.
    lanes always follow `ctx.index` order. Confirm these cutoffs elsewhere:
    - The reduction's second stage switches from a tree to reading every
      partial above 128 invocations.
-   - `reduce_argmin` and `reduce_argmax` use their fused subgroup path from
-     128 invocations.
+   - `reduce_argmin` and `reduce_argmax` use their fused subgroup path only
+     above 256 invocations, and a tree of (value, index) pairs below
+     (measured with `f32` only; 257 to 319 invocations were not measured).
    - Vector min and max scans use their subgroup path only above 128
      invocations (measured with `vec4f` only).
    - `reduce_min_max` and `reduce_sum_count` were compared with separate

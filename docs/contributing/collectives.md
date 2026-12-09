@@ -37,7 +37,10 @@ Reductions that combine two values in one pass (`reduce_min_max`,
 `2 * WORKGROUP_SIZE` words for scalars, and `4`, `6` or `8 * WORKGROUP_SIZE`
 for the minimum and maximum of two-, three- or four-component vectors. The
 last two exceed the default `SCRATCH_SIZE`; when that much is not free, they
-make two passes in `4 * WORKGROUP_SIZE` words instead. No
+make two passes in `4 * WORKGROUP_SIZE` words instead. `reduce_argmin` and
+`reduce_argmax` store each element's value and index back to back in the same
+way, in `2 * WORKGROUP_SIZE` words; with `subgroups` above 256 invocations they
+need `WORKGROUP_SIZE`. No
 `vec2` workgroup array is used; see the
 [Apple Silicon exchange issue](../known_issues.md#two-word-workgroup-exchanges-on-apple-silicon).
 
