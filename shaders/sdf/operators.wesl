@@ -251,6 +251,66 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return max(radius, min(a, b)) - length(corner);
 }
 
+/// Returns the signed distance for the region shared by two shapes, with
+/// a rounded fillet replacing the outside edge where their surfaces cross.
+/// `a` and `b` are their signed distances at the same point.
+///
+/// `radius` sets the fillet radius in distance units and must be
+/// nonnegative. For flat surfaces crossing at a right angle, the fillet is
+/// a quarter circle of this radius, tangent to both surfaces. It meets each
+/// surface `radius` from their line of intersection.
+///
+/// When either distance is at most `-radius`, the result is `max(a, b)`.
+/// Otherwise the result is above `max(a, b)`, removing material near the
+/// edge. For a blend with no edge at all, use `sdf_smooth_intersection_f32`.
+///
+/// With exact input distances and flat surfaces crossing at a right angle,
+/// the result is exact, both inside and outside the shared region.
+/// For flat surfaces crossing at other angles, the result is a bound when
+/// the edge being rounded is sharper than a right angle. When the edge is
+/// blunter, its magnitude can exceed the true distance by up to a factor
+/// of √2. Multiply the result by `frac_1_sqrt_2` (√½, from `math::consts`)
+/// when a bound is needed, for example when choosing a ray-marching step,
+/// at the cost of shorter steps.
+///
+/// When the edge is nearly flat, with the surfaces almost continuing each
+/// other, `sdf_smooth_intersection_f32` stays closer to a distance bound.
+/// On curved surfaces, keep `radius` small compared with their radius of
+/// curvature: larger fillets are less accurate.
+///
+@must_use public fn sdf_fillet_intersection_f32(a: f32, b: f32, radius: f32) -> f32 {
+    // Within `radius` of both surfaces, measure from the circle centred
+    // `radius` inside each surface; elsewhere, use the farther surface.
+    let corner = max(vec2f(a + radius, b + radius), vec2f(0.0));
+    return min(-radius, max(a, b)) + length(corner);
+}
+
+/// Returns the signed distance for a shape with another shape cut out of
+/// it, with a rounded fillet replacing the edge where the cut meets the
+/// surface. `a` is the signed distance to the shape to keep; `b` is the
+/// signed distance to the shape to remove. Measure both at the same point.
+///
+/// `radius` sets the fillet radius in distance units and must be
+/// nonnegative. For flat surfaces crossing at a right angle, the fillet is
+/// a quarter circle of this radius, tangent to both surfaces. It meets each
+/// surface `radius` from their line of intersection.
+///
+/// The cut joins `a` with `-b`, the distance to the outside of the removed
+/// shape, as in `sdf_fillet_intersection_f32`.
+///
+/// With exact input distances and flat surfaces crossing at a right angle,
+/// the result is exact, both inside and outside the remaining shape.
+/// For flat surfaces crossing at other angles, the result is a bound when
+/// the remaining shape's edge along the cut is sharper than a right angle.
+/// When that edge is blunter, its magnitude can exceed the true distance by
+/// up to a factor of √2. Multiply the result by `frac_1_sqrt_2` (√½, from
+/// `math::consts`) when a bound is needed, at the cost of shorter
+/// ray-marching steps.
+///
+@must_use public fn sdf_fillet_subtraction_f32(a: f32, b: f32, radius: f32) -> f32 {
+    return sdf_fillet_intersection_f32(a, -b, radius);
+}
+
 /// Returns the signed distance for a shape expanded outward by `radius`,
 /// rounding its edges and corners. `distance` is the signed distance to
 /// the original shape.
@@ -282,9 +342,9 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return abs(distance) - half_thickness;
 }
 
-/// The result from `sdf_repeat`, `sdf_repeat_limited` or
-/// `sdf_repeat_mirrored`, identifying the selected grid cell and locating
-/// the point relative to its centre.
+/// The result from `sdf_repeat`, `sdf_repeat_limited`,
+/// `sdf_repeat_mirrored` or `sdf_repeat_limited_mirrored`, identifying the
+/// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant type=vec2f
 public struct SdfRepeatCell_vec2f {
@@ -459,6 +519,71 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
     return SdfRepeatCell_vec2f(point - cell * centre, vec2i(centre + middle));
 }
 
+/// Returns the nearest cell in a finite grid and `point`'s coordinates
+/// relative to its centre, mirrored in every other cell. Evaluate a shape's
+/// distance at the returned `local` coordinates to repeat the shape `count`
+/// times along each axis, with each copy the mirror image of its
+/// neighbours. Points beyond the grid select the nearest edge cell.
+///
+/// Cells are selected and numbered as by `sdf_repeat_limited`: along each
+/// axis, indices run from 0 to `count - 1`, and cell `index` is centred at
+/// `(index - (count - 1) / 2) * cell`. Each component of `count` must be
+/// from 1 to $`2^{24}`$, inclusive.
+///
+/// Along each axis where the cell index is odd, the `local` coordinate has
+/// its sign changed, mirroring that copy along the axis. Cell 0, at one end
+/// of the grid, is not mirrored. Handedness therefore alternates from cell
+/// to cell, and with an odd count of 3, 7, 11 and so on, the copy centred
+/// at the origin is mirrored.
+///
+/// Each component of `cell` sets the spacing along that axis and must be
+/// nonzero. Negative spacing has the same size as its absolute value, but
+/// reverses the cell numbering, so index 0 is at the most positive end of
+/// the grid. With an even count, this also swaps which copies are mirrored.
+///
+/// Each `local` coordinate has a rounding error of about one ULP at the
+/// size of the matching `point` component. A
+/// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) is one step
+/// between neighbouring floating-point values. These steps grow with the
+/// magnitude of the coordinates.
+///
+/// Inside the grid, a point within a few ULP of a cell boundary may be
+/// assigned to either neighbouring cell. Its `local` coordinate can then
+/// exceed half a cell by that small distance. Because neighbouring copies
+/// are mirror images, both choices give nearly the same `local`
+/// coordinates. Otherwise, inside the grid, each coordinate is within half
+/// a cell of zero. Beyond the grid, `local` grows with the distance from
+/// the edge cell's centre. `local` and `index` always describe the same
+/// cell.
+///
+/// With an exact shape distance, repeated distances are exact when the shape
+/// fits strictly inside one cell, without touching its boundary. This holds
+/// beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
+/// symmetric, so a shape placed off centre or with a different shape on
+/// each side still repeats exactly.
+///
+/// If the shape touches the cell boundary, neighbouring copies meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses a boundary between two cells, it is folded there: only
+/// the part inside each cell and its mirror images remain. In that case,
+/// the distance is a bound. The grid's outer faces do not fold the shape,
+/// so edge copies keep any part that extends beyond the grid.
+///
+/// @family sdf_repeat_limited_mirrored
+/// @variant type=vec2f
+@must_use
+public fn sdf_repeat_limited_mirrored_vec2f(
+    point: vec2f,
+    cell: vec2f,
+    count: vec2u,
+) -> SdfRepeatCell_vec2f {
+    // Change the sign of the offset along axes with an odd cell index.
+    let repeated = sdf_repeat_limited_vec2f(point, cell, count);
+    let odd = (repeated.index & vec2i(1)) != vec2i(0);
+    return SdfRepeatCell_vec2f(select(repeated.local, -repeated.local, odd), repeated.index);
+}
+
 /// Returns `point` reflected onto the side of a line that `normal`
 /// points towards. Points already on that side or on the line stay
 /// unchanged. Evaluate a shape at the returned coordinates to mirror it
@@ -488,9 +613,9 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 
-/// The result from `sdf_repeat`, `sdf_repeat_limited` or
-/// `sdf_repeat_mirrored`, identifying the selected grid cell and locating
-/// the point relative to its centre.
+/// The result from `sdf_repeat`, `sdf_repeat_limited`,
+/// `sdf_repeat_mirrored` or `sdf_repeat_limited_mirrored`, identifying the
+/// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant type=vec3f
 public struct SdfRepeatCell_vec3f {
@@ -663,6 +788,71 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
     // half-integers with magnitude below 2^24, and their sum is an exactly
     // representable integer in 0..count - 1.
     return SdfRepeatCell_vec3f(point - cell * centre, vec3i(centre + middle));
+}
+
+/// Returns the nearest cell in a finite grid and `point`'s coordinates
+/// relative to its centre, mirrored in every other cell. Evaluate a shape's
+/// distance at the returned `local` coordinates to repeat the shape `count`
+/// times along each axis, with each copy the mirror image of its
+/// neighbours. Points beyond the grid select the nearest edge cell.
+///
+/// Cells are selected and numbered as by `sdf_repeat_limited`: along each
+/// axis, indices run from 0 to `count - 1`, and cell `index` is centred at
+/// `(index - (count - 1) / 2) * cell`. Each component of `count` must be
+/// from 1 to $`2^{24}`$, inclusive.
+///
+/// Along each axis where the cell index is odd, the `local` coordinate has
+/// its sign changed, mirroring that copy along the axis. Cell 0, at one end
+/// of the grid, is not mirrored. Handedness therefore alternates from cell
+/// to cell, and with an odd count of 3, 7, 11 and so on, the copy centred
+/// at the origin is mirrored.
+///
+/// Each component of `cell` sets the spacing along that axis and must be
+/// nonzero. Negative spacing has the same size as its absolute value, but
+/// reverses the cell numbering, so index 0 is at the most positive end of
+/// the grid. With an even count, this also swaps which copies are mirrored.
+///
+/// Each `local` coordinate has a rounding error of about one ULP at the
+/// size of the matching `point` component. A
+/// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) is one step
+/// between neighbouring floating-point values. These steps grow with the
+/// magnitude of the coordinates.
+///
+/// Inside the grid, a point within a few ULP of a cell boundary may be
+/// assigned to either neighbouring cell. Its `local` coordinate can then
+/// exceed half a cell by that small distance. Because neighbouring copies
+/// are mirror images, both choices give nearly the same `local`
+/// coordinates. Otherwise, inside the grid, each coordinate is within half
+/// a cell of zero. Beyond the grid, `local` grows with the distance from
+/// the edge cell's centre. `local` and `index` always describe the same
+/// cell.
+///
+/// With an exact shape distance, repeated distances are exact when the shape
+/// fits strictly inside one cell, without touching its boundary. This holds
+/// beyond the grid too. Unlike `sdf_repeat_limited`, the shape need not be
+/// symmetric, so a shape placed off centre or with a different shape on
+/// each side still repeats exactly.
+///
+/// If the shape touches the cell boundary, neighbouring copies meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses a boundary between two cells, it is folded there: only
+/// the part inside each cell and its mirror images remain. In that case,
+/// the distance is a bound. The grid's outer faces do not fold the shape,
+/// so edge copies keep any part that extends beyond the grid.
+///
+/// @family sdf_repeat_limited_mirrored
+/// @variant type=vec3f
+@must_use
+public fn sdf_repeat_limited_mirrored_vec3f(
+    point: vec3f,
+    cell: vec3f,
+    count: vec3u,
+) -> SdfRepeatCell_vec3f {
+    // Change the sign of the offset along axes with an odd cell index.
+    let repeated = sdf_repeat_limited_vec3f(point, cell, count);
+    let odd = (repeated.index & vec3i(1)) != vec3i(0);
+    return SdfRepeatCell_vec3f(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns `point` reflected onto the side of a plane that `normal`
