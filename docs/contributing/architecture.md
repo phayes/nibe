@@ -220,5 +220,15 @@ license, repository, and homepage both manifests share.
   and treats every declaration as public, so the staged copy drops those
   keywords from declarations and imports. Comment lines are left unchanged.
 
+For path and git dependencies, [`crates/nibe_gpu`](../../crates/nibe_gpu)
+is a crate named `nibe_gpu` whose build script packages the committed
+`shaders/` tree with `wesl`'s `PackageBuilder`, so it always matches the
+checkout and needs no staging. It exposes the same
+`nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. It is its own
+Cargo workspace, not a member of the repository root's, and is not
+published; keep its version in step with the root `Cargo.toml`. Its tests
+link a consumer kernel with and without the `unrestricted_pointer_parameters`
+flag: run `cargo test --locked` in that directory.
+
 Neither package is tested automatically in a clean consumer project. See the
 [roadmap](../dev/roadmap.md) for outstanding distribution work.

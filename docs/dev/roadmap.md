@@ -12,8 +12,9 @@ wgpu fork as Nibe, and its new core is written with storage-pointer
 functions, so it needs the `unrestricted_pointer_parameters` flag throughout.
 Library work next, in order:
 
-1. [ ] **A `nibe_gpu` crate MOPMesh can depend on by path** (MOPMesh
-   adoption A). This blocks MOPMesh's first use of Nibe.
+1. [x] **A `nibe_gpu` crate MOPMesh can depend on by path** (MOPMesh
+   adoption A). Done in `crates/nibe_gpu`: a build script packages
+   `shaders/` with `wesl`'s `PackageBuilder`.
 2. [ ] **Admission in a stable order for ID counters** (MOPMesh adoption
    E), needed when MOPMesh adds edge splits and face insertion. Lane order
    is stable only if requests reach the lanes in a stable order, which
@@ -209,15 +210,13 @@ A. **Packaging.** `nibe package cargo` and `nibe package npm` build the
    test that a clean consumer project can import `nibe_gpu::...` from each
    package, including that the npm per-module bundles link as one package.
 
-   Also to do, and first: a `nibe_gpu` crate inside this repository that a
-   consumer can take as a path or git dependency and that reads `shaders/`
-   directly. The root crate is `nibe-cli`, and the copy staged under
-   `target/nibe-package/cargo` is stale (0.1.1, without the `workgroup`
-   submodules) and is not committed. Mechanism to verify: a small crate whose
-   `build.rs` scans `shaders/` with `wesl`'s package builder, or failing that
-   a committed generated `lib.rs` like the one `nibe package cargo` writes.
-   Check that a consumer's package validation accepts the dependency with the
-   `unrestricted_pointer_parameters` flag set.
+   Done: `crates/nibe_gpu` is a crate a consumer can take as a path or git
+   dependency. Its build script scans `shaders/` with `wesl`'s package
+   builder (see the [architecture guide](../contributing/architecture.md#distribution-boundary)).
+   `wesl` 0.6's package validation checks raw module sources only, with no
+   feature flags and without dependencies, so it proves nothing about
+   linking; the crate's tests and MOPMesh's link actual consumer kernels with
+   the `unrestricted_pointer_parameters` flag on instead.
 
 B. **Workgroup configuration migration.** MOPMesh fixes workgroup sizes in the
    shader (`@workgroup_size(64)`, `PATCH_LANES`) and indexes with
