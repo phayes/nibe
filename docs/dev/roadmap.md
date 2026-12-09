@@ -597,10 +597,11 @@ mesh-specific and stay in MOPMesh.
     - colour — Other colour spaces (HSL and HSV are done in
       `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations
-      without `pow`, including a 256-entry table decode for packed RGBA8
-      that is exact and gives exactly `1` at code 255, which the packed
-      RGBA8 and BGRA8 helpers would both use; and a band-limited cosine
-      palette that takes the phase width as an argument.
+      without `pow`, and a band-limited cosine palette that takes the phase
+      width as an argument. A 256-entry table decode for the packed helpers
+      was considered and dropped: a runtime-indexed constant array can be
+      copied into each invocation's private memory, and exact results
+      aren't worth that risk for colour.
 
     ## Phase 6 — Applied algorithms
 
