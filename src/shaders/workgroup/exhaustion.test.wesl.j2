@@ -20,7 +20,7 @@ fn test_exhausted_collectives_preserve_parent_and_report_independently(ctx: Work
         if ctx.index == 0u { scratch[parent] = 173u; }
         // Keep the results unused: on exhaustion only the report is meaningful.
         let sum = reduce_sum_u32(1u, ctx);
-        let arg = reduce_argmin_u32(ctx.index, ctx);
+        let arg = reduce_argmin_u32(ctx.index, ctx.index, ctx);
         let scan = inclusive_scan_sum_u32(1u, ctx);
         let total = inclusive_scan_sum_total_u32(1u, ctx);
         let segment = segmented_reduce_sum_u32(1u, false, ctx);
