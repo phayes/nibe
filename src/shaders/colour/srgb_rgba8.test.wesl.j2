@@ -1,0 +1,166 @@
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
+import nibe_gpu::colour::transfer::{pack_srgb_rgba8_vec4f, unpack_srgb_rgba8_vec4f};
+
+{% from "testing/f32_bits.j2" import define_within %}
+{{ define_within() }}
+
+// Expected codes and values were calculated at 50-digit precision from the
+// sRGB curves. Inputs are chosen so that 255 times each exact encoding lies at
+// least 0.04 of a code from halfway between two codes, far more than the
+// documented 1e-5 encoding error allows for.
+
+@expects(0x99e70859u)
+fn test_pack_srgb_rgba8_channels_vec4f() -> u32 {
+    // Each channel gets a different code, so swapped channels or a different
+    // byte order change the word. Expected codes, red first:
+    // - Red 0.1 encodes to 0.349190 and code 89 (0x59); linear packing gives 26.
+    // - Green 0.0025, in the linear part of the curve, encodes to 0.0323 and
+    //   code 8 (0x08); linear packing gives 1.
+    // - Blue 0.8 encodes to 0.906332 and code 231 (0xe7); linear packing gives 204.
+    // - Alpha 0.6 stays linear: code 153 (0x99). Encoding it would give 203.
+    return pack_srgb_rgba8_vec4f(vec4f(0.1, 0.0025, 0.8, 0.6));
+}
+
+@expects(vec2u(0x00ffff00u, 0xff000000u))
+fn test_pack_srgb_rgba8_clamps_vec4f() -> vec2u {
+    // Negative values give code 0 and values above 1 give code 255, in every
+    // channel including alpha. Exactly 0 and 1 give the end codes too.
+    return vec2u(
+        pack_srgb_rgba8_vec4f(vec4f(-0.5, 2.0, 1.0, -0.25)),
+        pack_srgb_rgba8_vec4f(vec4f(0.0, 0.0, -1.0, 1.5)),
+    );
+}
+
+@expects(vec4u(3u, 4u, 100u, 101u))
+fn test_pack_srgb_rgba8_rounds_to_nearest_vec4f() -> vec4u {
+    // Each input encodes to 0.1 of a code below or above halfway between two
+    // codes: 3.4 and 3.6 in the linear part of the curve, and 100.4 and 100.6
+    // in the power part. Rounding down instead of to nearest returns 3 and 100
+    // for both.
+    let low = pack_srgb_rgba8_vec4f(vec4f(0.0010319917928427458, 0.00109269714448601, 0.0, 0.0));
+    let high = pack_srgb_rgba8_vec4f(vec4f(0.12851324677467346, 0.129052996635437, 0.0, 0.0));
+    return vec4u(
+        extractBits(low, 0u, 8u),
+        extractBits(low, 8u, 8u),
+        extractBits(high, 0u, 8u),
+        extractBits(high, 8u, 8u),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_unpack_srgb_rgba8_channels_vec4f() -> vec4<bool> {
+    // Codes, red first: 0x80, 0x10, 0xe0 and 0x40. The accepted ranges allow
+    // the documented relative decoding error of 1e-5.
+    // - Red 128 decodes to about 0.215861; reading it linearly gives 0.502.
+    // - Green 16 decodes to about 0.00518152; reading it linearly gives 0.0627.
+    // - Blue 224 decodes to about 0.745404.
+    // - Alpha 64 stays linear: 64 / 255 = 0.250980. Decoding it would give 0.0513.
+    let colour = unpack_srgb_rgba8_vec4f(0x40e01080u);
+    return vec4(
+        within(colour.x, 0.2158583402633667, 0.21586266160011292),
+        within(colour.y, 0.005181464832276106, 0.0051815686747431755),
+        within(colour.z, 0.7453967332839966, 0.7454116344451904),
+        within(colour.w, 0.25097939372062683, 0.25098139047622681),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_unpack_srgb_rgba8_linear_part_vec4f() -> vec4<bool> {
+    // Codes 5 and 10 are 0.0196 and 0.0392 when divided by 255, at or below
+    // the 0.04045 switch, so they decode by the linear part of the curve:
+    // 5 / 255 / 12.92 = 0.00151763 and 10 / 255 / 12.92 = 0.00303527. The power
+    // part would give about 0.00173 and 0.00303452, both outside the accepted
+    // ranges, and gamma 2.2 about 0.00018 and 0.00080. The accepted ranges allow
+    // the relative decoding error of 1e-5.
+    let colour = unpack_srgb_rgba8_vec4f(0x00000a05u);
+    return vec4(
+        within(colour.x, 0.0015176197048276663, 0.0015176500892266631),
+        within(colour.y, 0.0030352394096553326, 0.0030353001784533262),
+        colour.z == 0.0,
+        colour.w == 0.0,
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_unpack_srgb_rgba8_end_codes_vec4f() -> vec4<bool> {
+    // Code 0 gives exactly 0 and code 255 gives 1, within the decoding error
+    // for colour channels. The last word sets only red and alpha.
+    let low = unpack_srgb_rgba8_vec4f(0x00000000u);
+    let high = unpack_srgb_rgba8_vec4f(0xffffffffu);
+    let red = unpack_srgb_rgba8_vec4f(0xff0000ffu);
+    return vec4(
+        all(low == vec4f(0.0)),
+        within(high.x, 0.99999, 1.00001) && within(high.y, 0.99999, 1.00001) && within(high.z, 0.99999, 1.00001),
+        high.w == 1.0,
+        within(red.x, 0.99999, 1.00001) && red.y == 0.0 && red.z == 0.0 && red.w == 1.0,
+    );
+}
+
+// Unpack and repack words that cover every code in every channel, and count
+// the words that come back changed. Each channel uses a different code in
+// each word, so a mix-up between channels changes the word.
+@expects(0u)
+fn test_srgb_rgba8_round_trip_every_code_vec4f() -> u32 {
+    var failures = 0u;
+    for (var code = 0u; code < 256u; code++) {
+        let red = code;
+        let green = 255u - code;
+        let blue = (code * 37u + 11u) & 0xffu;
+        let alpha = (code * 101u + 7u) & 0xffu;
+        let word = red | (green << 8u) | (blue << 16u) | (alpha << 24u);
+        if pack_srgb_rgba8_vec4f(unpack_srgb_rgba8_vec4f(word)) != word {
+            failures++;
+        }
+    }
+    return failures;
+}
+
+// For every code k from 0 to 254, pack linear inputs whose exact encodings are
+// a quarter of a code below and above halfway between k and k + 1, and count
+// the channels that don't get the nearest code.
+//
+// The inputs are computed when the test is rendered, by the template, from
+// the sRGB decoding formula in double precision, then rounded to f32. No
+// library function produces them, so a fault in the encoding, the rounding,
+// or the channel layout makes the test fail. Rounding to f32 moves an encoding
+// by less than 1e-4 of a code, and the documented packing error leaves the
+// code at most 0.503 from the exact encoding, so the quarter-code margin is
+// ample.
+//
+// Each pack also stores alpha a quarter of a code below or above halfway, in
+// linear terms, and swaps which colour channels get the lower input.
+@expects(0u)
+fn test_pack_srgb_rgba8_rounds_every_code_vec4f() -> u32 {
+    // Each array entry decodes the encoding e by the sRGB formula:
+    // e / 12.92 at or below 0.04045, ((e + 0.055) / 1.055)^2.4 above it.
+    var below = array<f32, 255>(
+        {% for k in range(255) %}
+        {% set e = (k + 0.25) / 255 %}
+        {{ literal("f32", e / 12.92 if e <= 0.04045 else ((e + 0.055) / 1.055) ** 2.4) }},
+        {% endfor %}
+    );
+    var above = array<f32, 255>(
+        {% for k in range(255) %}
+        {% set e = (k + 0.75) / 255 %}
+        {{ literal("f32", e / 12.92 if e <= 0.04045 else ((e + 0.055) / 1.055) ** 2.4) }},
+        {% endfor %}
+    );
+    var failures = 0u;
+    for (var k = 0u; k < 255u; k++) {
+        let low_alpha = (f32(k) + 0.25) / 255.0;
+        let high_alpha = (f32(k) + 0.75) / 255.0;
+        let first = pack_srgb_rgba8_vec4f(vec4f(below[k], above[k], below[k], low_alpha));
+        let second = pack_srgb_rgba8_vec4f(vec4f(above[k], below[k], above[k], high_alpha));
+        let first_expected = vec4u(k, k + 1u, k, k);
+        let second_expected = vec4u(k + 1u, k, k + 1u, k + 1u);
+        for (var channel = 0u; channel < 4u; channel++) {
+            if extractBits(first, channel * 8u, 8u) != first_expected[channel] {
+                failures++;
+            }
+            if extractBits(second, channel * 8u, 8u) != second_expected[channel] {
+                failures++;
+            }
+        }
+    }
+    return failures;
+}
