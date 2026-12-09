@@ -482,6 +482,16 @@ To store a colour in a single `u32`, such as an element of a storage buffer,
 use `pack_srgb_rgba8_vec4f`. It encodes red, green, and blue as sRGB, keeps
 alpha linear, and packs each channel as an 8-bit code in the byte order of
 `rgba8unorm`. `unpack_srgb_rgba8_vec4f` returns the linear-light colour.
+For `bgra8unorm`, a common surface format, use `pack_srgb_bgra8_vec4f` and
+`unpack_srgb_bgra8_vec4f`, which store blue in the low byte and red in the
+third.
+
+The packed functions are for colours stored as words in a buffer, such as
+data moved with `copyBufferToTexture` or `copyTextureToBuffer`. Texture
+access already uses red-first order: `textureLoad` and `textureStore` on a
+`bgra8unorm` texture return and take red first. So unpacking a texture load
+with `unpack_srgb_bgra8_vec4f` swaps red and blue. To encode a texture
+value, use `srgb_encode_vec4f`, or an `-srgb` view as described above.
 
 This example halves a pixel's light intensity and preserves its alpha.
 Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -500,6 +510,45 @@ fn darken(pixel: vec2u) {
     textureStore(target, pixel, vec4f(srgb_encode_vec3f(linear), stored.a));
 }
 ```
+
+### pack_srgb_bgra8
+
+Returns the linear-light `value` as an sRGB-encoded BGRA8 word, with alpha
+stored linearly.
+
+Blue occupies bits 0 to 7, green bits 8 to 15, red bits 16 to 23, and alpha
+bits 24 to 31. This is the byte order of a `bgra8unorm` texel, so the word
+can be copied to or from such a texture. `value` is still given in the
+usual red, green, blue, alpha order. Use `unpack_srgb_bgra8_vec4f` to
+convert the word back, and `pack_srgb_rgba8_vec4f` for `rgba8unorm`.
+
+Every channel is clamped to [0, 1] before it is stored: negative values
+give code `0` and values above `1` give code `255`. Unlike `srgb_encode`,
+packing does not keep colours outside the usual display range.
+
+Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
+codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
+the channel, clamped to [0, 1]. So it is the nearest code, except that an
+encoding within `0.003` of a code from halfway between two codes may round
+either way. Alpha is stored as the code nearest to 255 times its clamped
+value.
+
+Packing the result of `unpack_srgb_bgra8_vec4f` returns the original word.
+
+<div class="nibe-variants" data-family="pack_srgb_bgra8" data-axes="type">
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f">
+
+#### `nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f`
+
+```wgsl
+@must_use
+public fn pack_srgb_bgra8_vec4f(value: vec4f) -> u32
+```
+
+</div>
+
+</div>
 
 ### pack_srgb_rgba8
 
@@ -664,6 +713,34 @@ Applies the conversion separately to red, green, and blue.
 
 Returns alpha unchanged, whatever its value. The error bounds below apply
 to red, green, and blue.
+
+</div>
+
+</div>
+
+### unpack_srgb_bgra8
+
+Returns the linear-light colour stored in the sRGB-encoded BGRA8 word
+`packed`, with alpha stored linearly.
+
+Reads the layout that `pack_srgb_bgra8_vec4f` writes: blue in bits 0 to 7,
+green in bits 8 to 15, red in bits 16 to 23, and alpha in bits 24 to 31.
+The result is in the usual red, green, blue, alpha order.
+
+Each 8-bit code is divided by 255. Red, green, and blue are then decoded
+as `srgb_decode` does, within its error bounds; alpha is returned as it is.
+Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
+
+<div class="nibe-variants" data-family="unpack_srgb_bgra8" data-axes="type">
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f">
+
+#### `nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f`
+
+```wgsl
+@must_use
+public fn unpack_srgb_bgra8_vec4f(packed: u32) -> vec4f
+```
 
 </div>
 

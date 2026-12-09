@@ -30,6 +30,7 @@ fn fixture() -> TempDir {
         "src/shaders/collectives/scratch_words.j2",
         "src/shaders/collectives/ops.j2",
         "src/shaders/bits/float/ordered.wesl.j2",
+        "src/shaders/bits/float/classify.wesl.j2",
         "src/shaders/testing/f32_bits.j2",
         "src/shaders/testing/long_division.j2",
         "src/shaders/identity.j2",
@@ -319,10 +320,10 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     let repo = fixture();
     let out = repo.path().join("out");
     let output = run(repo.path(), &["emit-wgsl", "out"]);
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 26 WGSL file(s)"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 28 WGSL file(s)"));
     success(output);
 
-    // Expect seven library modules, three consumer fixtures, and four test
+    // Expect eight library modules, three consumer fixtures, and four test
     // modules in each mode. `div_ceil` tests include both single-invocation tests
     // and tests with a `lane` argument, so they produce one module of each kind.
     let files = wgsl_files(&out);
@@ -331,6 +332,7 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         "fixtures/reduce_sum_dimensional.wgsl",
         "fixtures/workgroup.wgsl",
         "fixtures/workgroup_dimensional.wgsl",
+        "library/bits/float/classify.wgsl",
         "library/bits/float/ordered.wgsl",
         "library/collectives/reduce.wgsl",
         "library/math/float/comparison.wgsl",

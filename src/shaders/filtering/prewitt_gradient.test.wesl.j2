@@ -7,25 +7,8 @@ import nibe_gpu::math::float::comparison::approx_eq_each_vec2f;
 // axis or sign moves a result here by far more than that.
 const tolerance = 9.5367431640625e-7;
 
-// f = 3x² - 2xy + 5y + 1, with gradient (6x - 2y, -2x + 5).
-fn quadratic(p: vec2f) -> f32 {
-    return 3.0 * p.x * p.x - 2.0 * p.x * p.y + 5.0 * p.y + 1.0;
-}
-
-// f = xy², with gradient (y², 2xy).
-fn x_y_squared(p: vec2f) -> f32 {
-    return p.x * p.y * p.y;
-}
-
-// Samples of `quadratic` at x - h, x and x + h.
-fn quadratic_row(p: vec2f, h: f32) -> vec3f {
-    return vec3f(quadratic(p - vec2f(h, 0.0)), quadratic(p), quadratic(p + vec2f(h, 0.0)));
-}
-
-// Samples of `x_y_squared` at x - h, x and x + h.
-fn x_y_squared_row(p: vec2f, h: f32) -> vec3f {
-    return vec3f(x_y_squared(p - vec2f(h, 0.0)), x_y_squared(p), x_y_squared(p + vec2f(h, 0.0)));
-}
+{% from "testing/gradient_fields.j2" import define_gradient_fields_2d %}
+{{ define_gradient_fields_2d() }}
 
 // Distinct samples, worked by hand. Along x the row differences are 3, 5 and
 // 11, so (3 + 5 + 11) / (6 · 0.25) = 38/3. Along y the column differences are

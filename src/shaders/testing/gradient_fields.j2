@@ -1,0 +1,90 @@
+{#
+  Sample fields with known gradients, laid out as the rows and slices that the
+  `filtering::edge` gradient functions take. Import the macros needed by the
+  test file, then call each once at module scope:
+
+      {% from "testing/gradient_fields.j2" import define_gradient_fields_2d, define_gradient_fields_3d %}
+      {{ define_gradient_fields_2d() }}
+      {{ define_gradient_fields_3d() }}
+
+  Every sample is a small dyadic value at dyadic points and spacings, so the
+  expected gradients are exact in `f32`.
+#}
+
+{#
+  Adds the 2D fields `quadratic` and `x_y_squared`, and `quadratic_row` and
+  `x_y_squared_row`, which give a field's samples at x - h, x and x + h.
+#}
+{% macro define_gradient_fields_2d() -%}
+// f = 3x² - 2xy + 5y + 1, with gradient (6x - 2y, -2x + 5).
+fn quadratic(p: vec2f) -> f32 {
+    return 3.0 * p.x * p.x - 2.0 * p.x * p.y + 5.0 * p.y + 1.0;
+}
+
+// f = xy², with gradient (y², 2xy).
+fn x_y_squared(p: vec2f) -> f32 {
+    return p.x * p.y * p.y;
+}
+
+// Samples of `quadratic` at x - h, x and x + h.
+fn quadratic_row(p: vec2f, h: f32) -> vec3f {
+    return vec3f(quadratic(p - vec2f(h, 0.0)), quadratic(p), quadratic(p + vec2f(h, 0.0)));
+}
+
+// Samples of `x_y_squared` at x - h, x and x + h.
+fn x_y_squared_row(p: vec2f, h: f32) -> vec3f {
+    return vec3f(x_y_squared(p - vec2f(h, 0.0)), x_y_squared(p), x_y_squared(p + vec2f(h, 0.0)));
+}
+{%- endmacro %}
+
+{#
+  Adds the 3D fields `quadratic_3d` and `x_y_z_squared` with their `_row` and
+  `_slice` samplers, and `block_slice_minus`, `block_slice_centre` and
+  `block_slice_plus`, a 3×3×3 block of distinct hand-picked samples.
+#}
+{% macro define_gradient_fields_3d() -%}
+// f = 3x² - 2xy + yz + 4xz - z² + 5y + 1, with gradient
+// (6x - 2y + 4z, -2x + z + 5, y + 4x - 2z).
+fn quadratic_3d(p: vec3f) -> f32 {
+    return 3.0 * p.x * p.x - 2.0 * p.x * p.y + p.y * p.z + 4.0 * p.x * p.z - p.z * p.z + 5.0 * p.y + 1.0;
+}
+
+// f = x(y² + z²), with gradient (y² + z², 2xy, 2xz).
+fn x_y_z_squared(p: vec3f) -> f32 {
+    return p.x * (p.y * p.y + p.z * p.z);
+}
+
+// Samples of `quadratic_3d` at x - h.x, x and x + h.x.
+fn quadratic_3d_row(p: vec3f, h: f32) -> vec3f {
+    return vec3f(quadratic_3d(p - vec3f(h, 0.0, 0.0)), quadratic_3d(p), quadratic_3d(p + vec3f(h, 0.0, 0.0)));
+}
+
+// Rows of `quadratic_3d` at y - h.y, y and y + h.y, level with `p` along z.
+fn quadratic_3d_slice(p: vec3f, h: vec3f) -> array<vec3f, 3> {
+    return array(quadratic_3d_row(p - vec3f(0.0, h.y, 0.0), h.x), quadratic_3d_row(p, h.x), quadratic_3d_row(p + vec3f(0.0, h.y, 0.0), h.x));
+}
+
+// Samples of `x_y_z_squared` at x - h.x, x and x + h.x.
+fn x_y_z_squared_row(p: vec3f, h: f32) -> vec3f {
+    return vec3f(x_y_z_squared(p - vec3f(h, 0.0, 0.0)), x_y_z_squared(p), x_y_z_squared(p + vec3f(h, 0.0, 0.0)));
+}
+
+// Rows of `x_y_z_squared` at y - h.y, y and y + h.y, level with `p` along z.
+fn x_y_z_squared_slice(p: vec3f, h: vec3f) -> array<vec3f, 3> {
+    return array(x_y_z_squared_row(p - vec3f(0.0, h.y, 0.0), h.x), x_y_z_squared_row(p, h.x), x_y_z_squared_row(p + vec3f(0.0, h.y, 0.0), h.x));
+}
+
+// A 3×3×3 block of distinct samples, with 1000 at the centre. Slice `k` and
+// row `j` hold the samples at z offset k - 1 and y offset j - 1.
+fn block_slice_minus() -> array<vec3f, 3> {
+    return array(vec3f(1.0, 2.0, 4.0), vec3f(3.0, 19.0, 8.0), vec3f(5.0, 7.0, 16.0));
+}
+
+fn block_slice_centre() -> array<vec3f, 3> {
+    return array(vec3f(6.0, 9.0, 13.0), vec3f(2.0, 1000.0, 11.0), vec3f(10.0, 15.0, 27.0));
+}
+
+fn block_slice_plus() -> array<vec3f, 3> {
+    return array(vec3f(3.0, 4.0, 12.0), vec3f(9.0, 14.0, 21.0), vec3f(20.0, 17.0, 40.0));
+}
+{%- endmacro %}

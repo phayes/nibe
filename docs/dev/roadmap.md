@@ -77,24 +77,23 @@ comes later.
 
 1. [x] **Texel coordinate math.** Done: `sampling::texel` (UV and texel
    conversion, mip sizes and counts, float repeat, mirror-repeat and
-   clamp-to-edge), and `reflect_index` and `mirror_clamp_index` in
-   `memory::stride`. Follow-up: a clamp-to-border integer index mode that
-   returns a sentinel for out-of-range texels, as Vulkan's border colour
-   addressing does.
+   clamp-to-edge), and `reflect_index`, `mirror_clamp_index` and the
+   clamp-to-border `border_index` in `memory::stride`.
 2. [x] **Manual filtering weights.** Done: `sampling::filter_weights`
    (corner texels and fractions, cubic B-spline and Catmull–Rom weights, and
    hardware linear taps: 2 per axis for the B-spline, 3 per axis for
    Catmull–Rom, derivative weights for both, and Mitchell–Netravali `(B, C)`
-   weights and their derivatives). Follow-ups: derivative linear taps for
-   the B-spline, one hardware sample per pair of single-sign derivative
-   weights; B-spline second-derivative weights, for Hessians; a note or
+   weights and their derivatives, B-spline second-derivative weights for
+   Hessians, and B-spline derivative linear taps). Follow-ups: a note or
    prefilter pass for the interpolating B-spline; and Csébfalvi's 2-, 4- or
    8-fetch Catmull–Rom, which needs a checkerboard-modulated texture.
 3. [x] **Grid stencils.** Done: `diff::stencil` (central-difference gradient
    in 2D and 3D, 5-point and 7-point Laplacian, divergence and curl, from
-   neighbour samples), and Sobel and Scharr gradients in `filtering::edge`.
-   Follow-ups: 3D Sobel and Scharr, Farid–Simoncelli derivative filters,
-   Prewitt, and per-channel versions for colour samples.
+   neighbour samples), and Sobel, Scharr and Prewitt gradients in
+   `filtering::edge`, with 3D Sobel and a separable 3D extension of Scharr.
+   Follow-ups: Farid–Simoncelli derivative filters, Scharr's published
+   optimised 3D kernels, the non-separable 1/3/6 3D Sobel kernel that older
+   ITK uses, and per-channel versions for colour samples.
 4. [ ] **Later: functions that take textures.** These would be the first Nibe
    functions with resource parameters, for example `textureLoad`-based
    bilinear and trilinear filtering with a boundary mode on `texture_2d<f32>`
@@ -493,10 +492,10 @@ mesh-specific and stay in MOPMesh.
 
     - linalg — Decompositions, linear systems and eigenvalues.
     - encoding — Compact numeric formats.
-    - rand — Follow-ups to the exponential distribution in
-      `rand::distribution`: its CDF and PDF, and a trimmed exponential on
-      `[0, max]` with its PDF and inverse, for sampling free-flight distances
-      inside a bounded volume.
+    - rand — The exponential distribution's PDF and CDF, and the truncated
+      (pbrt's "trimmed") exponential with its PDF and CDF, are done in
+      `rand::distribution`. A log-density would avoid the PDFs underflowing
+      to zero once `rate * x` is above about 87.
       `hash::integer` keeps its own private `-ln` of 32 random bits for
       weighted rendezvous scores, the same value as `exponential_f32(~bits,
       1.0)`. It stays separate on purpose: `hash::integer` imports nothing,
@@ -599,9 +598,9 @@ mesh-specific and stay in MOPMesh.
       `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations
       without `pow`, including a 256-entry table decode for packed RGBA8
-      that is exact and gives exactly `1` at code 255; a packed BGRA8 sRGB
-      variant for `bgra8unorm`; and a band-limited cosine palette that takes
-      the phase width as an argument.
+      that is exact and gives exactly `1` at code 255, which the packed
+      RGBA8 and BGRA8 helpers would both use; and a band-limited cosine
+      palette that takes the phase width as an argument.
 
     ## Phase 6 — Applied algorithms
 
@@ -613,11 +612,13 @@ mesh-specific and stay in MOPMesh.
     cylinders), easing curves in `math::interpolation` (power ease in, out
     and in-out, fixed quadratic to quintic powers, back, exponential,
     elastic and bounce curves in, out and in-out, and `smoothstep_or_step`),
-    `filtering::edge` (Sobel and Scharr gradients) and
+    `filtering::edge` (Sobel, Scharr and Prewitt gradients, and 3D Sobel and
+    Scharr) and
     `sdf::operators` (smooth and chamfer union,
-    intersection and subtraction with blend factors, fillet union, rounding,
-    shells, infinite, limited, mirrored and polar repetition with cell
-    indices, and mirroring), `sdf::gradient` (circle, sphere and rounded
+    intersection and subtraction with blend factors, fillet union,
+    intersection and subtraction, rounding, shells, infinite, limited,
+    mirrored, limited mirrored and polar repetition with cell indices, and
+    mirroring), `sdf::gradient` (circle, sphere and rounded
     boxes with their gradients, and smooth union, intersection and
     subtraction that carry the gradient) and `filtering::binomial` (7-tap
     binomial filter with boundary renormalization).
@@ -638,8 +639,7 @@ mesh-specific and stay in MOPMesh.
       `sdf::operators`: a helper and example for checking
       neighbouring cells when a shape isn't symmetric (including a
       two-sector polar variant for shapes that aren't symmetric across the
-      sector's axis), limited mirrored repetition, and fillet intersection
-      and subtraction.
+      sector's axis).
     - animation — Spring dynamics, spline interpolation and skinning.
       Easing is in `math::interpolation`; its elastic curves use the
       glsl-easings form, so Penner's period-0.3 elastic form remains, along

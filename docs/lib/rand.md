@@ -11,6 +11,10 @@ or coordinates. To draw from a `Pcg32` generator instead, use
 `pcg32_next_range_f32` and `pcg32_next_normal_pair_vec2f` in `nibe_gpu::rand::pcg`.
 For a value in [0, 1), use `nibe_gpu::hash::float::hash_to_unit`.
 
+The module also gives the density and cumulative distribution function of
+the exponential and truncated exponential distributions, for weighting the
+samples drawn here.
+
 ### exponential
 
 Returns an exponentially distributed value chosen by `bits`: the waiting time
@@ -90,6 +94,169 @@ Samples each component using the matching components of `bits` and `rate`.
 
 </div>
 
+### exponential_cdf
+
+Returns the cumulative distribution function of the exponential
+distribution at `x`: the probability that a value drawn with `exponential`
+at the same `rate` is at most `x`, which is $`1 - e^{-\mathit{rate} \cdot x}`$.
+
+In a participating medium, this is the probability that a ray interacts
+within distance `x`. The probability that it travels farther, the
+transmittance, is `exp(-rate * x)`.
+
+Requires, per component:
+
+- `x >= 0` and `rate > 0`.
+- `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+
+Results:
+
+- The result is from `0.0` to `1.0`. Zero `x` gives exactly `0.0`, and
+  `rate * x` of 18 or more gives `1.0` or the `f32` just below it.
+- The relative error is at most 2^-19 (about two parts in a million),
+  including results near zero where `1.0 - exp(-rate * x)` would lose all
+  precision, when operations are evaluated in source order.
+
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may combine the small-argument path of `expm1` in
+`nibe_gpu::math::float::stable`, which this function uses, with the
+arithmetic around it. Results for small `rate * x` can then lose most of
+their digits. This function's tests pass on that backend. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="exponential_cdf" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_f32">
+
+#### `nibe_gpu::rand::distribution::exponential_cdf_f32`
+
+```wgsl
+@must_use
+public fn exponential_cdf_f32(x: f32, rate: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec2f">
+
+#### `nibe_gpu::rand::distribution::exponential_cdf_vec2f`
+
+```wgsl
+@must_use
+public fn exponential_cdf_vec2f(x: vec2f, rate: vec2f) -> vec2f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec3f">
+
+#### `nibe_gpu::rand::distribution::exponential_cdf_vec3f`
+
+```wgsl
+@must_use
+public fn exponential_cdf_vec3f(x: vec3f, rate: vec3f) -> vec3f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec4f">
+
+#### `nibe_gpu::rand::distribution::exponential_cdf_vec4f`
+
+```wgsl
+@must_use
+public fn exponential_cdf_vec4f(x: vec4f, rate: vec4f) -> vec4f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+</div>
+
+### exponential_pdf
+
+Returns the probability density of the exponential distribution at `x`,
+which is $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$.
+
+This is the density of the values `exponential` returns for the same
+`rate`. In a participating medium, `rate` is the extinction coefficient and
+`x` a distance along the ray.
+
+Requires, per component:
+
+- `x >= 0` and `rate > 0`.
+- `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+
+Results:
+
+- Zero `x` gives `rate`, within the error below.
+- The relative error is at most $`(1 + \mathit{rate} \cdot x) \cdot 2^{-21}`$
+  when operations are evaluated in source order. It grows with
+  `rate * x` because WGSL's `exp` is allowed more error for larger arguments.
+- The bound holds while the exact result and $`e^{-\mathit{rate} \cdot x}`$
+  are both at least 2^-126, the smallest normal `f32`. Beyond that, which
+  happens once `rate * x` is above about 87, the result may lose accuracy or
+  be zero.
+
+<div class="nibe-variants" data-family="exponential_pdf" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_f32">
+
+#### `nibe_gpu::rand::distribution::exponential_pdf_f32`
+
+```wgsl
+@must_use
+public fn exponential_pdf_f32(x: f32, rate: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec2f">
+
+#### `nibe_gpu::rand::distribution::exponential_pdf_vec2f`
+
+```wgsl
+@must_use
+public fn exponential_pdf_vec2f(x: vec2f, rate: vec2f) -> vec2f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec3f">
+
+#### `nibe_gpu::rand::distribution::exponential_pdf_vec3f`
+
+```wgsl
+@must_use
+public fn exponential_pdf_vec3f(x: vec3f, rate: vec3f) -> vec3f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec4f">
+
+#### `nibe_gpu::rand::distribution::exponential_pdf_vec4f`
+
+```wgsl
+@must_use
+public fn exponential_pdf_vec4f(x: vec4f, rate: vec4f) -> vec4f
+```
+
+Evaluates each component using the matching components of `x` and `rate`.
+
+</div>
+
+</div>
+
 ### normal_pair
 
 Returns two independent standard normal values (mean `0.0`, standard deviation
@@ -115,6 +282,285 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 @must_use
 public fn normal_pair_vec2f(bits: vec2u) -> vec2f
 ```
+
+</div>
+
+</div>
+
+### truncated_exponential
+
+Returns an exponentially distributed value chosen by `bits`, limited to
+the range from `0` to `limit`: the waiting time until an event that happens
+at `rate` events per unit of time, given that it happens by `limit`.
+
+This is the truncated exponential distribution, which some renderers call
+the trimmed exponential. Use it to sample a free-flight distance inside a
+bounded volume, with `rate` the extinction coefficient and `limit` the
+distance to the far side, so that no sample is wasted beyond it.
+`truncated_exponential_pdf` gives the density of the result,
+`truncated_exponential_cdf` maps a result back to its probability, and
+`exponential_cdf` gives the probability of interacting by `limit`.
+
+Requires, per component:
+
+- `rate > 0` and `limit > 0`.
+- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
+- `rate * limit` at least 2^-60.
+
+Results:
+
+- The result is the truncated distribution's inverse cumulative
+  distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+  $`-\ln(1 - p (1 - e^{-\mathit{rate} \cdot \mathit{limit}})) / \mathit{rate}`$.
+  Larger `bits` give larger exact values.
+- The result is positive and never above `limit`.
+- The relative error is at most 2^-18 (about four parts in a million),
+  including results near zero, when operations are evaluated in source
+  order.
+- When `rate * limit` is small, the result is close to `p * limit`, an
+  even spread over the range. When it is large, the result is close to
+  what `exponential` returns for the same `bits` and `rate`.
+- All 32 bits are used. Nearby bits can still give the same result after
+  rounding.
+
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may combine the small-argument paths of `expm1`
+and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
+with the arithmetic around them. Results near zero can then lose most of
+their digits. This function's tests pass on that backend. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="truncated_exponential" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_f32">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_f32`
+
+```wgsl
+@must_use
+public fn truncated_exponential_f32(bits: u32, rate: f32, limit: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec2f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_vec2f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_vec2f(bits: vec2u, rate: vec2f, limit: vec2f) -> vec2f
+```
+
+Samples each component using the matching components of `bits`, `rate`,
+and `limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec3f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_vec3f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_vec3f(bits: vec3u, rate: vec3f, limit: vec3f) -> vec3f
+```
+
+Samples each component using the matching components of `bits`, `rate`,
+and `limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec4f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_vec4f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_vec4f(bits: vec4u, rate: vec4f, limit: vec4f) -> vec4f
+```
+
+Samples each component using the matching components of `bits`, `rate`,
+and `limit`.
+
+</div>
+
+</div>
+
+### truncated_exponential_cdf
+
+Returns the cumulative distribution function at `x` of the values
+`truncated_exponential` returns for the same `rate` and `limit`: the
+probability that such a value is at most `x`, which is
+$`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
+
+This inverts `truncated_exponential`: for its result at
+$`p = (bits + 0.5) / 2^{32}`$, this function returns about `p`.
+
+Requires, per component:
+
+- `rate > 0` and `limit > 0`.
+- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
+- `rate * limit` at least 2^-60.
+- `x` from `0` to `limit`.
+
+Results:
+
+- The result is from `0.0` to `1.0`. Zero `x` gives exactly `0.0`.
+- The relative error is at most 2^-18 (about four parts in a million),
+  including results near zero, when operations are evaluated in source
+  order.
+- When `rate * limit` is small, the result is close to `x / limit`.
+
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may combine the small-argument path of `expm1` in
+`nibe_gpu::math::float::stable`, which this function uses, with the
+arithmetic around it. Results for small `rate * x` can then lose most of
+their digits. This function's tests pass on that backend. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="truncated_exponential_cdf" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_f32">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_cdf_f32`
+
+```wgsl
+@must_use
+public fn truncated_exponential_cdf_f32(x: f32, rate: f32, limit: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_cdf_vec2f(x: vec2f, rate: vec2f, limit: vec2f) -> vec2f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_cdf_vec3f(x: vec3f, rate: vec3f, limit: vec3f) -> vec3f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_cdf_vec4f(x: vec4f, rate: vec4f, limit: vec4f) -> vec4f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
+
+</div>
+
+</div>
+
+### truncated_exponential_pdf
+
+Returns the probability density at `x` of the values `truncated_exponential`
+returns for the same `rate` and `limit`, which is
+$`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
+
+Requires, per component:
+
+- `rate > 0` and `limit > 0`.
+- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
+- `rate * limit` at least 2^-60.
+- `x` from `0` to `limit`. The density is zero outside that range, but
+  this function does not return zero there.
+
+Results:
+
+- When `rate * limit` is small, the result is close to `1 / limit`, the
+  density of an even spread over the range.
+- The relative error is at most
+  $`(4 + \mathit{rate} \cdot x) \cdot 2^{-21}`$ when operations are
+  evaluated in source order.
+- The bound holds while the exact result and $`e^{-\mathit{rate} \cdot x}`$
+  are both at least 2^-126, the smallest normal `f32`. Beyond that, which
+  happens once `rate * x` is above about 87, the result may lose accuracy or
+  be zero.
+
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may combine the small-argument path of `expm1` in
+`nibe_gpu::math::float::stable`, which this function uses, with the
+arithmetic around it. Results for small `rate * limit` can then lose most
+of their digits. This function's tests pass on that backend. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="truncated_exponential_pdf" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_f32">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_pdf_f32`
+
+```wgsl
+@must_use
+public fn truncated_exponential_pdf_f32(x: f32, rate: f32, limit: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_pdf_vec2f(x: vec2f, rate: vec2f, limit: vec2f) -> vec2f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_pdf_vec3f(x: vec3f, rate: vec3f, limit: vec3f) -> vec3f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f">
+
+#### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f`
+
+```wgsl
+@must_use
+public fn truncated_exponential_pdf_vec4f(x: vec4f, rate: vec4f, limit: vec4f) -> vec4f
+```
+
+Evaluates each component using the matching components of `x`, `rate`, and
+`limit`.
 
 </div>
 

@@ -2,6 +2,7 @@ import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::colour::transfer::{pack_srgb_bgra8_vec4f, unpack_srgb_bgra8_vec4f};
 
 {% from "testing/f32_bits.j2" import define_within %}
+{% from "testing/srgb_codes.j2" import srgb_code_inputs %}
 {{ define_within() }}
 
 // Expected codes and values were calculated at 50-digit precision from the
@@ -141,20 +142,9 @@ fn test_srgb_bgra8_round_trip_every_code_vec4f() -> u32 {
 // the low byte gives the wrong code there.
 @expects(0u)
 fn test_pack_srgb_bgra8_rounds_every_code_vec4f() -> u32 {
-    // Each array entry decodes the encoding e by the sRGB formula:
-    // e / 12.92 at or below 0.04045, ((e + 0.055) / 1.055)^2.4 above it.
-    var below = array<f32, 255>(
-        {% for k in range(255) %}
-        {% set e = (k + 0.25) / 255 %}
-        {{ literal("f32", e / 12.92 if e <= 0.04045 else ((e + 0.055) / 1.055) ** 2.4) }},
-        {% endfor %}
-    );
-    var above = array<f32, 255>(
-        {% for k in range(255) %}
-        {% set e = (k + 0.75) / 255 %}
-        {{ literal("f32", e / 12.92 if e <= 0.04045 else ((e + 0.055) / 1.055) ** 2.4) }},
-        {% endfor %}
-    );
+    // Entry k decodes the encoding (k + 0.25) / 255 or (k + 0.75) / 255.
+    var below = {{ srgb_code_inputs(0.25) }};
+    var above = {{ srgb_code_inputs(0.75) }};
     var failures = 0u;
     for (var k = 0u; k < 255u; k++) {
         let low_alpha = (f32(k) + 0.25) / 255.0;

@@ -175,10 +175,80 @@ For coordinates outside the grid:
   edge element. This is the usual border for filters and stencils.
 - `mirror_clamp_index` reflects once across the low edge, then uses the
   nearest edge coordinate, like a sampler's mirror-clamp-to-edge addressing.
+- `border_index` returns `border_index_outside` in every component when the
+  coordinate lies outside the grid, like a sampler's clamp-to-border
+  addressing. Check for it and substitute a border value.
 
-All of them accept negative coordinates and handle each axis independently.
+All of them accept negative coordinates. All except `border_index` handle
+each axis independently.
 
 Inputs are not checked.
+
+### Constants
+
+Module: `nibe_gpu::memory::stride`
+
+#### `border_index_outside`
+
+```wgsl
+public const border_index_outside: u32 = 0xffffffffu;
+```
+
+Returned in every component by `border_index_2d` and `border_index_3d` for
+a coordinate outside the grid: `0xffffffffu`. Never a component of a
+coordinate inside the grid.
+
+### border_index
+
+Returns `coord` unchanged if it lies inside the grid of size `dims`, and
+`border_index_outside` in every component otherwise. This matches a
+sampler's clamp-to-border addressing on integer texel indices: a texel is
+outside when any component is negative or at or beyond `dims`.
+
+Checking the `x` component against `border_index_outside` is enough. When it
+matches, use a border value instead of loading. Check before passing the
+result to `dot` with strides: for an outside coordinate the products wrap
+and can give a valid-looking array index.
+
+Other libraries call this mode OpenCV `BORDER_CONSTANT`, NumPy and SciPy
+`constant`, and Halide `constant_exterior`. OpenCV's `borderInterpolate`
+returns `-1` for this mode, which has the same bits as
+`border_index_outside`.
+
+`textureLoad` applies no sampler addressing, so use this function to get
+clamp-to-border for texture loads and for grids stored in buffers. When
+loading from a mip level other than the base, pass that level's size,
+`textureDimensions(t, level)`, as `dims`.
+
+Every component of `dims` must be positive. Supports every `i32` value in
+`coord` and every positive `u32` value in `dims`, including sizes above the
+`i32` range.
+
+<div class="nibe-variants" data-family="border_index" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::border_index_2d">
+
+#### `nibe_gpu::memory::stride::border_index_2d`
+
+```wgsl
+@must_use
+public fn border_index_2d(coord: vec2i, dims: vec2u) -> vec2u
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::border_index_3d">
+
+#### `nibe_gpu::memory::stride::border_index_3d`
+
+```wgsl
+@must_use
+public fn border_index_3d(coord: vec3i, dims: vec3u) -> vec3u
+```
+
+</div>
+
+</div>
 
 ### clamp_index
 

@@ -1,0 +1,22 @@
+{#
+  Reference inputs for testing 8-bit sRGB packing, computed when the test is
+  rendered so that no library function produces them.
+
+      {% from "testing/srgb_codes.j2" import srgb_code_inputs %}
+      var below = {{ srgb_code_inputs(0.25) }};
+#}
+
+{#
+  Expands to an `array<f32, 255>` whose entry `k` is the linear value that
+  encodes to `(k + offset) / 255` under the sRGB curve: `e / 12.92` at or
+  below 0.04045, `((e + 0.055) / 1.055)^2.4` above it. It is evaluated in
+  double precision and rounded to `f32`. `offset` must be from 0 to 1.
+#}
+{% macro srgb_code_inputs(offset) -%}
+array<f32, 255>(
+        {% for k in range(255) %}
+        {% set e = (k + offset) / 255 %}
+        {{ literal("f32", e / 12.92 if e <= 0.04045 else ((e + 0.055) / 1.055) ** 2.4) }},
+        {% endfor %}
+    )
+{%- endmacro %}
