@@ -139,4 +139,4 @@ AI use is allowed for the following:
 
  - Code exploration and understanding
  - Generating tests
- - Creating normal code / function blocks as long as the code is then manually and carefully hand-edited by a human
+ - Creating normal code / function blocks as long as the code is then reviewed by a human. 
