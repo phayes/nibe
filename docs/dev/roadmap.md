@@ -372,6 +372,8 @@ mesh-specific and stay in MOPMesh.
      128 invocations.
    - Vector min and max scans use their subgroup path only above 128
      invocations (measured with `vec4f` only).
+   - `reduce_min_max` and `reduce_sum_count` were compared with separate
+     calls for `f32` and `vec3f` only.
 
    Also exercise what the M1 can't: subgroups wider than 32 lanes (ballot
    words beyond the first, shuffle distances 32 and 64), subgroups whose
@@ -441,7 +443,9 @@ mesh-specific and stay in MOPMesh.
     Done in `dispatch` and `collectives`: dispatch indexing, workgroup reductions (sum, product,
     min, max in `collectives::reduce`, with sum, min and max also on vectors),
     bitwise AND, OR and XOR reductions, argmin and argmax (`reduce_argmin`,
-    `reduce_argmax`), inclusive and exclusive scans (sum, min and max, on
+    `reduce_argmax`), fused reductions that combine two values in one pass
+    (`reduce_min_max`, `reduce_sum_count`; see the
+    [measurements](ideas/fused-reductions/README.md)), inclusive and exclusive scans (sum, min and max, on
     scalars and vectors), segmented scans and reductions
     (`collectives::segmented`), a whole-workgroup k-ary search over sorted
     keys (`collectives::search`), broadcast, vote predicates (`all_true`, `any_true`, `count_true`), range

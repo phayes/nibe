@@ -31,7 +31,12 @@ in their owning modules; include them in the resource contract.
 Scalar reductions, scans, segmented operations and ranking need
 `WORKGROUP_SIZE` free ordinary words. Vector reductions and scans need
 `4 * WORKGROUP_SIZE`, storing components in four consecutive scalar slots per
-lane. Two- and three-component vectors retain this four-word stride. No
+lane. Two- and three-component vectors retain this four-word stride.
+Reductions that combine two values in one pass (`reduce_min_max`,
+`reduce_sum_count`) store both values of a lane back to back with no padding:
+`2 * WORKGROUP_SIZE` words for scalars, and `4`, `6` or `8 * WORKGROUP_SIZE`
+for the minimum and maximum of two-, three- or four-component vectors. The
+last two exceed the default `SCRATCH_SIZE`. No
 `vec2` workgroup array is used; see the
 [Apple Silicon exchange issue](../known_issues.md#two-word-workgroup-exchanges-on-apple-silicon).
 

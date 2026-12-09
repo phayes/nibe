@@ -1301,6 +1301,9 @@ lanes to participate together.
 `reduce_argmin` and `reduce_argmax` also return the lowest `ctx.index` of a
 lane that holds the result, as a `LaneValue`.
 
+`reduce_min_max` and `reduce_sum_count` combine two values from each lane in
+one pass over the workgroup, in place of two separate calls.
+
 ### LaneValue
 
 A workgroup's minimum or maximum `value` and the lane that holds it, from
@@ -1374,6 +1377,367 @@ Fields:
 - `index: u32`
 
   The `ctx.index` of the lowest-indexed lane that passed `value`.
+
+</div>
+
+</div>
+
+### MinMax
+
+A workgroup's minimum and maximum, from `reduce_min_max`.
+
+<div class="nibe-variants" data-family="MinMax" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_f32">
+
+#### `nibe_gpu::collectives::reduce::MinMax_f32`
+
+```wgsl
+public struct MinMax_f32 {
+    min: f32,
+    max: f32,
+}
+```
+
+Fields:
+
+- `min: f32`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: f32`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_i32">
+
+#### `nibe_gpu::collectives::reduce::MinMax_i32`
+
+```wgsl
+public struct MinMax_i32 {
+    min: i32,
+    max: i32,
+}
+```
+
+Fields:
+
+- `min: i32`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: i32`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_u32">
+
+#### `nibe_gpu::collectives::reduce::MinMax_u32`
+
+```wgsl
+public struct MinMax_u32 {
+    min: u32,
+    max: u32,
+}
+```
+
+Fields:
+
+- `min: u32`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: u32`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2f">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec2f`
+
+```wgsl
+public struct MinMax_vec2f {
+    min: vec2f,
+    max: vec2f,
+}
+```
+
+Fields:
+
+- `min: vec2f`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec2f`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2i">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec2i`
+
+```wgsl
+public struct MinMax_vec2i {
+    min: vec2i,
+    max: vec2i,
+}
+```
+
+Fields:
+
+- `min: vec2i`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec2i`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2u">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec2u`
+
+```wgsl
+public struct MinMax_vec2u {
+    min: vec2u,
+    max: vec2u,
+}
+```
+
+Fields:
+
+- `min: vec2u`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec2u`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3f">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec3f`
+
+```wgsl
+public struct MinMax_vec3f {
+    min: vec3f,
+    max: vec3f,
+}
+```
+
+Fields:
+
+- `min: vec3f`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec3f`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3i">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec3i`
+
+```wgsl
+public struct MinMax_vec3i {
+    min: vec3i,
+    max: vec3i,
+}
+```
+
+Fields:
+
+- `min: vec3i`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec3i`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3u">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec3u`
+
+```wgsl
+public struct MinMax_vec3u {
+    min: vec3u,
+    max: vec3u,
+}
+```
+
+Fields:
+
+- `min: vec3u`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec3u`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4f">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec4f`
+
+```wgsl
+public struct MinMax_vec4f {
+    min: vec4f,
+    max: vec4f,
+}
+```
+
+Fields:
+
+- `min: vec4f`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec4f`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4i">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec4i`
+
+```wgsl
+public struct MinMax_vec4i {
+    min: vec4i,
+    max: vec4i,
+}
+```
+
+Fields:
+
+- `min: vec4i`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec4i`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4u">
+
+#### `nibe_gpu::collectives::reduce::MinMax_vec4u`
+
+```wgsl
+public struct MinMax_vec4u {
+    min: vec4u,
+    max: vec4u,
+}
+```
+
+Fields:
+
+- `min: vec4u`
+
+  The minimum of all lanes' `low` contributions.
+
+- `max: vec4u`
+
+  The maximum of all lanes' `high` contributions.
+
+</div>
+
+</div>
+
+### SumCount
+
+A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+
+<div class="nibe-variants" data-family="SumCount" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_f32">
+
+#### `nibe_gpu::collectives::reduce::SumCount_f32`
+
+```wgsl
+public struct SumCount_f32 {
+    sum: f32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `sum: f32`
+
+  The sum of all lanes' `value` contributions.
+
+- `count: u32`
+
+  The sum of all lanes' `count` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_i32">
+
+#### `nibe_gpu::collectives::reduce::SumCount_i32`
+
+```wgsl
+public struct SumCount_i32 {
+    sum: i32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `sum: i32`
+
+  The sum of all lanes' `value` contributions.
+
+- `count: u32`
+
+  The sum of all lanes' `count` contributions.
+
+</div>
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_u32">
+
+#### `nibe_gpu::collectives::reduce::SumCount_u32`
+
+```wgsl
+public struct SumCount_u32 {
+    sum: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `sum: u32`
+
+  The sum of all lanes' `value` contributions.
+
+- `count: u32`
+
+  The sum of all lanes' `count` contributions.
 
 </div>
 
@@ -2282,6 +2646,472 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+### reduce_min_max
+
+Returns the minimum of all lanes' `low` contributions and the maximum of all
+lanes' `high` contributions to every lane.
+Workgroup collective; compute stage only.
+
+One call replaces a `reduce_min` call and a `reduce_max` call with a single
+pass over the workgroup. When you need only one of the two, call that function.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+  size, including one and sizes that are not powers of two);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+
+Each lane passes the range of its own data:
+
+`low` and `high` are combined independently, so `low` may exceed `high`.
+
+Both fields of the result are workgroup-uniform, so they can control a branch
+or loop that calls more collectives.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="reduce_min_max" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_f32">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_f32`
+
+```wgsl
+public fn reduce_min_max_f32(low: f32, high: f32, ctx: WorkgroupContext) -> MinMax_f32
+```
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `bitcast<f32>(0x7f7fffffu)` as `low` and `-bitcast<f32>(0x7f7fffffu)` as `high`; it must still call.
+
+When no lane has data, `min` is `bitcast<f32>(0x7f7fffffu)` and `max` is `-bitcast<f32>(0x7f7fffffu)`.
+`min` then exceeds `max`, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+`min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+combines their `high` in the same order as `reduce_max`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_i32">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_i32`
+
+```wgsl
+public fn reduce_min_max_i32(low: i32, high: i32, ctx: WorkgroupContext) -> MinMax_i32
+```
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `2147483647i` as `low` and `(-2147483647i - 1i)` as `high`; it must still call.
+
+When no lane has data, `min` is `2147483647i` and `max` is `(-2147483647i - 1i)`.
+`min` then exceeds `max`, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_u32">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_u32`
+
+```wgsl
+public fn reduce_min_max_u32(low: u32, high: u32, ctx: WorkgroupContext) -> MinMax_u32
+```
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `4294967295u` as `low` and `0u` as `high`; it must still call.
+
+When no lane has data, `min` is `4294967295u` and `max` is `0u`.
+`min` then exceeds `max`, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2f">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec2f`
+
+```wgsl
+public fn reduce_min_max_vec2f(low: vec2f, high: vec2f, ctx: WorkgroupContext) -> MinMax_vec2f
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec2f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec2f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec2f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec2f(-bitcast<f32>(0x7f7fffffu))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+`min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+combines their `high` in the same order as `reduce_max`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2i">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec2i`
+
+```wgsl
+public fn reduce_min_max_vec2i(low: vec2i, high: vec2i, ctx: WorkgroupContext) -> MinMax_vec2i
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec2i(2147483647i)` as `low` and `vec2i((-2147483647i - 1i))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec2i(2147483647i)` and `max` is `vec2i((-2147483647i - 1i))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2u">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec2u`
+
+```wgsl
+public fn reduce_min_max_vec2u(low: vec2u, high: vec2u, ctx: WorkgroupContext) -> MinMax_vec2u
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec2u(4294967295u)` as `low` and `vec2u(0u)` as `high`; it must still call.
+
+When no lane has data, `min` is `vec2u(4294967295u)` and `max` is `vec2u(0u)`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3f">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec3f`
+
+```wgsl
+public fn reduce_min_max_vec3f(low: vec3f, high: vec3f, ctx: WorkgroupContext) -> MinMax_vec3f
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec3f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec3f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec3f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec3f(-bitcast<f32>(0x7f7fffffu))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+`min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+combines their `high` in the same order as `reduce_max`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3i">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec3i`
+
+```wgsl
+public fn reduce_min_max_vec3i(low: vec3i, high: vec3i, ctx: WorkgroupContext) -> MinMax_vec3i
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec3i(2147483647i)` as `low` and `vec3i((-2147483647i - 1i))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec3i(2147483647i)` and `max` is `vec3i((-2147483647i - 1i))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3u">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec3u`
+
+```wgsl
+public fn reduce_min_max_vec3u(low: vec3u, high: vec3u, ctx: WorkgroupContext) -> MinMax_vec3u
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec3u(4294967295u)` as `low` and `vec3u(0u)` as `high`; it must still call.
+
+When no lane has data, `min` is `vec3u(4294967295u)` and `max` is `vec3u(0u)`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4f">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec4f`
+
+```wgsl
+public fn reduce_min_max_vec4f(low: vec4f, high: vec4f, ctx: WorkgroupContext) -> MinMax_vec4f
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec4f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec4f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec4f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec4f(-bitcast<f32>(0x7f7fffffu))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+`min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+combines their `high` in the same order as `reduce_max`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4i">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec4i`
+
+```wgsl
+public fn reduce_min_max_vec4i(low: vec4i, high: vec4i, ctx: WorkgroupContext) -> MinMax_vec4i
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec4i(2147483647i)` as `low` and `vec4i((-2147483647i - 1i))` as `high`; it must still call.
+
+When no lane has data, `min` is `vec4i(2147483647i)` and `max` is `vec4i((-2147483647i - 1i))`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4u">
+
+#### `nibe_gpu::collectives::reduce::reduce_min_max_vec4u`
+
+```wgsl
+public fn reduce_min_max_vec4u(low: vec4u, high: vec4u, ctx: WorkgroupContext) -> MinMax_vec4u
+```
+
+With `subgroups` in workgroups above 128 lanes, one call may be no faster
+than the two separate calls.
+
+- a lane with one value passes it as both `low` and `high`;
+- a lane that has already combined several values passes their minimum as
+  `low` and their maximum as `high`;
+- a lane with no data passes `vec4u(4294967295u)` as `low` and `vec4u(0u)` as `high`; it must still call.
+
+When no lane has data, `min` is `vec4u(4294967295u)` and `max` is `vec4u(0u)`.
+`min` then exceeds `max` in every component, which no data can produce when each lane's
+`low` is at most its `high`; test for it to detect an empty workgroup.
+
+Combines each component separately.
+
+Compares integers exactly across the full input range.
+
+`min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+
+With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+entry point, which count as 16 and 32 bytes toward the device's workgroup
+storage limit.
+
+The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+words already in use when it is called.
+
+Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+</div>
+
 ### reduce_or
 
 Returns the bitwise OR of all lanes' `value` contributions to every lane.
@@ -2777,6 +3607,107 @@ storage limit.
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+</div>
+
+</div>
+
+### reduce_sum_count
+
+Returns the sum of all lanes' `value` contributions and the sum of all lanes'
+`count` contributions to every lane.
+Workgroup collective; compute stage only.
+
+One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+with a single pass over the workgroup. Use it to total the lanes that hold
+data and count them together, as an average needs.
+
+The caller must:
+
+A lane with one value passes `1u` as `count`. A lane that has already added
+several values passes their sum and their number.
+
+Both fields of the result are workgroup-uniform, so they can control a branch
+or loop that calls more collectives.
+
+With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+entry point, which count as 16 bytes each toward the device's workgroup
+storage limit.
+
+Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+
+<div class="nibe-variants" data-family="reduce_sum_count" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_f32">
+
+#### `nibe_gpu::collectives::reduce::reduce_sum_count_f32`
+
+```wgsl
+public fn reduce_sum_count_f32(value: f32, count: u32, ctx: WorkgroupContext) -> SumCount_f32
+```
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+  size, including one and sizes that are not powers of two);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass `0.0` as `value` and `0u` as `count` from lanes with no data to
+  contribute; they must still call.
+
+Requires finite intermediate sums.
+Floating-point results are order-dependent and may lose precision;
+no fixed error bound is promised.
+
+`sum` combines the lanes' `value` in the same order as `reduce_sum`.
+`count` wraps modulo 2^32 and is bit-identical to `reduce_sum` of `count`.
+
+The `subgroups` feature changes the order in which values are combined, so
+`sum` may differ between settings.
+
+</div>
+
+<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_i32">
+
+#### `nibe_gpu::collectives::reduce::reduce_sum_count_i32`
+
+```wgsl
+public fn reduce_sum_count_i32(value: i32, count: u32, ctx: WorkgroupContext) -> SumCount_i32
+```
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+  size, including one and sizes that are not powers of two);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass `0i` as `value` and `0u` as `count` from lanes with no data to
+  contribute; they must still call.
+
+Integer sums wrap modulo 2^32, as does `count`.
+
+`sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
+
+</div>
+
+<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_u32">
+
+#### `nibe_gpu::collectives::reduce::reduce_sum_count_u32`
+
+```wgsl
+public fn reduce_sum_count_u32(value: u32, count: u32, ctx: WorkgroupContext) -> SumCount_u32
+```
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+  size, including one and sizes that are not powers of two);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+- pass `0u` as `value` and `0u` as `count` from lanes with no data to
+  contribute; they must still call.
+
+Integer sums wrap modulo 2^32, as does `count`.
+
+`sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
 
 </div>
 
