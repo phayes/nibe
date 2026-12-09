@@ -167,3 +167,217 @@ import nibe_gpu::math::consts::below_pi_f32;
     let angle = below_pi_f32 * angle_unit;
     return distance * vec2f(cos(angle), sin(angle));
 }
+
+// Returns $`-\ln(1 - p)`$ for $`p = (bits + 0.5) / 2^{32}`$ in each component,
+// with a relative error of about 2^-20 at worst under WGSL's accuracy rules,
+// including results near zero where `-log(1.0 - p)` would lose all precision.
+fn unit_exponential_f32(bits: u32) -> f32 {
+    // Below one half, use $`-\ln(1 - p) = 2 \operatorname{atanh}(s)`$ with
+    // $`s = p / (2 - p) \le 1/3`$. The odd series of `atanh` through $`s^{13}`$
+    // is accurate to about $`2^{-26}`$.
+    let p = (f32(bits) + 0.5) * 2.3283064365386963e-10;
+    let s = p / (2.0 - p);
+    let s2 = s * s;
+    let tail = 1.0 / 3.0
+        + s2
+        * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
+    let series = 2.0 * s * (1.0 + s2 * tail);
+
+    // From one half up, take $`1 - p`$ from the complemented bits, which avoids
+    // cancellation, and `log` keeps its relative accuracy there.
+    let complement = (f32(~bits) + 0.5) * 2.3283064365386963e-10;
+    let direct = -log(complement);
+
+    return select(series, direct, bits >= u32(0x80000000u));
+}
+
+/// Returns an exponentially distributed value chosen by `bits`: the waiting time
+/// until an event that happens at `rate` events per unit of time.
+///
+/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
+/// finite `f32`.
+///
+/// The mean of the distribution is `1 / rate`. Some libraries describe the
+/// distribution by this mean, calling it the scale, instead of by the rate.
+///
+/// Results:
+///
+/// - The result is the exponential distribution's inverse cumulative
+///   distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+///   $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
+/// - The relative error is at most 2^-19 (about two parts in a million),
+///   including results near zero, when operations are evaluated in source order.
+/// - The result is always positive. For `rate = 1.0`, it ranges from about
+///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
+///   A true exponential value exceeds that largest result with probability
+///   $`2^{-33}`$.
+/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+///   bits can still give the same result after rounding.
+///
+/// @family exponential
+/// @variant type=f32
+@must_use public fn exponential_f32(bits: u32, rate: f32) -> f32 {
+    return unit_exponential_f32(bits) / rate;
+}
+
+// Returns $`-\ln(1 - p)`$ for $`p = (bits + 0.5) / 2^{32}`$ in each component,
+// with a relative error of about 2^-20 at worst under WGSL's accuracy rules,
+// including results near zero where `-log(1.0 - p)` would lose all precision.
+fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
+    // Below one half, use $`-\ln(1 - p) = 2 \operatorname{atanh}(s)`$ with
+    // $`s = p / (2 - p) \le 1/3`$. The odd series of `atanh` through $`s^{13}`$
+    // is accurate to about $`2^{-26}`$.
+    let p = (vec2f(bits) + 0.5) * 2.3283064365386963e-10;
+    let s = p / (2.0 - p);
+    let s2 = s * s;
+    let tail = 1.0 / 3.0
+        + s2
+        * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
+    let series = 2.0 * s * (1.0 + s2 * tail);
+
+    // From one half up, take $`1 - p`$ from the complemented bits, which avoids
+    // cancellation, and `log` keeps its relative accuracy there.
+    let complement = (vec2f(~bits) + 0.5) * 2.3283064365386963e-10;
+    let direct = -log(complement);
+
+    return select(series, direct, bits >= vec2u(0x80000000u));
+}
+
+/// Returns an exponentially distributed value chosen by `bits`: the waiting time
+/// until an event that happens at `rate` events per unit of time.
+///
+/// Samples each component using the matching components of `bits` and `rate`.
+///
+/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
+/// finite `f32`.
+///
+/// The mean of the distribution is `1 / rate`. Some libraries describe the
+/// distribution by this mean, calling it the scale, instead of by the rate.
+///
+/// Results:
+///
+/// - The result is the exponential distribution's inverse cumulative
+///   distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+///   $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
+/// - The relative error is at most 2^-19 (about two parts in a million),
+///   including results near zero, when operations are evaluated in source order.
+/// - The result is always positive. For `rate = 1.0`, it ranges from about
+///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
+///   A true exponential value exceeds that largest result with probability
+///   $`2^{-33}`$.
+/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+///   bits can still give the same result after rounding.
+///
+/// @family exponential
+/// @variant type=vec2f
+@must_use public fn exponential_vec2f(bits: vec2u, rate: vec2f) -> vec2f {
+    return unit_exponential_vec2f(bits) / rate;
+}
+
+// Returns $`-\ln(1 - p)`$ for $`p = (bits + 0.5) / 2^{32}`$ in each component,
+// with a relative error of about 2^-20 at worst under WGSL's accuracy rules,
+// including results near zero where `-log(1.0 - p)` would lose all precision.
+fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
+    // Below one half, use $`-\ln(1 - p) = 2 \operatorname{atanh}(s)`$ with
+    // $`s = p / (2 - p) \le 1/3`$. The odd series of `atanh` through $`s^{13}`$
+    // is accurate to about $`2^{-26}`$.
+    let p = (vec3f(bits) + 0.5) * 2.3283064365386963e-10;
+    let s = p / (2.0 - p);
+    let s2 = s * s;
+    let tail = 1.0 / 3.0
+        + s2
+        * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
+    let series = 2.0 * s * (1.0 + s2 * tail);
+
+    // From one half up, take $`1 - p`$ from the complemented bits, which avoids
+    // cancellation, and `log` keeps its relative accuracy there.
+    let complement = (vec3f(~bits) + 0.5) * 2.3283064365386963e-10;
+    let direct = -log(complement);
+
+    return select(series, direct, bits >= vec3u(0x80000000u));
+}
+
+/// Returns an exponentially distributed value chosen by `bits`: the waiting time
+/// until an event that happens at `rate` events per unit of time.
+///
+/// Samples each component using the matching components of `bits` and `rate`.
+///
+/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
+/// finite `f32`.
+///
+/// The mean of the distribution is `1 / rate`. Some libraries describe the
+/// distribution by this mean, calling it the scale, instead of by the rate.
+///
+/// Results:
+///
+/// - The result is the exponential distribution's inverse cumulative
+///   distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+///   $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
+/// - The relative error is at most 2^-19 (about two parts in a million),
+///   including results near zero, when operations are evaluated in source order.
+/// - The result is always positive. For `rate = 1.0`, it ranges from about
+///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
+///   A true exponential value exceeds that largest result with probability
+///   $`2^{-33}`$.
+/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+///   bits can still give the same result after rounding.
+///
+/// @family exponential
+/// @variant type=vec3f
+@must_use public fn exponential_vec3f(bits: vec3u, rate: vec3f) -> vec3f {
+    return unit_exponential_vec3f(bits) / rate;
+}
+
+// Returns $`-\ln(1 - p)`$ for $`p = (bits + 0.5) / 2^{32}`$ in each component,
+// with a relative error of about 2^-20 at worst under WGSL's accuracy rules,
+// including results near zero where `-log(1.0 - p)` would lose all precision.
+fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
+    // Below one half, use $`-\ln(1 - p) = 2 \operatorname{atanh}(s)`$ with
+    // $`s = p / (2 - p) \le 1/3`$. The odd series of `atanh` through $`s^{13}`$
+    // is accurate to about $`2^{-26}`$.
+    let p = (vec4f(bits) + 0.5) * 2.3283064365386963e-10;
+    let s = p / (2.0 - p);
+    let s2 = s * s;
+    let tail = 1.0 / 3.0
+        + s2
+        * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
+    let series = 2.0 * s * (1.0 + s2 * tail);
+
+    // From one half up, take $`1 - p`$ from the complemented bits, which avoids
+    // cancellation, and `log` keeps its relative accuracy there.
+    let complement = (vec4f(~bits) + 0.5) * 2.3283064365386963e-10;
+    let direct = -log(complement);
+
+    return select(series, direct, bits >= vec4u(0x80000000u));
+}
+
+/// Returns an exponentially distributed value chosen by `bits`: the waiting time
+/// until an event that happens at `rate` events per unit of time.
+///
+/// Samples each component using the matching components of `bits` and `rate`.
+///
+/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
+/// finite `f32`.
+///
+/// The mean of the distribution is `1 / rate`. Some libraries describe the
+/// distribution by this mean, calling it the scale, instead of by the rate.
+///
+/// Results:
+///
+/// - The result is the exponential distribution's inverse cumulative
+///   distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+///   $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
+/// - The relative error is at most 2^-19 (about two parts in a million),
+///   including results near zero, when operations are evaluated in source order.
+/// - The result is always positive. For `rate = 1.0`, it ranges from about
+///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
+///   A true exponential value exceeds that largest result with probability
+///   $`2^{-33}`$.
+/// - All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+///   bits can still give the same result after rounding.
+///
+/// @family exponential
+/// @variant type=vec4f
+@must_use public fn exponential_vec4f(bits: vec4u, rate: vec4f) -> vec4f {
+    return unit_exponential_vec4f(bits) / rate;
+}

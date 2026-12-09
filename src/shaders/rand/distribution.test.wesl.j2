@@ -1,4 +1,9 @@
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::rand::distribution::{
+    exponential_f32,
+    exponential_vec2f,
+    exponential_vec3f,
+    exponential_vec4f,
     normal_pair_vec2f,
     uniform_range_f32,
     uniform_range_vec2f,
@@ -6,10 +11,12 @@ import nibe_gpu::rand::distribution::{
     uniform_range_vec4f,
 };
 
-{% from "testing/f32_bits.j2" import define_f32_from_bits, define_bits_within %}
+{% from "testing/f32_bits.j2" import define_f32_from_bits, define_bits_within, define_within %}
 {{ define_f32_from_bits() }}
 
 {{ define_bits_within() }}
+
+{{ define_within() }}
 
 // Accepts either sign of `value` when its magnitude is at most the `f32` encoded
 // by `highest`.
@@ -152,4 +159,124 @@ fn test_normal_pair_largest_distance() -> vec2<bool> {
 fn test_normal_pair_unit_one_gives_near_zero() -> vec2<bool> {
     let z = normal_pair_vec2f(vec2u(0u, 0x40000000u));
     return vec2(magnitude_within(z.x, 0x3a80100bu), magnitude_within(z.y, 0x3a80100bu));
+}
+
+// Tests for the exponential distribution in `exponential`.
+//
+// Expected values come from 50-digit `mpmath` evaluation of
+// $`-\ln(1 - p) / \mathit{rate}`$ with $`p = (bits + 0.5) / 2^{32}`$ on the exact
+// bits. Every rate is exact in `f32` and most are not powers of two, so dividing
+// by the rate differs from multiplying by it.
+
+// Checks `actual` against `expected` within the documented relative error,
+// 2^-19 of `expected`. The bounds come from the expected value alone and are
+// compared with `within`, so a NaN or infinite `actual` fails. Computing results
+// near zero as `-log(1.0 - p)` would be wrong by orders of magnitude.
+fn exponential_close(actual: f32, expected: f32) -> bool {
+    return within(actual, expected * (1.0 - 1.9073486328125e-6), expected * (1.0 + 1.9073486328125e-6));
+}
+
+// Zero and all-ones bits give the smallest and largest results, about 2^-33 and
+// 33 ln 2. Small bits check that `0.5` is added before scaling; For `167`,
+// computing `-log(1.0 - p)` in `f32` would be about 50% too large. Larger values cover each half
+// of the bit range, including upper-half bits with low bits set.
+@expects(array<bool, 7>(true, true, true, true, true, true, true))
+fn test_exponential_unit_rate_values_f32() -> array<bool, 7> {
+    return array<bool, 7>(
+        exponential_close(exponential_f32(0u, 1.0), 1.1641532183371108e-10),
+        exponential_close(exponential_f32(167u, 1.0), 3.8999133572489363e-8),
+        exponential_close(exponential_f32(0x12345678u, 1.0), 0.073766150213429606),
+        exponential_close(exponential_f32(0xc0000001u, 1.0), 1.3862943625168745),
+        exponential_close(exponential_f32(0x9e3779b9u, 1.0), 0.96242365012089519),
+        exponential_close(exponential_f32(0xffffff3au, 1.0), 16.894971193577073),
+        exponential_close(exponential_f32(0xffffffffu, 1.0), 22.873856958478195),
+    );
+}
+
+// The two bit patterns on either side of one half, where the computation
+// changes method, both give about ln 2.
+@expects(vec2<bool>(true))
+fn test_exponential_half_seam_f32() -> vec2<bool> {
+    return vec2(
+        exponential_close(exponential_f32(0x7fffffffu, 1.0), 0.69314718032711467),
+        exponential_close(exponential_f32(0x80000000u, 1.0), 0.69314718079277595),
+    );
+}
+
+// Rates other than one divide the unit-rate value, from the smallest results
+// up to the largest, `33 ln 2 / 0.375`.
+@expects(vec4<bool>(true))
+fn test_exponential_rates_f32() -> vec4<bool> {
+    return vec4(
+        exponential_close(exponential_f32(167u, 3.75), 1.039976895266383e-8),
+        exponential_close(exponential_f32(0xffffff3au, 3.75), 4.5053256516205529),
+        exponential_close(exponential_f32(0x9e3779b9u, 0.375), 2.5664630669890538),
+        exponential_close(exponential_f32(0xffffffffu, 0.375), 60.996951889275187),
+    );
+}
+
+// Components use their own bits and rates, with lanes on both sides of one
+// half in the same vector.
+@expects(vec2<bool>(true))
+fn test_exponential_components_vec2f() -> vec2<bool> {
+    let z = exponential_vec2f(vec2u(0x00000400u, 0xfffffc00u), vec2f(2.5, 0.75));
+    return vec2(
+        exponential_close(z.x, 9.5414009149146296e-8),
+        exponential_close(z.y, 20.332968497089208),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_exponential_components_vec3f() -> vec3<bool> {
+    let z = exponential_vec3f(vec3u(0x80000000u, 0x7fffffffu, 0x00000001u), vec3f(1.25, 6.0, 0.5));
+    return vec3(
+        exponential_close(z.x, 0.55451774463422076),
+        exponential_close(z.y, 0.11552453005451911),
+        exponential_close(z.z, 6.9849193108358163e-10),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_exponential_components_vec4f() -> vec4<bool> {
+    let z = exponential_vec4f(
+        vec4u(0xc0000000u, 0x40000000u, 0xfffffffeu, 167u),
+        vec4f(3.0, 0.25, 1.5, 3.75),
+    );
+    return vec4(
+        exponential_close(z.x, 0.4620981205285173),
+        exponential_close(z.y, 1.1507282904280054),
+        exponential_close(z.z, 14.51682977987339),
+        exponential_close(z.w, 1.039976895266383e-8),
+    );
+}
+
+// The mean of 4096 draws at evenly spaced bits, `i * 2^20 + 2^19`, matches the
+// reference mean of the same draws, 0.99991539 (a true exponential's mean is
+// `1`). Each draw is within 2^-19 relative, and summing 64 groups of 64 positive
+// values adds at most about 126 roundings of 2^-24 relative, so the total error
+// is below 1e-5 relative.
+@expects(true)
+fn test_exponential_stratified_mean_f32() -> bool {
+    var total = 0.0;
+    for (var group = 0u; group < 64u; group++) {
+        var partial = 0.0;
+        for (var i = 0u; i < 64u; i++) {
+            let index = group * 64u + i;
+            partial += exponential_f32(index * 0x100000u + 0x80000u, 1.0);
+        }
+        total += partial;
+    }
+    let mean = total / 4096.0;
+    return within(mean, 0.99991539098748562 - 1e-5, 0.99991539098748562 + 1e-5);
+}
+
+// At the ends of the supported rates, the smallest and largest results stay
+// normal and finite: zero bits at rate 2^92 give about 2^-125, and all-ones bits
+// at rate 2^-122 give about 1.2e38.
+@expects(vec2<bool>(true))
+fn test_exponential_rate_limits_f32() -> vec2<bool> {
+    return vec2(
+        exponential_close(exponential_f32(0u, f32_from_bits(0x6d800000u)), 2.3509887017814206e-38),
+        exponential_close(exponential_f32(0xffffffffu, f32_from_bits(0x02800000u)), 1.2161828416315529e38),
+    );
 }
