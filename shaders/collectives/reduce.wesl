@@ -11,6 +11,9 @@
 //!
 //! `reduce_argmin` and `reduce_argmax` also return the lowest `ctx.index` of a
 //! lane that holds the result, as a `LaneValue`.
+//!
+//! `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
+//! one pass over the workgroup, in place of two separate calls.
 
 import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
@@ -29,8 +32,15 @@ var<workgroup> subgroup_result: u32;
 
 // The same for vector results, padded to four words, and for the key and index
 // of an argmin or argmax.
+// Two scalars reduced together, or the minimum and maximum of two-component
+// vectors, share its four words.
 @if(subgroups)
 var<workgroup> subgroup_vector_result: vec4<u32>;
+
+// The same for the minimum and maximum of three- and four-component vectors,
+// each padded to four words.
+@if(subgroups)
+var<workgroup> subgroup_wide_result: array<vec4<u32>, 2>;
 
 /// Returns the sum of all lanes' `value` contributions to every lane.
 /// Workgroup collective; compute stage only.
@@ -8544,4 +8554,3672 @@ public fn reduce_argmax_u32(value: u32, ctx: WorkgroupContext) -> LaneValue_u32 
 
     let best = argmax_key(value, ctx);
     return LaneValue_u32(best.key, best.index);
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=f32
+public struct MinMax_f32 {
+    /// The minimum of all lanes' `low` contributions.
+    min: f32,
+    /// The maximum of all lanes' `high` contributions.
+    max: f32,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=i32
+public struct MinMax_i32 {
+    /// The minimum of all lanes' `low` contributions.
+    min: i32,
+    /// The maximum of all lanes' `high` contributions.
+    max: i32,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=u32
+public struct MinMax_u32 {
+    /// The minimum of all lanes' `low` contributions.
+    min: u32,
+    /// The maximum of all lanes' `high` contributions.
+    max: u32,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec2f
+public struct MinMax_vec2f {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec2f,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec2f,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec2i
+public struct MinMax_vec2i {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec2i,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec2i,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec2u
+public struct MinMax_vec2u {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec2u,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec2u,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec3f
+public struct MinMax_vec3f {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec3f,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec3f,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec3i
+public struct MinMax_vec3i {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec3i,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec3i,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec3u
+public struct MinMax_vec3u {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec3u,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec3u,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec4f
+public struct MinMax_vec4f {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec4f,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec4f,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec4i
+public struct MinMax_vec4i {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec4i,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec4i,
+}
+
+/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// @family MinMax
+/// @variant type=vec4u
+public struct MinMax_vec4u {
+    /// The minimum of all lanes' `low` contributions.
+    min: vec4u,
+    /// The maximum of all lanes' `high` contributions.
+    max: vec4u,
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `bitcast<f32>(0x7f7fffffu)` as `low` and `-bitcast<f32>(0x7f7fffffu)` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `bitcast<f32>(0x7f7fffffu)` and `max` is `-bitcast<f32>(0x7f7fffffu)`.
+/// `min` then exceeds `max`, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+/// combines their `high` in the same order as `reduce_max`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=f32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_f32(low: f32, high: f32, ctx: WorkgroupContext) -> MinMax_f32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_f32();
+    }
+    let result = reduce_min_max_f32_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_f32_scratch(
+    low: f32,
+    high: f32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_f32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = bitcast<f32>(0x7f7fffffu);
+            var upper_max = -bitcast<f32>(0x7f7fffffu);
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<f32>(scratch[first + 2u * (slot) + 0u]);
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<f32>(scratch[first + 2u * (slot) + 1u]);
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_min),
+                        bitcast<u32>(total_max),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_f32(bitcast<f32>(published.x), bitcast<f32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(low);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(high);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<f32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_min = bitcast<f32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(min(lower_min, upper_min));
+            let lower_max = bitcast<f32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_max = bitcast<f32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(max(lower_max, upper_max));
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_f32(
+            bitcast<f32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<f32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `2147483647i` as `low` and `(-2147483647i - 1i)` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `2147483647i` and `max` is `(-2147483647i - 1i)`.
+/// `min` then exceeds `max`, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=i32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_i32(low: i32, high: i32, ctx: WorkgroupContext) -> MinMax_i32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_i32();
+    }
+    let result = reduce_min_max_i32_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_i32_scratch(
+    low: i32,
+    high: i32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_i32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = 2147483647i;
+            var upper_max = (-2147483647i - 1i);
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<i32>(scratch[first + 2u * (slot) + 0u]);
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<i32>(scratch[first + 2u * (slot) + 1u]);
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_min),
+                        bitcast<u32>(total_max),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_i32(bitcast<i32>(published.x), bitcast<i32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(low);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(high);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<i32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_min = bitcast<i32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(min(lower_min, upper_min));
+            let lower_max = bitcast<i32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_max = bitcast<i32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(max(lower_max, upper_max));
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_i32(
+            bitcast<i32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<i32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `4294967295u` as `low` and `0u` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `4294967295u` and `max` is `0u`.
+/// `min` then exceeds `max`, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=u32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_u32(low: u32, high: u32, ctx: WorkgroupContext) -> MinMax_u32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_u32();
+    }
+    let result = reduce_min_max_u32_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_u32_scratch(
+    low: u32,
+    high: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_u32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = 4294967295u;
+            var upper_max = 0u;
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<u32>(scratch[first + 2u * (slot) + 0u]);
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<u32>(scratch[first + 2u * (slot) + 1u]);
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_min),
+                        bitcast<u32>(total_max),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_u32(bitcast<u32>(published.x), bitcast<u32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_min);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_max);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(low);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(high);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<u32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_min = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(min(lower_min, upper_min));
+            let lower_max = bitcast<u32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_max = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(max(lower_max, upper_max));
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_u32(
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec2f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec2f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec2f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec2f(-bitcast<f32>(0x7f7fffffu))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+/// combines their `high` in the same order as `reduce_max`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=vec2f
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec2f(low: vec2f, high: vec2f, ctx: WorkgroupContext) -> MinMax_vec2f {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec2f();
+    }
+    let result = reduce_min_max_vec2f_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec2f_scratch(
+    low: vec2f,
+    high: vec2f,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec2f {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec2u>(partial_min);
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+                }
+                {
+                    let words = bitcast<vec2u>(partial_max);
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec2f(bitcast<f32>(0x7f7fffffu));
+            var upper_max = vec2f(-bitcast<f32>(0x7f7fffffu));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec2f>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec2f>(
+                        vec2u(scratch[first + 4u * (slot) + 2u], scratch[first + 4u * (slot) + 3u]),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<vec2u>(total_min),
+                        bitcast<vec2u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec2f(bitcast<vec2f>(published.xy), bitcast<vec2f>(published.zw));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec2u>(partial_min);
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+            }
+            {
+                let words = bitcast<vec2u>(partial_max);
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec2u>(low);
+            scratch[first + 4u * (lane) + 0u] = words.x;
+            scratch[first + 4u * (lane) + 1u] = words.y;
+        }
+        {
+            let words = bitcast<vec2u>(high);
+            scratch[first + 4u * (lane) + 2u] = words.x;
+            scratch[first + 4u * (lane) + 3u] = words.y;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec2f>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper_min = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(min(lower_min, upper_min));
+                scratch[first + 4u * (lane) + 0u] = words.x;
+                scratch[first + 4u * (lane) + 1u] = words.y;
+            }
+            let lower_max = bitcast<vec2f>(
+                    vec2u(scratch[first + 4u * (lane) + 2u], scratch[first + 4u * (lane) + 3u]),
+                );
+            let upper_max = bitcast<vec2f>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(max(lower_max, upper_max));
+                scratch[first + 4u * (lane) + 2u] = words.x;
+                scratch[first + 4u * (lane) + 3u] = words.y;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec2f(
+            bitcast<vec2f>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                ),
+            ),
+            bitcast<vec2f>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec2i(2147483647i)` as `low` and `vec2i((-2147483647i - 1i))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec2i(2147483647i)` and `max` is `vec2i((-2147483647i - 1i))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=vec2i
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec2i(low: vec2i, high: vec2i, ctx: WorkgroupContext) -> MinMax_vec2i {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec2i();
+    }
+    let result = reduce_min_max_vec2i_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec2i_scratch(
+    low: vec2i,
+    high: vec2i,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec2i {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec2u>(partial_min);
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+                }
+                {
+                    let words = bitcast<vec2u>(partial_max);
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec2i(2147483647i);
+            var upper_max = vec2i((-2147483647i - 1i));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec2i>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec2i>(
+                        vec2u(scratch[first + 4u * (slot) + 2u], scratch[first + 4u * (slot) + 3u]),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<vec2u>(total_min),
+                        bitcast<vec2u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec2i(bitcast<vec2i>(published.xy), bitcast<vec2i>(published.zw));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec2u>(partial_min);
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+            }
+            {
+                let words = bitcast<vec2u>(partial_max);
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec2u>(low);
+            scratch[first + 4u * (lane) + 0u] = words.x;
+            scratch[first + 4u * (lane) + 1u] = words.y;
+        }
+        {
+            let words = bitcast<vec2u>(high);
+            scratch[first + 4u * (lane) + 2u] = words.x;
+            scratch[first + 4u * (lane) + 3u] = words.y;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec2i>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper_min = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(min(lower_min, upper_min));
+                scratch[first + 4u * (lane) + 0u] = words.x;
+                scratch[first + 4u * (lane) + 1u] = words.y;
+            }
+            let lower_max = bitcast<vec2i>(
+                    vec2u(scratch[first + 4u * (lane) + 2u], scratch[first + 4u * (lane) + 3u]),
+                );
+            let upper_max = bitcast<vec2i>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(max(lower_max, upper_max));
+                scratch[first + 4u * (lane) + 2u] = words.x;
+                scratch[first + 4u * (lane) + 3u] = words.y;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec2i(
+            bitcast<vec2i>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                ),
+            ),
+            bitcast<vec2i>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec2u(4294967295u)` as `low` and `vec2u(0u)` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec2u(4294967295u)` and `max` is `vec2u(0u)`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_min_max
+/// @variant type=vec2u
+/// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec2u(low: vec2u, high: vec2u, ctx: WorkgroupContext) -> MinMax_vec2u {
+    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec2u();
+    }
+    let result = reduce_min_max_vec2u_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec2u_scratch(
+    low: vec2u,
+    high: vec2u,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec2u {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec2u>(partial_min);
+                    scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+                }
+                {
+                    let words = bitcast<vec2u>(partial_max);
+                    scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                    scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec2u(4294967295u);
+            var upper_max = vec2u(0u);
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec2u>(
+                        vec2u(scratch[first + 4u * (slot) + 0u], scratch[first + 4u * (slot) + 1u]),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec2u>(
+                        vec2u(scratch[first + 4u * (slot) + 2u], scratch[first + 4u * (slot) + 3u]),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<vec2u>(total_min),
+                        bitcast<vec2u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec2u(bitcast<vec2u>(published.xy), bitcast<vec2u>(published.zw));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec2u>(partial_min);
+                scratch[first + 4u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 1u] = words.y;
+            }
+            {
+                let words = bitcast<vec2u>(partial_max);
+                scratch[first + 4u * (ctx.subgroup_id) + 2u] = words.x;
+                scratch[first + 4u * (ctx.subgroup_id) + 3u] = words.y;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec2u>(low);
+            scratch[first + 4u * (lane) + 0u] = words.x;
+            scratch[first + 4u * (lane) + 1u] = words.y;
+        }
+        {
+            let words = bitcast<vec2u>(high);
+            scratch[first + 4u * (lane) + 2u] = words.x;
+            scratch[first + 4u * (lane) + 3u] = words.y;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec2u>(
+                    vec2u(scratch[first + 4u * (lane) + 0u], scratch[first + 4u * (lane) + 1u]),
+                );
+            let upper_min = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 0u],
+                        scratch[first + 4u * (lane + remaining) + 1u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(min(lower_min, upper_min));
+                scratch[first + 4u * (lane) + 0u] = words.x;
+                scratch[first + 4u * (lane) + 1u] = words.y;
+            }
+            let lower_max = bitcast<vec2u>(
+                    vec2u(scratch[first + 4u * (lane) + 2u], scratch[first + 4u * (lane) + 3u]),
+                );
+            let upper_max = bitcast<vec2u>(
+                    vec2u(
+                        scratch[first + 4u * (lane + remaining) + 2u],
+                        scratch[first + 4u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec2u>(max(lower_max, upper_max));
+                scratch[first + 4u * (lane) + 2u] = words.x;
+                scratch[first + 4u * (lane) + 3u] = words.y;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec2u(
+            bitcast<vec2u>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 1u]),
+                ),
+            ),
+            bitcast<vec2u>(
+                vec2u(
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 4u * (0u) + 3u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec3f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec3f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec3f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec3f(-bitcast<f32>(0x7f7fffffu))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+/// combines their `high` in the same order as `reduce_max`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec3f
+/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec3f(low: vec3f, high: vec3f, ctx: WorkgroupContext) -> MinMax_vec3f {
+    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec3f();
+    }
+    let result = reduce_min_max_vec3f_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec3f_scratch(
+    low: vec3f,
+    high: vec3f,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec3f {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec3u>(partial_min);
+                    scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+                }
+                {
+                    let words = bitcast<vec3u>(partial_max);
+                    scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec3f(bitcast<f32>(0x7f7fffffu));
+            var upper_max = vec3f(-bitcast<f32>(0x7f7fffffu));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec3f>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 0u],
+                            scratch[first + 6u * (slot) + 1u],
+                            scratch[first + 6u * (slot) + 2u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec3f>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 3u],
+                            scratch[first + 6u * (slot) + 4u],
+                            scratch[first + 6u * (slot) + 5u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        vec4u(bitcast<vec3u>(total_min), 0u),
+                        vec4u(bitcast<vec3u>(total_max), 0u),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec3f(bitcast<vec3f>(published[0].xyz), bitcast<vec3f>(published[1].xyz));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec3u>(partial_min);
+                scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+            }
+            {
+                let words = bitcast<vec3u>(partial_max);
+                scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec3u>(low);
+            scratch[first + 6u * (lane) + 0u] = words.x;
+            scratch[first + 6u * (lane) + 1u] = words.y;
+            scratch[first + 6u * (lane) + 2u] = words.z;
+        }
+        {
+            let words = bitcast<vec3u>(high);
+            scratch[first + 6u * (lane) + 3u] = words.x;
+            scratch[first + 6u * (lane) + 4u] = words.y;
+            scratch[first + 6u * (lane) + 5u] = words.z;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 0u],
+                        scratch[first + 6u * (lane) + 1u],
+                        scratch[first + 6u * (lane) + 2u],
+                    ),
+                );
+            let upper_min = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 0u],
+                        scratch[first + 6u * (lane + remaining) + 1u],
+                        scratch[first + 6u * (lane + remaining) + 2u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(min(lower_min, upper_min));
+                scratch[first + 6u * (lane) + 0u] = words.x;
+                scratch[first + 6u * (lane) + 1u] = words.y;
+                scratch[first + 6u * (lane) + 2u] = words.z;
+            }
+            let lower_max = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 3u],
+                        scratch[first + 6u * (lane) + 4u],
+                        scratch[first + 6u * (lane) + 5u],
+                    ),
+                );
+            let upper_max = bitcast<vec3f>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 3u],
+                        scratch[first + 6u * (lane + remaining) + 4u],
+                        scratch[first + 6u * (lane + remaining) + 5u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(max(lower_max, upper_max));
+                scratch[first + 6u * (lane) + 3u] = words.x;
+                scratch[first + 6u * (lane) + 4u] = words.y;
+                scratch[first + 6u * (lane) + 5u] = words.z;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec3f(
+            bitcast<vec3f>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 2u]),
+                ),
+            ),
+            bitcast<vec3f>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 3u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 5u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec3i(2147483647i)` as `low` and `vec3i((-2147483647i - 1i))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec3i(2147483647i)` and `max` is `vec3i((-2147483647i - 1i))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec3i
+/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec3i(low: vec3i, high: vec3i, ctx: WorkgroupContext) -> MinMax_vec3i {
+    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec3i();
+    }
+    let result = reduce_min_max_vec3i_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec3i_scratch(
+    low: vec3i,
+    high: vec3i,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec3i {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec3u>(partial_min);
+                    scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+                }
+                {
+                    let words = bitcast<vec3u>(partial_max);
+                    scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec3i(2147483647i);
+            var upper_max = vec3i((-2147483647i - 1i));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec3i>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 0u],
+                            scratch[first + 6u * (slot) + 1u],
+                            scratch[first + 6u * (slot) + 2u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec3i>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 3u],
+                            scratch[first + 6u * (slot) + 4u],
+                            scratch[first + 6u * (slot) + 5u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        vec4u(bitcast<vec3u>(total_min), 0u),
+                        vec4u(bitcast<vec3u>(total_max), 0u),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec3i(bitcast<vec3i>(published[0].xyz), bitcast<vec3i>(published[1].xyz));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec3u>(partial_min);
+                scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+            }
+            {
+                let words = bitcast<vec3u>(partial_max);
+                scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec3u>(low);
+            scratch[first + 6u * (lane) + 0u] = words.x;
+            scratch[first + 6u * (lane) + 1u] = words.y;
+            scratch[first + 6u * (lane) + 2u] = words.z;
+        }
+        {
+            let words = bitcast<vec3u>(high);
+            scratch[first + 6u * (lane) + 3u] = words.x;
+            scratch[first + 6u * (lane) + 4u] = words.y;
+            scratch[first + 6u * (lane) + 5u] = words.z;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 0u],
+                        scratch[first + 6u * (lane) + 1u],
+                        scratch[first + 6u * (lane) + 2u],
+                    ),
+                );
+            let upper_min = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 0u],
+                        scratch[first + 6u * (lane + remaining) + 1u],
+                        scratch[first + 6u * (lane + remaining) + 2u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(min(lower_min, upper_min));
+                scratch[first + 6u * (lane) + 0u] = words.x;
+                scratch[first + 6u * (lane) + 1u] = words.y;
+                scratch[first + 6u * (lane) + 2u] = words.z;
+            }
+            let lower_max = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 3u],
+                        scratch[first + 6u * (lane) + 4u],
+                        scratch[first + 6u * (lane) + 5u],
+                    ),
+                );
+            let upper_max = bitcast<vec3i>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 3u],
+                        scratch[first + 6u * (lane + remaining) + 4u],
+                        scratch[first + 6u * (lane + remaining) + 5u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(max(lower_max, upper_max));
+                scratch[first + 6u * (lane) + 3u] = words.x;
+                scratch[first + 6u * (lane) + 4u] = words.y;
+                scratch[first + 6u * (lane) + 5u] = words.z;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec3i(
+            bitcast<vec3i>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 2u]),
+                ),
+            ),
+            bitcast<vec3i>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 3u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 5u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec3u(4294967295u)` as `low` and `vec3u(0u)` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec3u(4294967295u)` and `max` is `vec3u(0u)`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `6 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec3u
+/// Successful computation requires at least `6 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec3u(low: vec3u, high: vec3u, ctx: WorkgroupContext) -> MinMax_vec3u {
+    let first = scratch_acquire(6u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec3u();
+    }
+    let result = reduce_min_max_vec3u_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec3u_scratch(
+    low: vec3u,
+    high: vec3u,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec3u {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec3u>(partial_min);
+                    scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+                }
+                {
+                    let words = bitcast<vec3u>(partial_max);
+                    scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                    scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                    scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec3u(4294967295u);
+            var upper_max = vec3u(0u);
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec3u>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 0u],
+                            scratch[first + 6u * (slot) + 1u],
+                            scratch[first + 6u * (slot) + 2u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec3u>(
+                        vec3u(
+                            scratch[first + 6u * (slot) + 3u],
+                            scratch[first + 6u * (slot) + 4u],
+                            scratch[first + 6u * (slot) + 5u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        vec4u(bitcast<vec3u>(total_min), 0u),
+                        vec4u(bitcast<vec3u>(total_max), 0u),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec3u(bitcast<vec3u>(published[0].xyz), bitcast<vec3u>(published[1].xyz));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec3u>(partial_min);
+                scratch[first + 6u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 2u] = words.z;
+            }
+            {
+                let words = bitcast<vec3u>(partial_max);
+                scratch[first + 6u * (ctx.subgroup_id) + 3u] = words.x;
+                scratch[first + 6u * (ctx.subgroup_id) + 4u] = words.y;
+                scratch[first + 6u * (ctx.subgroup_id) + 5u] = words.z;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec3u>(low);
+            scratch[first + 6u * (lane) + 0u] = words.x;
+            scratch[first + 6u * (lane) + 1u] = words.y;
+            scratch[first + 6u * (lane) + 2u] = words.z;
+        }
+        {
+            let words = bitcast<vec3u>(high);
+            scratch[first + 6u * (lane) + 3u] = words.x;
+            scratch[first + 6u * (lane) + 4u] = words.y;
+            scratch[first + 6u * (lane) + 5u] = words.z;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 0u],
+                        scratch[first + 6u * (lane) + 1u],
+                        scratch[first + 6u * (lane) + 2u],
+                    ),
+                );
+            let upper_min = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 0u],
+                        scratch[first + 6u * (lane + remaining) + 1u],
+                        scratch[first + 6u * (lane + remaining) + 2u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(min(lower_min, upper_min));
+                scratch[first + 6u * (lane) + 0u] = words.x;
+                scratch[first + 6u * (lane) + 1u] = words.y;
+                scratch[first + 6u * (lane) + 2u] = words.z;
+            }
+            let lower_max = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 6u * (lane) + 3u],
+                        scratch[first + 6u * (lane) + 4u],
+                        scratch[first + 6u * (lane) + 5u],
+                    ),
+                );
+            let upper_max = bitcast<vec3u>(
+                    vec3u(
+                        scratch[first + 6u * (lane + remaining) + 3u],
+                        scratch[first + 6u * (lane + remaining) + 4u],
+                        scratch[first + 6u * (lane + remaining) + 5u],
+                    ),
+                );
+            {
+                let words = bitcast<vec3u>(max(lower_max, upper_max));
+                scratch[first + 6u * (lane) + 3u] = words.x;
+                scratch[first + 6u * (lane) + 4u] = words.y;
+                scratch[first + 6u * (lane) + 5u] = words.z;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec3u(
+            bitcast<vec3u>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 2u]),
+                ),
+            ),
+            bitcast<vec3u>(
+                vec3u(
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 3u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 6u * (0u) + 5u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec4f(bitcast<f32>(0x7f7fffffu))` as `low` and `vec4f(-bitcast<f32>(0x7f7fffffu))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec4f(bitcast<f32>(0x7f7fffffu))` and `max` is `vec4f(-bitcast<f32>(0x7f7fffffu))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// `min` combines the lanes' `low` in the same order as `reduce_min`, and `max`
+/// combines their `high` in the same order as `reduce_max`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec4f
+/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec4f(low: vec4f, high: vec4f, ctx: WorkgroupContext) -> MinMax_vec4f {
+    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec4f();
+    }
+    let result = reduce_min_max_vec4f_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec4f_scratch(
+    low: vec4f,
+    high: vec4f,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec4f {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec4u>(partial_min);
+                    scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+                }
+                {
+                    let words = bitcast<vec4u>(partial_max);
+                    scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec4f(bitcast<f32>(0x7f7fffffu));
+            var upper_max = vec4f(-bitcast<f32>(0x7f7fffffu));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec4f>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 0u],
+                            scratch[first + 8u * (slot) + 1u],
+                            scratch[first + 8u * (slot) + 2u],
+                            scratch[first + 8u * (slot) + 3u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec4f>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 4u],
+                            scratch[first + 8u * (slot) + 5u],
+                            scratch[first + 8u * (slot) + 6u],
+                            scratch[first + 8u * (slot) + 7u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        bitcast<vec4u>(total_min),
+                        bitcast<vec4u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec4f(bitcast<vec4f>(published[0]), bitcast<vec4f>(published[1]));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec4u>(partial_min);
+                scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+            }
+            {
+                let words = bitcast<vec4u>(partial_max);
+                scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec4u>(low);
+            scratch[first + 8u * (lane) + 0u] = words.x;
+            scratch[first + 8u * (lane) + 1u] = words.y;
+            scratch[first + 8u * (lane) + 2u] = words.z;
+            scratch[first + 8u * (lane) + 3u] = words.w;
+        }
+        {
+            let words = bitcast<vec4u>(high);
+            scratch[first + 8u * (lane) + 4u] = words.x;
+            scratch[first + 8u * (lane) + 5u] = words.y;
+            scratch[first + 8u * (lane) + 6u] = words.z;
+            scratch[first + 8u * (lane) + 7u] = words.w;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 0u],
+                        scratch[first + 8u * (lane) + 1u],
+                        scratch[first + 8u * (lane) + 2u],
+                        scratch[first + 8u * (lane) + 3u],
+                    ),
+                );
+            let upper_min = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 0u],
+                        scratch[first + 8u * (lane + remaining) + 1u],
+                        scratch[first + 8u * (lane + remaining) + 2u],
+                        scratch[first + 8u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(min(lower_min, upper_min));
+                scratch[first + 8u * (lane) + 0u] = words.x;
+                scratch[first + 8u * (lane) + 1u] = words.y;
+                scratch[first + 8u * (lane) + 2u] = words.z;
+                scratch[first + 8u * (lane) + 3u] = words.w;
+            }
+            let lower_max = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 4u],
+                        scratch[first + 8u * (lane) + 5u],
+                        scratch[first + 8u * (lane) + 6u],
+                        scratch[first + 8u * (lane) + 7u],
+                    ),
+                );
+            let upper_max = bitcast<vec4f>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 4u],
+                        scratch[first + 8u * (lane + remaining) + 5u],
+                        scratch[first + 8u * (lane + remaining) + 6u],
+                        scratch[first + 8u * (lane + remaining) + 7u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(max(lower_max, upper_max));
+                scratch[first + 8u * (lane) + 4u] = words.x;
+                scratch[first + 8u * (lane) + 5u] = words.y;
+                scratch[first + 8u * (lane) + 6u] = words.z;
+                scratch[first + 8u * (lane) + 7u] = words.w;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec4f(
+            bitcast<vec4f>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 3u]),
+                ),
+            ),
+            bitcast<vec4f>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 5u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 6u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 7u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec4i(2147483647i)` as `low` and `vec4i((-2147483647i - 1i))` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec4i(2147483647i)` and `max` is `vec4i((-2147483647i - 1i))`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec4i
+/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec4i(low: vec4i, high: vec4i, ctx: WorkgroupContext) -> MinMax_vec4i {
+    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec4i();
+    }
+    let result = reduce_min_max_vec4i_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec4i_scratch(
+    low: vec4i,
+    high: vec4i,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec4i {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec4u>(partial_min);
+                    scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+                }
+                {
+                    let words = bitcast<vec4u>(partial_max);
+                    scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec4i(2147483647i);
+            var upper_max = vec4i((-2147483647i - 1i));
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec4i>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 0u],
+                            scratch[first + 8u * (slot) + 1u],
+                            scratch[first + 8u * (slot) + 2u],
+                            scratch[first + 8u * (slot) + 3u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec4i>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 4u],
+                            scratch[first + 8u * (slot) + 5u],
+                            scratch[first + 8u * (slot) + 6u],
+                            scratch[first + 8u * (slot) + 7u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        bitcast<vec4u>(total_min),
+                        bitcast<vec4u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec4i(bitcast<vec4i>(published[0]), bitcast<vec4i>(published[1]));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec4u>(partial_min);
+                scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+            }
+            {
+                let words = bitcast<vec4u>(partial_max);
+                scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec4u>(low);
+            scratch[first + 8u * (lane) + 0u] = words.x;
+            scratch[first + 8u * (lane) + 1u] = words.y;
+            scratch[first + 8u * (lane) + 2u] = words.z;
+            scratch[first + 8u * (lane) + 3u] = words.w;
+        }
+        {
+            let words = bitcast<vec4u>(high);
+            scratch[first + 8u * (lane) + 4u] = words.x;
+            scratch[first + 8u * (lane) + 5u] = words.y;
+            scratch[first + 8u * (lane) + 6u] = words.z;
+            scratch[first + 8u * (lane) + 7u] = words.w;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 0u],
+                        scratch[first + 8u * (lane) + 1u],
+                        scratch[first + 8u * (lane) + 2u],
+                        scratch[first + 8u * (lane) + 3u],
+                    ),
+                );
+            let upper_min = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 0u],
+                        scratch[first + 8u * (lane + remaining) + 1u],
+                        scratch[first + 8u * (lane + remaining) + 2u],
+                        scratch[first + 8u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(min(lower_min, upper_min));
+                scratch[first + 8u * (lane) + 0u] = words.x;
+                scratch[first + 8u * (lane) + 1u] = words.y;
+                scratch[first + 8u * (lane) + 2u] = words.z;
+                scratch[first + 8u * (lane) + 3u] = words.w;
+            }
+            let lower_max = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 4u],
+                        scratch[first + 8u * (lane) + 5u],
+                        scratch[first + 8u * (lane) + 6u],
+                        scratch[first + 8u * (lane) + 7u],
+                    ),
+                );
+            let upper_max = bitcast<vec4i>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 4u],
+                        scratch[first + 8u * (lane + remaining) + 5u],
+                        scratch[first + 8u * (lane + remaining) + 6u],
+                        scratch[first + 8u * (lane + remaining) + 7u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(max(lower_max, upper_max));
+                scratch[first + 8u * (lane) + 4u] = words.x;
+                scratch[first + 8u * (lane) + 5u] = words.y;
+                scratch[first + 8u * (lane) + 6u] = words.z;
+                scratch[first + 8u * (lane) + 7u] = words.w;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec4i(
+            bitcast<vec4i>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 3u]),
+                ),
+            ),
+            bitcast<vec4i>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 5u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 6u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 7u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the minimum of all lanes' `low` contributions and the maximum of all
+/// lanes' `high` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// pass over the workgroup. When you need only one of the two, call that function.
+///
+/// With `subgroups` in workgroups above 128 lanes, one call may be no faster
+/// than the two separate calls.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+///
+/// Each lane passes the range of its own data:
+///
+/// - a lane with one value passes it as both `low` and `high`;
+/// - a lane that has already combined several values passes their minimum as
+///   `low` and their maximum as `high`;
+/// - a lane with no data passes `vec4u(4294967295u)` as `low` and `vec4u(0u)` as `high`; it must still call.
+///
+/// `low` and `high` are combined independently, so `low` may exceed `high`.
+///
+/// When no lane has data, `min` is `vec4u(4294967295u)` and `max` is `vec4u(0u)`.
+/// `min` then exceeds `max` in every component, which no data can produce when each lane's
+/// `low` is at most its `high`; test for it to detect an empty workgroup.
+///
+/// Combines each component separately.
+///
+/// Compares integers exactly across the full input range.
+///
+/// `min` is bit-identical to `reduce_min` of `low`, and `max` to `reduce_max` of `high`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 32-byte workgroup variable per
+/// entry point, which count as 16 and 32 bytes toward the device's workgroup
+/// storage limit.
+///
+/// The default `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE` is too small for this
+/// function. Set `SCRATCH_SIZE` to at least `8 * WORKGROUP_SIZE`, plus any scratch
+/// words already in use when it is called.
+///
+/// @family reduce_min_max
+/// @variant type=vec4u
+/// Successful computation requires at least `8 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_min_max_vec4u(low: vec4u, high: vec4u, ctx: WorkgroupContext) -> MinMax_vec4u {
+    let first = scratch_acquire(8u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return MinMax_vec4u();
+    }
+    let result = reduce_min_max_vec4u_scratch(low, high, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_min_max_vec4u_scratch(
+    low: vec4u,
+    high: vec4u,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> MinMax_vec4u {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_min = subgroupMin(low);
+            let partial_max = subgroupMax(high);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                {
+                    let words = bitcast<vec4u>(partial_min);
+                    scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+                }
+                {
+                    let words = bitcast<vec4u>(partial_max);
+                    scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                    scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                    scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                    scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+                }
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_min = vec4u(4294967295u);
+            var upper_max = vec4u(0u);
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_min = bitcast<vec4u>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 0u],
+                            scratch[first + 8u * (slot) + 1u],
+                            scratch[first + 8u * (slot) + 2u],
+                            scratch[first + 8u * (slot) + 3u],
+                        ),
+                    );
+                upper_min = min(lower_min, upper_min);
+                let lower_max = bitcast<vec4u>(
+                        vec4u(
+                            scratch[first + 8u * (slot) + 4u],
+                            scratch[first + 8u * (slot) + 5u],
+                            scratch[first + 8u * (slot) + 6u],
+                            scratch[first + 8u * (slot) + 7u],
+                        ),
+                    );
+                upper_max = max(lower_max, upper_max);
+            }
+            let total_min = subgroupMin(upper_min);
+            let total_max = subgroupMax(upper_max);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_wide_result = array<vec4u, 2>(
+                        bitcast<vec4u>(total_min),
+                        bitcast<vec4u>(total_max),
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_wide_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return MinMax_vec4u(bitcast<vec4u>(published[0]), bitcast<vec4u>(published[1]));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_min = subgroupMin(low);
+        let partial_max = subgroupMax(high);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            {
+                let words = bitcast<vec4u>(partial_min);
+                scratch[first + 8u * (ctx.subgroup_id) + 0u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 1u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 2u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 3u] = words.w;
+            }
+            {
+                let words = bitcast<vec4u>(partial_max);
+                scratch[first + 8u * (ctx.subgroup_id) + 4u] = words.x;
+                scratch[first + 8u * (ctx.subgroup_id) + 5u] = words.y;
+                scratch[first + 8u * (ctx.subgroup_id) + 6u] = words.z;
+                scratch[first + 8u * (ctx.subgroup_id) + 7u] = words.w;
+            }
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        {
+            let words = bitcast<vec4u>(low);
+            scratch[first + 8u * (lane) + 0u] = words.x;
+            scratch[first + 8u * (lane) + 1u] = words.y;
+            scratch[first + 8u * (lane) + 2u] = words.z;
+            scratch[first + 8u * (lane) + 3u] = words.w;
+        }
+        {
+            let words = bitcast<vec4u>(high);
+            scratch[first + 8u * (lane) + 4u] = words.x;
+            scratch[first + 8u * (lane) + 5u] = words.y;
+            scratch[first + 8u * (lane) + 6u] = words.z;
+            scratch[first + 8u * (lane) + 7u] = words.w;
+        }
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_min = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 0u],
+                        scratch[first + 8u * (lane) + 1u],
+                        scratch[first + 8u * (lane) + 2u],
+                        scratch[first + 8u * (lane) + 3u],
+                    ),
+                );
+            let upper_min = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 0u],
+                        scratch[first + 8u * (lane + remaining) + 1u],
+                        scratch[first + 8u * (lane + remaining) + 2u],
+                        scratch[first + 8u * (lane + remaining) + 3u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(min(lower_min, upper_min));
+                scratch[first + 8u * (lane) + 0u] = words.x;
+                scratch[first + 8u * (lane) + 1u] = words.y;
+                scratch[first + 8u * (lane) + 2u] = words.z;
+                scratch[first + 8u * (lane) + 3u] = words.w;
+            }
+            let lower_max = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 8u * (lane) + 4u],
+                        scratch[first + 8u * (lane) + 5u],
+                        scratch[first + 8u * (lane) + 6u],
+                        scratch[first + 8u * (lane) + 7u],
+                    ),
+                );
+            let upper_max = bitcast<vec4u>(
+                    vec4u(
+                        scratch[first + 8u * (lane + remaining) + 4u],
+                        scratch[first + 8u * (lane + remaining) + 5u],
+                        scratch[first + 8u * (lane + remaining) + 6u],
+                        scratch[first + 8u * (lane + remaining) + 7u],
+                    ),
+                );
+            {
+                let words = bitcast<vec4u>(max(lower_max, upper_max));
+                scratch[first + 8u * (lane) + 4u] = words.x;
+                scratch[first + 8u * (lane) + 5u] = words.y;
+                scratch[first + 8u * (lane) + 6u] = words.z;
+                scratch[first + 8u * (lane) + 7u] = words.w;
+            }
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = MinMax_vec4u(
+            bitcast<vec4u>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 0u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 1u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 2u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 3u]),
+                ),
+            ),
+            bitcast<vec4u>(
+                vec4u(
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 4u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 5u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 6u]),
+                    workgroupUniformLoad(&scratch[first + 8u * (0u) + 7u]),
+                ),
+            ),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// @family SumCount
+/// @variant type=f32
+public struct SumCount_f32 {
+    /// The sum of all lanes' `value` contributions.
+    sum: f32,
+    /// The sum of all lanes' `count` contributions.
+    count: u32,
+}
+
+/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// @family SumCount
+/// @variant type=i32
+public struct SumCount_i32 {
+    /// The sum of all lanes' `value` contributions.
+    sum: i32,
+    /// The sum of all lanes' `count` contributions.
+    count: u32,
+}
+
+/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// @family SumCount
+/// @variant type=u32
+public struct SumCount_u32 {
+    /// The sum of all lanes' `value` contributions.
+    sum: u32,
+    /// The sum of all lanes' `count` contributions.
+    count: u32,
+}
+
+/// Returns the sum of all lanes' `value` contributions and the sum of all lanes'
+/// `count` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// with a single pass over the workgroup. Use it to total the lanes that hold
+/// data and count them together, as an average needs.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass `0.0` as `value` and `0u` as `count` from lanes with no data to
+///   contribute; they must still call.
+///
+/// A lane with one value passes `1u` as `count`. A lane that has already added
+/// several values passes their sum and their number.
+///
+/// Requires finite intermediate sums.
+/// Floating-point results are order-dependent and may lose precision;
+/// no fixed error bound is promised.
+///
+/// `sum` combines the lanes' `value` in the same order as `reduce_sum`.
+/// `count` wraps modulo 2^32 and is bit-identical to `reduce_sum` of `count`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// The `subgroups` feature changes the order in which values are combined, so
+/// `sum` may differ between settings.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_sum_count
+/// @variant type=f32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_sum_count_f32(value: f32, count: u32, ctx: WorkgroupContext) -> SumCount_f32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return SumCount_f32();
+    }
+    let result = reduce_sum_count_f32_scratch(value, count, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_count_f32_scratch(
+    value: f32,
+    count: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> SumCount_f32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_sum = subgroupAdd(value);
+            let partial_count = subgroupAdd(count);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_sum = 0.0;
+            var upper_count = 0u;
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_sum = bitcast<f32>(scratch[first + 2u * (slot) + 0u]);
+                upper_sum = lower_sum + upper_sum;
+                let lower_count = bitcast<u32>(scratch[first + 2u * (slot) + 1u]);
+                upper_count = lower_count + upper_count;
+            }
+            let total_sum = subgroupAdd(upper_sum);
+            let total_count = subgroupAdd(upper_count);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_sum),
+                        bitcast<u32>(total_count),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return SumCount_f32(bitcast<f32>(published.x), bitcast<u32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_sum = subgroupAdd(value);
+        let partial_count = subgroupAdd(count);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(value);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(count);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_sum = bitcast<f32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_sum = bitcast<f32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(lower_sum + upper_sum);
+            let lower_count = bitcast<u32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_count = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(lower_count + upper_count);
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = SumCount_f32(
+            bitcast<f32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the sum of all lanes' `value` contributions and the sum of all lanes'
+/// `count` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// with a single pass over the workgroup. Use it to total the lanes that hold
+/// data and count them together, as an average needs.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass `0i` as `value` and `0u` as `count` from lanes with no data to
+///   contribute; they must still call.
+///
+/// A lane with one value passes `1u` as `count`. A lane that has already added
+/// several values passes their sum and their number.
+///
+/// Integer sums wrap modulo 2^32, as does `count`.
+///
+/// `sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_sum_count
+/// @variant type=i32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_sum_count_i32(value: i32, count: u32, ctx: WorkgroupContext) -> SumCount_i32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return SumCount_i32();
+    }
+    let result = reduce_sum_count_i32_scratch(value, count, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_count_i32_scratch(
+    value: i32,
+    count: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> SumCount_i32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_sum = subgroupAdd(value);
+            let partial_count = subgroupAdd(count);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_sum = 0i;
+            var upper_count = 0u;
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_sum = bitcast<i32>(scratch[first + 2u * (slot) + 0u]);
+                upper_sum = lower_sum + upper_sum;
+                let lower_count = bitcast<u32>(scratch[first + 2u * (slot) + 1u]);
+                upper_count = lower_count + upper_count;
+            }
+            let total_sum = subgroupAdd(upper_sum);
+            let total_count = subgroupAdd(upper_count);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_sum),
+                        bitcast<u32>(total_count),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return SumCount_i32(bitcast<i32>(published.x), bitcast<u32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_sum = subgroupAdd(value);
+        let partial_count = subgroupAdd(count);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(value);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(count);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_sum = bitcast<i32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_sum = bitcast<i32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(lower_sum + upper_sum);
+            let lower_count = bitcast<u32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_count = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(lower_count + upper_count);
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = SumCount_i32(
+            bitcast<i32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
+}
+
+/// Returns the sum of all lanes' `value` contributions and the sum of all lanes'
+/// `count` contributions to every lane.
+/// Workgroup collective; compute stage only.
+///
+/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// with a single pass over the workgroup. Use it to total the lanes that hold
+/// data and count them together, as an average needs.
+///
+/// The caller must:
+///
+/// - set `WORKGROUP_SIZE` to the entry point's total invocations (any positive
+///   size, including one and sizes that are not powers of two);
+/// - call from every lane, in workgroup-uniform control flow and in the same order;
+/// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
+/// - pass `0u` as `value` and `0u` as `count` from lanes with no data to
+///   contribute; they must still call.
+///
+/// A lane with one value passes `1u` as `count`. A lane that has already added
+/// several values passes their sum and their number.
+///
+/// Integer sums wrap modulo 2^32, as does `count`.
+///
+/// `sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
+///
+/// Both fields of the result are workgroup-uniform, so they can control a branch
+/// or loop that calls more collectives.
+///
+/// With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
+/// entry point, which count as 16 bytes each toward the device's workgroup
+/// storage limit.
+///
+/// @family reduce_sum_count
+/// @variant type=u32
+/// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
+/// On exhaustion, records the shortfall without accessing the failed region.
+/// Discard the result if `scratch_max_missing(ctx)` is nonzero.
+/// @scratch bits
+public fn reduce_sum_count_u32(value: u32, count: u32, ctx: WorkgroupContext) -> SumCount_u32 {
+    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if first == ARENA_EXHAUSTED {
+        return SumCount_u32();
+    }
+    let result = reduce_sum_count_u32_scratch(value, count, ctx, first);
+    scratch_release(first, ctx);
+    return result;
+}
+
+fn reduce_sum_count_u32_scratch(
+    value: u32,
+    count: u32,
+    ctx: WorkgroupContext,
+    first: u32,
+) -> SumCount_u32 {
+    require_workgroup_config();
+    let lane = ctx.index;
+
+    // In large workgroups, every subgroup combines all the partials itself
+    // instead of halving them over several barrier rounds. On Apple M1 Max, with
+    // 32-lane subgroups, this was faster from 256 lanes up and slower up to 128.
+    // `WORKGROUP_SIZE` is fixed at pipeline creation, so each pipeline compiles
+    // only one of the two stages.
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 128u {
+            let partial_sum = subgroupAdd(value);
+            let partial_count = subgroupAdd(count);
+            // `rank` is this lane's position among its subgroup's active lanes,
+            // and `lanes` their number. Rank `0` writes the partial; this assumes
+            // nothing about how lanes map to subgroups.
+            let rank = subgroupExclusiveAdd(1u);
+            let lanes = subgroupAdd(1u);
+            if rank == 0u {
+                scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+                scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+            }
+            // Every partial is stored before any lane reads them.
+            workgroupBarrier();
+
+            // Each lane combines every `lanes`-th partial, then its subgroup
+            // combines its lanes, so every subgroup holds the full result.
+            var upper_sum = 0u;
+            var upper_count = 0u;
+            for(var slot = rank; slot < ctx.num_subgroups; slot += lanes) {
+                let lower_sum = bitcast<u32>(scratch[first + 2u * (slot) + 0u]);
+                upper_sum = lower_sum + upper_sum;
+                let lower_count = bitcast<u32>(scratch[first + 2u * (slot) + 1u]);
+                upper_count = lower_count + upper_count;
+            }
+            let total_sum = subgroupAdd(upper_sum);
+            let total_count = subgroupAdd(upper_count);
+
+            // The result is the same everywhere but not workgroup-uniform to
+            // WGSL's analysis; publish it through a workgroup variable. The
+            // previous call's readers finished before its release barrier.
+            if lane == 0u {
+                subgroup_vector_result = vec4u(
+                        bitcast<u32>(total_sum),
+                        bitcast<u32>(total_count),
+                        0u,
+                        0u,
+                    );
+            }
+            let published = workgroupUniformLoad(&subgroup_vector_result);
+            // Let every lane finish reading before another collective overwrites
+            // the borrowed region or another reduction overwrites the result.
+            workgroupBarrier();
+            return SumCount_u32(bitcast<u32>(published.x), bitcast<u32>(published.y));
+        }
+    }
+
+    // Store one contribution per subgroup, or per lane without `subgroups`.
+    @if(subgroups) {
+        let partial_sum = subgroupAdd(value);
+        let partial_count = subgroupAdd(count);
+        // Choose one writer per subgroup without assuming how lanes map to subgroups.
+        // Naga 30 has no `subgroupElect`, so use the first active lane's index.
+        let leader = subgroupBroadcastFirst(lane);
+        if lane == leader {
+            scratch[first + 2u * (ctx.subgroup_id) + 0u] = bitcast<u32>(partial_sum);
+            scratch[first + 2u * (ctx.subgroup_id) + 1u] = bitcast<u32>(partial_count);
+        }
+        // Uniformity analysis treats `ctx.num_subgroups` as non-uniform because
+        // its struct also holds per-lane values. Store it for a uniform read below.
+        if lane == 0u {
+            subgroup_count = ctx.num_subgroups;
+        }
+    }
+    @if(!subgroups) {
+        scratch[first + 2u * (lane) + 0u] = bitcast<u32>(value);
+        scratch[first + 2u * (lane) + 1u] = bitcast<u32>(count);
+    }
+
+    // Wait for contributions before combining them. `workgroupUniformLoad`
+    // supplies this barrier with `subgroups`; otherwise, only multiple lanes
+    // need a barrier here. A single contribution skips the combining loop.
+    @if(subgroups)
+    var remaining_count = workgroupUniformLoad(&subgroup_count);
+    @if(!subgroups)
+    var remaining_count = WORKGROUP_SIZE;
+    @if(!subgroups) {
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    while remaining_count > 1u {
+        // Combine pairs into the lower slots, leaving any unpaired value there.
+        // Each participating lane reads a separate pair and writes its lower slot.
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        if lane < pairs {
+            let lower_sum = bitcast<u32>(scratch[first + 2u * (lane) + 0u]);
+            let upper_sum = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 0u]);
+            scratch[first + 2u * (lane) + 0u] = bitcast<u32>(lower_sum + upper_sum);
+            let lower_count = bitcast<u32>(scratch[first + 2u * (lane) + 1u]);
+            let upper_count = bitcast<u32>(scratch[first + 2u * (lane + remaining) + 1u]);
+            scratch[first + 2u * (lane) + 1u] = bitcast<u32>(lower_count + upper_count);
+        }
+        remaining_count = remaining;
+        // Finish these writes before the next round reads them. The final round
+        // relies on the barrier in `workgroupUniformLoad` below.
+        if remaining_count > 1u {
+            workgroupBarrier();
+        }
+    }
+
+    // Wait for the final write and read a workgroup-uniform result.
+    let result = SumCount_u32(
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 0u])),
+            bitcast<u32>(workgroupUniformLoad(&scratch[first + 2u * (0u) + 1u])),
+        );
+    // Let every lane finish reading before another collective overwrites the borrowed region.
+    workgroupBarrier();
+    return result;
 }

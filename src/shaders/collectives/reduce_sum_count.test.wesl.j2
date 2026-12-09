@@ -1,0 +1,208 @@
+import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_max_missing, scratch_release};
+import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import nibe_gpu::collectives::reduce::reduce_max_u32;
+{% for t in types(lanes=1) %}
+import nibe_gpu::collectives::reduce::reduce_sum_count_{{ t.name }};
+{% endfor %}
+
+// Expected values are closed forms in `u32`. Every total stays below 2^24 at
+// the largest tested size of 1024 lanes, so the same values are exact in `f32`.
+
+{# A lane's `value`: `3 * lane + 5 + shift`, negated for signed types. #}
+{% macro value_input(t, lane, shift) -%}
+{{ "-" if t.signed }}{{ t.wgsl }}(3u * {{ lane }} + {{ 5 + shift }}u)
+{%- endmacro %}
+
+{# The sum of `value_input` over lanes `0` to `count - 1`. #}
+{% macro value_expected(t, count, shift) -%}
+{{ "-" if t.signed }}{{ t.wgsl }}(3u * ({{ count }} * ({{ count }} - min({{ count }}, 1u)) / 2u) + {{ 5 + shift }}u * {{ count }})
+{%- endmacro %}
+
+// A lane's `count`: two on odd lanes and one on even lanes, so that it differs
+// between lanes and its total never equals a `value` total.
+fn count_input(lane: u32) -> u32 {
+    return (lane & 1u) + 1u;
+}
+
+// The sum of `count_input` over lanes `0` to `count - 1`.
+fn count_expected(count: u32) -> u32 {
+    return count + count / 2u;
+}
+{% for t in types(lanes=1) %}
+
+@expects(vec4<bool>(true))
+fn test_reduce_sum_count_totals_and_reuse_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    let lane = ctx.index;
+    let first = reduce_sum_count_{{ t.name }}({{ value_input(t, "lane", 0) }}, count_input(lane), ctx);
+    // The second call's values are 4 higher and its counts are swapped between
+    // odd and even lanes, so a stale result from the first fails.
+    let second = reduce_sum_count_{{ t.name }}({{ value_input(t, "lane", 4) }}, 3u - count_input(lane), ctx);
+    return vec4(
+        first.sum == {{ value_expected(t, "WORKGROUP_SIZE", 0) }},
+        first.count == count_expected(WORKGROUP_SIZE),
+        second.sum == {{ value_expected(t, "WORKGROUP_SIZE", 4) }},
+        second.count == 3u * WORKGROUP_SIZE - count_expected(WORKGROUP_SIZE),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_sum_count_identity_lanes_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    // The last three lanes have no data: they pass a zero value and count.
+    let lane = ctx.index;
+    let live = WORKGROUP_SIZE - min(3u, WORKGROUP_SIZE);
+    let contributes = lane < live;
+    let partial = reduce_sum_count_{{ t.name }}(
+        select({{ t.zero }}, {{ value_input(t, "lane", 0) }}, contributes),
+        select(0u, count_input(lane), contributes),
+        ctx,
+    );
+    // Only the last lane has data, so partial final subgroups cannot lose it.
+    let last = WORKGROUP_SIZE - 1u;
+    let single = reduce_sum_count_{{ t.name }}(
+        select({{ t.zero }}, {{ value_input(t, "lane", 0) }}, lane == last),
+        select(0u, 9u, lane == last),
+        ctx,
+    );
+    return vec4(
+        partial.sum == {{ value_expected(t, "live", 0) }},
+        partial.count == count_expected(live),
+        single.sum == {{ value_input(t, "last", 0) }},
+        single.count == 9u,
+    );
+}
+{% if t.kind == "integer" %}
+
+@expects(vec2<bool>(true))
+fn test_reduce_sum_count_overflow_wraps_{{ t.name }}(ctx: WorkgroupContext) -> vec2<bool> {
+    // Both sums wrap modulo 2^32. Every lane adds the type's maximum, so odd
+    // signed sizes retain the high bit, and every lane counts `2^32 - 2`.
+    {% if t.signed %}
+    let expected = bitcast<i32>((WORKGROUP_SIZE % 2u) * 2147483648u - WORKGROUP_SIZE);
+    {% else %}
+    let expected = 0u - WORKGROUP_SIZE;
+    {% endif %}
+    let total = reduce_sum_count_{{ t.name }}({{ literal(t, t.max) }}, 0xfffffffeu, ctx);
+    return vec2(total.sum == expected, total.count == 0u - 2u * WORKGROUP_SIZE);
+}
+{% endif %}
+
+@expects(vec4<bool>(true))
+fn test_reduce_sum_count_keeps_parent_scratch_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    // A parent region stays live across the call, which must take its scratch
+    // after it. Each lane checks a word another lane wrote.
+    let lane = ctx.index;
+    let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
+    scratch[parent + lane] = 7u * lane + 3u;
+    workgroupBarrier();
+    let total = reduce_sum_count_{{ t.name }}({{ value_input(t, "lane", 0) }}, count_input(lane), ctx);
+    let neighbour = (lane + 1u) % WORKGROUP_SIZE;
+    let kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
+    workgroupBarrier();
+    scratch_release(parent, ctx);
+    return vec4(
+        total.sum == {{ value_expected(t, "WORKGROUP_SIZE", 0) }},
+        total.count == count_expected(WORKGROUP_SIZE),
+        kept,
+        (parent != ARENA_EXHAUSTED) & (scratch_max_missing(ctx) == 0u),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_sum_count_exhaustion_under_a_parent_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    // A live parent leaves one word fewer than the call needs. The call must
+    // fail without changing any scratch word, in the parent or beyond it.
+    let lane = ctx.index;
+    let parent_words = SCRATCH_SIZE - 2u * WORKGROUP_SIZE + 1u;
+    let parent = scratch_acquire(parent_words, ctx);
+    for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
+        scratch[slot] = 7u * slot + 3u;
+    }
+    workgroupBarrier();
+    reduce_sum_count_{{ t.name }}({{ value_input(t, "lane", 0) }}, count_input(lane), ctx);
+    // Check words written by other lanes.
+    var kept = parent == 0u;
+    for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
+        let other = (slot + 1u) % SCRATCH_SIZE;
+        kept &= scratch[other] == 7u * other + 3u;
+    }
+    workgroupBarrier();
+    scratch_release(parent, ctx);
+    let missing = scratch_max_missing(ctx);
+    // With the parent released, the same call succeeds.
+    let after = reduce_sum_count_{{ t.name }}({{ value_input(t, "lane", 0) }}, count_input(lane), ctx);
+    return vec4(
+        kept,
+        missing == 1u,
+        after.sum == {{ value_expected(t, "WORKGROUP_SIZE", 0) }},
+        after.count == count_expected(WORKGROUP_SIZE),
+    );
+}
+{% endfor %}
+
+@expects(vec4<bool>(true))
+fn test_reduce_sum_count_result_controls_branch_around_collective(ctx: WorkgroupContext) -> vec4<bool> {
+    // Every lane adds `2.0` and counts itself. Every lane must take the first
+    // branch of each pair and skip the second.
+    let lane = ctx.index;
+    let total = reduce_sum_count_f32(2.0, 1u, ctx);
+    var taken = 0u;
+    if total.count == WORKGROUP_SIZE {
+        taken = reduce_max_u32(lane, ctx);
+    }
+    var skipped = 7u;
+    if total.count == 0u {
+        skipped = reduce_max_u32(lane, ctx);
+    }
+    var sum_taken = 0u;
+    if total.sum > 1.0 {
+        sum_taken = reduce_max_u32(lane + 1u, ctx);
+    }
+    var sum_skipped = 7u;
+    if total.sum < 1.0 {
+        sum_skipped = reduce_max_u32(lane + 1u, ctx);
+    }
+    return vec4(
+        taken == WORKGROUP_SIZE - 1u,
+        skipped == 7u,
+        sum_taken == WORKGROUP_SIZE,
+        sum_skipped == 7u,
+    );
+}
+
+// A lane's value for the pairing test: an integer below 2^24, so it converts
+// to `f32` exactly. The values differ widely between lanes, so the sum of
+// many of them is too large to be exact and the order of addition shows in
+// its rounding.
+fn mixed_value(lane: u32) -> f32 {
+    return f32((lane * 2654435761u + 40503u) >> 8u);
+}
+
+@if(!subgroups)
+@expects(vec2<bool>(true))
+fn test_reduce_sum_count_f32_follows_reduce_sum_pairing(ctx: WorkgroupContext) -> vec2<bool> {
+    // Without `subgroups`, `reduce_sum` adds slot `i` to slot `i + remaining`
+    // in each round, where `remaining` is the number of slots the round
+    // leaves. Each lane replays those rounds alone over every lane's value.
+    // `f32` addition is correctly rounded, so the fused sum must match the
+    // replay bit for bit; adding the same values in another order rounds
+    // differently at the larger sizes.
+    var slots: array<f32, 1024>;
+    for (var i = 0u; i < WORKGROUP_SIZE; i++) {
+        slots[i] = mixed_value(i);
+    }
+    var remaining_count = WORKGROUP_SIZE;
+    while remaining_count > 1u {
+        let pairs = remaining_count / 2u;
+        let remaining = remaining_count - pairs;
+        for (var i = 0u; i < pairs; i++) {
+            slots[i] = slots[i] + slots[i + remaining];
+        }
+        remaining_count = remaining;
+    }
+    let total = reduce_sum_count_f32(mixed_value(ctx.index), 1u, ctx);
+    return vec2(
+        bitcast<u32>(total.sum) == bitcast<u32>(slots[0]),
+        total.count == WORKGROUP_SIZE,
+    );
+}
