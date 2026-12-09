@@ -84,15 +84,17 @@ comes later.
 2. [x] **Manual filtering weights.** Done: `sampling::filter_weights`
    (corner texels and fractions, cubic B-spline and Catmull–Rom weights, and
    hardware linear taps: 2 per axis for the B-spline, 3 per axis for
-   Catmull–Rom). Follow-ups: derivative weights for the B-spline and
-   Catmull–Rom; a family of cubic filters by Keys' `a` or Mitchell–Netravali
-   `(B, C)`; a note or prefilter pass for the interpolating B-spline; and
-   Csébfalvi's 2-, 4- or 8-fetch Catmull–Rom, which needs a checkerboard-
-   modulated texture.
+   Catmull–Rom, derivative weights for both, and Mitchell–Netravali `(B, C)`
+   weights and their derivatives). Follow-ups: derivative linear taps for
+   the B-spline, one hardware sample per pair of single-sign derivative
+   weights; B-spline second-derivative weights, for Hessians; a note or
+   prefilter pass for the interpolating B-spline; and Csébfalvi's 2-, 4- or
+   8-fetch Catmull–Rom, which needs a checkerboard-modulated texture.
 3. [x] **Grid stencils.** Done: `diff::stencil` (central-difference gradient
    in 2D and 3D, 5-point and 7-point Laplacian, divergence and curl, from
-   neighbour samples). Follow-up: Sobel and Scharr edge kernels, in
-   `filtering`.
+   neighbour samples), and Sobel and Scharr gradients in `filtering::edge`.
+   Follow-ups: 3D Sobel and Scharr, Farid–Simoncelli derivative filters,
+   Prewitt, and per-channel versions for colour samples.
 4. [ ] **Later: functions that take textures.** These would be the first Nibe
    functions with resource parameters, for example `textureLoad`-based
    bilinear and trilinear filtering with a boundary mode on `texture_2d<f32>`
@@ -481,7 +483,7 @@ mesh-specific and stay in MOPMesh.
     ordered floats live in `bits::float::ordered`), `diff::stencil` (grid
     stencils: central-difference gradient, Laplacian, divergence and curl),
     `rand` (PCG32 generator,
-    uniform and Gaussian distributions, low-discrepancy sequences including the
+    uniform, Gaussian and exponential distributions, low-discrepancy sequences including the
     Fibonacci sphere, triangle, disk and sphere sampling, stratified values, and
     categorical choice by weight or by conditional probability, and the
     Philox4x32 counter-based generator in `rand::philox`), `hash::integer`
@@ -498,8 +500,10 @@ mesh-specific and stay in MOPMesh.
 
     - linalg — Decompositions, linear systems and eigenvalues.
     - encoding — Compact numeric formats.
-    - rand — An exponential distribution, from the accurate `-ln u` that
-      `hash::integer` uses privately for weighted rendezvous scores.
+    - rand — Follow-ups to the exponential distribution in
+      `rand::distribution`: its CDF and PDF, and a trimmed exponential on
+      `[0, max]` with its PDF and inverse, for sampling free-flight distances
+      inside a bounded volume.
     - diff — Jacobians, higher-order and one-sided differences, and
       stencils beyond `diff::stencil`.
 
@@ -552,9 +556,7 @@ mesh-specific and stay in MOPMesh.
       - an exact separating-axis test as an option, with the frustum's edge
         axes;
       - frustum corners from the inverse clip matrix, if they prove more
-        accurate than intersecting planes for narrow fields of view;
-      - a public `plane_to_local`, which expresses a world plane in an
-        object's frame without inverting a matrix.
+        accurate than intersecting planes for narrow fields of view.
     - geom — Ray–triangle follow-ups: an exact fallback when an edge value
       rounds to zero (Woop et al. recompute in double precision, which WGSL
       lacks; for segments on integer grid coordinates, the exact grid test
@@ -594,11 +596,13 @@ mesh-specific and stay in MOPMesh.
     - numerics — Root finding, numerical integration, optimization and differential equation solvers.
     - signal — Fourier transforms, convolution, correlation and window functions.
     - curve — Parametric surfaces.
-    - colour — Other colour spaces (HSL and others), blending and tone mapping.
-      Follow-ups to `colour::transfer` and `colour::palette`: faster sRGB
-      approximations without `pow`, packed RGBA8 sRGB helpers over
-      `pack4x8unorm` and `unpack4x8unorm`, and a band-limited cosine palette
-      that takes the phase width as an argument.
+    - colour — Other colour spaces (HSL and HSV are done in
+      `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
+      `colour::transfer` and `colour::palette`: faster sRGB approximations
+      without `pow`, including a 256-entry table decode for packed RGBA8
+      that is exact and gives exactly `1` at code 255; a packed BGRA8 sRGB
+      variant for `bgra8unorm`; and a band-limited cosine palette that takes
+      the phase width as an argument.
 
     ## Phase 6 — Applied algorithms
 
@@ -608,7 +612,9 @@ mesh-specific and stay in MOPMesh.
     oriented box, line, plane, capsule, torus, capped torus, box frame,
     ellipsoid bound, gyroid field, and capped, oriented, infinite and rounded
     cylinders), easing curves in `math::interpolation` (power ease in, out
-    and in-out, back in and out, and `smoothstep_or_step`) and
+    and in-out, fixed quadratic to quintic powers, back, exponential,
+    elastic and bounce curves in, out and in-out, and `smoothstep_or_step`),
+    `filtering::edge` (Sobel and Scharr gradients) and
     `sdf::operators` (smooth and chamfer union,
     intersection and subtraction with blend factors, fillet union, rounding,
     shells, infinite, limited, mirrored and polar repetition with cell
@@ -622,8 +628,7 @@ mesh-specific and stay in MOPMesh.
     - sampling — Importance sampling and texture functions. Texel math and
       filtering weights are done; texture sampling is planned under
       [Textures and grids](#textures-and-grids).
-    - filtering — Gaussian and bilateral filtering, edge detection (Sobel
-      and Scharr) and morphology. The domain is `filtering` because `filter`
+    - filtering — Gaussian and bilateral filtering, and morphology. The domain is `filtering` because `filter`
       is a reserved word in WGSL.
     - sdf — More primitives and domain transformations. Follow-ups to
       `sdf::primitives`: property tests that don't depend on
@@ -634,15 +639,12 @@ mesh-specific and stay in MOPMesh.
       `sdf::operators`: a helper and example for checking
       neighbouring cells when a shape isn't symmetric (including a
       two-sector polar variant for shapes that aren't symmetric across the
-      sector's axis), limited mirrored repetition, fillet intersection and
-      subtraction, and the remaining wgsl-fns operator rows (twist and
-      bend).
-    - animation — Spring dynamics, spline interpolation and skinning, and the
-      rest of easing: elastic curves (Penner's form, not wgsl-fns'), an
-      in-out back curve with the overshoot as given and Penner's 1.525
-      convention documented, exponential curves rescaled to hit 0 and 1
-      exactly, and fixed-power curves by plain multiplication, exact at the
-      ends. Power easing is in `math::interpolation`.
+      sector's axis), limited mirrored repetition, and fillet intersection
+      and subtraction.
+    - animation — Spring dynamics, spline interpolation and skinning.
+      Easing is in `math::interpolation`; its elastic curves use the
+      glsl-easings form, so Penner's period-0.3 elastic form remains, along
+      with named constants for Penner's back overshoots and out-in variants.
     - light — BRDFs, Fresnel, attenuation and physically based shading.
     - draw — Analytical shapes, strokes, fills and antialiasing.
 

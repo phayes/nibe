@@ -11,6 +11,85 @@ or coordinates. To draw from a `Pcg32` generator instead, use
 `pcg32_next_range_f32` and `pcg32_next_normal_pair_vec2f` in `nibe_gpu::rand::pcg`.
 For a value in [0, 1), use `nibe_gpu::hash::float::hash_to_unit`.
 
+### exponential
+
+Returns an exponentially distributed value chosen by `bits`: the waiting time
+until an event that happens at `rate` events per unit of time.
+
+Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
+finite `f32`.
+
+The mean of the distribution is `1 / rate`. Some libraries describe the
+distribution by this mean, calling it the scale, instead of by the rate.
+
+Results:
+
+- The result is the exponential distribution's inverse cumulative
+  distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
+  $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
+- The relative error is at most 2^-19 (about two parts in a million),
+  including results near zero, when operations are evaluated in source order.
+- The result is always positive. For `rate = 1.0`, it ranges from about
+  `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
+  A true exponential value exceeds that largest result with probability
+  $`2^{-33}`$.
+- All 32 bits are used, unlike `uniform_range`, which uses the top 24. Nearby
+  bits can still give the same result after rounding.
+
+<div class="nibe-variants" data-family="exponential" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_f32">
+
+#### `nibe_gpu::rand::distribution::exponential_f32`
+
+```wgsl
+@must_use
+public fn exponential_f32(bits: u32, rate: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec2f">
+
+#### `nibe_gpu::rand::distribution::exponential_vec2f`
+
+```wgsl
+@must_use
+public fn exponential_vec2f(bits: vec2u, rate: vec2f) -> vec2f
+```
+
+Samples each component using the matching components of `bits` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec3f">
+
+#### `nibe_gpu::rand::distribution::exponential_vec3f`
+
+```wgsl
+@must_use
+public fn exponential_vec3f(bits: vec3u, rate: vec3f) -> vec3f
+```
+
+Samples each component using the matching components of `bits` and `rate`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec4f">
+
+#### `nibe_gpu::rand::distribution::exponential_vec4f`
+
+```wgsl
+@must_use
+public fn exponential_vec4f(bits: vec4u, rate: vec4f) -> vec4f
+```
+
+Samples each component using the matching components of `bits` and `rate`.
+
+</div>
+
+</div>
+
 ### normal_pair
 
 Returns two independent standard normal values (mean `0.0`, standard deviation
