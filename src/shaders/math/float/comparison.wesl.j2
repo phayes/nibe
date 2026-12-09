@@ -9,10 +9,11 @@
 //! larger magnitude, useful for large values. Swapping `a` and `b` never changes
 //! the result.
 //!
-//! A NaN or an infinity never matches anything, including itself, on every
-//! backend. This makes the functions safe for checking results in tests: a
-//! result that came out as NaN or overflowed to infinity is reported as a
-//! mismatch.
+//! A NaN or an infinity never matches anything, including itself. The check
+//! reads the value's bits, so fast math can't remove it. It can only see the
+//! bits it is given, though: WGSL allows arithmetic that would produce a NaN or
+//! an infinity to produce a finite value instead, and the comparison can't
+//! detect that.
 
 {% for t in types(kind="float") %}
 import nibe_gpu::bits::float::classify::is_finite_bits_{{ t.name }};
@@ -21,9 +22,9 @@ import nibe_gpu::bits::float::classify::is_finite_bits_{{ t.name }};
 {% macro contract(tolerances) -%}
 /// Requires {{ tolerances }}.
 ///
-/// Positive and negative zero compare equal. A component where `a` or `b` is
-/// a NaN or an infinity never matches; the values' bits are checked, so this
-/// holds on backends that compile with fast math too.
+/// Positive and negative zero compare equal. A component where `a` or `b`
+/// holds the bits of a NaN or an infinity never matches, on backends that
+/// compile with fast math too.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled. The comparison may report a match for values that would differ if

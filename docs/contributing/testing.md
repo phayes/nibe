@@ -188,9 +188,11 @@ Choose the helper and tolerance that suit the calculation:
 
 These return a single `bool` for scalars, vectors, and matrices: true only when
 every component matches. Swapping `a` and `b` never changes the result, so
-argument order doesn't matter. A NaN or an infinity never matches, on Metal
-too, so a function that returns one fails the test. To expect a non-finite
-result, check it with `bits::float::classify` instead.
+argument order doesn't matter. A value with the bits of a NaN or an infinity
+never matches, on Metal too, so a function that returns one fails the test.
+WGSL doesn't guarantee that arithmetic produces a NaN or an infinity, so build
+non-finite test inputs from bits. To expect a non-finite result, check it with
+`bits::float::classify` instead.
 
 To see which components failed, use `approx_eq_each(a, b, abs_tol, rel_tol)`.
 It returns a boolean vector for vectors. For matrices it returns a numeric
