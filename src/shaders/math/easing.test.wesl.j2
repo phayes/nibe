@@ -29,7 +29,7 @@
 // dyadic, so at dyadic `t` every intermediate is exact and those tests expect
 // exact results.
 
-{% for family in ["ease_in", "ease_out", "ease_in_out", "ease_in_back", "ease_out_back", "ease_in_elastic", "ease_out_elastic", "ease_in_out_elastic", "ease_in_bounce", "ease_out_bounce", "ease_in_out_bounce"] %}
+{% for family in ["ease_in", "ease_out", "ease_in_out", "ease_in_back", "ease_out_back", "ease_in_out_back", "ease_in_elastic", "ease_out_elastic", "ease_in_out_elastic", "ease_in_bounce", "ease_out_bounce", "ease_in_out_bounce"] %}
 {% for t in types(kind="float") %}
 import nibe_gpu::math::interpolation::{{ family }}_{{ t.name }};
 {% endfor %}
@@ -344,6 +344,63 @@ fn test_ease_out_back_vec3f() -> vec3f {
 @expects(vec4f(1.03125, 0.578125, 1.125, 1.0))
 fn test_ease_out_back_vec4f() -> vec4f {
     return ease_out_back_vec4f(vec4f(0.75, 0.25, 0.5, 1.0), vec4f(1.0, 0.0, 2.0, 1.70158));
+}
+
+// Ease in-out with overshoot: overshoot 2 dips to -0.0625 at t = 0.25 and
+// peaks at 1.0625 at t = 0.75, half the swing of `ease_in_back`; overshoot 0
+// gives the plain cubic halves; t = -0.5 and t = 1.5 show the curve does not
+// clamp.
+
+@expects(array<f32, 8>(-0.0625, 1.0625, 0.0078125, 0.9921875, 0.140625, 0.859375, -2.5, 3.5))
+fn test_ease_in_out_back_f32() -> array<f32, 8> {
+    return array<f32, 8>(
+        ease_in_out_back_f32(0.25, 2.0),
+        ease_in_out_back_f32(0.75, 2.0),
+        ease_in_out_back_f32(0.125, 0.0),
+        ease_in_out_back_f32(0.875, 0.0),
+        ease_in_out_back_f32(0.375, 1.0),
+        ease_in_out_back_f32(0.625, 1.0),
+        ease_in_out_back_f32(-0.5, 2.0),
+        ease_in_out_back_f32(1.5, 2.0),
+    );
+}
+
+// The ends and the midpoint are exact even for an overshoot with no short
+// binary expansion.
+@expects(vec3f(0.0, 0.5, 1.0))
+fn test_ease_in_out_back_ends_f32() -> vec3f {
+    return vec3f(
+        ease_in_out_back_f32(0.0, 2.5949095),
+        ease_in_out_back_f32(0.5, 2.5949095),
+        ease_in_out_back_f32(1.0, 2.5949095),
+    );
+}
+
+// Penner's convention, `1.70158 * 1.525`, dips to about -0.1 near t = 0.24.
+// At t = 0.25 the closed form `0.125 * (0.5 - 0.5 * overshoot)` gives
+// -0.0996818; rounding the overshoot to `f32` and the few products add well
+// under 1e-6.
+@expects(vec2<bool>(true))
+fn test_ease_in_out_back_penner_overshoot_f32() -> vec2<bool> {
+    return vec2(
+        near(ease_in_out_back_f32(0.25, 2.5949095), -0.0996818, 0.000001),
+        near(ease_in_out_back_f32(0.75, 2.5949095), 1.0996818, 0.000001),
+    );
+}
+
+@expects(vec2f(-0.0625, 0.859375))
+fn test_ease_in_out_back_vec2f() -> vec2f {
+    return ease_in_out_back_vec2f(vec2f(0.25, 0.625), vec2f(2.0, 1.0));
+}
+
+@expects(vec3f(0.0078125, 1.0625, 0.5))
+fn test_ease_in_out_back_vec3f() -> vec3f {
+    return ease_in_out_back_vec3f(vec3f(0.125, 0.75, 0.5), vec3f(0.0, 2.0, 2.5949095));
+}
+
+@expects(vec4f(3.5, 0.140625, 0.9921875, 1.0))
+fn test_ease_in_out_back_vec4f() -> vec4f {
+    return ease_in_out_back_vec4f(vec4f(1.5, 0.375, 0.875, 1.0), vec4f(2.0, 1.0, 0.0, 2.5949095));
 }
 
 // Ease in elastic: small swings around 0 early, the deepest swing near the

@@ -1,0 +1,79 @@
+// Fixed-power easing curves. Every sample is dyadic with few significant bits,
+// so every product, `1 - t` and `1 - half` is exact in `f32`, and the tests
+// expect exact results. The expected values are `t^p`, `1 - (1 - t)^p` and the
+// two halves of the in-out curve, worked out by hand.
+//
+// The samples are 0, 0.25, 0.5, 0.75 and 1, then -0.5 and 1.5, which show that
+// the curves do not clamp. Vector tests use the same samples in a different
+// order in each component.
+
+{% set samples = [0.0, 0.25, 0.5, 0.75, 1.0, -0.5, 1.5] %}
+{% set expected = {
+    "ease_in_quadratic": [0.0, 0.0625, 0.25, 0.5625, 1.0, 0.25, 2.25],
+    "ease_out_quadratic": [0.0, 0.4375, 0.75, 0.9375, 1.0, -1.25, 0.75],
+    "ease_in_out_quadratic": [0.0, 0.125, 0.5, 0.875, 1.0, 0.5, 0.5],
+    "ease_in_cubic": [0.0, 0.015625, 0.125, 0.421875, 1.0, -0.125, 3.375],
+    "ease_out_cubic": [0.0, 0.578125, 0.875, 0.984375, 1.0, -2.375, 1.125],
+    "ease_in_out_cubic": [0.0, 0.0625, 0.5, 0.9375, 1.0, -0.5, 1.5],
+    "ease_in_quartic": [0.0, 0.00390625, 0.0625, 0.31640625, 1.0, 0.0625, 5.0625],
+    "ease_out_quartic": [0.0, 0.68359375, 0.9375, 0.99609375, 1.0, -4.0625, 0.9375],
+    "ease_in_out_quartic": [0.0, 0.03125, 0.5, 0.96875, 1.0, 0.5, 0.5],
+    "ease_in_quintic": [0.0, 0.0009765625, 0.03125, 0.2373046875, 1.0, -0.03125, 7.59375],
+    "ease_out_quintic": [0.0, 0.7626953125, 0.96875, 0.9990234375, 1.0, -6.59375, 1.03125],
+    "ease_in_out_quintic": [0.0, 0.015625, 0.5, 0.984375, 1.0, -0.5, 1.5],
+} %}
+{# Sample indices for each vector component, by lane count. Only the first
+   `lanes` entries are used. #}
+{% set lane_samples = {2: [3, 6, 0, 0], 3: [1, 5, 2, 0], 4: [6, 1, 3, 0]} %}
+
+{% for family in expected %}
+{% for t in types(kind="float") %}
+import nibe_gpu::math::interpolation::{{ family }}_{{ t.name }};
+{% endfor %}
+{% endfor %}
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
+
+{% for family, values in expected | items %}
+
+@expects(array<f32, 7>({{ values | join(", ") }}))
+fn test_{{ family }}_f32() -> array<f32, 7> {
+    return array<f32, 7>(
+        {% for s in samples %}
+        {{ family }}_f32({{ s }}),
+        {% endfor %}
+    );
+}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{% set idx = lane_samples[t.lanes] %}
+{% set lane_values = [values[idx[0]], values[idx[1]], values[idx[2]], values[idx[3]]][:t.lanes] %}
+{% set lane_inputs = [samples[idx[0]], samples[idx[1]], samples[idx[2]], samples[idx[3]]][:t.lanes] %}
+
+@expects({{ literal(t, lane_values) }})
+fn test_{{ family }}_{{ t.name }}() -> {{ t.wgsl }} {
+    return {{ family }}_{{ t.name }}({{ literal(t, lane_inputs) }});
+}
+{% endfor %}
+{% endfor %}
+
+// Between the dyadic samples, against the closed forms at `t = 0.3` and
+// `t = 0.6`, evaluated in double precision. Rounding `t` to `f32` and the
+// products add well under 1e-6, so a tolerance of 1e-6 is ample, and every
+// power differs from its neighbours by more than 0.01 here.
+
+{% from "testing/f32_bits.j2" import define_within, define_near %}
+{{ define_within() }}
+{{ define_near() }}
+
+@expects(array<bool, 8>(true, true, true, true, true, true, true, true))
+fn test_fixed_power_between_samples_f32() -> array<bool, 8> {
+    return array<bool, 8>(
+        near(ease_in_quadratic_f32(0.3), 0.09, 0.000001),
+        near(ease_out_cubic_f32(0.3), 0.657, 0.000001),
+        near(ease_in_out_quartic_f32(0.3), 0.0648, 0.000001),
+        near(ease_in_out_quintic_f32(0.6), 0.83616, 0.000001),
+        near(ease_in_quintic_f32(0.6), 0.07776, 0.000001),
+        near(ease_out_quartic_f32(0.6), 0.9744, 0.000001),
+        near(ease_in_out_cubic_f32(0.6), 0.744, 0.000001),
+        near(ease_in_out_quadratic_f32(0.3), 0.18, 0.000001),
+    );
+}
