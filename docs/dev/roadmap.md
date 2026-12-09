@@ -504,6 +504,12 @@ mesh-specific and stay in MOPMesh.
       `rand::distribution`: its CDF and PDF, and a trimmed exponential on
       `[0, max]` with its PDF and inverse, for sampling free-flight distances
       inside a bounded volume.
+      `hash::integer` keeps its own private `-ln` of 32 random bits for
+      weighted rendezvous scores, the same value as `exponential_f32(~bits,
+      1.0)`. It stays separate on purpose: `hash::integer` imports nothing,
+      its branch is cheaper per slot than the branch-free `select`, and it
+      claims a few ULP where the public function promises 2^-19. Revisit if
+      a shared lower-level home for the kernel appears.
     - diff — Jacobians, higher-order and one-sided differences, and
       stencils beyond `diff::stencil`.
 
