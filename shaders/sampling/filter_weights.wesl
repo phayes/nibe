@@ -1,7 +1,8 @@
 // Generated from src/shaders/sampling/filter_weights.wesl.j2. Do not edit.
 //! Find the texels and weights for filtering a texture or grid by hand:
 //! linear, cubic B-spline, Catmull–Rom and other Mitchell–Netravali cubic
-//! filtering in 1D, 2D and 3D, and the slope of the filtered value.
+//! filtering in 1D, 2D and 3D, and the slope and curvature of the filtered
+//! value.
 //!
 //! Filter by hand when the hardware can't: for formats that aren't filterable,
 //! such as `r32float` and integer formats, for storage textures and buffers, and
@@ -123,12 +124,16 @@
 //! }
 //! ```
 //!
+//! `cubic_bspline_second_derivative_weights` goes one step further, to the
+//! curvature of the B-spline filtered value, for Hessians. Multiply by the
+//! square of the texture's size for the curvature per unit of UV squared.
+//!
 //! ### Cubic filtering with fewer reads
 //!
 //! For a texture the hardware can filter, a linear sample between two
 //! neighbouring texels blends them in any proportion with positive weights. So
-//! one linear sample can stand for a pair of cubic taps whose weights are both
-//! positive.
+//! one linear sample can stand for a pair of cubic taps whose weights have the
+//! same sign, scaled by their sum.
 //!
 //! - `cubic_bspline_linear_taps` gives the cubic B-spline filter from 2 linear
 //!   samples on each axis: 4 in 2D and 8 in 3D, instead of 16 and 64 texel
@@ -140,6 +145,13 @@
 //!   sample, because its outer weights are negative. Sample at every
 //!   combination of the `low`, `middle` and `high` coordinates on each axis,
 //!   and weigh each sample by the product of its axes' weights.
+//! - `cubic_bspline_derivative_linear_taps` gives the slope of the cubic
+//!   B-spline filtered value along each axis from 2 samples on that axis. The
+//!   two taps below the coordinate have negative slope weights and the two
+//!   above it positive ones, so each pair shares a sample, and the slope is
+//!   the difference of the two samples. On the other axes, use the samples of
+//!   `cubic_bspline_linear_taps`: the gradient takes 8 samples in 2D and 24 in
+//!   3D, instead of 16 and 64 texel loads.
 //!
 //! The samples need a linear sampler, and they match filtering by hand only
 //! approximately:
@@ -179,6 +191,57 @@
 //!         textureSampleLevel(albedo, linear_filter, high, 0.0),
 //!         taps.fraction,
 //!     );
+//! }
+//! ```
+//!
+//! This example finds the slope of a smoothed height field from 8 linear
+//! samples. Each component samples the derivative taps on its own axis and the
+//! filter's taps on the other.
+//!
+//! ```wesl
+//! import nibe_gpu::sampling::filter_weights::{cubic_bspline_derivative_linear_taps_2d, cubic_bspline_linear_taps_2d};
+//! import nibe_gpu::sampling::texel::{texel_to_uv_2d, uv_to_texel_2d};
+//!
+//! @group(0) @binding(0) var heights: texture_2d<f32>;
+//! @group(0) @binding(1) var linear_filter: sampler;
+//!
+//! fn sample_height(texel: vec2f, dims: vec2u) -> f32 {
+//!     return textureSampleLevel(heights, linear_filter, texel_to_uv_2d(texel, dims), 0.0).r;
+//! }
+//!
+//! fn height_slope(uv: vec2f) -> vec2f {
+//!     let dims = textureDimensions(heights);
+//!     let texel = uv_to_texel_2d(uv, dims);
+//!     let value = cubic_bspline_linear_taps_2d(texel);
+//!     let slope = cubic_bspline_derivative_linear_taps_2d(texel);
+//!
+//!     // Along x: the difference of the samples at `slope.low.x` and
+//!     // `slope.high.x`, each blended along y like the filtered value.
+//!     let low_x = mix(
+//!         sample_height(vec2f(slope.low.x, value.low.y), dims),
+//!         sample_height(vec2f(slope.low.x, value.high.y), dims),
+//!         value.fraction.y,
+//!     );
+//!     let high_x = mix(
+//!         sample_height(vec2f(slope.high.x, value.low.y), dims),
+//!         sample_height(vec2f(slope.high.x, value.high.y), dims),
+//!         value.fraction.y,
+//!     );
+//!
+//!     // Along y, the same with the axes swapped.
+//!     let low_y = mix(
+//!         sample_height(vec2f(value.low.x, slope.low.y), dims),
+//!         sample_height(vec2f(value.high.x, slope.low.y), dims),
+//!         value.fraction.x,
+//!     );
+//!     let high_y = mix(
+//!         sample_height(vec2f(value.low.x, slope.high.y), dims),
+//!         sample_height(vec2f(value.high.x, slope.high.y), dims),
+//!         value.fraction.x,
+//!     );
+//!
+//!     // Height per texel to height per unit of UV.
+//!     return slope.weight * vec2f(high_x - low_x, high_y - low_y) * vec2f(dims);
 //! }
 //! ```
 
@@ -413,6 +476,54 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
             rest * (2.0 - 1.5 * rest),
             0.5 * fraction * fraction,
         );
+}
+
+/// Returns how fast the slopes given by `cubic_bspline_derivative_weights`
+/// change as the texel coordinate moves along one axis: the second derivative
+/// of the cubic B-spline weights of the four texels `base - 1` to `base + 2`,
+/// for the `fraction` from `filter_taps`.
+///
+/// Weighing the texels with these gives the curvature of the B-spline filtered
+/// value along that axis, per texel squared. Multiply it by the square of the
+/// texture's size along the axis for the curvature per unit of UV squared.
+///
+/// For a Hessian in 2D or 3D:
+///
+/// - Each diagonal entry, such as the second derivative along `x`, uses these
+///   weights on its axis and `cubic_bspline_weights` on the others.
+/// - Each mixed entry, such as the derivative along `y` of the slope along
+///   `x`, uses `cubic_bspline_derivative_weights` on both of its axes and
+///   `cubic_bspline_weights` on the third axis in 3D.
+///
+/// The weights sum to `0` within rounding and change linearly with
+/// `fraction`. At a texel centre, a `fraction` of `0`, they are
+/// `(1, -2, 1, 0)`, the second difference of the texels around it; halfway
+/// between centres they are `(1/2, -1/2, -1/2, 1/2)`. For texel values on a
+/// cubic the result is the cubic's second derivative at the coordinate.
+///
+/// The curvature is continuous across texel centres, so a `fraction` of `1`
+/// gives the same weights as the next `base` with a `fraction` of `0`. It
+/// changes slope there, so the curvature of a B-spline filtered texture shows
+/// creases along texel centres.
+///
+/// For a texture the hardware can filter, three linear samples one texel apart
+/// give the same curvature with no computed weights. These weights blend the
+/// second differences `(1, -2, 1, 0)` and `(0, 1, -2, 1)` by `fraction`, which
+/// is what a linear sample does. So at the continuous texel coordinate `x`
+/// the curvature is `lin(x - 1) - 2 * lin(x) + lin(x + 1)`, where `lin` is a
+/// linear sample at that texel coordinate. In 2D and 3D, shift only the
+/// coordinate on the curvature's axis, and filter the other axes with the
+/// samples of `cubic_bspline_linear_taps`, blended at their `fraction`: 6
+/// samples per diagonal entry of a Hessian in 2D and 12 in 3D. The caveats of
+/// linear samples in the module introduction apply.
+///
+/// Requires `fraction` from `0` to `1`.
+@must_use public fn cubic_bspline_second_derivative_weights(fraction: f32) -> vec4f {
+    // The second derivatives of `bspline_outer_weight` and
+    // `bspline_inner_weight`. Two negations cancel for the taps whose argument
+    // is `1 - fraction`.
+    let rest = 1.0 - fraction;
+    return vec4f(rest, 3.0 * fraction - 2.0, 3.0 * rest - 2.0, fraction);
 }
 
 /// Returns how fast the Catmull–Rom weights of the four texels `base - 1` to
@@ -727,6 +838,276 @@ public struct CubicBsplineLinearTaps_vec3f {
     let low = base - 0.5 + inner_low / low_weight;
     let high = base + 1.5 + outer_high / high_weight;
     return CubicBsplineLinearTaps_vec3f(low, high, high_weight);
+}
+
+/// The positions of two linear samples on each axis whose difference gives the
+/// slope of the cubic B-spline filtered value along that axis, and how much to
+/// weigh the difference.
+///
+/// @family CubicBsplineDerivativeLinearTaps
+/// @variant type=f32
+public struct CubicBsplineDerivativeLinearTaps_f32 {
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
+    /// centre of `base`.
+    low: f32,
+
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base + 1` and `base + 2` on each axis, from the centre of `base + 1` to
+    /// the centre of `base + 2`.
+    high: f32,
+
+    /// The weight of the difference between the `high` and `low` samples on
+    /// each axis, from `1/2` to `3/4`.
+    weight: f32,
+}
+
+/// Returns the positions of linear samples, and the weight of their
+/// difference, that give the slope of the cubic B-spline filtered value at the
+/// continuous texel coordinate `texel`, along each axis, with `base` as
+/// `filter_taps_1d` gives it.
+///
+/// Sample with a linear sampler at `low` and `high`. The slope per texel is
+/// `weight * (high_sample - low_sample)`, the same as weighing the four texels
+/// with `cubic_bspline_derivative_weights`.
+///
+/// For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
+/// `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
+/// difference of the texels either side. Halfway between texel centres, at
+/// `3.0`, `low` is `2.333…`, `high` is `3.666…`, and `weight` is `3/4`.
+///
+/// Each slope is the difference of two samples that can be close in value,
+/// so the hardware's rounding of sample positions and of its blend, described
+/// in the module introduction, costs more precision here than in the filtered
+/// value. Prefer 16-bit or floating-point textures.
+///
+/// Every component of `texel` must be greater than -2^15 and less than 2^15.
+/// There each returned coordinate is within 2^-9 of a texel of its exact
+/// value, finer than the hardware's rounding of sample positions. Beyond that
+/// range the coordinates lose too many bits for the filter to hold.
+///
+/// @family cubic_bspline_derivative_linear_taps
+/// @variant type=f32
+@must_use
+public fn cubic_bspline_derivative_linear_taps_1d(
+    texel: f32,
+) -> CubicBsplineDerivativeLinearTaps_f32 {
+    // The coordinate's position past the centre of `base`, as in `filter_taps`.
+    let centred = texel - 0.5;
+    let base = floor(centred);
+    let fraction = centred - base;
+    let rest = 1.0 - fraction;
+
+    // The derivative weights of texels `base - 1` and `base` are negative or
+    // zero, those of `base + 1` and `base + 2` positive or zero, and each pair
+    // sums to `weight` in magnitude, which is at least 1/2. Only the inner
+    // weight of the low pair and the outer weight of the high pair are needed
+    // for the sample positions.
+    let weight = 0.5 + fraction * rest;
+    let inner_low = fraction * (2.0 - 1.5 * fraction);
+    let outer_high = 0.5 * fraction * fraction;
+
+    // Each sample sits between the centres of its pair, closer to the texel
+    // with more weight, so that linear filtering blends them in proportion.
+    let low = base - 0.5 + inner_low / weight;
+    let high = base + 1.5 + outer_high / weight;
+    return CubicBsplineDerivativeLinearTaps_f32(low, high, weight);
+}
+
+/// The positions of two linear samples on each axis whose difference gives the
+/// slope of the cubic B-spline filtered value along that axis, and how much to
+/// weigh the difference.
+///
+/// @family CubicBsplineDerivativeLinearTaps
+/// @variant type=vec2f
+public struct CubicBsplineDerivativeLinearTaps_vec2f {
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
+    /// centre of `base`.
+    low: vec2f,
+
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base + 1` and `base + 2` on each axis, from the centre of `base + 1` to
+    /// the centre of `base + 2`.
+    high: vec2f,
+
+    /// The weight of the difference between the `high` and `low` samples on
+    /// each axis, from `1/2` to `3/4`.
+    weight: vec2f,
+}
+
+/// Returns the positions of linear samples, and the weight of their
+/// difference, that give the slope of the cubic B-spline filtered value at the
+/// continuous texel coordinate `texel`, along each axis, with `base` as
+/// `filter_taps_2d` gives it.
+///
+/// The slope along one axis needs the cubic B-spline filter on the other
+/// axes, so pair these taps with `cubic_bspline_linear_taps_2d` of
+/// the same `texel`. For the slope along `x`:
+///
+/// - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
+///   and at every combination of the `low` and `high` from
+///   `cubic_bspline_linear_taps_2d` on the other axes: 4 samples.
+/// - Blend the samples at `low.x` as `cubic_bspline_linear_taps_2d`
+///   describes, giving its `high` the weight of its `fraction` on each other
+///   axis, and blend the samples at `high.x` the same way.
+/// - The slope per texel is `weight.x` times the blend at `high.x` minus the
+///   blend at `low.x`.
+///
+/// The other axes work the same way, so the gradient takes 8 samples
+/// in all, none of them shared with the filtered value. The result is the
+/// same as weighing the texels with `cubic_bspline_derivative_weights` on
+/// one axis and `cubic_bspline_weights` on the others.
+///
+///
+/// The same taps give the mixed entry of a Hessian, the derivative along `y`
+/// of the slope along `x`. Sample at `(low.x, low.y)`, `(high.x, low.y)`,
+/// `(low.x, high.y)` and `(high.x, high.y)`: `s_ll`, `s_hl`, `s_lh` and
+/// `s_hh`. The entry per texel squared is
+/// `weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`, the same as weighing
+/// the texels with `cubic_bspline_derivative_weights` on both axes.
+///
+/// For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
+/// `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
+/// difference of the texels either side. Halfway between texel centres, at
+/// `3.0`, `low` is `2.333…`, `high` is `3.666…`, and `weight` is `3/4`.
+///
+/// Each slope is the difference of two samples that can be close in value,
+/// so the hardware's rounding of sample positions and of its blend, described
+/// in the module introduction, costs more precision here than in the filtered
+/// value. Prefer 16-bit or floating-point textures.
+///
+/// Every component of `texel` must be greater than -2^15 and less than 2^15.
+/// There each returned coordinate is within 2^-9 of a texel of its exact
+/// value, finer than the hardware's rounding of sample positions. Beyond that
+/// range the coordinates lose too many bits for the filter to hold.
+///
+/// @family cubic_bspline_derivative_linear_taps
+/// @variant type=vec2f
+@must_use
+public fn cubic_bspline_derivative_linear_taps_2d(
+    texel: vec2f,
+) -> CubicBsplineDerivativeLinearTaps_vec2f {
+    // The coordinate's position past the centre of `base`, as in `filter_taps`.
+    let centred = texel - 0.5;
+    let base = floor(centred);
+    let fraction = centred - base;
+    let rest = 1.0 - fraction;
+
+    // The derivative weights of texels `base - 1` and `base` are negative or
+    // zero, those of `base + 1` and `base + 2` positive or zero, and each pair
+    // sums to `weight` in magnitude, which is at least 1/2. Only the inner
+    // weight of the low pair and the outer weight of the high pair are needed
+    // for the sample positions.
+    let weight = 0.5 + fraction * rest;
+    let inner_low = fraction * (2.0 - 1.5 * fraction);
+    let outer_high = 0.5 * fraction * fraction;
+
+    // Each sample sits between the centres of its pair, closer to the texel
+    // with more weight, so that linear filtering blends them in proportion.
+    let low = base - 0.5 + inner_low / weight;
+    let high = base + 1.5 + outer_high / weight;
+    return CubicBsplineDerivativeLinearTaps_vec2f(low, high, weight);
+}
+
+/// The positions of two linear samples on each axis whose difference gives the
+/// slope of the cubic B-spline filtered value along that axis, and how much to
+/// weigh the difference.
+///
+/// @family CubicBsplineDerivativeLinearTaps
+/// @variant type=vec3f
+public struct CubicBsplineDerivativeLinearTaps_vec3f {
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
+    /// centre of `base`.
+    low: vec3f,
+
+    /// The continuous texel coordinate of the sample that blends texels
+    /// `base + 1` and `base + 2` on each axis, from the centre of `base + 1` to
+    /// the centre of `base + 2`.
+    high: vec3f,
+
+    /// The weight of the difference between the `high` and `low` samples on
+    /// each axis, from `1/2` to `3/4`.
+    weight: vec3f,
+}
+
+/// Returns the positions of linear samples, and the weight of their
+/// difference, that give the slope of the cubic B-spline filtered value at the
+/// continuous texel coordinate `texel`, along each axis, with `base` as
+/// `filter_taps_3d` gives it.
+///
+/// The slope along one axis needs the cubic B-spline filter on the other
+/// axes, so pair these taps with `cubic_bspline_linear_taps_3d` of
+/// the same `texel`. For the slope along `x`:
+///
+/// - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
+///   and at every combination of the `low` and `high` from
+///   `cubic_bspline_linear_taps_3d` on the other axes: 8 samples.
+/// - Blend the samples at `low.x` as `cubic_bspline_linear_taps_3d`
+///   describes, giving its `high` the weight of its `fraction` on each other
+///   axis, and blend the samples at `high.x` the same way.
+/// - The slope per texel is `weight.x` times the blend at `high.x` minus the
+///   blend at `low.x`.
+///
+/// The other axes work the same way, so the gradient takes 24 samples
+/// in all, none of them shared with the filtered value. The result is the
+/// same as weighing the texels with `cubic_bspline_derivative_weights` on
+/// one axis and `cubic_bspline_weights` on the others.
+///
+///
+/// The same taps give the mixed entries of a Hessian, such as the derivative
+/// along `y` of the slope along `x`. For that entry, sample at every
+/// combination of `low` and `high` on the `x` and `y` axes, and of the `low`
+/// and `high` of `cubic_bspline_linear_taps_3d` on the `z` axis: 8 samples.
+/// Blend the pairs along `z` at that function's `fraction.z`, giving `s_ll`,
+/// `s_hl`, `s_lh` and `s_hh`, where `s_hl` is the blend at `high.x` and
+/// `low.y`. The entry per texel squared is
+/// `weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`, the same as weighing
+/// the texels with `cubic_bspline_derivative_weights` on the `x` and `y` axes
+/// and `cubic_bspline_weights` on the `z` axis.
+///
+/// For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
+/// `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
+/// difference of the texels either side. Halfway between texel centres, at
+/// `3.0`, `low` is `2.333…`, `high` is `3.666…`, and `weight` is `3/4`.
+///
+/// Each slope is the difference of two samples that can be close in value,
+/// so the hardware's rounding of sample positions and of its blend, described
+/// in the module introduction, costs more precision here than in the filtered
+/// value. Prefer 16-bit or floating-point textures.
+///
+/// Every component of `texel` must be greater than -2^15 and less than 2^15.
+/// There each returned coordinate is within 2^-9 of a texel of its exact
+/// value, finer than the hardware's rounding of sample positions. Beyond that
+/// range the coordinates lose too many bits for the filter to hold.
+///
+/// @family cubic_bspline_derivative_linear_taps
+/// @variant type=vec3f
+@must_use
+public fn cubic_bspline_derivative_linear_taps_3d(
+    texel: vec3f,
+) -> CubicBsplineDerivativeLinearTaps_vec3f {
+    // The coordinate's position past the centre of `base`, as in `filter_taps`.
+    let centred = texel - 0.5;
+    let base = floor(centred);
+    let fraction = centred - base;
+    let rest = 1.0 - fraction;
+
+    // The derivative weights of texels `base - 1` and `base` are negative or
+    // zero, those of `base + 1` and `base + 2` positive or zero, and each pair
+    // sums to `weight` in magnitude, which is at least 1/2. Only the inner
+    // weight of the low pair and the outer weight of the high pair are needed
+    // for the sample positions.
+    let weight = 0.5 + fraction * rest;
+    let inner_low = fraction * (2.0 - 1.5 * fraction);
+    let outer_high = 0.5 * fraction * fraction;
+
+    // Each sample sits between the centres of its pair, closer to the texel
+    // with more weight, so that linear filtering blends them in proportion.
+    let low = base - 0.5 + inner_low / weight;
+    let high = base + 1.5 + outer_high / weight;
+    return CubicBsplineDerivativeLinearTaps_vec3f(low, high, weight);
 }
 
 /// The positions and weights of three linear samples on each axis that

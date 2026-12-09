@@ -1,4 +1,4 @@
-import nibe_gpu::sampling::filter_weights::{catmull_rom_derivative_weights, catmull_rom_weights, cubic_bspline_derivative_weights, cubic_bspline_weights, filter_taps_2d};
+import nibe_gpu::sampling::filter_weights::{catmull_rom_derivative_weights, catmull_rom_weights, cubic_bspline_derivative_weights, cubic_bspline_second_derivative_weights, cubic_bspline_weights, filter_taps_2d};
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec4f};
 
 // Each derivative weight is at most 11/8 in magnitude and takes a few
@@ -147,5 +147,107 @@ fn test_catmull_rom_derivative_weights_gradient_of_quadratic() -> vec3<bool> {
         catmull_rom_gradient_matches_quadratic(vec2f(3.3, 5.8)),
         catmull_rom_gradient_matches_quadratic(vec2f(-2.6, 1.15)),
         catmull_rom_gradient_matches_quadratic(vec2f(7.95, -3.4)),
+    );
+}
+
+// The second-derivative weights at a texel centre, halfway, at the far end
+// and at a quarter. Every weight is a small multiple of 1/4, so one rounding
+// at most remains.
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_second_derivative_weights_values() -> vec4<bool> {
+    return vec4(
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.0), vec4f(1.0, -2.0, 1.0, 0.0), slope_tolerance),
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.5), vec4f(0.5, -0.5, -0.5, 0.5), slope_tolerance),
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(1.0), vec4f(0.0, 1.0, -2.0, 1.0), slope_tolerance),
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.25), vec4f(0.75, -1.25, 0.25, 0.25), slope_tolerance),
+    );
+}
+
+// The second-derivative weights sum to zero, give zero for texels on a line,
+// two for texels on the parabola `x^2` about the coordinate, and zero for the
+// cubic `x^3` about it, whose second derivative there is zero. The moments
+// multiply weights of up to 2 in magnitude by offsets of up to 2, 4 and 8.
+fn second_derivative_moments_hold(curvatures: vec4f, fraction: f32) -> vec4<bool> {
+    let offsets = tap_offsets - fraction;
+    return vec4(
+        approx_eq_abs_f32(dot(curvatures, vec4f(1.0)), 0.0, slope_tolerance),
+        approx_eq_abs_f32(dot(curvatures, offsets), 0.0, first_moment_tolerance),
+        approx_eq_abs_f32(dot(curvatures, offsets * offsets), 2.0, 2.0 * second_moment_tolerance),
+        approx_eq_abs_f32(dot(curvatures, offsets * offsets * offsets), 0.0, 4.0 * second_moment_tolerance),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_second_derivative_weights_moments() -> vec4<bool> {
+    return second_derivative_moments_hold(cubic_bspline_second_derivative_weights(0.1), 0.1)
+        & second_derivative_moments_hold(cubic_bspline_second_derivative_weights(0.3), 0.3)
+        & second_derivative_moments_hold(cubic_bspline_second_derivative_weights(0.7), 0.7)
+        & second_derivative_moments_hold(cubic_bspline_second_derivative_weights(0.95), 0.95);
+}
+
+// The derivative weights are quadratic in `fraction`, so their central
+// difference is exact and only rounding remains: each derivative weight is
+// off by up to about 2e-7, including the rounding of `fraction ± step`, and
+// the difference divides two of those by `2 * step`, or 1/8.
+fn bspline_slope_difference(fraction: f32) -> vec4f {
+    let forward = cubic_bspline_derivative_weights(fraction + step);
+    let backward = cubic_bspline_derivative_weights(fraction - step);
+    return (forward - backward) / (2.0 * step);
+}
+
+// The second-derivative weights are the derivatives of the derivative
+// weights.
+@expects(vec3<bool>(true))
+fn test_cubic_bspline_second_derivative_weights_match_difference() -> vec3<bool> {
+    return vec3(
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.3), bspline_slope_difference(0.3), 5e-6),
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.55), bspline_slope_difference(0.55), 5e-6),
+        approx_eq_abs_vec4f(cubic_bspline_second_derivative_weights(0.8), bspline_slope_difference(0.8), 5e-6),
+    );
+}
+
+// A cubic with cross terms, whose texel `(i, j)` has its centre at
+// `(i + 0.5, j + 0.5)`, and its second derivatives along `x` and along `y`.
+fn cubic(x: f32, y: f32) -> f32 {
+    return 0.125 * x * x * x - 0.5 * x * x * y + 0.75 * x * y * y - 0.25 * y * y * y
+        + x * x - 2.0 * x * y + 3.0 * y * y + x - y + 1.0;
+}
+
+fn cubic_curvatures(x: f32, y: f32) -> vec2f {
+    return vec2f(0.75 * x - y + 2.0, 1.5 * x - 1.5 * y + 6.0);
+}
+
+// The diagonal of the 4×4 B-spline Hessian of texels sampled from a cubic,
+// with second-derivative weights on one axis and value weights on the other,
+// is the cubic's second derivatives at the coordinate. The second derivatives
+// are linear, so blurring them along the other axis leaves them unchanged.
+// Texel values stay below about 200 and the weight products' magnitudes sum
+// to at most 4, so the 16 products add up to at most about 800 in magnitude,
+// and a few roundings of each leave errors near 2e-4.
+fn bspline_curvatures_match_cubic(texel: vec2f) -> bool {
+    let taps = filter_taps_2d(texel);
+    let wx = cubic_bspline_weights(taps.fraction.x);
+    let wy = cubic_bspline_weights(taps.fraction.y);
+    let cx = cubic_bspline_second_derivative_weights(taps.fraction.x);
+    let cy = cubic_bspline_second_derivative_weights(taps.fraction.y);
+    var curvatures = vec2f(0.0);
+    for (var j = 0i; j < 4i; j++) {
+        for (var k = 0i; k < 4i; k++) {
+            let at = taps.base + vec2i(k - 1i, j - 1i);
+            curvatures += vec2f(cx[k] * wy[j], wx[k] * cy[j]) * cubic(f32(at.x), f32(at.y));
+        }
+    }
+    let centred = texel - 0.5;
+    let expected = cubic_curvatures(centred.x, centred.y);
+    return approx_eq_abs_f32(curvatures.x, expected.x, 5e-4)
+        && approx_eq_abs_f32(curvatures.y, expected.y, 5e-4);
+}
+
+@expects(vec3<bool>(true))
+fn test_cubic_bspline_second_derivative_weights_hessian_of_cubic() -> vec3<bool> {
+    return vec3(
+        bspline_curvatures_match_cubic(vec2f(2.3, 4.8)),
+        bspline_curvatures_match_cubic(vec2f(-2.6, 1.15)),
+        bspline_curvatures_match_cubic(vec2f(3.95, -1.4)),
     );
 }
