@@ -92,8 +92,10 @@ comes later.
    neighbour samples), and Sobel, Scharr and Prewitt gradients in
    `filtering::edge`, with 3D Sobel and a separable 3D extension of Scharr.
    Follow-ups: Farid–Simoncelli derivative filters, Scharr's published
-   optimised 3D kernels, the non-separable 1/3/6 3D Sobel kernel that older
-   ITK uses, and per-channel versions for colour samples.
+   optimised 3D kernels, and per-channel versions for colour samples. The
+   non-separable 1/3/6 3D Sobel kernel of older ITK was considered and
+   dropped: it matters only for matching old ITK results, which the
+   `sobel_gradient_3d` docs already warn about.
 4. [ ] **Later: functions that take textures.** These would be the first Nibe
    functions with resource parameters, for example `textureLoad`-based
    bilinear and trilinear filtering with a boundary mode on `texture_2d<f32>`
