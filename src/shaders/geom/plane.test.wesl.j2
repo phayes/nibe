@@ -1,5 +1,5 @@
 // Tests plane construction, signed distances, point projection,
-// normalization, transforms, and ray intersections.
+// normalization, transforms, local frames, and ray intersections.
 import nibe_gpu::geom::plane::{
     Plane_vec3f,
     plane_from_point_normal_vec3f,
@@ -8,6 +8,7 @@ import nibe_gpu::geom::plane::{
     plane_project_point_vec3f,
     plane_ray_interval_vec3f,
     plane_signed_distance_vec3f,
+    plane_to_local_vec3f,
     plane_transform_vec3f,
 };
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec3f};
@@ -305,5 +306,101 @@ fn test_plane_transform_shear() -> vec4<bool> {
         approx_eq_abs_f32(second, 20.0, value_tol),
         approx_eq_abs_f32(plane_signed_distance_vec3f(moved, a), 0.0, value_tol),
         approx_eq_abs_vec3f(unit.normal, expected.normal, value_tol) && approx_eq_abs_f32(unit.offset, expected.offset, value_tol),
+    );
+}
+
+// With a nonsymmetric `linear`, the local normal is `(dot(n, c0), dot(n, c1),
+// dot(n, c2))` for columns `c0`, `c1`, `c2`: `(4, 9, -2)`, not the
+// `linear * n = (5, 7, -1)` of a missing transpose. The offset gains
+// `dot(n, translation) = 6`. The local point `(1, 1, 1)` sits at world
+// `(4, 2, 3)`, where the world plane's value is 13.
+@expects(vec3<bool>(true))
+fn test_plane_to_local_exact() -> vec3<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 2.0, 3.0), -4.0);
+    let linear = mat3x3f(vec3f(2.0, 1.0, 0.0), vec3f(0.0, 3.0, 1.0), vec3f(1.0, 0.0, -1.0));
+    let translation = vec3f(1.0, -2.0, 3.0);
+    let local = plane_to_local_vec3f(plane, linear, translation);
+    return vec3(
+        all(local.normal == vec3f(4.0, 9.0, -2.0)) && local.offset == 2.0,
+        plane_signed_distance_vec3f(plane, vec3f(4.0, 2.0, 3.0)) == 13.0,
+        plane_signed_distance_vec3f(local, vec3f(1.0, 1.0, 1.0)) == 13.0,
+    );
+}
+
+// A 90° turn about z keeps the unit normal `(0.6, 0.8, 0)` at unit length,
+// as `(0.8, -0.6, 0)` locally. Moving by `(1, 2, 3)` adds `0.6 + 1.6` to the
+// offset, giving -2.8. The local point `(4, -1, 7)` sits at world
+// `(2, 6, 10)`, at distance 1 from the world plane.
+@expects(vec3<bool>(true))
+fn test_plane_to_local_rotation_translation() -> vec3<bool> {
+    let plane = Plane_vec3f(vec3f(0.6, 0.8, 0.0), -5.0);
+    let linear = mat3x3f(vec3f(0.0, 1.0, 0.0), vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let local = plane_to_local_vec3f(plane, linear, vec3f(1.0, 2.0, 3.0));
+    return vec3(
+        plane_near(local, vec3f(0.8, -0.6, 0.0), -2.8),
+        approx_eq_abs_f32(length(local.normal), 1.0, tol),
+        approx_eq_abs_f32(plane_signed_distance_vec3f(local, vec3f(4.0, -1.0, 7.0)), 1.0, tol * 8.0),
+    );
+}
+
+// Flattening z onto the world plane `z = 5` leaves no local direction that
+// changes the value of `z = 1`: the local normal is zero and the offset is
+// the value 4 at every local point.
+@expects(vec2<bool>(true))
+fn test_plane_to_local_singular() -> vec2<bool> {
+    let plane = Plane_vec3f(vec3f(0.0, 0.0, 1.0), -1.0);
+    let linear = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0));
+    let local = plane_to_local_vec3f(plane, linear, vec3f(0.0, 0.0, 5.0));
+    return vec2(
+        all(local.normal == vec3f(0.0)) && local.offset == 4.0,
+        plane_signed_distance_vec3f(local, vec3f(-3.0, 8.0, 100.0)) == 4.0,
+    );
+}
+
+// Moving a plane with `plane_transform_vec3f` scales it by
+// `abs(determinant(linear))`, here 2. Bringing the moved plane back to the
+// object's frame keeps its values, so the result is twice the original.
+@expects(true)
+fn test_plane_to_local_undoes_transform() -> bool {
+    let plane = Plane_vec3f(vec3f(1.0, 2.0, 3.0), -1.0);
+    let linear = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.25, 2.0));
+    let translation = vec3f(-3.0, 1.5, 2.0);
+    let local = plane_to_local_vec3f(plane_transform_vec3f(plane, linear, translation), linear, translation);
+    let value_tol = 0.00002;
+    return approx_eq_abs_vec3f(local.normal, vec3f(2.0, 4.0, 6.0), value_tol) && approx_eq_abs_f32(local.offset, -2.0, value_tol);
+}
+
+// At the 2^62 limit, each normal component is `3 * 2^124`, below the `f32`
+// maximum of about 2^128. The offset `-2^62` is lost in rounding next to the
+// translation term, also `3 * 2^124`.
+@expects(vec2<bool>(true))
+fn test_plane_to_local_magnitude_limit() -> vec2<bool> {
+    let big = 4611686018427387904.0;
+    let scale = 2.1267647932558654e37;
+    let plane = Plane_vec3f(vec3f(big), -big);
+    let linear = mat3x3f(vec3f(big), vec3f(big), vec3f(big));
+    let local = plane_to_local_vec3f(plane, linear, vec3f(big));
+    return vec2(
+        all(local.normal / scale == vec3f(3.0)),
+        local.offset / scale == 3.0,
+    );
+}
+
+// Splitting a nonsymmetric `mat4x4f` affine transform as the docs describe
+// gives the same values as transforming with the full matrix. The local
+// points `(1, 1, 1)` and `(2, -1, 1)` sit at world `(4, 2, 3)` and
+// `(6, -3, 1)`, where the world plane's values are 13 and -1.
+@expects(vec2<bool>(true))
+fn test_plane_to_local_from_mat4() -> vec2<bool> {
+    let plane = Plane_vec3f(vec3f(1.0, 2.0, 3.0), -4.0);
+    let m = mat4x4f(vec4f(2.0, 1.0, 0.0, 0.0), vec4f(0.0, 3.0, 1.0, 0.0), vec4f(1.0, 0.0, -1.0, 0.0), vec4f(1.0, -2.0, 3.0, 1.0));
+    let local = plane_to_local_vec3f(plane, mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz), m[3].xyz);
+    let a = vec3f(1.0, 1.0, 1.0);
+    let b = vec3f(2.0, -1.0, 1.0);
+    let world_a = plane_signed_distance_vec3f(plane, (m * vec4f(a, 1.0)).xyz);
+    let world_b = plane_signed_distance_vec3f(plane, (m * vec4f(b, 1.0)).xyz);
+    return vec2(
+        world_a == 13.0 && plane_signed_distance_vec3f(local, a) == 13.0,
+        world_b == -1.0 && plane_signed_distance_vec3f(local, b) == -1.0,
     );
 }

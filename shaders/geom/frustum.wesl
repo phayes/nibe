@@ -79,7 +79,12 @@
 // Provenance: original Nibe implementation of Gribb–Hartmann plane
 // extraction, using WebGPU's clip-space depth range from 0 to `w`.
 import nibe_gpu::geom::box::{Box_vec3f, box_is_empty_vec3f};
-import nibe_gpu::geom::plane::{Plane_vec3f, plane_normalize_vec3f, plane_signed_distance_vec3f};
+import nibe_gpu::geom::plane::{
+    Plane_vec3f,
+    plane_normalize_vec3f,
+    plane_signed_distance_vec3f,
+    plane_to_local_vec3f
+};
 
 /// A camera's visible region, bounded by six planes whose normals point
 /// into the region. A point is inside the frustum when all six signed
@@ -466,12 +471,11 @@ public fn frustum_overlaps_oriented_box_vec3f(
         return false;
     }
     var planes = frustum.planes;
-    let to_local = transpose(linear);
     for(var i = 0u; i < 6u; i++) {
         if (mask & (1u << i)) != 0u {
             // In the box's own coordinates the box is axis-aligned, so the
             // corner farthest inward decides rejection.
-            let local = plane_to_local(planes[i], to_local, translation);
+            let local = plane_to_local_vec3f(planes[i], linear, translation);
             let farthest = select(box.low, box.high, local.normal > vec3f(0.0));
             if plane_signed_distance_vec3f(local, farthest) < 0.0 {
                 return false;
@@ -518,14 +522,13 @@ public fn frustum_classify_oriented_box_vec3f(
         return frustum_outside;
     }
     var planes = frustum.planes;
-    let to_local = transpose(linear);
     var crossed = 0u;
     for(var i = 0u; i < 6u; i++) {
         let bit = 1u << i;
         if (mask & bit) != 0u {
             // In the box's own coordinates, the farthest inward corner decides
             // rejection and the farthest outward corner decides crossing.
-            let local = plane_to_local(planes[i], to_local, translation);
+            let local = plane_to_local_vec3f(planes[i], linear, translation);
             let positive = local.normal > vec3f(0.0);
             let farthest = select(box.low, box.high, positive);
             let nearest = select(box.high, box.low, positive);
@@ -538,11 +541,4 @@ public fn frustum_classify_oriented_box_vec3f(
         }
     }
     return crossed;
-}
-
-// Returns `plane` expressed in a box's own coordinates `p`, where world points
-// are `linear * p + translation` and `to_local` is `transpose(linear)`. The
-// plane's value at each point is unchanged.
-fn plane_to_local(plane: Plane_vec3f, to_local: mat3x3f, translation: vec3f) -> Plane_vec3f {
-    return Plane_vec3f(to_local * plane.normal, plane.offset + dot(plane.normal, translation));
 }

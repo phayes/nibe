@@ -171,6 +171,61 @@ public fn plane_transform_vec3f(
     return Plane_vec3f(normal, plane.offset * abs(det) - dot(normal, translation));
 }
 
+/// Returns `plane` expressed in an object's own coordinates, where a local
+/// point `p` sits at `linear * p + translation` in the plane's coordinates.
+/// The result's value at `p` equals the value of `plane` at
+/// `linear * p + translation`, up to rounding.
+///
+/// Use it to test an object against a world-space plane in the object's own
+/// frame, for example the box of a mesh against a frustum plane, without
+/// inverting its transform. It works in the opposite direction from
+/// `plane_transform_vec3f`, which moves a plane along with an object.
+///
+/// `linear` rotates, scales, shears or mirrors; `translation` then moves.
+/// These are the arguments `box_transform_vec3f` in `nibe_gpu::geom::box`
+/// takes. To use a `mat4x4f` affine transform `m`, pass
+/// `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`. `linear` need not
+/// be invertible: a singular matrix gives a plane in which some local
+/// directions do not change the value, or a zero normal.
+///
+/// In 4×4 terms, the result is the row vector `(normal, offset)` multiplied
+/// by `m`. Bringing a plane into the object's frame therefore needs only the
+/// transpose of `m`, not the inverse transpose that moving a plane needs.
+///
+/// The result measures distance in the plane's original coordinates, not
+/// the object's local ones. A unit normal stays unit length only when
+/// `linear` is a rotation, with or without mirroring.
+///
+/// To measure distances in local units after scaling or shearing, call
+/// `plane_normalize_vec3f` on the result. This works when the result's
+/// normal is at least $`2^{-51}`$ long, the cutoff of `plane_normalize_vec3f`.
+/// A shorter normal, such as the zero normal from a singular `linear` or one
+/// from a scale near $`2^{-60}`$, comes back unchanged, still measuring in
+/// the plane's original units.
+///
+/// A frustum from `frustum_from_matrix_vec3f(clip_from_world * world_from_local)`
+/// in `nibe_gpu::geom::frustum` also has local planes, but normalized in local
+/// units, so under non-uniform scale its values differ from this function's.
+///
+/// Requires entries of `linear` and components of `plane.normal`,
+/// `plane.offset` and `translation` no larger than $`2^{62}`$, about 4.6e18,
+/// in magnitude, so that products of two of them and their sums stay finite.
+/// Each result component has a rounding error of a few ULP (steps between
+/// representable values) of the sum of the magnitudes of its terms.
+///
+/// @family plane_to_local
+/// @variant type=vec3f
+@must_use
+public fn plane_to_local_vec3f(
+    plane: Plane_vec3f,
+    linear: mat3x3f,
+    translation: vec3f,
+) -> Plane_vec3f {
+    // `dot(n, linear * p + t) = dot(n * linear, p) + dot(n, t)`, and
+    // `n * linear` is the transpose of `linear` applied to `n`.
+    return Plane_vec3f(plane.normal * linear, plane.offset + dot(plane.normal, translation));
+}
+
 /// Returns the closest point on `plane` when the plane has a unit normal.
 /// Moves `point` along the normal by the negative of its signed distance.
 ///
