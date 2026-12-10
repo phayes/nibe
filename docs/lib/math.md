@@ -114,8 +114,7 @@ treated as either sign.
 
 The error is at most 4096 ULP of the angle between `z` and the nearest axis
 (at most π/4), which is the bound WGSL gives `atan`, plus a few multiples of
-2^-24 radians. That is at most about 2.5e-4 radians; most GPUs are far more
-accurate.
+2^-24 radians. That is at most about 2.5e-4 radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The compiler may fuse or reorder the arithmetic, so the documented
@@ -329,8 +328,7 @@ complex number at `z.y` radians.
 Requires `z.x` no larger than 88, so that `exp(z.x)` stays finite. For
 `z.x` from -87 to 88 and `z.y` from -π to π, each component is within about
 2^-10 times `exp(z.x)` of the exact value, from WGSL's bounds for `exp`,
-`sin` and `cos`; outside those ranges there is no bound. Most GPUs are far
-more accurate.
+`sin` and `cos`; outside those ranges there is no bound.
 
 <div class="nibe-variants" data-family="complex_exp" data-axes="">
 
@@ -353,8 +351,8 @@ Returns the unit complex number at `angle` radians, `vec2f(cos(angle),
 sin(angle))`.
 
 WGSL bounds the error of `sin` and `cos` to 2^-11 (about 4.9e-4) for angles
-from -π to π, and gives no bound outside that range. Most GPUs are far more
-accurate. For the angles of a Fourier transform, `complex_root_of_unity`
+from -π to π, and gives no bound outside that range.
+For the angles of a Fourier transform, `complex_root_of_unity`
 stays inside the bounded range for every input.
 
 <div class="nibe-variants" data-family="complex_from_angle" data-axes="">
@@ -381,7 +379,7 @@ A negative `r` points the opposite way.
 
 Requires an `angle` from -π to π for the accuracy bound: each component is
 within about 2^-11 times |r| of the exact value, from WGSL's bound for `sin`
-and `cos`. Most GPUs are far more accurate.
+and `cos`.
 
 <div class="nibe-variants" data-family="complex_from_polar" data-axes="">
 
@@ -405,13 +403,16 @@ and `complex_arg(z)` as the imaginary part.
 
 Requires a nonzero `z`.
 
-The imaginary part has the accuracy of `complex_arg`, under the same
-conditions. For |z| from 0.5 to 2, the real part's error is at most about
-2^-20. When the larger component magnitude is also at least 1, the real part
-stays within a relative error of about 2^-19, so a tiny real part, as for
-`z` just outside the unit circle, keeps its leading digits; a real part below
-2^-100 in magnitude may lose that accuracy or be flushed to zero. For other
-|z| the real part's relative error is at most about 2^-19.
+Accuracy:
+
+- The imaginary part has the accuracy of `complex_arg`, under the same
+  conditions.
+- For |z| from 0.5 to 2, the real part's absolute error is at most about
+  2^-20.
+- In that range, when the larger component magnitude is at least 1, the
+  real part also has a relative error of at most about 2^-19. A real part
+  below 2^-100 in magnitude may lose that accuracy or be flushed to zero.
+- For other |z|, the real part's relative error is at most about 2^-19.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The compiler may fuse or reorder the arithmetic, so the documented
@@ -510,8 +511,7 @@ finite, with the real part no larger than 88.
 The error grows with |p|: relative to |z|^p, each component is within about
 2^-10 plus |p| times the absolute error of `complex_log(z)`. The bound
 requires the real part of `p * complex_log(z)` to be at least -87, and
-|p · complex_arg(z)| to be at most π. Most GPUs are far more
-accurate.
+|p · complex_arg(z)| to be at most π.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The compiler may fuse or reorder the arithmetic, so the documented
@@ -569,7 +569,7 @@ Requires `n` from 1 to 2^29. Any `k` is accepted and is taken modulo `n`.
 When the angle is a multiple of π/2, the components are exactly 0, 1 or -1.
 Other components are within about 2^-11 of the
 exact value, WGSL's bound for `sin` and `cos`, because the angle passed to
-them never exceeds π/4. Most GPUs are far more accurate.
+them never exceeds π/4.
 
 <div class="nibe-variants" data-family="complex_root_of_unity" data-axes="">
 
@@ -8578,8 +8578,7 @@ Returns 0 when `u` or `v` is a zero vector.
 
 The error is at most 4096 ULP of the result's distance to the nearest of 0,
 π/2, and π, which is the bound WGSL gives `atan`, plus a few multiples of
-2^-24 radians. That is at most about 2.5e-4 radians; most GPUs are far more
-accurate.
+2^-24 radians. That is at most about 2.5e-4 radians.
 
 <div class="nibe-variants" data-family="angle_between" data-axes="type">
 

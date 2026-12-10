@@ -1386,8 +1386,8 @@ values whose high words are equal.
 Returns the even bits of `value` packed into the low 16 bits.
 Bit `2 * i` moves to bit `i`: for example, `0x5` becomes `0x3`.
 
-Uses input bits `0`, `2`, ..., `30`; odd bits are ignored and need not be
-zero. Only output bits `0` to `15` can be set.
+Uses input bits `0`, `2`, ..., `30`; odd bits are ignored.
+Only output bits `0` to `15` can be set.
 These are component `x`'s bits in a two-component value, where `x` owns the
 least significant bit and `y` owns the next bit.
 
@@ -1440,7 +1440,7 @@ Returns bits `0`, `3`, ..., `27` of `value` packed into the low 10 bits.
 Bit `3 * i` moves to bit `i`: for example, `0x9` becomes `0x3`.
 
 Uses only those ten input bits; all others, including bits `30` and `31`,
-are ignored and need not be zero. Only output bits `0` to `9` can be set.
+are ignored. Only output bits `0` to `9` can be set.
 These are component `x`'s bits in a three-component value, where `x` owns the
 least significant bit, followed by `y`, then `z`.
 
@@ -1506,7 +1506,7 @@ Component `x` takes the least significant bit, followed by `y`: input bit
 `2 * i` becomes bit `i` of `x`, and input bit `2 * i + 1` becomes bit `i`
 of `y`. For example, `0x27` becomes `vec2u(3u, 5u)`.
 
-Uses all 32 input bits; none are ignored or required to be zero.
+Uses all 32 input bits.
 Only bits `0` to `15` of each output component can be set.
 
 Deinterleaving a value returned by `interleave_2d` recovers the low 16 bits
@@ -1529,8 +1529,8 @@ Component `x` takes the least significant bit, followed by `y`, then `z`:
 input bits `3 * i`, `3 * i + 1`, and `3 * i + 2` become bit `i` of `x`, `y`,
 and `z`, respectively. For example, `0x1AB` becomes `vec3u(3u, 5u, 6u)`.
 
-Uses input bits `0` to `29`; bits `30` and `31` are ignored and need not be
-zero. Only bits `0` to `9` of each output component can be set.
+Uses input bits `0` to `29`; bits `30` and `31` are ignored.
+Only bits `0` to `9` of each output component can be set.
 
 Deinterleaving a value returned by `interleave_3d` recovers the low 10 bits
 of each original component. Interleaving this function's result recovers
@@ -1604,8 +1604,8 @@ Component `x` owns the least significant bit, followed by `y`: bit `i` of
 `x` becomes output bit `2 * i`, and bit `i` of `y` becomes bit `2 * i + 1`.
 For example, `vec2u(3u, 5u)` becomes `0x27`.
 
-Uses bits `0` to `15` of each component; bits `16` to `31` are ignored and
-need not be zero. Any of the 32 output bits can be set.
+Uses bits `0` to `15` of each component; bits `16` to `31` are ignored.
+Any of the 32 output bits can be set.
 
 </div>
 
@@ -1623,8 +1623,8 @@ and `value.z`. Component `x` owns the least significant bit, followed by `y`,
 then `z`: bit `i` of each component becomes output bit `3 * i`, `3 * i + 1`,
 and `3 * i + 2`, respectively. For example, `vec3u(3u, 5u, 6u)` becomes `0x1AB`.
 
-Uses bits `0` to `9` of each component; bits `10` to `31` are ignored and
-need not be zero. Only output bits `0` to `29` can be set; bits `30` and `31`
+Uses bits `0` to `9` of each component; bits `10` to `31` are ignored.
+Only output bits `0` to `29` can be set; bits `30` and `31`
 are always zero.
 
 </div>
@@ -1681,8 +1681,8 @@ Use `deinterleave_3d_64` to recover the low 21 bits of each component.
 Returns the low 16 bits of `value` with a zero between each pair of bits.
 Bit `i` moves to bit `2 * i`: for example, `0x3` becomes `0x5`.
 
-Uses input bits `0` to `15`; bits `16` to `31` are ignored and need not be
-zero. Only even output bits (`0`, `2`, ..., `30`) can be set.
+Uses input bits `0` to `15`; bits `16` to `31` are ignored.
+Only even output bits (`0`, `2`, ..., `30`) can be set.
 This places the bits at component `x`'s positions in a two-component value,
 where `x` owns the least significant bit and `y` owns the next bit.
 
@@ -1730,8 +1730,8 @@ public fn spread_bits_2d_64(value: u32) -> U64
 Returns the low 10 bits of `value` with two zeros between each pair of bits.
 Bit `i` moves to bit `3 * i`: for example, `0x3` becomes `0x9`.
 
-Uses input bits `0` to `9`; bits `10` to `31` are ignored and need not be
-zero. Only output bits `0`, `3`, ..., `27` can be set.
+Uses input bits `0` to `9`; bits `10` to `31` are ignored.
+Only output bits `0`, `3`, ..., `27` can be set.
 This places the bits at component `x`'s positions in a three-component value,
 where `x` owns the least significant bit, followed by `y`, then `z`.
 

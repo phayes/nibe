@@ -291,8 +291,7 @@ fn with_polar_angle(xy: vec2f, polar: f32) -> vec3f {
 /// Observed on an Apple M1 Max through Metal: decoding with
 /// `spherical_cap_decode` recovered directions inside the cap within 2^-19
 /// radians (about 1.9e-6), for cap angles from 10 to 180 degrees. This is not a
-/// guarantee for every input or device; WGSL allows `sin`, `cos` and `atan` far
-/// larger errors than most GPUs have.
+/// guarantee for every input or device.
 @must_use public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f {
     // Clamp directions outside the cap to its rim, then scale the angle from
     // `+z` so the rim lands on the equator. Normalize first so that the

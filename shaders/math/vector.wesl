@@ -237,8 +237,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 ///
 /// The error is at most 4096 ULP of the result's distance to the nearest of 0,
 /// π/2, and π, which is the bound WGSL gives `atan`, plus a few multiples of
-/// 2^-24 radians. That is at most about 2.5e-4 radians; most GPUs are far more
-/// accurate.
+/// 2^-24 radians. That is at most about 2.5e-4 radians.
 ///
 /// The bound holds when the product of the vector lengths is at least
 /// 2^-100, about 7.9e-31. Otherwise underflow can add error. The result is 0 once
@@ -259,8 +258,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 ///
 /// The error is at most 4096 ULP of the result's distance to the nearest of 0,
 /// π/2, and π, which is the bound WGSL gives `atan`, plus a few multiples of
-/// 2^-24 radians. That is at most about 2.5e-4 radians; most GPUs are far more
-/// accurate.
+/// 2^-24 radians. That is at most about 2.5e-4 radians.
 ///
 /// The bound holds when the product of the vector lengths is at least
 /// 2^-38, about 3.6e-12. Otherwise underflow can add error. The result is 0 once

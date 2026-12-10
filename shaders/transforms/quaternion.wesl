@@ -50,7 +50,7 @@ public struct AxisAngle {
 /// Requires a unit-length `axis`, accurate to a few ULP, and an `angle` from
 /// -2π to 2π. Outside that range WGSL gives no accuracy bound for `sin` and
 /// `cos`. Each component is within about 2^-11 of the exact value by WGSL's
-/// bound for `sin` and `cos`; most GPUs are far more accurate.
+/// bound for `sin` and `cos`.
 @must_use public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f {
     let half = 0.5 * angle;
     return vec4f(axis * sin(half), cos(half));
@@ -68,8 +68,7 @@ public struct AxisAngle {
 /// 4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
 ///
 /// The angle is twice an angle from `angle_between` in `nibe_gpu::math::vector`,
-/// and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound,
-/// and far smaller on most GPUs.
+/// and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound.
 @must_use public fn quat_to_axis_angle(q: vec4f) -> AxisAngle {
     // Use the representative with w >= 0, so the angle is at most π.
     let s = select(1.0, -1.0, q.w < 0.0);
@@ -249,8 +248,8 @@ const min_slerp_sine = 0.000244140625;
 ///
 /// The interpolation weights use `sin`, so by WGSL's bound each component's
 /// error is up to about 2^-10 divided by the sine of the angle between `a` and
-/// `b` (the quaternion angle, half the rotation angle between them). Most GPUs
-/// are far more accurate. For angles with small sines, `quat_nlerp` gives a
+/// `b` (the quaternion angle, half the rotation angle between them).
+/// For angles with small sines, `quat_nlerp` gives a
 /// more predictable error.
 @must_use public fn quat_slerp(a: vec4f, b: vec4f, t: f32) -> vec4f {
     let near = same_hemisphere(a, b);

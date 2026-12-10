@@ -73,7 +73,7 @@ import nibe_gpu::math::complex::complex_arg;
 /// The error of each angle is at most 4096 ULP of the angle's distance to the
 /// nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
 /// of 2^-24 radians.
-/// That is at most about 2.5e-4 radians; most GPUs are far more accurate.
+/// That is at most about 2.5e-4 radians.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, so the accuracy bound of `complex_arg`, which computes the angles,
@@ -97,7 +97,7 @@ import nibe_gpu::math::complex::complex_arg;
 /// Any finite angles are accepted, but the accuracy bound holds only for
 /// `polar` and `azimuth` from -π to π. There, each component is within about
 /// 2^-10 times |`radius`| of the exact value, by WGSL's bound of 2^-11 for
-/// `sin` and `cos`; most GPUs are far more accurate. Outside that range WGSL
+/// `sin` and `cos`. Outside that range WGSL
 /// gives no bound.
 ///
 /// An angle of π from `cartesian_to_spherical` is the `f32` nearest π, which
@@ -127,7 +127,7 @@ import nibe_gpu::math::complex::complex_arg;
 /// The error of each angle is at most 4096 ULP of the angle's distance to the
 /// nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
 /// of 2^-24 radians.
-/// That is at most about 2.5e-4 radians; most GPUs are far more accurate.
+/// That is at most about 2.5e-4 radians.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, so the accuracy bound of `complex_arg`, which computes the angles,
@@ -146,8 +146,8 @@ import nibe_gpu::math::complex::complex_arg;
 ///
 /// Any finite azimuth is accepted, but the accuracy bound holds only for an
 /// azimuth from -π to π. There, the x and z components are within about 2^-11
-/// times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`;
-/// most GPUs are far more accurate. Outside that range WGSL gives no bound.
+/// times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`.
+/// Outside that range WGSL gives no bound.
 ///
 /// An azimuth of π from `cartesian_to_cylindrical` is the `f32` nearest π,
 /// which lies just above that range.

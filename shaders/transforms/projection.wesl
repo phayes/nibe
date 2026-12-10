@@ -75,8 +75,8 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 /// absolute, so the scales' relative error can reach about
 /// 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-/// field of view, and up to about 25% at the ends of the allowed range. Most
-/// GPUs are far more accurate. For exact scales, build the matrix on the host.
+/// field of view, and up to about 25% at the ends of the allowed range.
+/// For exact scales, build the matrix on the host.
 ///
 /// Also requires `far / near` no larger than 2^16, about 65536. The depth
 /// scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
@@ -112,8 +112,8 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 /// absolute, so the scales' relative error can reach about
 /// 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-/// field of view, and up to about 25% at the ends of the allowed range. Most
-/// GPUs are far more accurate. For exact scales, build the matrix on the host.
+/// field of view, and up to about 25% at the ends of the allowed range.
+/// For exact scales, build the matrix on the host.
 @must_use
 public fn perspective_matrix_reversed(fov_y: f32, aspect: f32, near: f32, far: f32) -> mat4x4f {
     let range = far - near;
@@ -140,8 +140,8 @@ public fn perspective_matrix_reversed(fov_y: f32, aspect: f32, near: f32, far: f
 /// computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 /// absolute, so the scales' relative error can reach about
 /// 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-/// field of view, and up to about 25% at the ends of the allowed range. Most
-/// GPUs are far more accurate. For exact scales, build the matrix on the host.
+/// field of view, and up to about 25% at the ends of the allowed range.
+/// For exact scales, build the matrix on the host.
 @must_use
 public fn perspective_matrix_infinite_reversed(fov_y: f32, aspect: f32, near: f32) -> mat4x4f {
     return perspective_from_parts(perspective_scales(fov_y, aspect), 0.0, near);

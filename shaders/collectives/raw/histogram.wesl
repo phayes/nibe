@@ -283,13 +283,17 @@
 //! Keep every live histogram and cursor range disjoint. Other collectives can
 //! run between phases or reads as long as they preserve these words.
 //!
-//! After all invocations have finished reading or claiming, the words can be
-//! reused. Starting a new count with `histogram_begin` (including through
-//! `histogram`) or preparing cursors with `histogram_claim_start` supplies the
-//! barrier before overwriting the previous contents. Before overwriting the words
-//! in any other way, every invocation must pass a `workgroupBarrier()` after its
-//! last read or claim. When the words came from `arena_acquire`, `arena_release`
-//! supplies that barrier. Reusing the storage ends access to the previous histogram.
+//! Reuse the words only after all invocations have finished reading or claiming:
+//!
+//! - Starting a new count with `histogram_begin`, including through `histogram`,
+//!   supplies the barrier before overwriting the previous contents.
+//! - Preparing cursors with `histogram_claim_start` also supplies that barrier.
+//! - Releasing words acquired with `arena_acquire` through `arena_release`
+//!   supplies the barrier.
+//! - Before overwriting the words directly, every invocation must pass a
+//!   `workgroupBarrier()` after its last read or claim.
+//!
+//! Reusing the storage ends access to the previous histogram.
 //!
 //! @unstable
 //!

@@ -711,6 +711,14 @@ Fields:
 
 ### sdf_bend
 
+Bending stretches space, so the shape's distance at the returned point
+can exceed the true distance to the bent shape. Divide it by the
+factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
+ray-marching step.
+
+Dividing keeps steps safe but shortens them. A tighter bounding region
+gives a smaller factor and allows longer steps.
+
 <div class="nibe-variants" data-family="sdf_bend" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec2f">
@@ -739,16 +747,12 @@ everywhere and has the same distance from the origin as `point`. Keep
 the shape within `1 / abs(rate)` of the origin: farther out, space can
 fold over and the bend turns inside out.
 
-Bending stretches space, so the shape's distance at the returned point
-can exceed the true distance to the bent shape. Divide it by the
-factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
-ray-marching step. Here $`r`$ is the larger of two distances from
-the origin: that of `point`, and the largest of any point of the
-shape. To divide every step by the same factor, keep ray marching
-inside a region within a known distance of the origin, and use that
-distance as $`r`$. Dividing keeps steps safe but shortens them, most of
-all far from the origin, so a tight bounding region also makes
-marching faster.
+- Parameters: $`k`$ is `rate`. Choose $`r`$ as the larger of `point`'s
+  distance from the origin and the maximum distance of any point of the
+  shape from the origin.
+- Fixed bound: choose a region enclosing the shape and keep ray marching
+  inside it. Use the region's maximum distance from the origin as $`r`$
+  for every step.
 
 The angle is reduced by whole turns to the range from -π to π before
 rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
@@ -789,16 +793,12 @@ everywhere and has the same distance from the z axis as `point`. Keep
 the shape within `1 / abs(rate)` of the z axis: farther out, space can
 fold over and the bend turns inside out.
 
-Bending stretches space, so the shape's distance at the returned point
-can exceed the true distance to the bent shape. Divide it by the
-factor $`L = 1 + |k|\,r`$ to get a bound, for example when choosing a
-ray-marching step. Here $`r`$ is the larger of two distances from
-the z axis: that of `point`, and the largest of any point of the
-shape. To divide every step by the same factor, keep ray marching
-inside a region within a known distance of the z axis, and use that
-distance as $`r`$. Dividing keeps steps safe but shortens them, most of
-all far from the z axis, so a tight bounding region also makes
-marching faster.
+- Parameters: $`k`$ is `rate`. Choose $`r`$ as the larger of `point`'s
+  distance from the z axis and the maximum distance of any point of the
+  shape from the z axis.
+- Fixed bound: choose a region enclosing the shape and keep ray marching
+  inside it. Use the region's maximum distance from the z axis as $`r`$
+  for every step.
 
 The angle is reduced by whole turns to the range from -π to π before
 rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
@@ -1424,8 +1424,7 @@ The origin selects sector 0 and has `local` coordinates of zero.
 `local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
 radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
 each component is within about $`2^{-10}`$ times the length of `point`
-of the exact value, from WGSL's accuracy bound for `sin` and `cos`. Most
-GPUs are far more accurate.
+of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
 
 The sector is chosen from `point`'s angle as computed by `complex_arg`
 from `math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
@@ -1716,14 +1715,16 @@ ray-marching step:
 L = \frac{|k|\,r + \sqrt{k^2 r^2 + 4}}{2}
 ```
 
-Here $`k`$ is `rate`, and $`r`$ is the larger of two distances from the
-axis: that of `point`, and the largest of any point of the shape.
-$`1 + |k|\,r`$ is a simpler, slightly larger factor that also works.
-To divide every step by the same factor, keep ray marching inside a
-region within a known distance of the axis, such as a bounding
-cylinder, and use that distance as $`r`$. Dividing keeps steps safe but
-shortens them, most of all far from the axis, so a tight bounding
-region also makes marching faster.
+- Parameters: $`k`$ is `rate`. Choose $`r`$ as the larger of `point`'s
+  distance from the axis and the maximum distance of any point of the
+  shape from the axis.
+- Simpler bound: $`1 + |k|\,r`$ is a slightly larger factor that also works.
+- Fixed bound: choose a region enclosing the shape, such as a bounding
+  cylinder, and keep ray marching inside it. Use the region's maximum
+  distance from the axis as $`r`$ for every step.
+
+Dividing keeps steps safe but shortens them. A tighter bounding region
+gives a smaller factor and allows longer steps.
 
 The angle is reduced by whole turns to the range from -π to π before
 rotating, so the WGSL accuracy bound for `sin` and `cos` applies to

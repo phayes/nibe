@@ -481,7 +481,7 @@ zero.
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
 of 2^-24 radians.
-That is at most about 2.5e-4 radians; most GPUs are far more accurate.
+That is at most about 2.5e-4 radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, so the accuracy bound of `complex_arg`, which computes the angles,
@@ -534,7 +534,7 @@ flushed to zero:
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
 of 2^-24 radians.
-That is at most about 2.5e-4 radians; most GPUs are far more accurate.
+That is at most about 2.5e-4 radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, so the accuracy bound of `complex_arg`, which computes the angles,
@@ -567,8 +567,8 @@ through the y axis, keeping its height.
 
 Any finite azimuth is accepted, but the accuracy bound holds only for an
 azimuth from -π to π. There, the x and z components are within about 2^-11
-times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`;
-most GPUs are far more accurate. Outside that range WGSL gives no bound.
+times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`.
+Outside that range WGSL gives no bound.
 
 An azimuth of π from `cartesian_to_cylindrical` is the `f32` nearest π,
 which lies just above that range.
@@ -599,7 +599,7 @@ A negative radius reflects the result through the origin.
 Any finite angles are accepted, but the accuracy bound holds only for
 `polar` and `azimuth` from -π to π. There, each component is within about
 2^-10 times |`radius`| of the exact value, by WGSL's bound of 2^-11 for
-`sin` and `cos`; most GPUs are far more accurate. Outside that range WGSL
+`sin` and `cos`. Outside that range WGSL
 gives no bound.
 
 An angle of π from `cartesian_to_spherical` is the `f32` nearest π, which
@@ -971,8 +971,8 @@ The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
 computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-field of view, and up to about 25% at the ends of the allowed range. Most
-GPUs are far more accurate. For exact scales, build the matrix on the host.
+field of view, and up to about 25% at the ends of the allowed range.
+For exact scales, build the matrix on the host.
 
 Also requires `far / near` no larger than 2^16, about 65536. The depth
 scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
@@ -1014,8 +1014,8 @@ The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
 computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-field of view, and up to about 25% at the ends of the allowed range. Most
-GPUs are far more accurate. For exact scales, build the matrix on the host.
+field of view, and up to about 25% at the ends of the allowed range.
+For exact scales, build the matrix on the host.
 
 <div class="nibe-variants" data-family="perspective_matrix_infinite_reversed" data-axes="">
 
@@ -1053,8 +1053,8 @@ The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
 computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-field of view, and up to about 25% at the ends of the allowed range. Most
-GPUs are far more accurate. For exact scales, build the matrix on the host.
+field of view, and up to about 25% at the ends of the allowed range.
+For exact scales, build the matrix on the host.
 
 <div class="nibe-variants" data-family="perspective_matrix_reversed" data-axes="">
 
@@ -1204,7 +1204,7 @@ vector `axis`.
 Requires a unit-length `axis`, accurate to a few ULP, and an `angle` from
 -2π to 2π. Outside that range WGSL gives no accuracy bound for `sin` and
 `cos`. Each component is within about 2^-11 of the exact value by WGSL's
-bound for `sin` and `cos`; most GPUs are far more accurate.
+bound for `sin` and `cos`.
 
 <div class="nibe-variants" data-family="quat_from_axis_angle" data-axes="">
 
@@ -1423,8 +1423,8 @@ Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 
 The interpolation weights use `sin`, so by WGSL's bound each component's
 error is up to about 2^-10 divided by the sine of the angle between `a` and
-`b` (the quaternion angle, half the rotation angle between them). Most GPUs
-are far more accurate. For angles with small sines, `quat_nlerp` gives a
+`b` (the quaternion angle, half the rotation angle between them).
+For angles with small sines, `quat_nlerp` gives a
 more predictable error.
 
 <div class="nibe-variants" data-family="quat_slerp" data-axes="">
@@ -1456,8 +1456,7 @@ The axis is +x when the computed length of `q.xyz` is below 2^-51, about
 4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
 
 The angle is twice an angle from `angle_between` in `nibe_gpu::math::vector`,
-and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound,
-and far smaller on most GPUs.
+and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound.
 
 <div class="nibe-variants" data-family="quat_to_axis_angle" data-axes="">
 
@@ -1513,7 +1512,6 @@ For quaternions, see `nibe_gpu::transforms::quaternion`.
 
 The `sin` and `cos` that these functions use are accurate to about 2^-11 by
 WGSL's bound for angles from -π to π, and have no bound outside that range.
-Most GPUs are far more accurate.
 
 ### rotate_2d
 

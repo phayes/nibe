@@ -42,8 +42,8 @@
 /// computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
 /// absolute, so the scales' relative error can reach about
 /// 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
-/// field of view, and up to about 25% at the ends of the allowed range. Most
-/// GPUs are far more accurate. For exact scales, build the matrix on the host.
+/// field of view, and up to about 25% at the ends of the allowed range.
+/// For exact scales, build the matrix on the host.
 {%- endmacro %}
 {% macro perspective_domain() -%}
 {{ fov_domain() }}

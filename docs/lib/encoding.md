@@ -337,8 +337,7 @@ this function moves a direction to the equator at its azimuth, while
 Observed on an Apple M1 Max through Metal: decoding with
 `spherical_cap_decode` recovered directions inside the cap within 2^-19
 radians (about 1.9e-6), for cap angles from 10 to 180 degrees. This is not a
-guarantee for every input or device; WGSL allows `sin`, `cos` and `atan` far
-larger errors than most GPUs have.
+guarantee for every input or device.
 
 <div class="nibe-variants" data-family="spherical_cap_encode" data-axes="">
 

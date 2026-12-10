@@ -11,7 +11,6 @@
 //!
 //! The `sin` and `cos` that these functions use are accurate to about 2^-11 by
 //! WGSL's bound for angles from -π to π, and have no bound outside that range.
-//! Most GPUs are far more accurate.
 
 import nibe_gpu::transforms::quaternion::{quat_from_to, quat_to_mat3};
 

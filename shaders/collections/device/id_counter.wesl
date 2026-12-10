@@ -286,11 +286,18 @@
 //!
 //! Keep the counter's state to continue allocating new IDs in later dispatches.
 //! IDs remain unique across calls and dispatches until you reset the counter.
-//! Reset only between uses, after earlier allocations and accesses have finished.
-//! Set the next ID to zero to start over, or to the end of the retained items to
-//! append; clear the refused count for the next attempt. For a counter in an
-//! `IdCounterSet`, set its reserved word to the new next ID too. Resetting can issue old
-//! IDs again, so callers must no longer rely on their previous ownership.
+//!
+//! To reset a counter:
+//!
+//! 1. Wait until all earlier allocations and accesses have finished.
+//! 2. Set the next ID to zero to start over, or to the end of the retained
+//!    items to append.
+//! 3. Clear the refused count for the next attempt.
+//! 4. For a counter in an `IdCounterSet`, set its reserved word to the new
+//!    next ID too.
+//!
+//! Resetting can issue old IDs again, so callers must no longer rely on their
+//! previous ownership.
 //!
 //! The counter never releases individual IDs. A successful reservation stays
 //! allocated even if its caller later abandons the item. If an operation takes
