@@ -1206,7 +1206,9 @@ and `uv.y` is `v`; each runs from 0 to 1. `BilinearPatch` has four corner
 points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
 points each. Both come in `f32` and 2D, 3D, and 4D vectors. Partial
 derivatives are with respect to `u` and `v`, and `vec3f` patches also have
-a unit normal.
+a unit normal. The second partial derivatives, in `u` twice, `v` twice, and
+the mixed `u` and `v`, are inputs to the surface's curvature, together with
+the first derivatives and the normal.
 
 A point on an edge depends only on that edge's control points. So two
 patches join without a gap when they run along their shared edge in the
@@ -1224,7 +1226,7 @@ fn displaced(surface: BicubicBezierPatch_vec3f, uv: vec2f, offset: f32) -> vec3f
 
 ### BicubicBezierPatch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L77" title="View the first implementation of BicubicBezierPatch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L83" title="View the first implementation of BicubicBezierPatch on GitHub">Source</a></p>
 
 A bicubic Bézier patch: a surface shaped by a 4 × 4 grid of control points,
 given as four cubic Bézier rows.
@@ -1242,7 +1244,7 @@ its other twelve control points.
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L77" title="View BicubicBezierPatch_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L83" title="View BicubicBezierPatch_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct BicubicBezierPatch_f32 {
@@ -1277,7 +1279,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L253" title="View BicubicBezierPatch_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L353" title="View BicubicBezierPatch_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BicubicBezierPatch_vec2f {
@@ -1312,7 +1314,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L437" title="View BicubicBezierPatch_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L632" title="View BicubicBezierPatch_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BicubicBezierPatch_vec3f {
@@ -1347,7 +1349,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L621" title="View BicubicBezierPatch_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L911" title="View BicubicBezierPatch_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BicubicBezierPatch_vec4f {
@@ -1382,7 +1384,7 @@ Fields:
 
 ### BilinearPatch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L51" title="View the first implementation of BilinearPatch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L57" title="View the first implementation of BilinearPatch on GitHub">Source</a></p>
 
 A bilinear patch: the surface that blends its four corners, `p00` at
 `uv` = (0, 0), `p10` at (1, 0), `p01` at (0, 1), and `p11` at (1, 1).
@@ -1397,7 +1399,7 @@ lie in one plane, the surface is curved, a
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L51" title="View BilinearPatch_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L57" title="View BilinearPatch_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct BilinearPatch_f32 {
@@ -1432,7 +1434,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L227" title="View BilinearPatch_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L327" title="View BilinearPatch_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BilinearPatch_vec2f {
@@ -1467,7 +1469,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L411" title="View BilinearPatch_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L606" title="View BilinearPatch_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BilinearPatch_vec3f {
@@ -1502,7 +1504,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L595" title="View BilinearPatch_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L885" title="View BilinearPatch_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public struct BilinearPatch_vec4f {
@@ -1537,7 +1539,7 @@ Fields:
 
 ### bicubic_bezier_patch_derivative_u
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L184" title="View the first implementation of bicubic_bezier_patch_derivative_u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L203" title="View the first implementation of bicubic_bezier_patch_derivative_u on GitHub">Source</a></p>
 
 Returns the partial derivative of `surface` with respect to `u` at `uv`.
 
@@ -1554,7 +1556,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L184" title="View bicubic_bezier_patch_derivative_u_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L203" title="View bicubic_bezier_patch_derivative_u_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1567,7 +1569,7 @@ public fn bicubic_bezier_patch_derivative_u_f32(surface: BicubicBezierPatch_f32,
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L362" title="View bicubic_bezier_patch_derivative_u_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L476" title="View bicubic_bezier_patch_derivative_u_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1580,7 +1582,7 @@ public fn bicubic_bezier_patch_derivative_u_vec2f(surface: BicubicBezierPatch_ve
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L546" title="View bicubic_bezier_patch_derivative_u_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L755" title="View bicubic_bezier_patch_derivative_u_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1593,7 +1595,7 @@ public fn bicubic_bezier_patch_derivative_u_vec3f(surface: BicubicBezierPatch_ve
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L730" title="View bicubic_bezier_patch_derivative_u_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1034" title="View bicubic_bezier_patch_derivative_u_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1606,7 +1608,7 @@ public fn bicubic_bezier_patch_derivative_u_vec4f(surface: BicubicBezierPatch_ve
 
 ### bicubic_bezier_patch_derivative_v
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L205" title="View the first implementation of bicubic_bezier_patch_derivative_v on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L224" title="View the first implementation of bicubic_bezier_patch_derivative_v on GitHub">Source</a></p>
 
 Returns the partial derivative of `surface` with respect to `v` at `uv`.
 
@@ -1621,7 +1623,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L205" title="View bicubic_bezier_patch_derivative_v_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L224" title="View bicubic_bezier_patch_derivative_v_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1634,7 +1636,7 @@ public fn bicubic_bezier_patch_derivative_v_f32(surface: BicubicBezierPatch_f32,
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L386" title="View bicubic_bezier_patch_derivative_v_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L500" title="View bicubic_bezier_patch_derivative_v_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1647,7 +1649,7 @@ public fn bicubic_bezier_patch_derivative_v_vec2f(surface: BicubicBezierPatch_ve
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L570" title="View bicubic_bezier_patch_derivative_v_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L779" title="View bicubic_bezier_patch_derivative_v_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1660,7 +1662,7 @@ public fn bicubic_bezier_patch_derivative_v_vec3f(surface: BicubicBezierPatch_ve
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L754" title="View bicubic_bezier_patch_derivative_v_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1058" title="View bicubic_bezier_patch_derivative_v_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1673,7 +1675,7 @@ public fn bicubic_bezier_patch_derivative_v_vec4f(surface: BicubicBezierPatch_ve
 
 ### bicubic_bezier_patch_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L912" title="View the first implementation of bicubic_bezier_patch_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1296" title="View the first implementation of bicubic_bezier_patch_normal on GitHub">Source</a></p>
 
 Returns the unit normal of `surface` at `uv`.
 
@@ -1719,7 +1721,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L912" title="View bicubic_bezier_patch_normal_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1296" title="View bicubic_bezier_patch_normal_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1732,7 +1734,7 @@ public fn bicubic_bezier_patch_normal_vec3f(surface: BicubicBezierPatch_vec3f, u
 
 ### bicubic_bezier_patch_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L161" title="View the first implementation of bicubic_bezier_patch_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L180" title="View the first implementation of bicubic_bezier_patch_point on GitHub">Source</a></p>
 
 Returns the point of `surface` at `uv`.
 
@@ -1751,7 +1753,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L161" title="View bicubic_bezier_patch_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L180" title="View bicubic_bezier_patch_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1764,7 +1766,7 @@ public fn bicubic_bezier_patch_point_f32(surface: BicubicBezierPatch_f32, uv: ve
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L339" title="View bicubic_bezier_patch_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L453" title="View bicubic_bezier_patch_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1777,7 +1779,7 @@ public fn bicubic_bezier_patch_point_vec2f(surface: BicubicBezierPatch_vec2f, uv
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L523" title="View bicubic_bezier_patch_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L732" title="View bicubic_bezier_patch_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1790,7 +1792,7 @@ public fn bicubic_bezier_patch_point_vec3f(surface: BicubicBezierPatch_vec3f, uv
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L707" title="View bicubic_bezier_patch_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1011" title="View bicubic_bezier_patch_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1801,9 +1803,217 @@ public fn bicubic_bezier_patch_point_vec4f(surface: BicubicBezierPatch_vec4f, uv
 
 </div>
 
+### bicubic_bezier_patch_second_derivative_uu
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L249" title="View the first implementation of bicubic_bezier_patch_second_derivative_uu on GitHub">Source</a></p>
+
+Returns the second partial derivative of `surface` with respect to `u` at
+`uv`, `d²P/du²`.
+
+Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+along `v` = 1 that of `row3`. At the corner (0, 0) it is
+`6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+
+Requires `uv` in the unit square: both components from 0 to 1. Outside it
+the polynomial is extrapolated, with no accuracy bound.
+
+<div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_uu" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_f32">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L249" title="View bicubic_bezier_patch_second_derivative_uu_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_f32(surface: BicubicBezierPatch_f32, uv: vec2f) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec2f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L528" title="View bicubic_bezier_patch_second_derivative_uu_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec2f(surface: BicubicBezierPatch_vec2f, uv: vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec3f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L807" title="View bicubic_bezier_patch_second_derivative_uu_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec4f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1086" title="View bicubic_bezier_patch_second_derivative_uu_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec4f(surface: BicubicBezierPatch_vec4f, uv: vec2f) -> vec4f
+```
+
+</div>
+
+</div>
+
+### bicubic_bezier_patch_second_derivative_uv
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L302" title="View the first implementation of bicubic_bezier_patch_second_derivative_uv on GitHub">Source</a></p>
+
+Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+the partial derivative in `u` changes along `v`, and the reverse.
+
+At the corner (0, 0) it is
+`9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+
+Requires `uv` in the unit square: both components from 0 to 1. Outside it
+the polynomial is extrapolated, with no accuracy bound.
+
+<div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_f32">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L302" title="View bicubic_bezier_patch_second_derivative_uv_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_f32(surface: BicubicBezierPatch_f32, uv: vec2f) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec2f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L581" title="View bicubic_bezier_patch_second_derivative_uv_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec2f(surface: BicubicBezierPatch_vec2f, uv: vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec3f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L860" title="View bicubic_bezier_patch_second_derivative_uv_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec4f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1139" title="View bicubic_bezier_patch_second_derivative_uv_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec4f(surface: BicubicBezierPatch_vec4f, uv: vec2f) -> vec4f
+```
+
+</div>
+
+</div>
+
+### bicubic_bezier_patch_second_derivative_vv
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L275" title="View the first implementation of bicubic_bezier_patch_second_derivative_vv on GitHub">Source</a></p>
+
+Returns the second partial derivative of `surface` with respect to `v` at
+`uv`, `d²P/dv²`.
+
+At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+changes linearly with `v`.
+
+Requires `uv` in the unit square: both components from 0 to 1. Outside it
+the polynomial is extrapolated, with no accuracy bound.
+
+<div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_vv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_f32">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L275" title="View bicubic_bezier_patch_second_derivative_vv_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_f32(surface: BicubicBezierPatch_f32, uv: vec2f) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec2f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L554" title="View bicubic_bezier_patch_second_derivative_vv_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec2f(surface: BicubicBezierPatch_vec2f, uv: vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec3f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L833" title="View bicubic_bezier_patch_second_derivative_vv_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec4f">
+
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1112" title="View bicubic_bezier_patch_second_derivative_vv_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec4f(surface: BicubicBezierPatch_vec4f, uv: vec2f) -> vec4f
+```
+
+</div>
+
+</div>
+
 ### bilinear_patch_derivative_u
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L128" title="View the first implementation of bilinear_patch_derivative_u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L134" title="View the first implementation of bilinear_patch_derivative_u on GitHub">Source</a></p>
 
 Returns the partial derivative of `surface` with respect to `u` at `uv`.
 
@@ -1819,7 +2029,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L128" title="View bilinear_patch_derivative_u_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L134" title="View bilinear_patch_derivative_u_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1832,7 +2042,7 @@ public fn bilinear_patch_derivative_u_f32(surface: BilinearPatch_f32, uv: vec2f)
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L304" title="View bilinear_patch_derivative_u_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L404" title="View bilinear_patch_derivative_u_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1845,7 +2055,7 @@ public fn bilinear_patch_derivative_u_vec2f(surface: BilinearPatch_vec2f, uv: ve
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L488" title="View bilinear_patch_derivative_u_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L683" title="View bilinear_patch_derivative_u_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1858,7 +2068,7 @@ public fn bilinear_patch_derivative_u_vec3f(surface: BilinearPatch_vec3f, uv: ve
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L672" title="View bilinear_patch_derivative_u_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L962" title="View bilinear_patch_derivative_u_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1871,7 +2081,7 @@ public fn bilinear_patch_derivative_u_vec4f(surface: BilinearPatch_vec4f, uv: ve
 
 ### bilinear_patch_derivative_v
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L143" title="View the first implementation of bilinear_patch_derivative_v on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L149" title="View the first implementation of bilinear_patch_derivative_v on GitHub">Source</a></p>
 
 Returns the partial derivative of `surface` with respect to `v` at `uv`.
 
@@ -1887,7 +2097,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L143" title="View bilinear_patch_derivative_v_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L149" title="View bilinear_patch_derivative_v_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1900,7 +2110,7 @@ public fn bilinear_patch_derivative_v_f32(surface: BilinearPatch_f32, uv: vec2f)
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L320" title="View bilinear_patch_derivative_v_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L420" title="View bilinear_patch_derivative_v_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1913,7 +2123,7 @@ public fn bilinear_patch_derivative_v_vec2f(surface: BilinearPatch_vec2f, uv: ve
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L504" title="View bilinear_patch_derivative_v_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L699" title="View bilinear_patch_derivative_v_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1926,7 +2136,7 @@ public fn bilinear_patch_derivative_v_vec3f(surface: BilinearPatch_vec3f, uv: ve
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L688" title="View bilinear_patch_derivative_v_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L978" title="View bilinear_patch_derivative_v_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1939,7 +2149,7 @@ public fn bilinear_patch_derivative_v_vec4f(surface: BilinearPatch_vec4f, uv: ve
 
 ### bilinear_patch_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L864" title="View the first implementation of bilinear_patch_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1249" title="View the first implementation of bilinear_patch_normal on GitHub">Source</a></p>
 
 Returns the unit normal of `surface` at `uv`.
 
@@ -1986,7 +2196,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L864" title="View bilinear_patch_normal_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1249" title="View bilinear_patch_normal_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1999,7 +2209,7 @@ public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -
 
 ### bilinear_patch_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L108" title="View the first implementation of bilinear_patch_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L114" title="View the first implementation of bilinear_patch_point on GitHub">Source</a></p>
 
 Returns the point of `surface` at `uv`.
 
@@ -2022,7 +2232,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L108" title="View bilinear_patch_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L114" title="View bilinear_patch_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2035,7 +2245,7 @@ public fn bilinear_patch_point_f32(surface: BilinearPatch_f32, uv: vec2f) -> f32
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L284" title="View bilinear_patch_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L384" title="View bilinear_patch_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2048,7 +2258,7 @@ public fn bilinear_patch_point_vec2f(surface: BilinearPatch_vec2f, uv: vec2f) ->
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L468" title="View bilinear_patch_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L663" title="View bilinear_patch_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2061,11 +2271,78 @@ public fn bilinear_patch_point_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) ->
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L652" title="View bilinear_patch_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L942" title="View bilinear_patch_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn bilinear_patch_point_vec4f(surface: BilinearPatch_vec4f, uv: vec2f) -> vec4f
+```
+
+</div>
+
+</div>
+
+### bilinear_patch_second_derivative_uv
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L163" title="View the first implementation of bilinear_patch_second_derivative_uv on GitHub">Source</a></p>
+
+Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+
+It is zero when the corners form a parallelogram. The second
+derivatives in `u` twice and in `v` twice are zero everywhere, because the
+patch is linear in each parameter.
+
+<div class="nibe-variants" data-family="bilinear_patch_second_derivative_uv" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_f32">
+
+#### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L163" title="View bilinear_patch_second_derivative_uv_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_patch_second_derivative_uv_f32(surface: BilinearPatch_f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec2f">
+
+#### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L435" title="View bilinear_patch_second_derivative_uv_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec2f(surface: BilinearPatch_vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec3f">
+
+#### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L714" title="View bilinear_patch_second_derivative_uv_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec3f(surface: BilinearPatch_vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec4f">
+
+#### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L993" title="View bilinear_patch_second_derivative_uv_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec4f(surface: BilinearPatch_vec4f) -> vec4f
 ```
 
 </div>

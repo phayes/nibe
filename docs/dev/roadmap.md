@@ -614,32 +614,35 @@ mesh-specific and stay in MOPMesh.
 
     Done: `curve` (quadratic and cubic Bézier with derivatives and de Casteljau
     split, Hermite and Catmull–Rom, arc length by Gauss–Legendre quadrature,
-    rotation-minimizing frames, bilinear and bicubic Bézier patches with partial
-    derivatives and normals) and `noise` (split coordinates; gradient, 1D to 3D
-    value, seeded simplex, cellular and periodic noise; 2D and 3D fBm, ridged,
+    rotation-minimizing frames, bilinear and bicubic Bézier patches with first
+    and second partial derivatives and normals) and `noise` (split coordinates; gradient, 1D to 3D
+    value, seeded simplex, cellular, and periodic gradient and value noise; 2D and 3D fBm, ridged,
     turbulence and domain warp, and 2D derivative-damped fBm), and `colour` (sRGB transfer curves extended to
     negative values, with `vec4f` variants that leave alpha unchanged,
     Rec. 709 luminance, cosine palette, and in `colour::adjust` retinting,
-    luminance-preserving tint and luminance banding). See the
+    luminance-preserving tint and luminance banding; HSL and HSV with hue
+    rotation and shorter-arc hue blending in `colour::hsl_hsv`; Reinhard,
+    extended and luminance Reinhard, Narkowicz's ACES fit, Hable and
+    exponential tone mapping in `colour::tone_map`), and `signal::window`
+    (sine, Hann, Hamming, Blackman, Blackman–Harris, Nuttall,
+    Blackman–Nuttall, flat top, Tukey, triangular, Welch, Gaussian and Lanczos
+    windows). See the
     [procgena porting plan](roadmap_procgena.md) for deviations and what
     remains from procgena.
 
     Remaining:
 
     - numerics — Root finding, numerical integration, optimization and differential equation solvers.
-    - signal — Fourier transforms, convolution, correlation and window functions.
+    - signal — Fourier transforms, convolution and correlation. Window
+      functions are done in `signal::window`.
     - curve — Follow-ups to `curve::bezier_patch`:
-      - Next: public bicubic second derivatives (`uu`, `vv` and the mixed
-        `uv`) for curvature, matching `curve::bezier`'s
-        `*_second_derivative`, and the constant mixed derivative of a
-        bilinear patch (its `uu` and `vv` are zero).
+      - Waiting for a user who needs it: Gaussian and mean curvature from the
+        first and second derivatives and the normal.
       - Considered and dropped: one evaluator returning the point and both
         partial derivatives together. The separate calls repeat the same row
         evaluations, which the compiler can share after inlining, so it would
         add result types for no measured gain.
     - noise — Follow-ups:
-      - Next: periodic (tileable) value noise in 1D to 3D, with gradients
-        and the 2D and 3D split forms, following `gradient_noise_periodic`.
       - Waiting for a user who needs it: a second derivative for 1D value
         noise; ping-pong and weighted-strength fractal sums.
       - Waiting for a benchmark: a vector-valued gradient noise that shares
@@ -648,8 +651,9 @@ mesh-specific and stay in MOPMesh.
         flow fields, but the saving is unmeasured.
       - Considered and dropped: two-level and progressive warps. They are
         the existing warp applied to an already-warped position, a composition recipe.
-    - colour — Other colour spaces (HSL and HSV are done in
-      `colour::hsl_hsv`), blending and tone mapping. Follow-ups to
+    - colour — Other colour spaces and blending. Follow-ups to
+      `colour::tone_map`: Stephen Hill's matrix-based ACES fit, and newer
+      curves such as AgX. Follow-ups to
       `colour::transfer` and `colour::palette`: faster sRGB approximations
       without `pow`, and a band-limited cosine palette that takes the phase
       width as an argument. A 256-entry table decode for the packed helpers
@@ -699,7 +703,10 @@ mesh-specific and stay in MOPMesh.
       Easing is in `math::interpolation`; its elastic curves use the
       glsl-easings form, so Penner's period-0.3 elastic form remains, along
       with named constants for Penner's back overshoots and out-in variants.
-    - light — BRDFs, Fresnel, attenuation and physically based shading.
+    - light — BRDFs and physically based shading. Fresnel terms are done in
+      `light::fresnel` (Schlick, exact dielectric and conductor, and
+      index-of-refraction conversions), and inverse-square falloff with a
+      range window in `light::attenuation`.
     - draw — Analytical shapes, strokes, fills and antialiasing.
 
     ## Full Lib

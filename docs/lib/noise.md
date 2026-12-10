@@ -2257,6 +2257,8 @@ the position to choose their size.
 - `value_noise_split` takes a split coordinate from `nibe_gpu::noise::split`,
   and keeps full detail at any distance from the origin. It's available in
   2D and 3D only.
+- The `_periodic` versions repeat every whole number of cells you choose
+  along each axis, for textures that tile seamlessly.
 - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
   or in 1D the derivative.
 
@@ -2276,7 +2278,7 @@ The same position and seed give the same result on every device, up to
 
 ### value_noise
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L118" title="View the first implementation of value_noise on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L177" title="View the first implementation of value_noise on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise" data-axes="type">
 
@@ -2284,7 +2286,7 @@ The same position and seed give the same result on every device, up to
 
 #### `nibe_gpu::noise::value::value_noise_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L118" title="View value_noise_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L177" title="View value_noise_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2306,7 +2308,7 @@ the position is already rounded to 2^-7 of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L188" title="View value_noise_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L241" title="View value_noise_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2328,7 +2330,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L267" title="View value_noise_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L302" title="View value_noise_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2350,7 +2352,7 @@ split version there.
 
 ### value_noise_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L136" title="View the first implementation of value_noise_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L195" title="View the first implementation of value_noise_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_grad" data-axes="type">
 
@@ -2358,7 +2360,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_grad_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L136" title="View value_noise_grad_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L195" title="View value_noise_grad_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2382,7 +2384,7 @@ the position is already rounded to 2^-7 of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_grad_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L204" title="View value_noise_grad_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L257" title="View value_noise_grad_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2405,7 +2407,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L283" title="View value_noise_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L318" title="View value_noise_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2426,9 +2428,285 @@ split version there.
 
 </div>
 
+### value_noise_periodic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L342" title="View the first implementation of value_noise_periodic on GitHub">Source</a></p>
+
+<div class="nibe-variants" data-family="value_noise_periodic" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_f32">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L342" title="View value_noise_periodic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_f32(position: f32, period: i32, seed: u32) -> f32
+```
+
+Returns 1D value noise at `position` for `seed`, repeating every `period`
+units.
+
+The noise takes the same value and derivative at `position` and at
+`position` moved by any whole number of periods, so it tiles seamlessly, and
+its derivative stays continuous across the seam. Within one period it's the
+same kind of noise as `value_noise`, and equal to it from `0` to
+`period - 1`. With a period of `1` the noise is constant.
+
+The result is from `-1` to below `1`, up to rounding, and equals the lattice
+value at each lattice point. It has continuous first and second derivatives.
+
+Requires `period` to be at least `1`.
+
+Requires finite `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+the position is already rounded to 2^-7 of a cell.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec2f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L437" title="View value_noise_periodic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u32) -> f32
+```
+
+Returns 2D value noise at `position` for `seed`, repeating every
+`period` units along each axis.
+
+The same as `value_noise_periodic_split` at `split_from(position)`.
+Requires every `period` component to be at least `1`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec3f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L529" title="View value_noise_periodic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u32) -> f32
+```
+
+Returns 3D value noise at `position` for `seed`, repeating every
+`period` units along each axis.
+
+The same as `value_noise_periodic_split` at `split_from(position)`.
+Requires every `period` component to be at least `1`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
+
+</div>
+
+</div>
+
+### value_noise_periodic_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L362" title="View the first implementation of value_noise_periodic_grad on GitHub">Source</a></p>
+
+<div class="nibe-variants" data-family="value_noise_periodic_grad" data-axes="type">
+
+<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_f32">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_grad_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L362" title="View value_noise_periodic_grad_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_grad_f32(position: f32, period: i32, seed: u32) -> vec2f
+```
+
+Returns 1D value noise at `position` for `seed`, repeating every `period`
+units, with its derivative: `(value, d/dx)`.
+
+The value is the same as `value_noise_periodic` gives, up to rounding. The
+derivative is the rate of change per cell, and is zero at lattice points.
+For noise sampled at `position * k`, multiply the derivative by `k`.
+
+Requires `period` to be at least `1`.
+
+Requires finite `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+the position is already rounded to 2^-7 of a cell.
+
+</div>
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec2f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_grad_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L454" title="View value_noise_periodic_grad_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_grad_vec2f(position: vec2f, period: vec2i, seed: u32) -> vec3f
+```
+
+Returns 2D value noise at `position` for `seed`, repeating every
+`period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
+
+The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+Requires every `period` component to be at least `1`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec3f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_grad_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L546" title="View value_noise_periodic_grad_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_grad_vec3f(position: vec3f, period: vec3i, seed: u32) -> vec4f
+```
+
+Returns 3D value noise at `position` for `seed`, repeating every
+`period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+Requires every `period` component to be at least `1`.
+
+Requires finite `position` with every component above the `i32` minimum and
+below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+split version there.
+
+</div>
+
+</div>
+
+### value_noise_periodic_split
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L395" title="View the first implementation of value_noise_periodic_split on GitHub">Source</a></p>
+
+The result is from `-1` to below `1`, up to rounding, and equals the lattice
+value at each lattice point. It has continuous first and second derivatives.
+
+The noise repeats every `period` cells along each axis: it takes the same
+value and gradient at `p` and at `p` moved by any whole number of periods,
+so it tiles seamlessly, and its gradient stays continuous across the seam.
+Within one period it's the same kind of noise as `value_noise_split`, and
+equal to it where the whole cell, far corner included, lies from `0` to
+`period - 1`. Along an axis with a period of `1` the noise is constant.
+
+Requires every `period` component to be at least `1`. Every `i32` cell is
+accepted.
+
+<div class="nibe-variants" data-family="value_noise_periodic_split" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec2f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_split_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L395" title="View value_noise_periodic_split_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, seed: u32) -> f32
+```
+
+Returns 2D value noise at split coordinate `p` for `seed`,
+repeating every `period` cells.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec3f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_split_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L487" title="View value_noise_periodic_split_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, seed: u32) -> f32
+```
+
+Returns 3D value noise at split coordinate `p` for `seed`,
+repeating every `period` cells.
+
+</div>
+
+</div>
+
+### value_noise_periodic_split_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L419" title="View the first implementation of value_noise_periodic_split_grad on GitHub">Source</a></p>
+
+The value is the same as `value_noise_periodic_split` gives, up to rounding.
+The gradient is the rate of change per cell, along each axis, and is zero at
+lattice points.
+
+The noise repeats every `period` cells along each axis: it takes the same
+value and gradient at `p` and at `p` moved by any whole number of periods,
+so it tiles seamlessly, and its gradient stays continuous across the seam.
+Within one period it's the same kind of noise as `value_noise_split`, and
+equal to it where the whole cell, far corner included, lies from `0` to
+`period - 1`. Along an axis with a period of `1` the noise is constant.
+
+Requires every `period` component to be at least `1`. Every `i32` cell is
+accepted.
+
+<div class="nibe-variants" data-family="value_noise_periodic_split_grad" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec2f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_split_grad_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L419" title="View value_noise_periodic_split_grad_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, seed: u32) -> vec3f
+```
+
+Returns 2D value noise at split coordinate `p` for `seed`,
+repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec3f">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_split_grad_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L511" title="View value_noise_periodic_split_grad_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, seed: u32) -> vec4f
+```
+
+Returns 3D value noise at split coordinate `p` for `seed`,
+repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+
+</div>
+
+</div>
+
 ### value_noise_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L151" title="View the first implementation of value_noise_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L210" title="View the first implementation of value_noise_split on GitHub">Source</a></p>
 
 The result is from `-1` to below `1`, up to rounding, and equals the lattice
 value at each lattice point. It has continuous first and second derivatives.
@@ -2439,7 +2717,7 @@ value at each lattice point. It has continuous first and second derivatives.
 
 #### `nibe_gpu::noise::value::value_noise_split_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L151" title="View value_noise_split_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L210" title="View value_noise_split_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2457,7 +2735,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::value::value_noise_split_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L218" title="View value_noise_split_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L271" title="View value_noise_split_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2475,7 +2753,7 @@ far corners can be addressed.
 
 ### value_noise_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L169" title="View the first implementation of value_noise_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L226" title="View the first implementation of value_noise_split_grad on GitHub">Source</a></p>
 
 The value is the same as `value_noise_split` gives, up to rounding. The
 gradient is the rate of change per cell, along each axis, and is zero at
@@ -2487,7 +2765,7 @@ lattice points.
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L169" title="View value_noise_split_grad_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L226" title="View value_noise_split_grad_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2506,7 +2784,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L239" title="View value_noise_split_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L287" title="View value_noise_split_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

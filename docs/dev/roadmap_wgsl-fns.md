@@ -232,8 +232,8 @@ Follow-ups noted while porting the Phase 5 and 6 rows, each waiting on a need:
   whose distance doesn't change along the axis; an exact bend into a ring.
 - `filtering::dither`: a cheaper variant that adds the centred offset and
   leaves the rounding to an 8-bit target; a strength parameter.
-- `colour::hsl_hsv`: hue rotation and blending along the shorter arc, HWB,
-  and `vec4f` variants that pass alpha through.
+- `colour::hsl_hsv`: HWB. Hue rotation, shorter-arc hue blending and `vec4f`
+  conversions are done.
 
 No wgsl-fns function targets bits, memory, compute, atomic, linalg, encoding,
 rand, stats, diff, geom, collections, spatial, numerics, sampling, filtering, light

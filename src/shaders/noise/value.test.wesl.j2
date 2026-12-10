@@ -129,18 +129,10 @@ fn test_value_noise_position_vec3f() -> vec2<bool> {
 const fd_h = 0.0078125;
 const fd_tol = 0.003;
 
-fn shifted_vec2f(p: Split_vec2f, step: vec2f) -> Split_vec2f {
-    return Split_vec2f(p.cell, p.fraction + step);
-}
-
-fn shifted_vec3f(p: Split_vec3f, step: vec3f) -> Split_vec3f {
-    return Split_vec3f(p.cell, p.fraction + step);
-}
-
 {% from "testing/central_differences.j2" import define_central_gradient %}
 {% for v in ["vec2f", "vec3f"] %}
 {% call(e) define_central_gradient("central_grad_" ~ v, "Split_" ~ v, v, v[3] | int, "fd_h", ", seed: u32") -%}
-value_noise_split_{{ v }}(shifted_{{ v }}(p, {{ e }}), seed)
+value_noise_split_{{ v }}(Split_{{ v }}(p.cell, p.fraction + {{ e }}), seed)
 {%- endcall %}
 
 {% endfor %}

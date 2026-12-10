@@ -186,21 +186,13 @@ fn test_value_noise_position_vec3f() -> vec2<bool> {
 const fd_h = 0.0078125;
 const fd_tol = 0.003;
 
-fn shifted_vec2f(p: Split_vec2f, step: vec2f) -> Split_vec2f {
-    return Split_vec2f(p.cell, p.fraction + step);
-}
-
-fn shifted_vec3f(p: Split_vec3f, step: vec3f) -> Split_vec3f {
-    return Split_vec3f(p.cell, p.fraction + step);
-}
-
 fn central_grad_vec2f(p: Split_vec2f, seed: u32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = fd_h;
-        g[k] = value_noise_split_vec2f(shifted_vec2f(p, e), seed)
-            - value_noise_split_vec2f(shifted_vec2f(p, -e), seed);
+        g[k] = value_noise_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed)
+            - value_noise_split_vec2f(Split_vec2f(p.cell, p.fraction + -e), seed);
     }
     return g / (2.0 * fd_h);
 }
@@ -210,8 +202,8 @@ fn central_grad_vec3f(p: Split_vec3f, seed: u32) -> vec3f {
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = fd_h;
-        g[k] = value_noise_split_vec3f(shifted_vec3f(p, e), seed)
-            - value_noise_split_vec3f(shifted_vec3f(p, -e), seed);
+        g[k] = value_noise_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed)
+            - value_noise_split_vec3f(Split_vec3f(p.cell, p.fraction + -e), seed);
     }
     return g / (2.0 * fd_h);
 }
