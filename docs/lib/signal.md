@@ -512,7 +512,7 @@ a `position` of $`p`$. It is `0.08` at both ends and `1` at the centre.
 Periodic Hamming windows that overlap by half their length add up to
 `1.08`.
 
-Its highest side lobe is at -42 dB (Harris 1978).
+Its highest side lobe is at about -42.7 dB (Harris 1978 rounds it to -43).
 
 Requires `position` from `0` to `1`.
 

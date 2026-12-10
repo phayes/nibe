@@ -199,7 +199,7 @@ const lanczos_b7 = lanczos_b6
 /// Periodic Hamming windows that overlap by half their length add up to
 /// `1.08`.
 ///
-/// Its highest side lobe is at -42 dB (Harris 1978).
+/// Its highest side lobe is at about -42.7 dB (Harris 1978 rounds it to -43).
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -561,7 +561,7 @@ const lanczos_b7 = lanczos_b6
 /// Periodic Hamming windows that overlap by half their length add up to
 /// `1.08`.
 ///
-/// Its highest side lobe is at -42 dB (Harris 1978).
+/// Its highest side lobe is at about -42.7 dB (Harris 1978 rounds it to -43).
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -945,7 +945,7 @@ const lanczos_b7 = lanczos_b6
 /// Periodic Hamming windows that overlap by half their length add up to
 /// `1.08`.
 ///
-/// Its highest side lobe is at -42 dB (Harris 1978).
+/// Its highest side lobe is at about -42.7 dB (Harris 1978 rounds it to -43).
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -1329,7 +1329,7 @@ const lanczos_b7 = lanczos_b6
 /// Periodic Hamming windows that overlap by half their length add up to
 /// `1.08`.
 ///
-/// Its highest side lobe is at -42 dB (Harris 1978).
+/// Its highest side lobe is at about -42.7 dB (Harris 1978 rounds it to -43).
 ///
 /// Requires `position` from `0` to `1`.
 ///
