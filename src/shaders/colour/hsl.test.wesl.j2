@@ -1,4 +1,4 @@
-import nibe_gpu::colour::hsl_hsv::{hsl_to_rgb_vec3f, rgb_to_hsl_vec3f};
+import nibe_gpu::colour::hsl_hsv::{hsl_to_rgb_vec3f, hsl_to_rgb_vec4f, rgb_to_hsl_vec3f, rgb_to_hsl_vec4f};
 import nibe_gpu::math::float::comparison::{approx_eq_each_vec3f, approx_eq_rel_f32, approx_eq_vec2f, approx_eq_vec3f};
 
 // Expected values were worked out by hand and checked in double precision
@@ -217,5 +217,33 @@ fn test_hsl_round_trip_vec3f() -> vec2<bool> {
     return vec2(
         approx_eq_vec3f(rgb_to_hsl_vec3f(hsl_to_rgb_vec3f(pale)), pale, 2e-5, 0.0),
         approx_eq_vec3f(rgb_to_hsl_vec3f(hsl_to_rgb_vec3f(dark)), dark, 2e-5, 0.0),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_hsl_to_rgb_keeps_alpha_vec4f() -> vec4<bool> {
+    // Hue, saturation, and lightness convert as in
+    // `test_hsl_to_rgb_orange_vec3f`; alpha comes back exactly, even outside
+    // [0, 1].
+    let result = hsl_to_rgb_vec4f(vec4f(1.0 / 12.0, 0.5, 0.25, 2.0));
+    let negative_alpha = hsl_to_rgb_vec4f(vec4f(0.0, 1.0, 0.25, -0.75));
+    return vec4(
+        approx_eq_vec3f(result.rgb, vec3f(0.375, 0.25, 0.125), rgb_tol, 0.0),
+        result.a == 2.0,
+        approx_eq_vec3f(negative_alpha.rgb, vec3f(0.5, 0.0, 0.0), rgb_tol, 0.0),
+        negative_alpha.a == -0.75,
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_rgb_to_hsl_keeps_alpha_vec4f() -> vec4<bool> {
+    // The inverse of `test_hsl_to_rgb_keeps_alpha_vec4f`, with other alphas.
+    let result = rgb_to_hsl_vec4f(vec4f(0.375, 0.25, 0.125, 0.6));
+    let negative_alpha = rgb_to_hsl_vec4f(vec4f(0.5, 0.0, 0.0, -3.5));
+    return vec4(
+        approx_eq_vec3f(result.xyz, vec3f(1.0 / 12.0, 0.5, 0.25), hsl_tol, 0.0),
+        result.w == 0.6,
+        approx_eq_vec3f(negative_alpha.xyz, vec3f(0.0, 1.0, 0.25), hsl_tol, 0.0),
+        negative_alpha.w == -3.5,
     );
 }
