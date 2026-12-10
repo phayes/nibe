@@ -246,10 +246,10 @@ public fn tone_map_reinhard_extended_luminance_{{ t.name }}(value: {{ t.wgsl }},
 /// reaches `1` at an input of about `7.24`; larger inputs return `1`. `0`
 /// maps to `0` and `1` to about `0.804`.
 ///
-/// It approximates the ACES reference rendering and Rec. 709 display
-/// transforms, to within about `0.014`, with the input already brightened.
-/// Multiply the input by `0.6` first to match the exposure of the reference
-/// transforms. It maps each channel on its own, with no change of colour
+/// It is a fit to the ACES reference rendering and output transforms, with a
+/// maximum fit error of `0.0138` as published, and with the input already
+/// brightened so that `1` maps to about `0.8`. Multiply the input by `0.6`
+/// first to match the exposure of the original ACES curve. It maps each channel on its own, with no change of colour
 /// space, so bright saturated colours come out more saturated than in a
 /// colour-managed ACES pipeline.
 ///
