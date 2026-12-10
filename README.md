@@ -142,4 +142,6 @@ AI use is allowed for the following:
 
  - Code exploration and understanding
  - Generating tests
- - Creating normal code / function blocks as long as the code is then reviewed by a human. 
+ - Creating normal code / function blocks as long as the code is then reviewed by a human.
+
+**AI Usage / Status Disclosure:** Currently nibe library code is only about 30% human reviewed and vetted at this point. Much more attention has been put on API surfaces and interactions between components than the underlying function body code. We expect this to fluctuate as we rapidly expand coverage, and then slowly converge to 100% as the project reaches maturity. 
