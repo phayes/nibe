@@ -1,0 +1,186 @@
+import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32, approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
+{% for name in ["tukey", "triangular", "welch", "gaussian", "lanczos"] %}
+{% for t in types(kind="float") %}
+import nibe_gpu::signal::window::{{ name }}_window_{{ t.name }};
+{% endfor %}
+{% endfor %}
+
+// Reference values use 30-digit arithmetic (mpmath 1.3), rounded to `f32`.
+
+// The documented `sin` error bound of the Tukey taper, 2 * 2^-11, plus 1e-6
+// for rounding.
+const tukey_tolerance = 2.0 / 2048.0 + 1e-6;
+
+// The documented bound of the Lanczos window.
+const lanczos_tolerance = 1.0 / 4194304.0;
+
+// `exp` is within a few ULP, and its argument a few ULP of its size, so a
+// relative tolerance of 1e-6 covers both at these small arguments.
+const gaussian_tolerance = 1e-6;
+
+// With a taper of `0.5`, each end tapers over a quarter of the window: a Hann
+// rise of `sin²(2πp)` up to `0.25`, then exactly `1`.
+@expects(array<bool, 7>(true, true, true, true, true, true, true))
+fn test_tukey_window_values_f32() -> array<bool, 7> {
+    return array(
+        approx_eq_abs_f32(tukey_window_f32(0.0, 0.5), 0.0, tukey_tolerance),
+        approx_eq_abs_f32(tukey_window_f32(0.0625, 0.5), 0.14644662, tukey_tolerance),
+        approx_eq_abs_f32(tukey_window_f32(0.125, 0.5), 0.5, tukey_tolerance),
+        tukey_window_f32(0.25, 0.5) == 1.0,
+        tukey_window_f32(0.5, 0.5) == 1.0,
+        tukey_window_f32(0.75, 0.5) == 1.0,
+        approx_eq_abs_f32(tukey_window_f32(0.9375, 0.5), 0.14644662, tukey_tolerance),
+    );
+}
+
+// A taper of `1` is the Hann window, `sin²(πp)`, with exactly `1` at the
+// centre.
+@expects(vec3<bool>(true))
+fn test_tukey_window_full_taper_f32() -> vec3<bool> {
+    return vec3(
+        approx_eq_abs_f32(tukey_window_f32(0.125, 1.0), 0.14644662, tukey_tolerance),
+        approx_eq_abs_f32(tukey_window_f32(0.875, 1.0), 0.14644662, tukey_tolerance),
+        tukey_window_f32(0.5, 1.0) == 1.0,
+    );
+}
+
+// A tiny taper is flat right up to its ends.
+@expects(vec3<bool>(true))
+fn test_tukey_window_narrow_taper_f32() -> vec3<bool> {
+    return vec3(
+        tukey_window_f32(0.001, 0.001) == 1.0,
+        approx_eq_abs_f32(tukey_window_f32(0.00025, 0.001), 0.5, tukey_tolerance),
+        approx_eq_abs_f32(tukey_window_f32(1.0, 0.001), 0.0, tukey_tolerance),
+    );
+}
+{% set tukey_lanes = [["0.125", "0.5", "0.5"], ["0.125", "1.0", "0.14644662"], ["0.25", "0.25", "1.0"], ["0.875", "1.0", "0.14644662"]] %}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{% set lanes = tukey_lanes[:t.lanes] %}
+
+// Each lane has its own position and taper.
+@expects({{ t.mask }}(true))
+fn test_tukey_window_values_{{ t.name }}() -> {{ t.mask }} {
+    let position = {{ t.wgsl }}({% for l in lanes %}{{ l[0] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let taper = {{ t.wgsl }}({% for l in lanes %}{{ l[1] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let expected = {{ t.wgsl }}({% for l in lanes %}{{ l[2] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    return approx_eq_each_{{ t.name }}(tukey_window_{{ t.name }}(position, taper), expected, tukey_tolerance, 0.0);
+}
+{% endfor %}
+
+// The triangular window is exact: doubling the distance to the nearer end.
+@expects(array<f32, 7>(0.0, 0.2, 0.5, 1.0, 0.5, 0.25, 0.0))
+fn test_triangular_window_values_f32() -> array<f32, 7> {
+    return array(
+        triangular_window_f32(0.0),
+        triangular_window_f32(0.1),
+        triangular_window_f32(0.25),
+        triangular_window_f32(0.5),
+        triangular_window_f32(0.75),
+        triangular_window_f32(0.875),
+        triangular_window_f32(1.0),
+    );
+}
+{% for t in types(kind="float") if t.lanes > 1 %}
+
+@expects({{ literal(t, [0.125, 1.0, 0.5, 0.0][:t.lanes]) }})
+fn test_triangular_window_values_{{ t.name }}() -> {{ t.wgsl }} {
+    return triangular_window_{{ t.name }}({{ literal(t, [0.0625, 0.5, 0.75, 1.0][:t.lanes]) }});
+}
+{% endfor %}
+
+// `4q(1 - q)` is exact at these positions.
+@expects(array<f32, 6>(0.0, 0.4375, 0.75, 1.0, 0.75, 0.0))
+fn test_welch_window_values_f32() -> array<f32, 6> {
+    return array(
+        welch_window_f32(0.0),
+        welch_window_f32(0.125),
+        welch_window_f32(0.25),
+        welch_window_f32(0.5),
+        welch_window_f32(0.75),
+        welch_window_f32(1.0),
+    );
+}
+{% for t in types(kind="float") if t.lanes > 1 %}
+
+@expects({{ literal(t, [0.234375, 1.0, 0.4375, 0.0][:t.lanes]) }})
+fn test_welch_window_values_{{ t.name }}() -> {{ t.wgsl }} {
+    return welch_window_{{ t.name }}({{ literal(t, [0.0625, 0.5, 0.875, 0.0][:t.lanes]) }});
+}
+{% endfor %}
+
+// With `sigma` of `0.25`, a position `0.25` from the centre is one standard
+// deviation out, `exp(-1/2)`, and an end is two, `exp(-2)`.
+@expects(array<bool, 5>(true, true, true, true, true))
+fn test_gaussian_window_values_f32() -> array<bool, 5> {
+    return array(
+        approx_eq_rel_f32(gaussian_window_f32(0.5, 0.25), 1.0, gaussian_tolerance),
+        approx_eq_rel_f32(gaussian_window_f32(0.25, 0.25), 0.60653067, gaussian_tolerance),
+        approx_eq_rel_f32(gaussian_window_f32(0.75, 0.25), 0.60653067, gaussian_tolerance),
+        approx_eq_rel_f32(gaussian_window_f32(0.0, 0.25), 0.13533528, gaussian_tolerance),
+        approx_eq_rel_f32(gaussian_window_f32(1.0, 0.25), 0.13533528, gaussian_tolerance),
+    );
+}
+
+// A narrow bell, `sigma` of 2^-7: two standard deviations out, at
+// `0.5 - 2^-6`, the window is `exp(-2)`. The ends are 64 standard deviations
+// out, where the exact value, `exp(-2048)`, is far below the smallest `f32`,
+// so the result is exactly `0`.
+@expects(array<bool, 3>(true, true, true))
+fn test_gaussian_window_narrow_f32() -> array<bool, 3> {
+    let sigma = 0.0078125;
+    return array(
+        approx_eq_rel_f32(gaussian_window_f32(0.484375, sigma), 0.13533528, gaussian_tolerance),
+        gaussian_window_f32(0.0, sigma) == 0.0,
+        gaussian_window_f32(1.0, sigma) == 0.0,
+    );
+}
+{% set gaussian_lanes = [["0.25", "0.25", "0.60653067"], ["0.0", "0.5", "0.60653067"], ["0.375", "0.25", "0.8824969"], ["1.0", "0.25", "0.13533528"]] %}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{% set lanes = gaussian_lanes[:t.lanes] %}
+
+// Each lane has its own position and width.
+@expects({{ t.mask }}(true))
+fn test_gaussian_window_values_{{ t.name }}() -> {{ t.mask }} {
+    let position = {{ t.wgsl }}({% for l in lanes %}{{ l[0] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let sigma = {{ t.wgsl }}({% for l in lanes %}{{ l[1] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let expected = {{ t.wgsl }}({% for l in lanes %}{{ l[2] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    return approx_eq_each_{{ t.name }}(gaussian_window_{{ t.name }}(position, sigma), expected, 0.0, gaussian_tolerance);
+}
+{% endfor %}
+
+// `sinc(2p - 1)`: `2/π` at `0.25`, `sin(π/4) / (π/4)` at `0.375`.
+@expects(array<bool, 7>(true, true, true, true, true, true, true))
+fn test_lanczos_window_values_f32() -> array<bool, 7> {
+    return array(
+        approx_eq_abs_f32(lanczos_window_f32(0.0625), 0.13921362, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.125), 0.30010545, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.25), 0.63661975, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.375), 0.9003163, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.4375), 0.97449535, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.5), 1.0, lanczos_tolerance),
+        approx_eq_abs_f32(lanczos_window_f32(0.875), 0.30010545, lanczos_tolerance),
+    );
+}
+
+// The ends are exactly zero, and the window stays positive just inside them.
+@expects(vec4<bool>(true))
+fn test_lanczos_window_ends_f32() -> vec4<bool> {
+    return vec4(
+        lanczos_window_f32(0.0) == 0.0,
+        lanczos_window_f32(1.0) == 0.0,
+        lanczos_window_f32(1e-6) > 0.0,
+        lanczos_window_f32(1.0 - 1e-6) > 0.0,
+    );
+}
+{% set lanczos_lanes = [["0.0625", "0.13921362"], ["0.25", "0.63661975"], ["0.5", "1.0"], ["0.625", "0.9003163"]] %}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{% set lanes = lanczos_lanes[:t.lanes] %}
+
+// Each lane is at a different position, so swapped or shared lanes fail.
+@expects({{ t.mask }}(true))
+fn test_lanczos_window_values_{{ t.name }}() -> {{ t.mask }} {
+    let position = {{ t.wgsl }}({% for l in lanes %}{{ l[0] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let expected = {{ t.wgsl }}({% for l in lanes %}{{ l[1] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    return approx_eq_each_{{ t.name }}(lanczos_window_{{ t.name }}(position), expected, lanczos_tolerance, 0.0);
+}
+{% endfor %}

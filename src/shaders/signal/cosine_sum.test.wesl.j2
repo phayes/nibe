@@ -1,0 +1,102 @@
+{#
+Each window: its name, the multiple of 2^-11 in its documented error bound,
+its value at each of `positions`, and for windows that overlap-add to a
+constant, the number of evenly spaced copies and the constant they add up to.
+Reference values are the cosine sums evaluated with 30-digit arithmetic
+(mpmath 1.3) and rounded to `f32`.
+#}
+{% set positions = ["0.0", "0.0625", "0.125", "0.25", "0.375", "0.5", "0.875", "1.0"] %}
+{% set windows = [
+    {"name": "sine", "multiple": 1, "values": ["0.0", "0.19509032", "0.38268343", "0.70710677", "0.9238795", "1.0", "0.38268343", "0.0"]},
+    {"name": "hann", "multiple": 2, "copies": 2, "sum": "1.0", "values": ["0.0", "0.038060233", "0.14644662", "0.5", "0.8535534", "1.0", "0.14644662", "0.0"]},
+    {"name": "hamming", "multiple": 2, "copies": 2, "sum": "1.08", "values": ["0.08", "0.11501542", "0.21473087", "0.54", "0.8652691", "1.0", "0.21473087", "0.08"]},
+    {"name": "blackman", "multiple": 4, "copies": 3, "sum": "1.26", "values": ["0.0", "0.014628776", "0.06644661", "0.34", "0.7735534", "1.0", "0.06644661", "0.0"]},
+    {"name": "blackman_harris", "multiple": 5, "copies": 4, "sum": "1.435", "values": ["0.00006", "0.0030591667", "0.021735838", "0.21747", "0.6957642", "1.0", "0.021735838", "0.00006"]},
+    {"name": "nuttall", "multiple": 5, "copies": 4, "sum": "1.423072", "values": ["0.0", "0.0026368946", "0.020039357", "0.211536", "0.6914967", "1.0", "0.020039357", "0.0"]},
+    {"name": "blackman_nuttall", "multiple": 5, "copies": 4, "sum": "1.4543276", "values": ["0.0003628", "0.00415908", "0.025205566", "0.2269824", "0.70195824", "1.0", "0.025205566", "0.0003628"]},
+    {"name": "flat_top", "multiple": 10, "copies": 5, "sum": "1.07789475", "values": ["-0.000421051", "-0.005268058", "-0.026872193", "-0.05473684", "0.44413537", "1.0", "-0.026872193", "-0.000421051"]},
+] %}
+{# Positions of the lanes of the vector tests: an index into `positions` per lane. #}
+{% set lane_points = [1, 3, 4, 6] %}
+import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
+{% for w in windows %}
+{% for t in types(kind="float") %}
+import nibe_gpu::signal::window::{{ w.name }}_window_{{ t.name }};
+{% endfor %}
+{% endfor %}
+
+// Each tolerance is the documented bound, a multiple of 2^-11 that covers the
+// error WGSL permits in `sin`, plus 1e-6 for rounding.
+{% for w in windows %}
+
+const {{ w.name }}_tolerance = {{ w.multiple }}.0 / 2048.0 + 1e-6;
+
+// The window at each of {{ positions | join(", ") }}.
+@expects(array<bool, {{ positions | length }}>({% for p in positions %}true{% if not loop.last %}, {% endif %}{% endfor %}))
+fn test_{{ w.name }}_window_values_f32() -> array<bool, {{ positions | length }}> {
+    return array(
+        {% for p in positions %}
+        approx_eq_abs_f32({{ w.name }}_window_f32({{ p }}), {{ w.values[loop.index0] }}, {{ w.name }}_tolerance),
+        {% endfor %}
+    );
+}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{% set points = lane_points[:t.lanes] %}
+
+// Each lane is at a different position, so swapped or shared lanes fail.
+@expects({{ t.mask }}(true))
+fn test_{{ w.name }}_window_values_{{ t.name }}() -> {{ t.mask }} {
+    let position = {{ t.wgsl }}({% for i in points %}{{ positions[i] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    let expected = {{ t.wgsl }}({% for i in points %}{{ w.values[i] }}{% if not loop.last %}, {% endif %}{% endfor %});
+    return approx_eq_each_{{ t.name }}({{ w.name }}_window_{{ t.name }}(position), expected, {{ w.name }}_tolerance, 0.0);
+}
+{% endfor %}
+{% if "copies" in w %}
+
+// Periodic windows spaced 1/{{ w.copies }} of their length apart add up to {{ w.copies }} times
+// the constant coefficient, since every cosine term cancels. Checked at two
+// offsets within the first spacing.
+fn {{ w.name }}_overlap_sum(offset: f32) -> f32 {
+    var sum = 0.0;
+    for (var j = 0; j < {{ w.copies }}; j++) {
+        sum += {{ w.name }}_window_f32(offset + f32(j) / {{ w.copies }}.0);
+    }
+    return sum;
+}
+
+@expects(vec2<bool>(true))
+fn test_{{ w.name }}_window_overlap_add() -> vec2<bool> {
+    return vec2(
+        approx_eq_abs_f32({{ w.name }}_overlap_sum(0.03), {{ w.sum }}, {{ w.copies }}.0 * {{ w.name }}_tolerance),
+        approx_eq_abs_f32({{ w.name }}_overlap_sum(0.17), {{ w.sum }}, {{ w.copies }}.0 * {{ w.name }}_tolerance),
+    );
+}
+{% endif %}
+{% endfor %}
+
+// The windows are exactly symmetric: `1 - 0.7` is exact, and `1` minus it
+// gives back `0.7`.
+@expects(array<bool, {{ windows | length }}>({% for w in windows %}true{% if not loop.last %}, {% endif %}{% endfor %}))
+fn test_cosine_sum_windows_symmetric() -> array<bool, {{ windows | length }}> {
+    let p = 0.7;
+    let mirrored = 1.0 - p;
+    return array(
+        {% for w in windows %}
+        {{ w.name }}_window_f32(p) == {{ w.name }}_window_f32(mirrored),
+        {% endfor %}
+    );
+}
+
+// Windows that end at zero never dip below it, even right at the ends.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_zero_ended_windows_not_negative() -> array<bool, 6> {
+    let near_end = 1e-6;
+    return array(
+        hann_window_f32(0.0) >= 0.0 && hann_window_f32(1.0) >= 0.0,
+        hann_window_f32(near_end) >= 0.0 && hann_window_f32(1.0 - near_end) >= 0.0,
+        blackman_window_f32(0.0) >= 0.0 && blackman_window_f32(1.0) >= 0.0,
+        blackman_window_f32(near_end) >= 0.0 && blackman_window_f32(1.0 - near_end) >= 0.0,
+        nuttall_window_f32(0.0) >= 0.0 && nuttall_window_f32(1.0) >= 0.0,
+        nuttall_window_f32(near_end) >= 0.0 && nuttall_window_f32(1.0 - near_end) >= 0.0,
+    );
+}
