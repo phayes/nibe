@@ -50,7 +50,7 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 
 | Domain | Description | Status |
 |---|---|:---:|
-| Animation | Easing, spring dynamics, spline interpolation, and skinning. |  |
+| Animation | Spring dynamics, spline interpolation, and skinning. Easing curves are in [Math](https://phayes.github.io/nibe/lib/math.html). |  |
 | Atomic | Atomic operations, compare-and-exchange utilities, and synchronization patterns. |  |
 | [Bits](https://phayes.github.io/nibe/lib/bits.html) | Bit manipulation, masks, packing, alignment, and interleaving. | ✅ |
 | [Collections](https://phayes.github.io/nibe/lib/collections.html) | Bitsets, hash maps, hash sets, queues, sparse arrays, and CSR structures. | 🚧 |
@@ -59,12 +59,12 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 | [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. | ✅ |
 | [Diff](https://phayes.github.io/nibe/lib/diff.html) | Finite differences, gradients, Jacobians, divergence, curl, and Laplacians. | 🚧 |
 | [Dispatch](https://phayes.github.io/nibe/lib/dispatch.html) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. | ✅ |
-| Draw | Analytical shapes, strokes, fills, and antialiasing. |  |
+| Draw | Analytical shapes, strokes, fills, and antialiasing. Antialiased fill and stroke coverage of signed distances is in [SDF](https://phayes.github.io/nibe/lib/sdf.html). |  |
 | [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. | ✅ |
 | [Filtering](https://phayes.github.io/nibe/lib/filtering.html) | Gaussian and bilateral filtering, edge detection, and morphology. | 🚧 |
 | [Geom](https://phayes.github.io/nibe/lib/geom.html) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. | 🚧 |
 | [Hash](https://phayes.github.io/nibe/lib/hash.html) | Integer, floating-point, and vector hash functions. | ✅ |
-| Light | BRDFs, Fresnel functions, attenuation, and physically based shading. |  |
+| [Light](https://phayes.github.io/nibe/lib/light.html) | BRDFs, Fresnel functions, attenuation, and physically based shading. | 🚧 |
 | [Linalg](https://phayes.github.io/nibe/lib/linalg.html) | Linear algebra, matrix operations, decompositions, linear systems, and eigenvalues. | 🚧 |
 | [Math](https://phayes.github.io/nibe/lib/math.html) | Arithmetic, complex numbers, interpolation, numerical functions, and vector operations. | ✅ |
 | [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, alignment, and buffer layout utilities. | ✅ |
@@ -73,7 +73,7 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 | [Rand](https://phayes.github.io/nibe/lib/rand.html) | Pseudorandom generators, probability distributions, shape sampling, and low-discrepancy sequences. | ✅ |
 | [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texture interpolation, boundary handling, importance sampling, and reconstruction. | 🚧 |
 | [SDF](https://phayes.github.io/nibe/lib/sdf.html) | Signed distance functions, geometric primitives, composition, and smooth unions. | 🚧 |
-| Signal | Fourier transforms, convolution, correlation, and window functions. |  |
+| [Signal](https://phayes.github.io/nibe/lib/signal.html) | Fourier transforms, convolution, correlation, and window functions. | 🚧 |
 | [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Morton codes, spatial hashing, grids, bounding volume hierarchies, and neighbourhood queries. | 🚧 |
 | [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments, mean, variance, covariance, and online statistics. | ✅ |
 | [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, projections, affine transformations, and coordinate systems. | ✅ |
