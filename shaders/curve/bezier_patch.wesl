@@ -7,7 +7,9 @@
 //! points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
 //! points each. Both come in `f32` and 2D, 3D, and 4D vectors. Partial
 //! derivatives are with respect to `u` and `v`, and `vec3f` patches also have
-//! a unit normal.
+//! a unit normal. The second partial derivatives, in `u` twice, `v` twice, and
+//! the mixed `u` and `v`, are inputs to the surface's curvature, together with
+//! the first derivatives and the normal.
 //!
 //! A point on an edge depends only on that edge's control points. So two
 //! patches join without a gap when they run along their shared edge in the
@@ -35,7 +37,11 @@ import nibe_gpu::curve::bezier::{
     cubic_bezier_point_f32,
     cubic_bezier_point_vec2f,
     cubic_bezier_point_vec3f,
-    cubic_bezier_point_vec4f
+    cubic_bezier_point_vec4f,
+    cubic_bezier_second_derivative_f32,
+    cubic_bezier_second_derivative_vec2f,
+    cubic_bezier_second_derivative_vec3f,
+    cubic_bezier_second_derivative_vec4f
 };
 import nibe_gpu::math::vector::normalize_or_zero_vec3f;
 
@@ -145,6 +151,19 @@ public struct BicubicBezierPatch_f32 {
     return (surface.p01 - surface.p00) * (1.0 - u) + (surface.p11 - surface.p10) * u;
 }
 
+/// Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+/// same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+///
+/// It is zero when the corners form a parallelogram. The second
+/// derivatives in `u` twice and in `v` twice are zero everywhere, because the
+/// patch is linear in each parameter.
+///
+/// @family bilinear_patch_second_derivative_uv
+/// @variant type=f32
+@must_use public fn bilinear_patch_second_derivative_uv_f32(surface: BilinearPatch_f32) -> f32 {
+    return (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+}
+
 /// Returns the point of `surface` at `uv`.
 ///
 /// The result at each corner is that corner exactly. Along an edge it depends
@@ -211,6 +230,87 @@ public fn bicubic_bezier_patch_derivative_v_f32(surface: BicubicBezierPatch_f32,
             cubic_bezier_point_f32(surface.row1, uv.x),
             cubic_bezier_point_f32(surface.row2, uv.x),
             cubic_bezier_point_f32(surface.row3, uv.x),
+        );
+    return cubic_bezier_derivative_f32(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `u` at
+/// `uv`, `d²P/du²`.
+///
+/// Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+/// along `v` = 1 that of `row3`. At the corner (0, 0) it is
+/// `6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uu
+/// @variant type=f32
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_f32(
+    surface: BicubicBezierPatch_f32,
+    uv: vec2f,
+) -> f32 {
+    // Differentiate each row twice at `u`, then blend those along `v`.
+    let column = CubicBezier_f32(
+            cubic_bezier_second_derivative_f32(surface.row0, uv.x),
+            cubic_bezier_second_derivative_f32(surface.row1, uv.x),
+            cubic_bezier_second_derivative_f32(surface.row2, uv.x),
+            cubic_bezier_second_derivative_f32(surface.row3, uv.x),
+        );
+    return cubic_bezier_point_f32(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `v` at
+/// `uv`, `d²P/dv²`.
+///
+/// At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+/// changes linearly with `v`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_vv
+/// @variant type=f32
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_f32(
+    surface: BicubicBezierPatch_f32,
+    uv: vec2f,
+) -> f32 {
+    // Evaluate each row at `u`, then differentiate the curve through those
+    // points twice at `v`.
+    let column = CubicBezier_f32(
+            cubic_bezier_point_f32(surface.row0, uv.x),
+            cubic_bezier_point_f32(surface.row1, uv.x),
+            cubic_bezier_point_f32(surface.row2, uv.x),
+            cubic_bezier_point_f32(surface.row3, uv.x),
+        );
+    return cubic_bezier_second_derivative_f32(column, uv.y);
+}
+
+/// Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+/// the partial derivative in `u` changes along `v`, and the reverse.
+///
+/// At the corner (0, 0) it is
+/// `9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uv
+/// @variant type=f32
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_f32(
+    surface: BicubicBezierPatch_f32,
+    uv: vec2f,
+) -> f32 {
+    // Differentiate each row at `u`, then differentiate the curve through
+    // those derivatives at `v`.
+    let column = CubicBezier_f32(
+            cubic_bezier_derivative_f32(surface.row0, uv.x),
+            cubic_bezier_derivative_f32(surface.row1, uv.x),
+            cubic_bezier_derivative_f32(surface.row2, uv.x),
+            cubic_bezier_derivative_f32(surface.row3, uv.x),
         );
     return cubic_bezier_derivative_f32(column, uv.y);
 }
@@ -323,6 +423,20 @@ public fn bilinear_patch_derivative_v_vec2f(surface: BilinearPatch_vec2f, uv: ve
     return (surface.p01 - surface.p00) * (1.0 - u) + (surface.p11 - surface.p10) * u;
 }
 
+/// Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+/// same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+///
+/// It is zero when the corners form a parallelogram. The second
+/// derivatives in `u` twice and in `v` twice are zero everywhere, because the
+/// patch is linear in each parameter.
+///
+/// @family bilinear_patch_second_derivative_uv
+/// @variant type=vec2f
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec2f(surface: BilinearPatch_vec2f) -> vec2f {
+    return (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+}
+
 /// Returns the point of `surface` at `uv`.
 ///
 /// The result at each corner is that corner exactly. Along an edge it depends
@@ -395,6 +509,87 @@ public fn bicubic_bezier_patch_derivative_v_vec2f(
             cubic_bezier_point_vec2f(surface.row1, uv.x),
             cubic_bezier_point_vec2f(surface.row2, uv.x),
             cubic_bezier_point_vec2f(surface.row3, uv.x),
+        );
+    return cubic_bezier_derivative_vec2f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `u` at
+/// `uv`, `d²P/du²`.
+///
+/// Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+/// along `v` = 1 that of `row3`. At the corner (0, 0) it is
+/// `6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uu
+/// @variant type=vec2f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec2f(
+    surface: BicubicBezierPatch_vec2f,
+    uv: vec2f,
+) -> vec2f {
+    // Differentiate each row twice at `u`, then blend those along `v`.
+    let column = CubicBezier_vec2f(
+            cubic_bezier_second_derivative_vec2f(surface.row0, uv.x),
+            cubic_bezier_second_derivative_vec2f(surface.row1, uv.x),
+            cubic_bezier_second_derivative_vec2f(surface.row2, uv.x),
+            cubic_bezier_second_derivative_vec2f(surface.row3, uv.x),
+        );
+    return cubic_bezier_point_vec2f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `v` at
+/// `uv`, `d²P/dv²`.
+///
+/// At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+/// changes linearly with `v`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_vv
+/// @variant type=vec2f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec2f(
+    surface: BicubicBezierPatch_vec2f,
+    uv: vec2f,
+) -> vec2f {
+    // Evaluate each row at `u`, then differentiate the curve through those
+    // points twice at `v`.
+    let column = CubicBezier_vec2f(
+            cubic_bezier_point_vec2f(surface.row0, uv.x),
+            cubic_bezier_point_vec2f(surface.row1, uv.x),
+            cubic_bezier_point_vec2f(surface.row2, uv.x),
+            cubic_bezier_point_vec2f(surface.row3, uv.x),
+        );
+    return cubic_bezier_second_derivative_vec2f(column, uv.y);
+}
+
+/// Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+/// the partial derivative in `u` changes along `v`, and the reverse.
+///
+/// At the corner (0, 0) it is
+/// `9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uv
+/// @variant type=vec2f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec2f(
+    surface: BicubicBezierPatch_vec2f,
+    uv: vec2f,
+) -> vec2f {
+    // Differentiate each row at `u`, then differentiate the curve through
+    // those derivatives at `v`.
+    let column = CubicBezier_vec2f(
+            cubic_bezier_derivative_vec2f(surface.row0, uv.x),
+            cubic_bezier_derivative_vec2f(surface.row1, uv.x),
+            cubic_bezier_derivative_vec2f(surface.row2, uv.x),
+            cubic_bezier_derivative_vec2f(surface.row3, uv.x),
         );
     return cubic_bezier_derivative_vec2f(column, uv.y);
 }
@@ -507,6 +702,20 @@ public fn bilinear_patch_derivative_v_vec3f(surface: BilinearPatch_vec3f, uv: ve
     return (surface.p01 - surface.p00) * (1.0 - u) + (surface.p11 - surface.p10) * u;
 }
 
+/// Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+/// same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+///
+/// It is zero when the corners form a parallelogram. The second
+/// derivatives in `u` twice and in `v` twice are zero everywhere, because the
+/// patch is linear in each parameter.
+///
+/// @family bilinear_patch_second_derivative_uv
+/// @variant type=vec3f
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec3f(surface: BilinearPatch_vec3f) -> vec3f {
+    return (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+}
+
 /// Returns the point of `surface` at `uv`.
 ///
 /// The result at each corner is that corner exactly. Along an edge it depends
@@ -579,6 +788,87 @@ public fn bicubic_bezier_patch_derivative_v_vec3f(
             cubic_bezier_point_vec3f(surface.row1, uv.x),
             cubic_bezier_point_vec3f(surface.row2, uv.x),
             cubic_bezier_point_vec3f(surface.row3, uv.x),
+        );
+    return cubic_bezier_derivative_vec3f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `u` at
+/// `uv`, `d²P/du²`.
+///
+/// Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+/// along `v` = 1 that of `row3`. At the corner (0, 0) it is
+/// `6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uu
+/// @variant type=vec3f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec3f(
+    surface: BicubicBezierPatch_vec3f,
+    uv: vec2f,
+) -> vec3f {
+    // Differentiate each row twice at `u`, then blend those along `v`.
+    let column = CubicBezier_vec3f(
+            cubic_bezier_second_derivative_vec3f(surface.row0, uv.x),
+            cubic_bezier_second_derivative_vec3f(surface.row1, uv.x),
+            cubic_bezier_second_derivative_vec3f(surface.row2, uv.x),
+            cubic_bezier_second_derivative_vec3f(surface.row3, uv.x),
+        );
+    return cubic_bezier_point_vec3f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `v` at
+/// `uv`, `d²P/dv²`.
+///
+/// At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+/// changes linearly with `v`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_vv
+/// @variant type=vec3f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec3f(
+    surface: BicubicBezierPatch_vec3f,
+    uv: vec2f,
+) -> vec3f {
+    // Evaluate each row at `u`, then differentiate the curve through those
+    // points twice at `v`.
+    let column = CubicBezier_vec3f(
+            cubic_bezier_point_vec3f(surface.row0, uv.x),
+            cubic_bezier_point_vec3f(surface.row1, uv.x),
+            cubic_bezier_point_vec3f(surface.row2, uv.x),
+            cubic_bezier_point_vec3f(surface.row3, uv.x),
+        );
+    return cubic_bezier_second_derivative_vec3f(column, uv.y);
+}
+
+/// Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+/// the partial derivative in `u` changes along `v`, and the reverse.
+///
+/// At the corner (0, 0) it is
+/// `9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uv
+/// @variant type=vec3f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec3f(
+    surface: BicubicBezierPatch_vec3f,
+    uv: vec2f,
+) -> vec3f {
+    // Differentiate each row at `u`, then differentiate the curve through
+    // those derivatives at `v`.
+    let column = CubicBezier_vec3f(
+            cubic_bezier_derivative_vec3f(surface.row0, uv.x),
+            cubic_bezier_derivative_vec3f(surface.row1, uv.x),
+            cubic_bezier_derivative_vec3f(surface.row2, uv.x),
+            cubic_bezier_derivative_vec3f(surface.row3, uv.x),
         );
     return cubic_bezier_derivative_vec3f(column, uv.y);
 }
@@ -691,6 +981,20 @@ public fn bilinear_patch_derivative_v_vec4f(surface: BilinearPatch_vec4f, uv: ve
     return (surface.p01 - surface.p00) * (1.0 - u) + (surface.p11 - surface.p10) * u;
 }
 
+/// Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+/// same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+///
+/// It is zero when the corners form a parallelogram. The second
+/// derivatives in `u` twice and in `v` twice are zero everywhere, because the
+/// patch is linear in each parameter.
+///
+/// @family bilinear_patch_second_derivative_uv
+/// @variant type=vec4f
+@must_use
+public fn bilinear_patch_second_derivative_uv_vec4f(surface: BilinearPatch_vec4f) -> vec4f {
+    return (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+}
+
 /// Returns the point of `surface` at `uv`.
 ///
 /// The result at each corner is that corner exactly. Along an edge it depends
@@ -763,6 +1067,87 @@ public fn bicubic_bezier_patch_derivative_v_vec4f(
             cubic_bezier_point_vec4f(surface.row1, uv.x),
             cubic_bezier_point_vec4f(surface.row2, uv.x),
             cubic_bezier_point_vec4f(surface.row3, uv.x),
+        );
+    return cubic_bezier_derivative_vec4f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `u` at
+/// `uv`, `d²P/du²`.
+///
+/// Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+/// along `v` = 1 that of `row3`. At the corner (0, 0) it is
+/// `6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uu
+/// @variant type=vec4f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_vec4f(
+    surface: BicubicBezierPatch_vec4f,
+    uv: vec2f,
+) -> vec4f {
+    // Differentiate each row twice at `u`, then blend those along `v`.
+    let column = CubicBezier_vec4f(
+            cubic_bezier_second_derivative_vec4f(surface.row0, uv.x),
+            cubic_bezier_second_derivative_vec4f(surface.row1, uv.x),
+            cubic_bezier_second_derivative_vec4f(surface.row2, uv.x),
+            cubic_bezier_second_derivative_vec4f(surface.row3, uv.x),
+        );
+    return cubic_bezier_point_vec4f(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `v` at
+/// `uv`, `d²P/dv²`.
+///
+/// At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+/// changes linearly with `v`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_vv
+/// @variant type=vec4f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_vec4f(
+    surface: BicubicBezierPatch_vec4f,
+    uv: vec2f,
+) -> vec4f {
+    // Evaluate each row at `u`, then differentiate the curve through those
+    // points twice at `v`.
+    let column = CubicBezier_vec4f(
+            cubic_bezier_point_vec4f(surface.row0, uv.x),
+            cubic_bezier_point_vec4f(surface.row1, uv.x),
+            cubic_bezier_point_vec4f(surface.row2, uv.x),
+            cubic_bezier_point_vec4f(surface.row3, uv.x),
+        );
+    return cubic_bezier_second_derivative_vec4f(column, uv.y);
+}
+
+/// Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+/// the partial derivative in `u` changes along `v`, and the reverse.
+///
+/// At the corner (0, 0) it is
+/// `9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+///
+/// @family bicubic_bezier_patch_second_derivative_uv
+/// @variant type=vec4f
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_vec4f(
+    surface: BicubicBezierPatch_vec4f,
+    uv: vec2f,
+) -> vec4f {
+    // Differentiate each row at `u`, then differentiate the curve through
+    // those derivatives at `v`.
+    let column = CubicBezier_vec4f(
+            cubic_bezier_derivative_vec4f(surface.row0, uv.x),
+            cubic_bezier_derivative_vec4f(surface.row1, uv.x),
+            cubic_bezier_derivative_vec4f(surface.row2, uv.x),
+            cubic_bezier_derivative_vec4f(surface.row3, uv.x),
         );
     return cubic_bezier_derivative_vec4f(column, uv.y);
 }
@@ -864,8 +1249,7 @@ fn surface_normal(
 @must_use public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
     let du = bilinear_patch_derivative_u_vec3f(surface, uv);
     let dv = bilinear_patch_derivative_v_vec3f(surface, uv);
-    // The mixed derivative is the same everywhere.
-    let duv = (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+    let duv = bilinear_patch_second_derivative_uv_vec3f(surface);
     return surface_normal(du, dv, duv, uv, surface.p00, surface.p10, surface.p01, surface.p11);
 }
 

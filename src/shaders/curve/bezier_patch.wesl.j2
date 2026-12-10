@@ -6,7 +6,9 @@
 //! points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
 //! points each. Both come in `f32` and 2D, 3D, and 4D vectors. Partial
 //! derivatives are with respect to `u` and `v`, and `vec3f` patches also have
-//! a unit normal.
+//! a unit normal. The second partial derivatives, in `u` twice, `v` twice, and
+//! the mixed `u` and `v`, are inputs to the surface's curvature, together with
+//! the first derivatives and the normal.
 //!
 //! A point on an edge depends only on that edge's control points. So two
 //! patches join without a gap when they run along their shared edge in the
@@ -27,6 +29,7 @@ import nibe_gpu::curve::bezier::{
     CubicBezier_{{ t.name }},
     cubic_bezier_point_{{ t.name }},
     cubic_bezier_derivative_{{ t.name }},
+    cubic_bezier_second_derivative_{{ t.name }},
 {% endfor %}
 };
 import nibe_gpu::math::vector::normalize_or_zero_vec3f;
@@ -138,6 +141,19 @@ public fn bilinear_patch_derivative_v_{{ t.name }}(surface: BilinearPatch_{{ t.n
     return (surface.p01 - surface.p00) * (1.0 - u) + (surface.p11 - surface.p10) * u;
 }
 
+/// Returns the mixed second derivative of `surface`, `d²P/dudv`, which is the
+/// same at every `uv`: `(p11 - p01) - (p10 - p00)`.
+///
+/// It is zero when the corners form a parallelogram. The second
+/// derivatives in `u` twice and in `v` twice are zero everywhere, because the
+/// patch is linear in each parameter.
+///
+{{ variant("bilinear_patch_second_derivative_uv", type=t) }}
+@must_use
+public fn bilinear_patch_second_derivative_uv_{{ t.name }}(surface: BilinearPatch_{{ t.name }}) -> {{ t.wgsl }} {
+    return (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+}
+
 /// Returns the point of `surface` at `uv`.
 ///
 /// The result at each corner is that corner exactly. Along an edge it depends
@@ -198,6 +214,72 @@ public fn bicubic_bezier_patch_derivative_v_{{ t.name }}(surface: BicubicBezierP
         cubic_bezier_point_{{ t.name }}(surface.row1, uv.x),
         cubic_bezier_point_{{ t.name }}(surface.row2, uv.x),
         cubic_bezier_point_{{ t.name }}(surface.row3, uv.x),
+    );
+    return cubic_bezier_derivative_{{ t.name }}(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `u` at
+/// `uv`, `d²P/du²`.
+///
+/// Along the edge `v` = 0 it is the second derivative of `row0` at `u`, and
+/// along `v` = 1 that of `row3`. At the corner (0, 0) it is
+/// `6 * (row0.p0 - 2 * row0.p1 + row0.p2)`. It changes linearly with `u`.
+///
+{{ uv_domain() }}
+///
+{{ variant("bicubic_bezier_patch_second_derivative_uu", type=t) }}
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(surface: BicubicBezierPatch_{{ t.name }}, uv: vec2f) -> {{ t.wgsl }} {
+    // Differentiate each row twice at `u`, then blend those along `v`.
+    let column = CubicBezier_{{ t.name }}(
+        cubic_bezier_second_derivative_{{ t.name }}(surface.row0, uv.x),
+        cubic_bezier_second_derivative_{{ t.name }}(surface.row1, uv.x),
+        cubic_bezier_second_derivative_{{ t.name }}(surface.row2, uv.x),
+        cubic_bezier_second_derivative_{{ t.name }}(surface.row3, uv.x),
+    );
+    return cubic_bezier_point_{{ t.name }}(column, uv.y);
+}
+
+/// Returns the second partial derivative of `surface` with respect to `v` at
+/// `uv`, `d²P/dv²`.
+///
+/// At the corner (0, 0) it is `6 * (row0.p0 - 2 * row1.p0 + row2.p0)`. It
+/// changes linearly with `v`.
+///
+{{ uv_domain() }}
+///
+{{ variant("bicubic_bezier_patch_second_derivative_vv", type=t) }}
+@must_use
+public fn bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(surface: BicubicBezierPatch_{{ t.name }}, uv: vec2f) -> {{ t.wgsl }} {
+    // Evaluate each row at `u`, then differentiate the curve through those
+    // points twice at `v`.
+    let column = CubicBezier_{{ t.name }}(
+        cubic_bezier_point_{{ t.name }}(surface.row0, uv.x),
+        cubic_bezier_point_{{ t.name }}(surface.row1, uv.x),
+        cubic_bezier_point_{{ t.name }}(surface.row2, uv.x),
+        cubic_bezier_point_{{ t.name }}(surface.row3, uv.x),
+    );
+    return cubic_bezier_second_derivative_{{ t.name }}(column, uv.y);
+}
+
+/// Returns the mixed second derivative of `surface` at `uv`, `d²P/dudv`: how
+/// the partial derivative in `u` changes along `v`, and the reverse.
+///
+/// At the corner (0, 0) it is
+/// `9 * ((row1.p1 - row1.p0) - (row0.p1 - row0.p0))`.
+///
+{{ uv_domain() }}
+///
+{{ variant("bicubic_bezier_patch_second_derivative_uv", type=t) }}
+@must_use
+public fn bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(surface: BicubicBezierPatch_{{ t.name }}, uv: vec2f) -> {{ t.wgsl }} {
+    // Differentiate each row at `u`, then differentiate the curve through
+    // those derivatives at `v`.
+    let column = CubicBezier_{{ t.name }}(
+        cubic_bezier_derivative_{{ t.name }}(surface.row0, uv.x),
+        cubic_bezier_derivative_{{ t.name }}(surface.row1, uv.x),
+        cubic_bezier_derivative_{{ t.name }}(surface.row2, uv.x),
+        cubic_bezier_derivative_{{ t.name }}(surface.row3, uv.x),
     );
     return cubic_bezier_derivative_{{ t.name }}(column, uv.y);
 }
@@ -298,8 +380,7 @@ fn surface_normal(du: vec3f, dv: vec3f, duv: vec3f, uv: vec2f, c00: vec3f, c10: 
 public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
     let du = bilinear_patch_derivative_u_vec3f(surface, uv);
     let dv = bilinear_patch_derivative_v_vec3f(surface, uv);
-    // The mixed derivative is the same everywhere.
-    let duv = (surface.p11 - surface.p01) - (surface.p10 - surface.p00);
+    let duv = bilinear_patch_second_derivative_uv_vec3f(surface);
     return surface_normal(du, dv, duv, uv, surface.p00, surface.p10, surface.p01, surface.p11);
 }
 

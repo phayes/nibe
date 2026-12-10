@@ -1,6 +1,9 @@
 {% set families = [
     "bilinear_patch_point", "bilinear_patch_derivative_u", "bilinear_patch_derivative_v",
+    "bilinear_patch_second_derivative_uv",
     "bicubic_bezier_patch_point", "bicubic_bezier_patch_derivative_u", "bicubic_bezier_patch_derivative_v",
+    "bicubic_bezier_patch_second_derivative_uu", "bicubic_bezier_patch_second_derivative_vv",
+    "bicubic_bezier_patch_second_derivative_uv",
 ] %}
 {% for t in types(kind="float") %}
 import nibe_gpu::curve::bezier::CubicBezier_{{ t.name }};
@@ -17,6 +20,8 @@ import nibe_gpu::curve::bezier_patch::{bilinear_patch_normal_vec3f, bicubic_bezi
 // worked out from the tensor-product Bernstein form.
 // 1e-5 allows a few ULP of values below 40.
 const tol = 0.00001;
+// 1e-4 allows a few ULP of the second derivatives, below 300.
+const second_tol = 0.0001;
 
 {#
   `lit(t, x)` scales a 1D value per component: component k holds (k + 1) * x.
@@ -111,6 +116,101 @@ fn test_bicubic_bezier_patch_edges_{{ t.name }}() -> vec4<bool> {
         approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_u_{{ t.name }}(p, vec2f(0.25, 0.0)), {{ lit(t, -1.3125) }}, tol),
         approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_point_{{ t.name }}(p, vec2f(1.0, 0.5)), {{ lit(t, 5.75) }}, tol),
         approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_derivative_v_{{ t.name }}(p, vec2f(1.0, 0.5)), {{ lit(t, 1.5) }}, tol),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_bilinear_patch_second_derivative_uv_{{ t.name }}() -> vec3<bool> {
+    // (2 - -3) - (5 - 1) = 1, and for corners 5, 9, 2, -7,
+    // (-7 - 2) - (9 - 5) = -13.
+    let tilted = BilinearPatch_{{ t.name }}({{ lit(t, 5) }}, {{ lit(t, 9) }}, {{ lit(t, 2) }}, {{ lit(t, -7) }});
+    // A parallelogram with sides (3, -1, 2, 0.5) and (-2, 4, 1, 1) from
+    // (1, 2, -1, 3), along no axis, whose mixed derivative is exactly zero.
+    let parallelogram = BilinearPatch_{{ t.name }}(
+        {{ literal(t, [1, 2, -1, 3][:t.lanes] if t.lanes > 1 else 1) }},
+        {{ literal(t, [4, 1, 1, 3.5][:t.lanes] if t.lanes > 1 else 4) }},
+        {{ literal(t, [-1, 6, 0, 4][:t.lanes] if t.lanes > 1 else -1) }},
+        {{ literal(t, [2, 5, 2, 4.5][:t.lanes] if t.lanes > 1 else 2) }},
+    );
+    return vec3(
+        approx_eq_abs_{{ t.name }}(bilinear_patch_second_derivative_uv_{{ t.name }}(bilinear_{{ t.name }}()), {{ lit(t, 1) }}, tol),
+        approx_eq_abs_{{ t.name }}(bilinear_patch_second_derivative_uv_{{ t.name }}(tilted), {{ lit(t, -13) }}, tol),
+        all(bilinear_patch_second_derivative_uv_{{ t.name }}(parallelogram) == {{ lit(t, 0) }}),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_second_derivatives_{{ t.name }}() -> vec4<bool> {
+    // Second partials of the Bernstein form: at (0.25, 0.5) uu is 129/16,
+    // vv 321/64, and uv -423/64; at (0.5, 0.25) uv is 1053/64.
+    let p = bicubic_{{ t.name }}();
+    let uv = vec2f(0.25, 0.5);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(p, uv), {{ lit(t, 8.0625) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(p, uv), {{ lit(t, 5.015625) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(p, uv), {{ lit(t, -6.609375) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(p, uv.yx), {{ lit(t, 16.453125) }}, second_tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_second_derivatives_edges_{{ t.name }}() -> vec4<bool> {
+    // On the edge v = 0, row0 has second derivative
+    // 6 * (-12 * 0.75 + 13 * 0.25) = -34.5 at u = 0.25. At (0, 0):
+    // vv = 6 * (1 - 0 + 3) = 24 and uv = 9 * ((2 - 0) - (5 - 1)) = -18. On the
+    // edge u = 1, the curve 2, 6, 8, 2 has second derivative -39 at v = 0.75.
+    let p = bicubic_{{ t.name }}();
+    let corner = vec2f(0.0, 0.0);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(p, vec2f(0.25, 0.0)), {{ lit(t, -34.5) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(p, corner), {{ lit(t, 24) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(p, corner), {{ lit(t, -18) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(p, vec2f(1.0, 0.75)), {{ lit(t, -39) }}, second_tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_second_derivatives_swapped_{{ t.name }}() -> vec4<bool> {
+    // With its rows reversed, the patch's edge v = 1 is the old row0, whose
+    // second derivative at u = 0.25 is -34.5. With its grid transposed, u and
+    // v swap: at (0.5, 0.25), uu is the old vv at (0.25, 0.5), 321/64, vv the
+    // old uu, 129/16, and uv is unchanged, -423/64.
+    let p = bicubic_{{ t.name }}();
+    let flipped = BicubicBezierPatch_{{ t.name }}(p.row3, p.row2, p.row1, p.row0);
+    let transposed = BicubicBezierPatch_{{ t.name }}(
+        {{ row(t, 1, 0, 3, 2) }},
+        {{ row(t, 5, 2, -1, 2) }},
+        {{ row(t, -3, 4, 0, 2) }},
+        {{ row(t, 2, 6, 8, 2) }},
+    );
+    let uv = vec2f(0.5, 0.25);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(flipped, vec2f(0.25, 1.0)), {{ lit(t, -34.5) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(transposed, uv), {{ lit(t, 5.015625) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(transposed, uv), {{ lit(t, 8.0625) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(transposed, uv), {{ lit(t, -6.609375) }}, second_tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_bicubic_bezier_patch_second_derivatives_of_bilinear_{{ t.name }}() -> vec4<bool> {
+    // The bilinear patch with corners 9, 45, -27, 18 written as a bicubic one:
+    // control point (i, j) is its point at (i / 3, j / 3). Both describe
+    // 9 + 36u - 36v + 9uv, so uu and vv are zero and uv is 9 everywhere.
+    let bicubic = BicubicBezierPatch_{{ t.name }}(
+        {{ row(t, 9, 21, 33, 45) }},
+        {{ row(t, -3, 10, 23, 36) }},
+        {{ row(t, -15, -1, 13, 27) }},
+        {{ row(t, -27, -12, 3, 18) }},
+    );
+    let bilinear = BilinearPatch_{{ t.name }}({{ lit(t, 9) }}, {{ lit(t, 45) }}, {{ lit(t, -27) }}, {{ lit(t, 18) }});
+    let uv = vec2f(0.25, 0.5);
+    return vec4(
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uu_{{ t.name }}(bicubic, uv), {{ lit(t, 0) }}, second_tol) &&
+            approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_vv_{{ t.name }}(bicubic, uv), {{ lit(t, 0) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(bicubic, uv), {{ lit(t, 9) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bicubic_bezier_patch_second_derivative_uv_{{ t.name }}(bicubic, vec2f(0.75, 0.125)), {{ lit(t, 9) }}, second_tol),
+        approx_eq_abs_{{ t.name }}(bilinear_patch_second_derivative_uv_{{ t.name }}(bilinear), {{ lit(t, 9) }}, tol),
     );
 }
 
