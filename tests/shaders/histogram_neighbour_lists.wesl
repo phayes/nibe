@@ -2,7 +2,7 @@ public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram_add,
     histogram_begin,
     histogram_claim,
@@ -20,7 +20,7 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
     // Words 0 to 255 hold the counts; words 256 to 511 the claim cursors.
-    let degrees = Histogram(0u, 256u);
+    let degrees = RawWorkgroupHistogram(0u, 256u);
     let cursors = 256u;
     // Count: each lane counts both endpoints of every `WORKGROUP_SIZE`th edge.
     // Vertices from 256 up are past the last bin and not counted.

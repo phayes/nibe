@@ -1,6 +1,6 @@
 // Generated from src/shaders/collections/device/id_counter.test.wesl.j2. Do not edit.
 import nibe_gpu::collections::device::id_counter::{
-    IdCounter,
+    RawDeviceIdCounter,
     id_counter_none,
     id_counter_take,
     id_counter_take_batch,
@@ -9,7 +9,7 @@ import nibe_gpu::collections::device::id_counter::{
 
 import nibe_gpu::collections::device::id_counter::{
     IdCounterSetGrant_vec2u,
-    IdCounterSet_vec2u,
+    RawDeviceIdCounterSet_vec2u,
     id_counter_set_take_batch_vec2u,
     id_counter_set_take_up_to_batch_vec2u,
     id_counter_set_take_up_to_vec2u,
@@ -18,7 +18,7 @@ import nibe_gpu::collections::device::id_counter::{
 
 import nibe_gpu::collections::device::id_counter::{
     IdCounterSetGrant_vec3u,
-    IdCounterSet_vec3u,
+    RawDeviceIdCounterSet_vec3u,
     id_counter_set_take_batch_vec3u,
     id_counter_set_take_up_to_batch_vec3u,
     id_counter_set_take_up_to_vec3u,
@@ -27,7 +27,7 @@ import nibe_gpu::collections::device::id_counter::{
 
 import nibe_gpu::collections::device::id_counter::{
     IdCounterSetGrant_vec4u,
-    IdCounterSet_vec4u,
+    RawDeviceIdCounterSet_vec4u,
     id_counter_set_take_batch_vec4u,
     id_counter_set_take_up_to_batch_vec4u,
     id_counter_set_take_up_to_vec4u,
@@ -54,8 +54,8 @@ const marks = 2048u;
 const max_marked_ids = 3072u;
 const tally = 5120u;
 
-fn counter_of(capacity: u32) -> IdCounter {
-    return IdCounter(1u, 2u, capacity);
+fn counter_of(capacity: u32) -> RawDeviceIdCounter {
+    return RawDeviceIdCounter(1u, 2u, capacity);
 }
 
 fn next() -> u32 {
@@ -279,8 +279,8 @@ fn set_two_counters() {
     atomicStore(&ids[6u], 0u);
 }
 
-const first_counter = IdCounter(1u, 2u, 10u);
-const second_counter = IdCounter(5u, 6u, 101u);
+const first_counter = RawDeviceIdCounter(1u, 2u, 10u);
+const second_counter = RawDeviceIdCounter(5u, 6u, 101u);
 
 // The takes' results, then all eight words of the buffer.
 @buffer(ids, 8u, 0x5a5a5a5au)
@@ -655,8 +655,8 @@ const set_per_unit_vec2u = vec2u(1u, 3u);
 // Words 5, 0, 10 and 20 onward in the single-invocation tests.
 const set_start_vec2u = vec2u(5u, 0u);
 
-fn set_of_vec2u(capacity: vec2u) -> IdCounterSet_vec2u {
-    return IdCounterSet_vec2u(vec2u(1u, 2u), vec2u(5u, 6u), vec2u(9u, 10u), capacity);
+fn set_of_vec2u(capacity: vec2u) -> RawDeviceIdCounterSet_vec2u {
+    return RawDeviceIdCounterSet_vec2u(vec2u(1u, 2u), vec2u(5u, 6u), vec2u(9u, 10u), capacity);
 }
 
 fn start_set_vec2u(start: vec2u) {
@@ -1014,8 +1014,13 @@ const set_per_unit_vec3u = vec3u(1u, 3u, 2u);
 // Words 5, 0, 10 and 20 onward in the single-invocation tests.
 const set_start_vec3u = vec3u(5u, 0u, 10u);
 
-fn set_of_vec3u(capacity: vec3u) -> IdCounterSet_vec3u {
-    return IdCounterSet_vec3u(vec3u(1u, 2u, 3u), vec3u(5u, 6u, 7u), vec3u(9u, 10u, 11u), capacity);
+fn set_of_vec3u(capacity: vec3u) -> RawDeviceIdCounterSet_vec3u {
+    return RawDeviceIdCounterSet_vec3u(
+            vec3u(1u, 2u, 3u),
+            vec3u(5u, 6u, 7u),
+            vec3u(9u, 10u, 11u),
+            capacity,
+        );
 }
 
 fn start_set_vec3u(start: vec3u) {
@@ -1415,8 +1420,8 @@ const set_per_unit_vec4u = vec4u(1u, 3u, 2u, 4u);
 // Words 5, 0, 10 and 20 onward in the single-invocation tests.
 const set_start_vec4u = vec4u(5u, 0u, 10u, 20u);
 
-fn set_of_vec4u(capacity: vec4u) -> IdCounterSet_vec4u {
-    return IdCounterSet_vec4u(
+fn set_of_vec4u(capacity: vec4u) -> RawDeviceIdCounterSet_vec4u {
+    return RawDeviceIdCounterSet_vec4u(
             vec4u(1u, 2u, 3u, 4u),
             vec4u(5u, 6u, 7u, 8u),
             vec4u(9u, 10u, 11u, 12u),
@@ -2058,7 +2063,7 @@ fn take_from_sets_sharing_a_counter(lane: u32) {
             set_units_tally,
         );
     } else {
-        let counters = IdCounterSet_vec2u(
+        let counters = RawDeviceIdCounterSet_vec2u(
                 vec2u(1u, 4u),
                 vec2u(5u, 8u),
                 vec2u(9u, 12u),

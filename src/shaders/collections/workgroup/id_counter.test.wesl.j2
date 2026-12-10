@@ -1,15 +1,16 @@
 import nibe_gpu::collections::workgroup::id_counter::{
+    WorkgroupIdCounter, IdCounterGrant, id_counter_none,
     id_counter_create, id_counter_destroy, id_counter_next, id_counter_ok, id_counter_refused,
     id_counter_take, id_counter_take_batch, id_counter_take_up_to,
 };
 {% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
 import nibe_gpu::collections::workgroup::id_counter::{
+    WorkgroupIdCounterSet_{{ t.name }}, IdCounterSetGrant_{{ t.name }},
     id_counter_set_create_{{ t.name }}, id_counter_set_destroy_{{ t.name }}, id_counter_set_ok_{{ t.name }},
     id_counter_set_take_{{ t.name }}, id_counter_set_take_batch_{{ t.name }},
     id_counter_set_take_up_to_{{ t.name }}, id_counter_set_take_up_to_batch_{{ t.name }},
 };
 {% endfor %}
-import nibe_gpu::collections::workgroup::raw::id_counter::id_counter_none;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import workgroup::arena::allocation_ok;
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -28,7 +29,7 @@ import workgroup::scratch::{
 @pipeline_override(SCRATCH_SIZE, 1040u)
 @expects(vec4<bool>(true))
 fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> {
-    let counter = id_counter_create(5u, 12u, ctx);
+    let counter: WorkgroupIdCounter = id_counter_create(5u, 12u, ctx);
     var result = vec4<bool>(false);
     if id_counter_ok(counter) {
         let id = id_counter_take(counter, 7u);
@@ -39,7 +40,7 @@ fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> 
         result.y = granted == 1u && (id == id_counter_none || id == 5u);
         result.z = id_counter_next(counter) == 12u && id_counter_refused(counter) == 7u * losers;
         workgroupBarrier();
-        let partial = id_counter_take_up_to(counter, 3u);
+        let partial: IdCounterGrant = id_counter_take_up_to(counter, 3u);
         let batch = id_counter_take_batch(counter, 0u, ctx);
         workgroupBarrier();
         result.w = partial.count == 0u && batch == id_counter_none
@@ -57,7 +58,7 @@ fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> 
 @pipeline_override(SCRATCH_SIZE, 1040u)
 @expects(vec4<bool>(true))
 fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -> vec4<bool> {
-    let counter = id_counter_create(0u, 10u, ctx);
+    let counter: WorkgroupIdCounter = id_counter_create(0u, 10u, ctx);
     let counters = id_counter_set_create_vec3u(vec3u(0u, 10u, 20u), vec3u(4096u), ctx);
     let failed = id_counter_create(0u, 10u, ctx);
     var result = vec4<bool>(false);
@@ -93,13 +94,13 @@ fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -
 fn test_id_counter_default_set_take_forms_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
     let per_unit = {{ per_unit }};
     // Room for two units per lane at up to 1024 lanes.
-    let roomy = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), {{ t.wgsl }}(8192u), ctx);
+    let roomy: WorkgroupIdCounterSet_{{ t.name }} = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), {{ t.wgsl }}(8192u), ctx);
     let tight = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), 5u * per_unit, ctx);
     var result = vec4<bool>(false);
     if id_counter_set_ok_{{ t.name }}(roomy) && id_counter_set_ok_{{ t.name }}(tight) {
         result.x = roomy.region.first == {{ 3 * n }}u && tight.region.first == 0u
             && tight.region.length == {{ 3 * n }}u;
-        let single = id_counter_set_take_{{ t.name }}(roomy, per_unit, 1u);
+        let single: IdCounterSetGrant_{{ t.name }} = id_counter_set_take_{{ t.name }}(roomy, per_unit, 1u);
         let batch = id_counter_set_take_batch_{{ t.name }}(roomy, per_unit, 1u, ctx);
         let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
 

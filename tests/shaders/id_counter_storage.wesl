@@ -5,7 +5,7 @@
 public import workgroup::context::WORKGROUP_SIZE;
 import workgroup::context::WorkgroupContext;
 import nibe_gpu::collections::device::id_counter::{
-    IdCounter,
+    RawDeviceIdCounter,
     id_counter_none,
     id_counter_take,
     id_counter_take_batch,
@@ -24,7 +24,7 @@ override CAPACITY: u32 = 0u;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u, @builtin(global_invocation_id) id: vec3u) {
-    let counter = IdCounter(1u, 2u, CAPACITY);
+    let counter = RawDeviceIdCounter(1u, 2u, CAPACITY);
     let count = id.x % 5u;
     var first = id_counter_none;
     var granted = 0u;

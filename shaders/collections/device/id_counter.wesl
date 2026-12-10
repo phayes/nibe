@@ -8,8 +8,8 @@
 //! ### Choose the right kind of ID
 //!
 //! For kernel-wide uniqueness (across all workgroups in a dispatch), use one
-//! `IdCounter` backed by the same storage-buffer words for every caller. All
-//! three `IdCounter` functions in this module draw from that counter, including
+//! `RawDeviceIdCounter` backed by the same storage-buffer words for every caller. All
+//! three `RawDeviceIdCounter` functions in this module draw from that counter, including
 //! `id_counter_take_batch`. Separate counters can issue the same numeric IDs.
 //! To take IDs from several counters together, such as a vertex, an edge and a
 //! face counter, see "Take IDs from several counters at once".
@@ -49,12 +49,12 @@
 //! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
 //! language feature. The allocation functions are for compute shaders.
 //!
-//! You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
+//! You provide a storage buffer of `atomic<u32>` words. `RawDeviceIdCounter` is a
 //! descriptor identifying two words in that buffer and the capacity of the ID
 //! space. The caller allocates storage and initializes the counter.
 //!
 //! For a dedicated counter, allocate two words (8 bytes) and use
-//! `IdCounter(0u, 1u, capacity)`:
+//! `RawDeviceIdCounter(0u, 1u, capacity)`:
 //!
 //! - Word 0, `next_word`, is the next ID to allocate. Initialize it to `0` for
 //!   an empty output, or to the number of existing items when appending.
@@ -85,7 +85,7 @@
 //! participate.
 //!
 //! ```wesl
-//! import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take};
+//! import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounter, id_counter_none, id_counter_take};
 //!
 //! @group(0) @binding(0) var<storage, read> input: array<u32>;
 //! @group(0) @binding(1) var<storage, read_write> output: array<u32>;
@@ -100,7 +100,7 @@
 //!     if value == 0u {
 //!         return;
 //!     }
-//!     let ids = IdCounter(0u, 1u, arrayLength(&output));
+//!     let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
 //!     let slot = id_counter_take(&counter, ids, 1u);
 //!     if slot != id_counter_none {
 //!         output[slot] = value;
@@ -132,7 +132,7 @@
 //! import nibe_gpu::collections::device::id_counter::id_counter_take_up_to;
 //!
 //! fn append_copies(value: u32, requested: u32) -> u32 {
-//!     let ids = IdCounter(0u, 1u, arrayLength(&output));
+//!     let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
 //!     let grant = id_counter_take_up_to(&counter, ids, requested);
 //!     for (var i = 0u; i < grant.count; i++) {
 //!         output[grant.first + i] = value;
@@ -161,7 +161,7 @@
 //! ```wesl
 //! public import workgroup::context::WORKGROUP_SIZE;
 //! import workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
+//! import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounter, id_counter_none, id_counter_take_batch};
 //!
 //! @group(0) @binding(0) var<storage, read> input: array<u32>;
 //! @group(0) @binding(1) var<storage, read_write> output: array<u32>;
@@ -174,7 +174,7 @@
 //!         value = input[id.x];
 //!     }
 //!     let keep = value != 0u;
-//!     let ids = IdCounter(0u, 1u, arrayLength(&output));
+//!     let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
 //!     let slot = id_counter_take_batch(&counter, ids, select(0u, 1u, keep), ctx);
 //!     if slot != id_counter_none {
 //!         output[slot] = value;
@@ -200,12 +200,12 @@
 //! `id_counter_set_take` functions avoid this: they decide how much every
 //! counter can hand out before any counter hands out IDs.
 //!
-//! Describe the counters with `IdCounterSet_vec2u`, `IdCounterSet_vec3u` or
-//! `IdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
+//! Describe the counters with `RawDeviceIdCounterSet_vec2u`, `RawDeviceIdCounterSet_vec3u` or
+//! `RawDeviceIdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
 //! belongs to counter `k`. Each counter needs a third word besides the two of
-//! an `IdCounter`:
+//! a `RawDeviceIdCounter`:
 //!
-//! - The next word and refused word work as for `IdCounter`.
+//! - The next word and refused word work as for `RawDeviceIdCounter`.
 //! - The reserved word counts the IDs handed out plus room held for calls in
 //!   progress. Initialize it to the same value as the next word, which must be
 //!   at most the counter's capacity.
@@ -223,7 +223,7 @@
 //! to 5 to the same values as words 0 to 2.
 //!
 //! ```wesl
-//! import nibe_gpu::collections::device::id_counter::{IdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
+//! import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
 //!
 //! @group(0) @binding(0) var<storage, read_write> counters: array<atomic<u32>>;
 //!
@@ -231,7 +231,7 @@
 //! const element_capacity = vec3u(4096u, 12288u, 8192u);
 //!
 //! fn take_split_ids(splits: u32) -> IdCounterSetGrant_vec3u {
-//!     let split_ids = IdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
+//!     let split_ids = RawDeviceIdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
 //!     return id_counter_set_take_up_to_vec3u(&counters, split_ids, vec3u(1u, 3u, 2u), splits);
 //! }
 //! ```
@@ -257,7 +257,7 @@
 //! another's not yet, or a reserved word above its next word. Read the words
 //! after the producing dispatch has finished.
 //!
-//! Refusals are counted in IDs for each counter, as for `IdCounter`. To retry
+//! Refusals are counted in IDs for each counter, as for `RawDeviceIdCounter`. To retry
 //! the refused work after a dispatch, give each counter a capacity of at least
 //! its next value plus its refused count, computed on the host in 64 bits,
 //! and clear the refused words. The "Handle exhaustion and ordering" section
@@ -267,7 +267,7 @@
 //! `id_counter_set_take` functions. A counter may belong to several sets at
 //! once, such as a vertex counter shared by two sets, as long as every set uses
 //! the same three words and capacity for it. Between dispatches, you can also
-//! use a counter's next and refused words as an `IdCounter`. Afterwards, set
+//! use a counter's next and refused words as a `RawDeviceIdCounter`. Afterwards, set
 //! its reserved word to its next word before using the set functions again.
 //!
 //! ### Read results and reuse the counter
@@ -293,7 +293,7 @@
 //! 2. Set the next ID to zero to start over, or to the end of the retained
 //!    items to append.
 //! 3. Clear the refused count for the next attempt.
-//! 4. For a counter in an `IdCounterSet`, set its reserved word to the new
+//! 4. For a counter in a `RawDeviceIdCounterSet`, set its reserved word to the new
 //!    next ID too.
 //!
 //! Resetting can issue old IDs again, so callers must no longer rely on their
@@ -352,28 +352,6 @@ import nibe_gpu::collectives::broadcast::{
     broadcast_vec4u
 };
 
-/// Buffer indices of an ID counter's state words and its ID capacity.
-///
-/// The counter uses two distinct words, so it can share a buffer with other
-/// counters or data. For a dedicated two-word buffer, use
-/// `IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
-/// `capacity` limits the IDs issued, independently of the counter buffer's
-/// length.
-///
-/// Requires `next_word` and `refused_word` to be different words inside the
-/// buffer. See the module's "Set up a counter" section.
-public struct IdCounter {
-    /// Buffer index of the word that holds the lowest ID not yet handed out.
-    next_word: u32,
-
-    /// Buffer index of the word that adds up refused IDs, saturating at
-    /// `0xffffffff`.
-    refused_word: u32,
-
-    /// Number of IDs: every ID handed out is below it. At most `0xffffffff`.
-    capacity: u32,
-}
-
 /// IDs granted by `id_counter_take_up_to`.
 public struct IdCounterGrant {
     /// The first ID. The grant is `first` up to, but not including,
@@ -388,6 +366,70 @@ public struct IdCounterGrant {
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 public const id_counter_none: u32 = 0xffffffffu;
 
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec2u
+public struct IdCounterSetGrant_vec2u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec2u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec3u
+public struct IdCounterSetGrant_vec3u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec3u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// IDs granted by the `id_counter_set_take` functions.
+/// @family IdCounterSetGrant
+/// @variant type=vec4u
+public struct IdCounterSetGrant_vec4u {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: vec4u,
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+/// Buffer indices of an ID counter's state words and its ID capacity.
+///
+/// The counter uses two distinct words, so it can share a buffer with other
+/// counters or data. For a dedicated two-word buffer, use
+/// `RawDeviceIdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
+/// `capacity` limits the IDs issued, independently of the counter buffer's
+/// length.
+///
+/// Requires `next_word` and `refused_word` to be different words inside the
+/// buffer. See the module's "Set up a counter" section.
+public struct RawDeviceIdCounter {
+    /// Buffer index of the word that holds the lowest ID not yet handed out.
+    next_word: u32,
+
+    /// Buffer index of the word that adds up refused IDs, saturating at
+    /// `0xffffffff`.
+    refused_word: u32,
+
+    /// Number of IDs: every ID handed out is below it. At most `0xffffffff`.
+    capacity: u32,
+}
+
 /// Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
 /// or none, and returns the first.
 ///
@@ -400,7 +442,7 @@ public const id_counter_none: u32 = 0xffffffffu;
 /// for when the allocated items can be read.
 public fn id_counter_take(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counter: IdCounter,
+    counter: RawDeviceIdCounter,
     count: u32,
 ) -> u32 {
     if count == 0u {
@@ -439,7 +481,7 @@ public fn id_counter_take(
 /// for when the allocated items can be read.
 public fn id_counter_take_up_to(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counter: IdCounter,
+    counter: RawDeviceIdCounter,
     count: u32,
 ) -> IdCounterGrant {
     if count == 0u {
@@ -499,7 +541,7 @@ public fn id_counter_take_up_to(
 /// and a 16-byte one.
 public fn id_counter_take_batch(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counter: IdCounter,
+    counter: RawDeviceIdCounter,
     count: u32,
     ctx: WorkgroupContext,
 ) -> u32 {
@@ -520,15 +562,15 @@ public fn id_counter_take_batch(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
-/// @family IdCounterSet
+/// @family RawDeviceIdCounterSet
 /// @variant type=vec2u
-public struct IdCounterSet_vec2u {
+public struct RawDeviceIdCounterSet_vec2u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `IdCounter`.
+    /// handed out, as in `RawDeviceIdCounter`.
     next_words: vec2u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -537,26 +579,12 @@ public struct IdCounterSet_vec2u {
     reserved_words: vec2u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `IdCounter`.
+    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
     refused_words: vec2u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
     /// most `0xffffffff`.
     capacity: vec2u,
-}
-
-/// IDs granted by the `id_counter_set_take` functions.
-/// @family IdCounterSetGrant
-/// @variant type=vec2u
-public struct IdCounterSetGrant_vec2u {
-    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-    /// for a counter whose `per_unit` is `0`, and for every counter when
-    /// `units` is `0`.
-    first: vec2u,
-
-    /// Number of units granted, from `0` up to the number asked for.
-    units: u32,
 }
 
 /// Takes `units` units from the counters `counters` in `buffer`, all or none,
@@ -583,7 +611,7 @@ public struct IdCounterSetGrant_vec2u {
 /// @variant type=vec2u
 public fn id_counter_set_take_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
 ) -> IdCounterSetGrant_vec2u {
@@ -615,7 +643,7 @@ public fn id_counter_set_take_vec2u(
 /// @variant type=vec2u
 public fn id_counter_set_take_up_to_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
 ) -> IdCounterSetGrant_vec2u {
@@ -662,7 +690,7 @@ public fn id_counter_set_take_up_to_vec2u(
 /// @variant type=vec2u
 public fn id_counter_set_take_batch_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
     ctx: WorkgroupContext,
@@ -711,7 +739,7 @@ public fn id_counter_set_take_batch_vec2u(
 /// @variant type=vec2u
 public fn id_counter_set_take_up_to_batch_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
     ctx: WorkgroupContext,
@@ -734,7 +762,7 @@ public fn id_counter_set_take_up_to_batch_vec2u(
 // reserved before the others, so they rarely hold room they must give back.
 fn take_set_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
     exact: bool,
@@ -813,7 +841,7 @@ fn take_set_vec2u(
             first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
         }
         if granted < units {
-            let counter = IdCounter(
+            let counter = RawDeviceIdCounter(
                     counters.next_words[k],
                     counters.refused_words[k],
                     counters.capacity[k],
@@ -830,7 +858,7 @@ fn take_set_vec2u(
 // The workgroup collective behind both batch forms.
 fn take_set_batch_vec2u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec2u,
+    counters: RawDeviceIdCounterSet_vec2u,
     per_unit: vec2u,
     units: u32,
     exact: bool,
@@ -859,15 +887,15 @@ fn take_set_batch_vec2u(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
-/// @family IdCounterSet
+/// @family RawDeviceIdCounterSet
 /// @variant type=vec3u
-public struct IdCounterSet_vec3u {
+public struct RawDeviceIdCounterSet_vec3u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `IdCounter`.
+    /// handed out, as in `RawDeviceIdCounter`.
     next_words: vec3u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -876,26 +904,12 @@ public struct IdCounterSet_vec3u {
     reserved_words: vec3u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `IdCounter`.
+    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
     refused_words: vec3u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
     /// most `0xffffffff`.
     capacity: vec3u,
-}
-
-/// IDs granted by the `id_counter_set_take` functions.
-/// @family IdCounterSetGrant
-/// @variant type=vec3u
-public struct IdCounterSetGrant_vec3u {
-    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-    /// for a counter whose `per_unit` is `0`, and for every counter when
-    /// `units` is `0`.
-    first: vec3u,
-
-    /// Number of units granted, from `0` up to the number asked for.
-    units: u32,
 }
 
 /// Takes `units` units from the counters `counters` in `buffer`, all or none,
@@ -922,7 +936,7 @@ public struct IdCounterSetGrant_vec3u {
 /// @variant type=vec3u
 public fn id_counter_set_take_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
 ) -> IdCounterSetGrant_vec3u {
@@ -954,7 +968,7 @@ public fn id_counter_set_take_vec3u(
 /// @variant type=vec3u
 public fn id_counter_set_take_up_to_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
 ) -> IdCounterSetGrant_vec3u {
@@ -1001,7 +1015,7 @@ public fn id_counter_set_take_up_to_vec3u(
 /// @variant type=vec3u
 public fn id_counter_set_take_batch_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
     ctx: WorkgroupContext,
@@ -1050,7 +1064,7 @@ public fn id_counter_set_take_batch_vec3u(
 /// @variant type=vec3u
 public fn id_counter_set_take_up_to_batch_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
     ctx: WorkgroupContext,
@@ -1073,7 +1087,7 @@ public fn id_counter_set_take_up_to_batch_vec3u(
 // reserved before the others, so they rarely hold room they must give back.
 fn take_set_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
     exact: bool,
@@ -1152,7 +1166,7 @@ fn take_set_vec3u(
             first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
         }
         if granted < units {
-            let counter = IdCounter(
+            let counter = RawDeviceIdCounter(
                     counters.next_words[k],
                     counters.refused_words[k],
                     counters.capacity[k],
@@ -1169,7 +1183,7 @@ fn take_set_vec3u(
 // The workgroup collective behind both batch forms.
 fn take_set_batch_vec3u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec3u,
+    counters: RawDeviceIdCounterSet_vec3u,
     per_unit: vec3u,
     units: u32,
     exact: bool,
@@ -1198,15 +1212,15 @@ fn take_set_batch_vec3u(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
-/// @family IdCounterSet
+/// @family RawDeviceIdCounterSet
 /// @variant type=vec4u
-public struct IdCounterSet_vec4u {
+public struct RawDeviceIdCounterSet_vec4u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `IdCounter`.
+    /// handed out, as in `RawDeviceIdCounter`.
     next_words: vec4u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -1215,26 +1229,12 @@ public struct IdCounterSet_vec4u {
     reserved_words: vec4u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `IdCounter`.
+    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
     refused_words: vec4u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
     /// most `0xffffffff`.
     capacity: vec4u,
-}
-
-/// IDs granted by the `id_counter_set_take` functions.
-/// @family IdCounterSetGrant
-/// @variant type=vec4u
-public struct IdCounterSetGrant_vec4u {
-    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-    /// for a counter whose `per_unit` is `0`, and for every counter when
-    /// `units` is `0`.
-    first: vec4u,
-
-    /// Number of units granted, from `0` up to the number asked for.
-    units: u32,
 }
 
 /// Takes `units` units from the counters `counters` in `buffer`, all or none,
@@ -1261,7 +1261,7 @@ public struct IdCounterSetGrant_vec4u {
 /// @variant type=vec4u
 public fn id_counter_set_take_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
 ) -> IdCounterSetGrant_vec4u {
@@ -1293,7 +1293,7 @@ public fn id_counter_set_take_vec4u(
 /// @variant type=vec4u
 public fn id_counter_set_take_up_to_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
 ) -> IdCounterSetGrant_vec4u {
@@ -1340,7 +1340,7 @@ public fn id_counter_set_take_up_to_vec4u(
 /// @variant type=vec4u
 public fn id_counter_set_take_batch_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
     ctx: WorkgroupContext,
@@ -1389,7 +1389,7 @@ public fn id_counter_set_take_batch_vec4u(
 /// @variant type=vec4u
 public fn id_counter_set_take_up_to_batch_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
     ctx: WorkgroupContext,
@@ -1412,7 +1412,7 @@ public fn id_counter_set_take_up_to_batch_vec4u(
 // reserved before the others, so they rarely hold room they must give back.
 fn take_set_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
     exact: bool,
@@ -1491,7 +1491,7 @@ fn take_set_vec4u(
             first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
         }
         if granted < units {
-            let counter = IdCounter(
+            let counter = RawDeviceIdCounter(
                     counters.next_words[k],
                     counters.refused_words[k],
                     counters.capacity[k],
@@ -1508,7 +1508,7 @@ fn take_set_vec4u(
 // The workgroup collective behind both batch forms.
 fn take_set_batch_vec4u(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counters: IdCounterSet_vec4u,
+    counters: RawDeviceIdCounterSet_vec4u,
     per_unit: vec4u,
     units: u32,
     exact: bool,
@@ -1536,7 +1536,7 @@ fn take_set_batch_vec4u(
 // Adds `count` to the counter's refused word, stopping at 0xffffffff.
 fn add_refused(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    counter: IdCounter,
+    counter: RawDeviceIdCounter,
     count: u32,
 ) {
     var refused = atomicLoad(&(*buffer)[counter.refused_word]);

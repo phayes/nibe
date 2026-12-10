@@ -37,6 +37,18 @@ the reductions and `allocate_ranges_ordered`.
 Items 1 to 3 under [Textures and grids](#textures-and-grids) are done; item 4,
 functions that take textures, needs its policy decided first.
 
+## Collection interfaces
+
+Collection handles use scope names: `WorkgroupHashMap`, `WorkgroupBitset`,
+`WorkgroupIdCounter` and `WorkgroupHistogram`. Caller-managed descriptors use
+`Raw`, including `RawWorkgroupHashMap` and `RawDeviceHashMap`. Shared workgroup
+result types and constants live in the default modules and are imported by the
+raw modules.
+
+- [ ] **Recommended device map.** Reserve `DeviceHashMap` for an interface
+  that handles ordinary key/value operations. The current `RawDeviceHashMap`
+  exposes entry indices and leaves value access to the caller.
+
 ## Shared workgroup arenas
 
 `workgroup::arena` provides collective allocation over caller-owned workgroup

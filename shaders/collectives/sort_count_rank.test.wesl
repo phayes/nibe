@@ -2,7 +2,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{
@@ -166,9 +166,9 @@ fn test_count_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     let lane = ctx.index;
     let reversed = count_sort_rank_u32(~lane, false, ctx);
     let radix = sort_rank_u32(lane % 2u, ctx);
-    let counted = histogram(&pool, Histogram(0u, 16u), 3u, 3u, ctx);
+    let counted = histogram(&pool, RawWorkgroupHistogram(0u, 16u), 3u, 3u, ctx);
     let placed = allocate_ranges_ordered(1u, ctx);
-    let ranked = bucket_rank(&pool, Histogram(0u, 16u), 0u, ctx);
+    let ranked = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), 0u, ctx);
     let scanned = exclusive_scan_sum_u32(2u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
     let again = count_sort_rank_u32(lane, false, ctx);
@@ -272,7 +272,7 @@ fn test_count_bucket_rank_lane_modulo_three(ctx: WorkgroupContext) -> vec4<bool>
         start += (WORKGROUP_SIZE + 2u - smaller) / 3u;
     }
     let counted = count_bucket_rank_u32(key, ctx);
-    let radix = bucket_rank(&pool, Histogram(0u, 16u), key, ctx);
+    let radix = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), key, ctx);
     return vec4(
             counted.start == start,
             counted.rank == lane / 3u,
@@ -325,7 +325,7 @@ fn test_count_bucket_rank_keeps_large_keys_apart(ctx: WorkgroupContext) -> vec4<
     let key = select(16u, 4294967295u, odd);
     let evens = (WORKGROUP_SIZE + 1u) / 2u;
     let counted = count_bucket_rank_u32(key, ctx);
-    let radix = bucket_rank(&pool, Histogram(0u, 16u), key, ctx);
+    let radix = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), key, ctx);
     return vec4(
             counted.start == select(0u, evens, odd),
             counted.rank == lane / 2u,
@@ -407,7 +407,7 @@ fn test_count_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     let lane = ctx.index;
     let first = count_bucket_rank_u32(lane % 2u, ctx);
     let reversed = count_sort_rank_u32(~lane, false, ctx);
-    let radix = bucket_rank(&pool, Histogram(0u, 256u), 7u, ctx);
+    let radix = bucket_rank(&pool, RawWorkgroupHistogram(0u, 256u), 7u, ctx);
     let scanned = exclusive_scan_sum_u32(1u, ctx);
     let again = count_bucket_rank_u32(~lane, ctx);
     let evens = (WORKGROUP_SIZE + 1u) / 2u;

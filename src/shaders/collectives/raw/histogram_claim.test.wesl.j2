@@ -1,7 +1,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram,
     histogram_add,
     histogram_begin,
@@ -35,8 +35,8 @@ var<workgroup> marks: array<atomic<u32>, 1024>;
 {% set test = "histogram_" ~ size.suffix %}
 
 // The histogram that the `{{ test }}` tests count in.
-fn {{ test }}_histogram() -> Histogram {
-    return Histogram({{ size.first }}, {{ size.n }});
+fn {{ test }}_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram({{ size.first }}, {{ size.n }});
 }
 
 // The pool word where the cursors of `{{ test }}_histogram` start, right after it.
@@ -180,7 +180,7 @@ fn test_{{ test }}_finished_count_becomes_cursors(ctx: WorkgroupContext) -> vec4
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = {{ test }}_histogram();
-    let b = Histogram({{ test }}_cursors(), {{ size.n }});
+    let b = RawWorkgroupHistogram({{ test }}_cursors(), {{ size.n }});
     histogram_begin(&pool, a, ctx);
     for (var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, {{ size.last }});

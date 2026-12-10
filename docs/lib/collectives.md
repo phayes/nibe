@@ -453,11 +453,10 @@ release it. You pass only the histogram's handle.
 `histogram_create` takes the histogram's counts and claim cursors from the
 stack end of `atomic_scratch` (see `workgroup::scratch`): release
 histograms in reverse creation order, after any stack regions acquired
-since. The handle is a `ScratchHistogram`, which records the histogram's
+since. The handle is a `WorkgroupHistogram`, which records the histogram's
 `atomic_scratch` allocation. To place a histogram in your own array, use
-`nibe_gpu::collectives::raw::histogram`, which declares the `Histogram` and
-`BinRange` types and explains bins, ranges, and each step's rules; they
-apply here too.
+`nibe_gpu::collectives::raw::histogram`, which explains bins, ranges and
+each step's rules; they apply here too.
 
 A histogram of `bins` bins uses `2 * bins` atomic words: `bins` counts,
 then `bins` claim cursors. Check `histogram_ok` before using one: creation
@@ -486,22 +485,58 @@ fn digit_count(key: u32, ctx: WorkgroupContext) -> u32 {
 
 **Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-### ScratchHistogram
+### BinRange
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L61" title="View the first implementation of ScratchHistogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L59" title="View the first implementation of BinRange on GitHub">Source</a></p>
+
+The result of a histogram query for one bin.
+
+<div class="nibe-variants" data-family="BinRange" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::BinRange">
+
+#### `nibe_gpu::collectives::histogram::BinRange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L59" title="View BinRange on GitHub">Source</a></p>
+
+```wgsl
+public struct BinRange {
+    start: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `start: u32`
+
+  The number of values counted in smaller bins. Grouping the counted values
+  by bin in ascending order, the asked-about bin begins here.
+
+- `count: u32`
+
+  The number of values counted in the asked-about bin.
+
+</div>
+
+</div>
+
+### WorkgroupHistogram
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L68" title="View the first implementation of WorkgroupHistogram on GitHub">Source</a></p>
 
 A histogram in `atomic_scratch`. Create one with `histogram_create`.
 
-<div class="nibe-variants" data-family="ScratchHistogram" data-axes="">
+<div class="nibe-variants" data-family="WorkgroupHistogram" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::ScratchHistogram">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::WorkgroupHistogram">
 
-#### `nibe_gpu::collectives::histogram::ScratchHistogram`
+#### `nibe_gpu::collectives::histogram::WorkgroupHistogram`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L61" title="View ScratchHistogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L68" title="View WorkgroupHistogram on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchHistogram {
+public struct WorkgroupHistogram {
     region: Allocation,
     bins: u32,
 }
@@ -525,7 +560,7 @@ Fields:
 
 ### histogram
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L145" title="View the first implementation of histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L152" title="View the first implementation of histogram on GitHub">Source</a></p>
 
 Counts one item per invocation in bin `bin` and returns bin `query`'s range;
 as the raw module's `histogram`. Workgroup collective; compute stage only.
@@ -536,10 +571,10 @@ as the raw module's `histogram`. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collectives::histogram::histogram`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L145" title="View histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L152" title="View histogram on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+public fn histogram(h: WorkgroupHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
@@ -548,7 +583,7 @@ public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupCon
 
 ### histogram_add
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L114" title="View the first implementation of histogram_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L121" title="View the first implementation of histogram_add on GitHub">Source</a></p>
 
 Counts one item in bin `bin`; as the raw module's `histogram_add`.
 Invocation-local.
@@ -559,10 +594,10 @@ Invocation-local.
 
 #### `nibe_gpu::collectives::histogram::histogram_add`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L114" title="View histogram_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L121" title="View histogram_add on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_add(h: ScratchHistogram, bin: u32)
+public fn histogram_add(h: WorkgroupHistogram, bin: u32)
 ```
 
 </div>
@@ -571,7 +606,7 @@ public fn histogram_add(h: ScratchHistogram, bin: u32)
 
 ### histogram_begin
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L108" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L115" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
 
 Starts a count with every bin at zero; as the raw module's
 `histogram_begin`. Workgroup collective; compute stage only.
@@ -582,10 +617,10 @@ Starts a count with every bin at zero; as the raw module's
 
 #### `nibe_gpu::collectives::histogram::histogram_begin`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L108" title="View histogram_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L115" title="View histogram_begin on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext)
+public fn histogram_begin(h: WorkgroupHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -594,7 +629,7 @@ public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext)
 
 ### histogram_claim
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L139" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L146" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
 
 Claims the next output slot in bin `bin`'s range; as the raw module's
 `histogram_claim`. Invocation-local.
@@ -605,10 +640,10 @@ Claims the next output slot in bin `bin`'s range; as the raw module's
 
 #### `nibe_gpu::collectives::histogram::histogram_claim`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L139" title="View histogram_claim on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L146" title="View histogram_claim on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32
+public fn histogram_claim(h: WorkgroupHistogram, bin: u32) -> u32
 ```
 
 </div>
@@ -617,7 +652,7 @@ public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32
 
 ### histogram_claim_start
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L140" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
 
 Starts claiming output slots, using the cursors `histogram_create` set
 aside; as the raw module's `histogram_claim_start`. Workgroup collective;
@@ -629,10 +664,10 @@ compute stage only.
 
 #### `nibe_gpu::collectives::histogram::histogram_claim_start`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View histogram_claim_start on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L140" title="View histogram_claim_start on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext)
+public fn histogram_claim_start(h: WorkgroupHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -641,7 +676,7 @@ public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext)
 
 ### histogram_create
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L84" title="View the first implementation of histogram_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L91" title="View the first implementation of histogram_create on GitHub">Source</a></p>
 
 Creates a histogram of `bins` bins, with room for its claim cursors, and
 returns its handle. Workgroup collective; compute stage only.
@@ -659,10 +694,10 @@ allocated and the shortfall is recorded. Uses two workgroup barriers.
 
 #### `nibe_gpu::collectives::histogram::histogram_create`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L84" title="View histogram_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L91" title="View histogram_create on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram
+public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> WorkgroupHistogram
 ```
 
 </div>
@@ -671,7 +706,7 @@ public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram
 
 ### histogram_finish
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L120" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L127" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
 
 Finishes a count so bins can be read; as the raw module's
 `histogram_finish`. Workgroup collective; compute stage only.
@@ -682,10 +717,10 @@ Finishes a count so bins can be read; as the raw module's
 
 #### `nibe_gpu::collectives::histogram::histogram_finish`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L120" title="View histogram_finish on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L127" title="View histogram_finish on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext)
+public fn histogram_finish(h: WorkgroupHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -694,7 +729,7 @@ public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext)
 
 ### histogram_ok
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L89" title="View the first implementation of histogram_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L96" title="View the first implementation of histogram_ok on GitHub">Source</a></p>
 
 Returns true if `h` is a histogram `histogram_create` succeeded in creating.
 
@@ -704,11 +739,11 @@ Returns true if `h` is a histogram `histogram_create` succeeded in creating.
 
 #### `nibe_gpu::collectives::histogram::histogram_ok`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L89" title="View histogram_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L96" title="View histogram_ok on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn histogram_ok(h: ScratchHistogram) -> bool
+public fn histogram_ok(h: WorkgroupHistogram) -> bool
 ```
 
 </div>
@@ -717,7 +752,7 @@ public fn histogram_ok(h: ScratchHistogram) -> bool
 
 ### histogram_read
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L126" title="View the first implementation of histogram_read on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View the first implementation of histogram_read on GitHub">Source</a></p>
 
 Returns bin `query`'s range; as the raw module's `histogram_read`.
 Invocation-local.
@@ -728,11 +763,11 @@ Invocation-local.
 
 #### `nibe_gpu::collectives::histogram::histogram_read`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L126" title="View histogram_read on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View histogram_read on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn histogram_read(h: ScratchHistogram, query: u32) -> BinRange
+public fn histogram_read(h: WorkgroupHistogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -741,7 +776,7 @@ public fn histogram_read(h: ScratchHistogram, query: u32) -> BinRange
 
 ### histogram_release
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L102" title="View the first implementation of histogram_release on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L109" title="View the first implementation of histogram_release on GitHub">Source</a></p>
 
 Frees the histogram `h` and returns true, or returns false and frees
 nothing if `atomic_scratch_release` rejects its region. Workgroup
@@ -759,10 +794,10 @@ workgroup-uniform.
 
 #### `nibe_gpu::collectives::histogram::histogram_release`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L102" title="View histogram_release on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L109" title="View histogram_release on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_release(h: ScratchHistogram, ctx: WorkgroupContext) -> bool
+public fn histogram_release(h: WorkgroupHistogram, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -803,7 +838,8 @@ Bins are numbered from zero to `bins - 1`. The module counts bin numbers;
 you decide how to map input values to them. For example, `key & 15u` maps
 an integer's low four bits to one of 16 bins.
 
-A query returns a `BinRange`. Its `count` is the number of items in that bin;
+A query returns a `BinRange`, declared in `nibe_gpu::collectives::histogram`.
+Its `count` is the number of items in that bin;
 its `start` is the number in all smaller bins. For input bins `2, 0, 2, 1, 2`,
 the counts are `1, 1, 3` and the starts are `0, 1, 2`. If you group those five
 items into an array, bin 2 occupies indices 2 through 4.
@@ -825,8 +861,8 @@ The module requires a compiler that supports WGSL's
 `unrestricted_pointer_parameters` language feature.
 
 - Storage: pass a workgroup `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` as the pool.
-- Region: `Histogram(first, bins)` selects the starting word and number of
-  bins. Each bin needs one count word; `Histogram(0u, 16u)` selects words
+- Region: `RawWorkgroupHistogram(first, bins)` selects the starting word and number of
+  bins. Each bin needs one count word; `RawWorkgroupHistogram(0u, 16u)` selects words
   0 through 15.
 - Allocation: choose a region yourself or use `arena_acquire` and the
   returned allocation's `first`. For `workgroup::scratch::atomic_scratch`,
@@ -866,7 +902,7 @@ public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram, histogram, histogram_read,
+    RawWorkgroupHistogram, histogram, histogram_read,
 };
 
 import workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
@@ -879,7 +915,7 @@ import workgroup::arena::allocation_ok;
 fn main(ctx: WorkgroupContext) {
     let region = atomic_scratch_acquire(16u, ctx);
     if !allocation_ok(region) { return; }
-    let digits = Histogram(region.first, 16u);
+    let digits = RawWorkgroupHistogram(region.first, 16u);
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
         digit = keys[ctx.index] & 15u;
@@ -920,7 +956,7 @@ public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram_begin,
     histogram_add,
     histogram_finish,
@@ -933,7 +969,7 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
-    let digits = Histogram(0u, 16u);
+    let digits = RawWorkgroupHistogram(0u, 16u);
     histogram_begin(&pool, digits, ctx);
     for (var i = ctx.index; i < arrayLength(&keys); i += WORKGROUP_SIZE) {
         histogram_add(&pool, digits, keys[i] & 15u);
@@ -987,7 +1023,7 @@ public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram_add,
     histogram_begin,
     histogram_claim,
@@ -1005,7 +1041,7 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
     // Words 0 to 255 hold the counts; words 256 to 511 the claim cursors.
-    let degrees = Histogram(0u, 256u);
+    let degrees = RawWorkgroupHistogram(0u, 256u);
     let cursors = 256u;
     // Count both endpoints of each edge.
     histogram_begin(&pool, degrees, ctx);
@@ -1048,7 +1084,7 @@ are workgroup collectives. Every invocation must reach them in the same order,
 in workgroup-uniform control flow, passing the entry point's `WorkgroupContext`
 unchanged. Do not return early from an invocation that has no input.
 
-All steps of a count must use the same pool and `Histogram`. For collective
+All steps of a count must use the same pool and `RawWorkgroupHistogram`. For collective
 calls, the descriptor and cursor offset must also be workgroup-uniform as the
 compiler sees it. Constants, uniform-buffer values, and `workgroupUniformLoad`
 results qualify; ordinary workgroup loads and read-write storage-buffer loads
@@ -1083,59 +1119,23 @@ Reusing the storage ends access to the previous histogram.
 
 **Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
 
-### BinRange
+### RawWorkgroupHistogram
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L316" title="View the first implementation of BinRange on GitHub">Source</a></p>
-
-The result of a histogram query for one bin.
-
-<div class="nibe-variants" data-family="BinRange" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::BinRange">
-
-#### `nibe_gpu::collectives::raw::histogram::BinRange`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L316" title="View BinRange on GitHub">Source</a></p>
-
-```wgsl
-public struct BinRange {
-    start: u32,
-    count: u32,
-}
-```
-
-Fields:
-
-- `start: u32`
-
-  The number of values counted in smaller bins. Grouping the counted values
-  by bin in ascending order, the asked-about bin begins here.
-
-- `count: u32`
-
-  The number of values counted in the asked-about bin.
-
-</div>
-
-</div>
-
-### Histogram
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L307" title="View the first implementation of Histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L309" title="View the first implementation of RawWorkgroupHistogram on GitHub">Source</a></p>
 
 A histogram's place in the pool: `bins` words starting at word
 `first`, one per bin.
 
-<div class="nibe-variants" data-family="Histogram" data-axes="">
+<div class="nibe-variants" data-family="RawWorkgroupHistogram" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::Histogram">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram">
 
-#### `nibe_gpu::collectives::raw::histogram::Histogram`
+#### `nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L307" title="View Histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L309" title="View RawWorkgroupHistogram on GitHub">Source</a></p>
 
 ```wgsl
-public struct Histogram {
+public struct RawWorkgroupHistogram {
     first: u32,
     bins: u32,
 }
@@ -1158,7 +1158,7 @@ Fields:
 
 ### histogram
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L571" title="View the first implementation of histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L564" title="View the first implementation of histogram on GitHub">Source</a></p>
 
 Counts how many lanes pass each `bin` below `h.bins` into histogram `h` of
 `pool`, and returns the range of bin `query`.
@@ -1197,10 +1197,10 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 
 #### `nibe_gpu::collectives::raw::histogram::histogram`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L571" title="View histogram on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L564" title="View histogram on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
@@ -1209,7 +1209,7 @@ public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>
 
 ### histogram_add
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L367" title="View the first implementation of histogram_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L360" title="View the first implementation of histogram_add on GitHub">Source</a></p>
 
 Adds one to `bin` of the count in histogram `h` of `pool` started by
 `histogram_begin`.
@@ -1226,10 +1226,10 @@ Invocation-local; compute stage only.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_add`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L367" title="View histogram_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L360" title="View histogram_add on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32)
+public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, bin: u32)
 ```
 
 </div>
@@ -1238,7 +1238,7 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 
 ### histogram_begin
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L342" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L335" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
 
 Starts a count in histogram `h` of `pool`, with every bin at zero.
 Workgroup collective; compute stage only.
@@ -1260,10 +1260,10 @@ counts in `h`'s words can no longer be read.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_begin`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L342" title="View histogram_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L335" title="View histogram_begin on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -1272,7 +1272,7 @@ public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 
 ### histogram_claim
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L524" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L517" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
 
 Returns the next unclaimed slot of bin `bin`'s range in the count in histogram
 `h` of `pool`: `start` for the first claim, then `start + 1`, and so on.
@@ -1296,10 +1296,10 @@ Invocation-local; compute stage only.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L524" title="View histogram_claim on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L517" title="View histogram_claim on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32
+public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, cursors: u32, bin: u32) -> u32
 ```
 
 </div>
@@ -1308,7 +1308,7 @@ public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 
 ### histogram_claim_start
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L492" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L485" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
 
 Prepares to hand out the slots of each bin's range in histogram `h` of `pool`
 with `histogram_claim`, with no slot claimed yet. The claim cursors are the
@@ -1333,10 +1333,10 @@ barriers: the first releases whatever last used the cursors' words.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim_start`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L492" title="View histogram_claim_start on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L485" title="View histogram_claim_start on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
+public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, cursors: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -1345,7 +1345,7 @@ public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 
 ### histogram_finish
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L396" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L389" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
 
 Ends the adds of the count in histogram `h` of `pool`, so that
 `histogram_read` can return each bin's range.
@@ -1372,10 +1372,10 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_finish`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L396" title="View histogram_finish on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L389" title="View histogram_finish on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
+public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -1384,7 +1384,7 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
 
 ### histogram_read
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L459" title="View the first implementation of histogram_read on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L452" title="View the first implementation of histogram_read on GitHub">Source</a></p>
 
 Returns the range of bin `query` in the count in histogram `h` of `pool`
 ended by `histogram_finish`.
@@ -1407,10 +1407,10 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_read`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L459" title="View histogram_read on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L452" title="View histogram_read on GitHub">Source</a></p>
 
 ```wgsl
-public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange
+public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -7819,7 +7819,7 @@ begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::raw::histogram::Histogram;
+import nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram;
 import nibe_gpu::collectives::sort::bucket_rank;
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
@@ -7839,7 +7839,7 @@ fn main(ctx: WorkgroupContext) {
         digit = key & 15u;
     }
     // Every lane calls `bucket_rank`; only lanes with a key write one.
-    let placed = bucket_rank(&pool, Histogram(0u, 16u), digit, ctx);
+    let placed = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), digit, ctx);
     if in_range {
         sorted[digit_offsets[digit] + placed.rank] = key;
     }
@@ -7947,7 +7947,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L213" title="View bucket_rank on GitHub">Source</a></p>
 
 ```wgsl
-public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
+public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
 </div>

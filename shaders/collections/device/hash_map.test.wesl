@@ -1,6 +1,6 @@
 // Generated from src/shaders/collections/device/hash_map.test.wesl.j2. Do not edit.
 import nibe_gpu::collections::device::hash_map::{
-    HashMap,
+    RawDeviceHashMap,
     hash_map_clear,
     hash_map_contains,
     hash_map_contains_hashed,
@@ -34,27 +34,27 @@ const erased = 0xfffffffeu;
 
 // Four two-word entries in words 2 to 9 of a 12-word buffer. Entry `i`'s key
 // word is word `2 + 2 * i`: 2, 4, 6, 8.
-const small = HashMap(2u, 4u, 2u);
+const small = RawDeviceHashMap(2u, 4u, 2u);
 
 // Eight three-word entries in words 4 to 27 of a 32-word buffer. Entry `i`'s
 // key word is word `4 + 3 * i`.
-const wide = HashMap(4u, 8u, 3u);
+const wide = RawDeviceHashMap(4u, 8u, 3u);
 
 // 2048 one-word entries in words 8 to 2055 of a 2064-word buffer, enough for
 // two keys per lane at the largest workgroup size.
-const big = HashMap(8u, 2048u, 1u);
+const big = RawDeviceHashMap(8u, 2048u, 1u);
 
 // `records` layout for lane tests: one result word per lane from word 0, a
 // second per lane from word 1024, and counters from word 2048.
 const second_result = 1024u;
 const counter = 2048u;
 
-fn key_at(map: HashMap, slot: u32) -> u32 {
+fn key_at(map: RawDeviceHashMap, slot: u32) -> u32 {
     return atomicLoad(&table[map.offset + slot * map.words_per_entry]);
 }
 
 // Number of key words in `map` equal to `key`.
-fn copies(map: HashMap, key: u32) -> u32 {
+fn copies(map: RawDeviceHashMap, key: u32) -> u32 {
     var count = 0u;
     for(var slot = 0u; slot < map.capacity; slot++) {
         count += select(0u, 1u, key_at(map, slot) == key);
@@ -71,7 +71,7 @@ fn is_live(key: u32) -> bool {
 // entry. That shows each key is reachable from its hash and has no earlier
 // copy. The first form is for tables built with the default hash, the second
 // for tables where every key was inserted with `hash`.
-fn default_keys_found_in_place(map: HashMap, lane: u32) -> bool {
+fn default_keys_found_in_place(map: RawDeviceHashMap, lane: u32) -> bool {
     var ok = true;
     for(var slot = lane; slot < map.capacity; slot += WORKGROUP_SIZE) {
         let key = key_at(map, slot);
@@ -82,7 +82,7 @@ fn default_keys_found_in_place(map: HashMap, lane: u32) -> bool {
     return ok;
 }
 
-fn hashed_keys_found_in_place(map: HashMap, lane: u32, hash: u32) -> bool {
+fn hashed_keys_found_in_place(map: RawDeviceHashMap, lane: u32, hash: u32) -> bool {
     var ok = true;
     for(var slot = lane; slot < map.capacity; slot += WORKGROUP_SIZE) {
         let key = key_at(map, slot);
@@ -319,7 +319,7 @@ fn test_erase_in_table_of_live_keys() -> vec4u {
 
 // A one-entry table of two-word entries in word 1 (key) and 2 (value), with
 // guard words 0 and 3.
-const single = HashMap(1u, 1u, 2u);
+const single = RawDeviceHashMap(1u, 1u, 2u);
 
 // Insert, full, erase, and insert-if-absent still full on the erased entry.
 @buffer(table, 4u, 0xffffffffu)
@@ -353,7 +353,7 @@ fn test_capacity_one_insert_exclusive_reuses_entry() -> vec4u {
 
 // A 16-entry table of one-word entries in words 0 to 15. `lowbias32_u32` puts
 // keys 1, 2, 4 and 3 at entries 0, 1, 1 and 13, so key 4 moves on to entry 2.
-const sixteen = HashMap(0u, 16u, 1u);
+const sixteen = RawDeviceHashMap(0u, 16u, 1u);
 
 fn insert_default_keys() {
     _ = hash_map_insert_if_absent(&table, sixteen, 1u);
@@ -405,7 +405,7 @@ fn test_default_hash_erase_and_contains() -> vec4<bool> {
 // of 16 two-word entries at word 3: `lowbias32_u32` sends keys 1, 2, 4 and 3
 // to entries 0, 1, 1 and 13, so key 4 moves on to entry 2, and the key words
 // are words 3, 5, 7 and 29.
-const pinned = HashMap(3u, 16u, 2u);
+const pinned = RawDeviceHashMap(3u, 16u, 2u);
 
 @buffer(table, 36u, 0xffffffffu)
 @expects(vec4u(3u, 5u, 7u, 29u))
@@ -467,7 +467,7 @@ fn count(index: u32) -> u32 {
 
 // Every lane inserts key 42 with hash 5 into an 8-entry table of two-word
 // entries at word 4, so its key word is word 14.
-const shared_key_table = HashMap(4u, 8u, 2u);
+const shared_key_table = RawDeviceHashMap(4u, 8u, 2u);
 
 fn insert_same_key(lane: u32) {
     let inserted = hash_map_insert_if_absent_hashed(&table, shared_key_table, 42u, 5u);
@@ -700,8 +700,8 @@ fn test_concurrent_insert_exclusive_contends_for_erased_entries(lane: u32) -> ve
 // entries in words 2 to 65, and `right` 32 two-word entries in words 68 to
 // 131. Words 0, 1, 66, 67, 132 and 133 are guards. Lanes insert keys
 // lane % 40 + 1 into `left` and lane % 20 + 1 into `right`.
-const left = HashMap(2u, 64u, 1u);
-const right = HashMap(68u, 32u, 2u);
+const left = RawDeviceHashMap(2u, 64u, 1u);
+const right = RawDeviceHashMap(68u, 32u, 2u);
 
 fn insert_into_two_tables(lane: u32) {
     if hash_map_insert_if_absent(&table, left, lane % 40u + 1u).status == hash_map_new {
@@ -772,7 +772,7 @@ fn test_concurrent_skewed_keys(lane: u32) -> vec4<bool> {
 // every lane inserts key lane % 5 + 1 and adds 1 to its entry's value word,
 // whether its insert was new or present. The table has 64 two-word entries
 // at word 8 of a 144-word buffer.
-const counted = HashMap(8u, 64u, 2u);
+const counted = RawDeviceHashMap(8u, 64u, 2u);
 
 fn clear_counted(lane: u32) {
     hash_map_clear(&table, counted, 0u, lane, WORKGROUP_SIZE);
@@ -805,7 +805,7 @@ fn test_insert_and_count_in_one_phase(lane: u32) -> vec4<bool> {
 
 // Clears a 256-entry table of three-word entries in words 5 to 772 of an
 // 800-word buffer filled with 0x5a5a5a5a, split over the lanes.
-const cleared = HashMap(5u, 256u, 3u);
+const cleared = RawDeviceHashMap(5u, 256u, 3u);
 
 fn clear_by_lane(lane: u32) {
     hash_map_clear(&table, cleared, 7u, lane, WORKGROUP_SIZE);
@@ -832,7 +832,7 @@ fn test_clear_partitioned_over_lanes(lane: u32) -> bool {
 @buffer(table, 18u, 0x5a5a5a5au)
 @expects(vec4u(0x5a5a5a5au, 0xffffffffu, 0xffffffffu, 0x5a5a5a5au))
 fn test_clear_one_word_entries() -> vec4u {
-    hash_map_clear(&table, HashMap(1u, 16u, 1u), 7u, 0u, 1u);
+    hash_map_clear(&table, RawDeviceHashMap(1u, 16u, 1u), 7u, 0u, 1u);
     return vec4u(
             atomicLoad(&table[0u]),
             atomicLoad(&table[1u]),
@@ -847,7 +847,7 @@ fn test_clear_one_word_entries() -> vec4u {
 @buffer(table, 18u, 0x5a5a5a5au)
 @expects(vec4<bool>(true))
 fn test_clear_steps_between_entries() -> vec4<bool> {
-    hash_map_clear(&table, HashMap(1u, 8u, 2u), 7u, 1u, 3u);
+    hash_map_clear(&table, RawDeviceHashMap(1u, 8u, 2u), 7u, 1u, 3u);
     var cleared_keys = true;
     var filled = true;
     for(var key_word = 3u; key_word < 17u; key_word += 6u) {

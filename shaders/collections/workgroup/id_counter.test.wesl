@@ -1,8 +1,11 @@
 // Generated from src/shaders/collections/workgroup/id_counter.test.wesl.j2. Do not edit.
 import nibe_gpu::collections::workgroup::id_counter::{
+    IdCounterGrant,
+    WorkgroupIdCounter,
     id_counter_create,
     id_counter_destroy,
     id_counter_next,
+    id_counter_none,
     id_counter_ok,
     id_counter_refused,
     id_counter_take,
@@ -11,6 +14,8 @@ import nibe_gpu::collections::workgroup::id_counter::{
 };
 
 import nibe_gpu::collections::workgroup::id_counter::{
+    IdCounterSetGrant_vec2u,
+    WorkgroupIdCounterSet_vec2u,
     id_counter_set_create_vec2u,
     id_counter_set_destroy_vec2u,
     id_counter_set_ok_vec2u,
@@ -21,6 +26,8 @@ import nibe_gpu::collections::workgroup::id_counter::{
 };
 
 import nibe_gpu::collections::workgroup::id_counter::{
+    IdCounterSetGrant_vec3u,
+    WorkgroupIdCounterSet_vec3u,
     id_counter_set_create_vec3u,
     id_counter_set_destroy_vec3u,
     id_counter_set_ok_vec3u,
@@ -31,6 +38,8 @@ import nibe_gpu::collections::workgroup::id_counter::{
 };
 
 import nibe_gpu::collections::workgroup::id_counter::{
+    IdCounterSetGrant_vec4u,
+    WorkgroupIdCounterSet_vec4u,
     id_counter_set_create_vec4u,
     id_counter_set_destroy_vec4u,
     id_counter_set_ok_vec4u,
@@ -40,7 +49,6 @@ import nibe_gpu::collections::workgroup::id_counter::{
     id_counter_set_take_vec4u
 };
 
-import nibe_gpu::collections::workgroup::raw::id_counter::id_counter_none;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import workgroup::arena::allocation_ok;
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -63,7 +71,7 @@ import workgroup::scratch::{
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 1040u)
 fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> {
-    let counter = id_counter_create(5u, 12u, ctx);
+    let counter: WorkgroupIdCounter = id_counter_create(5u, 12u, ctx);
     var result = vec4<bool>(false);
     if id_counter_ok(counter) {
         let id = id_counter_take(counter, 7u);
@@ -74,7 +82,7 @@ fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> 
         result.y = granted == 1u && (id == id_counter_none || id == 5u);
         result.z = id_counter_next(counter) == 12u && id_counter_refused(counter) == 7u * losers;
         workgroupBarrier();
-        let partial = id_counter_take_up_to(counter, 3u);
+        let partial: IdCounterGrant = id_counter_take_up_to(counter, 3u);
         let batch = id_counter_take_batch(counter, 0u, ctx);
         workgroupBarrier();
         result.w = partial.count == 0u && batch == id_counter_none
@@ -92,7 +100,7 @@ fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> 
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 11u)
 @pipeline_override(SCRATCH_SIZE, 1040u)
 fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -> vec4<bool> {
-    let counter = id_counter_create(0u, 10u, ctx);
+    let counter: WorkgroupIdCounter = id_counter_create(0u, 10u, ctx);
     let counters = id_counter_set_create_vec3u(vec3u(0u, 10u, 20u), vec3u(4096u), ctx);
     let failed = id_counter_create(0u, 10u, ctx);
     var result = vec4<bool>(false);
@@ -129,13 +137,17 @@ fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -
 fn test_id_counter_default_set_take_forms_vec2u(ctx: WorkgroupContext) -> vec4<bool> {
     let per_unit = vec2u(1u, 2u);
     // Room for two units per lane at up to 1024 lanes.
-    let roomy = id_counter_set_create_vec2u(vec2u(0u), vec2u(8192u), ctx);
+    let roomy: WorkgroupIdCounterSet_vec2u = id_counter_set_create_vec2u(
+            vec2u(0u),
+            vec2u(8192u),
+            ctx,
+        );
     let tight = id_counter_set_create_vec2u(vec2u(0u), 5u * per_unit, ctx);
     var result = vec4<bool>(false);
     if id_counter_set_ok_vec2u(roomy) && id_counter_set_ok_vec2u(tight) {
         result.x = roomy.region.first == 6u && tight.region.first == 0u
             && tight.region.length == 6u;
-        let single = id_counter_set_take_vec2u(roomy, per_unit, 1u);
+        let single: IdCounterSetGrant_vec2u = id_counter_set_take_vec2u(roomy, per_unit, 1u);
         let batch = id_counter_set_take_batch_vec2u(roomy, per_unit, 1u, ctx);
         let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
 
@@ -182,13 +194,17 @@ fn test_id_counter_default_set_take_forms_vec2u(ctx: WorkgroupContext) -> vec4<b
 fn test_id_counter_default_set_take_forms_vec3u(ctx: WorkgroupContext) -> vec4<bool> {
     let per_unit = vec3u(1u, 2u, 3u);
     // Room for two units per lane at up to 1024 lanes.
-    let roomy = id_counter_set_create_vec3u(vec3u(0u), vec3u(8192u), ctx);
+    let roomy: WorkgroupIdCounterSet_vec3u = id_counter_set_create_vec3u(
+            vec3u(0u),
+            vec3u(8192u),
+            ctx,
+        );
     let tight = id_counter_set_create_vec3u(vec3u(0u), 5u * per_unit, ctx);
     var result = vec4<bool>(false);
     if id_counter_set_ok_vec3u(roomy) && id_counter_set_ok_vec3u(tight) {
         result.x = roomy.region.first == 9u && tight.region.first == 0u
             && tight.region.length == 9u;
-        let single = id_counter_set_take_vec3u(roomy, per_unit, 1u);
+        let single: IdCounterSetGrant_vec3u = id_counter_set_take_vec3u(roomy, per_unit, 1u);
         let batch = id_counter_set_take_batch_vec3u(roomy, per_unit, 1u, ctx);
         let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
 
@@ -235,13 +251,17 @@ fn test_id_counter_default_set_take_forms_vec3u(ctx: WorkgroupContext) -> vec4<b
 fn test_id_counter_default_set_take_forms_vec4u(ctx: WorkgroupContext) -> vec4<bool> {
     let per_unit = vec4u(1u, 2u, 3u, 4u);
     // Room for two units per lane at up to 1024 lanes.
-    let roomy = id_counter_set_create_vec4u(vec4u(0u), vec4u(8192u), ctx);
+    let roomy: WorkgroupIdCounterSet_vec4u = id_counter_set_create_vec4u(
+            vec4u(0u),
+            vec4u(8192u),
+            ctx,
+        );
     let tight = id_counter_set_create_vec4u(vec4u(0u), 5u * per_unit, ctx);
     var result = vec4<bool>(false);
     if id_counter_set_ok_vec4u(roomy) && id_counter_set_ok_vec4u(tight) {
         result.x = roomy.region.first == 12u && tight.region.first == 0u
             && tight.region.length == 12u;
-        let single = id_counter_set_take_vec4u(roomy, per_unit, 1u);
+        let single: IdCounterSetGrant_vec4u = id_counter_set_take_vec4u(roomy, per_unit, 1u);
         let batch = id_counter_set_take_batch_vec4u(roomy, per_unit, 1u, ctx);
         let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
 

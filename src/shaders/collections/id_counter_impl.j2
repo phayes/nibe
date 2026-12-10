@@ -1,31 +1,11 @@
 {# The ID counter types and operations, shared by `collections::device::id_counter`
    (storage words) and `collections::workgroup::raw::id_counter` (workgroup words).
 
-   `pointer` is the `buffer` parameter type. The including module imports
-   `WorkgroupContext`, `allocate_ranges` and the broadcasts it uses. #}
-{% macro id_counter_api(pointer) %}
-/// Buffer indices of an ID counter's state words and its ID capacity.
-///
-/// The counter uses two distinct words, so it can share a buffer with other
-/// counters or data. For a dedicated two-word buffer, use
-/// `IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
-/// `capacity` limits the IDs issued, independently of the counter buffer's
-/// length.
-///
-/// Requires `next_word` and `refused_word` to be different words inside the
-/// buffer. See the module's "Set up a counter" section.
-public struct IdCounter {
-    /// Buffer index of the word that holds the lowest ID not yet handed out.
-    next_word: u32,
-
-    /// Buffer index of the word that adds up refused IDs, saturating at
-    /// `0xffffffff`.
-    refused_word: u32,
-
-    /// Number of IDs: every ID handed out is below it. At most `0xffffffff`.
-    capacity: u32,
-}
-
+   `pointer` is the `buffer` parameter type; `scope` names its address space.
+   The default workgroup module and the device module declare the result
+   types and sentinel. The including module imports `WorkgroupContext`,
+   `allocate_ranges` and the broadcasts it uses. #}
+{% macro id_counter_results() %}
 /// IDs granted by `id_counter_take_up_to`.
 public struct IdCounterGrant {
     /// The first ID. The grant is `first` up to, but not including,
@@ -40,6 +20,47 @@ public struct IdCounterGrant {
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 public const id_counter_none: u32 = 0xffffffffu;
 
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+
+/// IDs granted by the `id_counter_set_take` functions.
+{{ variant("IdCounterSetGrant", type=t) }}
+public struct IdCounterSetGrant_{{ t.name }} {
+    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// for a counter whose `per_unit` is `0`, and for every counter when
+    /// `units` is `0`.
+    first: {{ t.wgsl }},
+
+    /// Number of units granted, from `0` up to the number asked for.
+    units: u32,
+}
+
+{% endfor %}
+{% endmacro %}
+
+{% macro id_counter_api(pointer, scope) %}
+/// Buffer indices of an ID counter's state words and its ID capacity.
+///
+/// The counter uses two distinct words, so it can share a buffer with other
+/// counters or data. For a dedicated two-word buffer, use
+/// `Raw{{ scope }}IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
+/// `capacity` limits the IDs issued, independently of the counter buffer's
+/// length.
+///
+/// Requires `next_word` and `refused_word` to be different words inside the
+/// buffer. See the module's "Set up a counter" section.
+public struct Raw{{ scope }}IdCounter {
+    /// Buffer index of the word that holds the lowest ID not yet handed out.
+    next_word: u32,
+
+    /// Buffer index of the word that adds up refused IDs, saturating at
+    /// `0xffffffff`.
+    refused_word: u32,
+
+    /// Number of IDs: every ID handed out is below it. At most `0xffffffff`.
+    capacity: u32,
+}
+
 /// Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
 /// or none, and returns the first.
 ///
@@ -50,7 +71,7 @@ public const id_counter_none: u32 = 0xffffffffu;
 /// Any invocation may call this independently, in any control flow. Requires
 /// the setup described in "Set up a counter". See "Read results and reuse the counter"
 /// for when the allocated items can be read.
-public fn id_counter_take(buffer: {{ pointer }}, counter: IdCounter, count: u32) -> u32 {
+public fn id_counter_take(buffer: {{ pointer }}, counter: Raw{{ scope }}IdCounter, count: u32) -> u32 {
     if count == 0u {
         return id_counter_none;
     }
@@ -85,7 +106,7 @@ public fn id_counter_take(buffer: {{ pointer }}, counter: IdCounter, count: u32)
 /// Any invocation may call this independently, in any control flow. Requires
 /// the setup described in "Set up a counter". See "Read results and reuse the counter"
 /// for when the allocated items can be read.
-public fn id_counter_take_up_to(buffer: {{ pointer }}, counter: IdCounter, count: u32) -> IdCounterGrant {
+public fn id_counter_take_up_to(buffer: {{ pointer }}, counter: Raw{{ scope }}IdCounter, count: u32) -> IdCounterGrant {
     if count == 0u {
         return IdCounterGrant(id_counter_none, 0u);
     }
@@ -141,7 +162,7 @@ public fn id_counter_take_up_to(buffer: {{ pointer }}, counter: IdCounter, count
 /// `broadcast_u32` from `nibe_gpu::collectives`, shared with other calls to
 /// them: a 4-byte one (16 bytes toward the device's workgroup storage limit)
 /// and a 16-byte one.
-public fn id_counter_take_batch(buffer: {{ pointer }}, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32 {
+public fn id_counter_take_batch(buffer: {{ pointer }}, counter: Raw{{ scope }}IdCounter, count: u32, ctx: WorkgroupContext) -> u32 {
     // Share out the workgroup's total, then one lane takes it from the counter.
     let range = allocate_ranges(count, ctx);
     var first = id_counter_none;
@@ -161,14 +182,14 @@ public fn id_counter_take_batch(buffer: {{ pointer }}, counter: IdCounter, count
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of an `IdCounter`
+/// Each counter uses three distinct words: the two words of a `Raw{{ scope }}IdCounter`
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
-{{ variant("IdCounterSet", type=t) }}
-public struct IdCounterSet_{{ t.name }} {
+{{ variant("Raw" ~ scope ~ "IdCounterSet", type=t) }}
+public struct Raw{{ scope }}IdCounterSet_{{ t.name }} {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `IdCounter`.
+    /// handed out, as in `Raw{{ scope }}IdCounter`.
     next_words: {{ t.wgsl }},
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -177,25 +198,12 @@ public struct IdCounterSet_{{ t.name }} {
     reserved_words: {{ t.wgsl }},
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `IdCounter`.
+    /// saturating at `0xffffffff`, as in `Raw{{ scope }}IdCounter`.
     refused_words: {{ t.wgsl }},
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
     /// most `0xffffffff`.
     capacity: {{ t.wgsl }},
-}
-
-/// IDs granted by the `id_counter_set_take` functions.
-{{ variant("IdCounterSetGrant", type=t) }}
-public struct IdCounterSetGrant_{{ t.name }} {
-    /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-    /// for a counter whose `per_unit` is `0`, and for every counter when
-    /// `units` is `0`.
-    first: {{ t.wgsl }},
-
-    /// Number of units granted, from `0` up to the number asked for.
-    units: u32,
 }
 
 /// Takes `units` units from the counters `counters` in `buffer`, all or none,
@@ -219,7 +227,7 @@ public struct IdCounterSetGrant_{{ t.name }} {
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 {{ variant("id_counter_set_take", type=t) }}
-public fn id_counter_set_take_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
+public fn id_counter_set_take_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
     return take_set_{{ t.name }}(buffer, counters, per_unit, units, true);
 }
 
@@ -245,7 +253,7 @@ public fn id_counter_set_take_{{ t.name }}(buffer: {{ pointer }}, counters: IdCo
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 {{ variant("id_counter_set_take_up_to", type=t) }}
-public fn id_counter_set_take_up_to_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
+public fn id_counter_set_take_up_to_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
     return take_set_{{ t.name }}(buffer, counters, per_unit, units, false);
 }
 
@@ -286,7 +294,7 @@ public fn id_counter_set_take_up_to_{{ t.name }}(buffer: {{ pointer }}, counters
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 {{ variant("id_counter_set_take_batch", type=t) }}
-public fn id_counter_set_take_batch_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
+public fn id_counter_set_take_batch_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
     return take_set_batch_{{ t.name }}(buffer, counters, per_unit, units, true, ctx);
 }
 
@@ -328,7 +336,7 @@ public fn id_counter_set_take_batch_{{ t.name }}(buffer: {{ pointer }}, counters
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 {{ variant("id_counter_set_take_up_to_batch", type=t) }}
-public fn id_counter_set_take_up_to_batch_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
+public fn id_counter_set_take_up_to_batch_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
     return take_set_batch_{{ t.name }}(buffer, counters, per_unit, units, false, ctx);
 }
 
@@ -345,7 +353,7 @@ public fn id_counter_set_take_up_to_batch_{{ t.name }}(buffer: {{ pointer }}, co
 // Counters are reserved in order of the units they had room for when first
 // read, fewest first. The counter most likely to lower the grant is then
 // reserved before the others, so they rarely hold room they must give back.
-fn take_set_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, exact: bool) -> IdCounterSetGrant_{{ t.name }} {
+fn take_set_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, exact: bool) -> IdCounterSetGrant_{{ t.name }} {
     // Estimate the grant from the room every counter has now, so that a
     // counter with little room doesn't make the others over-reserve.
     var granted = units;
@@ -416,7 +424,7 @@ fn take_set_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name
             first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
         }
         if granted < units {
-            let counter = IdCounter(counters.next_words[k], counters.refused_words[k], counters.capacity[k]);
+            let counter = Raw{{ scope }}IdCounter(counters.next_words[k], counters.refused_words[k], counters.capacity[k]);
             add_refused(buffer, counter, (units - granted) * per_unit[k]);
         }
     }
@@ -427,7 +435,7 @@ fn take_set_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name
 }
 
 // The workgroup collective behind both batch forms.
-fn take_set_batch_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, exact: bool, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
+fn take_set_batch_{{ t.name }}(buffer: {{ pointer }}, counters: Raw{{ scope }}IdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, exact: bool, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
     // Share out the workgroup's total, then one lane takes it from the counters.
     let range = allocate_ranges(units, ctx);
     var grant = IdCounterSetGrant_{{ t.name }}({{ t.wgsl }}(id_counter_none), 0u);
@@ -449,7 +457,7 @@ fn take_set_batch_{{ t.name }}(buffer: {{ pointer }}, counters: IdCounterSet_{{ 
 {% endfor %}
 
 // Adds `count` to the counter's refused word, stopping at 0xffffffff.
-fn add_refused(buffer: {{ pointer }}, counter: IdCounter, count: u32) {
+fn add_refused(buffer: {{ pointer }}, counter: Raw{{ scope }}IdCounter, count: u32) {
     var refused = atomicLoad(&(*buffer)[counter.refused_word]);
     loop {
         let total = refused + min(count, 0xffffffffu - refused);

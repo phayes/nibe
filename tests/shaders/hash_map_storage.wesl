@@ -1,6 +1,6 @@
 import nibe_gpu::collections::device::hash_map::{
-    HashMap,
-    HashMapInsert,
+    RawDeviceHashMap,
+    RawDeviceHashMapInsert,
     hash_map_erase,
     hash_map_insert_exclusive,
     hash_map_insert_exclusive_hashed,
@@ -43,7 +43,7 @@ const exclusive_status = 1324u;
 // from different workgroups insert each key.
 @compute @workgroup_size(64)
 fn insert(@builtin(global_invocation_id) id: vec3u) {
-    let map = HashMap(map_offset, map_capacity, 2u);
+    let map = RawDeviceHashMap(map_offset, map_capacity, 2u);
     let k = id.x % old_keys;
     let inserted = hash_map_insert_if_absent(&table, map, keys[k]);
     atomicStore(&results[insert_entry + id.x], inserted.entry_word);
@@ -57,7 +57,7 @@ fn insert(@builtin(global_invocation_id) id: vec3u) {
 // `id + 1000`, so five or six invocations erase each of those keys.
 @compute @workgroup_size(64)
 fn erase(@builtin(global_invocation_id) id: vec3u) {
-    let map = HashMap(map_offset, map_capacity, 2u);
+    let map = RawDeviceHashMap(map_offset, map_capacity, 2u);
     let k = (id.x % 50u) * 2u;
     let at = hash_map_erase(&table, map, keys[k], id.x + 1000u);
     atomicStore(&results[erase_result + id.x], at);
@@ -76,12 +76,12 @@ const new_key_hash = 0u;
 
 @compute @workgroup_size(64)
 fn insert_exclusive(@builtin(global_invocation_id) id: vec3u) {
-    let map = HashMap(map_offset, map_capacity, 2u);
+    let map = RawDeviceHashMap(map_offset, map_capacity, 2u);
     let j = id.x / 5u;
     if j >= new_keys || id.x % 5u > 1u {
         return;
     }
-    var inserted: HashMapInsert;
+    var inserted: RawDeviceHashMapInsert;
     if id.x % 5u == 0u {
         inserted = hash_map_insert_exclusive_hashed(&table, map, keys[old_keys + j], new_key_hash);
     } else {

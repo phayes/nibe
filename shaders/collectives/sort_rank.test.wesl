@@ -2,7 +2,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{bucket_rank, sort_rank_bits_u32, sort_rank_u32};
@@ -150,9 +150,9 @@ fn test_sort_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Mix with the collectives that share its storage.
     let lane = ctx.index;
     let reversed = sort_rank_u32(~lane, ctx);
-    let counted = histogram(&pool, Histogram(0u, 16u), 3u, 3u, ctx);
+    let counted = histogram(&pool, RawWorkgroupHistogram(0u, 16u), 3u, 3u, ctx);
     let placed = allocate_ranges_ordered(1u, ctx);
-    let ranked = bucket_rank(&pool, Histogram(0u, 16u), 0u, ctx);
+    let ranked = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), 0u, ctx);
     let scanned = exclusive_scan_sum_u32(2u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
     let again = sort_rank_u32(lane, ctx);

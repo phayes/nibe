@@ -1,7 +1,7 @@
 public import workgroup::context::WORKGROUP_SIZE;
 public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::raw::histogram::Histogram;
+import nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram;
 import nibe_gpu::collectives::sort::bucket_rank;
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
@@ -21,7 +21,7 @@ fn main(ctx: WorkgroupContext) {
         digit = key & 15u;
     }
     // Every lane calls `bucket_rank`; only lanes with a key write one.
-    let placed = bucket_rank(&pool, Histogram(0u, 16u), digit, ctx);
+    let placed = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), digit, ctx);
     if in_range {
         sorted[digit_offsets[digit] + placed.rank] = key;
     }

@@ -2,7 +2,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
@@ -12,8 +12,8 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 const UNTOUCHED: u32 = 0xdeadbeefu;
 
 // The histogram that the `histogram_16` tests count in.
-fn histogram_16_histogram() -> Histogram {
-    return Histogram(0u, 16u);
+fn histogram_16_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 16u);
 }
 
 @expects(vec2<bool>(true))
@@ -193,8 +193,8 @@ fn test_histogram_16_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
 }
 
 // The histogram that the `histogram_257` tests count in.
-fn histogram_257_histogram() -> Histogram {
-    return Histogram(5u, 257u);
+fn histogram_257_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(5u, 257u);
 }
 
 @expects(vec2<bool>(true))
@@ -374,8 +374,8 @@ fn test_histogram_257_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
 }
 
 // The histogram that the `histogram_33` tests count in.
-fn histogram_33_histogram() -> Histogram {
-    return Histogram(2u, 33u);
+fn histogram_33_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(2u, 33u);
 }
 
 @expects(vec2<bool>(true))
@@ -555,8 +555,8 @@ fn test_histogram_33_own_bin_ranks(ctx: WorkgroupContext) -> vec4<bool> {
 }
 
 // The histogram that the `histogram_1` tests count in.
-fn histogram_1_histogram() -> Histogram {
-    return Histogram(0u, 1u);
+fn histogram_1_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 1u);
 }
 
 @expects(vec2<bool>(true))
@@ -685,8 +685,8 @@ fn test_histogram_1_leaves_other_words_alone(ctx: WorkgroupContext) -> vec2<bool
 }
 
 // The histogram that the `histogram_lanes` tests count in.
-fn histogram_lanes_histogram() -> Histogram {
-    return Histogram(3u, WORKGROUP_SIZE);
+fn histogram_lanes_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(3u, WORKGROUP_SIZE);
 }
 
 @expects(vec2<bool>(true))
@@ -826,7 +826,7 @@ fn test_histogram_lanes_pairs(ctx: WorkgroupContext) -> vec4<bool> {
     // Lane `j` passes bin `j / 2`, filling the lower half of the bins with pairs and
     // leaving the upper half empty. Lane `b` asks about bin `b`.
     let lane = ctx.index;
-    let h = Histogram(0u, WORKGROUP_SIZE);
+    let h = RawWorkgroupHistogram(0u, WORKGROUP_SIZE);
     let range = histogram(&pool, h, lane / 2u, lane, ctx);
     let start = min(2u * lane, WORKGROUP_SIZE);
     // An odd workgroup's last pair is a single lane.
@@ -847,7 +847,7 @@ fn test_histogram_lanes_top_bin(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes the top bin. Each lane asks about its own bin; then the
     // second call moves everything to bin `0`, and the top bin must read empty.
     let lane = ctx.index;
-    let h = Histogram(0u, WORKGROUP_SIZE);
+    let h = RawWorkgroupHistogram(0u, WORKGROUP_SIZE);
     let top = WORKGROUP_SIZE - 1u;
     let own = histogram(&pool, h, top, lane, ctx);
     let moved = histogram(&pool, h, 0u, top, ctx);
@@ -867,12 +867,12 @@ fn test_histogram_sizes_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // Alternate bin counts and pool ranges, some overlapping finished counts, with
     // other collectives between calls.
     let lane = ctx.index;
-    let small = histogram(&pool, Histogram(0u, 16u), lane % 16u, 15u, ctx);
-    let large = histogram(&pool, Histogram(16u, 256u), 200u, 200u, ctx);
+    let small = histogram(&pool, RawWorkgroupHistogram(0u, 16u), lane % 16u, 15u, ctx);
+    let large = histogram(&pool, RawWorkgroupHistogram(16u, 256u), 200u, 200u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
-    let per_lane = histogram(&pool, Histogram(272u, WORKGROUP_SIZE), lane, lane, ctx);
+    let per_lane = histogram(&pool, RawWorkgroupHistogram(272u, WORKGROUP_SIZE), lane, lane, ctx);
     let placed = allocate_ranges_ordered(1u, ctx);
-    let small_again = histogram(&pool, Histogram(8u, 16u), 9u, 9u, ctx);
+    let small_again = histogram(&pool, RawWorkgroupHistogram(8u, 16u), 9u, 9u, ctx);
     return vec4(
             // Bin `15` is the last of each round of 16 lanes, so no partial round reaches it.
             (small.count == WORKGROUP_SIZE / 16u)

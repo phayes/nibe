@@ -4,8 +4,10 @@
 //! workgroup, count repeated keys, or associate each key with a record, without
 //! a storage buffer.
 //!
+//! Insert statuses are declared in `nibe_gpu::collections::workgroup::hash_map`.
+//!
 //! This is the raw layer: each function takes the workgroup arrays that hold
-//! the table, and a `WorkgroupHashMap` describing where in them it lives. For
+//! the table, and a `RawWorkgroupHashMap` describing where in them it lives. For
 //! a table that Nibe places in its own scratch memory, use
 //! `nibe_gpu::collections::workgroup::hash_map`. For a table in a storage
 //! buffer shared by many workgroups, use `nibe_gpu::collections::device::hash_map`.
@@ -93,6 +95,7 @@
 //!
 //! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
+import nibe_gpu::collections::workgroup::hash_map::{hash_map_full, hash_map_new, hash_map_present};
 import nibe_gpu::collections::hash_probe::{
     probe_empty_key,
     probe_erased_key,
@@ -108,7 +111,7 @@ import workgroup::scratch::{ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE};
 ///
 /// Requires `capacity` to be a power of two from `1` to `2147483648`, and the
 /// key and value regions described in the module guide to fit in their arrays.
-public struct WorkgroupHashMap {
+public struct RawWorkgroupHashMap {
     /// Index in the key array of entry `0`'s key word.
     keys_first: u32,
     /// Index in the value array of entry `0`'s first value word.
@@ -123,25 +126,13 @@ public struct WorkgroupHashMap {
 ///
 /// Check `status` before using `slot`: `hash_map_full` means no entry was
 /// available, and `slot` is `hash_map_missing`.
-public struct WorkgroupHashMapInsert {
+public struct RawWorkgroupHashMapInsert {
     /// `hash_map_new`, `hash_map_present` or `hash_map_full`.
     status: u32,
     /// The key's entry number, from `0` to `capacity - 1`, or
     /// `hash_map_missing` when `status` is `hash_map_full`.
     slot: u32,
 }
-
-/// Insert status: this call added the key. Its caller alone may write the
-/// entry's value words in this phase.
-public const hash_map_new: u32 = 0u;
-
-/// Insert status: the key was already in the table, or another invocation
-/// added it during this call.
-public const hash_map_present: u32 = 1u;
-
-/// Insert status: the key is not in the table and the insert found no entry it
-/// may use.
-public const hash_map_full: u32 = 2u;
 
 /// The slot returned when a key has no entry: a find that misses, an erase that
 /// doesn't remove the key, or a full table.
@@ -152,7 +143,7 @@ public const hash_map_missing: u32 = 0xffffffffu;
 ///
 /// Requires `slot < capacity`, `word < values_per_entry`, and the result to fit
 /// in `u32`.
-@must_use public fn hash_map_value_index(map: WorkgroupHashMap, slot: u32, word: u32) -> u32 {
+@must_use public fn hash_map_value_index(map: RawWorkgroupHashMap, slot: u32, word: u32) -> u32 {
     return map.values_first + slot * map.values_per_entry + word;
 }
 
@@ -167,7 +158,7 @@ public const hash_map_missing: u32 = 0xffffffffu;
 public fn hash_map_clear(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     default_value: u32,
     ctx: WorkgroupContext,
 ) {
@@ -194,7 +185,7 @@ public fn hash_map_clear(
 /// empty table. Slots from before the call become invalid.
 public fn hash_map_clear_keys(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     ctx: WorkgroupContext,
 ) {
     require_workgroup_config();
@@ -208,7 +199,7 @@ public fn hash_map_clear_keys(
 // with no barriers.
 fn empty_own_keys(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     ctx: WorkgroupContext,
 ) {
     for(var slot = ctx.index; slot < map.capacity; slot += WORKGROUP_SIZE) {
@@ -231,9 +222,9 @@ fn empty_own_keys(
 /// follow the module guide.
 public fn hash_map_insert_if_absent(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
-) -> WorkgroupHashMapInsert {
+) -> RawWorkgroupHashMapInsert {
     return hash_map_insert_if_absent_hashed(keys, map, key, lowbias32_u32(key));
 }
 
@@ -244,10 +235,10 @@ public fn hash_map_insert_if_absent(
 /// Every operation on the table must use the same `hash` for `key`.
 public fn hash_map_insert_if_absent_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
-) -> WorkgroupHashMapInsert {
+) -> RawWorkgroupHashMapInsert {
     let stride = probe_stride(key);
     var slot = probe_first(hash, map.capacity);
     var probes = 0u;
@@ -255,7 +246,7 @@ public fn hash_map_insert_if_absent_hashed(
         let at = map.keys_first + slot;
         let stored = atomicLoad(&(*keys)[at]);
         if stored == key {
-            return WorkgroupHashMapInsert(hash_map_present, slot);
+            return RawWorkgroupHashMapInsert(hash_map_present, slot);
         }
 
         // Claim a never-used entry. Another invocation may claim it first,
@@ -263,10 +254,10 @@ public fn hash_map_insert_if_absent_hashed(
         if stored == probe_empty_key {
             let claim = atomicCompareExchangeWeak(&(*keys)[at], probe_empty_key, key);
             if claim.exchanged {
-                return WorkgroupHashMapInsert(hash_map_new, slot);
+                return RawWorkgroupHashMapInsert(hash_map_new, slot);
             }
             if claim.old_value == key {
-                return WorkgroupHashMapInsert(hash_map_present, slot);
+                return RawWorkgroupHashMapInsert(hash_map_present, slot);
             }
             // A weak exchange can fail spuriously: retry the same entry, so
             // the key never lands after an entry that is still empty.
@@ -277,7 +268,7 @@ public fn hash_map_insert_if_absent_hashed(
         slot = probe_next_stride(slot, stride, map.capacity);
         probes++;
     }
-    return WorkgroupHashMapInsert(hash_map_full, hash_map_missing);
+    return RawWorkgroupHashMapInsert(hash_map_full, hash_map_missing);
 }
 
 /// Adds `key` to the table `map` unless it is already there, and returns its
@@ -294,9 +285,9 @@ public fn hash_map_insert_if_absent_hashed(
 /// follow the module guide.
 public fn hash_map_insert_exclusive(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
-) -> WorkgroupHashMapInsert {
+) -> RawWorkgroupHashMapInsert {
     return hash_map_insert_exclusive_hashed(keys, map, key, lowbias32_u32(key));
 }
 
@@ -307,10 +298,10 @@ public fn hash_map_insert_exclusive(
 /// Every operation on the table must use the same `hash` for `key`.
 public fn hash_map_insert_exclusive_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
-) -> WorkgroupHashMapInsert {
+) -> RawWorkgroupHashMapInsert {
     let stride = probe_stride(key);
 
     // Search the path for the key, noting the first entry an insert could
@@ -322,7 +313,7 @@ public fn hash_map_insert_exclusive_hashed(
     while probes < map.capacity {
         let stored = atomicLoad(&(*keys)[map.keys_first + slot]);
         if stored == key {
-            return WorkgroupHashMapInsert(hash_map_present, slot);
+            return RawWorkgroupHashMapInsert(hash_map_present, slot);
         }
         let usable = stored == probe_empty_key || stored == probe_erased_key;
         if usable && free_slot == hash_map_missing {
@@ -336,7 +327,7 @@ public fn hash_map_insert_exclusive_hashed(
         probes++;
     }
     if free_slot == hash_map_missing {
-        return WorkgroupHashMapInsert(hash_map_full, hash_map_missing);
+        return RawWorkgroupHashMapInsert(hash_map_full, hash_map_missing);
     }
 
     // Claim the first usable entry. Concurrent inserts of other keys may take
@@ -350,7 +341,7 @@ public fn hash_map_insert_exclusive_hashed(
         if stored == probe_empty_key || stored == probe_erased_key {
             let claim = atomicCompareExchangeWeak(&(*keys)[at], stored, key);
             if claim.exchanged {
-                return WorkgroupHashMapInsert(hash_map_new, slot);
+                return RawWorkgroupHashMapInsert(hash_map_new, slot);
             }
             // A weak exchange can fail spuriously: retry the same entry.
             if claim.old_value == stored {
@@ -360,7 +351,7 @@ public fn hash_map_insert_exclusive_hashed(
         slot = probe_next_stride(slot, stride, map.capacity);
         probes++;
     }
-    return WorkgroupHashMapInsert(hash_map_full, hash_map_missing);
+    return RawWorkgroupHashMapInsert(hash_map_full, hash_map_missing);
 }
 
 /// Returns the slot of `key`'s entry in the table `map`, or `hash_map_missing`
@@ -375,7 +366,7 @@ public fn hash_map_insert_exclusive_hashed(
 @must_use
 public fn hash_map_find(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
 ) -> u32 {
     return hash_map_find_hashed(keys, map, key, lowbias32_u32(key));
@@ -389,7 +380,7 @@ public fn hash_map_find(
 @must_use
 public fn hash_map_find_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
 ) -> u32 {
@@ -419,7 +410,7 @@ public fn hash_map_find_hashed(
 @must_use
 public fn hash_map_contains(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
 ) -> bool {
     return hash_map_find_hashed(keys, map, key, lowbias32_u32(key)) != hash_map_missing;
@@ -432,7 +423,7 @@ public fn hash_map_contains(
 @must_use
 public fn hash_map_contains_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
 ) -> bool {
@@ -455,7 +446,7 @@ public fn hash_map_contains_hashed(
 public fn hash_map_erase(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     default_value: u32,
 ) -> u32 {
@@ -471,7 +462,7 @@ public fn hash_map_erase(
 public fn hash_map_erase_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
     default_value: u32,
@@ -498,7 +489,7 @@ public fn hash_map_erase_hashed(
 /// follow the module guide.
 public fn hash_map_erase_key(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
 ) -> bool {
     return erase_key_slot(keys, map, key, lowbias32_u32(key)) != hash_map_missing;
@@ -511,7 +502,7 @@ public fn hash_map_erase_key(
 /// operation on the table must use the same `hash` for `key`.
 public fn hash_map_erase_key_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
 ) -> bool {
@@ -523,7 +514,7 @@ public fn hash_map_erase_key_hashed(
 // first. Touches only the key words.
 fn erase_key_slot(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    map: WorkgroupHashMap,
+    map: RawWorkgroupHashMap,
     key: u32,
     hash: u32,
 ) -> u32 {

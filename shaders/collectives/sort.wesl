@@ -39,7 +39,7 @@
 //! public import workgroup::context::WORKGROUP_SIZE;
 //! public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 //! import workgroup::context::WorkgroupContext;
-//! import nibe_gpu::collectives::raw::histogram::Histogram;
+//! import nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
 //!
 //! @group(0) @binding(0) var<storage, read> keys: array<u32>;
@@ -59,7 +59,7 @@
 //!         digit = key & 15u;
 //!     }
 //!     // Every lane calls `bucket_rank`; only lanes with a key write one.
-//!     let placed = bucket_rank(&pool, Histogram(0u, 16u), digit, ctx);
+//!     let placed = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), digit, ctx);
 //!     if in_range {
 //!         sorted[digit_offsets[digit] + placed.rank] = key;
 //!     }
@@ -77,7 +77,7 @@
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import workgroup::arena::{Allocation, allocation_ok};
@@ -212,7 +212,7 @@ fn exchange_scratch(
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 public fn bucket_rank(
     pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
-    h: Histogram,
+    h: RawWorkgroupHistogram,
     key: u32,
     ctx: WorkgroupContext,
 ) -> BucketRank {

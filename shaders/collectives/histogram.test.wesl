@@ -1,5 +1,7 @@
 // Generated from src/shaders/collectives/histogram.test.wesl.j2. Do not edit.
 import nibe_gpu::collectives::histogram::{
+    BinRange,
+    WorkgroupHistogram,
     histogram,
     histogram_add,
     histogram_begin,
@@ -40,11 +42,11 @@ import workgroup::scratch::{
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 1040u)
 fn test_histogram_default_nested_counts_and_claims(ctx: WorkgroupContext) -> vec4<bool> {
-    let outer = histogram_create(4u, ctx);
+    let outer: WorkgroupHistogram = histogram_create(4u, ctx);
     var result = vec4<bool>(false);
     if histogram_ok(outer) {
         let digit = ctx.index % 4u;
-        let counted = histogram(outer, digit, digit, ctx);
+        let counted: BinRange = histogram(outer, digit, digit, ctx);
         let inner = histogram_create(3u, ctx);
         if histogram_ok(inner) {
             // Each lane adds two items to bin `index % 3`.
@@ -102,7 +104,7 @@ fn test_histogram_default_coexists_with_a_pool_collection(ctx: WorkgroupContext)
     var result = vec4<bool>(false);
     if bitset_ok(flags) && histogram_ok(h) {
         let bin = ctx.index % 8u;
-        let counted = histogram(h, bin, bin, ctx);
+        let counted: BinRange = histogram(h, bin, bin, ctx);
         let claimed = bitset_claim(flags, ctx.index % 64u);
         workgroupBarrier();
         result.x = h.region.first == 0u && flags.region.first == 62u;

@@ -25,7 +25,7 @@
 //!
 //! Declare a writable table as `var<storage, read_write>` with type
 //! `array<atomic<u32>>`. Describe the table's buffer region with
-//! `HashMap(offset, capacity, words_per_entry)`. Each entry contains one key
+//! `RawDeviceHashMap(offset, capacity, words_per_entry)`. Each entry contains one key
 //! word followed by its value words:
 //!
 //! - `offset` is the buffer index of the first key word, measured in `u32`
@@ -35,7 +35,7 @@
 //! - `words_per_entry` includes the key word and must be at least `1`. Use `1`
 //!   for a set, `2` for a key and one value, or more for several value words.
 //!
-//! For example, `HashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
+//! For example, `RawDeviceHashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
 //! entries are laid out as `key, value, key, value, ...`. Entry `i` starts at
 //! word `offset + i * words_per_entry`. There is no header or stored count;
 //! use disjoint regions to store several tables in one buffer. This example
@@ -79,7 +79,7 @@
 //!
 //! ```wesl
 //! import nibe_gpu::collections::device::hash_map::{
-//!     HashMap,
+//!     RawDeviceHashMap,
 //!     hash_map_clear,
 //!     hash_map_find,
 //!     hash_map_full,
@@ -93,7 +93,7 @@
 //! @group(0) @binding(2) var<storage, read_write> owners: array<u32>;
 //! @group(0) @binding(3) var<storage, read_write> overflow: atomic<u32>;
 //!
-//! const map = HashMap(0u, 1024u, 2u);
+//! const map = RawDeviceHashMap(0u, 1024u, 2u);
 //!
 //! @compute @workgroup_size(64)
 //! fn clear_table(@builtin(global_invocation_id) id: vec3u) {
@@ -134,7 +134,7 @@
 //! and the clear dispatch's workgroup count to cover its capacity, then
 //! clear it and insert the input again.
 //!
-//! An insert returns `HashMapInsert` with one of three statuses:
+//! An insert returns `RawDeviceHashMapInsert` with one of three statuses:
 //!
 //! - `hash_map_new`: this call added the key.
 //! - `hash_map_present`: the key was already present, or another invocation
@@ -202,14 +202,14 @@
 //!
 //! ```wesl
 //! import nibe_gpu::collections::device::hash_map::{
-//!     HashMap, hash_map_find_read_only, hash_map_missing,
+//!     RawDeviceHashMap, hash_map_find_read_only, hash_map_missing,
 //! };
 //!
 //! @group(0) @binding(0) var<storage, read> frozen: array<u32>;
 //!
 //! // Reads the two-word table built above. The caller chooses the fallback.
 //! fn lookup_owner(key: u32, fallback: u32) -> u32 {
-//!     let entry = hash_map_find_read_only(&frozen, HashMap(0u, 1024u, 2u), key);
+//!     let entry = hash_map_find_read_only(&frozen, RawDeviceHashMap(0u, 1024u, 2u), key);
 //!     if entry == hash_map_missing { return fallback; }
 //!     return frozen[entry + 1u];
 //! }
@@ -336,14 +336,14 @@ import nibe_gpu::hash::integer::lowbias32_u32;
 ///
 /// To use an entire dedicated buffer, set `offset` to `0` and choose a
 /// power-of-two `capacity` such that `capacity * words_per_entry` equals the
-/// buffer's length in words. For example, `HashMap(0u, 1024u, 2u)` fills a
+/// buffer's length in words. For example, `RawDeviceHashMap(0u, 1024u, 2u)` fills a
 /// 2048-word buffer with entries containing one key and one value.
 ///
 /// Requires `capacity` to be a power of two from `1` to `2147483648`,
 /// `words_per_entry` to be at least `1`, and
 /// `offset + capacity * words_per_entry` not to exceed the buffer's length in
 /// words.
-public struct HashMap {
+public struct RawDeviceHashMap {
     /// Index of the first word of entry `0` in the buffer.
     offset: u32,
 
@@ -361,7 +361,7 @@ public struct HashMap {
 /// `entry_word` identifies the key word, with value words immediately after
 /// it. Use `hash_map_new` to identify the invocation responsible for
 /// initializing a new entry's values.
-public struct HashMapInsert {
+public struct RawDeviceHashMapInsert {
     /// `hash_map_new`, `hash_map_present` or `hash_map_full`.
     status: u32,
 
@@ -403,9 +403,9 @@ public const hash_map_missing: u32 = 0xffffffffu;
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_insert_if_absent(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
-) -> HashMapInsert {
+) -> RawDeviceHashMapInsert {
     return hash_map_insert_if_absent_hashed(buffer, map, key, lowbias32_u32(key));
 }
 
@@ -416,17 +416,17 @@ public fn hash_map_insert_if_absent(
 /// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_if_absent_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
-) -> HashMapInsert {
+) -> RawDeviceHashMapInsert {
     var slot = probe_first(hash, map.capacity);
     var probes = 0u;
     while probes < map.capacity {
         let at = probe_entry_offset(map.offset, slot, map.words_per_entry);
         let stored = atomicLoad(&(*buffer)[at]);
         if stored == key {
-            return HashMapInsert(hash_map_present, at);
+            return RawDeviceHashMapInsert(hash_map_present, at);
         }
 
         // Claim a never-used entry. Another invocation may claim it first,
@@ -434,10 +434,10 @@ public fn hash_map_insert_if_absent_hashed(
         if stored == probe_empty_key {
             let claim = atomicCompareExchangeWeak(&(*buffer)[at], probe_empty_key, key);
             if claim.exchanged {
-                return HashMapInsert(hash_map_new, at);
+                return RawDeviceHashMapInsert(hash_map_new, at);
             }
             if claim.old_value == key {
-                return HashMapInsert(hash_map_present, at);
+                return RawDeviceHashMapInsert(hash_map_present, at);
             }
             // A weak exchange can fail spuriously: retry the same entry, so
             // the key never lands after an entry that is still empty.
@@ -448,7 +448,7 @@ public fn hash_map_insert_if_absent_hashed(
         slot = probe_next(slot, map.capacity);
         probes++;
     }
-    return HashMapInsert(hash_map_full, hash_map_missing);
+    return RawDeviceHashMapInsert(hash_map_full, hash_map_missing);
 }
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
@@ -470,9 +470,9 @@ public fn hash_map_insert_if_absent_hashed(
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_insert_exclusive(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
-) -> HashMapInsert {
+) -> RawDeviceHashMapInsert {
     return hash_map_insert_exclusive_hashed(buffer, map, key, lowbias32_u32(key));
 }
 
@@ -484,10 +484,10 @@ public fn hash_map_insert_exclusive(
 /// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_exclusive_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
-) -> HashMapInsert {
+) -> RawDeviceHashMapInsert {
     // Search the path for the key, noting the first entry an insert could
     // use. The key can't lie past a never-used entry, so stop there.
     var slot = probe_first(hash, map.capacity);
@@ -498,7 +498,7 @@ public fn hash_map_insert_exclusive_hashed(
         let stored =
             atomicLoad(&(*buffer)[probe_entry_offset(map.offset, slot, map.words_per_entry)]);
         if stored == key {
-            return HashMapInsert(
+            return RawDeviceHashMapInsert(
                     hash_map_present,
                     probe_entry_offset(map.offset, slot, map.words_per_entry),
                 );
@@ -515,7 +515,7 @@ public fn hash_map_insert_exclusive_hashed(
         probes++;
     }
     if free_slot == map.capacity {
-        return HashMapInsert(hash_map_full, hash_map_missing);
+        return RawDeviceHashMapInsert(hash_map_full, hash_map_missing);
     }
 
     // Claim the first usable entry. Concurrent inserts of other keys may
@@ -529,7 +529,7 @@ public fn hash_map_insert_exclusive_hashed(
         if stored == probe_empty_key || stored == probe_erased_key {
             let claim = atomicCompareExchangeWeak(&(*buffer)[at], stored, key);
             if claim.exchanged {
-                return HashMapInsert(hash_map_new, at);
+                return RawDeviceHashMapInsert(hash_map_new, at);
             }
             // A weak exchange can fail spuriously: retry the same entry.
             if claim.old_value == stored {
@@ -539,7 +539,7 @@ public fn hash_map_insert_exclusive_hashed(
         slot = probe_next(slot, map.capacity);
         probes++;
     }
-    return HashMapInsert(hash_map_full, hash_map_missing);
+    return RawDeviceHashMapInsert(hash_map_full, hash_map_missing);
 }
 
 /// Returns the buffer index of the key word of `key`'s entry in the table
@@ -557,7 +557,7 @@ public fn hash_map_insert_exclusive_hashed(
 @must_use
 public fn hash_map_find(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
 ) -> u32 {
     return hash_map_find_hashed(buffer, map, key, lowbias32_u32(key));
@@ -572,7 +572,7 @@ public fn hash_map_find(
 @must_use
 public fn hash_map_find_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
 ) -> u32 {
@@ -604,7 +604,7 @@ public fn hash_map_find_hashed(
 @must_use
 public fn hash_map_contains(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
 ) -> bool {
     return hash_map_find_hashed(buffer, map, key, lowbias32_u32(key)) != hash_map_missing;
@@ -618,7 +618,7 @@ public fn hash_map_contains(
 @must_use
 public fn hash_map_contains_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
 ) -> bool {
@@ -640,7 +640,7 @@ public fn hash_map_contains_hashed(
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_erase(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     default_value: u32,
 ) -> u32 {
@@ -655,7 +655,7 @@ public fn hash_map_erase(
 /// table must hash `key` to the same `hash`.
 public fn hash_map_erase_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
     default_value: u32,
@@ -706,7 +706,7 @@ public fn hash_map_erase_hashed(
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_clear(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     default_value: u32,
     first: u32,
     step: u32,
@@ -734,7 +734,7 @@ public fn hash_map_clear(
 @must_use
 public fn hash_map_find_read_only(
     buffer: ptr<storage, array<u32>, read>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
 ) -> u32 {
     return hash_map_find_read_only_hashed(buffer, map, key, lowbias32_u32(key));
@@ -749,7 +749,7 @@ public fn hash_map_find_read_only(
 @must_use
 public fn hash_map_find_read_only_hashed(
     buffer: ptr<storage, array<u32>, read>,
-    map: HashMap,
+    map: RawDeviceHashMap,
     key: u32,
     hash: u32,
 ) -> u32 {

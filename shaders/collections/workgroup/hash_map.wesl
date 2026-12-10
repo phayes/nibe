@@ -7,11 +7,10 @@
 //! The map's keys live at the pool end of `atomic_scratch` and its values at
 //! the pool end of `scratch` (see `workgroup::scratch`), so maps may
 //! be destroyed in any order and stay live across other collectives. The
-//! handle is a `ScratchHashMap`, which records both allocations. The statuses
-//! `hash_map_new`, `hash_map_present` and `hash_map_full` are declared in
-//! `nibe_gpu::collections::workgroup::raw::hash_map`. That module also places
-//! a table in your own arrays, with several value words per key, entry slots,
-//! custom hashes and erased entries that inserts can reuse.
+//! handle is a `WorkgroupHashMap`, which records both allocations. For a table
+//! in your own arrays, with several value words per key, entry slots, custom
+//! hashes and erased entries that inserts can reuse, use
+//! `nibe_gpu::collections::workgroup::raw::hash_map`.
 //!
 //! Keys may range from `0u` through `0xfffffffdu`; the two largest values are
 //! reserved.
@@ -77,13 +76,12 @@
 //! **Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
 import nibe_gpu::collections::workgroup::raw::hash_map::{
-    WorkgroupHashMap,
+    RawWorkgroupHashMap,
     hash_map_clear_keys as raw_clear_keys,
     hash_map_erase_key as raw_erase_key,
     hash_map_find as raw_find,
     hash_map_insert_if_absent as raw_insert_if_absent,
     hash_map_missing,
-    hash_map_new,
     hash_map_value_index
 };
 import workgroup::arena::{ARENA_EXHAUSTED, Allocation, allocation_ok};
@@ -97,8 +95,21 @@ import workgroup::scratch::{
     scratch_release
 };
 
+/// Insert status: this call added the key. With `hash_map_insert`, it also
+/// stored the value. With a raw insert, its caller alone may write the entry's
+/// value words in this phase.
+public const hash_map_new: u32 = 0u;
+
+/// Insert status: the key was already in the table, or another invocation
+/// added it during this call.
+public const hash_map_present: u32 = 1u;
+
+/// Insert status: the key is not in the table and the insert found no entry it
+/// may use.
+public const hash_map_full: u32 = 2u;
+
 /// A map in the `workgroup::scratch` buffers. Create one with `hash_map_create`.
-public struct ScratchHashMap {
+public struct WorkgroupHashMap {
     /// The `atomic_scratch` words holding one key per entry. A failed
     /// allocation for a map that could not be created.
     keys: Allocation,
@@ -109,8 +120,8 @@ public struct ScratchHashMap {
 }
 
 // Returns the raw layer's view of `map`: one value word per entry.
-fn table(map: ScratchHashMap) -> WorkgroupHashMap {
-    return WorkgroupHashMap(map.keys.first, map.values.first, map.capacity, 1u);
+fn table(map: WorkgroupHashMap) -> RawWorkgroupHashMap {
+    return RawWorkgroupHashMap(map.keys.first, map.values.first, map.capacity, 1u);
 }
 
 /// Creates an empty map with room for `capacity` keys and returns its handle.
@@ -123,29 +134,29 @@ fn table(map: ScratchHashMap) -> WorkgroupHashMap {
 /// Check the result with `hash_map_ok`. On failure, nothing stays allocated,
 /// and the buffer that lacked room records the shortfall. Destroy a successful
 /// map with `hash_map_destroy`. Uses up to six workgroup barriers.
-public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> ScratchHashMap {
+public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashMap {
     let none = Allocation(ARENA_EXHAUSTED, 0u);
 
     // Take the keys, then the values, giving the keys back if the values fail.
     let keys = atomic_scratch_pool_acquire(capacity, ctx);
     if !allocation_ok(keys) {
-        return ScratchHashMap(none, none, capacity);
+        return WorkgroupHashMap(none, none, capacity);
     }
     let values = scratch_pool_acquire(capacity, ctx);
     if !allocation_ok(values) {
         atomic_scratch_release(keys, ctx);
-        return ScratchHashMap(none, none, capacity);
+        return WorkgroupHashMap(none, none, capacity);
     }
 
     // Values need no initial contents: each one is written by the insert that
     // adds its key.
-    let map = ScratchHashMap(keys, values, capacity);
+    let map = WorkgroupHashMap(keys, values, capacity);
     hash_map_clear(map, ctx);
     return map;
 }
 
 /// Returns true if `map` is a map `hash_map_create` succeeded in creating.
-@must_use public fn hash_map_ok(map: ScratchHashMap) -> bool {
+@must_use public fn hash_map_ok(map: WorkgroupHashMap) -> bool {
     return allocation_ok(map.keys);
 }
 
@@ -159,7 +170,7 @@ public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> ScratchHashMa
 /// entry point's `ctx` unchanged. Every invocation must have finished using
 /// the map. Never pass a failed handle. Uses up to four workgroup barriers.
 /// The result is workgroup-uniform.
-public fn hash_map_destroy(map: ScratchHashMap, ctx: WorkgroupContext) -> bool {
+public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext) -> bool {
     let values_freed = scratch_release(map.values, ctx);
     let keys_freed = atomic_scratch_release(map.keys, ctx);
     return values_freed && keys_freed;
@@ -172,7 +183,7 @@ public fn hash_map_destroy(map: ScratchHashMap, ctx: WorkgroupContext) -> bool {
 /// passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
 /// first lets earlier accesses to the map finish, the second publishes the
 /// empty map.
-public fn hash_map_clear(map: ScratchHashMap, ctx: WorkgroupContext) {
+public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext) {
     raw_clear_keys(&atomic_scratch, table(map), ctx);
 }
 
@@ -189,7 +200,7 @@ public fn hash_map_clear(map: ScratchHashMap, ctx: WorkgroupContext) {
 ///
 /// Call only in a phase of inserts; see the module's "Phases" section. `key`
 /// must be at most `0xfffffffdu`.
-public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32 {
+public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32 {
     let inserted = raw_insert_if_absent(&atomic_scratch, table(map), key);
     if inserted.status == hash_map_new {
         scratch[hash_map_value_index(table(map), inserted.slot, 0u)] = value;
@@ -203,7 +214,7 @@ public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32 {
 /// Sees inserts and their values from before the last barrier. Call in a
 /// separate phase of gets; see the module's "Phases"
 /// section. `key` must be at most `0xfffffffdu`.
-@must_use public fn hash_map_get(map: ScratchHashMap, key: u32, fallback: u32) -> u32 {
+@must_use public fn hash_map_get(map: WorkgroupHashMap, key: u32, fallback: u32) -> u32 {
     let slot = raw_find(&atomic_scratch, table(map), key);
     if slot == hash_map_missing {
         return fallback;
@@ -218,6 +229,6 @@ public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32 {
 /// true. Removing a key frees no room for later inserts; only
 /// `hash_map_clear` does. Call only in a phase of removes; see the module's
 /// "Phases" section. `key` must be at most `0xfffffffdu`.
-public fn hash_map_remove(map: ScratchHashMap, key: u32) -> bool {
+public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool {
     return raw_erase_key(&atomic_scratch, table(map), key);
 }

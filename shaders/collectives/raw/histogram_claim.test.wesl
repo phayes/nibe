@@ -2,7 +2,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram,
     histogram_add,
     histogram_begin,
@@ -21,8 +21,8 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 var<workgroup> marks: array<atomic<u32>, 1024>;
 
 // The histogram that the `histogram_16` tests count in.
-fn histogram_16_histogram() -> Histogram {
-    return Histogram(0u, 16u);
+fn histogram_16_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 16u);
 }
 
 // The pool word where the cursors of `histogram_16_histogram` start, right after it.
@@ -167,7 +167,7 @@ fn test_histogram_16_finished_count_becomes_cursors(ctx: WorkgroupContext) -> ve
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = histogram_16_histogram();
-    let b = Histogram(histogram_16_cursors(), 16u);
+    let b = RawWorkgroupHistogram(histogram_16_cursors(), 16u);
     histogram_begin(&pool, a, ctx);
     for(var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, 15u);
@@ -192,8 +192,8 @@ fn test_histogram_16_finished_count_becomes_cursors(ctx: WorkgroupContext) -> ve
 }
 
 // The histogram that the `histogram_257` tests count in.
-fn histogram_257_histogram() -> Histogram {
-    return Histogram(5u, 257u);
+fn histogram_257_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(5u, 257u);
 }
 
 // The pool word where the cursors of `histogram_257_histogram` start, right after it.
@@ -338,7 +338,7 @@ fn test_histogram_257_finished_count_becomes_cursors(ctx: WorkgroupContext) -> v
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = histogram_257_histogram();
-    let b = Histogram(histogram_257_cursors(), 257u);
+    let b = RawWorkgroupHistogram(histogram_257_cursors(), 257u);
     histogram_begin(&pool, a, ctx);
     for(var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, 256u);
@@ -363,8 +363,8 @@ fn test_histogram_257_finished_count_becomes_cursors(ctx: WorkgroupContext) -> v
 }
 
 // The histogram that the `histogram_33` tests count in.
-fn histogram_33_histogram() -> Histogram {
-    return Histogram(2u, 33u);
+fn histogram_33_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(2u, 33u);
 }
 
 // The pool word where the cursors of `histogram_33_histogram` start, right after it.
@@ -509,7 +509,7 @@ fn test_histogram_33_finished_count_becomes_cursors(ctx: WorkgroupContext) -> ve
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = histogram_33_histogram();
-    let b = Histogram(histogram_33_cursors(), 33u);
+    let b = RawWorkgroupHistogram(histogram_33_cursors(), 33u);
     histogram_begin(&pool, a, ctx);
     for(var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, 32u);
@@ -534,8 +534,8 @@ fn test_histogram_33_finished_count_becomes_cursors(ctx: WorkgroupContext) -> ve
 }
 
 // The histogram that the `histogram_1` tests count in.
-fn histogram_1_histogram() -> Histogram {
-    return Histogram(0u, 1u);
+fn histogram_1_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 1u);
 }
 
 // The pool word where the cursors of `histogram_1_histogram` start, right after it.
@@ -680,7 +680,7 @@ fn test_histogram_1_finished_count_becomes_cursors(ctx: WorkgroupContext) -> vec
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = histogram_1_histogram();
-    let b = Histogram(histogram_1_cursors(), 1u);
+    let b = RawWorkgroupHistogram(histogram_1_cursors(), 1u);
     histogram_begin(&pool, a, ctx);
     for(var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, 0u);
@@ -705,8 +705,8 @@ fn test_histogram_1_finished_count_becomes_cursors(ctx: WorkgroupContext) -> vec
 }
 
 // The histogram that the `histogram_lanes` tests count in.
-fn histogram_lanes_histogram() -> Histogram {
-    return Histogram(3u, WORKGROUP_SIZE);
+fn histogram_lanes_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(3u, WORKGROUP_SIZE);
 }
 
 // The pool word where the cursors of `histogram_lanes_histogram` start, right after it.
@@ -851,7 +851,7 @@ fn test_histogram_lanes_finished_count_becomes_cursors(ctx: WorkgroupContext) ->
     // be claimed exactly once, and the first count's reads must be its own.
     let lane = ctx.index;
     let a = histogram_lanes_histogram();
-    let b = Histogram(histogram_lanes_cursors(), WORKGROUP_SIZE);
+    let b = RawWorkgroupHistogram(histogram_lanes_cursors(), WORKGROUP_SIZE);
     histogram_begin(&pool, a, ctx);
     for(var i = 0u; i < 4u; i++) {
         histogram_add(&pool, a, (WORKGROUP_SIZE - 1u));

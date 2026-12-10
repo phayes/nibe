@@ -1,17 +1,16 @@
 // Generated from src/shaders/collections/workgroup/hash_map.test.wesl.j2. Do not edit.
 import nibe_gpu::collections::workgroup::hash_map::{
+    WorkgroupHashMap,
     hash_map_clear,
     hash_map_create,
     hash_map_destroy,
+    hash_map_full,
     hash_map_get,
     hash_map_insert,
-    hash_map_ok,
-    hash_map_remove
-};
-import nibe_gpu::collections::workgroup::raw::hash_map::{
-    hash_map_full,
     hash_map_new,
-    hash_map_present
+    hash_map_ok,
+    hash_map_present,
+    hash_map_remove
 };
 import nibe_gpu::collectives::reduce::{reduce_max_u32, reduce_min_u32, reduce_sum_u32};
 import workgroup::arena::allocation_ok;
@@ -45,7 +44,7 @@ var<workgroup> outcome: array<u32, 8>;
 fn test_hash_map_default_duplicate_inserts_keep_first_value(
     ctx: WorkgroupContext,
 ) -> array<bool, 6> {
-    let map = hash_map_create(16u, ctx);
+    let map: WorkgroupHashMap = hash_map_create(16u, ctx);
     var result = array<bool, 6>();
     if hash_map_ok(map) {
         let key = ctx.index % 7u;
@@ -101,7 +100,7 @@ fn test_hash_map_default_duplicate_inserts_keep_first_value(
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 64u)
 fn test_hash_map_default_full_present_and_fallback(ctx: WorkgroupContext) -> array<u32, 8> {
-    let map = hash_map_create(4u, ctx);
+    let map: WorkgroupHashMap = hash_map_create(4u, ctx);
     var result = array<u32, 8>();
     if hash_map_ok(map) {
         if ctx.index == 0u {
@@ -136,7 +135,7 @@ fn test_hash_map_default_full_present_and_fallback(ctx: WorkgroupContext) -> arr
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 1100u)
 fn test_hash_map_default_remove_then_clear(ctx: WorkgroupContext) -> array<u32, 8> {
-    let map = hash_map_create(4u, ctx);
+    let map: WorkgroupHashMap = hash_map_create(4u, ctx);
     var result = array<u32, 8>();
     if hash_map_ok(map) {
         if ctx.index == 0u {
@@ -193,7 +192,7 @@ fn test_hash_map_default_remove_then_clear(ctx: WorkgroupContext) -> array<u32, 
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 40u)
 @pipeline_override(SCRATCH_SIZE, 64u)
 fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) -> vec4u {
-    let map = hash_map_create(64u, ctx);
+    let map: WorkgroupHashMap = hash_map_create(64u, ctx);
     let keys_missing = atomic_scratch_max_missing(ctx);
     let values_missing = scratch_max_missing(ctx);
     let whole = scratch_acquire(64u, ctx);
@@ -211,7 +210,7 @@ fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) ->
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @pipeline_override(SCRATCH_SIZE, 40u)
 fn test_hash_map_default_create_releases_keys_when_values_fail(ctx: WorkgroupContext) -> vec4u {
-    let map = hash_map_create(64u, ctx);
+    let map: WorkgroupHashMap = hash_map_create(64u, ctx);
     let atomic_whole = atomic_scratch_acquire(64u, ctx);
     if allocation_ok(atomic_whole) {
         atomic_scratch_release(atomic_whole, ctx);

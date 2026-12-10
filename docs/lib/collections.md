@@ -2,6 +2,25 @@
 
 # collections
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections.wesl.j2" title="View the template src/shaders/collections.wesl.j2 on GitHub">Source</a></p>
+
+Collections and helpers for storing, finding and allocating items:
+
+- [WorkgroupHashMap](#workgrouphashmap): a map from `u32` keys to `u32`
+  values, shared by one workgroup.
+- [WorkgroupBitset](#workgroupbitset): compact membership flags and
+  claimable slots shared by one workgroup.
+- [WorkgroupIdCounter](#workgroupidcounter): a bounded counter that hands
+  out unique IDs within one workgroup.
+- [WorkgroupIdCounterSet](#workgroupidcounterset): two to four counters
+  that allocate IDs together, such as vertex and edge IDs for one item.
+- [Device bitset](#module-collectionsdevicebitset): atomic membership
+  flags and claimable slots in a storage buffer shared across workgroups.
+- [CsrRow](#csrrow): the range of entries in one variable-length row of a
+  compressed sparse row structure, such as a vertex's neighbours.
+- [SortedSearch](#sortedsearch): binary-search state for finding values
+  and insertion positions in sorted data you provide.
+
 ## Module `collections/bitset`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/bitset.wesl.j2" title="View the template src/shaders/collections/bitset.wesl.j2 on GitHub">Source</a></p>
@@ -836,7 +855,7 @@ combinations.
 
 Declare a writable table as `var<storage, read_write>` with type
 `array<atomic<u32>>`. Describe the table's buffer region with
-`HashMap(offset, capacity, words_per_entry)`. Each entry contains one key
+`RawDeviceHashMap(offset, capacity, words_per_entry)`. Each entry contains one key
 word followed by its value words:
 
 - `offset` is the buffer index of the first key word, measured in `u32`
@@ -846,7 +865,7 @@ word followed by its value words:
 - `words_per_entry` includes the key word and must be at least `1`. Use `1`
   for a set, `2` for a key and one value, or more for several value words.
 
-For example, `HashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
+For example, `RawDeviceHashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
 entries are laid out as `key, value, key, value, ...`. Entry `i` starts at
 word `offset + i * words_per_entry`. There is no header or stored count;
 use disjoint regions to store several tables in one buffer. This example
@@ -892,7 +911,7 @@ Submit these one-dimensional dispatches in order:
 
 ```wesl
 import nibe_gpu::collections::device::hash_map::{
-    HashMap,
+    RawDeviceHashMap,
     hash_map_clear,
     hash_map_find,
     hash_map_full,
@@ -906,7 +925,7 @@ import nibe_gpu::collections::device::hash_map::{
 @group(0) @binding(2) var<storage, read_write> owners: array<u32>;
 @group(0) @binding(3) var<storage, read_write> overflow: atomic<u32>;
 
-const map = HashMap(0u, 1024u, 2u);
+const map = RawDeviceHashMap(0u, 1024u, 2u);
 
 @compute @workgroup_size(64)
 fn clear_table(@builtin(global_invocation_id) id: vec3u) {
@@ -947,7 +966,7 @@ a larger table, update `map`
 and the clear dispatch's workgroup count to cover its capacity, then
 clear it and insert the input again.
 
-An insert returns `HashMapInsert` with one of three statuses:
+An insert returns `RawDeviceHashMapInsert` with one of three statuses:
 
 - `hash_map_new`: this call added the key.
 - `hash_map_present`: the key was already present, or another invocation
@@ -1019,14 +1038,14 @@ use ordinary indexing:
 
 ```wesl
 import nibe_gpu::collections::device::hash_map::{
-    HashMap, hash_map_find_read_only, hash_map_missing,
+    RawDeviceHashMap, hash_map_find_read_only, hash_map_missing,
 };
 
 @group(0) @binding(0) var<storage, read> frozen: array<u32>;
 
 // Reads the two-word table built above. The caller chooses the fallback.
 fn lookup_owner(key: u32, fallback: u32) -> u32 {
-    let entry = hash_map_find_read_only(&frozen, HashMap(0u, 1024u, 2u), key);
+    let entry = hash_map_find_read_only(&frozen, RawDeviceHashMap(0u, 1024u, 2u), key);
     if entry == hash_map_missing { return fallback; }
     return frozen[entry + 1u];
 }
@@ -1186,9 +1205,9 @@ public const hash_map_missing: u32 = 0xffffffffu;
 The entry word returned when a key has no entry: a find that misses, an
 erase that doesn't remove the key, or a full table.
 
-### HashMap
+### RawDeviceHashMap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L346" title="View the first implementation of HashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L346" title="View the first implementation of RawDeviceHashMap on GitHub">Source</a></p>
 
 Buffer offset, entry capacity, and entry size of a hash table stored in
 `u32` words. Defines the region occupied by the table, allowing several
@@ -1196,7 +1215,7 @@ tables to share one buffer.
 
 To use an entire dedicated buffer, set `offset` to `0` and choose a
 power-of-two `capacity` such that `capacity * words_per_entry` equals the
-buffer's length in words. For example, `HashMap(0u, 1024u, 2u)` fills a
+buffer's length in words. For example, `RawDeviceHashMap(0u, 1024u, 2u)` fills a
 2048-word buffer with entries containing one key and one value.
 
 Requires `capacity` to be a power of two from `1` to `2147483648`,
@@ -1204,16 +1223,16 @@ Requires `capacity` to be a power of two from `1` to `2147483648`,
 `offset + capacity * words_per_entry` not to exceed the buffer's length in
 words.
 
-<div class="nibe-variants" data-family="HashMap" data-axes="">
+<div class="nibe-variants" data-family="RawDeviceHashMap" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::HashMap">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::RawDeviceHashMap">
 
-#### `nibe_gpu::collections::device::hash_map::HashMap`
+#### `nibe_gpu::collections::device::hash_map::RawDeviceHashMap`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L346" title="View HashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L346" title="View RawDeviceHashMap on GitHub">Source</a></p>
 
 ```wgsl
-public struct HashMap {
+public struct RawDeviceHashMap {
     offset: u32,
     capacity: u32,
     words_per_entry: u32,
@@ -1238,9 +1257,9 @@ Fields:
 
 </div>
 
-### HashMapInsert
+### RawDeviceHashMapInsert
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L364" title="View the first implementation of HashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L364" title="View the first implementation of RawDeviceHashMapInsert on GitHub">Source</a></p>
 
 Insertion status and buffer index of the key's entry.
 
@@ -1250,16 +1269,16 @@ was available, and `entry_word` is `hash_map_missing`. Otherwise,
 it. Use `hash_map_new` to identify the invocation responsible for
 initializing a new entry's values.
 
-<div class="nibe-variants" data-family="HashMapInsert" data-axes="">
+<div class="nibe-variants" data-family="RawDeviceHashMapInsert" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::HashMapInsert">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::RawDeviceHashMapInsert">
 
-#### `nibe_gpu::collections::device::hash_map::HashMapInsert`
+#### `nibe_gpu::collections::device::hash_map::RawDeviceHashMapInsert`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L364" title="View HashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L364" title="View RawDeviceHashMapInsert on GitHub">Source</a></p>
 
 ```wgsl
-public struct HashMapInsert {
+public struct RawDeviceHashMapInsert {
     status: u32,
     entry_word: u32,
 }
@@ -1307,7 +1326,7 @@ Requires `step > 0` and `capacity - 1 + step` to fit in `u32`.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L707" title="View hash_map_clear on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, default_value: u32, first: u32, step: u32)
+public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, default_value: u32, first: u32, step: u32)
 ```
 
 </div>
@@ -1339,7 +1358,7 @@ module's "Scheduling operations" section.
 
 ```wgsl
 @must_use
-public fn hash_map_contains(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> bool
+public fn hash_map_contains(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> bool
 ```
 
 </div>
@@ -1366,7 +1385,7 @@ table must hash `key` to the same `hash`.
 
 ```wgsl
 @must_use
-public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> bool
+public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> bool
 ```
 
 </div>
@@ -1400,7 +1419,7 @@ invocation may use the entry's value words in this phase. A later
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L641" title="View hash_map_erase on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, default_value: u32) -> u32
+public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -1427,7 +1446,7 @@ table must hash `key` to the same `hash`.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L656" title="View hash_map_erase_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32, default_value: u32) -> u32
+public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -1461,7 +1480,7 @@ only in a phase after the one that wrote them; see the module's
 
 ```wgsl
 @must_use
-public fn hash_map_find(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> u32
+public fn hash_map_find(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> u32
 ```
 
 </div>
@@ -1489,7 +1508,7 @@ table must hash `key` to the same `hash`.
 
 ```wgsl
 @must_use
-public fn hash_map_find_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> u32
+public fn hash_map_find_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> u32
 ```
 
 </div>
@@ -1522,7 +1541,7 @@ binding of the same buffer while another binding changes the table.
 
 ```wgsl
 @must_use
-public fn hash_map_find_read_only(buffer: ptr<storage, array<u32>, read>, map: HashMap, key: u32) -> u32
+public fn hash_map_find_read_only(buffer: ptr<storage, array<u32>, read>, map: RawDeviceHashMap, key: u32) -> u32
 ```
 
 </div>
@@ -1550,7 +1569,7 @@ on the table must hash `key` to the same `hash`.
 
 ```wgsl
 @must_use
-public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>, map: HashMap, key: u32, hash: u32) -> u32
+public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>, map: RawDeviceHashMap, key: u32, hash: u32) -> u32
 ```
 
 </div>
@@ -1588,7 +1607,7 @@ concurrent inserts of other keys took them all.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L471" title="View hash_map_insert_exclusive on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> HashMapInsert
+public fn hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> RawDeviceHashMapInsert
 ```
 
 </div>
@@ -1615,7 +1634,7 @@ operation on the table must hash `key` to the same `hash`.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L485" title="View hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> HashMapInsert
+public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> RawDeviceHashMapInsert
 ```
 
 </div>
@@ -1650,7 +1669,7 @@ key's search path has been left unused since the last clear.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L404" title="View hash_map_insert_if_absent on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_if_absent(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> HashMapInsert
+public fn hash_map_insert_if_absent(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> RawDeviceHashMapInsert
 ```
 
 </div>
@@ -1676,7 +1695,7 @@ operation on the table must hash `key` to the same `hash`.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L417" title="View hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> HashMapInsert
+public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> RawDeviceHashMapInsert
 ```
 
 </div>
@@ -1698,8 +1717,8 @@ capacity you choose.
 
 
 For kernel-wide uniqueness (across all workgroups in a dispatch), use one
-`IdCounter` backed by the same storage-buffer words for every caller. All
-three `IdCounter` functions in this module draw from that counter, including
+`RawDeviceIdCounter` backed by the same storage-buffer words for every caller. All
+three `RawDeviceIdCounter` functions in this module draw from that counter, including
 `id_counter_take_batch`. Separate counters can issue the same numeric IDs.
 To take IDs from several counters together, such as a vertex, an edge and a
 face counter, see "Take IDs from several counters at once".
@@ -1741,12 +1760,12 @@ Other allocation needs have their own APIs:
 Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
 language feature. The allocation functions are for compute shaders.
 
-You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
+You provide a storage buffer of `atomic<u32>` words. `RawDeviceIdCounter` is a
 descriptor identifying two words in that buffer and the capacity of the ID
 space. The caller allocates storage and initializes the counter.
 
 For a dedicated counter, allocate two words (8 bytes) and use
-`IdCounter(0u, 1u, capacity)`:
+`RawDeviceIdCounter(0u, 1u, capacity)`:
 
 - Word 0, `next_word`, is the next ID to allocate. Initialize it to `0` for
   an empty output, or to the number of existing items when appending.
@@ -1779,7 +1798,7 @@ can decide independently whether to request a slot; no other lanes need to
 participate.
 
 ```wesl
-import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take};
+import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounter, id_counter_none, id_counter_take};
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
 @group(0) @binding(1) var<storage, read_write> output: array<u32>;
@@ -1794,7 +1813,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if value == 0u {
         return;
     }
-    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
     let slot = id_counter_take(&counter, ids, 1u);
     if slot != id_counter_none {
         output[slot] = value;
@@ -1828,7 +1847,7 @@ append as many copies of a value as will fit. It returns the number written.
 import nibe_gpu::collections::device::id_counter::id_counter_take_up_to;
 
 fn append_copies(value: u32, requested: u32) -> u32 {
-    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
     let grant = id_counter_take_up_to(&counter, ids, requested);
     for (var i = 0u; i < grant.count; i++) {
         output[grant.first + i] = value;
@@ -1859,7 +1878,7 @@ beyond the input, must reach the allocation call.
 ```wesl
 public import workgroup::context::WORKGROUP_SIZE;
 import workgroup::context::WorkgroupContext;
-import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
+import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounter, id_counter_none, id_counter_take_batch};
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
 @group(0) @binding(1) var<storage, read_write> output: array<u32>;
@@ -1872,7 +1891,7 @@ fn main(ctx: WorkgroupContext, @builtin(global_invocation_id) id: vec3u) {
         value = input[id.x];
     }
     let keep = value != 0u;
-    let ids = IdCounter(0u, 1u, arrayLength(&output));
+    let ids = RawDeviceIdCounter(0u, 1u, arrayLength(&output));
     let slot = id_counter_take_batch(&counter, ids, select(0u, 1u, keep), ctx);
     if slot != id_counter_none {
         output[slot] = value;
@@ -1900,12 +1919,12 @@ can fail partway, leaving the IDs already taken unused. The
 `id_counter_set_take` functions avoid this: they decide how much every
 counter can hand out before any counter hands out IDs.
 
-Describe the counters with `IdCounterSet_vec2u`, `IdCounterSet_vec3u` or
-`IdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
+Describe the counters with `RawDeviceIdCounterSet_vec2u`, `RawDeviceIdCounterSet_vec3u` or
+`RawDeviceIdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
 belongs to counter `k`. Each counter needs a third word besides the two of
-an `IdCounter`:
+a `RawDeviceIdCounter`:
 
-- The next word and refused word work as for `IdCounter`.
+- The next word and refused word work as for `RawDeviceIdCounter`.
 - The reserved word counts the IDs handed out plus room held for calls in
   progress. Initialize it to the same value as the next word, which must be
   at most the counter's capacity.
@@ -1923,7 +1942,7 @@ in words 3 to 5, and the refused words in words 6 to 8. Initialize words 3
 to 5 to the same values as words 0 to 2.
 
 ```wesl
-import nibe_gpu::collections::device::id_counter::{IdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
+import nibe_gpu::collections::device::id_counter::{RawDeviceIdCounterSet_vec3u, IdCounterSetGrant_vec3u, id_counter_set_take_up_to_vec3u};
 
 @group(0) @binding(0) var<storage, read_write> counters: array<atomic<u32>>;
 
@@ -1931,7 +1950,7 @@ import nibe_gpu::collections::device::id_counter::{IdCounterSet_vec3u, IdCounter
 const element_capacity = vec3u(4096u, 12288u, 8192u);
 
 fn take_split_ids(splits: u32) -> IdCounterSetGrant_vec3u {
-    let split_ids = IdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
+    let split_ids = RawDeviceIdCounterSet_vec3u(vec3u(0u, 1u, 2u), vec3u(3u, 4u, 5u), vec3u(6u, 7u, 8u), element_capacity);
     return id_counter_set_take_up_to_vec3u(&counters, split_ids, vec3u(1u, 3u, 2u), splits);
 }
 ```
@@ -1957,7 +1976,7 @@ progress, another invocation can see one counter's next word advanced and
 another's not yet, or a reserved word above its next word. Read the words
 after the producing dispatch has finished.
 
-Refusals are counted in IDs for each counter, as for `IdCounter`. To retry
+Refusals are counted in IDs for each counter, as for `RawDeviceIdCounter`. To retry
 the refused work after a dispatch, give each counter a capacity of at least
 its next value plus its refused count, computed on the host in 64 bits,
 and clear the refused words. The "Handle exhaustion and ordering" section
@@ -1967,7 +1986,7 @@ While any call is in progress, take from these counters only through the
 `id_counter_set_take` functions. A counter may belong to several sets at
 once, such as a vertex counter shared by two sets, as long as every set uses
 the same three words and capacity for it. Between dispatches, you can also
-use a counter's next and refused words as an `IdCounter`. Afterwards, set
+use a counter's next and refused words as a `RawDeviceIdCounter`. Afterwards, set
 its reserved word to its next word before using the set functions again.
 
 
@@ -1995,7 +2014,7 @@ To reset a counter:
 2. Set the next ID to zero to start over, or to the end of the retained
    items to append.
 3. Clear the refused count for the next attempt.
-4. For a counter in an `IdCounterSet`, set its reserved word to the new
+4. For a counter in a `RawDeviceIdCounterSet`, set its reserved word to the new
    next ID too.
 
 Resetting can issue old IDs again, so callers must no longer rely on their
@@ -2060,59 +2079,9 @@ public const id_counter_none: u32 = 0xffffffffu;
 The sentinel returned when a request receives no IDs. Never a valid
 ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 
-### IdCounter
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L365" title="View the first implementation of IdCounter on GitHub">Source</a></p>
-
-Buffer indices of an ID counter's state words and its ID capacity.
-
-The counter uses two distinct words, so it can share a buffer with other
-counters or data. For a dedicated two-word buffer, use
-`IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
-`capacity` limits the IDs issued, independently of the counter buffer's
-length.
-
-Requires `next_word` and `refused_word` to be different words inside the
-buffer. See the module's "Set up a counter" section.
-
-<div class="nibe-variants" data-family="IdCounter" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::id_counter::IdCounter">
-
-#### `nibe_gpu::collections::device::id_counter::IdCounter`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L365" title="View IdCounter on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounter {
-    next_word: u32,
-    refused_word: u32,
-    capacity: u32,
-}
-```
-
-Fields:
-
-- `next_word: u32`
-
-  Buffer index of the word that holds the lowest ID not yet handed out.
-
-- `refused_word: u32`
-
-  Buffer index of the word that adds up refused IDs, saturating at
-  `0xffffffff`.
-
-- `capacity: u32`
-
-  Number of IDs: every ID handed out is below it. At most `0xffffffff`.
-
-</div>
-
-</div>
-
 ### IdCounterGrant
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L378" title="View the first implementation of IdCounterGrant on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L356" title="View the first implementation of IdCounterGrant on GitHub">Source</a></p>
 
 IDs granted by `id_counter_take_up_to`.
 
@@ -2122,7 +2091,7 @@ IDs granted by `id_counter_take_up_to`.
 
 #### `nibe_gpu::collections::device::id_counter::IdCounterGrant`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L378" title="View IdCounterGrant on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L356" title="View IdCounterGrant on GitHub">Source</a></p>
 
 ```wgsl
 public struct IdCounterGrant {
@@ -2146,154 +2115,9 @@ Fields:
 
 </div>
 
-### IdCounterSet
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L529" title="View the first implementation of IdCounterSet on GitHub">Source</a></p>
-
-Each counter uses three distinct words: the two words of an `IdCounter`
-and a `reserved_words` word. All the words of all the counters must be
-different words inside the buffer. See the module's "Take IDs from several
-counters at once" section.
-
-<div class="nibe-variants" data-family="IdCounterSet" data-axes="type">
-
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::device::id_counter::IdCounterSet_vec2u">
-
-#### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec2u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L529" title="View IdCounterSet_vec2u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSet_vec2u {
-    next_words: vec2u,
-    reserved_words: vec2u,
-    refused_words: vec2u,
-    capacity: vec2u,
-}
-```
-
-Buffer indices of the state words of 2 ID counters that hand out IDs
-together, and their ID capacities. Component `k` of each field belongs to
-counter `k`.
-
-Fields:
-
-- `next_words: vec2u`
-
-  Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
-
-- `reserved_words: vec2u`
-
-  Buffer index of each counter's word holding the IDs handed out plus
-  those held for calls still in progress. Initialize it to the same
-  value as the next word, which must be at most `capacity`.
-
-- `refused_words: vec2u`
-
-  Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
-
-- `capacity: vec2u`
-
-  Each counter's number of IDs: every ID it hands out is below it. At
-  most `0xffffffff`.
-
-</div>
-
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::device::id_counter::IdCounterSet_vec3u">
-
-#### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec3u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L868" title="View IdCounterSet_vec3u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSet_vec3u {
-    next_words: vec3u,
-    reserved_words: vec3u,
-    refused_words: vec3u,
-    capacity: vec3u,
-}
-```
-
-Buffer indices of the state words of 3 ID counters that hand out IDs
-together, and their ID capacities. Component `k` of each field belongs to
-counter `k`.
-
-Fields:
-
-- `next_words: vec3u`
-
-  Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
-
-- `reserved_words: vec3u`
-
-  Buffer index of each counter's word holding the IDs handed out plus
-  those held for calls still in progress. Initialize it to the same
-  value as the next word, which must be at most `capacity`.
-
-- `refused_words: vec3u`
-
-  Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
-
-- `capacity: vec3u`
-
-  Each counter's number of IDs: every ID it hands out is below it. At
-  most `0xffffffff`.
-
-</div>
-
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::device::id_counter::IdCounterSet_vec4u">
-
-#### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec4u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1207" title="View IdCounterSet_vec4u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSet_vec4u {
-    next_words: vec4u,
-    reserved_words: vec4u,
-    refused_words: vec4u,
-    capacity: vec4u,
-}
-```
-
-Buffer indices of the state words of 4 ID counters that hand out IDs
-together, and their ID capacities. Component `k` of each field belongs to
-counter `k`.
-
-Fields:
-
-- `next_words: vec4u`
-
-  Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
-
-- `reserved_words: vec4u`
-
-  Buffer index of each counter's word holding the IDs handed out plus
-  those held for calls still in progress. Initialize it to the same
-  value as the next word, which must be at most `capacity`.
-
-- `refused_words: vec4u`
-
-  Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
-
-- `capacity: vec4u`
-
-  Each counter's number of IDs: every ID it hands out is below it. At
-  most `0xffffffff`.
-
-</div>
-
-</div>
-
 ### IdCounterSetGrant
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L551" title="View the first implementation of IdCounterSetGrant on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L372" title="View the first implementation of IdCounterSetGrant on GitHub">Source</a></p>
 
 IDs granted by the `id_counter_set_take` functions.
 
@@ -2303,7 +2127,7 @@ IDs granted by the `id_counter_set_take` functions.
 
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L551" title="View IdCounterSetGrant_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L372" title="View IdCounterSetGrant_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public struct IdCounterSetGrant_vec2u {
@@ -2331,7 +2155,7 @@ Fields:
 
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L890" title="View IdCounterSetGrant_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L386" title="View IdCounterSetGrant_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public struct IdCounterSetGrant_vec3u {
@@ -2359,7 +2183,7 @@ Fields:
 
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1229" title="View IdCounterSetGrant_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L400" title="View IdCounterSetGrant_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public struct IdCounterSetGrant_vec4u {
@@ -2385,9 +2209,204 @@ Fields:
 
 </div>
 
+### RawDeviceIdCounter
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L421" title="View the first implementation of RawDeviceIdCounter on GitHub">Source</a></p>
+
+Buffer indices of an ID counter's state words and its ID capacity.
+
+The counter uses two distinct words, so it can share a buffer with other
+counters or data. For a dedicated two-word buffer, use
+`RawDeviceIdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
+`capacity` limits the IDs issued, independently of the counter buffer's
+length.
+
+Requires `next_word` and `refused_word` to be different words inside the
+buffer. See the module's "Set up a counter" section.
+
+<div class="nibe-variants" data-family="RawDeviceIdCounter" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::id_counter::RawDeviceIdCounter">
+
+#### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounter`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L421" title="View RawDeviceIdCounter on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceIdCounter {
+    next_word: u32,
+    refused_word: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `next_word: u32`
+
+  Buffer index of the word that holds the lowest ID not yet handed out.
+
+- `refused_word: u32`
+
+  Buffer index of the word that adds up refused IDs, saturating at
+  `0xffffffff`.
+
+- `capacity: u32`
+
+  Number of IDs: every ID handed out is below it. At most `0xffffffff`.
+
+</div>
+
+</div>
+
+### RawDeviceIdCounterSet
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L571" title="View the first implementation of RawDeviceIdCounterSet on GitHub">Source</a></p>
+
+Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
+and a `reserved_words` word. All the words of all the counters must be
+different words inside the buffer. See the module's "Take IDs from several
+counters at once" section.
+
+<div class="nibe-variants" data-family="RawDeviceIdCounterSet" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec2u">
+
+#### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L571" title="View RawDeviceIdCounterSet_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceIdCounterSet_vec2u {
+    next_words: vec2u,
+    reserved_words: vec2u,
+    refused_words: vec2u,
+    capacity: vec2u,
+}
+```
+
+Buffer indices of the state words of 2 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec2u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `RawDeviceIdCounter`.
+
+- `reserved_words: vec2u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec2u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+
+- `capacity: vec2u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec3u">
+
+#### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L896" title="View RawDeviceIdCounterSet_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceIdCounterSet_vec3u {
+    next_words: vec3u,
+    reserved_words: vec3u,
+    refused_words: vec3u,
+    capacity: vec3u,
+}
+```
+
+Buffer indices of the state words of 3 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec3u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `RawDeviceIdCounter`.
+
+- `reserved_words: vec3u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec3u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+
+- `capacity: vec3u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec4u">
+
+#### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1221" title="View RawDeviceIdCounterSet_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceIdCounterSet_vec4u {
+    next_words: vec4u,
+    reserved_words: vec4u,
+    refused_words: vec4u,
+    capacity: vec4u,
+}
+```
+
+Buffer indices of the state words of 4 ID counters that hand out IDs
+together, and their ID capacities. Component `k` of each field belongs to
+counter `k`.
+
+Fields:
+
+- `next_words: vec4u`
+
+  Buffer index of each counter's word holding the lowest ID not yet
+  handed out, as in `RawDeviceIdCounter`.
+
+- `reserved_words: vec4u`
+
+  Buffer index of each counter's word holding the IDs handed out plus
+  those held for calls still in progress. Initialize it to the same
+  value as the next word, which must be at most `capacity`.
+
+- `refused_words: vec4u`
+
+  Buffer index of each counter's word that adds up refused IDs,
+  saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+
+- `capacity: vec4u`
+
+  Each counter's number of IDs: every ID it hands out is below it. At
+  most `0xffffffff`.
+
+</div>
+
+</div>
+
 ### id_counter_set_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L584" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L612" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
 
 Takes `units` units from the counters `counters` in `buffer`, all or none,
 where each unit is `per_unit[k]` consecutive IDs from counter `k`.
@@ -2416,10 +2435,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L584" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L612" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 </div>
@@ -2428,10 +2447,10 @@ public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, rea
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L923" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L937" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 </div>
@@ -2443,7 +2462,7 @@ public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, rea
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1262" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 </div>
@@ -2452,7 +2471,7 @@ public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, rea
 
 ### id_counter_set_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L663" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L691" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
 
 Every lane takes `units` units from the counters `counters` in `buffer`,
 in one request for the whole workgroup, where each unit is `per_unit[k]`
@@ -2492,10 +2511,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L663" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L691" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2509,10 +2528,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1002" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1016" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2529,7 +2548,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1341" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2543,7 +2562,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 ### id_counter_set_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L616" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L644" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
 
 Takes as many as `units` units from the counters `counters` in `buffer` as
 fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
@@ -2573,10 +2592,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L616" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L644" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 </div>
@@ -2585,10 +2604,10 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L955" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L969" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 </div>
@@ -2600,7 +2619,7 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1294" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 </div>
@@ -2609,7 +2628,7 @@ public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>
 
 ### id_counter_set_take_up_to_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L712" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L740" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
 
 Every lane takes up to `units` units from the counters `counters` in
 `buffer`, in one request for the whole workgroup, where each unit is
@@ -2650,10 +2669,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L712" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L740" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2667,10 +2686,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1051" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1065" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2687,7 +2706,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1390" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -2701,7 +2720,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 ### id_counter_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L401" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L443" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
 
 Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
 or none, and returns the first.
@@ -2720,10 +2739,10 @@ for when the allocated items can be read.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_take`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L401" title="View id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L443" title="View id_counter_take on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> u32
+public fn id_counter_take(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: RawDeviceIdCounter, count: u32) -> u32
 ```
 
 </div>
@@ -2732,7 +2751,7 @@ public fn id_counter_take(buffer: ptr<storage, array<atomic<u32>>, read_write>, 
 
 ### id_counter_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L500" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L542" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
 
 Every lane takes `count` IDs from the counter `counter` in `buffer`, in one
 request for the whole workgroup, and receives its first ID. Either every
@@ -2771,10 +2790,10 @@ and a 16-byte one.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_take_batch`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L500" title="View id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L542" title="View id_counter_take_batch on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_batch(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
+public fn id_counter_take_batch(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: RawDeviceIdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -2783,7 +2802,7 @@ public fn id_counter_take_batch(buffer: ptr<storage, array<atomic<u32>>, read_wr
 
 ### id_counter_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L440" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L482" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
 
 Takes as many as `count` consecutive IDs from the counter `counter` in
 `buffer` as are left, and returns them.
@@ -2802,10 +2821,10 @@ for when the allocated items can be read.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_take_up_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L440" title="View id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L482" title="View id_counter_take_up_to on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> IdCounterGrant
+public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: RawDeviceIdCounter, count: u32) -> IdCounterGrant
 ```
 
 </div>
@@ -3918,11 +3937,10 @@ from any invocation, then destroy it. You pass only the map's handle.
 The map's keys live at the pool end of `atomic_scratch` and its values at
 the pool end of `scratch` (see `workgroup::scratch`), so maps may
 be destroyed in any order and stay live across other collectives. The
-handle is a `ScratchHashMap`, which records both allocations. The statuses
-`hash_map_new`, `hash_map_present` and `hash_map_full` are declared in
-`nibe_gpu::collections::workgroup::raw::hash_map`. That module also places
-a table in your own arrays, with several value words per key, entry slots,
-custom hashes and erased entries that inserts can reuse.
+handle is a `WorkgroupHashMap`, which records both allocations. For a table
+in your own arrays, with several value words per key, entry slots, custom
+hashes and erased entries that inserts can reuse, use
+`nibe_gpu::collections::workgroup::raw::hash_map`.
 
 Keys may range from `0u` through `0xfffffffdu`; the two largest values are
 reserved.
@@ -3991,22 +4009,54 @@ lacks room, and records the shortfall that `scratch_max_missing` and
 
 **Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-### ScratchHashMap
+### Constants
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L101" title="View the first implementation of ScratchHashMap on GitHub">Source</a></p>
+Module: `nibe_gpu::collections::workgroup::hash_map`
+
+#### `hash_map_new`
+
+```wgsl
+public const hash_map_new: u32 = 0u;
+```
+
+Insert status: this call added the key. With `hash_map_insert`, it also
+stored the value. With a raw insert, its caller alone may write the entry's
+value words in this phase.
+
+#### `hash_map_present`
+
+```wgsl
+public const hash_map_present: u32 = 1u;
+```
+
+Insert status: the key was already in the table, or another invocation
+added it during this call.
+
+#### `hash_map_full`
+
+```wgsl
+public const hash_map_full: u32 = 2u;
+```
+
+Insert status: the key is not in the table and the insert found no entry it
+may use.
+
+### WorkgroupHashMap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L112" title="View the first implementation of WorkgroupHashMap on GitHub">Source</a></p>
 
 A map in the `workgroup::scratch` buffers. Create one with `hash_map_create`.
 
-<div class="nibe-variants" data-family="ScratchHashMap" data-axes="">
+<div class="nibe-variants" data-family="WorkgroupHashMap" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::ScratchHashMap">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::WorkgroupHashMap">
 
-#### `nibe_gpu::collections::workgroup::hash_map::ScratchHashMap`
+#### `nibe_gpu::collections::workgroup::hash_map::WorkgroupHashMap`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L101" title="View ScratchHashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L112" title="View WorkgroupHashMap on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchHashMap {
+public struct WorkgroupHashMap {
     keys: Allocation,
     values: Allocation,
     capacity: u32,
@@ -4034,7 +4084,7 @@ Fields:
 
 ### hash_map_clear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L175" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L186" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
 
 Removes every key from `map`, restoring its full capacity. Workgroup
 collective; compute stage only.
@@ -4050,10 +4100,10 @@ empty map.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_clear`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L175" title="View hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L186" title="View hash_map_clear on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_clear(map: ScratchHashMap, ctx: WorkgroupContext)
+public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -4062,7 +4112,7 @@ public fn hash_map_clear(map: ScratchHashMap, ctx: WorkgroupContext)
 
 ### hash_map_create
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L126" title="View the first implementation of hash_map_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L137" title="View the first implementation of hash_map_create on GitHub">Source</a></p>
 
 Creates an empty map with room for `capacity` keys and returns its handle.
 Workgroup collective; compute stage only.
@@ -4081,10 +4131,10 @@ map with `hash_map_destroy`. Uses up to six workgroup barriers.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_create`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L126" title="View hash_map_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L137" title="View hash_map_create on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> ScratchHashMap
+public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
 ```
 
 </div>
@@ -4093,7 +4143,7 @@ public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> ScratchHashMa
 
 ### hash_map_destroy
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L162" title="View the first implementation of hash_map_destroy on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L173" title="View the first implementation of hash_map_destroy on GitHub">Source</a></p>
 
 Frees the map `map` and returns true, or returns false if
 `scratch_release` or `atomic_scratch_release` rejects one of its regions;
@@ -4112,10 +4162,10 @@ The result is workgroup-uniform.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_destroy`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L162" title="View hash_map_destroy on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L173" title="View hash_map_destroy on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_destroy(map: ScratchHashMap, ctx: WorkgroupContext) -> bool
+public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -4124,7 +4174,7 @@ public fn hash_map_destroy(map: ScratchHashMap, ctx: WorkgroupContext) -> bool
 
 ### hash_map_get
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L206" title="View the first implementation of hash_map_get on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L217" title="View the first implementation of hash_map_get on GitHub">Source</a></p>
 
 Returns the value of `key` in `map`, or `fallback` if the key isn't there.
 Invocation-local.
@@ -4139,11 +4189,11 @@ section. `key` must be at most `0xfffffffdu`.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_get`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L206" title="View hash_map_get on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L217" title="View hash_map_get on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_get(map: ScratchHashMap, key: u32, fallback: u32) -> u32
+public fn hash_map_get(map: WorkgroupHashMap, key: u32, fallback: u32) -> u32
 ```
 
 </div>
@@ -4152,7 +4202,7 @@ public fn hash_map_get(map: ScratchHashMap, key: u32, fallback: u32) -> u32
 
 ### hash_map_insert
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L192" title="View the first implementation of hash_map_insert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L203" title="View the first implementation of hash_map_insert on GitHub">Source</a></p>
 
 Adds `key` with the value `value`, unless `key` is already in `map`.
 Invocation-local.
@@ -4174,10 +4224,10 @@ must be at most `0xfffffffdu`.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L192" title="View hash_map_insert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L203" title="View hash_map_insert on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32
+public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32
 ```
 
 </div>
@@ -4186,7 +4236,7 @@ public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32
 
 ### hash_map_ok
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L148" title="View the first implementation of hash_map_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L159" title="View the first implementation of hash_map_ok on GitHub">Source</a></p>
 
 Returns true if `map` is a map `hash_map_create` succeeded in creating.
 
@@ -4196,11 +4246,11 @@ Returns true if `map` is a map `hash_map_create` succeeded in creating.
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_ok`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L148" title="View hash_map_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L159" title="View hash_map_ok on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_ok(map: ScratchHashMap) -> bool
+public fn hash_map_ok(map: WorkgroupHashMap) -> bool
 ```
 
 </div>
@@ -4209,7 +4259,7 @@ public fn hash_map_ok(map: ScratchHashMap) -> bool
 
 ### hash_map_remove
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L221" title="View the first implementation of hash_map_remove on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L232" title="View the first implementation of hash_map_remove on GitHub">Source</a></p>
 
 Removes `key` from `map`, and returns true if this call removed it.
 Invocation-local.
@@ -4225,10 +4275,10 @@ true. Removing a key frees no room for later inserts; only
 
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_remove`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L221" title="View hash_map_remove on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl#L232" title="View hash_map_remove on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_remove(map: ScratchHashMap, key: u32) -> bool
+public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 ```
 
 </div>
@@ -4245,12 +4295,11 @@ destroy it. You pass only the counter's handle.
 
 The counter's words live at the pool end of `atomic_scratch` (see
 `workgroup::scratch`), so counters may be destroyed in any order
-and stay live across other collectives. The handles are `ScratchIdCounter`
-and `ScratchIdCounterSet_*`, which record the counters' allocation. To place
+and stay live across other collectives. The handles are `WorkgroupIdCounter`
+and `WorkgroupIdCounterSet_*`, which record the counters' allocation. To place
 a counter in your own array, use
-`nibe_gpu::collections::workgroup::raw::id_counter`, which also declares
-the grant types and `id_counter_none`, and explains the rules that apply
-here.
+`nibe_gpu::collections::workgroup::raw::id_counter`, which explains the
+rules that apply here.
 
 A counter uses two atomic words, and a set of `n` counters `3 * n`, each
 rounded up to whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words.
@@ -4264,22 +4313,165 @@ words with `id_counter_next` and `id_counter_refused` after such a barrier.
 
 **Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-### ScratchIdCounter
+### Constants
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L69" title="View the first implementation of ScratchIdCounter on GitHub">Source</a></p>
+Module: `nibe_gpu::collections::workgroup::id_counter`
+
+#### `id_counter_none`
+
+```wgsl
+public const id_counter_none: u32 = 0xffffffffu;
+```
+
+The sentinel returned when a request receives no IDs. Never a valid
+ID, since IDs are below `capacity`, which is at most `0xffffffff`.
+
+### IdCounterGrant
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L64" title="View the first implementation of IdCounterGrant on GitHub">Source</a></p>
+
+IDs granted by `id_counter_take_up_to`.
+
+<div class="nibe-variants" data-family="IdCounterGrant" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::IdCounterGrant">
+
+#### `nibe_gpu::collections::workgroup::id_counter::IdCounterGrant`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L64" title="View IdCounterGrant on GitHub">Source</a></p>
+
+```wgsl
+public struct IdCounterGrant {
+    first: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  The first ID. The grant is `first` up to, but not including,
+  `first + count`. `id_counter_none` when `count` is `0`.
+
+- `count: u32`
+
+  Number of IDs granted, from `0` up to the number asked for.
+
+</div>
+
+</div>
+
+### IdCounterSetGrant
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L80" title="View the first implementation of IdCounterSetGrant on GitHub">Source</a></p>
+
+IDs granted by the `id_counter_set_take` functions.
+
+<div class="nibe-variants" data-family="IdCounterSetGrant" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec2u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L80" title="View IdCounterSetGrant_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public struct IdCounterSetGrant_vec2u {
+    first: vec2u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec2u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec3u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L94" title="View IdCounterSetGrant_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public struct IdCounterSetGrant_vec3u {
+    first: vec3u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec3u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec4u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L108" title="View IdCounterSetGrant_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public struct IdCounterSetGrant_vec4u {
+    first: vec4u,
+    units: u32,
+}
+```
+
+Fields:
+
+- `first: vec4u`
+
+  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
+  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+  for a counter whose `per_unit` is `0`, and for every counter when
+  `units` is `0`.
+
+- `units: u32`
+
+  Number of units granted, from `0` up to the number asked for.
+
+</div>
+
+</div>
+
+### WorkgroupIdCounter
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L120" title="View the first implementation of WorkgroupIdCounter on GitHub">Source</a></p>
 
 A counter in `atomic_scratch`. Create one with `id_counter_create`.
 
-<div class="nibe-variants" data-family="ScratchIdCounter" data-axes="">
+<div class="nibe-variants" data-family="WorkgroupIdCounter" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounter">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounter">
 
-#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounter`
+#### `nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L69" title="View ScratchIdCounter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L120" title="View WorkgroupIdCounter on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchIdCounter {
+public struct WorkgroupIdCounter {
     region: Allocation,
     capacity: u32,
 }
@@ -4300,20 +4492,20 @@ Fields:
 
 </div>
 
-### ScratchIdCounterSet
+### WorkgroupIdCounterSet
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L161" title="View the first implementation of ScratchIdCounterSet on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L216" title="View the first implementation of WorkgroupIdCounterSet on GitHub">Source</a></p>
 
-<div class="nibe-variants" data-family="ScratchIdCounterSet" data-axes="type">
+<div class="nibe-variants" data-family="WorkgroupIdCounterSet" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec2u">
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec2u">
 
-#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec2u`
+#### `nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L161" title="View ScratchIdCounterSet_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L216" title="View WorkgroupIdCounterSet_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchIdCounterSet_vec2u {
+public struct WorkgroupIdCounterSet_vec2u {
     region: Allocation,
     capacity: vec2u,
 }
@@ -4336,14 +4528,14 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec3u">
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec3u">
 
-#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec3u`
+#### `nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L303" title="View ScratchIdCounterSet_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L363" title="View WorkgroupIdCounterSet_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchIdCounterSet_vec3u {
+public struct WorkgroupIdCounterSet_vec3u {
     region: Allocation,
     capacity: vec3u,
 }
@@ -4366,14 +4558,14 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec4u">
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec4u">
 
-#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec4u`
+#### `nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L445" title="View ScratchIdCounterSet_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L510" title="View WorkgroupIdCounterSet_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public struct ScratchIdCounterSet_vec4u {
+public struct WorkgroupIdCounterSet_vec4u {
     region: Allocation,
     capacity: vec4u,
 }
@@ -4400,7 +4592,7 @@ Fields:
 
 ### id_counter_create
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L90" title="View the first implementation of id_counter_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L141" title="View the first implementation of id_counter_create on GitHub">Source</a></p>
 
 Creates a counter whose next ID is `start` and whose IDs are all below
 `capacity`, and returns its handle. Workgroup collective; compute stage only.
@@ -4417,10 +4609,10 @@ recorded. Uses three workgroup barriers.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_create`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L90" title="View id_counter_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L141" title="View id_counter_create on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) -> ScratchIdCounter
+public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) -> WorkgroupIdCounter
 ```
 
 </div>
@@ -4429,7 +4621,7 @@ public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) ->
 
 ### id_counter_destroy
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L117" title="View the first implementation of id_counter_destroy on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L172" title="View the first implementation of id_counter_destroy on GitHub">Source</a></p>
 
 Frees the counter `counter` and returns true, or returns false and frees
 nothing if `atomic_scratch_release` rejects its region. Workgroup
@@ -4446,10 +4638,10 @@ handle. Uses two workgroup barriers. The result is workgroup-uniform.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_destroy`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L117" title="View id_counter_destroy on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L172" title="View id_counter_destroy on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_destroy(counter: ScratchIdCounter, ctx: WorkgroupContext) -> bool
+public fn id_counter_destroy(counter: WorkgroupIdCounter, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -4458,7 +4650,7 @@ public fn id_counter_destroy(counter: ScratchIdCounter, ctx: WorkgroupContext) -
 
 ### id_counter_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L123" title="View the first implementation of id_counter_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L178" title="View the first implementation of id_counter_next on GitHub">Source</a></p>
 
 Returns the counter's next ID: the lowest ID not yet handed out. Read it
 after a barrier that follows every take. Invocation-local.
@@ -4469,11 +4661,11 @@ after a barrier that follows every take. Invocation-local.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_next`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L123" title="View id_counter_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L178" title="View id_counter_next on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_next(counter: ScratchIdCounter) -> u32
+public fn id_counter_next(counter: WorkgroupIdCounter) -> u32
 ```
 
 </div>
@@ -4482,7 +4674,7 @@ public fn id_counter_next(counter: ScratchIdCounter) -> u32
 
 ### id_counter_ok
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L105" title="View the first implementation of id_counter_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L160" title="View the first implementation of id_counter_ok on GitHub">Source</a></p>
 
 Returns true if `counter` is a counter `id_counter_create` succeeded in creating.
 
@@ -4492,11 +4684,11 @@ Returns true if `counter` is a counter `id_counter_create` succeeded in creating
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_ok`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L105" title="View id_counter_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L160" title="View id_counter_ok on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_ok(counter: ScratchIdCounter) -> bool
+public fn id_counter_ok(counter: WorkgroupIdCounter) -> bool
 ```
 
 </div>
@@ -4505,7 +4697,7 @@ public fn id_counter_ok(counter: ScratchIdCounter) -> bool
 
 ### id_counter_refused
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L130" title="View the first implementation of id_counter_refused on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L185" title="View the first implementation of id_counter_refused on GitHub">Source</a></p>
 
 Returns how many requested IDs the counter has refused, saturating at
 `0xffffffff`. Read it after a barrier that follows every take.
@@ -4517,11 +4709,11 @@ Invocation-local.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_refused`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L130" title="View id_counter_refused on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L185" title="View id_counter_refused on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_refused(counter: ScratchIdCounter) -> u32
+public fn id_counter_refused(counter: WorkgroupIdCounter) -> u32
 ```
 
 </div>
@@ -4530,7 +4722,7 @@ public fn id_counter_refused(counter: ScratchIdCounter) -> u32
 
 ### id_counter_set_create
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L187" title="View the first implementation of id_counter_set_create on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L247" title="View the first implementation of id_counter_set_create on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_create" data-axes="type">
 
@@ -4538,10 +4730,10 @@ public fn id_counter_refused(counter: ScratchIdCounter) -> u32
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L187" title="View id_counter_set_create_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L247" title="View id_counter_set_create_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_create_vec2u(start: vec2u, capacity: vec2u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec2u
+public fn id_counter_set_create_vec2u(start: vec2u, capacity: vec2u, ctx: WorkgroupContext) -> WorkgroupIdCounterSet_vec2u
 ```
 
 Creates 2 counters that hand out IDs together, with next IDs `start`
@@ -4560,10 +4752,10 @@ shortfall is recorded. Uses three workgroup barriers.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L329" title="View id_counter_set_create_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L394" title="View id_counter_set_create_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_create_vec3u(start: vec3u, capacity: vec3u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec3u
+public fn id_counter_set_create_vec3u(start: vec3u, capacity: vec3u, ctx: WorkgroupContext) -> WorkgroupIdCounterSet_vec3u
 ```
 
 Creates 3 counters that hand out IDs together, with next IDs `start`
@@ -4582,10 +4774,10 @@ shortfall is recorded. Uses three workgroup barriers.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L471" title="View id_counter_set_create_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L541" title="View id_counter_set_create_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_create_vec4u(start: vec4u, capacity: vec4u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec4u
+public fn id_counter_set_create_vec4u(start: vec4u, capacity: vec4u, ctx: WorkgroupContext) -> WorkgroupIdCounterSet_vec4u
 ```
 
 Creates 4 counters that hand out IDs together, with next IDs `start`
@@ -4604,7 +4796,7 @@ shortfall is recorded. Uses three workgroup barriers.
 
 ### id_counter_set_destroy
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L228" title="View the first implementation of id_counter_set_destroy on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L288" title="View the first implementation of id_counter_set_destroy on GitHub">Source</a></p>
 
 Frees the counters `counters` and returns true, or returns false and frees
 nothing if `atomic_scratch_release` rejects their region. Workgroup
@@ -4616,10 +4808,10 @@ collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L228" title="View id_counter_set_destroy_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L288" title="View id_counter_set_destroy_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_destroy_vec2u(counters: ScratchIdCounterSet_vec2u, ctx: WorkgroupContext) -> bool
+public fn id_counter_set_destroy_vec2u(counters: WorkgroupIdCounterSet_vec2u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
@@ -4634,10 +4826,10 @@ is workgroup-uniform.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L370" title="View id_counter_set_destroy_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L435" title="View id_counter_set_destroy_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_destroy_vec3u(counters: ScratchIdCounterSet_vec3u, ctx: WorkgroupContext) -> bool
+public fn id_counter_set_destroy_vec3u(counters: WorkgroupIdCounterSet_vec3u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
@@ -4652,10 +4844,10 @@ is workgroup-uniform.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L512" title="View id_counter_set_destroy_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L582" title="View id_counter_set_destroy_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_destroy_vec4u(counters: ScratchIdCounterSet_vec4u, ctx: WorkgroupContext) -> bool
+public fn id_counter_set_destroy_vec4u(counters: WorkgroupIdCounterSet_vec4u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
@@ -4670,7 +4862,7 @@ is workgroup-uniform.
 
 ### id_counter_set_ok
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L213" title="View the first implementation of id_counter_set_ok on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L273" title="View the first implementation of id_counter_set_ok on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_ok" data-axes="type">
 
@@ -4678,11 +4870,11 @@ is workgroup-uniform.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L213" title="View id_counter_set_ok_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L273" title="View id_counter_set_ok_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_set_ok_vec2u(counters: ScratchIdCounterSet_vec2u) -> bool
+public fn id_counter_set_ok_vec2u(counters: WorkgroupIdCounterSet_vec2u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec2u`
@@ -4694,11 +4886,11 @@ succeeded in creating.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L355" title="View id_counter_set_ok_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L420" title="View id_counter_set_ok_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_set_ok_vec3u(counters: ScratchIdCounterSet_vec3u) -> bool
+public fn id_counter_set_ok_vec3u(counters: WorkgroupIdCounterSet_vec3u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec3u`
@@ -4710,11 +4902,11 @@ succeeded in creating.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L497" title="View id_counter_set_ok_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L567" title="View id_counter_set_ok_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn id_counter_set_ok_vec4u(counters: ScratchIdCounterSet_vec4u) -> bool
+public fn id_counter_set_ok_vec4u(counters: WorkgroupIdCounterSet_vec4u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec4u`
@@ -4726,7 +4918,7 @@ succeeded in creating.
 
 ### id_counter_set_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L239" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L299" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_take" data-axes="type">
 
@@ -4734,10 +4926,10 @@ succeeded in creating.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L239" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L299" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_vec2u(counters: WorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4749,10 +4941,10 @@ Takes `units` units from every counter, all or none; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L381" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L446" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_vec3u(counters: WorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4764,10 +4956,10 @@ Takes `units` units from every counter, all or none; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L523" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L593" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_vec4u(counters: WorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4779,7 +4971,7 @@ Takes `units` units from every counter, all or none; as the raw module's
 
 ### id_counter_set_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L264" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L324" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_take_batch" data-axes="type">
 
@@ -4787,10 +4979,10 @@ Takes `units` units from every counter, all or none; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L264" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L324" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_batch_vec2u(counters: WorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4803,10 +4995,10 @@ its caller requirements. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L406" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L471" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_batch_vec3u(counters: WorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4819,10 +5011,10 @@ its caller requirements. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L548" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L618" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_batch_vec4u(counters: WorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4835,7 +5027,7 @@ its caller requirements. Workgroup collective; compute stage only.
 
 ### id_counter_set_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L251" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L311" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to" data-axes="type">
 
@@ -4843,10 +5035,10 @@ its caller requirements. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L251" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L311" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_vec2u(counters: WorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4858,10 +5050,10 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L393" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L458" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_vec3u(counters: WorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4873,10 +5065,10 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L535" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L605" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_vec4u(counters: WorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4888,7 +5080,7 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 
 ### id_counter_set_take_up_to_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L284" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L344" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to_batch" data-axes="type">
 
@@ -4896,10 +5088,10 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L284" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L344" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_batch_vec2u(counters: WorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4912,10 +5104,10 @@ including its caller requirements. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L426" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L491" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_batch_vec3u(counters: WorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4928,10 +5120,10 @@ including its caller requirements. Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L568" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L638" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_batch_vec4u(counters: WorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4944,7 +5136,7 @@ including its caller requirements. Workgroup collective; compute stage only.
 
 ### id_counter_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L136" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L191" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
 
 Takes `count` consecutive IDs, all or none, and returns the first or
 `id_counter_none`; as the raw module's `id_counter_take`. Invocation-local.
@@ -4955,10 +5147,10 @@ Takes `count` consecutive IDs, all or none, and returns the first or
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L136" title="View id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L191" title="View id_counter_take on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take(counter: ScratchIdCounter, count: u32) -> u32
+public fn id_counter_take(counter: WorkgroupIdCounter, count: u32) -> u32
 ```
 
 </div>
@@ -4967,7 +5159,7 @@ public fn id_counter_take(counter: ScratchIdCounter, count: u32) -> u32
 
 ### id_counter_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L149" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L204" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
 
 Every lane takes `count` IDs in one request for the whole workgroup; as the
 raw module's `id_counter_take_batch`, including its caller requirements.
@@ -4979,10 +5171,10 @@ Workgroup collective; compute stage only.
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take_batch`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L149" title="View id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L204" title="View id_counter_take_batch on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_batch(counter: ScratchIdCounter, count: u32, ctx: WorkgroupContext) -> u32
+public fn id_counter_take_batch(counter: WorkgroupIdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -4991,7 +5183,7 @@ public fn id_counter_take_batch(counter: ScratchIdCounter, count: u32, ctx: Work
 
 ### id_counter_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L142" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L197" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
 
 Takes as many as `count` consecutive IDs as are left; as the raw module's
 `id_counter_take_up_to`. Invocation-local.
@@ -5002,10 +5194,10 @@ Takes as many as `count` consecutive IDs as are left; as the raw module's
 
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take_up_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L142" title="View id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl#L197" title="View id_counter_take_up_to on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_up_to(counter: ScratchIdCounter, count: u32) -> IdCounterGrant
+public fn id_counter_take_up_to(counter: WorkgroupIdCounter, count: u32) -> IdCounterGrant
 ```
 
 </div>
@@ -5285,8 +5477,10 @@ invocations of one workgroup. Use it to remove duplicates within a
 workgroup, count repeated keys, or associate each key with a record, without
 a storage buffer.
 
+Insert statuses are declared in `nibe_gpu::collections::workgroup::hash_map`.
+
 This is the raw layer: each function takes the workgroup arrays that hold
-the table, and a `WorkgroupHashMap` describing where in them it lives. For
+the table, and a `RawWorkgroupHashMap` describing where in them it lives. For
 a table that Nibe places in its own scratch memory, use
 `nibe_gpu::collections::workgroup::hash_map`. For a table in a storage
 buffer shared by many workgroups, use `nibe_gpu::collections::device::hash_map`.
@@ -5384,33 +5578,6 @@ attempts has no fixed bound.
 
 Module: `nibe_gpu::collections::workgroup::raw::hash_map`
 
-#### `hash_map_new`
-
-```wgsl
-public const hash_map_new: u32 = 0u;
-```
-
-Insert status: this call added the key. Its caller alone may write the
-entry's value words in this phase.
-
-#### `hash_map_present`
-
-```wgsl
-public const hash_map_present: u32 = 1u;
-```
-
-Insert status: the key was already in the table, or another invocation
-added it during this call.
-
-#### `hash_map_full`
-
-```wgsl
-public const hash_map_full: u32 = 2u;
-```
-
-Insert status: the key is not in the table and the insert found no entry it
-may use.
-
 #### `hash_map_missing`
 
 ```wgsl
@@ -5420,25 +5587,25 @@ public const hash_map_missing: u32 = 0xffffffffu;
 The slot returned when a key has no entry: a find that misses, an erase that
 doesn't remove the key, or a full table.
 
-### WorkgroupHashMap
+### RawWorkgroupHashMap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L111" title="View the first implementation of WorkgroupHashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L114" title="View the first implementation of RawWorkgroupHashMap on GitHub">Source</a></p>
 
 Where a workgroup hash table's keys and values live, and its size.
 
 Requires `capacity` to be a power of two from `1` to `2147483648`, and the
 key and value regions described in the module guide to fit in their arrays.
 
-<div class="nibe-variants" data-family="WorkgroupHashMap" data-axes="">
+<div class="nibe-variants" data-family="RawWorkgroupHashMap" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMap">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::RawWorkgroupHashMap">
 
-#### `nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMap`
+#### `nibe_gpu::collections::workgroup::raw::hash_map::RawWorkgroupHashMap`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L111" title="View WorkgroupHashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L114" title="View RawWorkgroupHashMap on GitHub">Source</a></p>
 
 ```wgsl
-public struct WorkgroupHashMap {
+public struct RawWorkgroupHashMap {
     keys_first: u32,
     values_first: u32,
     capacity: u32,
@@ -5468,25 +5635,25 @@ Fields:
 
 </div>
 
-### WorkgroupHashMapInsert
+### RawWorkgroupHashMapInsert
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L126" title="View the first implementation of WorkgroupHashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L129" title="View the first implementation of RawWorkgroupHashMapInsert on GitHub">Source</a></p>
 
 Insertion status and entry number of the key.
 
 Check `status` before using `slot`: `hash_map_full` means no entry was
 available, and `slot` is `hash_map_missing`.
 
-<div class="nibe-variants" data-family="WorkgroupHashMapInsert" data-axes="">
+<div class="nibe-variants" data-family="RawWorkgroupHashMapInsert" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMapInsert">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_map::RawWorkgroupHashMapInsert">
 
-#### `nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMapInsert`
+#### `nibe_gpu::collections::workgroup::raw::hash_map::RawWorkgroupHashMapInsert`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L126" title="View WorkgroupHashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L129" title="View RawWorkgroupHashMapInsert on GitHub">Source</a></p>
 
 ```wgsl
-public struct WorkgroupHashMapInsert {
+public struct RawWorkgroupHashMapInsert {
     status: u32,
     slot: u32,
 }
@@ -5509,7 +5676,7 @@ Fields:
 
 ### hash_map_clear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L167" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L158" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
 
 Empties the table `map`: sets every key word to `probe_empty_key` and every
 value word to `default_value`. Workgroup collective; compute stage only.
@@ -5526,10 +5693,10 @@ Slots from before the call become invalid.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L167" title="View hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L158" title="View hash_map_clear on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
+public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: RawWorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -5538,7 +5705,7 @@ public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 
 ### hash_map_clear_keys
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L195" title="View the first implementation of hash_map_clear_keys on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L186" title="View the first implementation of hash_map_clear_keys on GitHub">Source</a></p>
 
 Empties the table `map`: sets every key word to `probe_empty_key`, leaving
 the value words as they are. Workgroup collective; compute stage only.
@@ -5556,10 +5723,10 @@ empty table. Slots from before the call become invalid.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear_keys`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L195" title="View hash_map_clear_keys on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L186" title="View hash_map_clear_keys on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, ctx: WorkgroupContext)
+public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -5568,7 +5735,7 @@ public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCR
 
 ### hash_map_contains
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L419" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L410" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
 
 Returns true if `key` is in the table `map`. Uses `lowbias32_u32(key)` as
 the starting hash; see `hash_map_contains_hashed` to pass your own.
@@ -5585,11 +5752,11 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_contains`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L419" title="View hash_map_contains on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L410" title="View hash_map_contains on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_contains(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> bool
+public fn hash_map_contains(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32) -> bool
 ```
 
 </div>
@@ -5598,7 +5765,7 @@ public fn hash_map_contains(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRAT
 
 ### hash_map_contains_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L432" title="View the first implementation of hash_map_contains_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L423" title="View the first implementation of hash_map_contains_hashed on GitHub">Source</a></p>
 
 Returns true if `key`, whose starting hash is `hash`, is in the table `map`.
 
@@ -5611,11 +5778,11 @@ operation on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_contains_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L432" title="View hash_map_contains_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L423" title="View hash_map_contains_hashed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> bool
+public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32) -> bool
 ```
 
 </div>
@@ -5624,7 +5791,7 @@ public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMI
 
 ### hash_map_erase
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L455" title="View the first implementation of hash_map_erase on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L446" title="View the first implementation of hash_map_erase on GitHub">Source</a></p>
 
 Removes `key` from the table `map`, sets each of its entry's value words to
 `default_value`, and returns the entry's slot, or `hash_map_missing` if the
@@ -5646,10 +5813,10 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L455" title="View hash_map_erase on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L446" title="View hash_map_erase on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, default_value: u32) -> u32
+public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -5658,7 +5825,7 @@ public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 
 ### hash_map_erase_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L471" title="View the first implementation of hash_map_erase_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L462" title="View the first implementation of hash_map_erase_hashed on GitHub">Source</a></p>
 
 Removes `key`, whose starting hash is `hash`, from the table `map`, sets each
 of its entry's value words to `default_value`, and returns the entry's slot,
@@ -5673,10 +5840,10 @@ on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L471" title="View hash_map_erase_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L462" title="View hash_map_erase_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
+public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
 </div>
@@ -5685,7 +5852,7 @@ public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 
 ### hash_map_erase_key
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L499" title="View the first implementation of hash_map_erase_key on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L490" title="View the first implementation of hash_map_erase_key on GitHub">Source</a></p>
 
 Removes `key` from the table `map`, leaving its value words as they are,
 and returns true if this call removed it. Uses `lowbias32_u32(key)` as the
@@ -5705,10 +5872,10 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L499" title="View hash_map_erase_key on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L490" title="View hash_map_erase_key on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase_key(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> bool
+public fn hash_map_erase_key(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32) -> bool
 ```
 
 </div>
@@ -5717,7 +5884,7 @@ public fn hash_map_erase_key(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRA
 
 ### hash_map_erase_key_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L512" title="View the first implementation of hash_map_erase_key_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L503" title="View the first implementation of hash_map_erase_key_hashed on GitHub">Source</a></p>
 
 Removes `key`, whose starting hash is `hash`, from the table `map`, leaving
 its value words as they are, and returns true if this call removed it.
@@ -5731,10 +5898,10 @@ operation on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L512" title="View hash_map_erase_key_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L503" title="View hash_map_erase_key_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> bool
+public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32) -> bool
 ```
 
 </div>
@@ -5743,7 +5910,7 @@ public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOM
 
 ### hash_map_find
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L375" title="View the first implementation of hash_map_find on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L366" title="View the first implementation of hash_map_find on GitHub">Source</a></p>
 
 Returns the slot of `key`'s entry in the table `map`, or `hash_map_missing`
 if the key isn't there. Uses `lowbias32_u32(key)` as the starting hash; see
@@ -5761,11 +5928,11 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_find`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L375" title="View hash_map_find on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L366" title="View hash_map_find on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_find(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> u32
+public fn hash_map_find(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32) -> u32
 ```
 
 </div>
@@ -5774,7 +5941,7 @@ public fn hash_map_find(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 
 ### hash_map_find_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L389" title="View the first implementation of hash_map_find_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L380" title="View the first implementation of hash_map_find_hashed on GitHub">Source</a></p>
 
 Returns the slot of the entry of `key`, whose starting hash is `hash`, in
 the table `map`, or `hash_map_missing` if the key isn't there.
@@ -5788,11 +5955,11 @@ on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_find_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L389" title="View hash_map_find_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L380" title="View hash_map_find_hashed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_find_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> u32
+public fn hash_map_find_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32) -> u32
 ```
 
 </div>
@@ -5801,7 +5968,7 @@ public fn hash_map_find_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SC
 
 ### hash_map_insert_exclusive
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L295" title="View the first implementation of hash_map_insert_exclusive on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L286" title="View the first implementation of hash_map_insert_exclusive on GitHub">Source</a></p>
 
 Adds `key` to the table `map` unless it is already there, and returns its
 slot, reusing an erased entry where it can. Uses `lowbias32_u32(key)` as the
@@ -5822,10 +5989,10 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_exclusive`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L295" title="View hash_map_insert_exclusive on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L286" title="View hash_map_insert_exclusive on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_exclusive(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
+public fn hash_map_insert_exclusive(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32) -> RawWorkgroupHashMapInsert
 ```
 
 </div>
@@ -5834,7 +6001,7 @@ public fn hash_map_insert_exclusive(keys: ptr<workgroup, array<atomic<u32>, ATOM
 
 ### hash_map_insert_exclusive_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L308" title="View the first implementation of hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L299" title="View the first implementation of hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
 
 Adds `key`, whose starting hash is `hash`, to the table `map` unless it is
 already there, and returns its slot, reusing an erased entry where it can.
@@ -5848,10 +6015,10 @@ Every operation on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_exclusive_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L308" title="View hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L299" title="View hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
+public fn hash_map_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32) -> RawWorkgroupHashMapInsert
 ```
 
 </div>
@@ -5860,7 +6027,7 @@ public fn hash_map_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32
 
 ### hash_map_insert_if_absent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L232" title="View the first implementation of hash_map_insert_if_absent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L223" title="View the first implementation of hash_map_insert_if_absent on GitHub">Source</a></p>
 
 Adds `key` to the table `map` unless it is already there, and returns its
 slot. Uses `lowbias32_u32(key)` as the starting hash; see
@@ -5882,10 +6049,10 @@ follow the module guide.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_if_absent`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L232" title="View hash_map_insert_if_absent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L223" title="View hash_map_insert_if_absent on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_if_absent(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
+public fn hash_map_insert_if_absent(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32) -> RawWorkgroupHashMapInsert
 ```
 
 </div>
@@ -5894,7 +6061,7 @@ public fn hash_map_insert_if_absent(keys: ptr<workgroup, array<atomic<u32>, ATOM
 
 ### hash_map_insert_if_absent_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L245" title="View the first implementation of hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L236" title="View the first implementation of hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
 
 Adds `key`, whose starting hash is `hash`, to the table `map` unless it is
 already there, and returns its slot.
@@ -5908,10 +6075,10 @@ Every operation on the table must use the same `hash` for `key`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_if_absent_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L245" title="View hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L236" title="View hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
 
 ```wgsl
-public fn hash_map_insert_if_absent_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
+public fn hash_map_insert_if_absent_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: RawWorkgroupHashMap, key: u32, hash: u32) -> RawWorkgroupHashMapInsert
 ```
 
 </div>
@@ -5920,7 +6087,7 @@ public fn hash_map_insert_if_absent_hashed(keys: ptr<workgroup, array<atomic<u32
 
 ### hash_map_value_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L155" title="View the first implementation of hash_map_value_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L146" title="View the first implementation of hash_map_value_index on GitHub">Source</a></p>
 
 Returns the index in the value array of value word `word` of entry `slot`:
 `values_first + slot * values_per_entry + word`.
@@ -5934,11 +6101,11 @@ in `u32`.
 
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_value_index`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L155" title="View hash_map_value_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L146" title="View hash_map_value_index on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hash_map_value_index(map: WorkgroupHashMap, slot: u32, word: u32) -> u32
+public fn hash_map_value_index(map: RawWorkgroupHashMap, slot: u32, word: u32) -> u32
 ```
 
 </div>
@@ -5961,6 +6128,9 @@ which has the same operations and explains them in more detail. To give
 each lane a range in one collective call, without a counter that persists
 between calls, use `allocate_ranges` in `nibe_gpu::collectives::allocate`.
 
+Grant types and `id_counter_none` are declared in
+`nibe_gpu::collections::workgroup::id_counter`.
+
 
 <h3 id="collections-workgroup-raw-id_counter-set-up-a-counter">Set up a counter</h3>
 
@@ -5972,7 +6142,7 @@ shaders only, and take a pointer to an
 from `workgroup::scratch`: usually `atomic_scratch` itself, or
 your own array of exactly that type.
 
-`IdCounter(next_word, refused_word, capacity)` names two distinct words of
+`RawWorkgroupIdCounter(next_word, refused_word, capacity)` names two distinct words of
 that array and the number of IDs:
 
 - `next_word` holds the next ID to hand out. Initialize it to `0`, or to the
@@ -5989,9 +6159,9 @@ memory starts uninitialized in each workgroup.
 <h3 id="collections-workgroup-raw-id_counter-take-ids-from-several-counters-at-once">Take IDs from several counters at once</h3>
 
 
-`IdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
+`RawWorkgroupIdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
 that hand out IDs together, for example one vertex and two edge IDs per
-unit. Each counter uses three words: the two of an `IdCounter`, and a
+unit. Each counter uses three words: the two of a `RawWorkgroupIdCounter`, and a
 `reserved_words` word initialized to the same value as its next word. The
 `id_counter_set_take` functions take the same number of units from every
 counter, or none. While calls are in progress, take from these counters only
@@ -6019,44 +6189,31 @@ no function waits on another invocation.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-### Constants
+### RawWorkgroupIdCounter
 
-Module: `nibe_gpu::collections::workgroup::raw::id_counter`
-
-#### `id_counter_none`
-
-```wgsl
-public const id_counter_none: u32 = 0xffffffffu;
-```
-
-The sentinel returned when a request receives no IDs. Never a valid
-ID, since IDs are below `capacity`, which is at most `0xffffffff`.
-
-### IdCounter
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L88" title="View the first implementation of IdCounter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L99" title="View the first implementation of RawWorkgroupIdCounter on GitHub">Source</a></p>
 
 Buffer indices of an ID counter's state words and its ID capacity.
 
 The counter uses two distinct words, so it can share a buffer with other
 counters or data. For a dedicated two-word buffer, use
-`IdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
+`RawWorkgroupIdCounter(0u, 1u, capacity)` and initialize both words to zero. Here,
 `capacity` limits the IDs issued, independently of the counter buffer's
 length.
 
 Requires `next_word` and `refused_word` to be different words inside the
 buffer. See the module's "Set up a counter" section.
 
-<div class="nibe-variants" data-family="IdCounter" data-axes="">
+<div class="nibe-variants" data-family="RawWorkgroupIdCounter" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounter">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounter">
 
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounter`
+#### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L88" title="View IdCounter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L99" title="View RawWorkgroupIdCounter on GitHub">Source</a></p>
 
 ```wgsl
-public struct IdCounter {
+public struct RawWorkgroupIdCounter {
     next_word: u32,
     refused_word: u32,
     capacity: u32,
@@ -6082,61 +6239,25 @@ Fields:
 
 </div>
 
-### IdCounterGrant
+### RawWorkgroupIdCounterSet
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L101" title="View the first implementation of IdCounterGrant on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L249" title="View the first implementation of RawWorkgroupIdCounterSet on GitHub">Source</a></p>
 
-IDs granted by `id_counter_take_up_to`.
-
-<div class="nibe-variants" data-family="IdCounterGrant" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterGrant">
-
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterGrant`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L101" title="View IdCounterGrant on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterGrant {
-    first: u32,
-    count: u32,
-}
-```
-
-Fields:
-
-- `first: u32`
-
-  The first ID. The grant is `first` up to, but not including,
-  `first + count`. `id_counter_none` when `count` is `0`.
-
-- `count: u32`
-
-  Number of IDs granted, from `0` up to the number asked for.
-
-</div>
-
-</div>
-
-### IdCounterSet
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L252" title="View the first implementation of IdCounterSet on GitHub">Source</a></p>
-
-Each counter uses three distinct words: the two words of an `IdCounter`
+Each counter uses three distinct words: the two words of a `RawWorkgroupIdCounter`
 and a `reserved_words` word. All the words of all the counters must be
 different words inside the buffer. See the module's "Take IDs from several
 counters at once" section.
 
-<div class="nibe-variants" data-family="IdCounterSet" data-axes="type">
+<div class="nibe-variants" data-family="RawWorkgroupIdCounterSet" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec2u">
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec2u">
 
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec2u`
+#### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L252" title="View IdCounterSet_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L249" title="View RawWorkgroupIdCounterSet_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public struct IdCounterSet_vec2u {
+public struct RawWorkgroupIdCounterSet_vec2u {
     next_words: vec2u,
     reserved_words: vec2u,
     refused_words: vec2u,
@@ -6153,7 +6274,7 @@ Fields:
 - `next_words: vec2u`
 
   Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
+  handed out, as in `RawWorkgroupIdCounter`.
 
 - `reserved_words: vec2u`
 
@@ -6164,7 +6285,7 @@ Fields:
 - `refused_words: vec2u`
 
   Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
+  saturating at `0xffffffff`, as in `RawWorkgroupIdCounter`.
 
 - `capacity: vec2u`
 
@@ -6173,14 +6294,14 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec3u">
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec3u">
 
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec3u`
+#### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L591" title="View IdCounterSet_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L574" title="View RawWorkgroupIdCounterSet_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public struct IdCounterSet_vec3u {
+public struct RawWorkgroupIdCounterSet_vec3u {
     next_words: vec3u,
     reserved_words: vec3u,
     refused_words: vec3u,
@@ -6197,7 +6318,7 @@ Fields:
 - `next_words: vec3u`
 
   Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
+  handed out, as in `RawWorkgroupIdCounter`.
 
 - `reserved_words: vec3u`
 
@@ -6208,7 +6329,7 @@ Fields:
 - `refused_words: vec3u`
 
   Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
+  saturating at `0xffffffff`, as in `RawWorkgroupIdCounter`.
 
 - `capacity: vec3u`
 
@@ -6217,14 +6338,14 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec4u">
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec4u">
 
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec4u`
+#### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L930" title="View IdCounterSet_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L899" title="View RawWorkgroupIdCounterSet_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public struct IdCounterSet_vec4u {
+public struct RawWorkgroupIdCounterSet_vec4u {
     next_words: vec4u,
     reserved_words: vec4u,
     refused_words: vec4u,
@@ -6241,7 +6362,7 @@ Fields:
 - `next_words: vec4u`
 
   Buffer index of each counter's word holding the lowest ID not yet
-  handed out, as in `IdCounter`.
+  handed out, as in `RawWorkgroupIdCounter`.
 
 - `reserved_words: vec4u`
 
@@ -6252,7 +6373,7 @@ Fields:
 - `refused_words: vec4u`
 
   Buffer index of each counter's word that adds up refused IDs,
-  saturating at `0xffffffff`, as in `IdCounter`.
+  saturating at `0xffffffff`, as in `RawWorkgroupIdCounter`.
 
 - `capacity: vec4u`
 
@@ -6263,103 +6384,9 @@ Fields:
 
 </div>
 
-### IdCounterSetGrant
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L274" title="View the first implementation of IdCounterSetGrant on GitHub">Source</a></p>
-
-IDs granted by the `id_counter_set_take` functions.
-
-<div class="nibe-variants" data-family="IdCounterSetGrant" data-axes="type">
-
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec2u">
-
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec2u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L274" title="View IdCounterSetGrant_vec2u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSetGrant_vec2u {
-    first: vec2u,
-    units: u32,
-}
-```
-
-Fields:
-
-- `first: vec2u`
-
-  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-  for a counter whose `per_unit` is `0`, and for every counter when
-  `units` is `0`.
-
-- `units: u32`
-
-  Number of units granted, from `0` up to the number asked for.
-
-</div>
-
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec3u">
-
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec3u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L613" title="View IdCounterSetGrant_vec3u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSetGrant_vec3u {
-    first: vec3u,
-    units: u32,
-}
-```
-
-Fields:
-
-- `first: vec3u`
-
-  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-  for a counter whose `per_unit` is `0`, and for every counter when
-  `units` is `0`.
-
-- `units: u32`
-
-  Number of units granted, from `0` up to the number asked for.
-
-</div>
-
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec4u">
-
-#### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec4u`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L952" title="View IdCounterSetGrant_vec4u on GitHub">Source</a></p>
-
-```wgsl
-public struct IdCounterSetGrant_vec4u {
-    first: vec4u,
-    units: u32,
-}
-```
-
-Fields:
-
-- `first: vec4u`
-
-  Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-  not including, `first[k] + units * per_unit[k]`. `id_counter_none`
-  for a counter whose `per_unit` is `0`, and for every counter when
-  `units` is `0`.
-
-- `units: u32`
-
-  Number of units granted, from `0` up to the number asked for.
-
-</div>
-
-</div>
-
 ### id_counter_set_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L307" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L290" title="View the first implementation of id_counter_set_take on GitHub">Source</a></p>
 
 Takes `units` units from the counters `counters` in `buffer`, all or none,
 where each unit is `per_unit[k]` consecutive IDs from counter `k`.
@@ -6388,10 +6415,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L307" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L290" title="View id_counter_set_take_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 </div>
@@ -6400,10 +6427,10 @@ public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, AT
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L646" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L615" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 </div>
@@ -6412,10 +6439,10 @@ public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, AT
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L985" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L940" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 </div>
@@ -6424,7 +6451,7 @@ public fn id_counter_set_take_vec4u(buffer: ptr<workgroup, array<atomic<u32>, AT
 
 ### id_counter_set_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L386" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L369" title="View the first implementation of id_counter_set_take_batch on GitHub">Source</a></p>
 
 Every lane takes `units` units from the counters `counters` in `buffer`,
 in one request for the whole workgroup, where each unit is `per_unit[k]`
@@ -6464,10 +6491,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L386" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L369" title="View id_counter_set_take_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6481,10 +6508,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L725" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L694" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6498,10 +6525,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1064" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1019" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6515,7 +6542,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 ### id_counter_set_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L339" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L322" title="View the first implementation of id_counter_set_take_up_to on GitHub">Source</a></p>
 
 Takes as many as `units` units from the counters `counters` in `buffer` as
 fit in all of them, where each unit is `per_unit[k]` consecutive IDs from
@@ -6545,10 +6572,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L339" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L322" title="View id_counter_set_take_up_to_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 </div>
@@ -6557,10 +6584,10 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u3
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L678" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L647" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 </div>
@@ -6569,10 +6596,10 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u3
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1017" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L972" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 </div>
@@ -6581,7 +6608,7 @@ public fn id_counter_set_take_up_to_vec4u(buffer: ptr<workgroup, array<atomic<u3
 
 ### id_counter_set_take_up_to_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L435" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L418" title="View the first implementation of id_counter_set_take_up_to_batch on GitHub">Source</a></p>
 
 Every lane takes up to `units` units from the counters `counters` in
 `buffer`, in one request for the whole workgroup, where each unit is
@@ -6622,10 +6649,10 @@ guaranteed when calls run at the same time.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L435" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L418" title="View id_counter_set_take_up_to_batch_vec2u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6639,10 +6666,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L774" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L743" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6656,10 +6683,10 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1113" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1068" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -6673,7 +6700,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 ### id_counter_take
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L124" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L121" title="View the first implementation of id_counter_take on GitHub">Source</a></p>
 
 Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
 or none, and returns the first.
@@ -6692,10 +6719,10 @@ for when the allocated items can be read.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L124" title="View id_counter_take on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L121" title="View id_counter_take on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32) -> u32
+public fn id_counter_take(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: RawWorkgroupIdCounter, count: u32) -> u32
 ```
 
 </div>
@@ -6704,7 +6731,7 @@ public fn id_counter_take(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRAT
 
 ### id_counter_take_batch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L223" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L220" title="View the first implementation of id_counter_take_batch on GitHub">Source</a></p>
 
 Every lane takes `count` IDs from the counter `counter` in `buffer`, in one
 request for the whole workgroup, and receives its first ID. Either every
@@ -6743,10 +6770,10 @@ and a 16-byte one.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_batch`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L223" title="View id_counter_take_batch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L220" title="View id_counter_take_batch on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_batch(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
+public fn id_counter_take_batch(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: RawWorkgroupIdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -6755,7 +6782,7 @@ public fn id_counter_take_batch(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC
 
 ### id_counter_take_up_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L163" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L160" title="View the first implementation of id_counter_take_up_to on GitHub">Source</a></p>
 
 Takes as many as `count` consecutive IDs from the counter `counter` in
 `buffer` as are left, and returns them.
@@ -6774,10 +6801,10 @@ for when the allocated items can be read.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_up_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L163" title="View id_counter_take_up_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L160" title="View id_counter_take_up_to on GitHub">Source</a></p>
 
 ```wgsl
-public fn id_counter_take_up_to(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32) -> IdCounterGrant
+public fn id_counter_take_up_to(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: RawWorkgroupIdCounter, count: u32) -> IdCounterGrant
 ```
 
 </div>

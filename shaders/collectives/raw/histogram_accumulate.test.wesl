@@ -3,7 +3,7 @@ import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram,
     histogram_add,
     histogram_begin,
@@ -15,13 +15,13 @@ import nibe_gpu::collectives::reduce::reduce_sum_u32;
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 // The histogram that the `histogram_16` tests count in.
-fn histogram_16_histogram() -> Histogram {
-    return Histogram(0u, 16u);
+fn histogram_16_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 16u);
 }
 
 // A 16-bin histogram after `histogram_16_histogram`, for other counts.
-fn histogram_16_other() -> Histogram {
-    return Histogram(0u + 16u, 16u);
+fn histogram_16_other() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u + 16u, 16u);
 }
 
 // The bin of lane `lane`'s add number `i` in `test_histogram_16_varying_adds`.
@@ -268,13 +268,13 @@ fn test_histogram_16_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<bool
 }
 
 // The histogram that the `histogram_257` tests count in.
-fn histogram_257_histogram() -> Histogram {
-    return Histogram(5u, 257u);
+fn histogram_257_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(5u, 257u);
 }
 
 // A 16-bin histogram after `histogram_257_histogram`, for other counts.
-fn histogram_257_other() -> Histogram {
-    return Histogram(5u + 257u, 16u);
+fn histogram_257_other() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(5u + 257u, 16u);
 }
 
 // The bin of lane `lane`'s add number `i` in `test_histogram_257_varying_adds`.
@@ -521,13 +521,13 @@ fn test_histogram_257_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<boo
 }
 
 // The histogram that the `histogram_33` tests count in.
-fn histogram_33_histogram() -> Histogram {
-    return Histogram(2u, 33u);
+fn histogram_33_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(2u, 33u);
 }
 
 // A 16-bin histogram after `histogram_33_histogram`, for other counts.
-fn histogram_33_other() -> Histogram {
-    return Histogram(2u + 33u, 16u);
+fn histogram_33_other() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(2u + 33u, 16u);
 }
 
 // The bin of lane `lane`'s add number `i` in `test_histogram_33_varying_adds`.
@@ -774,13 +774,13 @@ fn test_histogram_33_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<bool
 }
 
 // The histogram that the `histogram_1` tests count in.
-fn histogram_1_histogram() -> Histogram {
-    return Histogram(0u, 1u);
+fn histogram_1_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 1u);
 }
 
 // A 16-bin histogram after `histogram_1_histogram`, for other counts.
-fn histogram_1_other() -> Histogram {
-    return Histogram(0u + 1u, 16u);
+fn histogram_1_other() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u + 1u, 16u);
 }
 
 // The bin of lane `lane`'s add number `i` in `test_histogram_1_varying_adds`.
@@ -1027,13 +1027,13 @@ fn test_histogram_1_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<bool>
 }
 
 // The histogram that the `histogram_lanes` tests count in.
-fn histogram_lanes_histogram() -> Histogram {
-    return Histogram(3u, WORKGROUP_SIZE);
+fn histogram_lanes_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(3u, WORKGROUP_SIZE);
 }
 
 // A 16-bin histogram after `histogram_lanes_histogram`, for other counts.
-fn histogram_lanes_other() -> Histogram {
-    return Histogram(3u + WORKGROUP_SIZE, 16u);
+fn histogram_lanes_other() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(3u + WORKGROUP_SIZE, 16u);
 }
 
 // The bin of lane `lane`'s add number `i` in `test_histogram_lanes_varying_adds`.

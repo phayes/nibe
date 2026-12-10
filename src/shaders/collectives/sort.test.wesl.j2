@@ -1,7 +1,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
@@ -27,8 +27,8 @@ var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 {% set test = "bucket_rank_" ~ size.suffix %}
 
 // The histogram that the `{{ test }}` tests count their buckets in.
-fn {{ test }}_histogram() -> Histogram {
-    return Histogram({{ size.first }}, {{ size.n }});
+fn {{ test }}_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram({{ size.first }}, {{ size.n }});
 }
 
 @pipeline_override(ATOMIC_SCRATCH_SIZE, {{ size.pool }})
@@ -154,13 +154,13 @@ fn test_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // reduction they share storage with. The 256-bucket rank reuses words of the
     // finished one-shot count.
     let lane = ctx.index;
-    let small = bucket_rank(&pool, Histogram(0u, 16u), lane % 16u, ctx);
-    let counted = histogram(&pool, Histogram(16u, 256u), 7u, 7u, ctx);
+    let small = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), lane % 16u, ctx);
+    let counted = histogram(&pool, RawWorkgroupHistogram(16u, 256u), 7u, 7u, ctx);
     let placed = allocate_ranges_ordered(2u, ctx);
-    let large = bucket_rank(&pool, Histogram(20u, 256u), 255u - lane % 256u, ctx);
+    let large = bucket_rank(&pool, RawWorkgroupHistogram(20u, 256u), 255u - lane % 256u, ctx);
     let scanned = exclusive_scan_sum_u32(1u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
-    let per_lane = bucket_rank(&pool, Histogram(0u, WORKGROUP_SIZE), 0u, ctx);
+    let per_lane = bucket_rank(&pool, RawWorkgroupHistogram(0u, WORKGROUP_SIZE), 0u, ctx);
     return vec4(
         small.rank == lane / 16u,
         (counted.count == WORKGROUP_SIZE) & (placed.offset == 2u * lane),

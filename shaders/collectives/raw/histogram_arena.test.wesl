@@ -2,7 +2,7 @@
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::arena::{Arena, allocation_ok, arena_acquire, arena_init, arena_release};
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram, histogram_read};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram, histogram_read};
 
 var<workgroup> arena: Arena;
 var<workgroup> atomic_words: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
@@ -14,12 +14,18 @@ fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> 
     let first = arena_acquire(&arena, 7u, ctx);
     var result = vec4<bool>(false);
     if allocation_ok(first) {
-        let parent = Histogram(first.first, 7u);
+        let parent = RawWorkgroupHistogram(first.first, 7u);
         let initial = histogram(&atomic_words, parent, 2u, 2u, ctx);
         let second = arena_acquire(&arena, 9u, ctx);
         var nested = false;
         if allocation_ok(second) {
-            let counted = histogram(&atomic_words, Histogram(second.first, 9u), 8u, 8u, ctx);
+            let counted = histogram(
+                    &atomic_words,
+                    RawWorkgroupHistogram(second.first, 9u),
+                    8u,
+                    8u,
+                    ctx,
+                );
             nested = second.first == 7u && counted.count == WORKGROUP_SIZE;
             arena_release(&arena, second, ctx);
         }
@@ -28,7 +34,13 @@ fn test_arena_atomic_histograms_survive_nested_claims(ctx: WorkgroupContext) -> 
         let whole = arena_acquire(&arena, 16u, ctx);
         var reused = false;
         if allocation_ok(whole) {
-            let counted = histogram(&atomic_words, Histogram(whole.first, 16u), 15u, 15u, ctx);
+            let counted = histogram(
+                    &atomic_words,
+                    RawWorkgroupHistogram(whole.first, 16u),
+                    15u,
+                    15u,
+                    ctx,
+                );
             reused = whole.first == 0u && counted.count == WORKGROUP_SIZE;
             arena_release(&arena, whole, ctx);
         }
@@ -56,7 +68,13 @@ fn test_arena_data_survives_a_neighbouring_histogram(ctx: WorkgroupContext) -> v
         var counted = false;
         if allocation_ok(bins) {
             let digit = ctx.index % 16u;
-            let range = histogram(&atomic_words, Histogram(bins.first, 16u), digit, digit, ctx);
+            let range = histogram(
+                    &atomic_words,
+                    RawWorkgroupHistogram(bins.first, 16u),
+                    digit,
+                    digit,
+                    ctx,
+                );
             // Lanes below `WORKGROUP_SIZE` whose index leaves remainder `digit`.
             counted = bins.first == WORKGROUP_SIZE
                 && range.count == (WORKGROUP_SIZE - digit + 15u) / 16u;

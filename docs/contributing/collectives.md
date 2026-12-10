@@ -77,10 +77,21 @@ For example, the default `collections::workgroup::hash_map` stores one value
 per key and offers only insert, get and remove; slots, several value words per
 key, custom hashes and erased-entry reuse stay in the raw module. Where a
 default function does the same job as a raw one, give it the same name;
-modules may share names. Types and constants live in the raw module, because
-the generated modules cannot re-export them. Document which buffers each
-default function reaches: a function that only touches keys, such as a hash
-map's clear, needs only `atomic_scratch`.
+modules may share names. Shared result types and constants live in the default
+module; the raw module imports them. Callers of the default layer should not
+need raw imports. Raw-only descriptors and results stay in the raw module.
+The generated modules cannot re-export declarations.
+
+Name collection handles by scope: `WorkgroupHashMap`, `WorkgroupBitset`,
+`WorkgroupIdCounter`, and `WorkgroupHistogram`. Prefix caller-managed
+representations with `Raw`, such as `RawWorkgroupHashMap` and
+`RawDeviceHashMap`. Reserve the unprefixed names for recommended interfaces;
+keep scratch allocation details in the documentation. Apply the same rule to
+counter sets. Value results such as `BinRange` and `IdCounterGrant` do not need
+a scope or `Raw` prefix.
+
+Document which buffers each default function reaches: a function that only
+touches keys, such as a hash map's clear, needs only `atomic_scratch`.
 
 ## Acquire, borrow and release
 

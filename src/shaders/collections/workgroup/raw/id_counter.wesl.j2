@@ -12,6 +12,9 @@
 //! each lane a range in one collective call, without a counter that persists
 //! between calls, use `allocate_ranges` in `nibe_gpu::collectives::allocate`.
 //!
+//! Grant types and `id_counter_none` are declared in
+//! `nibe_gpu::collections::workgroup::id_counter`.
+//!
 //! ### Set up a counter
 //!
 //! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
@@ -21,7 +24,7 @@
 //! from `workgroup::scratch`: usually `atomic_scratch` itself, or
 //! your own array of exactly that type.
 //!
-//! `IdCounter(next_word, refused_word, capacity)` names two distinct words of
+//! `RawWorkgroupIdCounter(next_word, refused_word, capacity)` names two distinct words of
 //! that array and the number of IDs:
 //!
 //! - `next_word` holds the next ID to hand out. Initialize it to `0`, or to the
@@ -36,9 +39,9 @@
 //!
 //! ### Take IDs from several counters at once
 //!
-//! `IdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
+//! `RawWorkgroupIdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
 //! that hand out IDs together, for example one vertex and two edge IDs per
-//! unit. Each counter uses three words: the two of an `IdCounter`, and a
+//! unit. Each counter uses three words: the two of a `RawWorkgroupIdCounter`, and a
 //! `reserved_words` word initialized to the same value as its next word. The
 //! `id_counter_set_take` functions take the same number of units from every
 //! counter, or none. While calls are in progress, take from these counters only
@@ -64,9 +67,13 @@
 //!
 {{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
 
+import nibe_gpu::collections::workgroup::id_counter::{IdCounterGrant, id_counter_none};
+{% for t in types(kind="integer", signed=false) if t.lanes > 1 %}
+import nibe_gpu::collections::workgroup::id_counter::IdCounterSetGrant_{{ t.name }};
+{% endfor %}
 import workgroup::context::WorkgroupContext;
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::allocate::allocate_ranges;
 import nibe_gpu::collectives::broadcast::{broadcast_u32, broadcast_vec2u, broadcast_vec3u, broadcast_vec4u};
 
-{{ id_counter_api("ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>") }}
+{{ id_counter_api("ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>", "Workgroup") }}

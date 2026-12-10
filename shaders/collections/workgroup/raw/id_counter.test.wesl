@@ -1,8 +1,8 @@
 // Generated from src/shaders/collections/workgroup/raw/id_counter.test.wesl.j2. Do not edit.
+import nibe_gpu::collections::workgroup::id_counter::id_counter_none;
 import nibe_gpu::collections::workgroup::raw::id_counter::{
-    IdCounter,
-    IdCounterSet_vec2u,
-    id_counter_none,
+    RawWorkgroupIdCounter,
+    RawWorkgroupIdCounterSet_vec2u,
     id_counter_set_take_vec2u,
     id_counter_take,
     id_counter_take_batch,
@@ -63,7 +63,7 @@ fn test_id_counter_take_hands_out_each_id_once(ctx: WorkgroupContext) -> vec4<bo
             atomicStore(&atomic_scratch[marks + ctx.index], 0u);
         }
         init_words(base, array<u32, 4>(10u, 0u, 0u, 0u), 2u, ctx);
-        let counter = IdCounter(base + 1u, base + 2u, 20u);
+        let counter = RawWorkgroupIdCounter(base + 1u, base + 2u, 20u);
         let id = id_counter_take(&atomic_scratch, counter, 1u);
         if id != id_counter_none {
             mark(marks, 10u, id, 1u);
@@ -98,7 +98,7 @@ fn test_id_counter_take_up_to_grants_what_is_left(ctx: WorkgroupContext) -> vec4
     if allocation_ok(base_region) {
         let base = base_region.first;
         init_words(base, array<u32, 4>(18u, 0u, 0u, 0u), 2u, ctx);
-        let counter = IdCounter(base + 1u, base + 2u, 20u);
+        let counter = RawWorkgroupIdCounter(base + 1u, base + 2u, 20u);
         if ctx.index == 0u {
             let partial = id_counter_take_up_to(&atomic_scratch, counter, 5u);
             let exact = id_counter_take(&atomic_scratch, counter, 1u);
@@ -131,7 +131,7 @@ fn test_id_counter_take_batch_is_all_or_nothing(ctx: WorkgroupContext) -> vec4<b
         init_words(base, array<u32, 4>(0u, 0u, 0u, 0u), 2u, ctx);
         let count = ctx.index % 3u;
         let total = reduce_sum_u32(count, ctx);
-        let roomy = IdCounter(base + 1u, base + 2u, 2048u);
+        let roomy = RawWorkgroupIdCounter(base + 1u, base + 2u, 2048u);
         let first = id_counter_take_batch(&atomic_scratch, roomy, count, ctx);
         if first != id_counter_none {
             mark(marks, 0u, first, count);
@@ -145,7 +145,7 @@ fn test_id_counter_take_batch_is_all_or_nothing(ctx: WorkgroupContext) -> vec4<b
         result.x = marked == total && once && atomicLoad(&atomic_scratch[base + 1u]) == total;
         result.y = (count == 0u) == (first == id_counter_none);
         // A counter with one ID fewer than the total refuses the whole batch.
-        let tight = IdCounter(base + 1u, base + 2u, 2u * total - 1u);
+        let tight = RawWorkgroupIdCounter(base + 1u, base + 2u, 2u * total - 1u);
         let denied = id_counter_take_batch(&atomic_scratch, tight, count, ctx);
         workgroupBarrier();
         result.z = denied == id_counter_none || total == 0u;
@@ -176,7 +176,12 @@ fn test_id_counter_set_takes_from_every_counter_or_none(ctx: WorkgroupContext) -
         }
         init_words(base, array<u32, 4>(0u, 0u, 0u, 0u), 0u, ctx);
         let words = vec2u(base + 1u, base + 2u);
-        let counters = IdCounterSet_vec2u(words, words + 2u, words + 4u, vec2u(50u, 100u));
+        let counters = RawWorkgroupIdCounterSet_vec2u(
+                words,
+                words + 2u,
+                words + 4u,
+                vec2u(50u, 100u),
+            );
         let grant = id_counter_set_take_vec2u(&atomic_scratch, counters, vec2u(1u, 2u), 1u);
         let granted = reduce_sum_u32(grant.units, ctx);
         workgroupBarrier();

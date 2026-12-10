@@ -25,7 +25,7 @@ import nibe_gpu::collectives::segmented::{
 import nibe_gpu::collectives::sort::{count_sort_rank_u32, sort_rank_u32};
 import workgroup::scratch::{ATOMIC_SCRATCH_SIZE, atomic_scratch_max_missing, scratch_max_missing};
 import nibe_gpu::collectives::raw::histogram::{
-    Histogram,
+    RawWorkgroupHistogram,
     histogram,
     histogram_claim,
     histogram_claim_start,
@@ -87,7 +87,7 @@ fn test_default_atomic_pool_holds_histogram_and_claims(ctx: WorkgroupContext) ->
     var result = vec4<bool>(false);
     if allocation_ok(bins) && allocation_ok(cursors) {
         let digit = ctx.index % 16u;
-        let h = Histogram(bins.first, 16u);
+        let h = RawWorkgroupHistogram(bins.first, 16u);
         let counted = histogram(&atomic_scratch, h, digit, digit, ctx);
         histogram_claim_start(&atomic_scratch, h, cursors.first, ctx);
         let slot = histogram_claim(&atomic_scratch, h, cursors.first, digit);

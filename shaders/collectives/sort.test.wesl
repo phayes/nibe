@@ -2,7 +2,7 @@
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
+import nibe_gpu::collectives::raw::histogram::{RawWorkgroupHistogram, histogram};
 import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
@@ -14,8 +14,8 @@ import workgroup::arena::allocation_ok;
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
 // The histogram that the `bucket_rank_16` tests count their buckets in.
-fn bucket_rank_16_histogram() -> Histogram {
-    return Histogram(0u, 16u);
+fn bucket_rank_16_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 16u);
 }
 
 @expects(vec2<bool>(true))
@@ -150,8 +150,8 @@ fn test_bucket_rank_16_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<b
 }
 
 // The histogram that the `bucket_rank_257` tests count their buckets in.
-fn bucket_rank_257_histogram() -> Histogram {
-    return Histogram(5u, 257u);
+fn bucket_rank_257_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(5u, 257u);
 }
 
 @expects(vec2<bool>(true))
@@ -286,8 +286,8 @@ fn test_bucket_rank_257_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<
 }
 
 // The histogram that the `bucket_rank_1` tests count their buckets in.
-fn bucket_rank_1_histogram() -> Histogram {
-    return Histogram(0u, 1u);
+fn bucket_rank_1_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(0u, 1u);
 }
 
 @expects(vec2<bool>(true))
@@ -422,8 +422,8 @@ fn test_bucket_rank_1_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bo
 }
 
 // The histogram that the `bucket_rank_lanes` tests count their buckets in.
-fn bucket_rank_lanes_histogram() -> Histogram {
-    return Histogram(3u, WORKGROUP_SIZE);
+fn bucket_rank_lanes_histogram() -> RawWorkgroupHistogram {
+    return RawWorkgroupHistogram(3u, WORKGROUP_SIZE);
 }
 
 @expects(vec2<bool>(true))
@@ -572,13 +572,13 @@ fn test_bucket_rank_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     // reduction they share storage with. The 256-bucket rank reuses words of the
     // finished one-shot count.
     let lane = ctx.index;
-    let small = bucket_rank(&pool, Histogram(0u, 16u), lane % 16u, ctx);
-    let counted = histogram(&pool, Histogram(16u, 256u), 7u, 7u, ctx);
+    let small = bucket_rank(&pool, RawWorkgroupHistogram(0u, 16u), lane % 16u, ctx);
+    let counted = histogram(&pool, RawWorkgroupHistogram(16u, 256u), 7u, 7u, ctx);
     let placed = allocate_ranges_ordered(2u, ctx);
-    let large = bucket_rank(&pool, Histogram(20u, 256u), 255u - lane % 256u, ctx);
+    let large = bucket_rank(&pool, RawWorkgroupHistogram(20u, 256u), 255u - lane % 256u, ctx);
     let scanned = exclusive_scan_sum_u32(1u, ctx);
     let lanes = reduce_sum_u32(1u, ctx);
-    let per_lane = bucket_rank(&pool, Histogram(0u, WORKGROUP_SIZE), 0u, ctx);
+    let per_lane = bucket_rank(&pool, RawWorkgroupHistogram(0u, WORKGROUP_SIZE), 0u, ctx);
     return vec4(
             small.rank == lane / 16u,
             (counted.count == WORKGROUP_SIZE) & (placed.offset == 2u * lane),
