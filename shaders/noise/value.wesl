@@ -13,6 +13,8 @@
 //! - `value_noise_split` takes a split coordinate from `nibe_gpu::noise::split`,
 //!   and keeps full detail at any distance from the origin. It's available in
 //!   2D and 3D only.
+//! - The `_periodic` versions repeat every whole number of cells you choose
+//!   along each axis, for textures that tile seamlessly.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
 //!   or in 1D the derivative.
 //!
@@ -49,6 +51,7 @@ import nibe_gpu::math::interpolation::{
     fade_quintic_vec2f,
     fade_quintic_vec3f
 };
+import nibe_gpu::math::integer::division::{rem_euclid_i32, rem_euclid_vec2i, rem_euclid_vec3i};
 import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
 
 fn lattice_value_f32(cell: i32, seed: u32) -> f32 {
@@ -63,33 +66,77 @@ fn lattice_value_vec3f(cell: vec3i, seed: u32) -> f32 {
     return hash_to_signed_unit_f32(hash_cell_vec3i(cell, seed).x);
 }
 
-// The blend coefficients of 2D cell `cell`, so that the noise is
-// `k.x + k.y u.x + k.z u.y + k.w u.x u.y`.
-fn coefficients_vec2f(cell: vec2i, seed: u32) -> vec4f {
-    let a = lattice_value_vec2f(cell, seed);
-    let b = lattice_value_vec2f(cell + vec2i(1, 0), seed);
-    let c = lattice_value_vec2f(cell + vec2i(0, 1), seed);
-    let d = lattice_value_vec2f(cell + vec2i(1, 1), seed);
+// The blend coefficients of a 2D cell whose near corner is lattice point `near`
+// and whose far corner is `far`, so that the noise is
+// `k.x + k.y u.x + k.z u.y + k.w u.x u.y`. `far` is `near + 1`, or for periodic
+// noise that wrapped to the period.
+fn coefficients_vec2f(near: vec2i, far: vec2i, seed: u32) -> vec4f {
+    let a = lattice_value_vec2f(near, seed);
+    let b = lattice_value_vec2f(vec2i(far.x, near.y), seed);
+    let c = lattice_value_vec2f(vec2i(near.x, far.y), seed);
+    let d = lattice_value_vec2f(far, seed);
     return vec4f(a, b - a, c - a, a - b - c + d);
 }
 
-// The blend coefficients of 3D cell `cell`, so that the noise is
+// The blend coefficients of a 3D cell whose near corner is lattice point `near`
+// and whose far corner is `far`, so that the noise is
 // `k.x + k.y u.x + k.z u.y + k.w u.z + j.x u.x u.y + j.y u.y u.z + j.z u.z u.x
 // + j.w u.x u.y u.z`. Returned as columns `k` and `j`.
-fn coefficients_vec3f(cell: vec3i, seed: u32) -> mat2x4f {
+fn coefficients_vec3f(near: vec3i, far: vec3i, seed: u32) -> mat2x4f {
     // Corners a to h: (0,0,0), (1,0,0), (0,1,0), (1,1,0), then the same at z + 1.
-    let a = lattice_value_vec3f(cell, seed);
-    let b = lattice_value_vec3f(cell + vec3i(1, 0, 0), seed);
-    let c = lattice_value_vec3f(cell + vec3i(0, 1, 0), seed);
-    let d = lattice_value_vec3f(cell + vec3i(1, 1, 0), seed);
-    let e = lattice_value_vec3f(cell + vec3i(0, 0, 1), seed);
-    let f = lattice_value_vec3f(cell + vec3i(1, 0, 1), seed);
-    let g = lattice_value_vec3f(cell + vec3i(0, 1, 1), seed);
-    let h = lattice_value_vec3f(cell + vec3i(1, 1, 1), seed);
+    let n = near;
+    let a = lattice_value_vec3f(n, seed);
+    let b = lattice_value_vec3f(vec3i(far.x, n.y, n.z), seed);
+    let c = lattice_value_vec3f(vec3i(n.x, far.y, n.z), seed);
+    let d = lattice_value_vec3f(vec3i(far.x, far.y, n.z), seed);
+    let e = lattice_value_vec3f(vec3i(n.x, n.y, far.z), seed);
+    let f = lattice_value_vec3f(vec3i(far.x, n.y, far.z), seed);
+    let g = lattice_value_vec3f(vec3i(n.x, far.y, far.z), seed);
+    let h = lattice_value_vec3f(far, seed);
     return mat2x4f(
             vec4f(a, b - a, c - a, e - a),
             vec4f(a - b - c + d, a - c - e + g, a - b - e + f, -a + b + c - d + e - f - g + h),
         );
+}
+
+// 2D value noise at fraction `f` of a cell with blend coefficients `k`.
+fn blend_vec2f(k: vec4f, f: vec2f) -> f32 {
+    let u = fade_quintic_vec2f(f);
+    return k.x + k.y * u.x + k.z * u.y + k.w * u.x * u.y;
+}
+
+// The same, with its gradient: `(value, d/dx, d/dy)`.
+fn blend_grad_vec2f(k: vec4f, f: vec2f) -> vec3f {
+    let u = fade_quintic_vec2f(f);
+    let du = fade_quintic_derivative_vec2f(f);
+    let value = k.x + k.y * u.x + k.z * u.y + k.w * u.x * u.y;
+    return vec3f(value, du * (k.yz + k.w * u.yx));
+}
+
+// 3D value noise at fraction `f` of a cell with blend coefficients `c`.
+fn blend_vec3f(c: mat2x4f, f: vec3f) -> f32 {
+    let k = c[0];
+    let j = c[1];
+    let u = fade_quintic_vec3f(f);
+    return k.x + k.y * u.x + k.z * u.y + k.w * u.z + j.x * u.x * u.y + j.y * u.y * u.z
+        + j.z * u.z * u.x + j.w * u.x * u.y * u.z;
+}
+
+// The same, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+fn blend_grad_vec3f(c: mat2x4f, f: vec3f) -> vec4f {
+    let k = c[0];
+    let j = c[1];
+    let u = fade_quintic_vec3f(f);
+    let du = fade_quintic_derivative_vec3f(f);
+    let value =
+        k.x + k.y * u.x + k.z * u.y + k.w * u.z + j.x * u.x * u.y + j.y * u.y * u.z
+        + j.z * u.z * u.x + j.w * u.x * u.y * u.z;
+    let gradient = du * vec3f(
+            k.y + j.x * u.y + j.z * u.z + j.w * u.y * u.z,
+            k.z + j.y * u.z + j.x * u.x + j.w * u.z * u.x,
+            k.w + j.z * u.x + j.y * u.y + j.w * u.x * u.y,
+        );
+    return vec4f(value, gradient);
 }
 
 // The cell holding `position` and the blend coefficients there, so that the
@@ -101,6 +148,18 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
     let cell = i32(whole);
     let a = lattice_value_f32(cell, seed);
     let b = lattice_value_f32(cell + 1i, seed);
+    return vec3f(a, b - a, position - whole);
+}
+
+// The same, for noise that repeats every `period` cells, which must be at
+// least 1: the cell is taken modulo `period`, and its far end one cell on wraps
+// back to 0 at the period, so `cell + 1` is never formed.
+fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
+    let whole = floor(position);
+    let near = rem_euclid_i32(i32(whole), period);
+    let far = select(near + 1i, 0i, near + 1i == period);
+    let a = lattice_value_f32(near, seed);
+    let b = lattice_value_f32(far, seed);
     return vec3f(a, b - a, position - whole);
 }
 
@@ -149,9 +208,7 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
 /// @family value_noise_split
 /// @variant type=vec2f
 @must_use public fn value_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
-    let k = coefficients_vec2f(p.cell, seed);
-    let u = fade_quintic_vec2f(p.fraction);
-    return k.x + k.y * u.x + k.z * u.y + k.w * u.x * u.y;
+    return blend_vec2f(coefficients_vec2f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
 /// Returns 2D value noise at split coordinate `p` for `seed`, with its
@@ -167,11 +224,7 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
 /// @family value_noise_split_grad
 /// @variant type=vec2f
 @must_use public fn value_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
-    let k = coefficients_vec2f(p.cell, seed);
-    let u = fade_quintic_vec2f(p.fraction);
-    let du = fade_quintic_derivative_vec2f(p.fraction);
-    let value = k.x + k.y * u.x + k.z * u.y + k.w * u.x * u.y;
-    return vec3f(value, du * (k.yz + k.w * u.yx));
+    return blend_grad_vec2f(coefficients_vec2f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
 /// Returns 2D value noise at `position` for `seed`.
@@ -216,12 +269,7 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
 /// @family value_noise_split
 /// @variant type=vec3f
 @must_use public fn value_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
-    let c = coefficients_vec3f(p.cell, seed);
-    let k = c[0];
-    let j = c[1];
-    let u = fade_quintic_vec3f(p.fraction);
-    return k.x + k.y * u.x + k.z * u.y + k.w * u.z + j.x * u.x * u.y + j.y * u.y * u.z
-        + j.z * u.z * u.x + j.w * u.x * u.y * u.z;
+    return blend_vec3f(coefficients_vec3f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
 /// Returns 3D value noise at split coordinate `p` for `seed`, with its
@@ -237,20 +285,7 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
 /// @family value_noise_split_grad
 /// @variant type=vec3f
 @must_use public fn value_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
-    let c = coefficients_vec3f(p.cell, seed);
-    let k = c[0];
-    let j = c[1];
-    let u = fade_quintic_vec3f(p.fraction);
-    let du = fade_quintic_derivative_vec3f(p.fraction);
-    let value =
-        k.x + k.y * u.x + k.z * u.y + k.w * u.z + j.x * u.x * u.y + j.y * u.y * u.z
-        + j.z * u.z * u.x + j.w * u.x * u.y * u.z;
-    let gradient = du * vec3f(
-            k.y + j.x * u.y + j.z * u.z + j.w * u.y * u.z,
-            k.z + j.y * u.z + j.x * u.x + j.w * u.z * u.x,
-            k.w + j.z * u.x + j.y * u.y + j.w * u.x * u.y,
-        );
-    return vec4f(value, gradient);
+    return blend_grad_vec3f(coefficients_vec3f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
 /// Returns 3D value noise at `position` for `seed`.
@@ -282,4 +317,233 @@ fn coefficients_f32(position: f32, seed: u32) -> vec3f {
 /// @variant type=vec3f
 @must_use public fn value_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
     return value_noise_split_grad_vec3f(split_from_vec3f(position), seed);
+}
+
+/// Returns 1D value noise at `position` for `seed`, repeating every `period`
+/// units.
+///
+/// The noise takes the same value and derivative at `position` and at
+/// `position` moved by any whole number of periods, so it tiles seamlessly, and
+/// its derivative stays continuous across the seam. Within one period it's the
+/// same kind of noise as `value_noise`, and equal to it from `0` to
+/// `period - 1`. With a period of `1` the noise is constant.
+///
+/// The result is from `-1` to below `1`, up to rounding, and equals the lattice
+/// value at each lattice point. It has continuous first and second derivatives.
+///
+/// Requires `period` to be at least `1`.
+///
+/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+/// the position is already rounded to 2^-7 of a cell.
+///
+/// @family value_noise_periodic
+/// @variant type=f32
+@must_use public fn value_noise_periodic_f32(position: f32, period: i32, seed: u32) -> f32 {
+    let k = coefficients_periodic_f32(position, period, seed);
+    return k.x + k.y * fade_quintic_f32(k.z);
+}
+
+/// Returns 1D value noise at `position` for `seed`, repeating every `period`
+/// units, with its derivative: `(value, d/dx)`.
+///
+/// The value is the same as `value_noise_periodic` gives, up to rounding. The
+/// derivative is the rate of change per cell, and is zero at lattice points.
+/// For noise sampled at `position * k`, multiply the derivative by `k`.
+///
+/// Requires `period` to be at least `1`.
+///
+/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
+/// the position is already rounded to 2^-7 of a cell.
+///
+/// @family value_noise_periodic_grad
+/// @variant type=f32
+@must_use public fn value_noise_periodic_grad_f32(position: f32, period: i32, seed: u32) -> vec2f {
+    let k = coefficients_periodic_f32(position, period, seed);
+    return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
+}
+
+// The blend coefficients of the cell holding `cell` in 2D noise
+// that repeats every `period` cells: the near corner is taken modulo `period`,
+// and the far corner one cell on wraps back to 0 at the period, so `cell + 1`
+// is never formed.
+fn coefficients_periodic_vec2f(cell: vec2i, period: vec2i, seed: u32) -> vec4f {
+    let near = rem_euclid_vec2i(cell, period);
+    let far = select(near + 1i, vec2i(0i), near + 1i == period);
+    return coefficients_vec2f(near, far, seed);
+}
+
+/// Returns 2D value noise at split coordinate `p` for `seed`,
+/// repeating every `period` cells.
+///
+/// The result is from `-1` to below `1`, up to rounding, and equals the lattice
+/// value at each lattice point. It has continuous first and second derivatives.
+///
+/// The noise repeats every `period` cells along each axis: it takes the same
+/// value and gradient at `p` and at `p` moved by any whole number of periods,
+/// so it tiles seamlessly, and its gradient stays continuous across the seam.
+/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// equal to it where the whole cell, far corner included, lies from `0` to
+/// `period - 1`. Along an axis with a period of `1` the noise is constant.
+///
+/// Requires every `period` component to be at least `1`. Every `i32` cell is
+/// accepted.
+///
+/// @family value_noise_periodic_split
+/// @variant type=vec2f
+@must_use
+public fn value_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, seed: u32) -> f32 {
+    return blend_vec2f(coefficients_periodic_vec2f(p.cell, period, seed), p.fraction);
+}
+
+/// Returns 2D value noise at split coordinate `p` for `seed`,
+/// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
+///
+/// The value is the same as `value_noise_periodic_split` gives, up to rounding.
+/// The gradient is the rate of change per cell, along each axis, and is zero at
+/// lattice points.
+///
+/// The noise repeats every `period` cells along each axis: it takes the same
+/// value and gradient at `p` and at `p` moved by any whole number of periods,
+/// so it tiles seamlessly, and its gradient stays continuous across the seam.
+/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// equal to it where the whole cell, far corner included, lies from `0` to
+/// `period - 1`. Along an axis with a period of `1` the noise is constant.
+///
+/// Requires every `period` component to be at least `1`. Every `i32` cell is
+/// accepted.
+///
+/// @family value_noise_periodic_split_grad
+/// @variant type=vec2f
+@must_use
+public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, seed: u32) -> vec3f {
+    return blend_grad_vec2f(coefficients_periodic_vec2f(p.cell, period, seed), p.fraction);
+}
+
+/// Returns 2D value noise at `position` for `seed`, repeating every
+/// `period` units along each axis.
+///
+/// The same as `value_noise_periodic_split` at `split_from(position)`.
+/// Requires every `period` component to be at least `1`.
+///
+/// Requires finite `position` with every component above the `i32` minimum and
+/// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+/// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+/// split version there.
+///
+/// @family value_noise_periodic
+/// @variant type=vec2f
+@must_use public fn value_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u32) -> f32 {
+    return value_noise_periodic_split_vec2f(split_from_vec2f(position), period, seed);
+}
+
+/// Returns 2D value noise at `position` for `seed`, repeating every
+/// `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
+///
+/// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+/// Requires every `period` component to be at least `1`.
+///
+/// Requires finite `position` with every component above the `i32` minimum and
+/// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+/// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+/// split version there.
+///
+/// @family value_noise_periodic_grad
+/// @variant type=vec2f
+@must_use
+public fn value_noise_periodic_grad_vec2f(position: vec2f, period: vec2i, seed: u32) -> vec3f {
+    return value_noise_periodic_split_grad_vec2f(split_from_vec2f(position), period, seed);
+}
+
+// The blend coefficients of the cell holding `cell` in 3D noise
+// that repeats every `period` cells: the near corner is taken modulo `period`,
+// and the far corner one cell on wraps back to 0 at the period, so `cell + 1`
+// is never formed.
+fn coefficients_periodic_vec3f(cell: vec3i, period: vec3i, seed: u32) -> mat2x4f {
+    let near = rem_euclid_vec3i(cell, period);
+    let far = select(near + 1i, vec3i(0i), near + 1i == period);
+    return coefficients_vec3f(near, far, seed);
+}
+
+/// Returns 3D value noise at split coordinate `p` for `seed`,
+/// repeating every `period` cells.
+///
+/// The result is from `-1` to below `1`, up to rounding, and equals the lattice
+/// value at each lattice point. It has continuous first and second derivatives.
+///
+/// The noise repeats every `period` cells along each axis: it takes the same
+/// value and gradient at `p` and at `p` moved by any whole number of periods,
+/// so it tiles seamlessly, and its gradient stays continuous across the seam.
+/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// equal to it where the whole cell, far corner included, lies from `0` to
+/// `period - 1`. Along an axis with a period of `1` the noise is constant.
+///
+/// Requires every `period` component to be at least `1`. Every `i32` cell is
+/// accepted.
+///
+/// @family value_noise_periodic_split
+/// @variant type=vec3f
+@must_use
+public fn value_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, seed: u32) -> f32 {
+    return blend_vec3f(coefficients_periodic_vec3f(p.cell, period, seed), p.fraction);
+}
+
+/// Returns 3D value noise at split coordinate `p` for `seed`,
+/// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+///
+/// The value is the same as `value_noise_periodic_split` gives, up to rounding.
+/// The gradient is the rate of change per cell, along each axis, and is zero at
+/// lattice points.
+///
+/// The noise repeats every `period` cells along each axis: it takes the same
+/// value and gradient at `p` and at `p` moved by any whole number of periods,
+/// so it tiles seamlessly, and its gradient stays continuous across the seam.
+/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// equal to it where the whole cell, far corner included, lies from `0` to
+/// `period - 1`. Along an axis with a period of `1` the noise is constant.
+///
+/// Requires every `period` component to be at least `1`. Every `i32` cell is
+/// accepted.
+///
+/// @family value_noise_periodic_split_grad
+/// @variant type=vec3f
+@must_use
+public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, seed: u32) -> vec4f {
+    return blend_grad_vec3f(coefficients_periodic_vec3f(p.cell, period, seed), p.fraction);
+}
+
+/// Returns 3D value noise at `position` for `seed`, repeating every
+/// `period` units along each axis.
+///
+/// The same as `value_noise_periodic_split` at `split_from(position)`.
+/// Requires every `period` component to be at least `1`.
+///
+/// Requires finite `position` with every component above the `i32` minimum and
+/// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+/// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+/// split version there.
+///
+/// @family value_noise_periodic
+/// @variant type=vec3f
+@must_use public fn value_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u32) -> f32 {
+    return value_noise_periodic_split_vec3f(split_from_vec3f(position), period, seed);
+}
+
+/// Returns 3D value noise at `position` for `seed`, repeating every
+/// `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/dz)`.
+///
+/// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+/// Requires every `period` component to be at least `1`.
+///
+/// Requires finite `position` with every component above the `i32` minimum and
+/// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
+/// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+/// split version there.
+///
+/// @family value_noise_periodic_grad
+/// @variant type=vec3f
+@must_use
+public fn value_noise_periodic_grad_vec3f(position: vec3f, period: vec3i, seed: u32) -> vec4f {
+    return value_noise_periodic_split_grad_vec3f(split_from_vec3f(position), period, seed);
 }
