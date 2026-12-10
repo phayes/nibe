@@ -24,7 +24,7 @@ use wesl::{
 // Shader generation
 
 const PRELUDE: &str = r#"
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::{
     reduce_min_f32, reduce_max_f32, reduce_min_vec2f, reduce_min_vec3f, reduce_max_vec3f,
     reduce_sum_f32, reduce_sum_u32,
@@ -379,11 +379,11 @@ impl Gpu {
         };
         let constants = [
             (
-                library("nibe_gpu::workgroup::context", "WORKGROUP_SIZE")?,
+                library("workgroup::context", "WORKGROUP_SIZE")?,
                 config.workgroup_size,
             ),
             (
-                library("nibe_gpu::workgroup::scratch", "SCRATCH_SIZE")?,
+                library("workgroup::scratch", "SCRATCH_SIZE")?,
                 config.scratch_words,
             ),
             ("ROUNDS".to_string(), config.rounds),

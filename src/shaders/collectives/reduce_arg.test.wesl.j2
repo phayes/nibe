@@ -1,6 +1,6 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::{reduce_sum_u32, reduce_sum_vec4u, reduce_max_vec4u, ValueIndex_u32};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_max_missing};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_max_missing};
 import nibe_gpu::hash::integer::lowbias32_u32;
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::{reduce_argmin_{{ t.name }}, reduce_argmax_{{ t.name }}};
@@ -206,7 +206,7 @@ fn test_arg{{ op }}_exhausts_between_one_and_two_words_per_lane(ctx: WorkgroupCo
     // Mark every word of the parent claim and every free word, so a write to
     // either shows up.
     for (var word = ctx.index; word < first_free; word += WORKGROUP_SIZE) {
-        scratch[parent + word] = 173u;
+        scratch[parent.first + word] = 173u;
     }
     for (var word = first_free + ctx.index; word < 4u * WORKGROUP_SIZE; word += WORKGROUP_SIZE) {
         scratch[word] = 0x5eedu;
@@ -220,15 +220,15 @@ fn test_arg{{ op }}_exhausts_between_one_and_two_words_per_lane(ctx: WorkgroupCo
     }
     var parent_kept = true;
     for (var word = 0u; word < first_free; word++) {
-        parent_kept = parent_kept & (scratch[parent + word] == 173u);
+        parent_kept = parent_kept & (scratch[parent.first + word] == 173u);
     }
     workgroupBarrier();
     scratch_release(parent, ctx);
     if pair_tree {
-        return vec4(parent == 0u, missing == 1u, untouched, parent_kept);
+        return vec4(parent.first == 0u, missing == 1u, untouched, parent_kept);
     }
     // This branch runs only above 256 lanes, so lanes other than `0` pass `9u`.
-    return vec4(parent == 0u, missing == 0u, (result.value == {{ "3u" if op == "min" else "9u" }}) & (result.index == 7u), parent_kept);
+    return vec4(parent.first == 0u, missing == 0u, (result.value == {{ "3u" if op == "min" else "9u" }}) & (result.index == 7u), parent_kept);
 }
 {% endfor %}
 {% for t in types(lanes=1) %}

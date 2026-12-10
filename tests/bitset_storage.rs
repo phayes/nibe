@@ -17,6 +17,7 @@ fn storage_bitset_links_without_workgroup_memory() {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn storage_bitset_gives_each_bit_to_one_invocation_across_workgroups() {
     pollster::block_on(async {
         let (device, queue, _) = open_device().await;

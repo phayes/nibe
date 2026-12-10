@@ -36,7 +36,8 @@ specially, such as a shift amount of `32` or more, describe that behavior.
 
 Collectives also don't restate:
 
-- scratch buffer use, which the `scratch(...)` tag documents;
+- the general scratch rules of [workgroup configuration](../workgroup.md); do
+  state how much scratch the function needs;
 - that back-to-back calls are safe;
 - how to enable `subgroups` and its limits, which
   [workgroup configuration](../workgroup.md) documents. Mention the feature
@@ -116,20 +117,21 @@ how concurrent accesses remain safe. Do not leave overlap behavior implicit.
 ## Storage the caller owns
 
 Some data structures, such as bitsets and hash tables, live in buffers that
-the caller declares. A function can take a pointer to such storage only with
-WGSL's `unrestricted_pointer_parameters` language feature, which released Naga
-does not support yet. Put such functions behind the WESL flag of the same name,
-as [functions that take workgroup storage](#workgroup-storage-the-caller-provides)
-describes. The default build offers value-level helpers instead:
+the caller declares. A function that takes a pointer to such storage needs
+WGSL's `unrestricted_pointer_parameters` language feature. Write such functions
+without any flag or gate: a compiler without the feature, such as released Naga
+([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158)), rejects a
+shader that calls one, and accepts shaders that call only other functions.
+Alongside them, offer value-level helpers, which work with any compiler:
 
 - Helpers take and return plain values: buffer indices, masks, probe
   positions, row ranges, or the next value to try in a compare-exchange loop.
 - The caller declares the buffer and binding and does every load, store, and
   atomic.
 
-Write helpers so that later functions taking a storage pointer can be built
-from them. A future complete insert should be a loop around the same helpers a
-caller uses today, so both agree on where every key and bit lives.
+Build the functions that take a storage pointer from these helpers. A complete
+insert should be a loop around the same helpers a caller can use directly, so
+both agree on where every key and bit lives.
 
 Each module of such helpers documents what the caller needs to lay out and
 share the storage correctly:
@@ -189,23 +191,19 @@ storage. Then several calls can
 use separate storage at the same time, and the caller can reuse it between
 calls. `nibe_gpu::collectives::raw::histogram` and the modules under
 `nibe_gpu::collections::workgroup::raw` work this way, with the arrays of
-`nibe_gpu::workgroup::scratch` as their types. Their default layers place the
-storage in Nibe's scratch buffers instead; see
+`workgroup::scratch` as their types. Their default layers place the
+storage in the shared scratch memory of `workgroup::scratch` instead; see
 [raw and default layers](collectives.md#offer-raw-and-default-layers).
 
-- **Gate it.** Put every declaration that takes or names such a pointer behind
-  `@if(unrestricted_pointer_parameters)`, including the imports only they use.
-  Nibe's tests always build with the flag; `nibe check` also links the library
-  and fixtures without it.
 - **Publish the array length.** A workgroup array's length must be fixed when
   the pipeline is created, so declare a `public override` for it, with no default
   when no length suits most callers. Write the array type directly in pointer
   parameters and caller declarations, using the same override. Avoid aliases:
   Naga treats an alias and the written-out array as different pointer types; see
   [known issues](../known_issues.md#pointers-to-aliased-arrays-in-naga).
-- **Describe regions with values.** A struct of offsets and lengths lets one
-  array hold several regions, of lengths chosen at runtime. State the bounds
-  as preconditions that can't overflow, such as `first <= SIZE - length`, and
+- **Describe regions with values.** A struct of offsets and lengths, such as
+  `workgroup::arena::Allocation`, lets one array hold several regions, of
+  lengths chosen at runtime. State the bounds as preconditions that can't overflow, such as `first <= SIZE - length`, and
   which regions must not overlap while in use.
 - **Require uniform descriptors.** A length that bounds a loop containing a
   barrier or subgroup operation must be workgroup-uniform as the compiler sees

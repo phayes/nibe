@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::{allocate_ranges, allocate_ranges_ordered};
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
@@ -105,13 +105,13 @@ fn test_allocate_ordered_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4
     // from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch[parent + lane] = 7u * lane + 3u;
+    scratch[parent.first + lane] = 7u * lane + 3u;
     let first = allocate_ranges_ordered(lane, ctx);
-    let first_kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
+    let first_kept = scratch[parent.first + neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
-    scratch[parent + lane] = 11u * lane + 5u;
+    scratch[parent.first + lane] = 11u * lane + 5u;
     let second = allocate_ranges_ordered(2u, ctx);
-    let second_kept = scratch[parent + neighbour] == 11u * neighbour + 5u;
+    let second_kept = scratch[parent.first + neighbour] == 11u * neighbour + 5u;
     workgroupBarrier();
     let result = vec4(
         first.offset == triangle(lane),

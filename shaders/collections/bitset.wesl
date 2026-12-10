@@ -38,7 +38,6 @@
 //!
 //! ### Read and change individual bits
 //!
-//! The word helpers work with ordinary values and need no feature flags.
 //! Load the word at `bitset_word_index(first_word, bit)`, then use
 //! `bitset_test(word, bit)` to read the flag. Set it with `| bitset_mask(bit)`
 //! and clear it with `& ~bitset_mask(bit)`.
@@ -61,9 +60,8 @@
 //! }
 //! ```
 //!
-//! For shared flags, the atomic modules above need the WESL flag
-//! `unrestricted_pointer_parameters`. If the pointer feature is unavailable,
-//! use the word helpers with WGSL's atomic builtins. This is equivalent to
+//! To update shared flags with your own buffer accesses, use the word helpers
+//! with WGSL's atomic builtins. This is equivalent to
 //! `bitset_try_set` in `nibe_gpu::collections::device::bitset`:
 //!
 //! ```wesl

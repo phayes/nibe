@@ -1,0 +1,487 @@
+// Generated from src/shaders/rand/sample.test.wesl.j2. Do not edit.
+import nibe_gpu::bits::float::ordered::{
+    encode_ordered_f32,
+    encode_ordered_vec2f,
+    encode_ordered_vec3f
+};
+import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
+import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::math::integer::wide::U64;
+import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
+import nibe_gpu::rand::sample::{
+    categorical_conditional_vec2f,
+    categorical_conditional_vec3f,
+    categorical_conditional_vec4f,
+    categorical_vec2f,
+    categorical_vec3f,
+    categorical_vec4f,
+    disk_point_vec2f,
+    sphere_direction_vec3f,
+    stratified_f32,
+    triangle_point_vec2f,
+    triangle_point_vec3f,
+    triangle_weights_vec3f
+};
+
+// Returns whether the bits of `value` are between `lowest` and `highest`,
+// including both bounds. The bounds must represent values with the same sign.
+// Order them by bit pattern.
+fn bits_within(value: f32, lowest: u32, highest: u32) -> bool {
+    let bits = bitcast<u32>(value);
+    return bits >= lowest && bits <= highest;
+}
+// Returns whether `value` is between `low` and `high`, inclusive. It compares
+// order-preserving integer keys from `encode_ordered`, so the comparison itself
+// involves no floating-point arithmetic that a compiler could merge with the
+// expression under test.
+fn within(value: f32, low: f32, high: f32) -> bool {
+    let key = encode_ordered_f32(value);
+    return key >= encode_ordered_f32(low) && key <= encode_ordered_f32(high);
+}
+// Returns whether every component of `value` is between the matching components
+// of `low` and `high`, inclusive, compared as order-preserving integer keys.
+fn within_vec2f(value: vec2f, low: vec2f, high: vec2f) -> bool {
+    let key = encode_ordered_vec2f(value);
+    return all(key >= encode_ordered_vec2f(low)) && all(key <= encode_ordered_vec2f(high));
+}
+// Returns whether every component of `value` is between the matching components
+// of `low` and `high`, inclusive, compared as order-preserving integer keys.
+fn within_vec3f(value: vec3f, low: vec3f, high: vec3f) -> bool {
+    let key = encode_ordered_vec3f(value);
+    return all(key >= encode_ordered_vec3f(low)) && all(key <= encode_ordered_vec3f(high));
+}
+
+// Results are checked exactly where the arithmetic is exact. Otherwise they are
+// checked against bounds computed independently in Python double precision,
+// widened by the error WGSL allows: 0.001 for results that use `cos` and `sin`
+// (2^-11 absolute each), and 3 ULP for one division (2.5 ULP).
+
+// The largest `f32` below one.
+const below_one: f32 = 0.99999994;
+
+// Returns whether every component of `value` is within 0.001 of `reference`.
+// Callers pass the reference as a literal; the bounds are formed from it here.
+fn near_vec2f(value: vec2f, reference: vec2f) -> bool {
+    return within_vec2f(value, reference - 0.001, reference + 0.001);
+}
+
+fn near_vec3f(value: vec3f, reference: vec3f) -> bool {
+    return within_vec3f(value, reference - 0.001, reference + 0.001);
+}
+
+// Side of the square grid of inputs used by the distribution tests. Input `i`
+// along an axis is the cell midpoint `(i + 0.5) / 16`, computed exactly.
+const grid = 16u;
+
+fn grid_input(i: u32, j: u32) -> vec2f {
+    return (vec2f(f32(i), f32(j)) + 0.5) * 0.0625;
+}
+
+// Tests for `triangle_weights`: Heitz's low-distortion map. Expected weights are
+// worked by hand from the map: halve the smaller input, subtract it from the
+// larger, and give `1 - larger` to `wc`. All are exact binary fractions.
+
+// `u.x < u.y`: `wa = 0.25 / 2 = 0.125`, `wb = 0.75 - 0.125 = 0.625`.
+@expects(vec3f(0.125, 0.625, 0.25))
+fn test_triangle_weights_x_below_y() -> vec3f {
+    return triangle_weights_vec3f(vec2f(0.25, 0.75));
+}
+
+// `u.x >= u.y`: `wb = 0.25 / 2 = 0.125`, `wa = 0.75 - 0.125 = 0.625`.
+@expects(vec3f(0.625, 0.125, 0.25))
+fn test_triangle_weights_x_above_y() -> vec3f {
+    return triangle_weights_vec3f(vec2f(0.75, 0.25));
+}
+
+// On the diagonal both branches give `wa = wb = u / 2`: (0.25, 0.25, 0.5).
+@expects(vec3f(0.25, 0.25, 0.5))
+fn test_triangle_weights_diagonal() -> vec3f {
+    return triangle_weights_vec3f(vec2f(0.5));
+}
+
+// The input square's corners map to `c`, `a`, `b` and the midpoint of `ab`.
+@expects(vec4<bool>(true))
+fn test_triangle_weights_square_corners() -> vec4<bool> {
+    return vec4(
+            all(triangle_weights_vec3f(vec2f(0.0, 0.0)) == vec3f(0.0, 0.0, 1.0)),
+            all(triangle_weights_vec3f(vec2f(1.0, 0.0)) == vec3f(1.0, 0.0, 0.0)),
+            all(triangle_weights_vec3f(vec2f(0.0, 1.0)) == vec3f(0.0, 1.0, 0.0)),
+            all(triangle_weights_vec3f(vec2f(1.0, 1.0)) == vec3f(0.5, 0.5, 0.0)),
+        );
+}
+
+// Inputs just below one stay in [0, 1]: `(0.99999994, 0)` is next to `a` and
+// `(0.99999994, 0.99999994)` next to the midpoint of `ab`, with `wc = 2^-24`.
+@expects(vec2<bool>(true))
+fn test_triangle_weights_near_one() -> vec2<bool> {
+    return vec2(
+            all(
+                triangle_weights_vec3f(vec2f(below_one, 0.0))
+                == vec3f(below_one, 0.0, 5.9604644775390625e-8),
+            ),
+            all(
+                triangle_weights_vec3f(vec2f(below_one))
+                == vec3f(0.49999997, 0.49999997, 5.9604644775390625e-8),
+            ),
+        );
+}
+
+// Over the 16 x 16 grid every weight is in [0, 1] and the three sum to exactly
+// one: the grid inputs are multiples of 1/32, so every step is exact.
+@expects(vec2<bool>(true))
+fn test_triangle_weights_grid_in_range() -> vec2<bool> {
+    var sums_ok = true;
+    var in_range = true;
+    for(var i = 0u; i < grid; i++) {
+        for(var j = 0u; j < grid; j++) {
+            let w = triangle_weights_vec3f(grid_input(i, j));
+            sums_ok = sums_ok && w.x + w.y + w.z == 1.0;
+            in_range = in_range && all(w >= vec3f(0.0)) && all(w <= vec3f(1.0));
+        }
+    }
+    return vec2(sums_ok, in_range);
+}
+
+// The mean weights over the grid are exactly 0.3330078125 for `wa` and `wb` and
+// 0.333984375 for `wc`, near the centroid's 1/3. Every sum is a multiple of 2^-6
+// below 256, and dividing by 256 is a power-of-two scaling, so the means are
+// exact. The square-root barycentric map would give about 0.33246 for `wa`.
+@expects(vec3f(0.3330078125, 0.3330078125, 0.333984375))
+fn test_triangle_weights_grid_mean() -> vec3f {
+    var total = vec3f(0.0);
+    for(var i = 0u; i < grid; i++) {
+        for(var j = 0u; j < grid; j++) {
+            total += triangle_weights_vec3f(grid_input(i, j));
+        }
+    }
+    return total * 0.00390625;
+}
+
+// Tests for `triangle_point`. Corners, weights and products are exact binary
+// fractions, so the points are exact.
+
+// With `u = (0.25, 0.75)` the weights are (0.125, 0.625, 0.25), so the point is
+// `0.125 * a + 0.625 * b + 0.25 * c` = (3, 3). With `u = (1, 0)` it is corner `a`.
+@expects(vec4f(3.0, 3.0, -2.0, 1.0))
+fn test_triangle_point_vec2f() -> vec4f {
+    let a = vec2f(-2.0, 1.0);
+    let b = vec2f(6.0, 1.0);
+    let c = vec2f(-2.0, 9.0);
+    return vec4f(
+            triangle_point_vec2f(vec2f(0.25, 0.75), a, b, c),
+            triangle_point_vec2f(vec2f(1.0, 0.0), a, b, c),
+        );
+}
+
+// With `u = (0.75, 0.25)` the weights are (0.625, 0.125, 0.25), giving
+// (0.625, 0.5, -2). `u = (1, 1)` lands at the midpoint of edge `ab`, (0.5, 2, 0).
+@expects(vec2<bool>(true))
+fn test_triangle_point_vec3f() -> vec2<bool> {
+    let a = vec3f(1.0, 0.0, 0.0);
+    let b = vec3f(0.0, 4.0, 0.0);
+    let c = vec3f(0.0, 0.0, -8.0);
+    let inner = triangle_point_vec3f(vec2f(0.75, 0.25), a, b, c);
+    let edge = triangle_point_vec3f(vec2f(1.0), a, b, c);
+    return vec2(all(inner == vec3f(0.625, 0.5, -2.0)), all(edge == vec3f(0.5, 2.0, 0.0)));
+}
+
+// Tests for `disk_point`: Shirley and Chiu's concentric map.
+
+// The centre maps to the origin exactly; it has no angle to compute.
+@expects(vec2f(0.0, 0.0))
+fn test_disk_point_centre() -> vec2f {
+    return disk_point_vec2f(vec2f(0.5));
+}
+
+// Edge midpoints of the input square map to the matching points on the circle,
+// and the corner `(0, 0)` maps to the diagonal (-0.707107, -0.707107).
+@expects(vec4<bool>(true))
+fn test_disk_point_square_edges_and_corner() -> vec4<bool> {
+    return vec4(
+            near_vec2f(disk_point_vec2f(vec2f(1.0, 0.5)), vec2f(1.0, 0.0)),
+            near_vec2f(disk_point_vec2f(vec2f(0.5, 1.0)), vec2f(0.0, 1.0)),
+            near_vec2f(disk_point_vec2f(vec2f(0.5, 0.0)), vec2f(0.0, -1.0)),
+            near_vec2f(disk_point_vec2f(vec2f(0.0)), vec2f(-0.707107, -0.707107)),
+        );
+}
+
+// `u = (0.75, 0.6)` lies on the square ring of half-width 0.5, so its radius is
+// 0.5. Its angle is pi/4 * 0.4, giving (0.475528, 0.154508). `u = (0.1, 0.8)`
+// gives (-0.665176, 0.444456) from the other branch.
+@expects(vec2<bool>(true))
+fn test_disk_point_interior() -> vec2<bool> {
+    return vec2(
+            near_vec2f(disk_point_vec2f(vec2f(0.75, 0.6)), vec2f(0.475528, 0.154508)),
+            near_vec2f(disk_point_vec2f(vec2f(0.1, 0.8)), vec2f(-0.665176, 0.444456)),
+        );
+}
+
+// An area-uniform map puts a fraction r^2 of the points inside radius r. On the
+// 16 x 16 grid, the radii are the odd multiples of 1/16, so exactly 64 points
+// (1/4) fall inside radius 0.5 and 144 (9/16) inside 0.75, each at least 0.06
+// from those boundaries. Every point stays within 1.001 of the origin.
+@expects(vec3<bool>(true))
+fn test_disk_point_grid_is_area_uniform() -> vec3<bool> {
+    var inside_half = 0u;
+    var inside_three_quarters = 0u;
+    var in_disk = true;
+    for(var i = 0u; i < grid; i++) {
+        for(var j = 0u; j < grid; j++) {
+            let radius = length(disk_point_vec2f(grid_input(i, j)));
+            inside_half += select(0u, 1u, within(radius, 0.0, 0.5));
+            inside_three_quarters += select(0u, 1u, within(radius, 0.0, 0.75));
+            in_disk = in_disk && within(radius, 0.0, 1.001);
+        }
+    }
+    return vec3(inside_half == 64u, inside_three_quarters == 144u, in_disk);
+}
+
+// Tests for `sphere_direction`. The height `z = 1 - 2 * u.x` is exact for these
+// inputs, so it is checked exactly; `x` and `y` use `cos` and `sin`.
+
+// `u.x = 0` is the `+z` pole, `u.x = 0.5` the equator, and `u.x = 0.25` the
+// height `0.5`, whose ring radius is sqrt(3)/2. `u.y = 0.5` is the `+x` side, and
+// `u.y = 0.75` a quarter turn on, the `+y` side.
+@expects(vec4<bool>(true))
+fn test_sphere_direction_literals() -> vec4<bool> {
+    let pole = sphere_direction_vec3f(vec2f(0.0, 0.5));
+    let east = sphere_direction_vec3f(vec2f(0.5, 0.5));
+    let north = sphere_direction_vec3f(vec2f(0.5, 0.75));
+    let high = sphere_direction_vec3f(vec2f(0.25, 0.5));
+    return vec4(
+            near_vec2f(pole.xy, vec2f(0.0, 0.0)) && pole.z == 1.0,
+            near_vec2f(east.xy, vec2f(1.0, 0.0)) && east.z == 0.0,
+            near_vec2f(north.xy, vec2f(0.0, 1.0)) && north.z == 0.0,
+            near_vec2f(high.xy, vec2f(0.866025, 0.0)) && high.z == 0.5,
+        );
+}
+
+// Inputs just below one reach the `-z` pole: `z = 1 - 2 * 0.99999994` is exactly
+// -0.99999988, and the ring radius is about 0.00049.
+@expects(true)
+fn test_sphere_direction_near_one() -> bool {
+    let d = sphere_direction_vec3f(vec2f(below_one));
+    return near_vec2f(d.xy, vec2f(0.0, 0.0)) && d.z == -0.99999988;
+}
+
+// Over the 16 x 16 grid every direction has unit length, and the cap above
+// `z = 0.5`, a quarter of the sphere's area, holds exactly 64 points. An even
+// spread of the polar angle instead would put only 1/6 there.
+@expects(vec2<bool>(true))
+fn test_sphere_direction_grid_is_uniform() -> vec2<bool> {
+    var unit = true;
+    var in_cap = 0u;
+    for(var i = 0u; i < grid; i++) {
+        for(var j = 0u; j < grid; j++) {
+            let d = sphere_direction_vec3f(grid_input(i, j));
+            unit = unit && within(length(d), 0.999, 1.001);
+            in_cap += select(0u, 1u, within(d.z, 0.5, 1.0));
+        }
+    }
+    return vec2(unit, in_cap == 64u);
+}
+
+// The grid mean of each squared component is near 1/3. For `z`, exact
+// arithmetic gives exactly 0.33203125. For `x` and `y`, the references are
+// 0.333984, widened by 0.001 for `cos` and `sin`.
+@expects(vec2<bool>(true))
+fn test_sphere_direction_grid_mean_squares() -> vec2<bool> {
+    var squares = vec3f(0.0);
+    for(var i = 0u; i < grid; i++) {
+        for(var j = 0u; j < grid; j++) {
+            let d = sphere_direction_vec3f(grid_input(i, j));
+            squares += d * d;
+        }
+    }
+    let mean = squares * 0.00390625;
+    return vec2(near_vec2f(mean.xy, vec2f(0.333984)), mean.z == 0.33203125);
+}
+
+// Tests for `stratified`. Each result needs one division, which WGSL allows 2.5
+// ULP of error, so results are checked to within 3 ULP.
+
+// Slice 2 of 4 with `u = 0.5` is the slice centre, 0.625 (bits `0x3f200000`).
+// `u = 0` gives the slice's start, 0.5 (bits `0x3f000000`).
+@expects(vec2<bool>(true))
+fn test_stratified_values() -> vec2<bool> {
+    return vec2(
+            bits_within(stratified_f32(2u, 4u, 0.5), 0x3f1ffffdu, 0x3f200003u),
+            bits_within(stratified_f32(2u, 4u, 0.0), 0x3efffffau, 0x3f000003u),
+        );
+}
+
+// `3 + 0.99999994` rounds to `4.0` or just below, so the last slice may round to
+// `1.0`; the result must still be below one and above 0.9999.
+@expects(true)
+fn test_stratified_top() -> bool {
+    return within(stratified_f32(3u, 4u, below_one), 0.9999, below_one);
+}
+
+// Every slice of 7 keeps its values between `index / 7` and `(index + 1) / 7`,
+// widened by 1e-6 for rounding at the edges. The slice edges are literals.
+@expects(true)
+fn test_stratified_stays_in_slice() -> bool {
+    let edges = array<f32, 8>(0.0, 0.142857, 0.285714, 0.428571, 0.571429, 0.714286, 0.857143, 1.0);
+    var ok = true;
+    for(var index = 0u; index < 7u; index++) {
+        for(var k = 0u; k <= 4u; k++) {
+            let value = stratified_f32(index, 7u, min(f32(k) * 0.25, below_one));
+            ok = ok && within(value, edges[index] - 0.000002, edges[index + 1u] + 0.000002);
+        }
+    }
+    return ok;
+}
+
+// Tests for `categorical`: single-draw choice by weight.
+
+// Weights (1, 0, 3, 0) sum to 4, splitting [0, 1) at 0.25. Draws at zero, just
+// below and at the split, and just below one choose 0, 0, 2 and 2. The
+// zero-weight categories 1 and 3 are never chosen.
+@expects(vec4u(0u, 0u, 2u, 2u))
+fn test_categorical_boundaries_vec4f() -> vec4u {
+    let w = vec4f(1.0, 0.0, 3.0, 0.0);
+    return vec4u(
+            categorical_vec4f(0.0, w),
+            categorical_vec4f(0.24999999, w),
+            categorical_vec4f(0.25, w),
+            categorical_vec4f(below_one, w),
+        );
+}
+
+// Weights whose running totals round, and a single positive weight in the last
+// or first lane: the largest draw still returns a valid, positive-weight
+// category, never the lane count.
+@expects(vec4u(3u, 3u, 0u, 3u))
+fn test_categorical_largest_draw_vec4f() -> vec4u {
+    return vec4u(
+            categorical_vec4f(below_one, vec4f(0.1, 0.2, 0.3, 0.4)),
+            categorical_vec4f(below_one, vec4f(0.0, 0.0, 0.0, 2.0)),
+            categorical_vec4f(below_one, vec4f(5.0, 0.0, 0.0, 0.0)),
+            categorical_vec4f(0.0, vec4f(0.0, 0.0, 0.0, 0.5)),
+        );
+}
+
+// `u = 1` reaches the end of the last range, so it takes the fallback: the last
+// positive-weight category, skipping trailing zero weights, never the lane count.
+@expects(vec3u(2u, 0u, 1u))
+fn test_categorical_u_one() -> vec3u {
+    return vec3u(
+            categorical_vec4f(1.0, vec4f(1.0, 0.0, 3.0, 0.0)),
+            categorical_vec3f(1.0, vec3f(2.0, 0.0, 0.0)),
+            categorical_vec2f(1.0, vec2f(1.0, 3.0)),
+        );
+}
+
+// Weights (1, 3 * 2^-25, 2^-24, 2^-30) have running totals that round, so a
+// total formed in a different order can fall below the last running total. With
+// `u = 1` the result must still be the last category, 3.
+@expects(3u)
+fn test_categorical_u_one_rounded_totals() -> u32 {
+    return categorical_vec4f(
+            1.0,
+            vec4f(1.0, 8.940696716308594e-8, 5.9604644775390625e-8, 9.313225746154785e-10),
+        );
+}
+
+// Weights at the smallest normal value, 2^-126, still count: `u = 0` gives 1,
+// `u = 0.75` (a goal of 1.5 * 2^-126) gives 2, and `u = 1` gives 2. Category 0
+// has zero weight and is never chosen.
+@expects(vec3u(1u, 2u, 2u))
+fn test_categorical_smallest_normal_weights() -> vec3u {
+    let w = vec3f(0.0, 1.1754943508222875e-38, 1.1754943508222875e-38);
+    return vec3u(categorical_vec3f(0.0, w), categorical_vec3f(0.75, w), categorical_vec3f(1.0, w));
+}
+
+// Weights (2, 1, 1) split [0, 1) at 0.5 and 0.75.
+@expects(vec4u(0u, 1u, 1u, 2u))
+fn test_categorical_vec3f() -> vec4u {
+    let w = vec3f(2.0, 1.0, 1.0);
+    return vec4u(
+            categorical_vec3f(0.49999997, w),
+            categorical_vec3f(0.5, w),
+            categorical_vec3f(0.74999994, w),
+            categorical_vec3f(0.75, w),
+        );
+}
+
+// Weights (1, 3) split [0, 1) at 0.25; a zero first weight always gives 1.
+@expects(vec4u(0u, 1u, 1u, 1u))
+fn test_categorical_vec2f() -> vec4u {
+    return vec4u(
+            categorical_vec2f(0.24999999, vec2f(1.0, 3.0)),
+            categorical_vec2f(0.25, vec2f(1.0, 3.0)),
+            categorical_vec2f(below_one, vec2f(1.0, 3.0)),
+            categorical_vec2f(0.0, vec2f(0.0, 3.0)),
+        );
+}
+
+// Tests for `categorical_conditional`: the first category whose draw is strictly
+// below its probability.
+
+// With probabilities (0.5, 0.25, 0.0, 1.0), each draw at or just below a
+// boundary picks the expected category. Zero probability is never chosen.
+@expects(vec4u(0u, 1u, 3u, 3u))
+fn test_categorical_conditional_boundaries_vec4f() -> vec4u {
+    let p = vec4f(0.5, 0.25, 0.0, 1.0);
+    return vec4u(
+            categorical_conditional_vec4f(vec4f(0.49999997, 0.9, 0.9, 0.9), p),
+            categorical_conditional_vec4f(vec4f(0.5, 0.24999999, 0.9, 0.9), p),
+            categorical_conditional_vec4f(vec4f(0.5, 0.25, 0.0, 0.0), p),
+            categorical_conditional_vec4f(vec4f(0.9, 0.9, 0.9, below_one), p),
+        );
+}
+
+// When no category accepts its draw, the result is the lane count.
+@expects(vec3u(4u, 3u, 2u))
+fn test_categorical_conditional_none_chosen() -> vec3u {
+    return vec3u(
+            categorical_conditional_vec4f(vec4f(0.5), vec4f(0.5, 0.25, 0.0, 0.5)),
+            categorical_conditional_vec3f(vec3f(0.75), vec3f(0.75, 0.5, 0.25)),
+            categorical_conditional_vec2f(vec2f(0.0), vec2f(0.0)),
+        );
+}
+
+// Three categories with probabilities (0.25, 0.5, 1.0).
+@expects(vec3u(0u, 1u, 2u))
+fn test_categorical_conditional_vec3f() -> vec3u {
+    let p = vec3f(0.25, 0.5, 1.0);
+    return vec3u(
+            categorical_conditional_vec3f(vec3f(0.0, 0.9, 0.9), p),
+            categorical_conditional_vec3f(vec3f(0.25, 0.49999997, 0.9), p),
+            categorical_conditional_vec3f(vec3f(0.25, 0.5, below_one), p),
+        );
+}
+
+// Two categories with probabilities (0.75, 1.0).
+@expects(vec2u(0u, 1u))
+fn test_categorical_conditional_vec2f() -> vec2u {
+    let p = vec2f(0.75, 1.0);
+    return vec2u(
+            categorical_conditional_vec2f(vec2f(0.74999994, 0.0), p),
+            categorical_conditional_vec2f(vec2f(0.75, below_one), p),
+        );
+}
+
+// The module example: a generator chooses the triangle point and a hash chooses
+// the nudge. The result stays within 0.1 of the triangle `a`, `b`, `c` on the
+// plane `z = 0`, plus the 0.001 direction error.
+fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
+    var rng = pcg32_from_seed(U64(vec2u(seed, index)));
+    let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
+    let point = triangle_point_vec3f(u, a, b, c);
+
+    let bits = pcg3d_vec3u(vec3u(index, seed, 0u));
+    let direction = sphere_direction_vec3f(hash_to_unit_vec2f(bits.xy));
+    return point + 0.1 * hash_to_unit_f32(bits.z) * direction;
+}
+
+@expects(true)
+fn test_module_example_stays_near_triangle() -> bool {
+    var ok = true;
+    for(var index = 0u; index < 32u; index++) {
+        let p = scatter(index, 7u, vec3f(0.0), vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0));
+        ok = ok && within_vec3f(p, vec3f(-0.1002), vec3f(1.1002, 1.1002, 0.1002))
+            && within(p.x + p.y, -0.2, 1.15);
+    }
+    return ok;
+}

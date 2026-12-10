@@ -13,6 +13,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'wesl.toml'
+      - 'niffer.toml'
       - '.github/workflows/ci.yml'
   pull_request:
     paths: *paths
@@ -36,7 +37,12 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo run --locked -- check
-      - name: Run cargo run --locked -- test
+      - name: Install niffer
+        run: cargo install --locked --git https://github.com/phayes/niffer niffer
+      # Naga-validates every shader test and consumer fixture, without a GPU.
+      - run: niffer check
+      - name: Run niffer test
         run: |
-          cargo run --locked -- test | tee nibe-test.log
-          grep -E '^GPU: llvmpipe.*\(Vulkan\)$' nibe-test.log
+          set -o pipefail
+          niffer test | tee niffer-test.log
+          grep -E '^GPU: llvmpipe.*\(Vulkan\)$' niffer-test.log

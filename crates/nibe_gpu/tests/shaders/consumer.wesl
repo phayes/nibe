@@ -1,9 +1,9 @@
-// A downstream kernel that reaches a workgroup collective, which uses Nibe's
-// workgroup scratch, and a storage-pointer function from
+// A downstream kernel that reaches a workgroup collective, which uses the
+// `workgroup` package's scratch, and a storage-pointer function from
 // `collections::device`.
 
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::collections::device::bitset::bitset_try_set;
 

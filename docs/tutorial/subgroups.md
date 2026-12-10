@@ -2,7 +2,7 @@
 
 GPUs run the lanes of a workgroup in smaller groups, called
 *subgroups*. Lanes in a subgroup can share values directly, without going
-through workgroup memory. Many devices let shaders use this.
+through workgroup memory.
 
 You don't change your shader to use subgroups. Keep taking a
 `WorkgroupContext` and passing `ctx` to Nibe's collectives. When the host turns

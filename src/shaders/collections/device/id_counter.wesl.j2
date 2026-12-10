@@ -23,8 +23,8 @@
 //!
 //! If you only need to identify an invocation, use its existing index. Within a
 //! workgroup, that is `local_invocation_index` or `WorkgroupContext.index` from
-//! `nibe_gpu::workgroup::context`. Across a dispatch, use
-//! `linear_invocation_index` in `nibe_gpu::workgroup::dispatch`, within its `u32`
+//! `workgroup::context`. Across a dispatch, use
+//! `linear_invocation_index` in `nibe_gpu::dispatch`, within its `u32`
 //! index limits. These indices suit one output per invocation; no counter is
 //! needed. The dispatch module also explains processing a list or a 2D/3D grid.
 //!
@@ -36,8 +36,8 @@
 //!   bit to release it once all uses have finished. A released slot can be
 //!   issued again.
 //! - Temporary workgroup storage: `arena_acquire` in
-//!   `nibe_gpu::workgroup::arena`, or `scratch_acquire` in
-//!   `nibe_gpu::workgroup::scratch` for Nibe's shared buffers. These reserve a region
+//!   `workgroup::arena`, or `scratch_acquire` in
+//!   `workgroup::scratch` for the shared scratch buffers. These reserve a region
 //!   for the whole workgroup; every lane receives the same region.
 //! - Slots grouped by category: `histogram_claim` in
 //!   `nibe_gpu::collectives::histogram`. After counting items in each bin, it
@@ -46,10 +46,8 @@
 //!
 //! ### Set up a counter
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL language feature of the same name. This makes the
-//! module's declarations available. The allocation functions are for compute
-//! shaders.
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature. The allocation functions are for compute shaders.
 //!
 //! You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
 //! descriptor identifying two words in that buffer and the capacity of the ID
@@ -161,8 +159,8 @@
 //! beyond the input, must reach the allocation call.
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
 //!
 //! @group(0) @binding(0) var<storage, read> input: array<u32>;
@@ -184,7 +182,7 @@
 //! }
 //! ```
 //!
-//! Set `WORKGROUP_SIZE` through `nibe_gpu::workgroup::context` when creating the
+//! Set `WORKGROUP_SIZE` through `workgroup::context` when creating the
 //! pipeline and dispatch `(ceil(input_length / WORKGROUP_SIZE), 1, 1)` workgroups.
 //! Use the same buffer setup as the independent example. For 1,000 inputs and a
 //! workgroup size of 64, dispatch 16 workgroups; the last 24 lanes request zero
@@ -312,15 +310,20 @@
 //! again. This word saturates at `0xffffffff`, so that value means the actual
 //! refused count may be larger. Zero-length requests do not affect it.
 //!
-//! To retry only the unfulfilled work after a dispatch, preserve successful
-//! output and the next ID, grow the output buffer and capacity as needed, then
-//! clear the refused word. Below saturation, `next + refused` gives enough
-//! capacity for the recorded unfulfilled requests; compute the sum on the host
-//! in 64 bits and check buffer limits and the `u32` capacity limit. The counter
-//! does not record which requests failed, so your application must retain that
-//! work. Replaying the entire input while preserving successful output would
-//! append duplicates. Work exceeding one counter's ID space needs separate
-//! output batches or separately identified counters.
+//! To retry unfulfilled work after a dispatch:
+//!
+//! 1. Preserve successful output and the next ID.
+//! 2. Retain the unfulfilled work in your application, including the remainder
+//!    of partial grants; the counter does not record which requests failed.
+//! 3. Grow the output buffer and capacity as needed. Below saturation,
+//!    `next + refused` provides enough capacity for the recorded unfulfilled
+//!    requests. Compute the sum on the host in 64 bits and check buffer limits
+//!    and the `u32` capacity limit.
+//! 4. Clear the refused word, then retry only the unfulfilled work.
+//!
+//! Replaying the entire input while preserving successful output would append
+//! duplicates. Work exceeding one counter's ID space needs separate output
+//! batches or separately identified counters.
 //!
 //! Allocation order depends on which invocations reach the counter first.
 //! Neither individual calls nor batches guarantee input order or reproducible
@@ -333,11 +336,8 @@
 //! have no fixed bound and can grow under contention. The functions do not wait
 //! for another invocation to publish data or release a lock.
 
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::WorkgroupContext;
-@if(unrestricted_pointer_parameters)
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::allocate::allocate_ranges;
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::broadcast::{broadcast_u32, broadcast_vec2u, broadcast_vec3u, broadcast_vec4u};
 
 {{ id_counter_api("ptr<storage, array<atomic<u32>>, read_write>") }}

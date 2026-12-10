@@ -8,8 +8,8 @@
 //! samples in a buffer with one workgroup:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::stats::online::{
 //!     online_stats_init_f32,
 //!     online_stats_push_f32,
@@ -47,7 +47,7 @@
 //! - For a plain sum or mean of one value per lane, `reduce_sum` in
 //!   `nibe_gpu::collectives::reduce` is cheaper.
 
-import nibe_gpu::workgroup::context::WorkgroupContext;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types(kind="float") %}
 import nibe_gpu::collectives::reduce::reduce_sum_{{ t.name }};
@@ -96,6 +96,16 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 {%- endif %}
 {%- endmacro %}
 
+{# The Metal fast-math issue of the reductions that correct the mean. #}
+{% macro fast_math_issue() -%}
+/// Known issue: on Metal through wgpu, shaders are compiled with fast math
+/// enabled, and the compiler may regroup the arithmetic that corrects the mean
+/// so that the correction is lost. For samples far from zero with a small
+/// spread, the result can then be far less accurate than it should be.
+/// Subtracting a rough center from the samples before pushing them helps. See
+/// [known issues](../known_issues.md#fast-math-on-metal).
+{%- endmacro %}
+
 {# What a fast variant gives up; `corrected` names the corrected function. #}
 {% macro fast_note(corrected, means) -%}
 /// Matches `{{ corrected }}` closely while the {{ means }} divided by the spread stays below
@@ -109,7 +119,6 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 /// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 {%- endmacro %}
 
 {# The requirements of the stats reductions. #}
@@ -220,6 +229,8 @@ fn mean_correction_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean
 ///
 {{ result_contract("online_stats_merge", t) }}
 ///
+{{ fast_math_issue() }}
+///
 {{ variant("reduce_online_stats", type=t) }}
 {{ scratch_requirement(t) }}
 public fn reduce_online_stats_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx: WorkgroupContext) -> OnlineStats_{{ t.name }} {
@@ -252,6 +263,8 @@ public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }},
 {{ covariance_requirements() }}
 ///
 {{ result_contract("online_covariance_merge", t) }}
+///
+{{ fast_math_issue() }}
 ///
 {{ variant("reduce_online_covariance", type=t) }}
 {{ scratch_requirement(t) }}

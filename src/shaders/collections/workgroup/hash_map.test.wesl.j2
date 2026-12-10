@@ -4,9 +4,9 @@ import nibe_gpu::collections::workgroup::hash_map::{
 };
 import nibe_gpu::collections::workgroup::raw::hash_map::{hash_map_full, hash_map_new, hash_map_present};
 import nibe_gpu::collectives::reduce::{reduce_max_u32, reduce_min_u32, reduce_sum_u32};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{
+import workgroup::arena::allocation_ok;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{
     ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE, atomic_scratch_acquire, atomic_scratch_max_missing,
     atomic_scratch_release, scratch_acquire, scratch_max_missing, scratch_release,
 };
@@ -39,7 +39,7 @@ fn test_hash_map_default_duplicate_inserts_keep_first_value(ctx: WorkgroupContex
 
         // Keys go at the top of the atomic buffer, values at the top of the
         // ordinary one.
-        result[0] = map.keys_first == 48u && map.values_first == 1082u && map.values_per_entry == 1u;
+        result[0] = map.keys.first == 48u && map.values.first == 1082u;
 
         // One winner for the shared key, and every lane reads its value.
         let shared_winners = reduce_sum_u32(u32(shared_status == hash_map_new), ctx);
@@ -173,8 +173,8 @@ fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) ->
     let keys_missing = atomic_scratch_max_missing(ctx);
     let values_missing = scratch_max_missing(ctx);
     let whole = scratch_acquire(64u, ctx);
-    if whole != ARENA_EXHAUSTED { scratch_release(whole, ctx); }
-    return vec4u(map.keys_first, keys_missing, values_missing, whole);
+    if allocation_ok(whole) { scratch_release(whole, ctx); }
+    return vec4u(map.keys.first, keys_missing, values_missing, whole.first);
 }
 
 // Insufficient value capacity after allocating keys: creation gives the keys
@@ -187,8 +187,8 @@ fn test_hash_map_default_create_fails_without_key_room(ctx: WorkgroupContext) ->
 fn test_hash_map_default_create_releases_keys_when_values_fail(ctx: WorkgroupContext) -> vec4u {
     let map = hash_map_create(64u, ctx);
     let atomic_whole = atomic_scratch_acquire(64u, ctx);
-    if atomic_whole != ARENA_EXHAUSTED { atomic_scratch_release(atomic_whole, ctx); }
-    return vec4u(map.keys_first, atomic_whole, atomic_scratch_max_missing(ctx), scratch_max_missing(ctx));
+    if allocation_ok(atomic_whole) { atomic_scratch_release(atomic_whole, ctx); }
+    return vec4u(map.keys.first, atomic_whole.first, atomic_scratch_max_missing(ctx), scratch_max_missing(ctx));
 }
 
 // Maps destroyed out of order free their blocks for reuse: destroying the
@@ -202,7 +202,7 @@ fn test_hash_map_default_maps_destroy_in_any_order(ctx: WorkgroupContext) -> arr
     let b = hash_map_create(8u, ctx);
     // The stack end keeps the 48 words below b's values.
     let stack = scratch_acquire(48u, ctx);
-    if stack != ARENA_EXHAUSTED { scratch_release(stack, ctx); }
+    if allocation_ok(stack) { scratch_release(stack, ctx); }
     if hash_map_ok(a) { hash_map_destroy(a, ctx); }
     let c = hash_map_create(8u, ctx);
     var kept = 0u;
@@ -218,8 +218,8 @@ fn test_hash_map_default_maps_destroy_in_any_order(ctx: WorkgroupContext) -> arr
         hash_map_destroy(c, ctx);
     }
     let atomic_whole = atomic_scratch_acquire(64u, ctx);
-    if atomic_whole != ARENA_EXHAUSTED { atomic_scratch_release(atomic_whole, ctx); }
+    if allocation_ok(atomic_whole) { atomic_scratch_release(atomic_whole, ctx); }
     let whole = scratch_acquire(64u, ctx);
-    if whole != ARENA_EXHAUSTED { scratch_release(whole, ctx); }
-    return array<u32, 10>(a.keys_first, a.values_first, b.keys_first, b.values_first, c.keys_first, c.values_first, stack, kept, atomic_whole, whole);
+    if allocation_ok(whole) { scratch_release(whole, ctx); }
+    return array<u32, 10>(a.keys.first, a.values.first, b.keys.first, b.values.first, c.keys.first, c.values.first, stack.first, kept, atomic_whole.first, whole.first);
 }

@@ -12,9 +12,9 @@
 //!
 //! ### Before you start
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL feature of the same name. The functions run in
-//! compute shaders only.
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature. The functions run in compute
+//! shaders only.
 //!
 //! A table keeps its keys and its values in separate arrays:
 //!
@@ -27,7 +27,7 @@
 //!   `values_first`. The invocation that adds a key writes its values; others
 //!   read them after a barrier.
 //!
-//! Both array sizes come from `nibe_gpu::workgroup::scratch`. To use your own
+//! Both array sizes come from `workgroup::scratch`. To use your own
 //! arrays instead, declare them with exactly these types.
 //!
 //! `capacity` is the number of entries: a power of two from `1` through
@@ -93,7 +93,6 @@
 //!
 //! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::hash_probe::{
     probe_empty_key,
     probe_erased_key,
@@ -101,18 +100,14 @@ import nibe_gpu::collections::hash_probe::{
     probe_next_stride,
     probe_stride
 };
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::hash::integer::lowbias32_u32;
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::{ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE};
 
 /// Where a workgroup hash table's keys and values live, and its size.
 ///
 /// Requires `capacity` to be a power of two from `1` to `2147483648`, and the
 /// key and value regions described in the module guide to fit in their arrays.
-@if(unrestricted_pointer_parameters)
 public struct WorkgroupHashMap {
     /// Index in the key array of entry `0`'s key word.
     keys_first: u32,
@@ -128,7 +123,6 @@ public struct WorkgroupHashMap {
 ///
 /// Check `status` before using `slot`: `hash_map_full` means no entry was
 /// available, and `slot` is `hash_map_missing`.
-@if(unrestricted_pointer_parameters)
 public struct WorkgroupHashMapInsert {
     /// `hash_map_new`, `hash_map_present` or `hash_map_full`.
     status: u32,
@@ -139,22 +133,18 @@ public struct WorkgroupHashMapInsert {
 
 /// Insert status: this call added the key. Its caller alone may write the
 /// entry's value words in this phase.
-@if(unrestricted_pointer_parameters)
 public const hash_map_new: u32 = 0u;
 
 /// Insert status: the key was already in the table, or another invocation
 /// added it during this call.
-@if(unrestricted_pointer_parameters)
 public const hash_map_present: u32 = 1u;
 
 /// Insert status: the key is not in the table and the insert found no entry it
 /// may use.
-@if(unrestricted_pointer_parameters)
 public const hash_map_full: u32 = 2u;
 
 /// The slot returned when a key has no entry: a find that misses, an erase that
 /// doesn't remove the key, or a full table.
-@if(unrestricted_pointer_parameters)
 public const hash_map_missing: u32 = 0xffffffffu;
 
 /// Returns the index in the value array of value word `word` of entry `slot`:
@@ -162,7 +152,6 @@ public const hash_map_missing: u32 = 0xffffffffu;
 ///
 /// Requires `slot < capacity`, `word < values_per_entry`, and the result to fit
 /// in `u32`.
-@if(unrestricted_pointer_parameters)
 @must_use public fn hash_map_value_index(map: WorkgroupHashMap, slot: u32, word: u32) -> u32 {
     return map.values_first + slot * map.values_per_entry + word;
 }
@@ -175,7 +164,6 @@ public const hash_map_missing: u32 = 0xffffffffu;
 /// workgroup barriers: the first lets earlier accesses to the table finish, the
 /// second publishes the empty table. Each invocation clears its own share of entries.
 /// Slots from before the call become invalid.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
@@ -204,7 +192,6 @@ public fn hash_map_clear(
 /// passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
 /// first lets earlier accesses to the table finish, the second publishes the
 /// empty table. Slots from before the call become invalid.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear_keys(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -219,7 +206,6 @@ public fn hash_map_clear_keys(
 
 // Sets this invocation's share of `map`'s key words to `probe_empty_key`,
 // with no barriers.
-@if(unrestricted_pointer_parameters)
 fn empty_own_keys(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -243,7 +229,6 @@ fn empty_own_keys(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -257,7 +242,6 @@ public fn hash_map_insert_if_absent(
 ///
 /// The same as `hash_map_insert_if_absent`, with your own starting hash.
 /// Every operation on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -308,7 +292,6 @@ public fn hash_map_insert_if_absent_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -322,7 +305,6 @@ public fn hash_map_insert_exclusive(
 ///
 /// The same as `hash_map_insert_exclusive`, with your own starting hash.
 /// Every operation on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -390,7 +372,6 @@ public fn hash_map_insert_exclusive_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_find(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -405,7 +386,6 @@ public fn hash_map_find(
 ///
 /// The same as `hash_map_find`, with your own starting hash. Every operation
 /// on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_find_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -436,7 +416,6 @@ public fn hash_map_find_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_contains(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -450,7 +429,6 @@ public fn hash_map_contains(
 ///
 /// The same as `hash_map_contains`, with your own starting hash. Every
 /// operation on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_contains_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
@@ -474,7 +452,6 @@ public fn hash_map_contains_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
@@ -491,7 +468,6 @@ public fn hash_map_erase(
 ///
 /// The same as `hash_map_erase`, with your own starting hash. Every operation
 /// on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     values: ptr<workgroup, array<u32, SCRATCH_SIZE>>,
@@ -520,7 +496,6 @@ public fn hash_map_erase_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`. `map` must
 /// follow the module guide.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_key(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -534,7 +509,6 @@ public fn hash_map_erase_key(
 ///
 /// The same as `hash_map_erase_key`, with your own starting hash. Every
 /// operation on the table must use the same `hash` for `key`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_key_hashed(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,
@@ -547,7 +521,6 @@ public fn hash_map_erase_key_hashed(
 // Turns `key`'s entry into an erased entry and returns its slot, or returns
 // `hash_map_missing` if the key isn't there or another invocation erased it
 // first. Touches only the key words.
-@if(unrestricted_pointer_parameters)
 fn erase_key_slot(
     keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     map: WorkgroupHashMap,

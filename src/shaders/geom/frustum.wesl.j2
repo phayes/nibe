@@ -1,13 +1,15 @@
 //! Test whether spheres or boxes may be visible to a camera, using the six
 //! planes of its view frustum.
 //!
+//! ### Frustum culling
+//!
 //! A camera's [view frustum](https://en.wikipedia.org/wiki/Viewing_frustum)
 //! is the region it can see. Six boundary planes enclose this region, each
 //! represented by a `Plane_vec3f` from `nibe_gpu::geom::plane` with its normal
 //! pointing into the frustum. A point is inside the frustum when all six
 //! signed distances are zero or more. Build the frustum from a matrix that
 //! maps your points to clip space, then skip objects rejected by the frustum
-//! tests. This is called frustum culling.
+//! tests.
 //!
 //! ```wesl
 //! import nibe_gpu::geom::frustum::{frustum_all_planes, frustum_from_matrix_vec3f, frustum_overlaps_sphere_vec3f};

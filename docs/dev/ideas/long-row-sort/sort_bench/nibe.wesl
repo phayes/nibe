@@ -1,6 +1,6 @@
 // One workgroup per row, sorted with `nibe_gpu::collectives::sort::sort_segment_u32`.
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::sort::sort_segment_u32;
 
 @group(0) @binding(0) var<storage, read> offsets: array<u32>;

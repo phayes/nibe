@@ -1,0 +1,124 @@
+// Generated from src/shaders/collectives/vote.test.wesl.j2. Do not edit.
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::collectives::vote::{all_true, any_true, count_true};
+import nibe_gpu::collectives::broadcast::{
+    broadcast_i32,
+    broadcast_u32,
+    broadcast_vec2f,
+    broadcast_vec4u
+};
+
+@expects(true)
+fn test_all_true_ends_loop_together(ctx: WorkgroupContext) -> bool {
+    // Exercise the example loop with lane indices as inputs. All lanes must exit
+    // after one round per bit in the largest index, `WORKGROUP_SIZE - 1u`.
+    var value = ctx.index;
+    var rounds = 0u;
+    loop {
+        if all_true(value == 0u, ctx) {
+            break;
+        }
+        value >>= 1u;
+        rounds += 1u;
+    }
+    let largest = WORKGROUP_SIZE - 1u;
+    let expected = select(0u, firstLeadingBit(largest) + 1u, largest > 0u);
+    return rounds == expected;
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_all_lanes_true(ctx: WorkgroupContext) -> vec3<bool> {
+    let predicate = true;
+    return vec3(
+            any_true(predicate, ctx),
+            all_true(predicate, ctx),
+            count_true(predicate, ctx) == WORKGROUP_SIZE,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_all_lanes_false(ctx: WorkgroupContext) -> vec3<bool> {
+    let predicate = false;
+    return vec3(
+            !any_true(predicate, ctx),
+            !all_true(predicate, ctx),
+            count_true(predicate, ctx) == 0u,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_single_true_last_lane(ctx: WorkgroupContext) -> vec3<bool> {
+    let predicate = ctx.index == WORKGROUP_SIZE - 1u;
+    return vec3(
+            any_true(predicate, ctx),
+            all_true(predicate, ctx) == (WORKGROUP_SIZE == 1u),
+            count_true(predicate, ctx) == 1u,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_single_true_first_lane(ctx: WorkgroupContext) -> vec3<bool> {
+    let predicate = ctx.index == 0u;
+    return vec3(
+            any_true(predicate, ctx),
+            all_true(predicate, ctx) == (WORKGROUP_SIZE == 1u),
+            count_true(predicate, ctx) == 1u,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_single_false_last_lane(ctx: WorkgroupContext) -> vec3<bool> {
+    let predicate = ctx.index != WORKGROUP_SIZE - 1u;
+    return vec3(
+            any_true(predicate, ctx) == (WORKGROUP_SIZE > 1u),
+            !all_true(predicate, ctx),
+            count_true(predicate, ctx) == WORKGROUP_SIZE - 1u,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_every_third_lane(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes `0`, `3`, `6`, and so on vote `true`. Their count is
+    // `WORKGROUP_SIZE / 3` rounded up.
+    let predicate = ctx.index % 3u == 0u;
+    return vec3(
+            any_true(predicate, ctx),
+            all_true(predicate, ctx) == (WORKGROUP_SIZE == 1u),
+            count_true(predicate, ctx) == (WORKGROUP_SIZE + 2u) / 3u,
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_votes_inactive_lanes(ctx: WorkgroupContext) -> vec3<bool> {
+    // Treat up to the last three lanes as having no input to process. They still
+    // participate, passing `false` to `any_true` and `count_true`, and `true` to
+    // `all_true`. The remaining lanes vote `true` for even indices.
+    let live = WORKGROUP_SIZE - min(3u, WORKGROUP_SIZE);
+    let is_live = ctx.index < live;
+    let even = ctx.index % 2u == 0u;
+    return vec3(
+            any_true(is_live && even, ctx) == (live > 0u),
+            all_true(select(true, even, is_live), ctx) == (live <= 1u),
+            count_true(is_live && even, ctx) == (live + 1u) / 2u,
+        );
+}
+
+@expects(vec4<bool>(true))
+fn test_collectives_reuse_scratch_sequentially(ctx: WorkgroupContext) -> vec4<bool> {
+    // Run votes and scalar, two-component, and four-component broadcasts in
+    // sequence to check that each call can safely reuse shared temporary storage.
+    let lane = ctx.index;
+    let last = WORKGROUP_SIZE - 1u;
+    let count = count_true(lane % 2u == 0u, ctx);
+    let scalar = broadcast_i32(-i32(lane), last, ctx);
+    let pair = broadcast_vec2f(vec2f(f32(lane), 0.5), 0u, ctx);
+    let quad = broadcast_vec4u(vec4u(lane, lane + 1u, lane + 2u, lane + 3u), last, ctx);
+    let last_voted = any_true(lane == last, ctx);
+    let forwarded = broadcast_u32(select(0u, count, lane == last), last, ctx);
+    return vec4(
+            (count == (WORKGROUP_SIZE + 1u) / 2u) & (forwarded == count),
+            scalar == -i32(last),
+            all(pair == vec2f(0.0, 0.5)),
+            all(quad == vec4u(last, last + 1u, last + 2u, last + 3u)) & last_voted,
+        );
+}

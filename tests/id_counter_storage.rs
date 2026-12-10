@@ -57,10 +57,8 @@ fn dispatch(
             })
             .collect();
 
-        let workgroup_size_name = wesl::mangler::EscapeMangler.mangle(
-            &"nibe_gpu::workgroup::context".parse().unwrap(),
-            "WORKGROUP_SIZE",
-        );
+        let workgroup_size_name = wesl::mangler::EscapeMangler
+            .mangle(&"workgroup::context".parse().unwrap(), "WORKGROUP_SIZE");
         let mut constants = vec![(workgroup_size_name.as_str(), WORKGROUP_SIZE as f64)];
         constants.extend(
             overrides
@@ -245,6 +243,7 @@ fn check_invariants(capacity: u32, outcome: &Outcome) -> u32 {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn storage_id_counter_with_room_grants_every_request() {
     for subgroups in subgroup_modes() {
         let total = total_requested();
@@ -255,6 +254,7 @@ fn storage_id_counter_with_room_grants_every_request() {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn storage_id_counter_runs_out_across_workgroups() {
     for subgroups in subgroup_modes() {
         let capacity = total_requested() / 2 + 3;
@@ -274,6 +274,7 @@ fn tally(values: impl IntoIterator<Item = u32>) -> BTreeMap<u32, usize> {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn module_example_compacts_nonzero_values() {
     // Every third value is zero; `output` has room for exactly the rest.
     let input: Vec<u32> = (0..1000u32)
@@ -297,6 +298,7 @@ fn module_example_compacts_nonzero_values() {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn module_example_reports_a_short_output() {
     // Room for 100 of the 1000 values. Fifteen workgroups bring 64 values and
     // the last brings 40, so whichever arrives first is admitted whole and

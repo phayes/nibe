@@ -1,5 +1,5 @@
 {% set functions = ["reduce_online_covariance", "reduce_online_covariance_fast"] %}
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 {% for t in types(kind="float") %}
 import nibe_gpu::stats::online::OnlineCovariance_{{ t.name }};
 import nibe_gpu::stats::workgroup::{reduce_online_covariance_{{ t.name }}, reduce_online_covariance_fast_{{ t.name }}};

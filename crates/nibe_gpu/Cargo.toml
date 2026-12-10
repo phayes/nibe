@@ -11,10 +11,14 @@ publish = false
 
 [dependencies]
 wesl-core = "0.1.0"
+# Nibe's shaders import `workgroup::...`; the generated package lists it as a
+# dependency, so consumers need it registered too.
+workgroup = "0.1"
 
 [build-dependencies]
 wesl = { version = "=0.6.0", features = ["package"] }
+workgroup = "0.1"
 
 [dev-dependencies]
 wesl = "=0.6.0"
-naga = { git = "https://github.com/phayes/wgpu", rev = "644baca7df94cbb4f20115c440abb5247a1f211b", features = ["wgsl-in"] }
+naga = { version = "31.0.1", features = ["wgsl-in"] }

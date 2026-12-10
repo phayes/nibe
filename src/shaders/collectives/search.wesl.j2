@@ -14,8 +14,8 @@
 //! buffer and writes the position once:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collections::search::{
 //!     sorted_search_begin,
 //!     sorted_search_done,
@@ -112,7 +112,7 @@
 // becomes the next window. A window no wider than the workgroup has empty gaps,
 // so it finishes in one round. Every product below stays within `size`.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collections::search::SortedSearch;
 import nibe_gpu::collectives::vote::count_true;
 
@@ -204,7 +204,6 @@ public fn workgroup_search_probe(search: SortedSearch, ctx: WorkgroupContext) ->
 {{ step_duties() }}
 ///
 {{ step_resources() }}
-{{ scratch("bits") }}
 public fn workgroup_search_step(search: SortedSearch, before: bool, ctx: WorkgroupContext) -> SortedSearch {
     require_workgroup_config();
     let round = round_layout(search);
@@ -236,7 +235,6 @@ public fn workgroup_search_step(search: SortedSearch, before: bool, ctx: Workgro
 ///
 {{ step_resources() }}
 {{ variant("workgroup_search_lower_step", type=t) }}
-{{ scratch("bits") }}
 public fn workgroup_search_lower_step_{{ t.name }}(search: SortedSearch, key: {{ t.wgsl }}, value: {{ t.wgsl }}, ctx: WorkgroupContext) -> SortedSearch {
     return workgroup_search_step(search, key < value, ctx);
 }
@@ -262,7 +260,6 @@ public fn workgroup_search_lower_step_{{ t.name }}(search: SortedSearch, key: {{
 ///
 {{ step_resources() }}
 {{ variant("workgroup_search_upper_step", type=t) }}
-{{ scratch("bits") }}
 public fn workgroup_search_upper_step_{{ t.name }}(search: SortedSearch, key: {{ t.wgsl }}, value: {{ t.wgsl }}, ctx: WorkgroupContext) -> SortedSearch {
     return workgroup_search_step(search, key <= value, ctx);
 }

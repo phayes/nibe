@@ -14,6 +14,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'wesl.toml'
+      - 'niffer.toml'
       - '.github/workflows/tint.yml'
   pull_request:
     paths: *paths
@@ -21,7 +22,7 @@ permissions:
   contents: read
 jobs:
   tint:
-    # Check every exported shader with Tint, Chrome's WGSL compiler, for errors
+    # Check every exported library module, fixture and shader test with Tint, Chrome's WGSL compiler, for errors
     # that Naga (used by the CI workflow) may miss. Use the runner's preinstalled
     # Chrome with a CPU-based WebGPU adapter; no physical GPU is needed.
     runs-on: ubuntu-latest
@@ -36,3 +37,9 @@ jobs:
         run: cargo run --locked -- emit-wgsl "$RUNNER_TEMP/wgsl"
       - name: Check with Tint in headless Chrome
         run: python3 tools/tint-check/check.py "$RUNNER_TEMP/wgsl"
+      - name: Install niffer
+        run: cargo install --locked --git https://github.com/phayes/niffer niffer
+      - name: Emit shader tests as WGSL
+        run: niffer export-wgsl "$RUNNER_TEMP/wgsl-tests"
+      - name: Check shader tests with Tint in headless Chrome
+        run: python3 tools/tint-check/check.py "$RUNNER_TEMP/wgsl-tests"

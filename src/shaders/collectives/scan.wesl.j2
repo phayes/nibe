@@ -14,8 +14,8 @@
 //! output buffer:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 //!
 //! @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -49,14 +49,11 @@
 //!   in `nibe_gpu::collectives::reduce`.
 //! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
 //!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-//! - Temporary storage is acquired and released around each call, adding four
-//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
-//!   layout is compatible; otherwise the workgroup path is used.
 
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::arena::{Allocation, allocation_ok};
 
 /// One lane's result from `inclusive_scan_sum_total_u32`.
 public struct ScanTotal {
@@ -237,19 +234,19 @@ fn subgroup_inclusive_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, rank: u32) -> {
 /// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn {{ kind }}_scan_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: WorkgroupContext) -> {{ t.wgsl }} {
-    let first = scratch_acquire({{ "WORKGROUP_SIZE" if t.lanes == 1 else "4u * WORKGROUP_SIZE" }}, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire({{ "WORKGROUP_SIZE" if t.lanes == 1 else "4u * WORKGROUP_SIZE" }}, ctx);
+    if !allocation_ok(region) {
         return {{ t.wgsl }}();
     }
-    let result = {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, ctx: WorkgroupContext, first: u32) -> {{ t.wgsl }} {
+fn {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, ctx: WorkgroupContext, region: Allocation) -> {{ t.wgsl }} {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -351,19 +348,19 @@ fn {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, ctx: Workg
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return ScanTotal(0u, 0u);
     }
-    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_total_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> ScanTotal {
+fn inclusive_scan_sum_total_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> ScanTotal {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {

@@ -81,8 +81,8 @@ impl Variant {
 }
 
 const PRELUDE: &str = r#"
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{
     Histogram, histogram_begin, histogram_add, histogram_finish,
     histogram_read, histogram_claim_start, histogram_claim,
@@ -476,11 +476,11 @@ impl Gpu {
         };
         let constants = [
             (
-                library("nibe_gpu::workgroup::context", "WORKGROUP_SIZE")?,
+                library("workgroup::context", "WORKGROUP_SIZE")?,
                 config.workgroup_size,
             ),
             (
-                library("nibe_gpu::workgroup::scratch", "ATOMIC_SCRATCH_SIZE")?,
+                library("workgroup::scratch", "ATOMIC_SCRATCH_SIZE")?,
                 config.words,
             ),
             ("BINS".to_string(), config.bins),

@@ -161,6 +161,7 @@ fn run(keys: &[u32]) -> (Vec<u32>, Vec<u32>) {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn storage_hash_map_races_across_workgroups() {
     let keys = test_keys();
     let (words, results) = run(&keys);

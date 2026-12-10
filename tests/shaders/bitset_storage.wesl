@@ -1,6 +1,4 @@
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::bitset_none;
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear, bitset_try_set};
 
 // Several workgroups racing over one storage buffer, which shader tests (one
@@ -28,7 +26,6 @@ struct Results {
 
 // Dispatch four workgroups: 256 invocations compete for 100 bits in each
 // bitset, and all set the shared bit.
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn claim(@builtin(global_invocation_id) id: vec3u) {
     results.claimed[id.x] = bitset_claim(&words, FIRST_WORD, BITS, id.x % BITS);
@@ -42,7 +39,6 @@ fn claim(@builtin(global_invocation_id) id: vec3u) {
 
 // Dispatch four workgroups after `claim`: every invocation clears the shared
 // bit.
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn release() {
     if bitset_try_clear(&words, SHARED_WORD, SHARED_BIT) {

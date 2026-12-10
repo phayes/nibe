@@ -19,15 +19,15 @@ workgroups using that counter. Use `id_counter_take` when invocations need
 to allocate independently, without collective participation.
 
 If every lane simply needs its own index, use `WorkgroupContext.index` from
-`nibe_gpu::workgroup::context`. For one index per invocation across a dispatch,
-see `linear_invocation_index` in `nibe_gpu::workgroup::dispatch`.
+`workgroup::context`. For one index per invocation across a dispatch,
+see `linear_invocation_index` in `nibe_gpu::dispatch`.
 
 This entry point packs the nonzero values of `input` into the start of `output`,
 in an unspecified order, and stores how many it kept:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::allocate::allocate_ranges;
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
@@ -186,8 +186,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="allocate_ranges_ordered" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::allocate::allocate_ranges_ordered">
@@ -209,8 +207,8 @@ Workgroup collectives that share one lane's value with every lane.
 This example overwrites every lane's value with the value the last lane read:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::broadcast::broadcast_u32;
 
 @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -405,13 +403,14 @@ Every bit of `value` arrives unchanged.
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin, with the histogram kept in
-Nibe's workgroup scratch memory. Create a histogram, count and claim, then
+the shared workgroup scratch memory of `workgroup::scratch`. Create a histogram, count and claim, then
 release it. You pass only the histogram's handle.
 
 `histogram_create` takes the histogram's counts and claim cursors from the
-stack end of `atomic_scratch` (see `nibe_gpu::workgroup::scratch`): release
+stack end of `atomic_scratch` (see `workgroup::scratch`): release
 histograms in reverse creation order, after any stack regions acquired
-since. To place a histogram in your own array, use
+since. The handle is a `ScratchHistogram`, which records the histogram's
+`atomic_scratch` allocation. To place a histogram in your own array, use
 `nibe_gpu::collectives::raw::histogram`, which declares the `Histogram` and
 `BinRange` types and explains bins, ranges, and each step's rules; they
 apply here too.
@@ -425,7 +424,7 @@ fails when the buffer lacks room, and records the shortfall that
 import nibe_gpu::collectives::histogram::{
     histogram, histogram_create, histogram_ok, histogram_release,
 };
-import nibe_gpu::workgroup::context::WorkgroupContext;
+import workgroup::context::WorkgroupContext;
 
 // Returns how many invocations share this invocation's low four bits, or 0
 // if the histogram can't be created.
@@ -441,14 +440,45 @@ fn digit_count(key: u32, ctx: WorkgroupContext) -> u32 {
 }
 ```
 
-**Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+**Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+### ScratchHistogram
+
+A histogram in `atomic_scratch`. Create one with `histogram_create`.
+
+<div class="nibe-variants" data-family="ScratchHistogram" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::ScratchHistogram">
+
+#### `nibe_gpu::collectives::histogram::ScratchHistogram`
+
+```wgsl
+public struct ScratchHistogram {
+    region: Allocation,
+    bins: u32,
+}
+```
+
+Fields:
+
+- `region: Allocation`
+
+  The `atomic_scratch` words holding the `bins` counts, then the `bins`
+  claim cursors. A failed allocation for a histogram that could not be
+  created.
+
+- `bins: u32`
+
+  The number of bins, at least `1`.
+
+</div>
+
+</div>
 
 ### histogram
 
 Counts one item per invocation in bin `bin` and returns bin `query`'s range;
 as the raw module's `histogram`. Workgroup collective; compute stage only.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="histogram" data-axes="">
 
@@ -457,8 +487,7 @@ as the raw module's `histogram`. Workgroup collective; compute stage only.
 #### `nibe_gpu::collectives::histogram::histogram`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram(h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
+public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
 </div>
@@ -470,8 +499,6 @@ public fn histogram(h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -
 Counts one item in bin `bin`; as the raw module's `histogram_add`.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_add" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_add">
@@ -479,8 +506,7 @@ Invocation-local.
 #### `nibe_gpu::collectives::histogram::histogram_add`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_add(h: Histogram, bin: u32)
+public fn histogram_add(h: ScratchHistogram, bin: u32)
 ```
 
 </div>
@@ -492,8 +518,6 @@ public fn histogram_add(h: Histogram, bin: u32)
 Starts a count with every bin at zero; as the raw module's
 `histogram_begin`. Workgroup collective; compute stage only.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_begin" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_begin">
@@ -501,8 +525,7 @@ Starts a count with every bin at zero; as the raw module's
 #### `nibe_gpu::collectives::histogram::histogram_begin`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_begin(h: Histogram, ctx: WorkgroupContext)
+public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -514,8 +537,6 @@ public fn histogram_begin(h: Histogram, ctx: WorkgroupContext)
 Claims the next output slot in bin `bin`'s range; as the raw module's
 `histogram_claim`. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_claim" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim">
@@ -523,8 +544,7 @@ Claims the next output slot in bin `bin`'s range; as the raw module's
 #### `nibe_gpu::collectives::histogram::histogram_claim`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_claim(h: Histogram, bin: u32) -> u32
+public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32
 ```
 
 </div>
@@ -537,8 +557,6 @@ Starts claiming output slots, using the cursors `histogram_create` set
 aside; as the raw module's `histogram_claim_start`. Workgroup collective;
 compute stage only.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_claim_start" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim_start">
@@ -546,8 +564,7 @@ compute stage only.
 #### `nibe_gpu::collectives::histogram::histogram_claim_start`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_claim_start(h: Histogram, ctx: WorkgroupContext)
+public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -566,8 +583,6 @@ zero: start counting with `histogram_begin`, or count once with
 `histogram`. Check the result with `histogram_ok`; on failure nothing is
 allocated and the shortfall is recorded. Uses two workgroup barriers.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_create" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_create">
@@ -575,8 +590,7 @@ allocated and the shortfall is recorded. Uses two workgroup barriers.
 #### `nibe_gpu::collectives::histogram::histogram_create`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> Histogram
+public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram
 ```
 
 </div>
@@ -588,8 +602,6 @@ public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> Histogram
 Finishes a count so bins can be read; as the raw module's
 `histogram_finish`. Workgroup collective; compute stage only.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_finish" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_finish">
@@ -597,8 +609,7 @@ Finishes a count so bins can be read; as the raw module's
 #### `nibe_gpu::collectives::histogram::histogram_finish`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_finish(h: Histogram, ctx: WorkgroupContext)
+public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -616,8 +627,8 @@ Returns true if `h` is a histogram `histogram_create` succeeded in creating.
 #### `nibe_gpu::collectives::histogram::histogram_ok`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn histogram_ok(h: Histogram) -> bool
+@must_use
+public fn histogram_ok(h: ScratchHistogram) -> bool
 ```
 
 </div>
@@ -629,8 +640,6 @@ public fn histogram_ok(h: Histogram) -> bool
 Returns bin `query`'s range; as the raw module's `histogram_read`.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="histogram_read" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_read">
@@ -638,8 +647,8 @@ Invocation-local.
 #### `nibe_gpu::collectives::histogram::histogram_read`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn histogram_read(h: Histogram, query: u32) -> BinRange
+@must_use
+public fn histogram_read(h: ScratchHistogram, query: u32) -> BinRange
 ```
 
 </div>
@@ -648,14 +657,15 @@ public fn histogram_read(h: Histogram, query: u32) -> BinRange
 
 ### histogram_release
 
-Frees the histogram `h`. Workgroup collective; compute stage only.
+Frees the histogram `h` and returns true, or returns false and frees
+nothing if `atomic_scratch_release` rejects its region. Workgroup
+collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same `h`, the
 most recently created histogram or stack region of `atomic_scratch` still
 live, passing the entry point's `ctx` unchanged, after finishing with it.
-Never pass a failed handle. Uses two workgroup barriers.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+Never pass a failed handle. Uses two workgroup barriers. The result is
+workgroup-uniform.
 
 <div class="nibe-variants" data-family="histogram_release" data-axes="">
 
@@ -664,8 +674,7 @@ Never pass a failed handle. Uses two workgroup barriers.
 #### `nibe_gpu::collectives::histogram::histogram_release`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn histogram_release(h: Histogram, ctx: WorkgroupContext)
+public fn histogram_release(h: ScratchHistogram, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -722,20 +731,19 @@ of items counted. An empty histogram returns zero for both fields.
 <h3 id="collectives-raw-histogram-set-up-the-pool-and-pipeline">Set up the pool and pipeline</h3>
 
 
-The module requires WGSL's `unrestricted_pointer_parameters` language feature
-and a compiler that supports it. Enable the WESL flag of the same name to make
-its declarations available.
+The module requires a compiler that supports WGSL's
+`unrestricted_pointer_parameters` language feature.
 
-The histogram's storage, called the pool here, is the shared workgroup buffer
-of `nibe_gpu::workgroup::scratch`: an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`. Describe the
-part you want to use with `Histogram(first, bins)`. Both arguments are
-measured in words: `Histogram(0u, 16u)` uses words 0 through 15 for 16 bins.
-Choose the words yourself, as the examples below do, or take them from an
-arena with `arena_acquire` so the rest of the buffer stays free for other
-code. Declaring a descriptor does not initialize its storage; the counting
-functions do that. For the library-owned `atomic_scratch` buffer, acquire
-regions with `atomic_scratch_acquire` and release them with
-`atomic_scratch_release`; both are in `workgroup::scratch`.
+- Storage: pass a workgroup `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` as the pool.
+- Region: `Histogram(first, bins)` selects the starting word and number of
+  bins. Each bin needs one count word; `Histogram(0u, 16u)` selects words
+  0 through 15.
+- Allocation: choose a region yourself or use `arena_acquire` and the
+  returned allocation's `first`. For `workgroup::scratch::atomic_scratch`,
+  use `atomic_scratch_acquire` and `atomic_scratch_release` from
+  `workgroup::scratch`.
+- Initialization: the counting functions initialize storage; declaring a
+  descriptor does not.
 
 Pipeline configuration, exposed by the examples below:
 
@@ -748,7 +756,7 @@ Pipeline configuration, exposed by the examples below:
 The pool uses `4 * ATOMIC_SCRATCH_SIZE` bytes of workgroup storage, rounded
 up to a multiple of 16 for the device limit. With `subgroups` enabled, the module also uses a
 4-byte workgroup variable that counts as 16 bytes toward that limit.
-See `nibe_gpu::workgroup::context` for workgroup configuration and subgroup setup.
+See `workgroup::context` for workgroup configuration and subgroup setup.
 
 
 <h3 id="collectives-raw-histogram-count-one-item-per-invocation">Count one item per invocation</h3>
@@ -764,24 +772,24 @@ writes all 16 counts. Dispatch exactly one workgroup and set
 are not processed.
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
     Histogram, histogram, histogram_read,
 };
 
-import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+import workgroup::arena::allocation_ok;
 
 @group(0) @binding(0) var<storage, read> keys: array<u32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<u32, 16>;
 
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
-    let first = atomic_scratch_acquire(16u, ctx);
-    if first == ARENA_EXHAUSTED { return; }
-    let digits = Histogram(first, 16u);
+    let region = atomic_scratch_acquire(16u, ctx);
+    if !allocation_ok(region) { return; }
+    let digits = Histogram(region.first, 16u);
     var digit = 16u;
     if ctx.index < arrayLength(&keys) {
         digit = keys[ctx.index] & 15u;
@@ -792,7 +800,7 @@ fn main(ctx: WorkgroupContext) {
     for (var bin = ctx.index; bin < 16u; bin += WORKGROUP_SIZE) {
         counts[bin] = histogram_read(&atomic_scratch, digits, bin).count;
     }
-    atomic_scratch_release(first, ctx);
+    atomic_scratch_release(region, ctx);
 }
 ```
 
@@ -818,9 +826,9 @@ writes all 16 counts. Dispatch exactly one workgroup and set
 `ATOMIC_SCRATCH_SIZE` to at least 16.
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_begin,
@@ -885,9 +893,9 @@ for at least two entries per edge, an upper bound on the number of counted
 endpoints, and keep that bound below $`2^{32}`$.
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_add,
@@ -960,7 +968,6 @@ not control branches or loops containing collectives.
 `histogram_add`, `histogram_read`, and `histogram_claim` can run independently
 in each invocation. The collective calls supply the barriers between phases;
 you do not need a barrier between individual adds, reads, or claims.
-`histogram_claim_start` uses two workgroup barriers to prepare the cursors.
 Claims reserve indices only: if invocations subsequently read each other's
 output writes, synchronize those writes for the output's address space.
 
@@ -993,7 +1000,6 @@ The result of a histogram query for one bin.
 #### `nibe_gpu::collectives::raw::histogram::BinRange`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct BinRange {
     start: u32,
     count: u32,
@@ -1027,7 +1033,6 @@ A histogram's place in the pool: `bins` words starting at word
 #### `nibe_gpu::collectives::raw::histogram::Histogram`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct Histogram {
     first: u32,
     bins: u32,
@@ -1089,7 +1094,6 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 #### `nibe_gpu::collectives::raw::histogram::histogram`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
 
@@ -1115,7 +1119,6 @@ Invocation-local; compute stage only.
 #### `nibe_gpu::collectives::raw::histogram::histogram_add`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32)
 ```
 
@@ -1146,7 +1149,6 @@ counts in `h`'s words can no longer be read.
 #### `nibe_gpu::collectives::raw::histogram::histogram_begin`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
@@ -1179,7 +1181,6 @@ Invocation-local; compute stage only.
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32
 ```
 
@@ -1213,7 +1214,6 @@ barriers: the first releases whatever last used the cursors' words.
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim_start`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
 ```
 
@@ -1249,7 +1249,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 #### `nibe_gpu::collectives::raw::histogram::histogram_finish`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
 
@@ -1281,7 +1280,6 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 #### `nibe_gpu::collectives::raw::histogram::histogram_read`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange
 ```
 
@@ -1764,8 +1762,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_and" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_and_i32">
@@ -1833,8 +1829,6 @@ Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scra
 or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_argmax" data-axes="type">
 
@@ -1957,8 +1951,6 @@ or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_argmin" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_f32">
@@ -2057,8 +2049,6 @@ The caller must:
 
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_max" data-axes="type">
 
@@ -2392,8 +2382,6 @@ The caller must:
 
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_min" data-axes="type">
 
@@ -2740,8 +2728,6 @@ Each lane passes the range of its own data:
 
 Both fields of the result are workgroup-uniform, so they can control a branch
 or loop that calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_min_max" data-axes="type">
 
@@ -3219,8 +3205,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_or" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_or_i32">
@@ -3273,8 +3257,6 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_product" data-axes="type">
 
@@ -3348,8 +3330,6 @@ The caller must:
 
 The result is workgroup-uniform, so it can control a branch or loop that
 calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_sum" data-axes="type">
 
@@ -3728,8 +3708,6 @@ Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scra
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_sum_count" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_f32">
@@ -3820,8 +3798,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_xor" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_xor_i32">
@@ -3875,8 +3851,8 @@ This example turns per-lane item counts into starting offsets in a packed
 output buffer:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 
 @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -3910,9 +3886,6 @@ Usage notes:
   in `nibe_gpu::collectives::reduce`.
 - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-- Temporary storage is acquired and released around each call, adding four
-  workgroup barriers. Subgroup paths reduce the cross-lane work when the
-  layout is compatible; otherwise the workgroup path is used.
 
 ### ScanTotal
 
@@ -3957,8 +3930,6 @@ The caller must:
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_max" data-axes="type">
 
@@ -4293,8 +4264,6 @@ The caller must:
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="exclusive_scan_min" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_f32">
@@ -4627,8 +4596,6 @@ The caller must:
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="exclusive_scan_sum" data-axes="type">
 
@@ -4981,8 +4948,6 @@ With one invocation, returns `value` unchanged.
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="inclusive_scan_max" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_f32">
@@ -5294,8 +5259,6 @@ With one invocation, returns `value` unchanged.
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="inclusive_scan_min" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_f32">
@@ -5606,8 +5569,6 @@ With one invocation, returns `value` unchanged.
 
 With `subgroups`, also uses one 4-byte workgroup variable per entry point,
 which counts as 16 bytes toward the device's workgroup storage limit.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum" data-axes="type">
 
@@ -5956,8 +5917,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="inclusive_scan_sum_total_u32" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32">
@@ -5990,8 +5949,8 @@ This example finds where `value` belongs in a sorted segment of a storage
 buffer and writes the position once:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collections::search::{
     sorted_search_begin,
     sorted_search_done,
@@ -6114,8 +6073,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="workgroup_search_lower_step" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_f32">
@@ -6229,8 +6186,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="workgroup_search_step" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_step">
@@ -6274,8 +6229,6 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="workgroup_search_upper_step" data-axes="type">
 
@@ -6343,8 +6296,8 @@ This example sums each row of entries stored row by row, where
 `entry_rows[e]` is the row of entry `e`:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 
 @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;
@@ -6381,9 +6334,6 @@ Usage notes:
 - Results differ between segments, so they are not workgroup-uniform. For a
   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
   `nibe_gpu::collectives::scan`.
-- Temporary storage is acquired and released around each call, adding four
-  workgroup barriers. Subgroup paths reduce the cross-lane work when the
-  layout is compatible; otherwise the workgroup path is used.
 
 ### SegmentScanTotal
 
@@ -6434,8 +6384,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_max" data-axes="type">
 
@@ -6523,8 +6471,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_exclusive_scan_min" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_f32">
@@ -6610,8 +6556,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_sum" data-axes="type">
 
@@ -6704,8 +6648,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_inclusive_scan_max" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_f32">
@@ -6788,8 +6730,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_inclusive_scan_min" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_f32">
@@ -6871,8 +6811,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum" data-axes="type">
 
@@ -6969,8 +6907,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum_total_u32" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32">
@@ -7006,8 +6942,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="segmented_reduce_max" data-axes="type">
 
@@ -7092,8 +7026,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_reduce_min" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_f32">
@@ -7177,8 +7109,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="segmented_reduce_sum" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_f32">
@@ -7257,8 +7187,7 @@ Radix functions sort one key bit per round:
 - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
   and the lane's rank among lanes with the same key, as a `BucketRank`. It
   counts the buckets in a histogram whose storage the caller provides (see
-  `nibe_gpu::collectives::raw::histogram`), so it exists only when the WESL flag
-  `unrestricted_pointer_parameters` is set.
+  `nibe_gpu::collectives::raw::histogram`).
 
 Counting functions compare every pair of keys:
 
@@ -7268,8 +7197,7 @@ Counting functions compare every pair of keys:
 
 To sort more keys than the workgroup has lanes, `sort_segment_u32` sorts a
 segment of a storage buffer into another buffer. It takes pointers to the
-caller's buffers, so it exists only when the WESL flag
-`unrestricted_pointer_parameters` is set.
+caller's buffers.
 
 `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 Ranks are stable: lanes with equal keys keep their `ctx.index` order.
@@ -7284,9 +7212,9 @@ Another pass has already stored in `digit_offsets` where each digit's keys
 begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::Histogram;
 import nibe_gpu::collectives::sort::bucket_rank;
 
@@ -7400,8 +7328,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bucket_rank" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::bucket_rank">
@@ -7409,7 +7335,6 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 #### `nibe_gpu::collectives::sort::bucket_rank`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
@@ -7454,8 +7379,6 @@ Compares `WORKGROUP_SIZE` keys per lane.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_bucket_rank_u32" data-axes="">
 
@@ -7503,8 +7426,6 @@ Compares `WORKGROUP_SIZE` keys per lane.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_sort_rank_u32" data-axes="">
 
@@ -7554,8 +7475,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="sort_rank_bits_u32" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_rank_bits_u32">
@@ -7594,8 +7513,6 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="sort_rank_u32" data-axes="">
 
@@ -7669,8 +7586,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall and returns without accessing either
 segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="sort_segment_u32" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_segment_u32">
@@ -7678,7 +7593,6 @@ segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
 #### `nibe_gpu::collectives::sort::sort_segment_u32`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn sort_segment_u32(src: ptr<storage, array<u32>, read_write>, src_first: u32, dst: ptr<storage, array<u32>, read_write>, dst_first: u32, length: u32, ctx: WorkgroupContext)
 ```
 
@@ -7694,8 +7608,8 @@ This example halves every lane's value until all reach zero, then stores the
 number of rounds that took:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::vote::all_true;
 
 @group(0) @binding(0) var<storage, read_write> values: array<u32>;
@@ -7746,8 +7660,6 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="all_true" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::vote::all_true">
@@ -7783,8 +7695,6 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="any_true" data-axes="">
 
@@ -7822,8 +7732,6 @@ which count as 16 bytes each toward the device's workgroup storage limit.
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="count_true" data-axes="">
 

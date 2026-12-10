@@ -24,9 +24,7 @@ can work together within the same shader.
 
 Nibe is pre-release software. Expect major revisions and breaking API changes
 as WESL evolves, especially around generics and application overrides that
-let applications override constants and globals. The current API is not a
-long-term compatibility guarantee; upgrading Nibe may require changes to
-your shaders and host integration.
+let applications override constants and globals.
 
 ## How to read this book
 
@@ -47,20 +45,8 @@ Nibe. Then use the library reference as you build.
    and return to it when configuring pipelines or composing kernels.
 3. **[Library reference](lib/README.md)** is organized by domain. Browse for
    the operations you need, then check each function's supported types and
-   contract before calling it. You can read these sections in any order;
-   there is no need to work through the reference from beginning to end.
+   contract before calling it.
 
 Keep [Known issues](known_issues.md) nearby when checking behavior on your
 target platform. It records compiler and platform defects that can affect
 documented guarantees and identifies the affected functions.
-
-## Working on Nibe
-
-To add functions, improve documentation, or change the tooling, start with
-the [contributor guide](contributing/index.md). It links to the development
-workflow and guides for shader templates, contracts, tests, and architecture.
-Nibe includes Rust tools for generating, validating, testing, and documenting
-the library.
-
-The [roadmap](dev/roadmap.md) describes planned work. Use the tutorials and
-reference for what the library supports today.

@@ -161,9 +161,7 @@ const min_normal = 1.1754943508222875e-38;
 /// Stays accurate even for angles close to 0 or π. Returns 0 when
 /// `p` or `q` is the same point as `corner`.
 ///
-/// The error is at most about 2.5e-4 radians, and far smaller on most GPUs.
-/// This is the same bound as `angle_between` in `nibe_gpu::math::vector`,
-/// based on WGSL’s accuracy requirement for `atan`.
+/// The error is at most about 2.5e-4 radians.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
 /// least 2^-100, about 7.9e-31.
@@ -217,9 +215,7 @@ const min_normal = 1.1754943508222875e-38;
 /// Each component of the edges `p - corner` and `q - corner` must be no
 /// larger than 2^31, about 2.1e9, in magnitude.
 ///
-/// The error is at most about 2.5e-4 radians, and far smaller on most GPUs.
-/// This is the same bound as `angle_between` in `nibe_gpu::math::vector`,
-/// based on WGSL’s accuracy requirement for `atan`.
+/// The error is at most about 2.5e-4 radians.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
 /// least 2^-38, about 3.6e-12.

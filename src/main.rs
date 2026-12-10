@@ -1,6 +1,6 @@
 //! Generate, document, validate, and test the Nibe WESL shader library.
 //!
-//! Run `nibe --help` for commands. Shader tests run through the niffer crate.
+//! Run `nibe --help` for commands. Shader tests run with the niffer CLI (`niffer test`).
 
 mod check;
 mod cli;
@@ -11,9 +11,8 @@ mod literal;
 mod package;
 mod query;
 mod repository;
-mod scratch;
+mod resolver;
 mod shader;
-mod test_command;
 mod tint;
 mod types;
 mod variant;
@@ -26,12 +25,6 @@ use cli::{Cli, Command};
 /// The library's package name: shaders import it as `nibe_gpu::...`, and it is
 /// published under this name on crates.io and npm.
 const LIBRARY_PACKAGE: &str = "nibe_gpu";
-
-/// The WESL flag for library code that needs WGSL's
-/// `unrestricted_pointer_parameters` language feature, such as functions taking
-/// a pointer to workgroup storage. Shaders built without it lack that code but
-/// compile on WGSL compilers without the feature.
-const POINTERS_FEATURE: &str = "unrestricted_pointer_parameters";
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -48,7 +41,6 @@ fn main() -> anyhow::Result<()> {
                 None => Ok(()),
             }
         }
-        Command::Test { filters, verbose } => test_command::run(&root, &filters, verbose),
         Command::EmitWgsl { dir } => emit::command(&root, &dir),
         Command::Package { target } => package::run(&root, target),
     }

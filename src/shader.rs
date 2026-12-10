@@ -1,27 +1,29 @@
 use anyhow::{Context, Result};
 use std::path::Path;
-use wesl::resolver::{FileResolver, Router};
+use wesl::resolver::Router;
+
+use crate::resolver::{SharedPackages, library_resolver};
 
 /// Resolves Nibe and package imports and compiles WESL modules to WGSL.
 ///
 /// ```no_run
-/// use crate::shader::{Linker, validate};
+/// use crate::shader::Linker;
 /// use std::path::Path;
 ///
 /// # fn main() -> anyhow::Result<()> {
 /// let linker = Linker::with_features(Path::new("shaders"), Path::new("tests/shaders"), &[])?;
-/// let wgsl = linker.link(Path::new("workgroup/context.wesl"))?;
-/// validate(&wgsl)?;
+/// let wgsl = linker.link(Path::new("dispatch_grid_stride.wesl"))?;
 /// # Ok(())
 /// # }
 /// ```
 pub struct Linker {
-    compiler: wesl::Compiler<Router>,
+    compiler: wesl::Compiler<SharedPackages<Router>>,
 }
 
 impl Linker {
-    /// Creates a linker where `nibe_gpu::...` imports come from `library` and
-    /// `package::...` imports come from `package`, with explicit WESL flags, such
+    /// Creates a linker where `nibe_gpu::...` imports come from `library`,
+    /// `package::...` imports come from `package`, and `workgroup::...` imports
+    /// come from the bundled `workgroup` package, with explicit WESL flags, such
     /// as `&[("subgroups", true)]` for `@if(subgroups)`. Flags not listed are off.
     pub fn with_features(
         library: &Path,
@@ -44,9 +46,7 @@ impl Linker {
         features: &[(&str, bool)],
         keep_main: bool,
     ) -> Result<Self> {
-        let mut router = Router::new();
-        router.mount_resolver(crate::LIBRARY_PACKAGE.parse()?, FileResolver::new(library));
-        router.mount_resolver("package".parse()?, FileResolver::new(package));
+        let resolver = library_resolver(library, package);
         let mut options = wesl::CompileOptions {
             keep_main,
             ..Default::default()
@@ -55,7 +55,7 @@ impl Linker {
             options.features.set(name, enabled);
         }
         Ok(Self {
-            compiler: wesl::Compiler::new_with_resolver(options, router),
+            compiler: wesl::Compiler::new_with_resolver(options, resolver),
         })
     }
 
@@ -80,6 +80,7 @@ impl Linker {
     }
 }
 
+#[cfg(test)]
 /// Parses WGSL source with Naga, without validating it.
 ///
 /// Fails with Naga's annotated diagnostic if the source does not parse.
@@ -87,12 +88,14 @@ pub fn parse(wgsl: &str) -> Result<naga::Module> {
     naga::front::wgsl::parse_str(wgsl).map_err(|e| anyhow::anyhow!("{}", e.emit_to_string(wgsl)))
 }
 
+#[cfg(test)]
 /// Parses and validates WGSL without optional GPU capabilities.
 /// Returns the module, or an error for invalid source.
 pub fn validate(wgsl: &str) -> Result<naga::Module> {
     validate_with(wgsl, naga::valid::Capabilities::empty()).map(|(module, _)| module)
 }
 
+#[cfg(test)]
 /// Parses and validates WGSL with the allowed optional GPU capabilities.
 /// Returns the module and analysis, including each function's global usage.
 /// Returns an error for invalid source or use of a disallowed capability.

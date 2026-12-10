@@ -5,27 +5,20 @@
 #![allow(dead_code)]
 
 use std::{path::Path, sync::mpsc};
-use wesl::resolver::{FileResolver, Router};
+
+#[path = "../../src/resolver.rs"]
+mod resolver;
 
 /// Links the fixture `tests/shaders/<fixture>.wesl` against the generated
-/// library and returns its WGSL. The `unrestricted_pointer_parameters` flag is
-/// always on; `subgroups` sets the flag of that name.
+/// library and the `workgroup` package, and returns its WGSL. `subgroups` sets
+/// the WESL flag of that name.
 ///
 /// Panics if the fixture or the library fails to link.
 pub fn link_fixture(fixture: &str, subgroups: bool) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut resolver = Router::new();
-    resolver.mount_resolver(
-        "nibe_gpu".parse().unwrap(),
-        FileResolver::new(root.join("shaders")),
-    );
-    resolver.mount_resolver(
-        "package".parse().unwrap(),
-        FileResolver::new(root.join("tests/shaders")),
-    );
+    let resolver = resolver::library_resolver(&root.join("shaders"), &root.join("tests/shaders"));
     let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
     let flags = &mut compiler.options.features.flags;
-    flags.insert("unrestricted_pointer_parameters".into(), true.into());
     flags.insert("subgroups".into(), subgroups.into());
     compiler
         .compile_module(&format!("package::{fixture}").parse().unwrap())

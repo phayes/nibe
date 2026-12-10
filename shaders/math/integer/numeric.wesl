@@ -32,10 +32,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns the greatest common divisor of `a` and `b`: the largest positive
 /// integer that divides both without a remainder, with zero handled as below.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -51,10 +49,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns the greatest common divisor of `a` and `b`: the largest positive
 /// integer that divides both without a remainder, with zero handled as below.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
 /// incorrect results for `u32` remainder: the amount left over after dividing
@@ -93,10 +89,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -114,10 +108,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
 /// incorrect results for `u32` remainder: the amount left over after dividing
@@ -138,10 +130,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -159,10 +149,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
 /// incorrect results for `u32` remainder: the amount left over after dividing
@@ -183,10 +171,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -204,10 +190,8 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input
-/// (its value without a minus sign). Returns `0` when both inputs are `0`.
-///
-/// Runs a loop of at most 46 steps per component.
+/// If either input is `0`, returns the absolute value of the other input.
+/// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
 /// incorrect results for `u32` remainder: the amount left over after dividing
@@ -232,8 +216,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
 ///
-/// Runs a loop of at most 46 steps per component.
-///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
 /// Returns the unsigned type `u32` so results above `2147483647` fit:
@@ -254,11 +236,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
 ///
-/// Runs a loop of at most 46 steps per component.
-///
 /// @family lcm
 /// @variant type=u32
 @must_use public fn lcm_u32(a: u32, b: u32) -> u32 {
+    // The gcd call takes at most 46 steps per component.
     // Divide out the common factor before multiplying to avoid overflow in
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
@@ -278,8 +259,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// If the true multiple exceeds `4294967295`, returns its remainder after division
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
-///
-/// Runs a loop of at most 46 steps per component.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -303,11 +282,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
 ///
-/// Runs a loop of at most 46 steps per component.
-///
 /// @family lcm
 /// @variant type=vec2u
 @must_use public fn lcm_vec2u(a: vec2u, b: vec2u) -> vec2u {
+    // The gcd call takes at most 46 steps per component.
     // Divide out the common factor before multiplying to avoid overflow in
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
@@ -327,8 +305,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// If the true multiple exceeds `4294967295`, returns its remainder after division
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
-///
-/// Runs a loop of at most 46 steps per component.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -352,11 +328,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
 ///
-/// Runs a loop of at most 46 steps per component.
-///
 /// @family lcm
 /// @variant type=vec3u
 @must_use public fn lcm_vec3u(a: vec3u, b: vec3u) -> vec3u {
+    // The gcd call takes at most 46 steps per component.
     // Divide out the common factor before multiplying to avoid overflow in
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
@@ -376,8 +351,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// If the true multiple exceeds `4294967295`, returns its remainder after division
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
-///
-/// Runs a loop of at most 46 steps per component.
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
@@ -401,11 +374,10 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 /// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
 ///
-/// Runs a loop of at most 46 steps per component.
-///
 /// @family lcm
 /// @variant type=vec4u
 @must_use public fn lcm_vec4u(a: vec4u, b: vec4u) -> vec4u {
+    // The gcd call takes at most 46 steps per component.
     // Divide out the common factor before multiplying to avoid overflow in
     // the intermediate value. When both inputs are zero, use a divisor of one
     // to avoid division by zero; the product still gives the required zero.
@@ -420,8 +392,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires `n` to be zero or positive in every component.
 ///
-/// Runs a loop of exactly 16 steps.
-///
 /// @family isqrt
 /// @variant type=i32
 @must_use public fn isqrt_i32(n: i32) -> i32 {
@@ -430,8 +400,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 
 /// Returns the square root of `n` rounded down to an integer: the largest
 /// integer whose square is at most `n`. The result is exact.
-///
-/// Runs a loop of exactly 16 steps.
 ///
 /// @family isqrt
 /// @variant type=u32
@@ -459,8 +427,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires `n` to be zero or positive in every component.
 ///
-/// Runs a loop of exactly 16 steps.
-///
 /// @family isqrt
 /// @variant type=vec2i
 @must_use public fn isqrt_vec2i(n: vec2i) -> vec2i {
@@ -471,8 +437,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// integer whose square is at most `n`. The result is exact.
 ///
 /// Works on each component separately.
-///
-/// Runs a loop of exactly 16 steps.
 ///
 /// @family isqrt
 /// @variant type=vec2u
@@ -500,8 +464,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires `n` to be zero or positive in every component.
 ///
-/// Runs a loop of exactly 16 steps.
-///
 /// @family isqrt
 /// @variant type=vec3i
 @must_use public fn isqrt_vec3i(n: vec3i) -> vec3i {
@@ -512,8 +474,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// integer whose square is at most `n`. The result is exact.
 ///
 /// Works on each component separately.
-///
-/// Runs a loop of exactly 16 steps.
 ///
 /// @family isqrt
 /// @variant type=vec3u
@@ -541,8 +501,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires `n` to be zero or positive in every component.
 ///
-/// Runs a loop of exactly 16 steps.
-///
 /// @family isqrt
 /// @variant type=vec4i
 @must_use public fn isqrt_vec4i(n: vec4i) -> vec4i {
@@ -553,8 +511,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// integer whose square is at most `n`. The result is exact.
 ///
 /// Works on each component separately.
-///
-/// Runs a loop of exactly 16 steps.
 ///
 /// @family isqrt
 /// @variant type=vec4u
@@ -579,8 +535,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// Runs a loop of at most 32 steps per component.
-///
 /// If the power does not fit in `i32`, it wraps modulo 2^32,
 /// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
 /// For example, `2` to the power `31` returns `-2147483648`.
@@ -596,8 +550,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns `base` raised to the unsigned whole-number power `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
-///
-/// Runs a loop of at most 32 steps per component.
 ///
 /// If the power exceeds `4294967295`, returns its remainder after division by
 /// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
@@ -628,8 +580,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// Runs a loop of at most 32 steps per component.
-///
 /// If the power does not fit in `i32`, it wraps modulo 2^32,
 /// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
 /// For example, `2` to the power `31` returns `-2147483648`.
@@ -648,8 +598,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// Runs a loop of at most 32 steps per component.
-///
 /// If the power exceeds `4294967295`, returns its remainder after division by
 /// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
 ///
@@ -664,8 +612,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
-///
-/// Runs a loop of at most 32 steps per component.
 ///
 /// If the power does not fit in `i32`, it wraps modulo 2^32,
 /// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
@@ -684,8 +630,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
-///
-/// Runs a loop of at most 32 steps per component.
 ///
 /// If the power exceeds `4294967295`, returns its remainder after division by
 /// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
@@ -706,8 +650,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// Runs a loop of at most 32 steps per component.
-///
 /// If the power does not fit in `i32`, it wraps modulo 2^32,
 /// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
 /// For example, `2` to the power `31` returns `-2147483648`.
@@ -725,8 +667,6 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
-///
-/// Runs a loop of at most 32 steps per component.
 ///
 /// If the power exceeds `4294967295`, returns its remainder after division by
 /// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.

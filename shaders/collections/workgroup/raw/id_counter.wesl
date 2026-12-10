@@ -13,11 +13,11 @@
 //!
 //! ### Set up a counter
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL feature of the same name. The functions run in
-//! compute shaders only, and take a pointer to an
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature. The functions run in compute
+//! shaders only, and take a pointer to an
 //! `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where `ATOMIC_SCRATCH_SIZE` comes
-//! from `nibe_gpu::workgroup::scratch`: usually `atomic_scratch` itself, or
+//! from `workgroup::scratch`: usually `atomic_scratch` itself, or
 //! your own array of exactly that type.
 //!
 //! `IdCounter(next_word, refused_word, capacity)` names two distinct words of
@@ -65,13 +65,9 @@
 //!
 //! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::WorkgroupContext;
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-@if(unrestricted_pointer_parameters)
+import workgroup::context::WorkgroupContext;
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::allocate::allocate_ranges;
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::broadcast::{
     broadcast_u32,
     broadcast_vec2u,
@@ -89,7 +85,6 @@ import nibe_gpu::collectives::broadcast::{
 ///
 /// Requires `next_word` and `refused_word` to be different words inside the
 /// buffer. See the module's "Set up a counter" section.
-@if(unrestricted_pointer_parameters)
 public struct IdCounter {
     /// Buffer index of the word that holds the lowest ID not yet handed out.
     next_word: u32,
@@ -103,7 +98,6 @@ public struct IdCounter {
 }
 
 /// IDs granted by `id_counter_take_up_to`.
-@if(unrestricted_pointer_parameters)
 public struct IdCounterGrant {
     /// The first ID. The grant is `first` up to, but not including,
     /// `first + count`. `id_counter_none` when `count` is `0`.
@@ -115,7 +109,6 @@ public struct IdCounterGrant {
 
 /// The sentinel returned when a request receives no IDs. Never a valid
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
-@if(unrestricted_pointer_parameters)
 public const id_counter_none: u32 = 0xffffffffu;
 
 /// Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
@@ -126,10 +119,8 @@ public const id_counter_none: u32 = 0xffffffffu;
 /// IDs returns `id_counter_none` and changes nothing.
 ///
 /// Any invocation may call this independently, in any control flow. Requires
-/// the setup described in "Set up a counter" and the WESL flag
-/// `unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+/// the setup described in "Set up a counter". See "Read results and reuse the counter"
 /// for when the allocated items can be read.
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counter: IdCounter,
@@ -167,10 +158,8 @@ public fn id_counter_take(
 /// for `0` IDs grants none and changes nothing.
 ///
 /// Any invocation may call this independently, in any control flow. Requires
-/// the setup described in "Set up a counter" and the WESL flag
-/// `unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+/// the setup described in "Set up a counter". See "Read results and reuse the counter"
 /// for when the allocated items can be read.
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_up_to(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counter: IdCounter,
@@ -223,7 +212,7 @@ public fn id_counter_take_up_to(
 /// sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
 ///
 /// The result may differ between lanes. Requires the setup described in
-/// "Set up a counter" and the WESL flag `unrestricted_pointer_parameters`.
+/// "Set up a counter".
 /// See "Read results and reuse the counter" for when the allocated items
 /// can be read.
 ///
@@ -231,7 +220,6 @@ public fn id_counter_take_up_to(
 /// `broadcast_u32` from `nibe_gpu::collectives`, shared with other calls to
 /// them: a 4-byte one (16 bytes toward the device's workgroup storage limit)
 /// and a 16-byte one.
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_batch(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counter: IdCounter,
@@ -261,7 +249,6 @@ public fn id_counter_take_batch(
 /// counters at once" section.
 /// @family IdCounterSet
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec2u {
     /// Buffer index of each counter's word holding the lowest ID not yet
     /// handed out, as in `IdCounter`.
@@ -284,7 +271,6 @@ public struct IdCounterSet_vec2u {
 /// IDs granted by the `id_counter_set_take` functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec2u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
     /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
@@ -314,12 +300,10 @@ public struct IdCounterSetGrant_vec2u {
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -348,12 +332,10 @@ public fn id_counter_set_take_vec2u(
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -392,8 +374,7 @@ public fn id_counter_set_take_up_to_vec2u(
 /// is as for `id_counter_set_take`. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -402,7 +383,6 @@ public fn id_counter_set_take_up_to_vec2u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -443,8 +423,7 @@ public fn id_counter_set_take_batch_vec2u(
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
 /// the `id_counter_set_take` functions. Requires the setup described in "Take
-/// IDs from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -453,7 +432,6 @@ public fn id_counter_set_take_batch_vec2u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec2u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -477,7 +455,6 @@ public fn id_counter_set_take_up_to_batch_vec2u(
 // Counters are reserved in order of the units they had room for when first
 // read, fewest first. The counter most likely to lower the grant is then
 // reserved before the others, so they rarely hold room they must give back.
-@if(unrestricted_pointer_parameters)
 fn take_set_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -574,7 +551,6 @@ fn take_set_vec2u(
 }
 
 // The workgroup collective behind both batch forms.
-@if(unrestricted_pointer_parameters)
 fn take_set_batch_vec2u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec2u,
@@ -612,7 +588,6 @@ fn take_set_batch_vec2u(
 /// counters at once" section.
 /// @family IdCounterSet
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec3u {
     /// Buffer index of each counter's word holding the lowest ID not yet
     /// handed out, as in `IdCounter`.
@@ -635,7 +610,6 @@ public struct IdCounterSet_vec3u {
 /// IDs granted by the `id_counter_set_take` functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec3u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
     /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
@@ -665,12 +639,10 @@ public struct IdCounterSetGrant_vec3u {
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -699,12 +671,10 @@ public fn id_counter_set_take_vec3u(
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -743,8 +713,7 @@ public fn id_counter_set_take_up_to_vec3u(
 /// is as for `id_counter_set_take`. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -753,7 +722,6 @@ public fn id_counter_set_take_up_to_vec3u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -794,8 +762,7 @@ public fn id_counter_set_take_batch_vec3u(
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
 /// the `id_counter_set_take` functions. Requires the setup described in "Take
-/// IDs from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -804,7 +771,6 @@ public fn id_counter_set_take_batch_vec3u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec3u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -828,7 +794,6 @@ public fn id_counter_set_take_up_to_batch_vec3u(
 // Counters are reserved in order of the units they had room for when first
 // read, fewest first. The counter most likely to lower the grant is then
 // reserved before the others, so they rarely hold room they must give back.
-@if(unrestricted_pointer_parameters)
 fn take_set_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -925,7 +890,6 @@ fn take_set_vec3u(
 }
 
 // The workgroup collective behind both batch forms.
-@if(unrestricted_pointer_parameters)
 fn take_set_batch_vec3u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec3u,
@@ -963,7 +927,6 @@ fn take_set_batch_vec3u(
 /// counters at once" section.
 /// @family IdCounterSet
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec4u {
     /// Buffer index of each counter's word holding the lowest ID not yet
     /// handed out, as in `IdCounter`.
@@ -986,7 +949,6 @@ public struct IdCounterSet_vec4u {
 /// IDs granted by the `id_counter_set_take` functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec4u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
     /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
@@ -1016,12 +978,10 @@ public struct IdCounterSetGrant_vec4u {
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1050,12 +1010,10 @@ public fn id_counter_set_take_vec4u(
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1094,8 +1052,7 @@ public fn id_counter_set_take_up_to_vec4u(
 /// is as for `id_counter_set_take`. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
-/// from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -1104,7 +1061,6 @@ public fn id_counter_set_take_up_to_vec4u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1145,8 +1101,7 @@ public fn id_counter_set_take_batch_vec4u(
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
 /// the `id_counter_set_take` functions. Requires the setup described in "Take
-/// IDs from several counters at once" and the WESL flag
-/// `unrestricted_pointer_parameters`. That section also states what is
+/// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
 /// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
@@ -1155,7 +1110,6 @@ public fn id_counter_set_take_batch_vec4u(
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec4u
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1179,7 +1133,6 @@ public fn id_counter_set_take_up_to_batch_vec4u(
 // Counters are reserved in order of the units they had room for when first
 // read, fewest first. The counter most likely to lower the grant is then
 // reserved before the others, so they rarely hold room they must give back.
-@if(unrestricted_pointer_parameters)
 fn take_set_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1276,7 +1229,6 @@ fn take_set_vec4u(
 }
 
 // The workgroup collective behind both batch forms.
-@if(unrestricted_pointer_parameters)
 fn take_set_batch_vec4u(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counters: IdCounterSet_vec4u,
@@ -1305,7 +1257,6 @@ fn take_set_batch_vec4u(
 }
 
 // Adds `count` to the counter's refused word, stopping at 0xffffffff.
-@if(unrestricted_pointer_parameters)
 fn add_refused(
     buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     counter: IdCounter,

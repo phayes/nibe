@@ -9,11 +9,9 @@
 use crate::{
     generate::{self, Templates},
     shader::Linker,
-    test_command,
 };
 use anyhow::{Context, Result};
 use std::{
-    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -22,15 +20,9 @@ use std::{
 /// the files emitted with the WESL `subgroups` feature enabled.
 pub const SUBGROUPS_DIR: &str = "subgroups";
 
-// Output directory names and WESL features for each emitted version. Both
-// enable the pointer feature, which only adds code, so every function is checked.
-const MODES: &[(&str, &[(&str, bool)])] = &[
-    ("plain", &[(crate::POINTERS_FEATURE, true)]),
-    (
-        SUBGROUPS_DIR,
-        &[("subgroups", true), (crate::POINTERS_FEATURE, true)],
-    ),
-];
+// Output directory names and WESL features for each emitted version.
+const MODES: &[(&str, &[(&str, bool)])] =
+    &[("plain", &[]), (SUBGROUPS_DIR, &[("subgroups", true)])];
 
 /// Writes the shaders from repository `root` into `out` as WGSL with imports
 /// resolved.
@@ -41,28 +33,22 @@ const MODES: &[(&str, &[(&str, bool)])] = &[
 ///
 /// Output has two directories: `plain` disables the WESL `subgroups` feature;
 /// `subgroups` enables it. Subgroups let smaller groups of shader invocations
-/// cooperate within a workgroup. Both enable the WESL
-/// `unrestricted_pointer_parameters` flag, so they include the functions that
-/// take pointers to storage. Each directory contains:
+/// cooperate within a workgroup. Each directory contains:
 ///
 /// - `library/<module>.wgsl`: one library module with all its public functions.
 /// - `fixtures/<name>.wgsl`: one consumer fixture from `tests/shaders/`.
-/// - `tests/<module>.wgsl`: one GPU test module with its generated entry
-///   points (the functions used to start shader execution). Workgroup sizes
-///   and the library's `WORKGROUP_SIZE` are left as `override` declarations
-///   without values, so the files suit compiler checks but need those values
-///   supplied before they can run.
 ///
-/// Uses the current templates, so `shaders/` need not be up to date. No GPU is
-/// needed, and tests undergo compilation checks.
+/// Shader tests are not exported; `niffer export-wgsl` writes them.
+///
+/// Uses the current templates, so `shaders/` need not be up to date. Needs no
+/// GPU, and no file is validated with Naga.
 ///
 /// Unchanged templates produce the same file names on each run. Declaration
 /// order can vary, so the files are not suitable for byte-for-byte comparisons.
 ///
 /// Checks `out` and its contents for symbolic links before writing files;
 /// a detected link returns an error without writing output. Also returns an
-/// error if template rendering, import resolution, Naga validation of test
-/// modules, or file access fails. Files written before a later failure remain
+/// error if template rendering, import resolution, or file access fails. Files written before a later failure remain
 /// in `out`.
 pub fn run(root: &Path, out: &Path) -> Result<usize> {
     // Check for existing symbolic links before writing: they could redirect
@@ -70,7 +56,6 @@ pub fn run(root: &Path, out: &Path) -> Result<usize> {
     generate::files(out).with_context(|| format!("cannot write into {}", out.display()))?;
     let library = generate::render(root, Templates::Library)?;
     let fixtures = root.join("tests/shaders");
-    let tests = test_command::compile(root, library.path())?;
     let mut written = 0;
     for &(mode, features) in MODES {
         let mode_dir = out.join(mode);
@@ -89,26 +74,6 @@ pub fn run(root: &Path, out: &Path) -> Result<usize> {
             let target = mode_dir.join("fixtures").join(path.with_extension("wgsl"));
             write(&target, &linker.link(&path)?)?;
             written += 1;
-        }
-
-        // Write each test module once; all its tests and configurations share the WGSL.
-        let (_, plan) = tests
-            .plans
-            .iter()
-            .find(|(test_mode, _)| test_mode.name == mode)
-            .with_context(|| format!("the test suite has no `{mode}` mode"))?;
-        let mut seen = BTreeSet::new();
-        for test in plan.tests() {
-            let module = test
-                .id()
-                .module
-                .trim_start_matches("package::")
-                .replace("::", "/");
-            let target = mode_dir.join("tests").join(format!("{module}.wgsl"));
-            if seen.insert(target.clone()) {
-                write(&target, test.wgsl())?;
-                written += 1;
-            }
         }
     }
     Ok(written)

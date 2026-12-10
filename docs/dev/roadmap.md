@@ -7,9 +7,10 @@ Delete sections and revise roadmap as tasks are completed.
 The next work to start. Details are in the linked sections below.
 
 MOPMesh changed direction on 8 December 2026 (see
-[MOPMesh adoption](#mopmesh-adoption)). Its spike branch builds on the same
-wgpu fork as Nibe, and its new core is written with storage-pointer
-functions, so it needs the `unrestricted_pointer_parameters` flag throughout.
+[MOPMesh adoption](#mopmesh-adoption)). Its spike branch builds on a wgpu fork
+with the draft Naga inline pass, and its new core is written with
+storage-pointer functions, so it needs WGSL's `unrestricted_pointer_parameters`
+language feature throughout.
 Library work next, in order:
 
 1. [x] **A `nibe_gpu` crate MOPMesh can depend on by path** (MOPMesh
@@ -56,13 +57,22 @@ only a handle. Storage-buffer collections are in `collections::device`. See the
   default and a separately named fast variant, as the workgroup memory note
   describes, so sorts coexist with live pool claims at the default sizes.
 
-- [ ] **Use the `workgroup` package as a dependency.** Replace
-  `workgroup::context`, `workgroup::arena` and `workgroup::scratch` with the
-  standalone `workgroup` package, where the scratch functions are thin
-  wrappers that pass their arena to `workgroup::arena` by pointer. That makes
-  every function built on scratch need WGSL's
-  `unrestricted_pointer_parameters`, so wait until released Naga supports it.
-  Nibe's copy keeps the shared allocator templates until then.
+Done: Nibe uses the published [`workgroup`](https://phayes.github.io/workgroup/)
+package for `context`, `arena` and `scratch`. Scratch acquires return an
+`Allocation`; default-layer handles hold one and their release functions
+return the release result.
+
+- [ ] **Re-add scratch tags.** Nibe used to tag each public function with the
+  scratch buffers it reaches (`@scratch`), rendered into the API reference and
+  checked by `nibe check` with Naga's analysis. The tags were removed when Nibe
+  moved to the `workgroup` package and released Naga, which cannot validate the
+  allocators yet. Bring them back once a checker can see the buffers again,
+  either after gfx-rs/wgpu#5158 ships or through niffer.
+- [ ] **Run the ignored Rust GPU tests.** Rust tests that reach a function
+  taking a pointer argument are `#[ignore]`d until released Naga supports
+  `unrestricted_pointer_parameters`
+  ([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158)). Remove the
+  ignores then, and move niffer off its wgpu fork.
 
 - [ ] **Host-side lifetime checking.** Define module contracts for claims,
   borrowing, and releases, then check composed entry points for overlapping live
@@ -162,12 +172,23 @@ Decisions to revisit. None blocks the work above.
   at a time to avoid a compiler defect at 17 to 31 lanes (see the
   [write-up](issues/metal-vec2-threadgroup-exchange/README.md)). Recheck on
   new macOS releases and remove the workaround once fixed.
+- [ ] **Make the workgroup stats reductions robust to fast math.**
+  `reduce_online_stats` and `reduce_online_covariance` correct their mean with
+  `(lane_mean - rough_mean) - correction`, which Metal's fast math may regroup
+  so that the correction is lost (see
+  [known issues](../known_issues.md#fast-math-on-metal)). Some of their vector
+  `small_spread_large_base` tests fail on an Apple M1 Max and are left failing
+  until this is fixed. A likely fix: subtract a shift every lane shares, such as
+  the mean of the first non-empty lane, before reducing, so the reduction works
+  on small values and needs no order-sensitive correction. It costs one
+  broadcast. Measure its speed, then remove the known issue.
 
 ## MOPMesh adoption
 
 MOPMesh (`/opt/mopmesh`) is the first intended consumer. It uses the same WESL
 version as Nibe. Its spike branch builds on the same wgpu fork commit as
-Nibe's tooling (see C below). Importing Nibe remains future work.
+niffer, which runs Nibe's shader tests (see C below). Importing Nibe
+remains future work.
 
 **MOPMesh's direction, decided 8 December 2026** (its
 `docs/refactor_plan.md` has the details):
@@ -220,8 +241,8 @@ A. **Packaging.** `nibe package cargo` and `nibe package npm` build the
    builder (see the [architecture guide](../contributing/architecture.md#distribution-boundary)).
    `wesl` 0.6's package validation checks raw module sources only, with no
    feature flags and without dependencies, so it proves nothing about
-   linking; the crate's tests and MOPMesh's link actual consumer kernels with
-   the `unrestricted_pointer_parameters` flag on instead.
+   linking; the crate's tests and MOPMesh's link actual consumer kernels
+   instead.
 
 B. **Workgroup configuration migration.** MOPMesh fixes workgroup sizes in the
    shader (`@workgroup_size(64)`, `PATCH_LANES`) and indexes with
@@ -235,32 +256,20 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    in `patch_map.wesl`, bitset words, atomic claim loops) bind their buffers at
    fixed group and binding slots.
 
-   Decided: the default build, for compilers without the
-   `unrestricted_pointer_parameters` language feature, gets value-level
-   helpers only (probe sequence, bit word and mask, slot math, the value
-   transform inside a compare-and-exchange loop). The caller declares its own
-   buffer and does the loads, stores and atomics.
+   Decided: value-level helpers (probe sequence, bit word and mask, slot
+   math, the value transform inside a compare-and-exchange loop) work with any
+   compiler; the caller declares its own buffer and does the loads, stores and
+   atomics. Functions that take a storage pointer and do the loads, stores and
+   atomics themselves (for example a complete hash-map insert or float atomic
+   add) are built on those helpers and sit beside them with no flag or gate.
+   They need WGSL's `unrestricted_pointer_parameters`; a compiler without it,
+   such as released Naga, rejects a shader that calls one. See E.
 
-   Behind the flag, add functions that take a storage pointer and do the
-   loads, stores and atomics themselves (for example a complete hash-map
-   insert or float atomic add), built on the value-level helpers. MOPMesh is
-   moving to the fork, so these no longer wait on upstream Naga; see E.
-
-   Nibe's tooling and niffer build against `phayes/wgpu` branch
-   `nibe/inline-pass-31` (wgpu 31), pinned in both `Cargo.toml` files to the
-   same commit of the draft Naga inline pass
-   ([gfx-rs/wgpu#10355](https://github.com/gfx-rs/wgpu/pull/10355)), which
-   implements the feature. Code that needs it sits behind the WESL flag
-   `unrestricted_pointer_parameters` (named after the WGSL feature), so the
-   default build still works on stock Naga. Nibe's own checks and tests build
-   with the flag on, and `nibe check` also links the library and fixtures
-   without it. Flagged today: `collectives::raw::histogram` and
-   `sort::bucket_rank` (which take the caller's workgroup storage as a pool),
-   the default `collectives::histogram`, the `workgroup::arena` functions,
-   `scratch_report_exhaustion`, everything in `collections::device` and
-   `collections::workgroup`, and `sort_segment_u32`.
-   Consumers that build without the flag get none of these. Return to a
-   crates.io wgpu once the feature ships in a release.
+   Nibe builds on released wgpu. niffer, which runs the shader tests, builds
+   on `phayes/wgpu` branch `nibe/inline-pass-31` (wgpu 31), the draft Naga
+   inline pass ([gfx-rs/wgpu#10355](https://github.com/gfx-rs/wgpu/pull/10355))
+   that implements the feature. Move niffer back to a crates.io wgpu once the
+   feature ships in a release.
 
    Done: the pattern is in the
    [contract guide](../contributing/contracts.md#storage-the-caller-owns), and
@@ -277,9 +286,9 @@ D. **Convention for device-wide algorithms.** Radix sort and multi-block scan
    MOPMesh needs this for its device tier (partitioning large meshes), after
    its workgroup tier.
 
-E. **Storage-pointer collections and atomics** (behind the flag, built on the
-   value-level helpers of C). From MOPMesh's `patch_map.wesl` and its growth
-   phase.
+E. **Storage-pointer collections and atomics** (need
+   `unrestricted_pointer_parameters`; built on the value-level helpers of C).
+   From MOPMesh's `patch_map.wesl` and its growth phase.
 
    Done: `collections::device::hash_map`, a stable-slot concurrent hash table
    (see the [design note](ideas/gpu-hash-map.md)); atomic set, clear, claim and
@@ -394,11 +403,7 @@ mesh-specific and stay in MOPMesh.
 
 3. Workgroup configuration follow-ups:
 
-   - Extract `nibe_gpu::workgroup::context` into a standalone, dependency-free package
-     that independent compute libraries can share. Preserve one shared instance
-     of its declarations across all consumers.
-   - Extend subgroup-context coverage beyond the pinned Naga toolchain's 1D
-     restriction and validate on hardware Vulkan and DX12; CI covers only the
+   - Extend subgroup-context coverage beyond Naga's 1D restriction and validate on hardware Vulkan and DX12; CI covers only the
      lavapipe software Vulkan driver.
      Keep optional feature selection in the host; runtime subgroup topology comes
      from WorkgroupContext.
@@ -406,13 +411,14 @@ mesh-specific and stay in MOPMesh.
 4. Oracle testing: check shader functions against established third-party Rust
    crates on many inputs, beyond the hand-picked literals in the shader tests.
 
-   - Lives in its own Rust test module and runs as part of `cargo test`. The
-     oracle crates are dev-dependencies only.
+   - Compute the reference values once with the oracle crate and commit them
+     as literals in a shader test, naming the crate and version, as
+     `hash/vector_oracle.test.wesl.j2` does.
    - Use only existing, maintained crates that expose the same function. Where
      no crate does, don't write a Rust reimplementation as the oracle; rely on
      the shader tests.
-   - First case: `hash` (xxHash32 and the other integer hashes where a crate
-     provides them).
+   - Done for `hash`: xxHash32 against `twox-hash` and `fmix32` against
+     `murmur3`.
    - Later candidates: other modules with an exact or tightly bounded
      reference, such as the wide-integer arithmetic and `bits`.
 

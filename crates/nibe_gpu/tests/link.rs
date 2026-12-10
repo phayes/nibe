@@ -1,19 +1,16 @@
-//! Checks that the packaged library links into a downstream kernel, with and
-//! without the `unrestricted_pointer_parameters` flag.
+//! Checks that the packaged library links into a downstream kernel together
+//! with the `workgroup` package it depends on.
 
-/// Links `tests/shaders/<name>.wesl` against the packaged library, with the
-/// pointer flag on or off, and returns the WGSL or the compiler's message.
-fn link(name: &str, pointers: bool) -> Result<String, String> {
-    let mut options = wesl::CompileOptions::default();
-    options
-        .features
-        .set("unrestricted_pointer_parameters", pointers);
+/// Links `tests/shaders/<name>.wesl` against the packaged library and the
+/// `workgroup` package, and returns the WGSL or the compiler's message.
+fn link(name: &str) -> Result<String, String> {
     let mut resolver = wesl::resolver::StandardResolver::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/shaders"
     ));
     resolver.add_package(&nibe_gpu::nibe_gpu::PACKAGE);
-    wesl::Compiler::new(options)
+    resolver.add_package(&workgroup::workgroup::PACKAGE);
+    wesl::Compiler::new(wesl::CompileOptions::default())
         .with_resolver(resolver)
         .compile_module(&format!("package::{name}").parse().unwrap())
         .map(|wgsl| wgsl.to_string())
@@ -21,21 +18,19 @@ fn link(name: &str, pointers: bool) -> Result<String, String> {
 }
 
 #[test]
-fn package_contains_the_workgroup_modules() {
-    let root = &nibe_gpu::nibe_gpu::PACKAGE.root;
-    let workgroup = root
-        .submodules
-        .iter()
-        .find(|m| m.name == "workgroup")
-        .expect("a workgroup module");
-    let mut names: Vec<_> = workgroup.submodules.iter().map(|m| m.name).collect();
-    names.sort_unstable();
-    assert_eq!(names, ["arena", "context", "dispatch", "scratch"]);
+fn package_depends_on_workgroup_instead_of_bundling_it() {
+    let package = &nibe_gpu::nibe_gpu::PACKAGE;
+    let dependencies: Vec<_> = package.dependencies.iter().map(|p| p.root.name).collect();
+    assert_eq!(dependencies, ["workgroup"]);
+    let names: Vec<_> = package.root.submodules.iter().map(|m| m.name).collect();
+    assert!(names.contains(&"dispatch"), "{names:?}");
+    assert!(!names.contains(&"workgroup"), "{names:?}");
 }
 
 #[test]
-fn consumer_links_and_validates_with_the_pointer_flag() {
-    let wgsl = link("consumer", true).expect("consumer links");
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
+fn consumer_links_and_validates() {
+    let wgsl = link("consumer").expect("consumer links");
     let module = naga::front::wgsl::parse_str(&wgsl)
         .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&wgsl)));
     naga::valid::Validator::new(
@@ -47,7 +42,20 @@ fn consumer_links_and_validates_with_the_pointer_flag() {
 }
 
 #[test]
-fn consumer_needs_the_pointer_flag() {
-    let error = link("consumer", false).expect_err("bitset_try_set is gated");
-    assert!(error.contains("bitset_try_set"), "{error}");
+fn consumer_shares_one_workgroup_instance_with_the_library() {
+    // The consumer imports `workgroup::context` directly and reaches the
+    // library's own `workgroup` imports through `reduce_sum_u32`.
+    let wgsl = link("consumer").expect("consumer links");
+    assert_eq!(
+        wgsl.matches("var<workgroup> workgroup_scratch_scratch")
+            .count(),
+        1,
+        "{wgsl}"
+    );
+    assert_eq!(
+        wgsl.matches("struct workgroup_context_WorkgroupContext")
+            .count(),
+        1,
+        "{wgsl}"
+    );
 }

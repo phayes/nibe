@@ -11,9 +11,9 @@ import nibe_gpu::collections::workgroup::id_counter::{
 {% endfor %}
 import nibe_gpu::collections::workgroup::raw::id_counter::id_counter_none;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{
+import workgroup::arena::allocation_ok;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{
     ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE, atomic_scratch, atomic_scratch_acquire,
     atomic_scratch_max_missing, atomic_scratch_release,
 };
@@ -35,7 +35,7 @@ fn test_id_counter_default_take_and_report(ctx: WorkgroupContext) -> vec4<bool> 
         let granted = reduce_sum_u32(u32(id != id_counter_none), ctx);
         workgroupBarrier();
         let losers = WORKGROUP_SIZE - 1u;
-        result.x = counter.next_word == 62u && counter.refused_word == 63u;
+        result.x = counter.region.first == 62u && counter.region.length == 2u;
         result.y = granted == 1u && (id == id_counter_none || id == 5u);
         result.z = id_counter_next(counter) == 12u && id_counter_refused(counter) == 7u * losers;
         workgroupBarrier();
@@ -63,9 +63,7 @@ fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -
     var result = vec4<bool>(false);
     result.x = !id_counter_ok(failed) && atomic_scratch_max_missing(ctx) == 2u;
     if id_counter_ok(counter) && id_counter_set_ok_vec3u(counters) {
-        result.y = all(counters.next_words == vec3u(0u, 1u, 2u))
-            && all(counters.reserved_words == vec3u(3u, 4u, 5u))
-            && all(counters.refused_words == vec3u(6u, 7u, 8u));
+        result.y = counters.region.first == 0u && counters.region.length == 9u;
         let grant = id_counter_set_take_batch_vec3u(counters, vec3u(1u, 2u, 3u), 1u, ctx);
         workgroupBarrier();
         let n = WORKGROUP_SIZE;
@@ -76,8 +74,8 @@ fn test_id_counter_default_set_layout_batch_and_failure(ctx: WorkgroupContext) -
         id_counter_destroy(counter, ctx);
         id_counter_set_destroy_vec3u(counters, ctx);
         let whole = atomic_scratch_acquire(11u, ctx);
-        result.w = whole == 0u;
-        if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
+        result.w = whole.first == 0u;
+        if allocation_ok(whole) { atomic_scratch_release(whole, ctx); }
     }
     return result;
 }
@@ -99,8 +97,8 @@ fn test_id_counter_default_set_take_forms_{{ t.name }}(ctx: WorkgroupContext) ->
     let tight = id_counter_set_create_{{ t.name }}({{ t.wgsl }}(0u), 5u * per_unit, ctx);
     var result = vec4<bool>(false);
     if id_counter_set_ok_{{ t.name }}(roomy) && id_counter_set_ok_{{ t.name }}(tight) {
-        result.x = roomy.next_words.x == {{ 3 * n }}u && tight.next_words.x == 0u
-            && all(tight.refused_words == {{ t.wgsl }}({{ range(2 * n, 3 * n) | join("u, ") }}u));
+        result.x = roomy.region.first == {{ 3 * n }}u && tight.region.first == 0u
+            && tight.region.length == {{ 3 * n }}u;
         let single = id_counter_set_take_{{ t.name }}(roomy, per_unit, 1u);
         let batch = id_counter_set_take_batch_{{ t.name }}(roomy, per_unit, 1u, ctx);
         let roomy_units = reduce_sum_u32(single.units + batch.units, ctx);
@@ -117,8 +115,8 @@ fn test_id_counter_default_set_take_forms_{{ t.name }}(ctx: WorkgroupContext) ->
         var roomy_next = true;
         var tight_next = true;
         for (var k = 0u; k < {{ n }}u; k++) {
-            roomy_next = roomy_next && atomicLoad(&atomic_scratch[roomy.next_words[k]]) == 2u * n_lanes * per_unit[k];
-            tight_next = tight_next && atomicLoad(&atomic_scratch[tight.next_words[k]]) == (first_units + more_units) * per_unit[k];
+            roomy_next = roomy_next && atomicLoad(&atomic_scratch[roomy.region.first + k]) == 2u * n_lanes * per_unit[k];
+            tight_next = tight_next && atomicLoad(&atomic_scratch[tight.region.first + k]) ==(first_units + more_units) * per_unit[k];
         }
         result.y = roomy_units == 2u * n_lanes && roomy_next;
         result.z = partial_units == first_units && rest_units == more_units && tight_next;
@@ -126,8 +124,8 @@ fn test_id_counter_default_set_take_forms_{{ t.name }}(ctx: WorkgroupContext) ->
         id_counter_set_destroy_{{ t.name }}(roomy, ctx);
         id_counter_set_destroy_{{ t.name }}(tight, ctx);
         let whole = atomic_scratch_acquire({{ 6 * n }}u, ctx);
-        result.w = whole == 0u;
-        if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
+        result.w = whole.first == 0u;
+        if allocation_ok(whole) { atomic_scratch_release(whole, ctx); }
     }
     return result;
 }

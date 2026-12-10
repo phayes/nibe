@@ -1,7 +1,7 @@
 import nibe_gpu::encoding::pack::{pack_magnitude_ordered_vec2f, unpack_magnitude_ordered_vec2f};
 import nibe_gpu::encoding::pack::{pack_magnitude_ordered_vec3f, unpack_magnitude_ordered_vec3f};
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f, encode_ordered_vec3f};
-import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WORKGROUP_SIZE;
 
 {% from "testing/f32_bits.j2" import define_within, define_within_for, define_near, define_near_for %}
 {{ define_within() }}

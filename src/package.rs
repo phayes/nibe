@@ -43,7 +43,7 @@ const MIN_NODE_MAJOR: u32 = 20;
 /// ends by printing the command that publishes the package.
 ///
 /// Fails if the check fails or the archive tool fails. The npm package needs
-/// Node.js 20 or later on `PATH` and network access for `npx`.
+/// Node.js 20 or later on `PATH` and network access for `npm install` and `npx`.
 pub fn run(root: &Path, target: PackageTarget) -> Result<()> {
     crate::check::run(root)?;
     let metadata = Metadata::load(root)?;
@@ -104,7 +104,7 @@ fn read_toml(path: &Path) -> Result<toml::Table> {
 }
 
 /// Lists the library's `.wesl` files as paths relative to `library`, sorted.
-/// Skips hidden files and rejects any other file, since the generator owns the tree.
+/// Skips hidden files and `.test.wesl` test modules, and rejects any other file, since the generator owns the tree.
 fn library_modules(library: &Path) -> Result<Vec<PathBuf>> {
     let mut modules = Vec::new();
     for relative in crate::generate::files(library)? {
@@ -112,6 +112,10 @@ fn library_modules(library: &Path) -> Result<Vec<PathBuf>> {
             .file_name()
             .is_some_and(|name| name.to_string_lossy().starts_with('.'));
         if hidden {
+            continue;
+        }
+        // Test modules are generated beside the library but not published.
+        if crate::generate::is_test_module(&relative) {
             continue;
         }
         ensure!(
@@ -301,6 +305,15 @@ fn npm(root: &Path, metadata: &Metadata, modules: &[PathBuf], out: &Path) -> Res
         render("wesl.toml.j2", metadata_value)?,
     )?;
 
+    // Install `workgroup`, which Nibe's modules import, so the packager can
+    // resolve those imports.
+    run_command(
+        Command::new("npm")
+            .args(["install", "--no-audit", "--no-fund"])
+            .current_dir(&stage),
+        "npm install",
+    )?;
+
     // Bundle each module, then confirm every module got a bundle.
     run_command(
         Command::new("npx")
@@ -449,7 +462,7 @@ mod tests {
     pub static PACKAGE: wesl::package::StaticPackage = wesl::package::StaticPackage {
         crate_name: "nibe_gpu",
         root: &MODULE,
-        dependencies: &[],
+        dependencies: &[&::workgroup::workgroup::PACKAGE],
     };
 
     /// Source of the WESL module `nibe_gpu`.
@@ -535,7 +548,7 @@ mod tests {
     #[test]
     fn strip_visibility_removes_keywords_from_declarations_only() {
         let source = "//! A public domain note: public fn in prose stays.\n\
-            public import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
+            public import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
             @if(subgroups)\n\
             public import nibe_gpu::bits::mask;\n\
             /// Keep public fn here too.\n\
@@ -547,7 +560,7 @@ mod tests {
             private alias Index = u32;\n\
             fn public_helper() {}\n";
         let expected = "//! A public domain note: public fn in prose stays.\n\
-            import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
+            import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};\n\
             @if(subgroups)\n\
             import nibe_gpu::bits::mask;\n\
             /// Keep public fn here too.\n\

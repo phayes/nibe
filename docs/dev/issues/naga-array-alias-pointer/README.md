@@ -41,7 +41,7 @@ page.
   (an alias gives two `array(...)` constructors different types; closed, with
   a request to file it separately). A comment on #7501 with this reproduction
   would add the pointer case.
-- **Effect on Nibe:** the shared workgroup buffer of `nibe_gpu::workgroup::scratch`
+- **Effect on Nibe:** the shared workgroup buffer of `workgroup::scratch`
   avoids this issue by writing `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` directly in
   every pointer parameter and caller declaration (case D below), for example in
   `nibe_gpu::collectives::histogram`.

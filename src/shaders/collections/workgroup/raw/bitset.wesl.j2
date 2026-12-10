@@ -13,18 +13,19 @@
 //!
 //! ### Before you start
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL feature of the same name. The functions take a
-//! pointer to an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
-//! `ATOMIC_SCRATCH_SIZE` comes from `nibe_gpu::workgroup::scratch`: usually
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature. The functions take a pointer to an
+//! `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
+//! `ATOMIC_SCRATCH_SIZE` comes from `workgroup::scratch`: usually
 //! `atomic_scratch` itself, or your own array of that exact type. They run in
 //! compute shaders only.
 //!
 //! To use a region of `atomic_scratch`, collectively acquire
 //! `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
-//! `atomic_scratch_pool_acquire`, check for `ARENA_EXHAUSTED`, and pass the
-//! returned offset as `first_word`. Release the region after every invocation
-//! has finished accessing it. Acquisition and release are workgroup
+//! `atomic_scratch_pool_acquire`, check the result with `allocation_ok`, and
+//! pass the allocation's `first` as `first_word`. Release the allocation with
+//! `atomic_scratch_release` after every invocation has finished accessing it.
+//! Acquisition and release are workgroup
 //! collectives; individual invocations can call the bitset operations.
 //!
 //! ### Operations
@@ -44,11 +45,9 @@
 //!
 {{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::{
     bitset_first_clear_in, bitset_mask, bitset_none, bitset_valid_mask,
     bitset_word_count, bitset_word_index,
 };
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 {{ atomic_functions("workgroup", "ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>") }}

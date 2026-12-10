@@ -13,12 +13,14 @@ The four main paths are:
 
 - `src/shaders/`: library templates, shader test templates, and shared includes.
 - `src/types.toml`: the scalar and vector type registry.
-- `shaders/`: generated, committed library modules.
+- `shaders/`: generated, committed library modules, with the shader tests
+  rendered beside them as `*.test.wesl`.
 - `src/`: the Rust CLI and supporting tooling.
 
 `wesl.toml` names `shaders/` as the WESL root. Specialization happens offline
-by type; workgroup sizes are supplied at pipeline creation through the shared
-`nibe_gpu::workgroup::context` module. See [writing templates](writing_shaders.md) for
+by type; workgroup sizes are supplied at pipeline creation through the
+`workgroup::context` module of the [`workgroup`](https://phayes.github.io/workgroup/)
+package, which Nibe depends on. See [writing templates](writing_shaders.md) for
 module organization and helpers, and [workgroup integration](../workgroup.md)
 for the pipeline contract.
 
@@ -41,7 +43,7 @@ from the current directory and its ancestors, and return nonzero on failure.
 runs with strict undefined-variable handling. Each rendered module is then
 formatted by wgslfmt, the formatter from wgsl-analyzer, pinned to one commit as
 a git dependency. All commands render through this one path, so `generate`,
-`check`, `doc`, `test`, and `emit-wgsl` all see the same formatted WESL.
+`check`, `doc`, and `emit-wgsl` all see the same formatted WESL.
 
 The generator owns the entire output tree. It renders a complete temporary
 tree, then updates changed files and removes obsolete ones. Output uses UTF-8
@@ -73,35 +75,37 @@ variants should remain visible without JavaScript and when printing.
 ## Validation and GPU execution
 
 [`src/check.rs`](../../src/check.rs) compares generated output with the
-committed library and validates consumer fixtures and shader tests without a
-GPU. It also links each library module and uses Naga's analysis to confirm
-that every public function's `@scratch` tag lists exactly the shared scratch
-buffers it reaches. [`src/scratch.rs`](../../src/scratch.rs) holds those
-buffers' tag names and the `scratch(...)` template helper. [`src/shader.rs`](../../src/shader.rs)
-provides shared WESL linking and Naga validation. Fixtures under `tests/shaders/` exercise entry points,
-resource bindings, and consumer imports.
+committed `shaders/` tree, checks every public function's doc tags, and links
+each consumer fixture under `tests/shaders/`. It needs no GPU and does not run
+Naga. [`src/shader.rs`](../../src/shader.rs) provides shared WESL linking;
+[`src/resolver.rs`](../../src/resolver.rs) mounts `nibe_gpu`, the package being
+linked, and the `workgroup` package, and makes a package imported by both a
+consumer and Nibe resolve to one copy. Fixtures exercise entry points, resource
+bindings, and consumer imports.
 
-Shader tests are compiled and run by [niffer](https://github.com/phayes/niffer),
-a separate crate that owns test compilation, expectation parsing, GPU execution,
-and reports. Nibe depends on it by git revision, since it isn't on crates.io.
-niffer and Nibe pin the same commit of the wgpu fork, so the build has one
-copy of Naga and wgpu.
+Shader tests are compiled and run by the [niffer](https://github.com/phayes/niffer)
+command-line tool, configured by [`niffer.toml`](../../niffer.toml). It reads the
+rendered `shaders/**/*.test.wesl` files and describes the suite: a `plain` mode
+and a `subgroups` mode, the required and optional workgroup sizes, and
+`workgroup::context::WORKGROUP_SIZE` set to each test's workgroup size. It finds
+the `workgroup` package through Cargo, and its `[compile]` section links and
+validates every fixture in `tests/shaders/` in both modes without running it.
 
-[`src/test_command.rs`](../../src/test_command.rs) is Nibe's niffer client. It
-renders the test templates and describes the suite: a `plain` mode and a
-`subgroups` mode, the required and optional workgroup sizes, and
-`nibe_gpu::workgroup::context::WORKGROUP_SIZE` set to each test's workgroup
-size. niffer's own report format is used for terminal output. GPU runs report
-the `subgroups` mode as skipped on adapters without subgroup support.
-Both modes enable the WESL flag `unrestricted_pointer_parameters`, which
-enables library functions that take pointers to storage. `nibe check` also
-links every library module and fixture without it, so the default build stays
-valid on Naga releases that lack the feature. For shader authors,
-[writing tests](testing.md) describes the supported test format and execution
-behavior.
+- `niffer check` validates every test configuration and fixture with Naga,
+  without a GPU.
+- `niffer test` also runs the tests on the GPU. GPU runs report the
+  `subgroups` mode as skipped on adapters without subgroup support.
+
+Many library functions pass pointers into functions, which needs WGSL's
+`unrestricted_pointer_parameters` language feature. Released Naga does not
+support it yet ([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158)),
+so niffer is built on a wgpu fork that does. Nibe itself uses released wgpu;
+its Rust GPU tests that reach such functions are marked `#[ignore]` until Naga
+supports the feature. For shader authors, [writing tests](testing.md) describes
+the supported test format and execution behavior.
 
 [CI](../../.github/workflows/ci.yml) runs formatting, Clippy, Rust tests,
-`nibe check`, and `nibe test`. The GPU Rust tests and the shader suite run
+`nibe check`, `niffer check`, and `niffer test`. The GPU Rust tests and the shader suite run
 on Mesa's lavapipe, a software Vulkan driver that executes on the CPU, selected
 with `WGPU_BACKEND=vulkan`. Passing CI establishes correctness on that one
 adapter only.
@@ -112,18 +116,19 @@ release tag such as `v1.0.0` runs every check regardless of what changed.
 
 ### Checking with Tint
 
-Naga, which `nibe check` and `nibe test` use, accepts some shaders that
+Naga, which niffer uses, accepts some shaders that
 Tint, the WGSL compiler in Chrome and Dawn, rejects. The main case is a barrier
 that not every invocation reaches. A second workflow,
 [Tint](../../.github/workflows/tint.yml), compiles every
 shader with Tint to catch these. It performs compilation checks only.
 
 - `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) writes linked
-  WGSL for every library module, consumer fixture, and shader test. It writes
-  each once without the `subgroups` feature, under `plain/`, and once with it,
-  under `subgroups/`. Both enable the `unrestricted_pointer_parameters` flag.
-  Each test module is written once, with its workgroup size left as an
-  `override` without a value.
+  WGSL for every library module and consumer fixture. It writes each once
+  without the `subgroups` feature, under `plain/`, and once with it, under
+  `subgroups/`.
+- `niffer export-wgsl <dir>` writes every shader test module the same way,
+  under `plain/` and `subgroups/`, with workgroup sizes left as `override`
+  declarations without values.
 - [`tools/tint-check/check.py`](../../tools/tint-check/check.py) compiles each
   file in headless Chrome, using a software adapter, so no GPU is needed. It
   adds the `enable subgroups;` directive to files under `subgroups/`, which
@@ -134,6 +139,8 @@ To run it locally, with Python 3.8 or later and Chrome or Chromium installed:
 ```sh
 cargo run --locked -- emit-wgsl target/wgsl
 python3 tools/tint-check/check.py target/wgsl
+niffer export-wgsl target/wgsl-tests
+python3 tools/tint-check/check.py target/wgsl-tests
 ```
 
 Use a new or empty output directory, since leftover files are checked too. Set
@@ -153,8 +160,9 @@ check without Chrome, using a `tint` executable built from
 [Dawn](https://dawn.googlesource.com/dawn). It first confirms that the
 executable compiles a valid shader and rejects a barrier that only some
 invocations reach, and stops if either fails. After the usual `nibe check`, it
-exports the WGSL to a temporary directory, adds `enable subgroups;` to the
-`subgroups/` files, and compiles each file with `tint --format wgsl`. A Tint
+exports the library modules and fixtures as WGSL to a temporary directory,
+adds `enable subgroups;` to the `subgroups/` files, and compiles each file
+with `tint --format wgsl`. It does not check the shader tests. A Tint
 that hangs also hangs the check; there is no timeout.
 
 To build `tint` with CMake, Ninja, Python 3, Go, and a C++20 compiler:
@@ -206,12 +214,15 @@ license, repository, and homepage both manifests share.
   exposes `nibe_gpu::nibe_gpu::PACKAGE`, a `wesl::package::StaticPackage` whose
   modules read the staged `.wesl` files with `include_str!`. That path matches
   what `wesl`'s package generator emits for dependencies, so another WESL
-  crate can depend on Nibe. The crate depends only on `wesl` and has no build
+  crate can depend on Nibe. The crate depends on `wesl` and `workgroup`, lists
+  `workgroup::workgroup::PACKAGE` as its package dependency, and has no build
   script.
 - `nibe package npm` stages `target/nibe-package/npm/`, runs
   `wesl-packager --multiBundle` through `npx`, and archives the result with
-  `npm pack` into `target/nibe-package/`. It needs Node.js 20 or later and
-  network access. Each module becomes its own bundle, exported as
+  `npm pack` into `target/nibe-package/`. Before bundling, it runs
+  `npm install` so the packager can resolve imports of the `workgroup` npm
+  package, which `package.json` lists as a dependency. It needs Node.js 20 or
+  later and network access. Each module becomes its own bundle, exported as
   `nibe_gpu/<module path>`. In single-bundle mode, `wesl-packager` 0.7.30 fails on
   the whole library (about 1.4 MB) because its formatter, Biome, ignores the
   output file; smaller subsets bundle fine. `package.json` declares its `./*` export
@@ -226,9 +237,10 @@ is a crate named `nibe_gpu` whose build script packages the committed
 checkout and needs no staging. It exposes the same
 `nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. It has an independent
 Cargo workspace and remains unpublished; keep its version in step with the root
-`Cargo.toml`. Its tests
-link a consumer kernel with and without the `unrestricted_pointer_parameters`
-flag: run `cargo test --locked` in that directory.
+`Cargo.toml`. Its build script
+registers the `workgroup` package as a dependency. Its tests check that a
+consumer and Nibe share one `workgroup` package when linked: run
+`cargo test --locked` in that directory.
 
 Neither package is tested automatically in a clean consumer project. See the
 [roadmap](../dev/roadmap.md) for outstanding distribution work.

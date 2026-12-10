@@ -1,5 +1,5 @@
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::reduce::reduce_sum_f32;
 
 @group(0) @binding(0) var<storage, read> values: array<f32>;

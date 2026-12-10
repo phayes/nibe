@@ -43,8 +43,8 @@ fn specialize_with_features(
                         || wesl::mangler::EscapeMangler
                             .unmangle(n)
                             .is_some_and(|(path, item)| {
-                                (path == "nibe_gpu::workgroup::context".parse().unwrap()
-                                    || path == "nibe_gpu::workgroup::scratch".parse().unwrap())
+                                (path == "workgroup::context".parse().unwrap()
+                                    || path == "workgroup::scratch".parse().unwrap())
                                     && item == name
                             })
                 })
@@ -65,136 +65,11 @@ fn specialize_with_features(
     Ok(resolved.into_owned())
 }
 
-fn scratch_elements(module: &naga::Module) -> u32 {
-    let scratch = module
-        .global_variables
-        .iter()
-        .find(|(_, v)| v.name.as_deref() == Some("scratch"))
-        .unwrap()
-        .1;
-    module.types[scratch.ty].inner.size(module.to_ctx()) / 4
-}
-
-fn scalar(body: &str) -> String {
-    format!("public import nibe_gpu::workgroup::context::{{WORKGROUP_SIZE, require_dimensional_config, require_power_of_two_workgroup, require_workgroup_config}};
-    var<workgroup> scratch: array<u32, WORKGROUP_SIZE>;
-    @compute @workgroup_size(WORKGROUP_SIZE)
-    fn main(@builtin(local_invocation_index) lane: u32) {{
-        scratch[lane] = lane;
-        {body}
-    }}")
-}
-
 #[test]
-fn scalar_sizes_and_missing_configuration() {
-    let source = scalar("");
-    for size in [1, 7, 32, 64, 127, 256] {
-        let module = specialize(&source, &[("WORKGROUP_SIZE", size as f64)]).unwrap();
-        assert_eq!(module.entry_points[0].workgroup_size, [size, 1, 1]);
-        assert_eq!(scratch_elements(&module), size);
-    }
-    assert!(specialize(&source, &[]).is_err());
-    assert!(specialize(&source, &[("WORKGROUP_SIZE", 0.0)]).is_err());
-}
-
-#[test]
-fn dimensional_sizes_derive_total_and_default_yz() {
-    let source =
-        "public import nibe_gpu::workgroup::context::{WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z};
-    import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, require_dimensional_config};
-    var<workgroup> scratch: array<u32, WORKGROUP_SIZE>;
-    @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z)
-    fn main(@builtin(local_invocation_index) lane: u32) {
-        require_dimensional_config();
-        scratch[lane] = lane;
-    }";
-    for (values, expected) in [
-        (vec![("WORKGROUP_SIZE_X", 7.0)], [7, 1, 1]),
-        (
-            vec![("WORKGROUP_SIZE_X", 16.0), ("WORKGROUP_SIZE_Y", 8.0)],
-            [16, 8, 1],
-        ),
-        (
-            vec![
-                ("WORKGROUP_SIZE_X", 8.0),
-                ("WORKGROUP_SIZE_Y", 4.0),
-                ("WORKGROUP_SIZE_Z", 4.0),
-            ],
-            [8, 4, 4],
-        ),
-    ] {
-        let module = specialize(source, &values).unwrap();
-        assert_eq!(module.entry_points[0].workgroup_size, expected);
-        assert_eq!(
-            scratch_elements(&module),
-            expected.into_iter().product::<u32>()
-        );
-    }
-    assert!(specialize(source, &[]).is_err());
-}
-
-#[test]
-fn reachable_requirements_reject_invalid_configurations() {
-    assert!(
-        specialize(
-            &scalar("require_dimensional_config();"),
-            &[("WORKGROUP_SIZE", 64.0)]
-        )
-        .is_err()
-    );
-    let power_of_two = scalar("require_power_of_two_workgroup();");
-    specialize(&power_of_two, &[("WORKGROUP_SIZE", 64.0)]).unwrap();
-    assert!(specialize(&power_of_two, &[("WORKGROUP_SIZE", 7.0)]).is_err());
-}
-
-#[test]
-fn repeated_nested_and_conditional_requirements_are_pipeline_wide() {
-    let source = format!(
-        "{}
-    fn helper() {{ require_power_of_two_workgroup(); }}",
-        scalar(
-            "helper(); for (var i = 0u; i < 2u; i++) { helper(); require_power_of_two_workgroup(); }"
-        )
-    );
-    specialize(&source, &[("WORKGROUP_SIZE", 32.0)]).unwrap();
-    assert!(specialize(&source, &[("WORKGROUP_SIZE", 7.0)]).is_err());
-    let conditional = scalar("if lane > 1000u { require_power_of_two_workgroup(); }");
-    assert!(specialize(&conditional, &[("WORKGROUP_SIZE", 7.0)]).is_err());
-    // Merely importing the helpers must not impose their preconditions.
-    specialize(&scalar(""), &[("WORKGROUP_SIZE", 7.0)]).unwrap();
-}
-
-#[test]
-fn workgroup_requirement_checks_total_without_entry_point_constraint() {
-    let source = "public import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z};
-    import nibe_gpu::workgroup::context::require_workgroup_config;
-    @compute @workgroup_size(1)
-    fn main() { require_workgroup_config(); }";
-    for size in [1.0, 7.0, 64.0] {
-        specialize(source, &[("WORKGROUP_SIZE", size)]).unwrap();
-    }
-    specialize(
-        source,
-        &[("WORKGROUP_SIZE_X", 3.0), ("WORKGROUP_SIZE_Y", 5.0)],
-    )
-    .unwrap();
-    assert!(specialize(source, &[]).is_err());
-    assert!(specialize(source, &[("WORKGROUP_SIZE", 0.0)]).is_err());
-    assert!(
-        specialize(
-            source,
-            &[("WORKGROUP_SIZE_X", 8.0), ("WORKGROUP_SIZE_Y", 0.0)]
-        )
-        .is_err()
-    );
-    let unused = source.replace("require_workgroup_config();", "");
-    specialize(&unused, &[]).unwrap();
-}
-
-#[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn context_fields_and_reductions_follow_the_subgroup_feature() {
-    let source = "public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-        import nibe_gpu::workgroup::context::WorkgroupContext;
+    let source = "public import workgroup::context::WORKGROUP_SIZE;
+        import workgroup::context::WorkgroupContext;
         import nibe_gpu::collectives::reduce::reduce_sum_u32;
         @group(0) @binding(0) var<storage, read_write> result: array<u32>;
         @compute @workgroup_size(WORKGROUP_SIZE)
@@ -233,6 +108,7 @@ fn context_fields_and_reductions_follow_the_subgroup_feature() {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn reduction_specializes_from_scalar_or_dimensional_configuration() {
     let dimensional = include_str!("../tests/shaders/reduce_sum_dimensional.wesl");
     for (x, y, z) in [(1, 1, 1), (3, 7, 1), (2, 3, 5), (8, 4, 1)] {
@@ -255,8 +131,8 @@ fn reduction_specializes_from_scalar_or_dimensional_configuration() {
         );
     }
     assert!(specialize(dimensional, &[]).is_err());
-    let source = "public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-        import nibe_gpu::workgroup::context::WorkgroupContext;
+    let source = "public import workgroup::context::WORKGROUP_SIZE;
+        import workgroup::context::WorkgroupContext;
         import nibe_gpu::collectives::reduce::reduce_sum_u32;
         @group(0) @binding(0) var<storage, read_write> result: u32;
         @compute @workgroup_size(WORKGROUP_SIZE)
@@ -288,11 +164,11 @@ fn reduction_subgroup_variables() -> impl Iterator<Item = (String, u32)> {
 }
 
 // Return names and byte sizes of workgroup variables remaining after linking
-// and specialization, sorted by name. Use short names for `nibe_gpu::workgroup::scratch`
+// and specialization, sorted by name. Use short names for `workgroup::scratch`
 // banks, such as `scratch_1a`, and full paths for other variables, such as
 // `nibe_gpu::collectives::reduce::subgroup_count`.
 fn workgroup_variables(module: &naga::Module) -> Vec<(String, u32)> {
-    let scratch_module = "nibe_gpu::workgroup::scratch".parse().unwrap();
+    let scratch_module = "workgroup::scratch".parse().unwrap();
     let mut classes: Vec<_> = module
         .global_variables
         .iter()
@@ -312,9 +188,10 @@ fn workgroup_variables(module: &naga::Module) -> Vec<(String, u32)> {
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn entry_points_retain_only_used_pools_and_reuse_storage_across_types() {
-    let source = "public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-        import nibe_gpu::workgroup::context::WorkgroupContext;
+    let source = "public import workgroup::context::WORKGROUP_SIZE;
+        import workgroup::context::WorkgroupContext;
         import nibe_gpu::collectives::reduce::{reduce_sum_u32, reduce_sum_vec4u};
         @group(0) @binding(0) var<storage, read_write> result: vec4u;
         @compute @workgroup_size(WORKGROUP_SIZE)
@@ -332,38 +209,4 @@ fn entry_points_retain_only_used_pools_and_reuse_storage_across_types() {
         ]
     );
     assert!(!link(source, &[]).unwrap().contains("atomic_scratch"));
-}
-
-#[test]
-fn scratch_pool_sizes_are_independent_and_measured_in_words() {
-    let source = "public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-        public import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, ATOMIC_SCRATCH_SIZE};
-        import nibe_gpu::workgroup::scratch::{scratch, atomic_scratch};
-        @group(0) @binding(0) var<storage, read_write> result: u32;
-        @compute @workgroup_size(WORKGROUP_SIZE)
-        fn main() { result = scratch[0] + atomicLoad(&atomic_scratch[0]); }";
-    let defaults = specialize(source, &[("WORKGROUP_SIZE", 3.0)]).unwrap();
-    assert_eq!(
-        workgroup_variables(&defaults),
-        [
-            ("atomic_scratch".to_owned(), 128),
-            ("scratch".to_owned(), 48)
-        ]
-    );
-    let custom = specialize(
-        source,
-        &[
-            ("WORKGROUP_SIZE", 3.0),
-            ("SCRATCH_SIZE", 47.0),
-            ("ATOMIC_SCRATCH_SIZE", 19.0),
-        ],
-    )
-    .unwrap();
-    assert_eq!(
-        workgroup_variables(&custom),
-        [
-            ("atomic_scratch".to_owned(), 76),
-            ("scratch".to_owned(), 188)
-        ]
-    );
 }

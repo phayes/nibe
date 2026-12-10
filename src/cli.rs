@@ -17,31 +17,20 @@ pub enum Command {
     Generate,
     /// Generate Markdown API reference documentation in docs/lib/.
     Doc,
-    /// Check generated sources, scratch contracts, shader tests, and consumer
-    /// fixtures without a GPU.
+    /// Check that generated sources are fresh, that doc tags are valid, and
+    /// that consumer fixtures link. Needs no GPU. Run `niffer check` to
+    /// validate shader tests and fixtures with Naga.
     Check {
-        /// Also compile every exported shader with Tint, the WGSL compiler in
-        /// Chrome and Dawn, which rejects some shaders Naga accepts. Give the
+        /// Also compile every library module and fixture that `nibe emit-wgsl`
+        /// exports with Tint, the WGSL compiler in Chrome and Dawn, which
+        /// rejects some shaders Naga accepts. Give the
         /// path to a `tint` executable built from Dawn, or omit it to run
         /// `tint` from PATH.
         #[arg(long, value_name = "PATH", num_args = 0..=1, default_missing_value = "tint")]
         tint: Option<PathBuf>,
     },
-    /// Run shader tests from the current templates. Requires a GPU adapter.
-    /// Prints failures, skips, and totals; passing tests are listed only with
-    /// `--verbose`.
-    Test {
-        /// Run only tests whose name contains one of these strings, as in
-        /// `cargo test`. A name is the module path under `src/shaders/`
-        /// followed by the function, such as `hash::integer::test_pcg_zero`.
-        /// With no filters, every test runs.
-        filters: Vec<String>,
-        /// Also list every passing test.
-        #[arg(short, long)]
-        verbose: bool,
-    },
-    /// Export every library module, consumer fixture, and shader test as WGSL
-    /// with imports resolved, ready for another shader compiler to check.
+    /// Export every library module and consumer fixture as WGSL with imports
+    /// resolved, ready for another shader compiler to check.
     /// Includes versions with and without subgroup operations, which let smaller
     /// groups of shader invocations cooperate. Requires no GPU.
     EmitWgsl {
@@ -67,6 +56,6 @@ pub enum PackageTarget {
     /// archive it with `cargo package`.
     Cargo,
     /// Bundle the shaders with wesl-packager and archive them with `npm pack`.
-    /// Needs Node.js 20 or later and network access for `npx`.
+    /// Needs Node.js 20 or later and network access for `npm install` and `npx`.
     Npm,
 }

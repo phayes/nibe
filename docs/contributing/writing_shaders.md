@@ -53,7 +53,8 @@ Use `@must_use` on pure functions to catch discarded results. Write the
 details in ordinary `//` comments.
 
 For workgroup operations, use the shared [workgroup configuration](../workgroup.md).
-Follow [writing collectives](collectives.md) when using Nibe's scratch pools.
+Follow [writing collectives](collectives.md) when using the shared scratch
+memory of `workgroup::scratch`.
 
 ## Follow the geometry conventions
 
@@ -170,8 +171,8 @@ appear once in the family overview. Keep shared wording identical and put
 requirements that vary by type in separate paragraphs. See
 [type-specific paragraphs](style_guide.md#write-type-specific-paragraphs).
 
-Functions that use shared scratch also need a `scratch(...)` tag. See
-[declare scratch resources](collectives.md#declare-scratch-resources).
+Functions that use shared scratch also state how much they need. See
+[document scratch needs](collectives.md#document-scratch-needs).
 
 ### Document fields
 
@@ -192,12 +193,11 @@ public struct Total_{{ t.name }} {
 ```
 
 Describe fields here. Field comments
-cannot contain `variant(...)`, `scratch(...)` or `unstable(...)` tags. Scratch
-tags apply only to functions.
+cannot contain `variant(...)` or `unstable(...)` tags.
 
 ### Mark unstable APIs
 
-A parent module such as `src/shaders/workgroup.wesl.j2` can introduce the whole
+A parent module such as `src/shaders/collections.wesl.j2` can introduce the whole
 section. Its `//!` documentation appears before the child modules in the API
 reference, and its unstable marker applies to the section heading.
 

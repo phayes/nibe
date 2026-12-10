@@ -33,8 +33,7 @@ To group points by cell within one workgroup, count each point's flattened
 cell with the accumulating steps of `nibe_gpu::collectives::histogram`,
 then fill each cell's list with `histogram_claim`; that module's example
 builds such lists. Each cell takes two words of the histogram's pool: one for
-its count and one for its claim cursor. The histogram functions need the WESL
-flag `unrestricted_pointer_parameters`.
+its count and one for its claim cursor.
 
 ### grid_cell
 

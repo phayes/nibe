@@ -1,4 +1,4 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 {% for t in types(kind="float") %}
 import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 import nibe_gpu::stats::workgroup::reduce_online_moments_{{ t.name }};

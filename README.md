@@ -17,7 +17,7 @@ Nibe is a toolkit providing reusable algorithms, data structures, and computatio
 
 Nibe aims to make GPU programming more modular, composable, and portable through a comprehensive collection of shader modules that can be imported directly into WESL kernels.
 
-**Status**: Early development. Expect frequent breaking changes until this notice is removed. 
+**Status**: Early development. Expect frequent breaking changes.
 
 ## Getting Started
 
@@ -58,6 +58,7 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 | [Colour](https://phayes.github.io/nibe/lib/colour.html) | Colour spaces, transfer functions, luminance, blending, and tone mapping. | 🚧 |
 | [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. | ✅ |
 | [Diff](https://phayes.github.io/nibe/lib/diff.html) | Finite differences, gradients, Jacobians, divergence, curl, and Laplacians. | 🚧 |
+| [Dispatch](https://phayes.github.io/nibe/lib/dispatch.html) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. | ✅ |
 | Draw | Analytical shapes, strokes, fills, and antialiasing. |  |
 | [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. | ✅ |
 | [Filtering](https://phayes.github.io/nibe/lib/filtering.html) | Gaussian and bilateral filtering, edge detection, and morphology. | 🚧 |
@@ -76,13 +77,12 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 | [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Morton codes, spatial hashing, grids, bounding volume hierarchies, and neighbourhood queries. | 🚧 |
 | [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments, mean, variance, covariance, and online statistics. | ✅ |
 | [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, projections, affine transformations, and coordinate systems. | ✅ |
-| [Workgroup](https://phayes.github.io/nibe/lib/workgroup.html) | Workgroup configuration, dispatch indexing, and shared shader functionality. | ✅ |
 
 ✅ Done · 🚧 Work in progress · Blank: not started.
 
 ## Development and Tooling
 
-Nibe includes Rust-based development tooling and a command-line interface for generating, validating, documenting, and testing its WESL shader modules.
+Nibe includes Rust-based development tooling and a command-line interface for generating, validating, documenting, and packaging its WESL shader modules. Shader tests run with [niffer](https://github.com/phayes/niffer).
 
 ### Command-Line Interface
 
@@ -95,16 +95,19 @@ nibe generate
 # Validate the library
 nibe check
 
-# Also compile every shader with a local build of Tint, Chrome's WGSL compiler
+# Also compile the library and fixtures with a local build of Tint, Chrome's WGSL compiler
 nibe check --tint
 
 # Generate library documentation
 nibe doc
 
-# Run GPU tests (requires a GPU)
-nibe test
+# Validate shader tests and fixtures with Naga (no GPU needed)
+niffer check
 
-# Export every module as plain WGSL for other shader compilers
+# Run GPU tests (requires a GPU)
+niffer test
+
+# Export every library module and fixture as plain WGSL for other shader compilers
 nibe emit-wgsl
 
 # Build the WESL package for Cargo or npm under target/nibe-package/
@@ -131,7 +134,7 @@ For information about the library's architecture, shader development conventions
 Nibe is under active development, with the following broad priorities (see the [full roadmap](https://phayes.github.io/nibe/dev/roadmap.html) for details):
 
 1. **Expand foundational functionality.** Complete library development for simple functions. Parallelism will only include workgroup and subgroup parallelism.
-2. **Better Memory Management.** Allow users to bring their own buffers (BYOB). Requires naga to support [`unrestricted_pointer_parameters`](https://github.com/gfx-rs/wgpu/issues/5158).
+2. **Better Memory Management.** Allow users to bring their own buffers (BYOB). Functions that take buffer pointers already exist; they need a compiler with WGSL's [`unrestricted_pointer_parameters`](https://github.com/gfx-rs/wgpu/issues/5158), which released Naga does not support yet.
 3. **Introduce kernel-level parallelism.** Extend Nibe beyond individual workgroups to device-wide algorithms and coordinated execution across compute dispatches.
 
 ## AI Usage Policy

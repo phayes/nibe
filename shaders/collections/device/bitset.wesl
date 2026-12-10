@@ -11,9 +11,9 @@
 //!
 //! ### Before you start
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL feature of the same name. Every function in this
-//! module requires it. Without it, use the value-level helpers with WGSL's
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature, which every function
+//! in this module requires. Without it, use the value-level helpers with WGSL's
 //! atomic builtins, as `nibe_gpu::collections::bitset` shows.
 //!
 //! Declare the words as `var<storage, read_write>` with type
@@ -117,7 +117,6 @@
 //! with ordered dispatches across workgroups. Apply the same rule before
 //! reusing a released slot whose previous contents matter.
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::{
     bitset_first_clear_in,
     bitset_mask,
@@ -140,8 +139,7 @@ import nibe_gpu::collections::bitset::{
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// storage buffers.
 public fn bitset_try_set(
     words: ptr<storage, array<atomic<u32>>, read_write>,
     first_word: u32,
@@ -164,8 +162,7 @@ public fn bitset_try_set(
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// storage buffers.
 public fn bitset_try_clear(
     words: ptr<storage, array<atomic<u32>>, read_write>,
     first_word: u32,
@@ -194,8 +191,7 @@ public fn bitset_try_clear(
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// storage buffers.
 public fn bitset_claim_in_word(
     words: ptr<storage, array<atomic<u32>>, read_write>,
     at: u32,
@@ -250,8 +246,7 @@ public fn bitset_claim_in_word(
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// storage buffers.
 public fn bitset_claim(
     words: ptr<storage, array<atomic<u32>>, read_write>,
     first_word: u32,
@@ -298,8 +293,7 @@ public fn bitset_claim(
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// storage buffers.
 @must_use
 public fn bitset_count(
     words: ptr<storage, array<atomic<u32>>, read_write>,

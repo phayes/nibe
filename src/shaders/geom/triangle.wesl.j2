@@ -150,9 +150,7 @@ public fn triangle_area_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.w
 /// `p` or `q` is the same point as `corner`.
 ///
 {{- corner_domain() }}
-/// The error is at most about 2.5e-4 radians, and far smaller on most GPUs.
-/// This is the same bound as `angle_between` in `nibe_gpu::math::vector`,
-/// based on WGSL’s accuracy requirement for `atan`.
+/// The error is at most about 2.5e-4 radians.
 ///
 {{ corner_accuracy_domain() }}
 ///

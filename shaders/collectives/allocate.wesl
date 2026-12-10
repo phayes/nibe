@@ -14,15 +14,15 @@
 //! to allocate independently, without collective participation.
 //!
 //! If every lane simply needs its own index, use `WorkgroupContext.index` from
-//! `nibe_gpu::workgroup::context`. For one index per invocation across a dispatch,
-//! see `linear_invocation_index` in `nibe_gpu::workgroup::dispatch`.
+//! `workgroup::context`. For one index per invocation across a dispatch,
+//! see `linear_invocation_index` in `nibe_gpu::dispatch`.
 //!
 //! This entry point packs the nonzero values of `input` into the start of `output`,
 //! in an unspecified order, and stores how many it kept:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::allocate::allocate_ranges;
 //!
 //! @group(0) @binding(0) var<storage, read> input: array<u32>;
@@ -61,7 +61,7 @@
 //! let total = broadcast_u32(range.total, 0u, ctx);
 //! ```
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32;
 
 // The next free slot. Zero between calls: workgroup memory starts zeroed, and
@@ -179,7 +179,6 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAllocation {
     require_workgroup_config();
     // The running sum through this lane ends this lane's range. Subtraction is

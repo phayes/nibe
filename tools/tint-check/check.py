@@ -17,6 +17,12 @@ left by an earlier export are not included:
     cargo run --locked -- emit-wgsl target/wgsl
     python3 tools/tint-check/check.py target/wgsl
 
+`nibe emit-wgsl` exports library modules and consumer fixtures. Export the
+shader tests with niffer and check them the same way:
+
+    niffer export-wgsl target/wgsl-tests
+    python3 tools/tint-check/check.py target/wgsl-tests
+
 Requirements: Python 3.8 or later and Google Chrome or Chromium with WebGPU
 support. No additional Python packages are needed.
 

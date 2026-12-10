@@ -7,7 +7,7 @@
 Reorder bytes and bits, count whether set bits are odd or even, and select or
 remove the lowest set bit in unsigned integers.
 
-A set bit is a bit whose value is `1`. The lowest bit is the rightmost bit in
+The lowest bit is the rightmost bit in
 binary notation, also called the [least significant bit](https://en.wikipedia.org/wiki/Bit_numbering).
 
 Every function works on `u32` and vectors of `u32`. Vector variants operate
@@ -137,7 +137,7 @@ Works on each component separately.
 ### parity
 
 Returns `1` if `value` contains an odd number of `1` bits, or `0` if it contains
-an even number. This odd-or-even result is called [parity](https://en.wikipedia.org/wiki/Parity_function). For example, `0x7`
+an even number. For example, `0x7`
 (binary `111`) returns `1`, while `0x3` (binary `11`) and `0` both return `0`.
 
 <div class="nibe-variants" data-family="parity" data-axes="type">
@@ -265,8 +265,8 @@ Reverses each component using the matching component of `count`.
 
 ### swap_bytes
 
-Returns `value` with its four bytes in reverse order. Each byte is a group of
-eight bits; the order of bits within each byte stays the same. For example,
+Returns `value` with its four bytes in reverse order. The order of bits
+within each byte stays the same. For example,
 `0x12345678` returns `0x78563412`. Use this to swap between little-endian and
 big-endian byte order when reading or writing data.
 

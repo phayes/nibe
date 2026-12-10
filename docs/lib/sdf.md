@@ -1768,15 +1768,28 @@ ray-marching step of that size never crosses the surface.
 its surface but is neither a distance nor a bound, as its documentation
 explains.
 
-Most shapes are centred on the origin and aligned with the axes. Shapes
-with an axis, such as the torus, the capped torus, the capped cone, the
-prisms and the cylinders without endpoints, run along y. The square
-pyramid stands on the origin with its apex on the +y axis. The capsule,
-round cone, oriented box and oriented cylinder instead take endpoints `a`
-and `b` in the same frame as `point`. To place a shape elsewhere, pass the point in the shape's own
-frame: `point - centre` to move it, `transpose(rotation) * (point - centre)`
-to rotate it with an orthonormal matrix. For a uniform scale `s > 0`, pass
-`point / s` and multiply the result by `s`.
+
+<h3 id="sdf-primitives-shape-conventions">Shape conventions</h3>
+
+
+Most shapes are centred on the origin and aligned with the axes.
+
+- Shapes with an axis, such as the torus, capped torus, capped cone, prisms
+  and cylinders without endpoints, run along y.
+- The square pyramid stands on the origin with its apex on the +y axis.
+- The capsule, round cone, oriented box and oriented cylinder take endpoints
+  `a` and `b` in the same frame as `point`.
+
+
+<h3 id="sdf-primitives-place-a-shape">Place a shape</h3>
+
+
+Pass the point in the shape's own frame:
+
+- Translation: pass `point - centre`.
+- Rotation: pass `transpose(rotation) * (point - centre)`, where `rotation`
+  is an orthonormal matrix.
+- Uniform scaling: for `s > 0`, pass `point / s` and multiply the result by `s`.
 
 This example places a unit sphere at `centre` and a box beside it.
 Taking the smaller distance combines the two shapes:

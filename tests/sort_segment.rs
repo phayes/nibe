@@ -144,10 +144,8 @@ fn dispatch(
         storage("missing", &missing),
     ];
 
-    let workgroup_size_name = wesl::mangler::EscapeMangler.mangle(
-        &"nibe_gpu::workgroup::context".parse().unwrap(),
-        "WORKGROUP_SIZE",
-    );
+    let workgroup_size_name = wesl::mangler::EscapeMangler
+        .mangle(&"workgroup::context".parse().unwrap(), "WORKGROUP_SIZE");
     let constants: Vec<_> = [
         (workgroup_size_name, f64::from(workgroup_size)),
         ("DST_SHIFT".to_owned(), f64::from(DST_SHIFT)),
@@ -237,6 +235,7 @@ fn dispatch(
 }
 
 #[test]
+#[ignore = "needs unrestricted_pointer_parameters (gfx-rs/wgpu#5158)"]
 fn many_workgroups_sort_random_rows_of_mixed_lengths() {
     with_fixture(|device, queue, shader, subgroups| {
         let limit = device.limits().max_compute_invocations_per_workgroup;

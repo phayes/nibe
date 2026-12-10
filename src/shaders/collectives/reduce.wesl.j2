@@ -15,9 +15,9 @@
 //! `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
 //! one pass over the workgroup, in place of two separate calls.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
+import workgroup::arena::{Allocation, allocation_ok};
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
 // Lane `0` stores the subgroup count here for a workgroup-uniform read.
@@ -144,15 +144,16 @@ bitcast<{{ slot.t.wgsl }}>(published.{{ "xyzw"[slot.offset:slot.offset + slot.t.
 
 {#
   Emits the private function `name`, which reduces every slot in the borrowed
-  region starting at `first` and returns `result`: the slot's own type for a
+  `scratch` region `region` and returns `result`: the slot's own type for a
   single slot, or a struct with one field per slot, in order. The region must
   hold one element per lane.
 #}
 {% macro reduce_scratch_fn(name, slots, result) %}
 {% set single = slots | length == 1 %}
 {% set published = published_variable(slots) %}
-fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% endfor %}ctx: WorkgroupContext, first: u32) -> {{ result }} {
+fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% endfor %}ctx: WorkgroupContext, region: Allocation) -> {{ result }} {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -338,14 +339,13 @@ fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% en
 /// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn reduce_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: WorkgroupContext) -> {{ t.wgsl }} {
-    let first = scratch_acquire({{ "WORKGROUP_SIZE" if t.lanes == 1 else "4u * WORKGROUP_SIZE" }}, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire({{ "WORKGROUP_SIZE" if t.lanes == 1 else "4u * WORKGROUP_SIZE" }}, ctx);
+    if !allocation_ok(region) {
         return {{ t.wgsl }}();
     }
-    let result = reduce_{{ op }}_{{ t.name }}_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_{{ op }}_{{ t.name }}_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -383,10 +383,11 @@ fn arg{{ op }}_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     // only one path.
     @if(subgroups)
     if WORKGROUP_SIZE > 256u {
-        let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-        if first == ARENA_EXHAUSTED {
+        let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+        if !allocation_ok(region) {
             return ArgKey(0x80000000u, 0u);
         }
+        let first = region.first;
         let subgroup_key = {{ subgroup_builtin(op) }}(key);
         let subgroup_index = subgroupMin(select(0xffffffffu, index, key == subgroup_key));
 
@@ -461,16 +462,17 @@ fn arg{{ op }}_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         // Let every lane finish reading before another call overwrites
         // `subgroup_vector_result`; the load's barrier released the borrowed region.
         workgroupBarrier();
-        scratch_release(first, ctx);
+        scratch_release(region, ctx);
         return ArgKey(published.x, published.y);
     }
 
     // Otherwise reduce (key, index) pairs in one tree. Element `slot` holds its
     // key at `scratch[first + 2 * slot]` and its index in the next word.
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return ArgKey(0x80000000u, 0u);
     }
+    let first = region.first;
     let lane = ctx.index;
 
     // Store one pair per subgroup, or per lane without `subgroups`.
@@ -535,7 +537,7 @@ fn arg{{ op }}_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     let result = ArgKey(workgroupUniformLoad(&scratch[first]), workgroupUniformLoad(&scratch[first + 1u]));
     // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
-    scratch_release(first, ctx);
+    scratch_release(region, ctx);
     return result;
 }
 {% endfor %}
@@ -601,7 +603,6 @@ fn arg{{ op }}_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn reduce_arg{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, index: u32, ctx: WorkgroupContext) -> ValueIndex_{{ t.name }} {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -707,33 +708,32 @@ public struct MinMax_{{ t.name }} {
 /// Successful computation requires at least `{{ words if t.lanes < 3 else 4 }} * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn reduce_min_max_{{ t.name }}(low: {{ t.wgsl }}, high: {{ t.wgsl }}, ctx: WorkgroupContext) -> MinMax_{{ t.name }} {
 {% if t.lanes < 3 %}
-    let first = scratch_acquire({{ words }}u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire({{ words }}u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_{{ t.name }}();
     }
-    let result = reduce_min_max_{{ t.name }}_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_{{ t.name }}_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 {% else %}
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire({{ words }}u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_{{ t.name }}_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_{{ t.name }}();
     }
-    let low_min = reduce_min_{{ t.name }}_scratch(low, ctx, first);
-    let high_max = reduce_max_{{ t.name }}_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_{{ t.name }}_scratch(low, ctx, region);
+    let high_max = reduce_max_{{ t.name }}_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_{{ t.name }}(low_min, high_max);
 {% endif %}
 }
@@ -804,14 +804,13 @@ public struct SumCount_{{ t.name }} {
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn reduce_sum_count_{{ t.name }}(value: {{ t.wgsl }}, count: u32, ctx: WorkgroupContext) -> SumCount_{{ t.name }} {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return SumCount_{{ t.name }}();
     }
-    let result = reduce_sum_count_{{ t.name }}_scratch(value, count, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_count_{{ t.name }}_scratch(value, count, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 

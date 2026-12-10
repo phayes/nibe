@@ -11,17 +11,20 @@ This tutorial builds a few small shaders with Nibe. It has three parts:
 
 ## Set up
 
-Nibe is a WESL package named `nibe_gpu`. Install it with your package manager:
+Nibe is a WESL package named `nibe_gpu`. It builds on
+[`workgroup`](https://phayes.github.io/workgroup/), a small package for workgroup
+configuration and shared scratch memory, which your shaders also import.
+Install both with your package manager:
 
 ```sh
-cargo add nibe_gpu
+cargo add nibe_gpu workgroup
 ```
 
 ```sh
-npm install nibe_gpu
+npm install nibe_gpu workgroup
 ```
 
-Then list it as a dependency in your project's `wesl.toml`:
+Then list them as dependencies in your project's `wesl.toml`:
 
 ```toml
 edition = "2026_pre"
@@ -29,16 +32,24 @@ package-manager = "cargo" # or "npm"
 
 [dependencies]
 nibe_gpu = {}
+workgroup = {}
 ```
 
 In Rust, the `wesl` crate links only packages you register in code, so also
-add Nibe to the compiler's dependencies:
+add both packages to the compiler's dependencies:
 
 ```rust
 let mut compiler = wesl::Compiler::default();
 compiler.options.dependencies.push(&nibe_gpu::nibe_gpu::PACKAGE);
+compiler.options.dependencies.push(&workgroup::workgroup::PACKAGE);
 let wgsl = compiler.compile("src/shaders/main.wesl")?.to_string();
 ```
+
+Nibe functions that use shared scratch memory, such as the reductions, scans,
+sorts and workgroup collections, and functions that take a pointer to your
+buffers need a compiler with WGSL's `unrestricted_pointer_parameters`.
+Chrome's WebGPU has it; released wgpu does not yet.
+See [compiler support](workgroup.md#compiler-support).
 
 ## A first shader
 

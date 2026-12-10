@@ -33,17 +33,31 @@ pub fn files(root: &Path) -> Result<Vec<PathBuf>> {
 
 /// Selection of library or test templates under `src/shaders/` for [`render`].
 ///
-/// Choose `Library` to render reusable shader modules or `Tests` to render
-/// `.test.wesl.j2` templates. Test outputs omit the `.test` filename marker,
-/// so render the two selections into separate trees.
+/// Test outputs keep their `.test` filename marker, so
+/// `math/integer/div_ceil.test.wesl.j2` renders to
+/// `math/integer/div_ceil.test.wesl`, the name niffer looks for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Templates {
     /// Library modules: every `.wesl.j2` template except `.test.wesl.j2` ones.
     Library,
-    /// Test modules: every `.test.wesl.j2` template. The output drops the
-    /// `.test` part of the name, so `math/integer/div_ceil.test.wesl.j2` renders to
-    /// `math/integer/div_ceil.wesl`.
-    Tests,
+    /// Library and test modules together, as `nibe generate` writes them.
+    All,
+}
+
+/// Returns whether `path`, a generated `.wesl` file, is a test module rather
+/// than a library module.
+pub fn is_test_module(path: &Path) -> bool {
+    path.to_string_lossy().ends_with(".test.wesl")
+}
+
+/// Lists the generated library modules under `dir`, relative to it, in
+/// deterministic order, leaving out test modules and non-WESL files.
+/// Returns an empty list for a missing directory; rejects symlinks.
+pub fn library_modules(dir: &Path) -> Result<Vec<PathBuf>> {
+    Ok(files(dir)?
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "wesl") && !is_test_module(path))
+        .collect())
 }
 
 /// Renders selected templates from `root` into a temporary WESL tree.
@@ -58,7 +72,7 @@ pub enum Templates {
 ///
 /// # fn main() -> anyhow::Result<()> {
 /// let tree = render(Path::new("."), Templates::Library)?;
-/// let source = std::fs::read_to_string(tree.path().join("workgroup/context.wesl"))?;
+/// let source = std::fs::read_to_string(tree.path().join("dispatch.wesl"))?;
 /// # Ok(())
 /// # }
 /// ```
@@ -69,7 +83,6 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
     crate::literal::register(&mut env, &registry);
     crate::query::register(&mut env, &registry);
     let variants = crate::variant::register(&mut env, &registry);
-    crate::scratch::register(&mut env);
     env.set_undefined_behavior(UndefinedBehavior::Strict);
     env.set_keep_trailing_newline(true);
     let mut outputs = BTreeMap::new();
@@ -84,16 +97,17 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
                 .replace('\r', "\n");
             env.add_template_owned(name.clone(), text)?;
             if let Some(stem) = name.strip_suffix(".wesl.j2") {
-                // Keep only the selected kind; test outputs lose their `.test` marker.
-                let (is_test, output) = match stem.strip_suffix(".test") {
-                    Some(output) => (true, output),
-                    None => (false, stem),
+                // Keep only the selected kind.
+                let is_test = stem.ends_with(".test");
+                let selected = match templates {
+                    Templates::Library => !is_test,
+                    Templates::All => true,
                 };
-                if is_test != (templates == Templates::Tests) {
+                if !selected {
                     continue;
                 }
                 ensure!(
-                    outputs.insert(format!("{output}.wesl"), name).is_none(),
+                    outputs.insert(format!("{stem}.wesl"), name).is_none(),
                     "duplicate output path"
                 );
             }
@@ -103,7 +117,7 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
         !outputs.is_empty(),
         match templates {
             Templates::Library => "no .wesl.j2 templates found",
-            Templates::Tests => "no .test.wesl.j2 templates found",
+            Templates::All => "no .wesl.j2 templates found",
         }
     );
     let stage = tempfile::tempdir()?;
@@ -164,11 +178,11 @@ fn format_wesl(source: &str) -> Result<String> {
     .map_err(|error| anyhow!("wgslfmt could not format the source: {error}"))
 }
 
-/// Checks that `root/shaders` matches a fresh render of the library templates.
-/// Checks output for missing, extra, or changed files and returns an error on a
-/// mismatch. Leaves output unchanged.
+/// Checks that `root/shaders` matches a fresh render of the library and test
+/// templates. Checks output for missing, extra, or changed files and returns an
+/// error on a mismatch. Leaves output unchanged.
 pub fn check(root: &Path) -> Result<()> {
-    let stage = render(root, Templates::Library)?;
+    let stage = render(root, Templates::All)?;
     let output = root.join("shaders");
     let expected = files(stage.path())?;
     ensure!(
@@ -185,11 +199,12 @@ pub fn check(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Regenerates `root/shaders`, updating changed files and removing obsolete ones.
-/// All templates must render successfully before output files are changed.
+/// Regenerates `root/shaders` from the library and test templates, updating
+/// changed files and removing obsolete ones. All templates must render
+/// successfully before output files are changed.
 pub fn run(root: &Path) -> Result<()> {
     // Finish all rendering and path validation before modifying the output.
-    let stage = render(root, Templates::Library)?;
+    let stage = render(root, Templates::All)?;
     let output = root.join("shaders");
     let existing = files(&output)?;
     let expected = files(stage.path())?;
@@ -207,7 +222,11 @@ pub fn run(root: &Path) -> Result<()> {
             fs::remove_file(output.join(path))?;
         }
     }
-    println!("Generated {} WESL modules.", expected.len());
+    let tests = expected.iter().filter(|path| is_test_module(path)).count();
+    println!(
+        "Generated {} WESL modules and {tests} test modules.",
+        expected.len() - tests
+    );
     Ok(())
 }
 
@@ -217,7 +236,7 @@ mod tests {
 
     #[test]
     fn formatting_keeps_wesl_syntax_and_is_idempotent() {
-        let source = "//! Module docs.\nimport nibe_gpu::workgroup::context::WORKGROUP_SIZE;\n\n\n\n\
+        let source = "//! Module docs.\nimport workgroup::context::WORKGROUP_SIZE;\n\n\n\n\
             /// Doc line.\n/// @family square\n/// @variant type=f32\n@must_use\n\
             public fn square_f32(value: f32) -> f32 {\n        return value*value;\n}\n\n\
             @if(subgroups)\npublic override EXAMPLE_SIZE: u32;\n";
@@ -225,7 +244,7 @@ mod tests {
         assert_eq!(format_wesl(&once).unwrap(), once);
         for kept in [
             "//! Module docs.\n",
-            "import nibe_gpu::workgroup::context::WORKGROUP_SIZE;\n\n///",
+            "import workgroup::context::WORKGROUP_SIZE;\n\n///",
             "/// Doc line.\n/// @family square\n/// @variant type=f32\n",
             "@must_use public fn square_f32(value: f32) -> f32 {\n    return value * value;\n}",
             "@if(subgroups)\npublic override EXAMPLE_SIZE: u32;",

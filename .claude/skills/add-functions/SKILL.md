@@ -77,13 +77,14 @@ Use this brief, filling in the assignment:
 > other modules, `docs/`, or any Rust. If you need one of those changed, stop, tell
 > the coordinator what you need and why, and wait for instructions.
 >
-> **Checks:** run `nibe generate`, then `nibe check`, then `nibe test` with
+> **Checks:** run `nibe generate`, then `nibe check`, then `niffer test` with
 > one filter per test file you wrote, for example
-> `nibe test math::integer::div_ceil::`. If you added to an existing module,
+> `niffer test math::integer::div_ceil::`. If you added to an existing module,
 > filter on the whole module instead, so its existing tests run too, for
-> example `nibe test math::integer::wide::`. Use the `nibe` command-line tool; only
+> example `niffer test math::integer::wide::`. Use the `nibe` command-line tool; only
 > if it is not installed, fall back to `cargo run --locked --` in its place
-> (`cargo run --locked -- check`). Run only those. Do
+> (`cargo run --locked -- check`). niffer reads the generated tests, so run
+> `nibe generate` first. Run only those. Do
 > not run the whole GPU suite or the other contributor checks. `GPU tests NOT
 > RUN` and `SKIP` are not passes; report them as such.
 >
@@ -170,7 +171,7 @@ Do this once, after every worker has finished and all approved work is merged.
 1. Run `nibe generate` and confirm it changes nothing, then `nibe doc`. Add
    any new top-level domain to `docs/SUMMARY.md`.
 2. Run every check in "Check your change" in `docs/contributing/index.md`,
-   including the full `nibe test`.
+   including `niffer check` and the full `niffer test`.
 3. **Deduplication sweep.** Compare the new and changed modules with each
    other and with the rest of the library. Look for functions that do the same thing under
    different names, helpers repeated across modules, and test helpers that

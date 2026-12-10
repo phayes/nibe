@@ -15,7 +15,7 @@ import nibe_gpu::collections::device::id_counter::{
     id_counter_set_take_up_to_batch_{{ t.name }},
 };
 {% endfor %}
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 
 // `ids` holds the counter's words: `next` at word 1 and `refused` at word 2,
 // between guard words 0 and 3. Tests set the counter words themselves, since

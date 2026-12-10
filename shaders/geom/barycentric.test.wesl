@@ -1,0 +1,239 @@
+// Generated from src/shaders/geom/barycentric.test.wesl.j2. Do not edit.
+// Expected values are worked out by hand. Every case uses small integer or dyadic coordinates, so
+// each product, sum and quotient is exact and the results compare exactly.
+import nibe_gpu::geom::barycentric::{
+    barycentric_vec2f,
+    barycentric_vec3f,
+    point_in_triangle_vec2f,
+    triangle_gradient_vec2f,
+    triangle_height_vec2f
+};
+
+import nibe_gpu::geom::barycentric::barycentric_interpolate_f32;
+
+import nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f;
+
+import nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f;
+
+import nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f;
+
+// A right triangle with legs of 4 along x and y, away from the origin. A point at offset
+// `(x, y)` from `tri_a` has weights `(1 - x/4 - y/4, x/4, y/4)`.
+const tri_a = vec2f(10.0, 20.0);
+const tri_b = vec2f(14.0, 20.0);
+const tri_c = vec2f(10.0, 24.0);
+
+// `barycentric_vec2f`
+
+@expects(vec3f(0.25, 0.25, 0.5))
+fn test_barycentric_vec2f_inside() -> vec3f {
+    return barycentric_vec2f(vec2f(11.0, 22.0), tri_a, tri_b, tri_c);
+}
+
+// Corner order doesn't change which weight belongs to which corner.
+@expects(vec3f(0.25, 0.5, 0.25))
+fn test_barycentric_vec2f_clockwise() -> vec3f {
+    return barycentric_vec2f(vec2f(11.0, 22.0), tri_a, tri_c, tri_b);
+}
+
+// Offset `(-4, 2)` lies outside, past the edge from `tri_a` to `tri_c`.
+@expects(vec3f(1.5, -1.0, 0.5))
+fn test_barycentric_vec2f_outside() -> vec3f {
+    return barycentric_vec2f(vec2f(6.0, 22.0), tri_a, tri_b, tri_c);
+}
+
+@expects(vec3f(0.0, 0.0, 1.0))
+fn test_barycentric_vec2f_corner() -> vec3f {
+    return barycentric_vec2f(tri_c, tri_a, tri_b, tri_c);
+}
+
+// Collinear and coincident corners have zero area.
+@expects(vec2<bool>(true))
+fn test_barycentric_vec2f_degenerate() -> vec2<bool> {
+    let collinear = barycentric_vec2f(
+            vec2f(1.0, 1.0),
+            vec2f(0.0),
+            vec2f(2.0, 2.0),
+            vec2f(5.0, 5.0),
+        );
+    let coincident = barycentric_vec2f(vec2f(1.0, 1.0), vec2f(3.0), vec2f(3.0), vec2f(3.0));
+    return vec2(all(collinear == vec3f(0.0)), all(coincident == vec3f(0.0)));
+}
+
+// `barycentric_vec3f`
+
+// A tilted triangle with `b - a = (2, 0, 2)` and `c - a = (0, 2, 0)`, and `p` lifted off the plane
+// along the normal `(-4, 0, 4)`: `p - a = 0.5 * (b - a) + 0.25 * (c - a) + 0.5 * (-4, 0, 4)`.
+@expects(vec3f(0.25, 0.5, 0.25))
+fn test_barycentric_vec3f_off_plane() -> vec3f {
+    let a = vec3f(1.0, -2.0, 3.0);
+    return barycentric_vec3f(
+            a + vec3f(-1.0, 0.5, 3.0),
+            a,
+            a + vec3f(2.0, 0.0, 2.0),
+            a + vec3f(0.0, 2.0, 0.0),
+        );
+}
+
+// In the plane z = 1, at offset `(-4, 2)` from `a`: outside the triangle.
+@expects(vec3f(1.5, -1.0, 0.5))
+fn test_barycentric_vec3f_outside() -> vec3f {
+    let a = vec3f(10.0, 20.0, 1.0);
+    return barycentric_vec3f(
+            vec3f(6.0, 22.0, 1.0),
+            a,
+            a + vec3f(4.0, 0.0, 0.0),
+            a + vec3f(0.0, 4.0, 0.0),
+        );
+}
+
+@expects(vec2<bool>(true))
+fn test_barycentric_vec3f_degenerate() -> vec2<bool> {
+    let collinear = barycentric_vec3f(
+            vec3f(1.0),
+            vec3f(0.0),
+            vec3f(1.0, 2.0, 3.0),
+            vec3f(2.0, 4.0, 6.0),
+        );
+    let coincident = barycentric_vec3f(vec3f(1.0), vec3f(5.0), vec3f(5.0), vec3f(1.0, 2.0, 3.0));
+    return vec2(all(collinear == vec3f(0.0)), all(coincident == vec3f(0.0)));
+}
+
+// `point_in_triangle_vec2f`
+
+// Lanes: inside, on an edge, at a corner, outside.
+@expects(vec4<bool>(true, true, true, false))
+fn test_point_in_triangle_vec2f() -> vec4<bool> {
+    return vec4(
+            point_in_triangle_vec2f(vec2f(11.0, 22.0), tri_a, tri_b, tri_c),
+            point_in_triangle_vec2f(vec2f(12.0, 22.0), tri_a, tri_b, tri_c),
+            point_in_triangle_vec2f(tri_b, tri_a, tri_b, tri_c),
+            point_in_triangle_vec2f(vec2f(12.5, 22.0), tri_a, tri_b, tri_c),
+        );
+}
+
+@expects(vec2<bool>(true, false))
+fn test_point_in_triangle_vec2f_clockwise() -> vec2<bool> {
+    return vec2(
+            point_in_triangle_vec2f(vec2f(11.0, 22.0), tri_a, tri_c, tri_b),
+            point_in_triangle_vec2f(vec2f(6.0, 22.0), tri_a, tri_c, tri_b),
+        );
+}
+
+// The triangle's doubled area, `1 * 2 - 1 * 2`, is zero however it is evaluated, but in source
+// order the edge areas from this `p` round to `(-2^-15, 0, 0)`, which share a sign.
+@expects(false)
+fn test_point_in_triangle_vec2f_degenerate_rounded_edges() -> bool {
+    return point_in_triangle_vec2f(
+            vec2f(24.000011444091797, 24.0),
+            vec2f(0.0),
+            vec2f(1.0),
+            vec2f(2.0),
+        );
+}
+
+// Lanes: a point on a zero-area triangle's segment, at one of its corners, beyond it, and off it.
+@expects(vec4<bool>(false))
+fn test_point_in_triangle_vec2f_degenerate() -> vec4<bool> {
+    let a = vec2f(0.0);
+    let b = vec2f(2.0, 2.0);
+    let c = vec2f(4.0, 4.0);
+    return vec4(
+            point_in_triangle_vec2f(vec2f(1.0, 1.0), a, b, c),
+            point_in_triangle_vec2f(b, a, b, c),
+            point_in_triangle_vec2f(vec2f(6.0, 6.0), a, b, c),
+            point_in_triangle_vec2f(vec2f(1.0, 2.0), a, b, c),
+        );
+}
+
+// `barycentric_interpolate`: each lane gets different corner values.
+
+// Lanes: `0.25 * 1 + 0.5 * 2 + 0.25 * 6`, then values with negative and zero corners.
+@expects(2.75)
+fn test_barycentric_interpolate_f32() -> f32 {
+    let a = 1.0;
+    let b = 2.0;
+    let c = 6.0;
+    return barycentric_interpolate_f32(vec3f(0.25, 0.5, 0.25), a, b, c);
+}
+
+// Lanes: `0.25 * 1 + 0.5 * 2 + 0.25 * 6`, then values with negative and zero corners.
+@expects(vec2f(2.75, -1.0))
+fn test_barycentric_interpolate_vec2f() -> vec2f {
+    let a = vec2f(1.0, -8.0);
+    let b = vec2f(2.0, 2.0);
+    let c = vec2f(6.0, 0.0);
+    return barycentric_interpolate_vec2f(vec3f(0.25, 0.5, 0.25), a, b, c);
+}
+
+// Lanes: `0.25 * 1 + 0.5 * 2 + 0.25 * 6`, then values with negative and zero corners.
+@expects(vec3f(2.75, -1.0, 4.0))
+fn test_barycentric_interpolate_vec3f() -> vec3f {
+    let a = vec3f(1.0, -8.0, 0.0);
+    let b = vec3f(2.0, 2.0, 4.0);
+    let c = vec3f(6.0, 0.0, 8.0);
+    return barycentric_interpolate_vec3f(vec3f(0.25, 0.5, 0.25), a, b, c);
+}
+
+// Lanes: `0.25 * 1 + 0.5 * 2 + 0.25 * 6`, then values with negative and zero corners.
+@expects(vec4f(2.75, -1.0, 4.0, 0.25))
+fn test_barycentric_interpolate_vec4f() -> vec4f {
+    let a = vec4f(1.0, -8.0, 0.0, 2.0);
+    let b = vec4f(2.0, 2.0, 4.0, 0.0);
+    let c = vec4f(6.0, 0.0, 8.0, -1.0);
+    return barycentric_interpolate_vec4f(vec3f(0.25, 0.5, 0.25), a, b, c);
+}
+
+// `triangle_height_vec2f` and `triangle_gradient_vec2f`
+
+// Heights 1, 5 and 9 at `(0, 0)`, `(2, 0)` and `(0, 4)` lie on the plane `1 + 2x + 2y`.
+const plane_a = vec2f(0.0, 0.0);
+const plane_b = vec2f(2.0, 0.0);
+const plane_c = vec2f(0.0, 4.0);
+const plane_heights = vec3f(1.0, 5.0, 9.0);
+
+// Lanes: inside, outside, and at corner `c`.
+@expects(vec3f(5.0, 13.0, 9.0))
+fn test_triangle_height_vec2f() -> vec3f {
+    return vec3f(
+            triangle_height_vec2f(vec2f(1.0, 1.0), plane_a, plane_b, plane_c, plane_heights),
+            triangle_height_vec2f(vec2f(3.0, 3.0), plane_a, plane_b, plane_c, plane_heights),
+            triangle_height_vec2f(plane_c, plane_a, plane_b, plane_c, plane_heights),
+        );
+}
+
+// Equal heights give that height exactly, even where the weights are inexact. A zero-area
+// triangle gives the first height.
+@expects(vec2f(1000.3, 7.0))
+fn test_triangle_height_vec2f_flat_and_degenerate() -> vec2f {
+    return vec2f(
+            triangle_height_vec2f(vec2f(0.3, 0.7), plane_a, plane_b, plane_c, vec3f(1000.3)),
+            triangle_height_vec2f(
+                vec2f(1.0),
+                vec2f(0.0),
+                vec2f(1.0),
+                vec2f(2.0),
+                vec3f(7.0, 8.0, 9.0),
+            ),
+        );
+}
+
+@expects(vec4f(2.0, 2.0, 2.0, 2.0))
+fn test_triangle_gradient_vec2f() -> vec4f {
+    // The same plane, from counter-clockwise corners and from clockwise corners.
+    return vec4f(
+            triangle_gradient_vec2f(plane_a, plane_b, plane_c, plane_heights),
+            triangle_gradient_vec2f(plane_a, plane_c, plane_b, plane_heights.xzy),
+        );
+}
+
+// The plane `3 - x + 0.5y` over the triangle at `tri_a`, `tri_b`, `tri_c`: heights 3, -1, 5.
+@expects(vec2f(-1.0, 0.5))
+fn test_triangle_gradient_vec2f_offset() -> vec2f {
+    return triangle_gradient_vec2f(tri_a, tri_b, tri_c, vec3f(3.0, -1.0, 5.0));
+}
+
+@expects(vec2f(0.0))
+fn test_triangle_gradient_vec2f_degenerate() -> vec2f {
+    return triangle_gradient_vec2f(vec2f(0.0), vec2f(1.0), vec2f(3.0), vec3f(1.0, 2.0, 5.0));
+}

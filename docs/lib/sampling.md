@@ -971,16 +971,16 @@ in all, none of them shared with the filtered value. The result is the
 same as weighing the texels with `cubic_bspline_derivative_weights` on
 one axis and `cubic_bspline_weights` on the others.
 
-The same taps give the mixed entries of a Hessian, such as the derivative
-along `y` of the slope along `x`. For that entry, sample at every
-combination of `low` and `high` on the `x` and `y` axes, and of the `low`
-and `high` of `cubic_bspline_linear_taps_3d` on the `z` axis: 8 samples.
-Blend the pairs along `z` at that function's `fraction.z`, giving `s_ll`,
-`s_hl`, `s_lh` and `s_hh`, where `s_hl` is the blend at `high.x` and
-`low.y`. The entry per texel squared is
-`weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`, the same as weighing
-the texels with `cubic_bspline_derivative_weights` on the `x` and `y` axes
-and `cubic_bspline_weights` on the `z` axis.
+To compute a mixed Hessian entry, such as the derivative along `y` of the
+slope along `x`:
+
+1. Take 8 linear samples: every combination of these taps' `low` and `high`
+   on `x` and `y`, and `cubic_bspline_linear_taps_3d`'s `low` and `high` on `z`.
+2. Blend each pair along `z` at that function's `fraction.z`, giving `s_ll`,
+   `s_hl`, `s_lh` and `s_hh`. The subscripts select low or high on `x`, then
+   `y`; for example, `s_hl` is the blend at `high.x` and `low.y`.
+3. The entry per texel squared is
+   `weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`.
 
 </div>
 
@@ -1131,16 +1131,15 @@ gives the same weights as the next `base` with a `fraction` of `0`. It
 changes slope there, so the curvature of a B-spline filtered texture shows
 creases along texel centres.
 
-For a texture the hardware can filter, three linear samples one texel apart
-give the same curvature with no computed weights. These weights blend the
-second differences `(1, -2, 1, 0)` and `(0, 1, -2, 1)` by `fraction`, which
-is what a linear sample does. So at the continuous texel coordinate `x`
-the curvature is `lin(x - 1) - 2 * lin(x) + lin(x + 1)`, where `lin` is a
-linear sample at that texel coordinate. In 2D and 3D, shift only the
-coordinate on the curvature's axis, and filter the other axes with the
-samples of `cubic_bspline_linear_taps`, blended at their `fraction`: 6
-samples per diagonal entry of a Hessian in 2D and 12 in 3D. The caveats of
-linear samples in the module introduction apply.
+With hardware linear filtering, the curvature at continuous texel coordinate
+`x` is `lin(x - 1) - 2 * lin(x) + lin(x + 1)`, where `lin` samples at that
+texel coordinate.
+
+- In 2D and 3D, shift only the coordinate on the curvature's axis. Filter
+  the other axes with `cubic_bspline_linear_taps`, blending at its `fraction`.
+- Each diagonal Hessian entry takes 3 samples in 1D, 6 in 2D, or 12 in 3D.
+
+The caveats of linear samples in the module introduction apply.
 
 Requires `fraction` from `0` to `1`.
 
@@ -1376,21 +1375,18 @@ rule per call. On each axis:
 - `clamp_to_edge_uv` keeps the UV within half a texel of the edges, so
   linear filtering reads only the edge texel there.
 
-The results stay inside the texture. With nearest filtering, a sampler then
-reads them the same way whatever its own address mode. Linear filtering
-within half a texel of an edge still reads a texel beyond it, under the
-sampler's address mode: for example, `repeat_uv` with a clamp-to-edge
-sampler doesn't blend across the seam as a repeat sampler does.
+The results stay inside the texture, but filtering can reach beyond them:
 
-Results of `clamp_to_edge_uv` stop at the centres of the edge texels, half a
-texel inside the edges. Clamping to `0` and `1` instead would leave linear
-filtering at the edge blending in a texel beyond it. Any sampler reads a
-clamped result the same way, but only with nearest or linear filtering of
-the mip level whose size you passed as `dims`. A coarser level has wider
-texels, so its filter still reaches past the edge: with `dims` of `4`, a
-clamped `0.125` sampled at level `1` gives a quarter of its weight to a
-texel beyond the edge. Anisotropic filtering and blending between mip
-levels can also reach past the edge.
+- Nearest filtering reads the adjusted UV the same way regardless of the
+  sampler's address mode.
+- Linear filtering at the mip level sized by `dims` reads `clamp_to_edge_uv`
+  results the same way for any sampler: they stop at edge texel centres.
+  Wrapped UVs can still blend across an edge using the sampler's address
+  mode. For example, `repeat_uv` with a clamp-to-edge sampler does not
+  blend across the seam as a repeat sampler does.
+- Coarser mip levels, anisotropic filtering, and blending between mip
+  levels can reach past an edge even after `clamp_to_edge_uv`. The sampler's
+  address mode still applies there.
 
 A UV that wraps changes suddenly at the seam, which breaks the automatic mip
 selection of `textureSample`. Use `textureSampleLevel` or

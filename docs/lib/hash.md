@@ -587,6 +587,7 @@ Hash coordinates into integer values with `pcg2d`, `hash`, `xxhash32` and
 These functions are deterministic and have no state: the same input always
 gives the same result on every device. They are not [cryptographic](https://en.wikipedia.org/wiki/Cryptographic_hash_function); do not
 use them where someone could exploit predictable output.
+Different vectors can produce the same hash; hashes are not unique identifiers.
 
 ### fmix32
 
@@ -614,8 +615,7 @@ public fn fmix32_u32(value: u32) -> u32
 ### hash
 
 Component order matters. Changing just one component always changes the
-result. Different vectors can still produce the same hash, so the result
-is not a unique identifier for a vector.
+result.
 
 <div class="nibe-variants" data-family="hash" data-axes="type">
 
@@ -788,8 +788,7 @@ public fn xxhash32_vec2u(value: vec2u) -> u32
 ```
 
 Component order matters. Changing just one component always changes the
-result. Different vectors can still produce the same hash, so the result
-is not a unique identifier for a vector.
+result.
 
 When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
 
@@ -805,8 +804,7 @@ public fn xxhash32_vec3u(value: vec3u) -> u32
 ```
 
 Component order matters. Changing just one component always changes the
-result. Different vectors can still produce the same hash, so the result
-is not a unique identifier for a vector.
+result.
 
 </div>
 
@@ -820,8 +818,7 @@ public fn xxhash32_vec4u(value: vec4u) -> u32
 ```
 
 Component order matters. Changing just one component always changes the
-result. Different vectors can still produce the same hash, so the result
-is not a unique identifier for a vector.
+result.
 
 </div>
 

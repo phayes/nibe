@@ -1,6 +1,6 @@
 {% from "testing/scratch.j2" import helpers %}
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types() if t.lanes > 1 %}
 import nibe_gpu::collectives::reduce::{reduce_sum_{{ t.name }}, reduce_min_{{ t.name }}, reduce_max_{{ t.name }}};

@@ -9,10 +9,11 @@
 {%- macro buffer(space) -%}{% if space == "storage" %}
 @buffer(words, 64u, 0u){% endif %}{%- endmacro -%}
 {%- macro open(space, count) -%}
-{% if space == "storage" %}let base = 3u;{% else %}let base = atomic_scratch_acquire({{ count }}u, ctx);{% endif %}
+{% if space == "storage" %}let base = 3u;{% else %}let region = atomic_scratch_acquire({{ count }}u, ctx);
+    let base = region.first;{% endif %}
 {%- endmacro -%}
 {%- macro close(space) -%}
-{% if space == "workgroup" %}atomic_scratch_release(base, ctx);{% endif %}
+{% if space == "workgroup" %}atomic_scratch_release(region, ctx);{% endif %}
 {%- endmacro -%}
 {%- macro sync(space) -%}
 {{ "storageBarrier();" if space == "storage" else "workgroupBarrier();" }}

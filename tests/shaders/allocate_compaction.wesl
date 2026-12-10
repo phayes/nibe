@@ -1,5 +1,5 @@
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::allocate::allocate_ranges;
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;

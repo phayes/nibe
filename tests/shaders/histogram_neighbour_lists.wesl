@@ -1,11 +1,6 @@
-// Needs the `unrestricted_pointer_parameters` flag; without it, this fixture is empty.
-@if(unrestricted_pointer_parameters)
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-@if(unrestricted_pointer_parameters)
-public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::WorkgroupContext;
-@if(unrestricted_pointer_parameters)
+public import workgroup::context::WORKGROUP_SIZE;
+public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collectives::raw::histogram::{
     Histogram,
     histogram_add,
@@ -16,17 +11,12 @@ import nibe_gpu::collectives::raw::histogram::{
     histogram_read,
 };
 
-@if(unrestricted_pointer_parameters)
 @group(0) @binding(0) var<storage, read> edges: array<vec2<u32>>;
-@if(unrestricted_pointer_parameters)
 @group(0) @binding(1) var<storage, read_write> row_starts: array<u32, 257>;
-@if(unrestricted_pointer_parameters)
 @group(0) @binding(2) var<storage, read_write> neighbours: array<u32>;
 
-@if(unrestricted_pointer_parameters)
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(WORKGROUP_SIZE)
 fn main(ctx: WorkgroupContext) {
     // Words 0 to 255 hold the counts; words 256 to 511 the claim cursors.

@@ -16,6 +16,10 @@ import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f
 // accuracy of `normalize` as defined by `x / sqrt(dot(x, x))`. They also allow
 // sums in any order. ULP measures error in units of floating-point spacing.
 // Components promised to be exactly zero are checked without a tolerance.
+//
+// Octahedral round-trip and packing coverage includes axes, poles, octant
+// boundaries and a grid of 8,320 directions over the sphere. Hemisphere
+// coverage includes axes, the pole and a grid of 4,224 directions.
 
 {% from "testing/f32_bits.j2" import define_bits_within, define_within, define_within_for %}
 {{ define_bits_within() }}

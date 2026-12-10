@@ -1,8 +1,8 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::{bucket_rank, sort_rank_bits_u32, sort_rank_u32};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
@@ -110,17 +110,17 @@ fn test_sort_rank_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool> 
     // and reads it back from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch[parent + lane] = 7u * lane + 3u;
-    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
+    scratch[parent.first + lane] = 7u * lane + 3u;
+    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent.first + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent.first + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let first = sort_rank_u32(~lane, ctx);
-    let first_kept = (scratch[parent + neighbour] == 7u * neighbour + 3u)
-        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
+    let first_kept = (scratch[parent.first + neighbour] == 7u * neighbour + 3u)
+        & all(vec2u(scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
     workgroupBarrier();
-    scratch[parent + lane] = 11u * lane + 5u;
-    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
+    scratch[parent.first + lane] = 11u * lane + 5u;
+    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent.first + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent.first + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let second = sort_rank_u32(lane, ctx);
-    let second_kept = (scratch[parent + neighbour] == 11u * neighbour + 5u)
-        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
+    let second_kept = (scratch[parent.first + neighbour] == 11u * neighbour + 5u)
+        & all(vec2u(scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
     workgroupBarrier();
     let result = vec4(first == WORKGROUP_SIZE - 1u - lane, first_kept, second == lane, second_kept);
     scratch_release(parent, ctx);

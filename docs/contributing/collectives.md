@@ -2,7 +2,7 @@
 
 [Contributor guide](index.md)
 
-Nibe collectives borrow temporary regions from `nibe_gpu::workgroup::scratch`.
+Nibe collectives borrow temporary regions from `workgroup::scratch`.
 Use the shared [workgroup configuration](../workgroup.md) for dimensions,
 `WorkgroupContext`, and subgroup setup. Pass the entry-point context unchanged.
 
@@ -59,11 +59,13 @@ collectives that live in workgroup memory come in two layers:
 - The **raw** layer (`collections::workgroup::raw::*`,
   `collectives::raw::histogram`) takes the workgroup arrays as pointers to
   `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` or `array<u32, SCRATCH_SIZE>`, plus
-  a descriptor of where the data lives. It claims no scratch buffer.
+  an `Allocation` or descriptor saying where the data lives. It claims no
+  scratch buffer.
 - The **default** layer, under the plain name (`collections::workgroup::*`,
   `collectives::histogram`), is a hand-written wrapper: a collective
-  `*_create` acquires storage from the scratch buffers, a matching
-  `*_destroy` or `*_release` frees it, and the other functions call the raw
+  `*_create` acquires storage from the scratch buffers and returns a handle
+  holding the `Allocation`, a matching `*_destroy` or `*_release` frees it
+  and returns the release result, and the other functions call the raw
   layer with `&scratch` or `&atomic_scratch`. When a raw function would reach
   a buffer the default function doesn't need, add a raw variant that takes
   only the needed array, such as the hash map's `hash_map_clear_keys`.
@@ -76,15 +78,17 @@ per key and offers only insert, get and remove; slots, several value words per
 key, custom hashes and erased-entry reuse stay in the raw module. Where a
 default function does the same job as a raw one, give it the same name;
 modules may share names. Types and constants live in the raw module, because
-the generated modules cannot re-export them. Tag each default function with
-exactly the buffers it reaches: a function that only touches keys, such as a
-hash map's clear, needs only `atomic`.
+the generated modules cannot re-export them. Document which buffers each
+default function reaches: a function that only touches keys, such as a hash
+map's clear, needs only `atomic_scratch`.
 
 ## Acquire, borrow and release
 
 `scratch_acquire(length, ctx)` and `atomic_scratch_acquire(length, ctx)` reserve
-regions collectively and return workgroup-uniform offsets. A zero request or
-exhaustion returns `ARENA_EXHAUSTED` without changing existing claims. Both
+regions collectively and return a workgroup-uniform `Allocation`, holding the
+region's `first` word and its `length`. A zero request or exhaustion returns an
+allocation whose `first` is `ARENA_EXHAUSTED`, without changing existing
+claims; check with `allocation_ok`. Both
 arenas start empty for every workgroup; no initialization call is needed.
 
 `scratch_try_acquire` and `atomic_scratch_try_acquire` reserve a region the
@@ -97,8 +101,10 @@ fails, so that only a request the algorithm cannot do without is recorded.
 Document the smaller requirement as the function's capacity, and say what the
 larger one buys.
 
-Release successful claims with `scratch_release(first, ctx)` or
-`atomic_scratch_release(first, ctx)` in reverse acquisition order. All lanes
+Release successful claims by passing the unchanged allocation to
+`scratch_release(region, ctx)` or `atomic_scratch_release(region, ctx)`; stack
+claims go in reverse acquisition order, pool claims in any order. Release
+returns `false`, freeing nothing, when its checks reject the allocation. All lanes
 must pass the same arguments in uniform control flow. Each acquire and release
 uses two workgroup barriers. Contents are uninitialized on acquisition.
 
@@ -114,11 +120,11 @@ The `*_report_exhaustion` helpers merge these values into caller-owned storage
 atomics using `atomicMax`. All lanes must reach them, including after a failed
 operation. Give each independently configured arena its own zero-initialized
 slot and read the buffer after dispatch completion. See
-[host reporting and retry](../workgroup.md#reporting-exhaustion-and-retrying).
+[allocation failures and retries](https://phayes.github.io/workgroup/exhaustion.html).
 
 A parent can retain a region across child collective calls; children allocate
-after it. Helpers working on the same operation receive a borrowed offset,
-so they reuse the parent's region. Borrowers must
+after it. Helpers working on the same operation receive the parent's `Allocation` as a
+`region: Allocation` parameter, so they reuse the parent's region. Borrowers must
 finish before the owner releases it. Keep intermediate values invocation-local
 when that lets sequential phases reuse a region.
 
@@ -147,27 +153,20 @@ Scalar words can be loaded individually to reconstruct a vector; small vector
 publication variables may also stay local to an algorithm. Ensure every reader
 finishes before reuse.
 
-## Declare scratch resources
+## Document scratch needs
 
-At the end of each public function's doc comment, list the buffers it reaches,
-including through callees:
+In each public function's doc comment, state how much scratch it needs,
+including through callees, and what happens when the scratch runs out:
 
 ```jinja2
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
 {{ variant("reduce_sum", type=t) }}
-{{ scratch("bits") }}
 ```
 
-Use `scratch("atomic")` for the atomic buffer, or `scratch("bits", "atomic")`
-for both. Tags name buffers: a function using either end of a buffer
-lists that buffer. `nibe check` verifies exact resource reachability in both
-subgroup modes and with pointer parameters enabled and disabled. It recognizes
-both buffer accesses and allocator-state accesses. Pointer-taking helpers
-describe the caller's buffer in their contract.
-
-This check does not prove capacity, lifetimes or barriers. Test nonzero offsets,
+Pointer-taking helpers describe the caller's buffer in their contract. Nothing
+checks these sentences against the code, so tests carry the weight: test nonzero offsets,
 exhaustion, reuse and nesting with independent expected values. Host-side
 lifetime and peak-capacity analysis remains planned in the
 [roadmap](../dev/roadmap.md#shared-workgroup-arenas).

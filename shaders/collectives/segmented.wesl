@@ -22,8 +22,8 @@
 //! `entry_rows[e]` is the row of entry `e`:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::segmented::segmented_reduce_sum_f32;
 //!
 //! @group(0) @binding(0) var<storage, read> entry_rows: array<u32>;
@@ -60,13 +60,10 @@
 //! - Results differ between segments, so they are not workgroup-uniform. For a
 //!   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
 //!   `nibe_gpu::collectives::scan`.
-//! - Temporary storage is acquired and released around each call, adding four
-//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
-//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::arena::{Allocation, allocation_ok};
 
 /// One lane's result from `segmented_inclusive_scan_sum_total_u32`.
 public struct SegmentScanTotal {
@@ -399,18 +396,17 @@ fn subgroup_segment_carry_sum_f32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_sum_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_inclusive_scan_sum_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_sum_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -418,9 +414,10 @@ fn segmented_inclusive_scan_sum_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -509,18 +506,17 @@ fn segmented_inclusive_scan_sum_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_sum_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_exclusive_scan_sum_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_sum_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -528,9 +524,10 @@ fn segmented_exclusive_scan_sum_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -634,14 +631,13 @@ fn segmented_exclusive_scan_sum_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_sum_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_reduce_sum_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_sum_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -649,9 +645,10 @@ fn segmented_reduce_sum_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -857,18 +854,17 @@ fn subgroup_segment_carry_sum_i32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_sum_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_inclusive_scan_sum_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_sum_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -876,9 +872,10 @@ fn segmented_inclusive_scan_sum_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -964,18 +961,17 @@ fn segmented_inclusive_scan_sum_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_sum_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_exclusive_scan_sum_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_sum_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -983,9 +979,10 @@ fn segmented_exclusive_scan_sum_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1086,14 +1083,13 @@ fn segmented_exclusive_scan_sum_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_reduce_sum_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_sum_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1101,9 +1097,10 @@ fn segmented_reduce_sum_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1309,18 +1306,17 @@ fn subgroup_segment_carry_sum_u32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_sum_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_inclusive_scan_sum_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_sum_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1328,9 +1324,10 @@ fn segmented_inclusive_scan_sum_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1416,18 +1413,17 @@ fn segmented_inclusive_scan_sum_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_sum_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_exclusive_scan_sum_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_sum_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1435,9 +1431,10 @@ fn segmented_exclusive_scan_sum_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1538,14 +1535,13 @@ fn segmented_exclusive_scan_sum_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_reduce_sum_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_sum_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1553,9 +1549,10 @@ fn segmented_reduce_sum_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1761,18 +1758,17 @@ fn subgroup_segment_carry_min_f32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_min_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_inclusive_scan_min_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_min_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1780,9 +1776,10 @@ fn segmented_inclusive_scan_min_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1868,18 +1865,17 @@ fn segmented_inclusive_scan_min_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_min_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_exclusive_scan_min_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_min_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -1887,9 +1883,10 @@ fn segmented_exclusive_scan_min_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1990,14 +1987,13 @@ fn segmented_exclusive_scan_min_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_min_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_reduce_min_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_min_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2005,9 +2001,10 @@ fn segmented_reduce_min_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2213,18 +2210,17 @@ fn subgroup_segment_carry_min_i32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_min_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_inclusive_scan_min_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_min_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2232,9 +2228,10 @@ fn segmented_inclusive_scan_min_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2320,18 +2317,17 @@ fn segmented_inclusive_scan_min_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_min_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_exclusive_scan_min_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_min_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2339,9 +2335,10 @@ fn segmented_exclusive_scan_min_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2442,14 +2439,13 @@ fn segmented_exclusive_scan_min_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_min_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_reduce_min_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_min_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2457,9 +2453,10 @@ fn segmented_reduce_min_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2665,18 +2662,17 @@ fn subgroup_segment_carry_min_u32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_min_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_inclusive_scan_min_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_min_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2684,9 +2680,10 @@ fn segmented_inclusive_scan_min_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2772,18 +2769,17 @@ fn segmented_inclusive_scan_min_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_min_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_exclusive_scan_min_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_min_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2791,9 +2787,10 @@ fn segmented_exclusive_scan_min_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2894,14 +2891,13 @@ fn segmented_exclusive_scan_min_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_min_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_reduce_min_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_min_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -2909,9 +2905,10 @@ fn segmented_reduce_min_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3117,18 +3114,17 @@ fn subgroup_segment_carry_max_f32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_max_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_inclusive_scan_max_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_max_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3136,9 +3132,10 @@ fn segmented_inclusive_scan_max_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3224,18 +3221,17 @@ fn segmented_inclusive_scan_max_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_max_f32(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_exclusive_scan_max_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_max_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3243,9 +3239,10 @@ fn segmented_exclusive_scan_max_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3346,14 +3343,13 @@ fn segmented_exclusive_scan_max_f32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_max_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = segmented_reduce_max_f32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_max_f32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3361,9 +3357,10 @@ fn segmented_reduce_max_f32_scratch(
     value: f32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3569,18 +3566,17 @@ fn subgroup_segment_carry_max_i32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_max_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_inclusive_scan_max_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_max_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3588,9 +3584,10 @@ fn segmented_inclusive_scan_max_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3676,18 +3673,17 @@ fn segmented_inclusive_scan_max_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_max_i32(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_exclusive_scan_max_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_max_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3695,9 +3691,10 @@ fn segmented_exclusive_scan_max_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3798,14 +3795,13 @@ fn segmented_exclusive_scan_max_i32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_max_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = segmented_reduce_max_i32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_max_i32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -3813,9 +3809,10 @@ fn segmented_reduce_max_i32_scratch(
     value: i32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4021,18 +4018,17 @@ fn subgroup_segment_carry_max_u32(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_max_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_inclusive_scan_max_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_max_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -4040,9 +4036,10 @@ fn segmented_inclusive_scan_max_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4128,18 +4125,17 @@ fn segmented_inclusive_scan_max_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_exclusive_scan_max_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_exclusive_scan_max_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_exclusive_scan_max_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -4147,9 +4143,10 @@ fn segmented_exclusive_scan_max_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4250,14 +4247,13 @@ fn segmented_exclusive_scan_max_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = segmented_reduce_max_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_reduce_max_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -4265,9 +4261,10 @@ fn segmented_reduce_max_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4358,18 +4355,17 @@ fn segmented_reduce_max_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn segmented_inclusive_scan_sum_total_u32(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
 ) -> SegmentScanTotal {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return SegmentScanTotal(0u, 0u);
     }
-    let result = segmented_inclusive_scan_sum_total_u32_scratch(value, starts_segment, ctx, first);
-    scratch_release(first, ctx);
+    let result = segmented_inclusive_scan_sum_total_u32_scratch(value, starts_segment, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -4377,9 +4373,10 @@ fn segmented_inclusive_scan_sum_total_u32_scratch(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> SegmentScanTotal {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {

@@ -16,14 +16,9 @@
 //! `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
 //! one pass over the workgroup, in place of two separate calls.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{
-    scratch,
-    scratch_acquire,
-    scratch_release,
-    scratch_try_acquire
-};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
+import workgroup::arena::{Allocation, allocation_ok};
 import nibe_gpu::bits::float::ordered::{decode_ordered_f32, encode_ordered_f32};
 
 // Lane `0` stores the subgroup count here for a workgroup-uniform read.
@@ -76,19 +71,19 @@ var<workgroup> subgroup_wide_result: array<vec4<u32>, 2>;
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = reduce_sum_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -215,19 +210,19 @@ fn reduce_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_sum_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -354,19 +349,19 @@ fn reduce_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_sum_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -501,19 +496,19 @@ fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = reduce_sum_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, region: Allocation) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -697,19 +692,19 @@ fn reduce_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = reduce_sum_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, region: Allocation) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -893,19 +888,19 @@ fn reduce_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = reduce_sum_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, region: Allocation) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -1094,19 +1089,19 @@ fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = reduce_sum_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, region: Allocation) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -1300,19 +1295,19 @@ fn reduce_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = reduce_sum_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, region: Allocation) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -1506,19 +1501,19 @@ fn reduce_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = reduce_sum_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, region: Allocation) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -1717,19 +1712,19 @@ fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = reduce_sum_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, region: Allocation) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -1927,19 +1922,19 @@ fn reduce_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = reduce_sum_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, region: Allocation) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2137,19 +2132,19 @@ fn reduce_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = reduce_sum_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, region: Allocation) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2349,19 +2344,19 @@ fn reduce_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = reduce_product_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_product_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2488,19 +2483,19 @@ fn reduce_product_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_product_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_product_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2627,19 +2622,19 @@ fn reduce_product_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_product_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_product_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2764,19 +2759,19 @@ fn reduce_product_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = reduce_min_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -2903,19 +2898,19 @@ fn reduce_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_min_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3042,19 +3037,19 @@ fn reduce_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_min_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3182,19 +3177,19 @@ fn reduce_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = reduce_min_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, region: Allocation) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3378,19 +3373,19 @@ fn reduce_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = reduce_min_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, region: Allocation) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3574,19 +3569,19 @@ fn reduce_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = reduce_min_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, region: Allocation) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3768,19 +3763,19 @@ fn reduce_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = reduce_min_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, region: Allocation) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -3974,19 +3969,19 @@ fn reduce_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = reduce_min_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, region: Allocation) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -4180,19 +4175,19 @@ fn reduce_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = reduce_min_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, region: Allocation) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -4384,19 +4379,19 @@ fn reduce_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = reduce_min_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, region: Allocation) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -4594,19 +4589,19 @@ fn reduce_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = reduce_min_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, region: Allocation) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -4804,19 +4799,19 @@ fn reduce_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = reduce_min_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, region: Allocation) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5009,19 +5004,19 @@ fn reduce_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = reduce_max_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5148,19 +5143,19 @@ fn reduce_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_max_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5287,19 +5282,19 @@ fn reduce_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_max_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5427,19 +5422,19 @@ fn reduce_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = reduce_max_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, region: Allocation) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5623,19 +5618,19 @@ fn reduce_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = reduce_max_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, region: Allocation) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -5819,19 +5814,19 @@ fn reduce_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = reduce_max_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, region: Allocation) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -6013,19 +6008,19 @@ fn reduce_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = reduce_max_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, region: Allocation) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -6219,19 +6214,19 @@ fn reduce_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = reduce_max_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, region: Allocation) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -6425,19 +6420,19 @@ fn reduce_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = reduce_max_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, region: Allocation) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -6629,19 +6624,19 @@ fn reduce_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = reduce_max_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, region: Allocation) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -6839,19 +6834,19 @@ fn reduce_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = reduce_max_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, region: Allocation) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7049,19 +7044,19 @@ fn reduce_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = reduce_max_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_max_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, region: Allocation) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7254,19 +7249,19 @@ fn reduce_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_and_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_and_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7391,19 +7386,19 @@ fn reduce_and_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_and_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_and_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7528,19 +7523,19 @@ fn reduce_and_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_or_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_or_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7665,19 +7660,19 @@ fn reduce_or_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_or_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_or_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7802,19 +7797,19 @@ fn reduce_or_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = reduce_xor_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_xor_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -7939,19 +7934,19 @@ fn reduce_xor_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = reduce_xor_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_xor_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -8104,10 +8099,11 @@ fn argmin_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     // only one path.
     @if(subgroups)
     if WORKGROUP_SIZE > 256u {
-        let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-        if first == ARENA_EXHAUSTED {
+        let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+        if !allocation_ok(region) {
             return ArgKey(0x80000000u, 0u);
         }
+        let first = region.first;
         let subgroup_key = subgroupMin(key);
         let subgroup_index = subgroupMin(select(0xffffffffu, index, key == subgroup_key));
 
@@ -8187,16 +8183,17 @@ fn argmin_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         // Let every lane finish reading before another call overwrites
         // `subgroup_vector_result`; the load's barrier released the borrowed region.
         workgroupBarrier();
-        scratch_release(first, ctx);
+        scratch_release(region, ctx);
         return ArgKey(published.x, published.y);
     }
 
     // Otherwise reduce (key, index) pairs in one tree. Element `slot` holds its
     // key at `scratch[first + 2 * slot]` and its index in the next word.
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return ArgKey(0x80000000u, 0u);
     }
+    let first = region.first;
     let lane = ctx.index;
 
     // Store one pair per subgroup, or per lane without `subgroups`.
@@ -8265,7 +8262,7 @@ fn argmin_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         );
     // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
-    scratch_release(first, ctx);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -8280,10 +8277,11 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
     // only one path.
     @if(subgroups)
     if WORKGROUP_SIZE > 256u {
-        let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-        if first == ARENA_EXHAUSTED {
+        let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+        if !allocation_ok(region) {
             return ArgKey(0x80000000u, 0u);
         }
+        let first = region.first;
         let subgroup_key = subgroupMax(key);
         let subgroup_index = subgroupMin(select(0xffffffffu, index, key == subgroup_key));
 
@@ -8363,16 +8361,17 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         // Let every lane finish reading before another call overwrites
         // `subgroup_vector_result`; the load's barrier released the borrowed region.
         workgroupBarrier();
-        scratch_release(first, ctx);
+        scratch_release(region, ctx);
         return ArgKey(published.x, published.y);
     }
 
     // Otherwise reduce (key, index) pairs in one tree. Element `slot` holds its
     // key at `scratch[first + 2 * slot]` and its index in the next word.
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return ArgKey(0x80000000u, 0u);
     }
+    let first = region.first;
     let lane = ctx.index;
 
     // Store one pair per subgroup, or per lane without `subgroups`.
@@ -8441,7 +8440,7 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
         );
     // Let every lane finish reading before another collective overwrites the borrowed region.
     workgroupBarrier();
-    scratch_release(first, ctx);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -8501,7 +8500,6 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8559,7 +8557,6 @@ public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8615,7 +8612,6 @@ public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8680,7 +8676,6 @@ public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8738,7 +8733,6 @@ public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8794,7 +8788,6 @@ public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 /// or `WORKGROUP_SIZE` with `subgroups` in workgroups of more than 256 lanes.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32 {
     // Compare `u32` keys whose unsigned order follows the value's order, so
     // every lane agrees on the winner bit for bit.
@@ -8965,14 +8958,13 @@ public struct MinMax_vec4u {
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_f32(low: f32, high: f32, ctx: WorkgroupContext) -> MinMax_f32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_f32();
     }
-    let result = reduce_min_max_f32_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_f32_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -8980,9 +8972,10 @@ fn reduce_min_max_f32_scratch(
     low: f32,
     high: f32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -9147,14 +9140,13 @@ fn reduce_min_max_f32_scratch(
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_i32(low: i32, high: i32, ctx: WorkgroupContext) -> MinMax_i32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_i32();
     }
-    let result = reduce_min_max_i32_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_i32_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -9162,9 +9154,10 @@ fn reduce_min_max_i32_scratch(
     low: i32,
     high: i32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -9329,14 +9322,13 @@ fn reduce_min_max_i32_scratch(
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_u32(low: u32, high: u32, ctx: WorkgroupContext) -> MinMax_u32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_u32();
     }
-    let result = reduce_min_max_u32_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_u32_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -9344,9 +9336,10 @@ fn reduce_min_max_u32_scratch(
     low: u32,
     high: u32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -9515,14 +9508,13 @@ fn reduce_min_max_u32_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec2f(low: vec2f, high: vec2f, ctx: WorkgroupContext) -> MinMax_vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec2f();
     }
-    let result = reduce_min_max_vec2f_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_vec2f_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -9530,9 +9522,10 @@ fn reduce_min_max_vec2f_scratch(
     low: vec2f,
     high: vec2f,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -9760,14 +9753,13 @@ fn reduce_min_max_vec2f_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec2i(low: vec2i, high: vec2i, ctx: WorkgroupContext) -> MinMax_vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec2i();
     }
-    let result = reduce_min_max_vec2i_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_vec2i_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -9775,9 +9767,10 @@ fn reduce_min_max_vec2i_scratch(
     low: vec2i,
     high: vec2i,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -10005,14 +9998,13 @@ fn reduce_min_max_vec2i_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec2u(low: vec2u, high: vec2u, ctx: WorkgroupContext) -> MinMax_vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec2u();
     }
-    let result = reduce_min_max_vec2u_scratch(low, high, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_min_max_vec2u_scratch(low, high, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -10020,9 +10012,10 @@ fn reduce_min_max_vec2u_scratch(
     low: vec2u,
     high: vec2u,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -10256,24 +10249,23 @@ fn reduce_min_max_vec2u_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec3f(low: vec3f, high: vec3f, ctx: WorkgroupContext) -> MinMax_vec3f {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec3f_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec3f();
     }
-    let low_min = reduce_min_vec3f_scratch(low, ctx, first);
-    let high_max = reduce_max_vec3f_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec3f_scratch(low, ctx, region);
+    let high_max = reduce_max_vec3f_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec3f(low_min, high_max);
 }
 
@@ -10281,9 +10273,10 @@ fn reduce_min_max_vec3f_scratch(
     low: vec3f,
     high: vec3f,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -10546,24 +10539,23 @@ fn reduce_min_max_vec3f_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec3i(low: vec3i, high: vec3i, ctx: WorkgroupContext) -> MinMax_vec3i {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec3i_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec3i();
     }
-    let low_min = reduce_min_vec3i_scratch(low, ctx, first);
-    let high_max = reduce_max_vec3i_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec3i_scratch(low, ctx, region);
+    let high_max = reduce_max_vec3i_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec3i(low_min, high_max);
 }
 
@@ -10571,9 +10563,10 @@ fn reduce_min_max_vec3i_scratch(
     low: vec3i,
     high: vec3i,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -10836,24 +10829,23 @@ fn reduce_min_max_vec3i_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec3u(low: vec3u, high: vec3u, ctx: WorkgroupContext) -> MinMax_vec3u {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(6u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec3u_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec3u();
     }
-    let low_min = reduce_min_vec3u_scratch(low, ctx, first);
-    let high_max = reduce_max_vec3u_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec3u_scratch(low, ctx, region);
+    let high_max = reduce_max_vec3u_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec3u(low_min, high_max);
 }
 
@@ -10861,9 +10853,10 @@ fn reduce_min_max_vec3u_scratch(
     low: vec3u,
     high: vec3u,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -11125,24 +11118,23 @@ fn reduce_min_max_vec3u_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec4f(low: vec4f, high: vec4f, ctx: WorkgroupContext) -> MinMax_vec4f {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec4f_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec4f();
     }
-    let low_min = reduce_min_vec4f_scratch(low, ctx, first);
-    let high_max = reduce_max_vec4f_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec4f_scratch(low, ctx, region);
+    let high_max = reduce_max_vec4f_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec4f(low_min, high_max);
 }
 
@@ -11150,9 +11142,10 @@ fn reduce_min_max_vec4f_scratch(
     low: vec4f,
     high: vec4f,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -11431,24 +11424,23 @@ fn reduce_min_max_vec4f_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec4i(low: vec4i, high: vec4i, ctx: WorkgroupContext) -> MinMax_vec4i {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec4i_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec4i();
     }
-    let low_min = reduce_min_vec4i_scratch(low, ctx, first);
-    let high_max = reduce_max_vec4i_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec4i_scratch(low, ctx, region);
+    let high_max = reduce_max_vec4i_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec4i(low_min, high_max);
 }
 
@@ -11456,9 +11448,10 @@ fn reduce_min_max_vec4i_scratch(
     low: vec4i,
     high: vec4i,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -11737,24 +11730,23 @@ fn reduce_min_max_vec4i_scratch(
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_min_max_vec4u(low: vec4u, high: vec4u, ctx: WorkgroupContext) -> MinMax_vec4u {
     // Reduce both values in one pass when the scratch has room for them.
     let wide = scratch_try_acquire(8u * WORKGROUP_SIZE, ctx);
-    if wide != ARENA_EXHAUSTED {
+    if allocation_ok(wide) {
         let result = reduce_min_max_vec4u_scratch(low, high, ctx, wide);
         scratch_release(wide, ctx);
         return result;
     }
 
     // Otherwise reduce one value after the other in a region that holds one.
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return MinMax_vec4u();
     }
-    let low_min = reduce_min_vec4u_scratch(low, ctx, first);
-    let high_max = reduce_max_vec4u_scratch(high, ctx, first);
-    scratch_release(first, ctx);
+    let low_min = reduce_min_vec4u_scratch(low, ctx, region);
+    let high_max = reduce_max_vec4u_scratch(high, ctx, region);
+    scratch_release(region, ctx);
     return MinMax_vec4u(low_min, high_max);
 }
 
@@ -11762,9 +11754,10 @@ fn reduce_min_max_vec4u_scratch(
     low: vec4u,
     high: vec4u,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> MinMax_vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -12060,14 +12053,13 @@ public struct SumCount_u32 {
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_count_f32(value: f32, count: u32, ctx: WorkgroupContext) -> SumCount_f32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return SumCount_f32();
     }
-    let result = reduce_sum_count_f32_scratch(value, count, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_count_f32_scratch(value, count, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -12075,9 +12067,10 @@ fn reduce_sum_count_f32_scratch(
     value: f32,
     count: u32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> SumCount_f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -12235,14 +12228,13 @@ fn reduce_sum_count_f32_scratch(
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_count_i32(value: i32, count: u32, ctx: WorkgroupContext) -> SumCount_i32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return SumCount_i32();
     }
-    let result = reduce_sum_count_i32_scratch(value, count, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_count_i32_scratch(value, count, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -12250,9 +12242,10 @@ fn reduce_sum_count_i32_scratch(
     value: i32,
     count: u32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> SumCount_i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On
@@ -12410,14 +12403,13 @@ fn reduce_sum_count_i32_scratch(
 /// Successful computation requires at least `2 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn reduce_sum_count_u32(value: u32, count: u32, ctx: WorkgroupContext) -> SumCount_u32 {
-    let first = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return SumCount_u32();
     }
-    let result = reduce_sum_count_u32_scratch(value, count, ctx, first);
-    scratch_release(first, ctx);
+    let result = reduce_sum_count_u32_scratch(value, count, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
@@ -12425,9 +12417,10 @@ fn reduce_sum_count_u32_scratch(
     value: u32,
     count: u32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> SumCount_u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
 
     // In large workgroups, every subgroup combines all the partials itself. On

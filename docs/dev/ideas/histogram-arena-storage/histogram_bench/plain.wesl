@@ -13,8 +13,8 @@
 //
 // Claims hand out each bin's slots in (round, `ctx.index`) order.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::histogram::{Histogram, BinRange};
 
 // One word per lane: a round's staged bins, then (for `chunks`) its count table.

@@ -1,5 +1,5 @@
-public import nibe_gpu::workgroup::context::{WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z};
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, require_dimensional_config};
+public import workgroup::context::{WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z};
+import workgroup::context::{WORKGROUP_SIZE, require_dimensional_config};
 
 var<workgroup> scratch: array<u32, WORKGROUP_SIZE>;
 

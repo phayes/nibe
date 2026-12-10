@@ -1,4 +1,4 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::reduce_product_{{ t.name }};
 {% endfor %}

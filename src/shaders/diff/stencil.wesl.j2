@@ -19,10 +19,6 @@
 //! units you want the derivatives in. Use `1` on each axis for derivatives per
 //! texel or per cell. Every component must be positive.
 //!
-//! The functions read no textures or buffers, so they work the same for a
-//! texture, a grid in a buffer, or a field you evaluate as a function, such as
-//! a signed distance field.
-//!
 //! When you evaluate a field at `p ± spacing`, those positions are rounded to
 //! `f32`, so the true offset differs from `spacing`. Keep `spacing` many times
 //! larger than the rounding step of `p`; a spacing near that step gives a

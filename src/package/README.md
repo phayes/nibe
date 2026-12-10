@@ -13,21 +13,33 @@ See [the Nibe book](https://phayes.github.io/nibe/) for tutorials and
 
 ## Rust
 
-Add `nibe_gpu` and `wesl` to your dependencies (or build dependencies, when you
-link shaders in `build.rs`), then add Nibe to the compiler's packages:
+Add `nibe_gpu`, `workgroup` and `wesl` to your dependencies (or build
+dependencies, when you link shaders in `build.rs`), then add Nibe and
+`workgroup` to the compiler's packages. Nibe's shaders import
+[`workgroup`](https://phayes.github.io/workgroup/) for workgroup configuration
+and shared scratch memory; registering it yourself lets your shaders and Nibe
+share one copy:
 
 ```rust,no_run
 let mut compiler = wesl::Compiler::default();
 compiler.options.dependencies.push(&nibe_gpu::nibe_gpu::PACKAGE);
+compiler.options.dependencies.push(&workgroup::workgroup::PACKAGE);
 let wgsl = compiler.compile("src/shaders/main.wesl").unwrap().to_string();
 ```
+
+Nibe functions that use shared scratch memory, such as the reductions, scans,
+sorts and workgroup collections, and functions that take a pointer to your
+buffers need a compiler with WGSL's `unrestricted_pointer_parameters`.
+Chrome's WebGPU has it; released wgpu does not yet
+([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158)).
 
 ## JavaScript
 
 Install `nibe_gpu` next to the [`wesl`](https://www.npmjs.com/package/wesl)
 tooling. A bundler using `wesl-plugin` finds the Nibe modules your shaders
 import. Each module is published as its own bundle, `nibe_gpu/<module path>`, such
-as `nibe_gpu/math/interpolation`.
+as `nibe_gpu/math/interpolation`. npm installs the `workgroup` package that
+Nibe's modules import.
 
 ## License
 

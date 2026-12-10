@@ -505,19 +505,21 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 /// changes slope there, so the curvature of a B-spline filtered texture shows
 /// creases along texel centres.
 ///
-/// For a texture the hardware can filter, three linear samples one texel apart
-/// give the same curvature with no computed weights. These weights blend the
-/// second differences `(1, -2, 1, 0)` and `(0, 1, -2, 1)` by `fraction`, which
-/// is what a linear sample does. So at the continuous texel coordinate `x`
-/// the curvature is `lin(x - 1) - 2 * lin(x) + lin(x + 1)`, where `lin` is a
-/// linear sample at that texel coordinate. In 2D and 3D, shift only the
-/// coordinate on the curvature's axis, and filter the other axes with the
-/// samples of `cubic_bspline_linear_taps`, blended at their `fraction`: 6
-/// samples per diagonal entry of a Hessian in 2D and 12 in 3D. The caveats of
-/// linear samples in the module introduction apply.
+/// With hardware linear filtering, the curvature at continuous texel coordinate
+/// `x` is `lin(x - 1) - 2 * lin(x) + lin(x + 1)`, where `lin` samples at that
+/// texel coordinate.
+///
+/// - In 2D and 3D, shift only the coordinate on the curvature's axis. Filter
+///   the other axes with `cubic_bspline_linear_taps`, blending at its `fraction`.
+/// - Each diagonal Hessian entry takes 3 samples in 1D, 6 in 2D, or 12 in 3D.
+///
+/// The caveats of linear samples in the module introduction apply.
 ///
 /// Requires `fraction` from `0` to `1`.
 @must_use public fn cubic_bspline_second_derivative_weights(fraction: f32) -> vec4f {
+    // Blend the second differences (1, -2, 1, 0) and (0, 1, -2, 1) by
+    // `fraction`. Hardware linear samples perform the same blend, giving
+    // lin(x - 1) - 2 * lin(x) + lin(x + 1) without computed weights.
     // The second derivatives of `bspline_outer_weight` and
     // `bspline_inner_weight`. Two negations cancel for the taps whose argument
     // is `1 - fraction`.
@@ -891,6 +893,10 @@ public struct CubicBsplineDerivativeLinearTaps_f32 {
 public fn cubic_bspline_derivative_linear_taps_1d(
     texel: f32,
 ) -> CubicBsplineDerivativeLinearTaps_f32 {
+    // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
+    // axes and blending B-spline taps on z is equivalent to weighting texels
+    // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
+    // on z.
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -987,6 +993,10 @@ public struct CubicBsplineDerivativeLinearTaps_vec2f {
 public fn cubic_bspline_derivative_linear_taps_2d(
     texel: vec2f,
 ) -> CubicBsplineDerivativeLinearTaps_vec2f {
+    // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
+    // axes and blending B-spline taps on z is equivalent to weighting texels
+    // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
+    // on z.
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -1055,16 +1065,16 @@ public struct CubicBsplineDerivativeLinearTaps_vec3f {
 /// one axis and `cubic_bspline_weights` on the others.
 ///
 ///
-/// The same taps give the mixed entries of a Hessian, such as the derivative
-/// along `y` of the slope along `x`. For that entry, sample at every
-/// combination of `low` and `high` on the `x` and `y` axes, and of the `low`
-/// and `high` of `cubic_bspline_linear_taps_3d` on the `z` axis: 8 samples.
-/// Blend the pairs along `z` at that function's `fraction.z`, giving `s_ll`,
-/// `s_hl`, `s_lh` and `s_hh`, where `s_hl` is the blend at `high.x` and
-/// `low.y`. The entry per texel squared is
-/// `weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`, the same as weighing
-/// the texels with `cubic_bspline_derivative_weights` on the `x` and `y` axes
-/// and `cubic_bspline_weights` on the `z` axis.
+/// To compute a mixed Hessian entry, such as the derivative along `y` of the
+/// slope along `x`:
+///
+/// 1. Take 8 linear samples: every combination of these taps' `low` and `high`
+///    on `x` and `y`, and `cubic_bspline_linear_taps_3d`'s `low` and `high` on `z`.
+/// 2. Blend each pair along `z` at that function's `fraction.z`, giving `s_ll`,
+///    `s_hl`, `s_lh` and `s_hh`. The subscripts select low or high on `x`, then
+///    `y`; for example, `s_hl` is the blend at `high.x` and `low.y`.
+/// 3. The entry per texel squared is
+///    `weight.x * weight.y * (s_hh - s_hl - s_lh + s_ll)`.
 ///
 /// For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
 /// `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
@@ -1087,6 +1097,10 @@ public struct CubicBsplineDerivativeLinearTaps_vec3f {
 public fn cubic_bspline_derivative_linear_taps_3d(
     texel: vec3f,
 ) -> CubicBsplineDerivativeLinearTaps_vec3f {
+    // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
+    // axes and blending B-spline taps on z is equivalent to weighting texels
+    // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
+    // on z.
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);

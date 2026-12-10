@@ -25,8 +25,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
@@ -50,8 +49,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
@@ -75,8 +73,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
@@ -100,8 +97,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
@@ -121,8 +117,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
@@ -144,8 +139,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
@@ -167,8 +161,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
@@ -190,8 +183,7 @@ const min_divisor = 1.1754943508222875e-38;
 /// (about 8.5e37), so it cannot overflow.
 ///
 /// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-/// spacing between representable floating-point values. Above 2^126, WGSL
+/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 /// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
@@ -216,9 +208,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=f32
@@ -249,9 +240,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=vec2f
@@ -282,9 +272,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=vec3f
@@ -315,9 +304,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=vec4f
@@ -343,9 +331,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=f32
@@ -369,9 +356,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=vec2f
@@ -395,9 +381,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=vec3f
@@ -421,9 +406,8 @@ const min_divisor = 1.1754943508222875e-38;
 /// overflows even though its denominator passes the check.
 ///
 /// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-/// spacing between representable floating-point values. For divisor magnitudes
-/// above 2^126, WGSL gives no accuracy bound.
+/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=vec4f

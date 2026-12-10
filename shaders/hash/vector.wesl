@@ -15,6 +15,7 @@
 //! These functions are deterministic and have no state: the same input always
 //! gives the same result on every device. They are not [cryptographic](https://en.wikipedia.org/wiki/Cryptographic_hash_function); do not
 //! use them where someone could exploit predictable output.
+//! Different vectors can produce the same hash; hashes are not unique identifiers.
 
 // Provenance:
 //
@@ -124,8 +125,7 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// Returns one `u32` hash combining both components of `value`.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// This is the same as `hash_combine_u32(value.x, value.y)` from
 /// `nibe_gpu::hash::integer`.
@@ -139,8 +139,7 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// Returns one `u32` hash combining all three components of `value`.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// @family hash
 /// @variant type=vec3u
@@ -151,8 +150,7 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// Returns one `u32` hash combining all four components of `value`.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// @family hash
 /// @variant type=vec4u
@@ -205,8 +203,7 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// a host `XXH32` call.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
 ///
@@ -226,8 +223,7 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// a host `XXH32` call.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// @family xxhash32
 /// @variant type=vec3u
@@ -247,8 +243,7 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// a host `XXH32` call.
 ///
 /// Component order matters. Changing just one component always changes the
-/// result. Different vectors can still produce the same hash, so the result
-/// is not a unique identifier for a vector.
+/// result.
 ///
 /// @family xxhash32
 /// @variant type=vec4u

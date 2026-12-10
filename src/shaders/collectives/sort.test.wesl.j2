@@ -1,14 +1,14 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
 import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 import nibe_gpu::collectives::sort::bucket_rank;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::collectives::sort::sort_segment_u32;
-import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, scratch_max_missing};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::scratch::{SCRATCH_SIZE, scratch_max_missing};
+import workgroup::arena::allocation_ok;
 
 var<workgroup> pool: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
 
@@ -129,17 +129,17 @@ fn test_{{ test }}_preserves_parent_scratch(ctx: WorkgroupContext) -> vec4<bool>
     // and reads it back from the neighbouring lane each time.
     let lane = ctx.index;
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    scratch[parent + lane] = 7u * lane + 3u;
-    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
+    scratch[parent.first + lane] = 7u * lane + 3u;
+    { let pair = vec2u(5u * lane + 1u, 9u * lane + 2u); scratch[parent.first + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent.first + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let first = bucket_rank(&pool, {{ test }}_histogram(), lane % 2u, ctx);
-    let first_kept = (scratch[parent + neighbour] == 7u * neighbour + 3u)
-        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
+    let first_kept = (scratch[parent.first + neighbour] == 7u * neighbour + 3u)
+        & all(vec2u(scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(5u * neighbour + 1u, 9u * neighbour + 2u));
     workgroupBarrier();
-    scratch[parent + lane] = 11u * lane + 5u;
-    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
+    scratch[parent.first + lane] = 11u * lane + 5u;
+    { let pair = vec2u(13u * lane + 4u, 3u * lane + 8u); scratch[parent.first + WORKGROUP_SIZE + 2u * (lane)] = pair.x; scratch[parent.first + WORKGROUP_SIZE + 2u * (lane) + 1u] = pair.y; }
     let second = bucket_rank(&pool, {{ test }}_histogram(), 0u, ctx);
-    let second_kept = (scratch[parent + neighbour] == 11u * neighbour + 5u)
-        & all(vec2u(scratch[parent + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
+    let second_kept = (scratch[parent.first + neighbour] == 11u * neighbour + 5u)
+        & all(vec2u(scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour)], scratch[parent.first + WORKGROUP_SIZE + 2u * (neighbour) + 1u]) == vec2u(13u * neighbour + 4u, 3u * neighbour + 8u));
     workgroupBarrier();
     let result = vec4(first.rank == lane / 2u, first_kept, second.rank == lane, second_kept);
     scratch_release(parent, ctx);
@@ -333,7 +333,7 @@ fn test_sort_segment_u32_back_to_back(ctx: WorkgroupContext) -> vec4<bool> {
     let missing = scratch_max_missing(ctx);
     // Both sorts released their scratch only if the whole pool is free again.
     let whole = scratch_acquire(SCRATCH_SIZE, ctx);
-    let released = whole != ARENA_EXHAUSTED;
+    let released = allocation_ok(whole);
     if released {
         scratch_release(whole, ctx);
     }
@@ -383,7 +383,7 @@ fn test_sort_segment_u32_exhaustion_under_a_parent(ctx: WorkgroupContext) -> vec
     let parent_words = SCRATCH_SIZE - WORKGROUP_SIZE + 1u;
     let parent = scratch_acquire(parent_words, ctx);
     for (var slot = lane; slot < parent_words; slot += WORKGROUP_SIZE) {
-        scratch[parent + slot] = 7u * slot + 3u;
+        scratch[parent.first + slot] = 7u * slot + 3u;
     }
     workgroupBarrier();
     let n = 2u * WORKGROUP_SIZE + 1u;
@@ -391,10 +391,10 @@ fn test_sort_segment_u32_exhaustion_under_a_parent(ctx: WorkgroupContext) -> vec
     // Read both buffers before any other collective adds synchronization.
     let buffers_kept = dst_holds(lane, 0u, 0u, 0u, 0u) & src_holds(lane, n, 1u, 0u, 0u, true);
     // Check words written by other lanes.
-    var parent_kept = parent != ARENA_EXHAUSTED;
+    var parent_kept = allocation_ok(parent);
     for (var slot = lane; slot < parent_words; slot += WORKGROUP_SIZE) {
         let other = (slot + 1u) % parent_words;
-        parent_kept &= scratch[parent + other] == 7u * other + 3u;
+        parent_kept &= scratch[parent.first + other] == 7u * other + 3u;
     }
     workgroupBarrier();
     scratch_release(parent, ctx);
@@ -415,14 +415,14 @@ fn test_sort_segment_u32_keeps_parent_scratch(ctx: WorkgroupContext) -> vec4<boo
     // after it. Each lane checks a word another lane wrote.
     let lane = ctx.index;
     let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
-    scratch[parent + lane] = 7u * lane + 3u;
+    scratch[parent.first + lane] = 7u * lane + 3u;
     workgroupBarrier();
     let n = 2u * WORKGROUP_SIZE + 1u;
     sort_segment_u32(&segment_src, SRC_FIRST, &segment_dst, DST_FIRST, n, ctx);
     // Read `dst` before any other collective adds synchronization.
     let sorted = dst_holds(lane, n, 1u, 0u, 0u);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
+    let kept = scratch[parent.first + neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
     scratch_release(parent, ctx);
     let missing = scratch_max_missing(ctx);
@@ -430,6 +430,6 @@ fn test_sort_segment_u32_keeps_parent_scratch(ctx: WorkgroupContext) -> vec4<boo
         sorted & src_holds(lane, n, 1u, 0u, 0u, false),
         kept,
         missing == 0u,
-        parent != ARENA_EXHAUSTED,
+        allocation_ok(parent),
     );
 }

@@ -99,8 +99,6 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// enabled. The compiler may regroup the saturation's divisor into a form
 /// that cancels near white, so for colours whose components are all within a
 /// few ULP of `1` the saturation can be far outside the documented bound.
-/// Such a regrouping was observed to return saturation `0.75` for an expected
-/// value of `1`.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("rgb_to_hsl", type=named_types.vec3f) }}

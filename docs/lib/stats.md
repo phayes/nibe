@@ -1570,8 +1570,8 @@ accumulator. This example finds the mean and population variance of the
 samples in a buffer with one workgroup:
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::stats::online::{
     online_stats_init_f32,
     online_stats_push_f32,
@@ -1642,7 +1642,12 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may regroup the arithmetic that corrects the mean
+so that the correction is lost. For samples far from zero with a small
+spread, the result can then be far less accurate than it should be.
+Subtracting a rough center from the samples before pushing them helps. See
+[known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="reduce_online_covariance" data-axes="type">
 
@@ -1769,8 +1774,6 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="reduce_online_covariance_fast" data-axes="type">
 
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32">
@@ -1887,8 +1890,6 @@ accumulator with every field zero.
 
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_moments" data-axes="type">
 
@@ -2009,7 +2010,12 @@ accumulator with every field zero.
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+Known issue: on Metal through wgpu, shaders are compiled with fast math
+enabled, and the compiler may regroup the arithmetic that corrects the mean
+so that the correction is lost. For samples far from zero with a small
+spread, the result can then be far less accurate than it should be.
+Subtracting a rough center from the samples before pushing them helps. See
+[known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="reduce_online_stats" data-axes="type">
 
@@ -2135,8 +2141,6 @@ accumulator with every field zero.
 
 Every field of the result is workgroup-uniform, so it can control a branch or
 loop that calls more collectives.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
 
 <div class="nibe-variants" data-family="reduce_online_stats_fast" data-axes="type">
 

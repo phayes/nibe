@@ -3,9 +3,9 @@ import nibe_gpu::collections::workgroup::raw::id_counter::{
     id_counter_take_batch, id_counter_take_up_to,
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{
+import workgroup::arena::allocation_ok;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{
     ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE, atomic_scratch, atomic_scratch_acquire, atomic_scratch_release,
 };
 
@@ -43,10 +43,12 @@ fn mark(marks: u32, low: u32, first: u32, count: u32) {
 @pipeline_override(SCRATCH_SIZE, 1040u)
 @expects(vec4<bool>(true))
 fn test_id_counter_take_hands_out_each_id_once(ctx: WorkgroupContext) -> vec4<bool> {
-    let base = atomic_scratch_acquire(3u, ctx);
-    let marks = atomic_scratch_acquire(10u, ctx);
+    let base_region = atomic_scratch_acquire(3u, ctx);
+    let marks_region = atomic_scratch_acquire(10u, ctx);
     var result = vec4<bool>(false);
-    if base != ARENA_EXHAUSTED && marks != ARENA_EXHAUSTED {
+    if allocation_ok(base_region) && allocation_ok(marks_region) {
+        let base = base_region.first;
+        let marks = marks_region.first;
         if ctx.index < 10u { atomicStore(&atomic_scratch[marks + ctx.index], 0u); }
         init_words(base, array<u32, 4>(10u, 0u, 0u, 0u), 2u, ctx);
         let counter = IdCounter(base + 1u, base + 2u, 20u);
@@ -65,8 +67,8 @@ fn test_id_counter_take_hands_out_each_id_once(ctx: WorkgroupContext) -> vec4<bo
             && atomicLoad(&atomic_scratch[base + 2u]) == WORKGROUP_SIZE - expected;
         result.w = atomicLoad(&atomic_scratch[base]) == guard && id_counter_take(&atomic_scratch, counter, 0u) == id_counter_none;
         workgroupBarrier();
-        atomic_scratch_release(marks, ctx);
-        atomic_scratch_release(base, ctx);
+        atomic_scratch_release(marks_region, ctx);
+        atomic_scratch_release(base_region, ctx);
     }
     return result;
 }
@@ -76,9 +78,10 @@ fn test_id_counter_take_hands_out_each_id_once(ctx: WorkgroupContext) -> vec4<bo
 @pipeline_override(ATOMIC_SCRATCH_SIZE, 64u)
 @expects(vec4u(18u, 2u, 4294967295u, 4u))
 fn test_id_counter_take_up_to_grants_what_is_left(ctx: WorkgroupContext) -> vec4u {
-    let base = atomic_scratch_acquire(3u, ctx);
+    let base_region = atomic_scratch_acquire(3u, ctx);
     var result = vec4u(0u);
-    if base != ARENA_EXHAUSTED {
+    if allocation_ok(base_region) {
+        let base = base_region.first;
         init_words(base, array<u32, 4>(18u, 0u, 0u, 0u), 2u, ctx);
         let counter = IdCounter(base + 1u, base + 2u, 20u);
         if ctx.index == 0u {
@@ -89,7 +92,7 @@ fn test_id_counter_take_up_to_grants_what_is_left(ctx: WorkgroupContext) -> vec4
         workgroupBarrier();
         result = vec4u(outcome, atomicLoad(&atomic_scratch[base + 2u]));
         workgroupBarrier();
-        atomic_scratch_release(base, ctx);
+        atomic_scratch_release(base_region, ctx);
     }
     return result;
 }
@@ -101,10 +104,12 @@ fn test_id_counter_take_up_to_grants_what_is_left(ctx: WorkgroupContext) -> vec4
 @pipeline_override(SCRATCH_SIZE, 1040u)
 @expects(vec4<bool>(true))
 fn test_id_counter_take_batch_is_all_or_nothing(ctx: WorkgroupContext) -> vec4<bool> {
-    let base = atomic_scratch_acquire(3u, ctx);
-    let marks = atomic_scratch_acquire(2048u, ctx);
+    let base_region = atomic_scratch_acquire(3u, ctx);
+    let marks_region = atomic_scratch_acquire(2048u, ctx);
     var result = vec4<bool>(false);
-    if base != ARENA_EXHAUSTED && marks != ARENA_EXHAUSTED {
+    if allocation_ok(base_region) && allocation_ok(marks_region) {
+        let base = base_region.first;
+        let marks = marks_region.first;
         for (var i = ctx.index; i < 2048u; i += WORKGROUP_SIZE) {
             atomicStore(&atomic_scratch[marks + i], 0u);
         }
@@ -129,8 +134,8 @@ fn test_id_counter_take_batch_is_all_or_nothing(ctx: WorkgroupContext) -> vec4<b
         result.z = denied == id_counter_none || total == 0u;
         result.w = atomicLoad(&atomic_scratch[base + 1u]) == total && atomicLoad(&atomic_scratch[base + 2u]) == total;
         workgroupBarrier();
-        atomic_scratch_release(marks, ctx);
-        atomic_scratch_release(base, ctx);
+        atomic_scratch_release(marks_region, ctx);
+        atomic_scratch_release(base_region, ctx);
     }
     return result;
 }
@@ -142,9 +147,10 @@ fn test_id_counter_take_batch_is_all_or_nothing(ctx: WorkgroupContext) -> vec4<b
 @pipeline_override(SCRATCH_SIZE, 1040u)
 @expects(vec4<bool>(true))
 fn test_id_counter_set_takes_from_every_counter_or_none(ctx: WorkgroupContext) -> vec4<bool> {
-    let base = atomic_scratch_acquire(7u, ctx);
+    let base_region = atomic_scratch_acquire(7u, ctx);
     var result = vec4<bool>(false);
-    if base != ARENA_EXHAUSTED {
+    if allocation_ok(base_region) {
+        let base = base_region.first;
         if ctx.index == 0u {
             for (var i = 0u; i < 6u; i++) { atomicStore(&atomic_scratch[base + 1u + i], 0u); }
         }
@@ -161,7 +167,7 @@ fn test_id_counter_set_takes_from_every_counter_or_none(ctx: WorkgroupContext) -
         result.z = atomicLoad(&atomic_scratch[base + 1u]) == expected && atomicLoad(&atomic_scratch[base + 2u]) == 2u * expected;
         result.w = atomicLoad(&atomic_scratch[base + 5u]) == refused && atomicLoad(&atomic_scratch[base + 6u]) == 2u * refused;
         workgroupBarrier();
-        atomic_scratch_release(base, ctx);
+        atomic_scratch_release(base_region, ctx);
     }
     return result;
 }

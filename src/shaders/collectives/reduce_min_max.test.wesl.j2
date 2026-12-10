@@ -1,6 +1,6 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_max_missing, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_max_missing, scratch_release};
+import workgroup::arena::allocation_ok;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types() %}
 import nibe_gpu::collectives::reduce::reduce_min_max_{{ t.name }};
@@ -165,17 +165,17 @@ fn test_reduce_min_max_keeps_parent_scratch_{{ t.name }}(ctx: WorkgroupContext) 
     // after it. Each lane checks a word another lane wrote.
     let lane = ctx.index;
     let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
-    scratch[parent + lane] = 7u * lane + 3u;
+    scratch[parent.first + lane] = 7u * lane + 3u;
     workgroupBarrier();
     let bounds = reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 0) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 0) }}, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch[parent + neighbour] == 7u * neighbour + 3u;
+    let kept = scratch[parent.first + neighbour] == 7u * neighbour + 3u;
     workgroupBarrier();
     scratch_release(parent, ctx);
     return vec4(
         all(bounds.min == {{ range_expected(t, "min", "WORKGROUP_SIZE", 0) }}),
         all(bounds.max == {{ range_expected(t, "max", "WORKGROUP_SIZE", 0) }}),
-        kept & (parent != ARENA_EXHAUSTED),
+        kept & allocation_ok(parent),
         scratch_max_missing(ctx) == 0u,
     );
 }
@@ -197,7 +197,7 @@ fn test_reduce_min_max_exhaustion_under_a_parent_{{ t.name }}(ctx: WorkgroupCont
     workgroupBarrier();
     reduce_min_max_{{ t.name }}({{ range_input(t, "low", "lane", "WORKGROUP_SIZE", 0) }}, {{ range_input(t, "high", "lane", "WORKGROUP_SIZE", 0) }}, ctx);
     // Check words written by other lanes.
-    var kept = parent == 0u;
+    var kept = parent.first == 0u;
     for (var slot = lane; slot < SCRATCH_SIZE; slot += WORKGROUP_SIZE) {
         let other = (slot + 1u) % SCRATCH_SIZE;
         kept &= scratch[other] == 7u * other + 3u;

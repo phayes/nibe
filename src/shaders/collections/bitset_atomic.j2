@@ -10,12 +10,11 @@
 {%- if space == "storage" %}
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
-/// storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+/// storage buffers.
 {%- else %}
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 {{ unstable("It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).") }}
 {%- endif %}
@@ -34,7 +33,6 @@
 /// less than the length of the array `words` points to.
 ///
 {{- space_notes(space) }}
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_set(words: {{ pointer }}, first_word: u32, bit: u32) -> bool {
     let mask = bitset_mask(bit);
     return (atomicOr(&(*words)[bitset_word_index(first_word, bit)], mask) & mask) == 0u;
@@ -52,7 +50,6 @@ public fn bitset_try_set(words: {{ pointer }}, first_word: u32, bit: u32) -> boo
 /// less than the length of the array `words` points to.
 ///
 {{- space_notes(space) }}
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(words: {{ pointer }}, first_word: u32, bit: u32) -> bool {
     let mask = bitset_mask(bit);
     return (atomicAnd(&(*words)[bitset_word_index(first_word, bit)], ~mask) & mask) != 0u;
@@ -76,7 +73,6 @@ public fn bitset_try_clear(words: {{ pointer }}, first_word: u32, bit: u32) -> b
 /// even when `candidates` is `0`: the word is always read.
 ///
 {{- space_notes(space) }}
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(words: {{ pointer }}, at: u32, candidates: u32) -> u32 {
     var remaining = candidates;
     var seen = atomicLoad(&(*words)[at]);
@@ -126,7 +122,6 @@ public fn bitset_claim_in_word(words: {{ pointer }}, at: u32, candidates: u32) -
 /// when most bits are set.
 ///
 {{- space_notes(space) }}
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim(words: {{ pointer }}, first_word: u32, bits: u32, start: u32) -> u32 {
     let word_count = bitset_word_count(bits);
     let start_word = start >> 5u;
@@ -167,7 +162,6 @@ public fn bitset_claim(words: {{ pointer }}, first_word: u32, bits: u32, start: 
 /// accessing `words` when `bits` is `0`. Invocation-local.
 ///
 {{- space_notes(space) }}
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn bitset_count(words: {{ pointer }}, first_word: u32, bits: u32) -> u32 {
     var total = 0u;

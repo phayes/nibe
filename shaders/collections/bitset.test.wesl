@@ -1,0 +1,123 @@
+// Generated from src/shaders/collections/bitset.test.wesl.j2. Do not edit.
+import nibe_gpu::collections::bitset::{
+    bitset_first_clear,
+    bitset_first_clear_in,
+    bitset_mask,
+    bitset_test,
+    bitset_valid_mask,
+    bitset_word_count,
+    bitset_word_index
+};
+
+@expects(vec4u(0u, 0u, 1u, 1u))
+fn test_bitset_word_index_at_word_boundary() -> vec4u {
+    return vec4u(
+            bitset_word_index(0u, 0u),
+            bitset_word_index(0u, 31u),
+            bitset_word_index(0u, 32u),
+            bitset_word_index(0u, 63u),
+        );
+}
+
+@expects(vec4u(10u, 11u, 12u, 134217737u))
+fn test_bitset_word_index_adds_first_word() -> vec4u {
+    return vec4u(
+            bitset_word_index(10u, 31u),
+            bitset_word_index(10u, 32u),
+            bitset_word_index(10u, 64u),
+            bitset_word_index(10u, 4294967295u),
+        );
+}
+
+@expects(vec4u(0x00000001u, 0x80000000u, 0x00000001u, 0x00000020u))
+fn test_bitset_mask_uses_position_in_word() -> vec4u {
+    return vec4u(bitset_mask(0u), bitset_mask(31u), bitset_mask(32u), bitset_mask(69u));
+}
+
+@expects(vec4<bool>(true, false, true, false))
+fn test_bitset_test_reads_one_bit() -> vec4<bool> {
+    // Bits 0, 5 and 31 set.
+    let word = 0x80000021u;
+    return vec4(
+            bitset_test(word, 5u),
+            bitset_test(word, 6u),
+            bitset_test(word, 63u),
+            bitset_test(word, 33u),
+        );
+}
+
+@expects(vec4u(0u, 1u, 1u, 2u))
+fn test_bitset_word_count_small() -> vec4u {
+    return vec4u(
+            bitset_word_count(0u),
+            bitset_word_count(1u),
+            bitset_word_count(32u),
+            bitset_word_count(33u),
+        );
+}
+
+@expects(vec3u(134217727u, 134217728u, 134217728u))
+fn test_bitset_word_count_near_u32_max() -> vec3u {
+    return vec3u(
+            bitset_word_count(4294967264u),
+            bitset_word_count(4294967265u),
+            bitset_word_count(4294967295u),
+        );
+}
+
+@expects(vec4u(0u, 32u, 0u, 31u))
+fn test_bitset_first_clear_edges() -> vec4u {
+    return vec4u(
+            bitset_first_clear(0x00000000u),
+            bitset_first_clear(0xffffffffu),
+            // Only bit 0 clear.
+            bitset_first_clear(0xfffffffeu),
+            // Only bit 31 clear.
+            bitset_first_clear(0x7fffffffu),
+        );
+}
+
+@expects(vec3u(8u, 4u, 13u))
+fn test_bitset_first_clear_skips_low_set_bits() -> vec3u {
+    return vec3u(
+            // Bits 8 to 15 clear.
+            bitset_first_clear(0xffff00ffu),
+            bitset_first_clear(0x0000000fu),
+            // Bits 13 and 20 clear.
+            bitset_first_clear(0xffefdfffu),
+        );
+}
+
+@expects(vec4u(0xffffffffu, 0xffffffffu, 0x0000003fu, 0u))
+fn test_bitset_valid_mask_partial_last_word() -> vec4u {
+    // 70 bits: two full words, then 6 bits.
+    return vec4u(
+            bitset_valid_mask(70u, 0u),
+            bitset_valid_mask(70u, 1u),
+            bitset_valid_mask(70u, 2u),
+            bitset_valid_mask(70u, 3u),
+        );
+}
+
+@expects(vec4u(0xffffffffu, 0u, 0u, 0x7fffffffu))
+fn test_bitset_valid_mask_word_boundaries() -> vec4u {
+    return vec4u(
+            bitset_valid_mask(64u, 1u),
+            bitset_valid_mask(64u, 2u),
+            bitset_valid_mask(0u, 0u),
+            bitset_valid_mask(4294967295u, 134217727u),
+        );
+}
+
+@expects(vec4u(2u, 7u, 32u, 32u))
+fn test_bitset_first_clear_in_limits_to_candidates() -> vec4u {
+    // Bits 0, 1 and 3 set.
+    let word = 0x0000000bu;
+    return vec4u(
+            bitset_first_clear_in(word, 0xffffffffu),
+            // Candidates 0, 1 and 7: only 7 is clear.
+            bitset_first_clear_in(word, 0x00000083u),
+            bitset_first_clear_in(word, 0x0000000bu),
+            bitset_first_clear_in(0u, 0u),
+        );
+}

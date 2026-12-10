@@ -1,3 +1,6 @@
 edition = "2026_pre"
 package-manager = "cargo"
 root = "shaders"
+# Test modules are generated beside the library for niffer, but are not part
+# of the package.
+exclude = ["**/*.test.wesl"]

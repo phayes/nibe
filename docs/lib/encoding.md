@@ -125,8 +125,7 @@ Coordinates stay in [-1, 1] after rounding.
 
 Observed on an Apple M1 Max through Metal: decoding with
 `hemi_octahedral_decode` recovered the direction within 2^-20 radians (about
-9.5e-7). This is not a guarantee for every input or device. Tests covered the
-axes, the pole and a grid of 4,224 directions over the hemisphere.
+9.5e-7). This is not a guarantee for every input or device.
 
 <div class="nibe-variants" data-family="hemi_octahedral_encode" data-axes="">
 
@@ -186,8 +185,7 @@ maps to `(1, 0)`, up to rounding in the first coordinate.
 
 Observed on an Apple M1 Max through Metal: decoding with `octahedral_decode`
 recovered the direction within 2^-20 radians (about 9.5e-7). This is not a
-guarantee for every input or device. Tests covered axes, poles, octant
-boundaries and a grid of 8,320 directions over the sphere.
+guarantee for every input or device.
 
 <div class="nibe-variants" data-family="octahedral_encode" data-axes="">
 
@@ -225,8 +223,7 @@ direction can be more accurate than when quantizing the result of
 Observed on an Apple M1 Max through Metal: unpacking recovered the direction
 within `1.5 / (2^(bits - 1) - 1)` radians for every `bits` in `2..=16`. That is
 about 0.0118 at `bits = 8` and 4.6e-5 at `bits = 16`. This is not a guarantee for
-every input or device. Tests covered axes, poles, octant boundaries and a grid
-of 8,320 directions over the sphere.
+every input or device.
 
 Known issue: on Metal through wgpu, fast math can change the chosen code when
 two candidates decode to nearly equally accurate directions. See

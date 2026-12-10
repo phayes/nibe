@@ -1,5 +1,5 @@
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::dispatch::{dispatch_size_1d, linear_invocation_index};
+public import workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::dispatch::{dispatch_size_1d, linear_invocation_index};
 
 @group(0) @binding(0) var<storage, read_write> items: array<u32>;
 @group(0) @binding(1) var<storage, read> item_count: u32;

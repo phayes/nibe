@@ -27,7 +27,7 @@ pub mod {{ name }} {
     pub static PACKAGE: wesl::package::StaticPackage = wesl::package::StaticPackage {
         crate_name: "{{ name }}",
         root: &MODULE,
-        dependencies: &[],
+        dependencies: &[&::workgroup::workgroup::PACKAGE],
     };
 
     {{ module(name, name, root)|indent(4) }}

@@ -18,9 +18,9 @@
 //   `SCRATCH_SIZE` of `4 * WORKGROUP_SIZE`;
 // - `reduce_min_max_vec3f_two_trees`: `4 * WORKGROUP_SIZE`.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::arena::ARENA_EXHAUSTED;
 
 /// The minimum and maximum of all lanes' contributions.
 struct MinMax_f32 {

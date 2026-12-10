@@ -10,8 +10,7 @@
 //! - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
 //!   and the lane's rank among lanes with the same key, as a `BucketRank`. It
 //!   counts the buckets in a histogram whose storage the caller provides (see
-//!   `nibe_gpu::collectives::raw::histogram`), so it exists only when the WESL flag
-//!   `unrestricted_pointer_parameters` is set.
+//!   `nibe_gpu::collectives::raw::histogram`).
 //!
 //! Counting functions compare every pair of keys:
 //!
@@ -21,8 +20,7 @@
 //!
 //! To sort more keys than the workgroup has lanes, `sort_segment_u32` sorts a
 //! segment of a storage buffer into another buffer. It takes pointers to the
-//! caller's buffers, so it exists only when the WESL flag
-//! `unrestricted_pointer_parameters` is set.
+//! caller's buffers.
 //!
 //! `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
 //! Ranks are stable: lanes with equal keys keep their `ctx.index` order.
@@ -37,9 +35,9 @@
 //! begin in `sorted`. The host sets `ATOMIC_SCRATCH_SIZE` to at least 16:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! public import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! public import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::raw::histogram::Histogram;
 //! import nibe_gpu::collectives::sort::bucket_rank;
 //!
@@ -76,15 +74,12 @@
 //!   `4294967295u` and skip the write. When they come after every lane with a
 //!   key, as at the end of the input, they rank last.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collectives::allocate::allocate_ranges_ordered;
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::raw::histogram::{Histogram, histogram};
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-@if(unrestricted_pointer_parameters)
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::arena::{Allocation, allocation_ok};
 import nibe_gpu::collections::search::{
     sorted_search_begin,
     sorted_search_done,
@@ -152,16 +147,17 @@ fn split_sort_destination(value: u32, passes: u32, ctx: WorkgroupContext) -> u32
 // Key and origin use separate scalar exchanges. A combined exchange is a
 // separate optimization to validate against the Apple Silicon reproductions.
 fn exchange(word: u32, destination: u32, position: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return 0u;
     }
-    let result = exchange_scratch(word, destination, position, ctx, first);
-    scratch_release(first, ctx);
+    let result = exchange_scratch(word, destination, position, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exchange_scratch(word: u32, destination: u32, position: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn exchange_scratch(word: u32, destination: u32, position: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
+    let first = region.first;
     scratch[first + destination] = word;
     workgroupBarrier();
     let received = scratch[first + position];
@@ -206,8 +202,6 @@ fn exchange_scratch(word: u32, destination: u32, position: u32, ctx: WorkgroupCo
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
-@if(unrestricted_pointer_parameters)
 public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank {
     require_workgroup_config();
     // The bucket starts where the histogram's range for the key starts; keys past
@@ -244,7 +238,6 @@ public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZ
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     return split_sort_destination(key, 32u, ctx);
@@ -281,7 +274,6 @@ public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     // Shift amounts wrap at 32 in WGSL, so stop at the key's width.
@@ -297,16 +289,17 @@ public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32 
 // the release barrier stays in uniform control flow. The branch sits outside the
 // loops so the distinct-keys loop does only one comparison per slot.
 fn count_lanes_before(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> BucketRank {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return BucketRank(0u, 0u);
     }
-    let result = count_lanes_before_scratch(key, distinct_keys, ctx, first);
-    scratch_release(first, ctx);
+    let result = count_lanes_before_scratch(key, distinct_keys, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn count_lanes_before_scratch(key: u32, distinct_keys: bool, ctx: WorkgroupContext, first: u32) -> BucketRank {
+fn count_lanes_before_scratch(key: u32, distinct_keys: bool, ctx: WorkgroupContext, region: Allocation) -> BucketRank {
+    let first = region.first;
     let lane = ctx.index;
     scratch[first + lane] = key;
     workgroupBarrier();
@@ -360,7 +353,6 @@ fn count_lanes_before_scratch(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> u32 {
     require_workgroup_config();
     let counted = count_lanes_before(key, distinct_keys, ctx);
@@ -402,7 +394,6 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
 public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank {
     require_workgroup_config();
     return count_lanes_before(key, false, ctx);
@@ -411,7 +402,6 @@ public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank {
 // Returns how many of the `length` sorted keys starting at `first` come before
 // `value`: keys below it, plus equal keys when `after_equal` is true. A binary
 // search with no barriers.
-@if(unrestricted_pointer_parameters)
 fn count_tile_before(keys: ptr<storage, array<u32>, read_write>, first: u32, length: u32, value: u32, after_equal: bool) -> u32 {
     var search = sorted_search_begin(first, first + length);
     while !sorted_search_done(search) {
@@ -476,8 +466,6 @@ fn count_tile_before(keys: ptr<storage, array<u32>, read_write>, first: u32, len
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall and returns without accessing either
 /// segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
-{{ scratch("bits") }}
-@if(unrestricted_pointer_parameters)
 public fn sort_segment_u32(
     src: ptr<storage, array<u32>, read_write>,
     src_first: u32,
@@ -487,8 +475,8 @@ public fn sort_segment_u32(
     ctx: WorkgroupContext,
 ) {
     require_workgroup_config();
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return;
     }
     let lane = ctx.index;
@@ -507,7 +495,7 @@ public fn sort_segment_u32(
         if in_tile {
             key = (*src)[src_first + base + lane];
         }
-        let counted = count_lanes_before_scratch(key, false, ctx, first);
+        let counted = count_lanes_before_scratch(key, false, ctx, region);
         // Every lane has read the tile before any lane overwrites it.
         storageBarrier();
         if in_tile {
@@ -519,7 +507,7 @@ public fn sort_segment_u32(
             }
         }
     }
-    scratch_release(first, ctx);
+    scratch_release(region, ctx);
     storageBarrier();
 
     // Place each key at its position in its own sorted tile plus the number of

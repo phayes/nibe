@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::allocate::allocate_ranges;
 import nibe_gpu::collectives::broadcast::broadcast_u32;
 import nibe_gpu::collectives::vote::count_true;
@@ -16,12 +16,12 @@ import nibe_gpu::collectives::reduce::reduce_sum_u32;
 // Every lane must call it.
 fn check_ranges(lane: u32, offset: u32, count: u32, total: u32, ctx: WorkgroupContext) -> vec2<bool> {
     let parent = scratch_acquire(2u * WORKGROUP_SIZE, ctx);
-    { let pair = vec2u(offset, count); scratch[parent + 2u * (lane)] = pair.x; scratch[parent + 2u * (lane) + 1u] = pair.y; }
+    { let pair = vec2u(offset, count); scratch[parent.first + 2u * (lane)] = pair.x; scratch[parent.first + 2u * (lane) + 1u] = pair.y; }
     workgroupBarrier();
     let in_bounds = (offset <= total) && (count <= total - offset);
     var disjoint = true;
     for (var other = 0u; other < WORKGROUP_SIZE; other++) {
-        let range = vec2u(scratch[parent + 2u * (other)], scratch[parent + 2u * (other) + 1u]);
+        let range = vec2u(scratch[parent.first + 2u * (other)], scratch[parent.first + 2u * (other) + 1u]);
         if other == lane || count == 0u || range.y == 0u {
             continue;
         }

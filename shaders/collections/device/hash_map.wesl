@@ -9,11 +9,10 @@
 //!
 //! ### Before you start
 //!
-//! Enable the WESL feature flag `unrestricted_pointer_parameters` and use a
-//! shader compiler that supports the WGSL language feature of the same name.
-//! All declarations in this module require it. If your compiler lacks that
-//! support, `nibe_gpu::collections::hash_probe` provides the layout and probe
-//! helpers for writing your own buffer accesses.
+//! Use a shader compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature: every function in this module takes a pointer to storage.
+//! If your compiler lacks that support, `nibe_gpu::collections::hash_probe`
+//! provides the layout and probe helpers for writing your own buffer accesses.
 //!
 //! The usual workflow is three dispatches: clear the table, insert keys and
 //! write values, then query the results. Many invocations may insert at once,
@@ -322,7 +321,6 @@
 //! attempts has no fixed bound. No function waits for another invocation to
 //! finish writing a value.
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::hash_probe::{
     probe_empty_key,
     probe_entry_offset,
@@ -330,7 +328,6 @@ import nibe_gpu::collections::hash_probe::{
     probe_first,
     probe_next
 };
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::hash::integer::lowbias32_u32;
 
 /// Buffer offset, entry capacity, and entry size of a hash table stored in
@@ -346,7 +343,6 @@ import nibe_gpu::hash::integer::lowbias32_u32;
 /// `words_per_entry` to be at least `1`, and
 /// `offset + capacity * words_per_entry` not to exceed the buffer's length in
 /// words.
-@if(unrestricted_pointer_parameters)
 public struct HashMap {
     /// Index of the first word of entry `0` in the buffer.
     offset: u32,
@@ -365,7 +361,6 @@ public struct HashMap {
 /// `entry_word` identifies the key word, with value words immediately after
 /// it. Use `hash_map_new` to identify the invocation responsible for
 /// initializing a new entry's values.
-@if(unrestricted_pointer_parameters)
 public struct HashMapInsert {
     /// `hash_map_new`, `hash_map_present` or `hash_map_full`.
     status: u32,
@@ -378,22 +373,18 @@ public struct HashMapInsert {
 
 /// Insert status: this call added the key. When the inserter writes values,
 /// it alone may write the entry's value words in this phase.
-@if(unrestricted_pointer_parameters)
 public const hash_map_new: u32 = 0u;
 
 /// Insert status: the key was already in the table, or another invocation
 /// added it during this call.
-@if(unrestricted_pointer_parameters)
 public const hash_map_present: u32 = 1u;
 
 /// Insert status: the key is not in the table and the insert found no entry it
 /// may use.
-@if(unrestricted_pointer_parameters)
 public const hash_map_full: u32 = 2u;
 
 /// The entry word returned when a key has no entry: a find that misses, an
 /// erase that doesn't remove the key, or a full table.
-@if(unrestricted_pointer_parameters)
 public const hash_map_missing: u32 = 0xffffffffu;
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
@@ -410,8 +401,6 @@ public const hash_map_missing: u32 = 0xffffffffu;
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -424,9 +413,7 @@ public fn hash_map_insert_if_absent(
 /// is already there, and returns its entry.
 ///
 /// The same as `hash_map_insert_if_absent`, with your own hash. Every
-/// operation on the table must hash `key` to the same `hash`. Requires the
-/// WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_if_absent_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -481,8 +468,6 @@ public fn hash_map_insert_if_absent_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -496,9 +481,7 @@ public fn hash_map_insert_exclusive(
 /// can.
 ///
 /// The same as `hash_map_insert_exclusive`, with your own hash. Every
-/// operation on the table must hash `key` to the same `hash`. Requires the
-/// WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_exclusive_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -571,8 +554,6 @@ public fn hash_map_insert_exclusive_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_find(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -587,9 +568,7 @@ public fn hash_map_find(
 /// isn't there.
 ///
 /// The same as `hash_map_find`, with your own hash. Every operation on the
-/// table must hash `key` to the same `hash`. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_find_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -622,8 +601,6 @@ public fn hash_map_find_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_contains(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -637,9 +614,7 @@ public fn hash_map_contains(
 /// `buffer`.
 ///
 /// The same as `hash_map_contains`, with your own hash. Every operation on the
-/// table must hash `key` to the same `hash`. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_contains_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -663,8 +638,6 @@ public fn hash_map_contains_hashed(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -679,9 +652,7 @@ public fn hash_map_erase(
 /// key word index, or `hash_map_missing` if the key isn't there.
 ///
 /// The same as `hash_map_erase`, with your own hash. Every operation on the
-/// table must hash `key` to the same `hash`. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// table must hash `key` to the same `hash`.
 public fn hash_map_erase_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -733,8 +704,6 @@ public fn hash_map_erase_hashed(
 ///
 /// Requires `step > 0` and `capacity - 1 + step` to fit in `u32`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
     map: HashMap,
@@ -762,8 +731,6 @@ public fn hash_map_clear(
 ///
 /// `key` must not equal `probe_empty_key` or `probe_erased_key`.
 /// `map` must follow "Allocate and initialize a table" in the module guide.
-/// Requires the WESL flag `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn hash_map_find_read_only(
     buffer: ptr<storage, array<u32>, read>,
@@ -778,9 +745,7 @@ public fn hash_map_find_read_only(
 /// if the key isn't there.
 ///
 /// The same as `hash_map_find_read_only`, with your own hash. Every operation
-/// on the table must hash `key` to the same `hash`. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
-@if(unrestricted_pointer_parameters)
+/// on the table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_find_read_only_hashed(
     buffer: ptr<storage, array<u32>, read>,

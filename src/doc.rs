@@ -15,8 +15,6 @@ pub struct Function {
     signature: String,
     family: String,
     ty: Option<String>,
-    /// Exact banks from the function's `@scratch` tag; empty when it has none.
-    pub scratch: Vec<String>,
     /// Whether the function's docs carry an `@unstable` tag.
     pub unstable: bool,
     paragraphs: Vec<String>,
@@ -226,7 +224,6 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
         let Metadata {
             family,
             ty,
-            scratch,
             unstable,
             paragraphs,
         } = metadata(&name, &comments, names)?;
@@ -244,7 +241,6 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
             signature,
             family,
             ty,
-            scratch,
             unstable,
             paragraphs,
         });
@@ -269,8 +265,8 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
 /// the byte offset of the declaration in that text as `start`. `comments` holds
 /// the struct's documentation; `names` lists the allowed type names for `@variant`.
 ///
-/// Returns an error for invalid `@family` or `@variant` tags or an `@scratch` tag.
-/// Field documentation must not contain `@family`, `@variant`, or `@scratch` tags.
+/// Returns an error for invalid `@family` or `@variant` tags.
+/// Field documentation must not contain `@family` or `@variant` tags.
 fn parse_struct(
     item: &wesl::syntax::Struct,
     source: &str,
@@ -279,18 +275,11 @@ fn parse_struct(
     names: &[String],
 ) -> Result<Struct> {
     let name = item.ident.to_string();
-    ensure!(
-        !comments
-            .lines()
-            .any(|line| line.trim().starts_with("@scratch")),
-        "{name}: @scratch is not allowed on a struct"
-    );
     let Metadata {
         family,
         ty,
         unstable,
         paragraphs,
-        ..
     } = metadata(&name, comments, names)?;
 
     // Read the documentation immediately before each field, including fields
@@ -374,14 +363,14 @@ fn take_unstable(name: &str, comments: &str) -> Result<(bool, String)> {
 }
 
 /// Returns documentation paragraphs for a constant or struct field.
-/// Rejects `@family`, `@variant`, `@scratch` and `@unstable` tags in `comments`.
+/// Rejects `@family`, `@variant` and `@unstable` tags in `comments`.
 /// For error messages, pass the item's name as `name` and a description such as
 /// `"a constant"` as `kind`.
 fn untagged_paragraphs(name: &str, comments: &str, kind: &str) -> Result<Vec<String>> {
     for line in comments.lines() {
         let tag = line.trim();
         ensure!(
-            !["@family", "@variant", "@scratch", "@unstable"]
+            !["@family", "@variant", "@unstable"]
                 .iter()
                 .any(|prefix| tag.starts_with(prefix)),
             "{name}: {tag:?} is not allowed on {kind}"
@@ -553,7 +542,6 @@ fn attached_docs(prefix: &str) -> String {
 struct Metadata {
     family: String,
     ty: Option<String>,
-    scratch: Vec<String>,
     unstable: bool,
     paragraphs: Vec<String>,
 }
@@ -562,7 +550,6 @@ fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
     let (unstable, comments) = take_unstable(name, comments)?;
     let mut family = None;
     let mut ty = None;
-    let mut scratch = None;
     let mut prose = Vec::new();
     for line in comments.lines() {
         let trimmed = line.trim();
@@ -587,14 +574,6 @@ fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
                 "{name}: unknown variant type {value:?}"
             );
             ty = Some(value.to_owned());
-        } else if trimmed.starts_with("@scratch") {
-            ensure!(scratch.is_none(), "{name}: duplicate @scratch");
-            let value = trimmed
-                .strip_prefix("@scratch ")
-                .context("expected @scratch BANK...")?;
-            let banks = crate::scratch::parse_tag(value)
-                .with_context(|| format!("{name}: invalid @scratch tag"))?;
-            scratch = Some(banks);
         } else {
             prose.push(line);
         }
@@ -603,19 +582,11 @@ fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
         family.is_some() == ty.is_some(),
         "{name}: @family and @variant must appear together"
     );
-    let mut paragraphs = paragraphs(&prose.join("\n"));
-    // The scratch sentence is an ordinary paragraph, so variants with the same
-    // tag share it in the family overview.
-    let scratch = scratch.unwrap_or_default();
-    if !scratch.is_empty() {
-        paragraphs.push(crate::scratch::sentence(&scratch));
-    }
     Ok(Metadata {
         family: family.unwrap_or_else(|| name.to_owned()),
         ty,
-        scratch,
         unstable,
-        paragraphs,
+        paragraphs: paragraphs(&prose.join("\n")),
     })
 }
 

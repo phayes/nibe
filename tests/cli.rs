@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeSet,
     fs,
     path::Path,
     process::{Command, Output},
@@ -13,10 +12,6 @@ fn fixture() -> TempDir {
         "Cargo.toml",
         "wesl.toml",
         "src/types.toml",
-        "src/shaders/workgroup/context.wesl.j2",
-        "src/shaders/workgroup/scratch.wesl.j2",
-        "src/shaders/workgroup/arena.wesl.j2",
-        "src/shaders/workgroup/arena_impl.j2",
         "src/shaders/testing/scratch.j2",
         "tests/shaders/workgroup.wesl",
         "tests/shaders/workgroup_dimensional.wesl",
@@ -81,127 +76,10 @@ fn generation_is_deterministic_and_removes_stale_files() {
     math.sort();
     assert_eq!(
         math,
-        ["division.wesl"],
-        "test templates must not be generated into shaders/"
+        ["div_ceil.test.wesl", "division.wesl"],
+        "test templates are generated beside the library with their .test marker"
     );
     success(run(repo.path(), &["check"]));
-}
-
-#[test]
-fn check_and_test_reject_unsupported_signatures_without_a_gpu() {
-    let repo = fixture();
-    success(run(repo.path(), &["generate"]));
-    for (body, message) in [
-        (
-            "fn test_missing() -> bool { return true; }",
-            "test_missing: test functions require @expects(...)",
-        ),
-        (
-            "fn test_missing_vector() -> vec2<bool> { return vec2(true); }",
-            "test_missing_vector: test functions require @expects(...)",
-        ),
-        (
-            "@expects(true) fn test_args(x: f32) -> bool { return x == 1.0; }",
-            "test functions take no arguments, or one `lane: u32` argument",
-        ),
-        (
-            "@expects(true) fn test_two_args(a: u32, b: u32) -> bool { return a == b; }",
-            "test functions take no arguments, or one `lane: u32` argument",
-        ),
-        (
-            "struct S { x: u32 }\n@expects(1u) fn test_struct() -> S { return S(1u); }",
-            "unsupported test return type",
-        ),
-        ("fn helper() -> bool { return true; }", "no test_ functions"),
-    ] {
-        fs::write(repo.path().join("src/shaders/math/bad.test.wesl.j2"), body).unwrap();
-        for command in ["check", "test"] {
-            let output = run(repo.path(), &[command]);
-            assert!(!output.status.success(), "{command} accepted {body}");
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(stderr.contains(message), "{command} {body}: {stderr}");
-        }
-    }
-}
-
-#[test]
-fn check_validates_test_templates_without_running_them() {
-    let repo = fixture();
-    success(run(repo.path(), &["generate"]));
-    // A failing assertion still compiles, so check passes; a type error does not.
-    let failing = repo.path().join("src/shaders/math/failing.test.wesl.j2");
-    fs::write(
-        &failing,
-        "@expects(true) fn test_fails() -> bool { return false; }",
-    )
-    .unwrap();
-    success(run(repo.path(), &["check"]));
-    fs::write(
-        &failing,
-        "@expects(true) fn test_broken() -> bool { return 1u; }",
-    )
-    .unwrap();
-    assert!(!run(repo.path(), &["check"]).status.success());
-}
-
-#[test]
-fn test_runs_every_assertion_on_the_gpu() {
-    let repo = fixture();
-    success(run(repo.path(), &["test"]));
-    fs::write(
-        repo.path().join("src/shaders/math/mixed.test.wesl.j2"),
-        "import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-         @expects(mat2x2f(vec2f(1.0), vec2f(1.0)))
-         fn test_pass_matrix() -> mat2x2f { return mat2x2f(vec2f(1.0), vec2f(1.0)); }
-         @expects(vec3<bool>(true)) fn test_fail_mask() -> vec3<bool> { return vec3(true, false, true); }
-         @expects(vec2f(1.0))
-         fn test_fail_truncated() -> vec2f { return vec2f(1.0, 1.5); }
-         @expects(1i)
-         fn test_fail_int() -> i32 { return 2i; }
-         @expects(true) fn test_pass_every_lane(lane: u32) -> bool { return lane < WORKGROUP_SIZE; }
-         @expects(vec2<bool>(true)) fn test_fail_odd_lanes(lane: u32) -> vec2<bool> {
-             return vec2(true, lane % 2u == 0u);
-         }",
-    )
-    .unwrap();
-    // Passing tests are listed only with `-v`.
-    let output = run(repo.path(), &["test", "-v"]);
-    assert!(!output.status.success());
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    for line in [
-        "PASS test_pass_matrix",
-        "FAIL test_fail_mask (failed assertions [1] of 3)",
-        "FAIL test_fail_truncated (failed assertions [1] of 2)",
-        "FAIL test_fail_int (failed assertions [0] of 1)",
-        "PASS test_pass_every_lane",
-        "FAIL test_fail_odd_lanes (failed assertions [1] of 2 in 4 of 8 lanes: [1, 3, 5, 7])",
-    ] {
-        assert!(stdout.contains(line), "missing {line:?} in:\n{stdout}");
-    }
-    // Each mode reports its own results; check both.
-    let modes: Vec<&str> = stdout.split("Mode: ").skip(1).collect();
-    assert_eq!(modes.len(), 2, "{stdout}");
-    for mode in modes {
-        let sizes: Vec<u32> = mode
-            .lines()
-            .filter_map(|line| line.strip_prefix("package::math::mixed [workgroup_size="))
-            .map(|size| size.strip_suffix(']').unwrap().parse().unwrap())
-            .collect();
-        assert!(sizes.contains(&1) && sizes.contains(&256), "{mode}");
-        assert_eq!(
-            mode.matches("PASS test_pass_every_lane").count(),
-            sizes.len(),
-            "every lane must pass at every selected size: {mode}"
-        );
-        // Three invocation-local failures, plus one odd-lane failure at each size > 1.
-        let failures = 3 + sizes.iter().filter(|&&size| size > 1).count();
-        assert!(
-            mode.contains(&format!(
-                " passed, {failures} failed, 0 errored, 0 skipped."
-            )),
-            "{mode}"
-        );
-    }
 }
 
 #[test]
@@ -285,13 +163,13 @@ fn invalid_and_duplicate_types_are_rejected() {
 }
 
 #[test]
-fn invalid_shader_fails_validation() {
+fn check_fails_when_a_fixture_does_not_link() {
     let repo = fixture();
     success(run(repo.path(), &["generate"]));
     fs::create_dir_all(repo.path().join("tests/shaders")).unwrap();
     fs::write(
-        repo.path().join("tests/shaders/invalid.wesl"),
-        "@compute @workgroup_size(1) fn main() { let x: u32 = vec2f(1.0); }",
+        repo.path().join("tests/shaders/missing_import.wesl"),
+        "import nibe_gpu::no_such_module::nothing;\n@compute @workgroup_size(1) fn main() { nothing(); }",
     )
     .unwrap();
     assert!(!run(repo.path(), &["check"]).status.success());
@@ -316,16 +194,14 @@ fn wgsl_files(dir: &Path) -> Vec<(String, String)> {
 }
 
 #[test]
-fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
+fn emit_wgsl_writes_every_module_and_fixture_in_both_modes() {
     let repo = fixture();
     let out = repo.path().join("out");
     let output = run(repo.path(), &["emit-wgsl", "out"]);
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 28 WGSL file(s)"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Wrote 16 WGSL file(s)"));
     success(output);
 
-    // Expect eight library modules, three consumer fixtures, and four test
-    // modules in each mode. `div_ceil` tests include both single-invocation tests
-    // and tests with a `lane` argument, so they produce one module of each kind.
+    // Expect five library modules and three consumer fixtures in each mode.
     let files = wgsl_files(&out);
     let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
     let per_mode = [
@@ -337,12 +213,6 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         "library/collectives/reduce.wgsl",
         "library/math/float/comparison.wgsl",
         "library/math/integer/division.wgsl",
-        "library/workgroup/arena.wgsl",
-        "library/workgroup/context.wgsl",
-        "library/workgroup/scratch.wgsl",
-        "tests/collectives/reduce.wgsl",
-        "tests/math/float/comparison.wgsl",
-        "tests/math/integer/div_ceil.wgsl",
     ];
     let expected: Vec<String> = ["plain", "subgroups"]
         .iter()
@@ -361,9 +231,7 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
     assert!(content(&format!("subgroups/{fixture}")).contains("@builtin(num_subgroups)"));
 
     // Check the functions that start shader execution: the reduction fixture
-    // has one, and the library has none. Workgroup test entry points take their
-    // size from an override with no value; tests without a workgroup argument
-    // use size 1.
+    // has one, and the library has none.
     assert_eq!(
         content(&format!("plain/{fixture}"))
             .matches("@compute")
@@ -371,22 +239,6 @@ fn emit_wgsl_writes_every_module_fixture_and_test_in_both_modes() {
         1
     );
     assert!(!content(&format!("plain/{reduction}")).contains("@compute"));
-    let tests = content("plain/tests/collectives/reduce.wgsl");
-    let sizes: BTreeSet<&str> = tests
-        .split("@compute @workgroup_size(")
-        .skip(1)
-        .map(|rest| &rest[..rest.find(')').unwrap()])
-        .collect();
-    assert_eq!(sizes.len(), 1, "{sizes:?}");
-    let size = sizes.first().unwrap();
-    assert!(
-        tests.contains(&format!("override {size}: u32;")),
-        "{size} is not an override without a value"
-    );
-    assert!(tests.contains("fn test_reduce_sum_lane_indices_u32("));
-    assert!(
-        content("plain/tests/math/integer/div_ceil.wgsl").contains("@compute @workgroup_size(1)")
-    );
 
     // Repeating the command preserves file names. Declaration order can vary
     // when imports are resolved, so compare names.

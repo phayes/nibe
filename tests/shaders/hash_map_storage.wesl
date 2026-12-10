@@ -1,4 +1,3 @@
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::device::hash_map::{
     HashMap,
     HashMapInsert,
@@ -42,7 +41,6 @@ const exclusive_status = 1324u;
 
 // Every invocation inserts old key `id % 100`, so two or three invocations
 // from different workgroups insert each key.
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn insert(@builtin(global_invocation_id) id: vec3u) {
     let map = HashMap(map_offset, map_capacity, 2u);
@@ -57,7 +55,6 @@ fn insert(@builtin(global_invocation_id) id: vec3u) {
 
 // Every invocation erases even old key `(id % 50) * 2` with its own default value,
 // `id + 1000`, so five or six invocations erase each of those keys.
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn erase(@builtin(global_invocation_id) id: vec3u) {
     let map = HashMap(map_offset, map_capacity, 2u);
@@ -77,7 +74,6 @@ fn erase(@builtin(global_invocation_id) id: vec3u) {
 // still present. Each key has one inserter.
 const new_key_hash = 0u;
 
-@if(unrestricted_pointer_parameters)
 @compute @workgroup_size(64)
 fn insert_exclusive(@builtin(global_invocation_id) id: vec3u) {
     let map = HashMap(map_offset, map_capacity, 2u);

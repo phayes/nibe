@@ -17,7 +17,7 @@ import nibe_gpu::collections::device::hash_map::{
     hash_map_new,
     hash_map_present,
 };
-import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WORKGROUP_SIZE;
 
 // The table buffer is filled with 0xffffffff (the empty key) unless a test
 // says otherwise. `records` holds per-lane results and counters, starting at 0.

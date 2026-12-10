@@ -121,7 +121,7 @@ Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-argument path of `expm1` in
 `nibe_gpu::math::float::stable`, which this function uses, with the
 arithmetic around it. Results for small `rate * x` can then lose most of
-their digits. This function's tests pass on that backend. See
+their digits. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="exponential_cdf" data-axes="type">
@@ -327,7 +327,7 @@ Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-argument paths of `expm1`
 and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
 with the arithmetic around them. Results near zero can then lose most of
-their digits. This function's tests pass on that backend. See
+their digits. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="truncated_exponential" data-axes="type">
@@ -416,7 +416,7 @@ Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-argument path of `expm1` in
 `nibe_gpu::math::float::stable`, which this function uses, with the
 arithmetic around it. Results for small `rate * x` can then lose most of
-their digits. This function's tests pass on that backend. See
+their digits. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="truncated_exponential_cdf" data-axes="type">
@@ -506,7 +506,7 @@ Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-argument path of `expm1` in
 `nibe_gpu::math::float::stable`, which this function uses, with the
 arithmetic around it. Results for small `rate * limit` can then lose most
-of their digits. This function's tests pass on that backend. See
+of their digits. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="truncated_exponential_pdf" data-axes="type">

@@ -1,8 +1,9 @@
 # Writing Nibe tests
 
 Write shader tests next to the code they exercise, then run them with
-`nibe test`. Every test declares its expected return value with
-`@expects(...)`, including tests that return a boolean predicate.
+`niffer test`, from the [niffer](https://github.com/phayes/niffer) test tool.
+Every test declares its expected return value with `@expects(...)`, including
+tests that return a boolean predicate.
 
 Test files may cover a whole module or individual function families. Keep them
 in the same topic directory as the library code; functions do not need joint
@@ -60,15 +61,22 @@ simplex_noise_vec2f(p + {{ e }}, seed)
 {%- endcall %}
 ```
 
+niffer reads the rendered tests, so regenerate after changing a template.
 From the Nibe repository, run:
 
 ```sh
-nibe test
+nibe generate
+niffer test
 ```
 
-This runs all shader tests and requires a GPU. It uses the current
-templates, so you do not need to run `nibe generate` first. Tests are not
-written into the generated `shaders/` library.
+This runs all shader tests and requires a GPU. `nibe generate` renders each
+test template beside the library as `shaders/<path>.test.wesl`, such as
+`shaders/math/integer/div_ceil.test.wesl`. These files are committed but left
+out of the published packages. Install niffer with:
+
+```sh
+cargo install --locked --git https://github.com/phayes/niffer niffer
+```
 
 To run only some tests, pass one or more filters. A test runs when its full
 name, such as `package::stats::online_stats::test_online_stats_two_samples_f32`,
@@ -77,23 +85,23 @@ contains any filter. Because every name starts with `package::`, the filter
 
 ```sh
 # Every test in one module
-nibe test stats::online_stats::
+niffer test stats::online_stats::
 
 # One test, listed even when it passes
-nibe test -v stats::online_stats::test_online_stats_two_samples_f32
+niffer test -v stats::online_stats::test_online_stats_two_samples_f32
 
 # Tests from two areas at once
-nibe test hash:: rand::
+niffer test hash:: rand::
 
 # Every test whose function name mentions `overflow`
-nibe test overflow
+niffer test overflow
 ```
 
 To choose the adapter, set `WGPU_BACKEND` to limit the backends searched (for
 example `vulkan`, `metal`, `dx12`, or `gl`) and `WGPU_POWER_PREF` to `low` or
 `high` to prefer an integrated or discrete GPU. 
 
-To check that tests compile without executing them, use `nibe check`.
+To check that tests compile without executing them, use `niffer check`.
 
 ## Expecting a value
 
@@ -224,16 +232,16 @@ fn test_matrix_product() -> mat2x2f {
 ## Testing a workgroup
 
 Tests with no arguments run once. To test a cooperative workgroup operation,
-give the test one `lane: u32` argument. Nibe calls it on every lane at
+give the test one `lane: u32` argument. niffer calls it on every lane at
 workgroup sizes **1, 2, 3, 7, 8, 31, 32, 64, 127, 128, 255, and 256**.
 Every lane must pass at every baseline size. Tests run in two modes: `plain`,
 with the WESL `subgroups` flag off, and `subgroups`, with it on and subgroup
-operations allowed. `nibe check` compiles both modes without a GPU.
-`nibe test` runs both when the adapter supports `SUBGROUP`; otherwise it
+operations allowed. `niffer check` compiles both modes without a GPU.
+`niffer test` runs both when the adapter supports `SUBGROUP`; otherwise it
 reports every test in the `subgroups` mode as skipped and still runs `plain`.
 Subgroup sizes are chosen by the GPU.
 
-`nibe test` also tries **257, 511, 512, 1023, and 1024** invocations. Each
+`niffer test` also tries **257, 511, 512, 1023, and 1024** invocations. Each
 test at one of these sizes runs only if it fits the device's limits, such as
 its invocation, X-dimension, workgroup storage and buffer limits; otherwise it
 is reported as skipped. Baseline sizes are mandatory, and a test that exceeds
@@ -242,7 +250,7 @@ the workgroup sizes actually executed in each mode. Skipped configurations do
 not establish correctness at those sizes.
 
 ```wesl
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 
 @expects(true)
@@ -339,8 +347,9 @@ each other, but tests do not cover several workgroups using one buffer at once.
 ## Setting pipeline overrides
 
 Some library code depends on a pipeline override, a constant the host sets
-when it creates a pipeline, such as the length of a workgroup array. `nibe test`
-sets `WORKGROUP_SIZE` for every test. To set another override for one test,
+when it creates a pipeline, such as the length of a workgroup array. niffer
+sets `workgroup::context::WORKGROUP_SIZE` for every test, as `niffer.toml`
+configures. To set another override for one test,
 give it `@pipeline_override(NAME, value)`:
 
 ```wesl
@@ -369,12 +378,8 @@ value at all.
 A test file may put tests behind `@if(...)`, such as `@if(subgroups)`, along
 with the imports and helpers only they use. A file may have no tests under some
 flag combinations, but it must have at least one under some combination that
-`nibe check` and `nibe test` compile. Otherwise they report the module as
+`niffer check` and `niffer test` compile. Otherwise they report the module as
 having no tests, which catches a misspelled flag.
-
-`nibe check` and `nibe test` always set the `unrestricted_pointer_parameters`
-flag, since it only adds library code. Tests may call functions behind it
-without an `@if` of their own.
 
 ## Testing several types
 
@@ -423,11 +428,18 @@ size. A test that could not run, for example because a baseline size exceeds a
 device limit, is listed as `ERROR` with the reason; the remaining tests still
 run. Skips are summarized by reason, and `-v` lists each one.
 
-`nibe test` exits nonzero for compilation errors, failed or errored tests, or
+`niffer test` exits nonzero for compilation errors, failed or errored tests, or
 when no GPU is available (`no GPU adapter available`). Skipped tests alone
 don't make it fail, so check the totals to confirm what ran. Fix compilation
 errors before investigating numerical failures.
 
-The test format and runner come from [niffer](https://github.com/phayes/niffer),
-which also provides a Rust API for running shader tests from Rust code, as
-`tests/hash_oracle.rs` does.
+niffer's [README](https://github.com/phayes/niffer) describes the test format,
+the `niffer.toml` settings and every command in full.
+
+## Checking against a reference implementation
+
+To compare a shader with a trusted CPU implementation, compute the reference
+values once with a short program and commit them in the test template as
+literals, with a comment naming the reference implementation and its version.
+`src/shaders/hash/vector_oracle.test.wesl.j2` compares Nibe's hashes with the
+`twox-hash` and `murmur3` crates this way.

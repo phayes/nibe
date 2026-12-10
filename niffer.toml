@@ -1,0 +1,40 @@
+# Configure niffer, the WESL shader test runner, for Nibe. Run `nibe generate`
+# first: it renders the `*.test.wesl.j2` templates into `shaders/**/*.test.wesl`
+# beside the library. Then run `niffer check` to compile every test and fixture
+# without a GPU, or `niffer test` to run the tests on a GPU.
+
+# Tests import library code as `nibe_gpu::...`.
+[library]
+name = "nibe_gpu"
+
+# Nibe's shaders import `workgroup::...`. niffer finds that package through the
+# `workgroup` dependency in Cargo.toml, so the version tested is the one Nibe
+# builds against.
+[packages]
+workgroup = { cargo = "workgroup" }
+
+# Downstream fixtures: shaders with their own entry points that use Nibe the
+# way an application would. They are compiled and validated in every mode, but
+# not run.
+[compile]
+dirs = ["tests/shaders"]
+
+# Every lane test must pass at the required sizes. The larger optional sizes
+# run when the GPU's limits allow them and are skipped otherwise. Keep the
+# library's WORKGROUP_SIZE equal to the number of invocations in each run.
+[workgroups]
+sizes = [1, 2, 3, 7, 8, 31, 32, 64, 127, 128, 255, 256]
+optional_sizes = [257, 511, 512, 1023, 1024]
+size_overrides = ["workgroup::context::WORKGROUP_SIZE"]
+
+# Test without subgroup operations.
+[[modes]]
+name = "plain"
+features = { subgroups = false }
+
+# Test with subgroups, which let smaller groups of invocations exchange data
+# directly. Skipped when the GPU does not support subgroups.
+[[modes]]
+name = "subgroups"
+features = { subgroups = true }
+subgroups = true

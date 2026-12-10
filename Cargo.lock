@@ -267,25 +267,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7704b5fdd17b18ae31c4c1da5a2e0305a2bf17b5249300a9ee9ed7b72114c636"
 
 [[package]]
-name = "crossbeam-deque"
-version = "0.8.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a"
-dependencies = [
- "crossbeam-epoch",
- "crossbeam-utils",
-]
-
-[[package]]
-name = "crossbeam-epoch"
-version = "0.9.21"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d"
-dependencies = [
- "crossbeam-utils",
-]
-
-[[package]]
 name = "crossbeam-utils"
 version = "0.8.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -862,15 +843,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "murmur3"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd853d0889dbf1fad6095692319333d0291a259e9ba4c5dde5cd4ac753e2f6e8"
-
-[[package]]
 name = "naga"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17ba9a16a6cd50901d4f029de1ad351bd014bcc23d883c66f1911b0f27b7f508"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -894,8 +870,9 @@ dependencies = [
 
 [[package]]
 name = "naga-types"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2428c828d90a9e4a88a0ad1a1e963136a5ae7e852c3bd9c120d6e0cdafa80cc3"
 dependencies = [
  "bytemuck",
  "hashbrown 0.17.2",
@@ -919,39 +896,17 @@ dependencies = [
  "anyhow",
  "clap",
  "minijinja",
- "murmur3",
  "naga",
- "niffer",
  "parser",
  "pollster",
- "rayon",
  "serde",
  "tempfile",
  "toml",
- "twox-hash",
  "walkdir",
  "wesl",
  "wgpu",
  "wgsl-formatter",
-]
-
-[[package]]
-name = "niffer"
-version = "0.1.0"
-source = "git+https://github.com/phayes/niffer?rev=03abc6f54f3d6270f684522f51e62a153af7ad5f#03abc6f54f3d6270f684522f51e62a153af7ad5f"
-dependencies = [
- "anyhow",
- "clap",
- "naga",
- "pollster",
- "rayon",
- "serde",
- "serde_json",
- "thiserror",
- "toml",
- "walkdir",
- "wesl",
- "wgpu",
+ "workgroup",
 ]
 
 [[package]]
@@ -1203,26 +1158,6 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-quartz-core",
-]
-
-[[package]]
-name = "rayon"
-version = "1.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"
-dependencies = [
- "either",
- "rayon-core",
-]
-
-[[package]]
-name = "rayon-core"
-version = "1.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
-dependencies = [
- "crossbeam-deque",
- "crossbeam-utils",
 ]
 
 [[package]]
@@ -1581,12 +1516,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d15f4f5898bcfc5d8a8e45ed30b2f108d710c1a2e5489dbf80e078f707181bc"
 
 [[package]]
-name = "twox-hash"
-version = "2.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
-
-[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1722,6 +1651,8 @@ dependencies = [
  "half",
  "itertools",
  "num-traits",
+ "proc-macro2",
+ "quote",
  "serde",
  "thiserror",
  "toml",
@@ -1751,8 +1682,9 @@ dependencies = [
 
 [[package]]
 name = "wgpu"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "317ad7329421c30fe5a69a906f730dc07af8a20df6341d9289fcff9af7a9b4cf"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -1780,8 +1712,9 @@ dependencies = [
 
 [[package]]
 name = "wgpu-core"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6db6d9be1e22e62742c9471baaa551f6a24accc60ae49deb1c57e43555072827"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -1814,40 +1747,45 @@ dependencies = [
 
 [[package]]
 name = "wgpu-core-deps-apple"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7e39e024e1959e515a4f8d25a9b5210e0dc241d9fba1db8d1dd627dfa3f5b58"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-core-deps-emscripten"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dbc2a9ba7de68873a70ed524f73df471bd8feab47c60993cd265a397972f8dee"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-core-deps-linux-android-bsd"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6678f1b473c26671bcf09fe0e751e56e99a474292e5db391d4fbd459840c520b"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-core-deps-windows"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e74fbf1552b6da5fde02f849a941b88f3758e739f1a4d28eef9a5bce03b7a0c9"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-hal"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "97ba5a341557bbb85a670e1f710ea500d069013d4add5b23eea7548a3755e2db"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -1899,8 +1837,9 @@ dependencies = [
 
 [[package]]
 name = "wgpu-naga-bridge"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4f06350741a4f03d1e075819766f5424b5fd5dafa7b3d150db2d1bda3901229"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -1908,8 +1847,9 @@ dependencies = [
 
 [[package]]
 name = "wgpu-sync"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d69b34b28350a5c6690d7023ebf72be32c9d1abed381045a0b6bdc067f20ba8"
 dependencies = [
  "cfg-if",
  "lock_api",
@@ -1921,8 +1861,9 @@ dependencies = [
 
 [[package]]
 name = "wgpu-types"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0862eb6089dfbf04cf0a669346e700bd80299dba6c523c648b0d3fa57b155878"
 dependencies = [
  "bitflags",
  "bytemuck",
@@ -2122,6 +2063,16 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "workgroup"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f33450088aba0444378657b500473a1f1d67f93aeaeb7f3bedffedd46a0f4cfb"
+dependencies = [
+ "wesl",
+ "wesl-core",
+]
 
 [[package]]
 name = "xml-rs"

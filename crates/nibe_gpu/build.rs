@@ -14,8 +14,10 @@ fn main() {
         repository.join("wesl.toml").display()
     );
 
-    // Package every module under `shaders/` and write it to `OUT_DIR`.
+    // Package every module under `shaders/`, which import `workgroup::...`,
+    // and write it to `OUT_DIR`.
     wesl::package::PackageBuilder::new("nibe_gpu")
+        .add_package(&workgroup::workgroup::PACKAGE)
         .scan_toml(&repository)
         .expect("scan the Nibe shader package")
         .validate()

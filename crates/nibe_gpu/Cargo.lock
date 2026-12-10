@@ -393,8 +393,9 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "naga"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17ba9a16a6cd50901d4f029de1ad351bd014bcc23d883c66f1911b0f27b7f508"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -417,8 +418,9 @@ dependencies = [
 
 [[package]]
 name = "naga-types"
-version = "31.0.0"
-source = "git+https://github.com/phayes/wgpu?rev=644baca7df94cbb4f20115c440abb5247a1f211b#644baca7df94cbb4f20115c440abb5247a1f211b"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2428c828d90a9e4a88a0ad1a1e963136a5ae7e852c3bd9c120d6e0cdafa80cc3"
 dependencies = [
  "bytemuck",
  "hashbrown",
@@ -433,6 +435,7 @@ dependencies = [
  "naga",
  "wesl",
  "wesl-core",
+ "workgroup",
 ]
 
 [[package]]
@@ -752,6 +755,16 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "workgroup"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f33450088aba0444378657b500473a1f1d67f93aeaeb7f3bedffedd46a0f4cfb"
+dependencies = [
+ "wesl",
+ "wesl-core",
+]
 
 [[package]]
 name = "zerocopy"

@@ -227,7 +227,7 @@ fn pipeline(gpu: &Gpu, kernel: Kernel) -> Result<wgpu::ComputePipeline> {
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
     let name = wesl::mangler::EscapeMangler
-        .mangle(&"nibe_gpu::workgroup::context".parse()?, "WORKGROUP_SIZE");
+        .mangle(&"workgroup::context".parse()?, "WORKGROUP_SIZE");
     let constants: Vec<(&str, f64)> = kernel
         .workgroup_size
         .map(|size| vec![(name.as_str(), f64::from(size))])

@@ -126,7 +126,7 @@ public fn hypot_{{ t.name }}(x: {{ t.wgsl }}, y: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+/// digits, as `log(1.0 + x)` does.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("log1p", type=t) }}
@@ -165,7 +165,7 @@ public fn log1p_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {% endfor %}
 {% for t in types(kind="float") %}
 
-/// Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+/// Returns `exp(x) - 1`.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
@@ -186,9 +186,8 @@ public fn log1p_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-/// See
-/// [known issues](../known_issues.md#fast-math-on-metal).
+/// digits, as `exp(x) - 1.0` does.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("expm1", type=t) }}
 @must_use

@@ -161,18 +161,10 @@ fn invalid_metadata_or_syntax_leave_existing_output_untouched() {
         "/// @family sample\n/// @variant type=u32\n/// @variant type=f32\npublic fn f() {}",
         "/// @family sample\n/// @variant type=u32\npublic fn f() {}\n/// @family sample\n/// @variant type=u32\npublic fn g() {}",
         "{{ variant('sample', type='u32') }}\npublic fn f() {}\n{{ variant('sample', type='u32') }}\npublic fn g() {}",
-        "/// @scratch bits\n/// @scratch atomic\npublic fn f() {}",
-        "/// @scratch 3\npublic fn f() {}",
-        "/// @scratch bits bits\npublic fn f() {}",
-        "/// @scratch\npublic fn f() {}",
-        "{{ scratch(3) }}\npublic fn f() {}",
-        "/// @scratch bits\npublic const c = 1u;",
         "{{ variant('sample', type='u32') }}\npublic const c = 1u;",
-        "/// @scratch bits\npublic struct S { a: u32 }",
         "/// @family sample\npublic struct S { a: u32 }",
         "public struct S {\n/// @family sample\na: u32 }",
         "public struct S {\n/// @variant type=u32\na: u32 }",
-        "public struct S {\n/// @scratch bits\na: u32 }",
         "public struct S {\n/// @unstable\na: u32 }",
         "/// @unstable soon\npublic fn f() {}",
         "/// @unstable\n/// @unstable\npublic fn f() {}",
@@ -193,29 +185,6 @@ fn invalid_metadata_or_syntax_leave_existing_output_untouched() {
             fs::read(repo.path().join("docs/lib/math.md")).unwrap()
         );
     }
-}
-
-#[test]
-fn scratch_tags_render_one_shared_sentence_per_family() {
-    let source = r#"
-{% for t in types(lanes=1) %}
-/// Shared description.
-{{ variant("sample", type=t) }}
-{{ scratch("bits") }}
-public fn sample_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} { return value; }
-{% endfor %}
-/// Wide description.
-{{ scratch("bits", "atomic") }}
-public fn wide() { }
-"#;
-    let repo = fixture(source);
-    success(run(repo.path(), "doc"));
-    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
-    let one_word = "**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.";
-    assert_eq!(page.matches(one_word).count(), 1);
-    assert!(page.find(one_word).unwrap() < page.find("data-type=\"f32\"").unwrap());
-    assert!(page.contains("ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer"));
-    assert!(!page.contains("@scratch"));
 }
 
 #[test]

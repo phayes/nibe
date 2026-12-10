@@ -6,7 +6,7 @@ Design note and measurements | 2026-12-07
 
 Library functions that take workgroup storage use one buffer type,
 `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, with `ATOMIC_SCRATCH_SIZE` declared in
-`nibe_gpu::workgroup::scratch`. An application declares one such buffer and manages it
+`workgroup::scratch`. An application declares one such buffer and manages it
 with an arena. Histograms and other code take regions of the same storage.
 
 We kept atomics in the histogram and made the shared buffer atomic.

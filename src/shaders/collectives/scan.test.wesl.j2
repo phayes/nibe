@@ -1,5 +1,5 @@
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::scan::{inclusive_scan_sum_{{ t.name }}, exclusive_scan_sum_{{ t.name }}, inclusive_scan_min_{{ t.name }}, exclusive_scan_min_{{ t.name }}, inclusive_scan_max_{{ t.name }}, exclusive_scan_max_{{ t.name }}};
@@ -345,11 +345,11 @@ fn test_scan_sum_total_preserves_parent_region(ctx: WorkgroupContext) -> bool {
     let parent = scratch_acquire(WORKGROUP_SIZE, ctx);
     // Read the next lane's slot to check shared storage.
     let lane = ctx.index;
-    scratch[parent + lane] = 0xa5000000u + lane;
+    scratch[parent.first + lane] = 0xa5000000u + lane;
     workgroupBarrier();
     let sums = inclusive_scan_sum_total_u32(lane + 1u, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch[parent + neighbour] == 0xa5000000u + neighbour;
+    let kept = scratch[parent.first + neighbour] == 0xa5000000u + neighbour;
     workgroupBarrier();
     let result = (sums.through == triangle(lane + 2u)) & kept;
     scratch_release(parent, ctx);
@@ -436,11 +436,11 @@ fn test_scan_sum_preserves_parent_region(ctx: WorkgroupContext) -> bool {
     // A scan must preserve a parent collective's state in `parent_region`.
     // Read the next lane's slot to check shared storage.
     let lane = ctx.index;
-    scratch[parent + lane] = 0xa5000000u + lane;
+    scratch[parent.first + lane] = 0xa5000000u + lane;
     workgroupBarrier();
     let sum = inclusive_scan_sum_u32(lane + 1u, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
-    let kept = scratch[parent + neighbour] == 0xa5000000u + neighbour;
+    let kept = scratch[parent.first + neighbour] == 0xa5000000u + neighbour;
     workgroupBarrier();
     let result = (sum == triangle(lane + 2u)) & kept;
     scratch_release(parent, ctx);

@@ -14,8 +14,8 @@
 //! output buffer:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collectives::scan::exclusive_scan_sum_u32;
 //!
 //! @group(0) @binding(0) var<storage, read> counts: array<u32>;
@@ -49,13 +49,10 @@
 //!   in `nibe_gpu::collectives::reduce`.
 //! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
 //!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
-//! - Temporary storage is acquired and released around each call, adding four
-//!   workgroup barriers. Subgroup paths reduce the cross-lane work when the
-//!   layout is compatible; otherwise the workgroup path is used.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::workgroup::scratch::{scratch, scratch_acquire, scratch_release};
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
+import workgroup::arena::{Allocation, allocation_ok};
 
 /// One lane's result from `inclusive_scan_sum_total_u32`.
 public struct ScanTotal {
@@ -230,19 +227,19 @@ fn subgroup_prefix_sum_f32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = inclusive_scan_sum_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn inclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -301,19 +298,19 @@ fn inclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = exclusive_scan_sum_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn exclusive_scan_sum_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -417,19 +414,19 @@ fn subgroup_prefix_sum_i32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = inclusive_scan_sum_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn inclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -484,19 +481,19 @@ fn inclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = exclusive_scan_sum_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn exclusive_scan_sum_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -600,19 +597,19 @@ fn subgroup_prefix_sum_u32(rank: u32, lanes: u32, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = inclusive_scan_sum_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn inclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -667,19 +664,19 @@ fn inclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = exclusive_scan_sum_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn exclusive_scan_sum_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -806,19 +803,23 @@ fn subgroup_prefix_sum_vec2f(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = inclusive_scan_sum_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn inclusive_scan_sum_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -886,19 +887,23 @@ fn inclusive_scan_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = exclusive_scan_sum_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn exclusive_scan_sum_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1043,19 +1048,23 @@ fn subgroup_prefix_sum_vec2i(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = inclusive_scan_sum_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn inclusive_scan_sum_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1119,19 +1128,23 @@ fn inclusive_scan_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = exclusive_scan_sum_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn exclusive_scan_sum_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1276,19 +1289,23 @@ fn subgroup_prefix_sum_vec2u(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = inclusive_scan_sum_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn inclusive_scan_sum_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1352,19 +1369,23 @@ fn inclusive_scan_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = exclusive_scan_sum_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn exclusive_scan_sum_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1518,19 +1539,23 @@ fn subgroup_prefix_sum_vec3f(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = inclusive_scan_sum_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn inclusive_scan_sum_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1598,19 +1623,23 @@ fn inclusive_scan_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = exclusive_scan_sum_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn exclusive_scan_sum_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1761,19 +1790,23 @@ fn subgroup_prefix_sum_vec3i(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = inclusive_scan_sum_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn inclusive_scan_sum_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -1837,19 +1870,23 @@ fn inclusive_scan_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = exclusive_scan_sum_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn exclusive_scan_sum_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2000,19 +2037,23 @@ fn subgroup_prefix_sum_vec3u(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = inclusive_scan_sum_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn inclusive_scan_sum_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2076,19 +2117,23 @@ fn inclusive_scan_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = exclusive_scan_sum_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn exclusive_scan_sum_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2245,19 +2290,23 @@ fn subgroup_prefix_sum_vec4f(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = inclusive_scan_sum_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn inclusive_scan_sum_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2318,19 +2367,23 @@ fn inclusive_scan_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = exclusive_scan_sum_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn exclusive_scan_sum_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2477,19 +2530,23 @@ fn subgroup_prefix_sum_vec4i(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = inclusive_scan_sum_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn inclusive_scan_sum_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2546,19 +2603,23 @@ fn inclusive_scan_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = exclusive_scan_sum_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn exclusive_scan_sum_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2705,19 +2766,23 @@ fn subgroup_prefix_sum_vec4u(rank: u32, lanes: u32, ctx: WorkgroupContext, first
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = inclusive_scan_sum_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn inclusive_scan_sum_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2774,19 +2839,23 @@ fn inclusive_scan_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = exclusive_scan_sum_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_sum_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_sum_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn exclusive_scan_sum_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -2979,19 +3048,19 @@ fn subgroup_inclusive_min_f32(value: f32, rank: u32) -> f32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = inclusive_scan_min_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn inclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3048,19 +3117,19 @@ fn inclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = exclusive_scan_min_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn exclusive_scan_min_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3239,19 +3308,19 @@ fn subgroup_inclusive_min_i32(value: i32, rank: u32) -> i32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = inclusive_scan_min_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn inclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3308,19 +3377,19 @@ fn inclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = exclusive_scan_min_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn exclusive_scan_min_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3499,19 +3568,19 @@ fn subgroup_inclusive_min_u32(value: u32, rank: u32) -> u32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = inclusive_scan_min_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn inclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3568,19 +3637,19 @@ fn inclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = exclusive_scan_min_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn exclusive_scan_min_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3778,19 +3847,23 @@ fn subgroup_inclusive_min_vec2f(value: vec2f, rank: u32) -> vec2f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = inclusive_scan_min_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn inclusive_scan_min_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -3862,19 +3935,23 @@ fn inclusive_scan_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = exclusive_scan_min_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn exclusive_scan_min_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4100,19 +4177,23 @@ fn subgroup_inclusive_min_vec2i(value: vec2i, rank: u32) -> vec2i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = inclusive_scan_min_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn inclusive_scan_min_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4184,19 +4265,23 @@ fn inclusive_scan_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = exclusive_scan_min_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn exclusive_scan_min_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4422,19 +4507,23 @@ fn subgroup_inclusive_min_vec2u(value: vec2u, rank: u32) -> vec2u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = inclusive_scan_min_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn inclusive_scan_min_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4506,19 +4595,23 @@ fn inclusive_scan_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = exclusive_scan_min_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn exclusive_scan_min_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4749,19 +4842,23 @@ fn subgroup_inclusive_min_vec3f(value: vec3f, rank: u32) -> vec3f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = inclusive_scan_min_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn inclusive_scan_min_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -4833,19 +4930,23 @@ fn inclusive_scan_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = exclusive_scan_min_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn exclusive_scan_min_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5077,19 +5178,23 @@ fn subgroup_inclusive_min_vec3i(value: vec3i, rank: u32) -> vec3i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = inclusive_scan_min_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn inclusive_scan_min_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5161,19 +5266,23 @@ fn inclusive_scan_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = exclusive_scan_min_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn exclusive_scan_min_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5405,19 +5514,23 @@ fn subgroup_inclusive_min_vec3u(value: vec3u, rank: u32) -> vec3u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = inclusive_scan_min_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn inclusive_scan_min_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5489,19 +5602,23 @@ fn inclusive_scan_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = exclusive_scan_min_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn exclusive_scan_min_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5735,19 +5852,23 @@ fn subgroup_inclusive_min_vec4f(value: vec4f, rank: u32) -> vec4f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = inclusive_scan_min_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn inclusive_scan_min_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -5819,19 +5940,23 @@ fn inclusive_scan_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = exclusive_scan_min_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn exclusive_scan_min_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6066,19 +6191,23 @@ fn subgroup_inclusive_min_vec4i(value: vec4i, rank: u32) -> vec4i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = inclusive_scan_min_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn inclusive_scan_min_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6150,19 +6279,23 @@ fn inclusive_scan_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = exclusive_scan_min_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn exclusive_scan_min_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6397,19 +6530,23 @@ fn subgroup_inclusive_min_vec4u(value: vec4u, rank: u32) -> vec4u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = inclusive_scan_min_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_min_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn inclusive_scan_min_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6481,19 +6618,23 @@ fn inclusive_scan_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = exclusive_scan_min_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_min_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_min_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn exclusive_scan_min_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6702,19 +6843,19 @@ fn subgroup_inclusive_max_f32(value: f32, rank: u32) -> f32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = inclusive_scan_max_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn inclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6771,19 +6912,19 @@ fn inclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return f32();
     }
-    let result = exclusive_scan_max_f32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_f32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, first: u32) -> f32 {
+fn exclusive_scan_max_f32_scratch(value: f32, ctx: WorkgroupContext, region: Allocation) -> f32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -6962,19 +7103,19 @@ fn subgroup_inclusive_max_i32(value: i32, rank: u32) -> i32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = inclusive_scan_max_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn inclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7031,19 +7172,19 @@ fn inclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return i32();
     }
-    let result = exclusive_scan_max_i32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_i32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, first: u32) -> i32 {
+fn exclusive_scan_max_i32_scratch(value: i32, ctx: WorkgroupContext, region: Allocation) -> i32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7222,19 +7363,19 @@ fn subgroup_inclusive_max_u32(value: u32, rank: u32) -> u32 {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = inclusive_scan_max_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn inclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7291,19 +7432,19 @@ fn inclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32)
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32 {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return u32();
     }
-    let result = exclusive_scan_max_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, first: u32) -> u32 {
+fn exclusive_scan_max_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation) -> u32 {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7501,19 +7642,23 @@ fn subgroup_inclusive_max_vec2f(value: vec2f, rank: u32) -> vec2f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = inclusive_scan_max_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn inclusive_scan_max_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7585,19 +7730,23 @@ fn inclusive_scan_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2f();
     }
-    let result = exclusive_scan_max_vec2f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec2f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec2f_scratch(value: vec2f, ctx: WorkgroupContext, first: u32) -> vec2f {
+fn exclusive_scan_max_vec2f_scratch(
+    value: vec2f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7823,19 +7972,23 @@ fn subgroup_inclusive_max_vec2i(value: vec2i, rank: u32) -> vec2i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = inclusive_scan_max_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn inclusive_scan_max_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -7907,19 +8060,23 @@ fn inclusive_scan_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2i();
     }
-    let result = exclusive_scan_max_vec2i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec2i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec2i_scratch(value: vec2i, ctx: WorkgroupContext, first: u32) -> vec2i {
+fn exclusive_scan_max_vec2i_scratch(
+    value: vec2i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8145,19 +8302,23 @@ fn subgroup_inclusive_max_vec2u(value: vec2u, rank: u32) -> vec2u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = inclusive_scan_max_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn inclusive_scan_max_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8229,19 +8390,23 @@ fn inclusive_scan_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec2u();
     }
-    let result = exclusive_scan_max_vec2u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec2u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, first: u32) -> vec2u {
+fn exclusive_scan_max_vec2u_scratch(
+    value: vec2u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec2u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8472,19 +8637,23 @@ fn subgroup_inclusive_max_vec3f(value: vec3f, rank: u32) -> vec3f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = inclusive_scan_max_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn inclusive_scan_max_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8556,19 +8725,23 @@ fn inclusive_scan_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3f();
     }
-    let result = exclusive_scan_max_vec3f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec3f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec3f_scratch(value: vec3f, ctx: WorkgroupContext, first: u32) -> vec3f {
+fn exclusive_scan_max_vec3f_scratch(
+    value: vec3f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8800,19 +8973,23 @@ fn subgroup_inclusive_max_vec3i(value: vec3i, rank: u32) -> vec3i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = inclusive_scan_max_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn inclusive_scan_max_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -8884,19 +9061,23 @@ fn inclusive_scan_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3i();
     }
-    let result = exclusive_scan_max_vec3i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec3i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec3i_scratch(value: vec3i, ctx: WorkgroupContext, first: u32) -> vec3i {
+fn exclusive_scan_max_vec3i_scratch(
+    value: vec3i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9128,19 +9309,23 @@ fn subgroup_inclusive_max_vec3u(value: vec3u, rank: u32) -> vec3u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = inclusive_scan_max_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn inclusive_scan_max_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9212,19 +9397,23 @@ fn inclusive_scan_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec3u();
     }
-    let result = exclusive_scan_max_vec3u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec3u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, first: u32) -> vec3u {
+fn exclusive_scan_max_vec3u_scratch(
+    value: vec3u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec3u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9458,19 +9647,23 @@ fn subgroup_inclusive_max_vec4f(value: vec4f, rank: u32) -> vec4f {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = inclusive_scan_max_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn inclusive_scan_max_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9542,19 +9735,23 @@ fn inclusive_scan_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4f();
     }
-    let result = exclusive_scan_max_vec4f_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec4f_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec4f_scratch(value: vec4f, ctx: WorkgroupContext, first: u32) -> vec4f {
+fn exclusive_scan_max_vec4f_scratch(
+    value: vec4f,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4f {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9789,19 +9986,23 @@ fn subgroup_inclusive_max_vec4i(value: vec4i, rank: u32) -> vec4i {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = inclusive_scan_max_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn inclusive_scan_max_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -9873,19 +10074,23 @@ fn inclusive_scan_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4i();
     }
-    let result = exclusive_scan_max_vec4i_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec4i_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec4i_scratch(value: vec4i, ctx: WorkgroupContext, first: u32) -> vec4i {
+fn exclusive_scan_max_vec4i_scratch(
+    value: vec4i,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4i {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -10120,19 +10325,23 @@ fn subgroup_inclusive_max_vec4u(value: vec4u, rank: u32) -> vec4u {
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = inclusive_scan_max_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_max_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn inclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn inclusive_scan_max_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -10204,19 +10413,23 @@ fn inclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u {
-    let first = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(4u * WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return vec4u();
     }
-    let result = exclusive_scan_max_vec4u_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = exclusive_scan_max_vec4u_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
-fn exclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: u32) -> vec4u {
+fn exclusive_scan_max_vec4u_scratch(
+    value: vec4u,
+    ctx: WorkgroupContext,
+    region: Allocation,
+) -> vec4u {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {
@@ -10321,23 +10534,23 @@ fn exclusive_scan_max_vec4u_scratch(value: vec4u, ctx: WorkgroupContext, first: 
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal {
-    let first = scratch_acquire(WORKGROUP_SIZE, ctx);
-    if first == ARENA_EXHAUSTED {
+    let region = scratch_acquire(WORKGROUP_SIZE, ctx);
+    if !allocation_ok(region) {
         return ScanTotal(0u, 0u);
     }
-    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, first);
-    scratch_release(first, ctx);
+    let result = inclusive_scan_sum_total_u32_scratch(value, ctx, region);
+    scratch_release(region, ctx);
     return result;
 }
 
 fn inclusive_scan_sum_total_u32_scratch(
     value: u32,
     ctx: WorkgroupContext,
-    first: u32,
+    region: Allocation,
 ) -> ScanTotal {
     require_workgroup_config();
+    let first = region.first;
     let lane = ctx.index;
     // With one lane, return directly; no scratch access or barrier is needed.
     if WORKGROUP_SIZE == 1u {

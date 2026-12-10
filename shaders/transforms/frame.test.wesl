@@ -1,0 +1,420 @@
+// Generated from src/shaders/transforms/frame.test.wesl.j2. Do not edit.
+import nibe_gpu::transforms::frame::{
+    frame_from_tangent,
+    look_at_basis,
+    orthonormal_basis,
+    tangent_frame
+};
+import nibe_gpu::math::float::comparison::{
+    approx_eq_abs_f32,
+    approx_eq_abs_vec3f,
+    approx_eq_each_mat3x3f,
+    approx_eq_mat3x3f
+};
+
+// Results built with inexact steps (`inverseSqrt`, division) are within a few
+// ULP of values no larger than 1; 1e-6 allows about 8 ULP.
+const tol = 0.000001;
+
+// Returns true when the columns of `m` are unit length, perpendicular, and
+// right-handed, each to within `tol`.
+fn is_right_handed_frame(m: mat3x3f) -> bool {
+    let unit =
+        approx_eq_abs_f32(dot(m[0], m[0]), 1.0, tol) && approx_eq_abs_f32(dot(m[1], m[1]), 1.0, tol)
+        && approx_eq_abs_f32(dot(m[2], m[2]), 1.0, tol);
+    let perpendicular =
+        approx_eq_abs_f32(dot(m[0], m[1]), 0.0, tol) && approx_eq_abs_f32(dot(m[0], m[2]), 0.0, tol)
+        && approx_eq_abs_f32(dot(m[1], m[2]), 0.0, tol);
+    return unit && perpendicular && approx_eq_abs_vec3f(cross(m[0], m[1]), m[2], tol);
+}
+
+// `orthonormal_basis`.
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_pos_x() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(1.0, 0.0, 0.0));
+    return vec3(
+            all(m[0] == vec3f(0.0, 0.0, -1.0)),
+            all(m[1] == vec3f(0.0, 1.0, 0.0)),
+            all(m[2] == vec3f(1.0, 0.0, 0.0)),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_neg_x() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(-1.0, 0.0, 0.0));
+    return vec3(
+            all(m[0] == vec3f(0.0, 0.0, 1.0)),
+            all(m[1] == vec3f(0.0, 1.0, 0.0)),
+            all(m[2] == vec3f(-1.0, 0.0, 0.0)),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_pos_y() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(0.0, 1.0, 0.0));
+    return vec3(
+            all(m[0] == vec3f(1.0, 0.0, 0.0)),
+            all(m[1] == vec3f(0.0, 0.0, -1.0)),
+            all(m[2] == vec3f(0.0, 1.0, 0.0)),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_neg_y() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(0.0, -1.0, 0.0));
+    return vec3(
+            all(m[0] == vec3f(1.0, 0.0, 0.0)),
+            all(m[1] == vec3f(0.0, 0.0, 1.0)),
+            all(m[2] == vec3f(0.0, -1.0, 0.0)),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_pos_z() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(0.0, 0.0, 1.0));
+    return vec3(
+            all(m[0] == vec3f(1.0, 0.0, 0.0)),
+            all(m[1] == vec3f(0.0, 1.0, 0.0)),
+            all(m[2] == vec3f(0.0, 0.0, 1.0)),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_orthonormal_basis_neg_z() -> vec3<bool> {
+    let m = orthonormal_basis(vec3f(0.0, 0.0, -1.0));
+    return vec3(
+            all(m[0] == vec3f(1.0, 0.0, 0.0)),
+            all(m[1] == vec3f(0.0, -1.0, 0.0)),
+            all(m[2] == vec3f(0.0, 0.0, -1.0)),
+        );
+}
+
+@expects(vec4<bool>(true))
+fn test_orthonormal_basis_off_axis() -> vec4<bool> {
+    // Directions on both sides of n.z = 0, and on it.
+    let a = vec3f(0.0, 0.6, -0.8);
+    let b = vec3f(0.6666666666666666, -0.6666666666666666, 0.3333333333333333);
+    let c = vec3f(0.6, 0.8, 0.0);
+    let d = vec3f(-0.48, 0.6, -0.64);
+    let ma = orthonormal_basis(a);
+    let mb = orthonormal_basis(b);
+    let mc = orthonormal_basis(c);
+    let md = orthonormal_basis(d);
+    return vec4(
+            is_right_handed_frame(ma) && all(ma[2] == a),
+            is_right_handed_frame(mb) && all(mb[2] == b),
+            is_right_handed_frame(mc) && all(mc[2] == c),
+            is_right_handed_frame(md) && all(md[2] == d),
+        );
+}
+
+// `frame_from_tangent`.
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_frame_from_tangent_turns_toward_reference() -> mat3x3f {
+    // The reference has a part along the tangent and a part along +z.
+    let tangent = vec3f(0.6, 0.8, 0.0);
+    let reference = vec3f(1.8, 2.4, 2.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(0.0, 0.0, 1.0),
+            vec3f(0.8, -0.6, 0.0),
+        );
+    return approx_eq_each_mat3x3f(frame_from_tangent(tangent, reference), expected, tol, 0.0);
+}
+
+@expects(vec2<bool>(true))
+fn test_frame_from_tangent_threshold() -> vec2<bool> {
+    // An angle with sine about 2^-8 is outside the fallback range; one with sine
+    // about 2^-12 is inside it. The fallback for +z points the second column
+    // along +x.
+    let tangent = vec3f(0.0, 0.0, 1.0);
+    let outside = frame_from_tangent(tangent, vec3f(0.0, 0.00390625, 1.0));
+    let inside = frame_from_tangent(tangent, vec3f(0.0, 0.000244140625, 1.0));
+    let outside_expected = mat3x3f(
+            tangent,
+            vec3f(0.0, 1.0, 0.0),
+            vec3f(-1.0, 0.0, 0.0),
+        );
+    let inside_expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    return vec2(
+            approx_eq_mat3x3f(outside, outside_expected, tol, 0.0),
+            approx_eq_mat3x3f(inside, inside_expected, tol, 0.0),
+        );
+}
+
+@expects(vec2<bool>(true))
+fn test_frame_from_tangent_short_reference() -> vec2<bool> {
+    // A reference of length 2^-50 is just above the 2^-51 threshold and still
+    // turns the frame toward +y; one of length 2^-80, whose squares underflow,
+    // falls back to +x.
+    let tangent = vec3f(0.0, 0.0, 1.0);
+    let above = frame_from_tangent(tangent, vec3f(0.0, 8.881784197001252e-16, 0.0));
+    let below = frame_from_tangent(tangent, vec3f(0.0, 8.271806125530277e-25, 0.0));
+    let above_expected = mat3x3f(
+            tangent,
+            vec3f(0.0, 1.0, 0.0),
+            vec3f(-1.0, 0.0, 0.0),
+        );
+    let below_expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    return vec2(
+            approx_eq_mat3x3f(above, above_expected, tol, 0.0),
+            approx_eq_mat3x3f(below, below_expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_pos_x() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(1.0, 0.0, 0.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(0.0, 0.0, -1.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_neg_x() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(-1.0, 0.0, 0.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(0.0, 0.0, 1.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_pos_y() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(0.0, 1.0, 0.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 0.0, -1.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_neg_y() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(0.0, -1.0, 0.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 0.0, 1.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_pos_z() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(0.0, 0.0, 1.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_frame_from_tangent_fallback_neg_z() -> vec3<bool> {
+    // A parallel, antiparallel, or zero reference falls back to the basis
+    // columns, which are never parallel to the tangent.
+    let tangent = vec3f(0.0, 0.0, -1.0);
+    let expected = mat3x3f(
+            tangent,
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, -1.0, 0.0),
+        );
+    let parallel = frame_from_tangent(tangent, 2.0 * tangent);
+    let antiparallel = frame_from_tangent(tangent, -3.0 * tangent);
+    let zero = frame_from_tangent(tangent, vec3f(0.0));
+    return vec3(
+            approx_eq_mat3x3f(parallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(antiparallel, expected, tol, 0.0),
+            approx_eq_mat3x3f(zero, expected, tol, 0.0),
+        );
+}
+
+// `tangent_frame`.
+
+@expects(vec2<bool>(true))
+fn test_tangent_frame_handedness() -> vec2<bool> {
+    // The tangent leans toward the normal; only its perpendicular part is used.
+    let normal = vec3f(0.0, 0.0, 1.0);
+    let right = tangent_frame(normal, vec4f(2.0, 0.0, 3.0, 1.0));
+    let left = tangent_frame(normal, vec4f(2.0, 0.0, 3.0, -1.0));
+    let right_expected = mat3x3f(
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+            normal,
+        );
+    let left_expected = mat3x3f(
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, -1.0, 0.0),
+            normal,
+        );
+    return vec2(
+            approx_eq_mat3x3f(right, right_expected, tol, 0.0),
+            approx_eq_mat3x3f(left, left_expected, tol, 0.0),
+        );
+}
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_tangent_frame_off_axis() -> mat3x3f {
+    // tangent.xyz = 2 * (0.8, 0, -0.6) + 7 * normal.
+    let normal = vec3f(0.6, 0.0, 0.8);
+    let m = tangent_frame(normal, vec4f(5.8, 0.0, 4.4, 1.0));
+    let expected = mat3x3f(
+            vec3f(0.8, 0.0, -0.6),
+            vec3f(0.0, 1.0, 0.0),
+            normal,
+        );
+    return approx_eq_each_mat3x3f(m, expected, tol, 0.0);
+}
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_tangent_frame_fallback() -> mat3x3f {
+    // A tangent along the normal falls back to the basis columns for +z.
+    let normal = vec3f(0.0, 0.0, 1.0);
+    let m = tangent_frame(normal, vec4f(0.0, 0.0, 3.0, 1.0));
+    let expected = mat3x3f(
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+            normal,
+        );
+    return approx_eq_each_mat3x3f(m, expected, tol, 0.0);
+}
+
+// `look_at_basis`.
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_look_at_basis_default_view() -> mat3x3f {
+    // Looking along -z with +y up is view space itself.
+    let m = look_at_basis(vec3f(0.0, 0.0, -2.0), vec3f(0.0, 3.0, 0.0));
+    let identity = mat3x3f(
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+            vec3f(0.0, 0.0, 1.0),
+        );
+    return approx_eq_each_mat3x3f(m, identity, tol, 0.0);
+}
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_look_at_basis_tilted_up() -> mat3x3f {
+    // Looking along +x with up (0, 1, 1): up is already perpendicular, and
+    // right = cross(forward, up).
+    let a = 0.7071067811865476;
+    let m = look_at_basis(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 1.0));
+    let expected = mat3x3f(
+            vec3f(0.0, -a, a),
+            vec3f(0.0, a, a),
+            vec3f(-1.0, 0.0, 0.0),
+        );
+    return approx_eq_each_mat3x3f(m, expected, tol, 0.0);
+}
+
+@expects(
+    mat3x3f(
+        vec3f(1.0),
+        vec3f(1.0),
+        vec3f(1.0),
+    ),
+)
+fn test_look_at_basis_up_parallel() -> mat3x3f {
+    // Looking straight down -y with up +y: up comes from the basis for -y,
+    // (1, 0, 0), and right from cross(forward, up) = (0, 0, 1).
+    let m = look_at_basis(vec3f(0.0, -3.0, 0.0), vec3f(0.0, 1.0, 0.0));
+    let expected = mat3x3f(
+            vec3f(0.0, 0.0, 1.0),
+            vec3f(1.0, 0.0, 0.0),
+            vec3f(0.0, 1.0, 0.0),
+        );
+    return approx_eq_each_mat3x3f(m, expected, tol, 0.0);
+}

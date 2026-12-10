@@ -7,13 +7,15 @@
 //! corresponding component of `step`.
 //!
 //! A multiple of `step` means an integer times the stored `f32` value of `step`,
-//! calculated as a real number without [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) rounding. When the
-//! multiples on either side of `value` can be stored exactly, the result is
-//! exact, and nearest rounding sends halfway values away from zero. This covers
-//! power-of-two steps and integer steps whose multiples have magnitude below
-//! 2^24. Many multiples of a decimal step such as `0.1` cannot be stored exactly.
-//! In those cases, results have a bounded error, and inputs close to a multiple
-//! or a halfway point can round to either neighbour.
+//! calculated as a real number without [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) rounding.
+//!
+//! - Exactly representable multiples: when the multiples on either side of
+//!   `value` can be stored exactly, the result is exact. Nearest rounding sends
+//!   halfway values away from zero. This covers power-of-two steps and integer
+//!   steps whose multiples have magnitude below 2^24.
+//! - Inexact multiples: many multiples of a decimal step such as `0.1` cannot
+//!   be stored exactly. Results have a bounded error, and inputs close to a
+//!   multiple or halfway point can round to either neighbour.
 
 // The smallest positive normal `f32` is 2^-126. Nonzero values with smaller
 // magnitudes are called subnormals; the multiple-rounding functions treat them

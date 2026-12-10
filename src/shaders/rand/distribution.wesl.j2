@@ -213,7 +213,7 @@ public fn exponential_pdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgsl }}) -> {
 /// enabled, and the compiler may combine the small-argument path of `expm1` in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
-/// their digits. This function's tests pass on that backend. See
+/// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("exponential_cdf", type=t) }}
@@ -265,7 +265,7 @@ public fn exponential_cdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgsl }}) -> {
 /// enabled, and the compiler may combine the small-argument paths of `expm1`
 /// and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
 /// with the arithmetic around them. Results near zero can then lose most of
-/// their digits. This function's tests pass on that backend. See
+/// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("truncated_exponential", type=t) }}
@@ -330,7 +330,7 @@ public fn truncated_exponential_{{ t.name }}(bits: {{ u.wgsl }}, rate: {{ t.wgsl
 /// enabled, and the compiler may combine the small-argument path of `expm1` in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * limit` can then lose most
-/// of their digits. This function's tests pass on that backend. See
+/// of their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("truncated_exponential_pdf", type=t) }}
@@ -372,7 +372,7 @@ public fn truncated_exponential_pdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgs
 /// enabled, and the compiler may combine the small-argument path of `expm1` in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
-/// their digits. This function's tests pass on that backend. See
+/// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 {{ variant("truncated_exponential_cdf", type=t) }}

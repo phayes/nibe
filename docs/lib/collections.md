@@ -47,7 +47,6 @@ Offset calculations must fit in `u32`.
 <h3 id="collections-bitset-read-and-change-individual-bits">Read and change individual bits</h3>
 
 
-The word helpers work with ordinary values and need no feature flags.
 Load the word at `bitset_word_index(first_word, bit)`, then use
 `bitset_test(word, bit)` to read the flag. Set it with `| bitset_mask(bit)`
 and clear it with `& ~bitset_mask(bit)`.
@@ -70,9 +69,8 @@ fn local_flags() -> bool {
 }
 ```
 
-For shared flags, the atomic modules above need the WESL flag
-`unrestricted_pointer_parameters`. If the pointer feature is unavailable,
-use the word helpers with WGSL's atomic builtins. This is equivalent to
+To update shared flags with your own buffer accesses, use the word helpers
+with WGSL's atomic builtins. This is equivalent to
 `bitset_try_set` in `nibe_gpu::collections::device::bitset`:
 
 ```wesl
@@ -441,9 +439,9 @@ or `nibe_gpu::collections::workgroup::raw::bitset`.
 <h3 id="collections-device-bitset-before-you-start">Before you start</h3>
 
 
-Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-that supports the WGSL feature of the same name. Every function in this
-module requires it. Without it, use the value-level helpers with WGSL's
+Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature, which every function
+in this module requires. Without it, use the value-level helpers with WGSL's
 atomic builtins, as `nibe_gpu::collections::bitset` shows.
 
 Declare the words as `var<storage, read_write>` with type
@@ -587,7 +585,7 @@ when most bits are set.
 
 Any number of invocations, from any workgroups, may update the same words
 at once. Compute and fragment stages only; vertex shaders can't write
-storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+storage buffers.
 
 <div class="nibe-variants" data-family="bitset_claim" data-axes="">
 
@@ -596,7 +594,6 @@ storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::bitset::bitset_claim`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim(words: ptr<storage, array<atomic<u32>>, read_write>, first_word: u32, bits: u32, start: u32) -> u32
 ```
 
@@ -625,7 +622,7 @@ even when `candidates` is `0`: the word is always read.
 
 Any number of invocations, from any workgroups, may update the same words
 at once. Compute and fragment stages only; vertex shaders can't write
-storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+storage buffers.
 
 <div class="nibe-variants" data-family="bitset_claim_in_word" data-axes="">
 
@@ -634,7 +631,6 @@ storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::bitset::bitset_claim_in_word`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(words: ptr<storage, array<atomic<u32>>, read_write>, at: u32, candidates: u32) -> u32
 ```
 
@@ -657,7 +653,7 @@ accessing `words` when `bits` is `0`. Invocation-local.
 
 Any number of invocations, from any workgroups, may update the same words
 at once. Compute and fragment stages only; vertex shaders can't write
-storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+storage buffers.
 
 <div class="nibe-variants" data-family="bitset_count" data-axes="">
 
@@ -666,7 +662,7 @@ storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::bitset::bitset_count`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn bitset_count(words: ptr<storage, array<atomic<u32>>, read_write>, first_word: u32, bits: u32) -> u32
 ```
 
@@ -689,7 +685,7 @@ less than the length of the array `words` points to.
 
 Any number of invocations, from any workgroups, may update the same words
 at once. Compute and fragment stages only; vertex shaders can't write
-storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+storage buffers.
 
 <div class="nibe-variants" data-family="bitset_try_clear" data-axes="">
 
@@ -698,7 +694,6 @@ storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::bitset::bitset_try_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(words: ptr<storage, array<atomic<u32>>, read_write>, first_word: u32, bit: u32) -> bool
 ```
 
@@ -721,7 +716,7 @@ less than the length of the array `words` points to.
 
 Any number of invocations, from any workgroups, may update the same words
 at once. Compute and fragment stages only; vertex shaders can't write
-storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
+storage buffers.
 
 <div class="nibe-variants" data-family="bitset_try_set" data-axes="">
 
@@ -730,7 +725,6 @@ storage buffers. Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::bitset::bitset_try_set`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_set(words: ptr<storage, array<atomic<u32>>, read_write>, first_word: u32, bit: u32) -> bool
 ```
 
@@ -752,11 +746,10 @@ words that follow it. Entries stay in place while their keys are live.
 <h3 id="collections-device-hash_map-before-you-start">Before you start</h3>
 
 
-Enable the WESL feature flag `unrestricted_pointer_parameters` and use a
-shader compiler that supports the WGSL language feature of the same name.
-All declarations in this module require it. If your compiler lacks that
-support, `nibe_gpu::collections::hash_probe` provides the layout and probe
-helpers for writing your own buffer accesses.
+Use a shader compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature: every function in this module takes a pointer to storage.
+If your compiler lacks that support, `nibe_gpu::collections::hash_probe`
+provides the layout and probe helpers for writing your own buffer accesses.
 
 The usual workflow is three dispatches: clear the table, insert keys and
 write values, then query the results. Many invocations may insert at once,
@@ -1088,7 +1081,6 @@ Module: `nibe_gpu::collections::device::hash_map`
 #### `hash_map_new`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_new: u32 = 0u;
 ```
 
@@ -1098,7 +1090,6 @@ it alone may write the entry's value words in this phase.
 #### `hash_map_present`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_present: u32 = 1u;
 ```
 
@@ -1108,7 +1099,6 @@ added it during this call.
 #### `hash_map_full`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_full: u32 = 2u;
 ```
 
@@ -1118,7 +1108,6 @@ may use.
 #### `hash_map_missing`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_missing: u32 = 0xffffffffu;
 ```
 
@@ -1148,7 +1137,6 @@ words.
 #### `nibe_gpu::collections::device::hash_map::HashMap`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct HashMap {
     offset: u32,
     capacity: u32,
@@ -1191,7 +1179,6 @@ initializing a new entry's values.
 #### `nibe_gpu::collections::device::hash_map::HashMapInsert`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct HashMapInsert {
     status: u32,
     entry_word: u32,
@@ -1228,7 +1215,6 @@ module's "Scheduling operations" section.
 
 Requires `step > 0` and `capacity - 1 + step` to fit in `u32`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_clear" data-axes="">
 
@@ -1237,7 +1223,6 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, default_value: u32, first: u32, step: u32)
 ```
 
@@ -1257,7 +1242,6 @@ module's "Scheduling operations" section.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_contains" data-axes="">
 
@@ -1266,7 +1250,7 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_contains`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_contains(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> bool
 ```
 
@@ -1280,8 +1264,7 @@ Returns true if `key`, whose hash is `hash`, is in the table `map` in
 `buffer`.
 
 The same as `hash_map_contains`, with your own hash. Every operation on the
-table must hash `key` to the same `hash`. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_contains_hashed" data-axes="">
 
@@ -1290,7 +1273,7 @@ table must hash `key` to the same `hash`. Requires the WESL flag
 #### `nibe_gpu::collections::device::hash_map::hash_map_contains_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> bool
 ```
 
@@ -1313,7 +1296,6 @@ invocation may use the entry's value words in this phase. A later
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_erase" data-axes="">
 
@@ -1322,7 +1304,6 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_erase`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, default_value: u32) -> u32
 ```
 
@@ -1337,8 +1318,7 @@ each of its entry's value words to `default_value`, and returns the entry's
 key word index, or `hash_map_missing` if the key isn't there.
 
 The same as `hash_map_erase`, with your own hash. Every operation on the
-table must hash `key` to the same `hash`. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_erase_hashed" data-axes="">
 
@@ -1347,7 +1327,6 @@ table must hash `key` to the same `hash`. Requires the WESL flag
 #### `nibe_gpu::collections::device::hash_map::hash_map_erase_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
@@ -1369,7 +1348,6 @@ only in a phase after the one that wrote them; see the module's
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_find" data-axes="">
 
@@ -1378,7 +1356,7 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_find`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> u32
 ```
 
@@ -1393,8 +1371,7 @@ Returns the buffer index of the key word of `key`'s entry, whose hash is
 isn't there.
 
 The same as `hash_map_find`, with your own hash. Every operation on the
-table must hash `key` to the same `hash`. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_find_hashed" data-axes="">
 
@@ -1403,7 +1380,7 @@ table must hash `key` to the same `hash`. Requires the WESL flag
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> u32
 ```
 
@@ -1424,7 +1401,6 @@ binding of the same buffer while another binding changes the table.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_find_read_only" data-axes="">
 
@@ -1433,7 +1409,7 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_read_only`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find_read_only(buffer: ptr<storage, array<u32>, read>, map: HashMap, key: u32) -> u32
 ```
 
@@ -1448,8 +1424,7 @@ Returns the buffer index of the key word of `key`'s entry, whose hash is
 if the key isn't there.
 
 The same as `hash_map_find_read_only`, with your own hash. Every operation
-on the table must hash `key` to the same `hash`. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+on the table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_find_read_only_hashed" data-axes="">
 
@@ -1458,7 +1433,7 @@ on the table must hash `key` to the same `hash`. Requires the WESL flag
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_read_only_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>, map: HashMap, key: u32, hash: u32) -> u32
 ```
 
@@ -1485,7 +1460,6 @@ concurrent inserts of other keys took them all.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_insert_exclusive" data-axes="">
 
@@ -1494,7 +1468,6 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_exclusive`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> HashMapInsert
 ```
 
@@ -1509,8 +1482,7 @@ is already there, and returns its entry, reusing an erased entry where it
 can.
 
 The same as `hash_map_insert_exclusive`, with your own hash. Every
-operation on the table must hash `key` to the same `hash`. Requires the
-WESL flag `unrestricted_pointer_parameters`.
+operation on the table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_insert_exclusive_hashed" data-axes="">
 
@@ -1519,7 +1491,6 @@ WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_exclusive_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> HashMapInsert
 ```
 
@@ -1543,7 +1514,6 @@ key's search path has been left unused since the last clear.
 
 `key` must not equal `probe_empty_key` or `probe_erased_key`.
 `map` must follow "Allocate and initialize a table" in the module guide.
-Requires the WESL flag `unrestricted_pointer_parameters`.
 
 <div class="nibe-variants" data-family="hash_map_insert_if_absent" data-axes="">
 
@@ -1552,7 +1522,6 @@ Requires the WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_if_absent`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32) -> HashMapInsert
 ```
 
@@ -1566,8 +1535,7 @@ Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
 is already there, and returns its entry.
 
 The same as `hash_map_insert_if_absent`, with your own hash. Every
-operation on the table must hash `key` to the same `hash`. Requires the
-WESL flag `unrestricted_pointer_parameters`.
+operation on the table must hash `key` to the same `hash`.
 
 <div class="nibe-variants" data-family="hash_map_insert_if_absent_hashed" data-axes="">
 
@@ -1576,7 +1544,6 @@ WESL flag `unrestricted_pointer_parameters`.
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_if_absent_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: HashMap, key: u32, hash: u32) -> HashMapInsert
 ```
 
@@ -1612,8 +1579,8 @@ array or into a region of an output buffer already assigned to that workgroup.
 
 If you only need to identify an invocation, use its existing index. Within a
 workgroup, that is `local_invocation_index` or `WorkgroupContext.index` from
-`nibe_gpu::workgroup::context`. Across a dispatch, use
-`linear_invocation_index` in `nibe_gpu::workgroup::dispatch`, within its `u32`
+`workgroup::context`. Across a dispatch, use
+`linear_invocation_index` in `nibe_gpu::dispatch`, within its `u32`
 index limits. These indices suit one output per invocation; no counter is
 needed. The dispatch module also explains processing a list or a 2D/3D grid.
 
@@ -1625,8 +1592,8 @@ Other allocation needs have their own APIs:
   bit to release it once all uses have finished. A released slot can be
   issued again.
 - Temporary workgroup storage: `arena_acquire` in
-  `nibe_gpu::workgroup::arena`, or `scratch_acquire` in
-  `nibe_gpu::workgroup::scratch` for Nibe's shared buffers. These reserve a region
+  `workgroup::arena`, or `scratch_acquire` in
+  `workgroup::scratch` for the shared scratch buffers. These reserve a region
   for the whole workgroup; every lane receives the same region.
 - Slots grouped by category: `histogram_claim` in
   `nibe_gpu::collectives::histogram`. After counting items in each bin, it
@@ -1637,10 +1604,8 @@ Other allocation needs have their own APIs:
 <h3 id="collections-device-id_counter-set-up-a-counter">Set up a counter</h3>
 
 
-Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-that supports the WGSL language feature of the same name. This makes the
-module's declarations available. The allocation functions are for compute
-shaders.
+Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature. The allocation functions are for compute shaders.
 
 You provide a storage buffer of `atomic<u32>` words. `IdCounter` is a
 descriptor identifying two words in that buffer and the capacity of the ID
@@ -1758,8 +1723,8 @@ Here is the compaction example using batches. All lanes, including those
 beyond the input, must reach the allocation call.
 
 ```wesl
-public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-import nibe_gpu::workgroup::context::WorkgroupContext;
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
 import nibe_gpu::collections::device::id_counter::{IdCounter, id_counter_none, id_counter_take_batch};
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
@@ -1781,7 +1746,7 @@ fn main(ctx: WorkgroupContext, @builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
-Set `WORKGROUP_SIZE` through `nibe_gpu::workgroup::context` when creating the
+Set `WORKGROUP_SIZE` through `workgroup::context` when creating the
 pipeline and dispatch `(ceil(input_length / WORKGROUP_SIZE), 1, 1)` workgroups.
 Use the same buffer setup as the independent example. For 1,000 inputs and a
 workgroup size of 64, dispatch 16 workgroups; the last 24 lanes request zero
@@ -1915,15 +1880,20 @@ count; a partial grant adds only its ungranted count. Failed retries count
 again. This word saturates at `0xffffffff`, so that value means the actual
 refused count may be larger. Zero-length requests do not affect it.
 
-To retry only the unfulfilled work after a dispatch, preserve successful
-output and the next ID, grow the output buffer and capacity as needed, then
-clear the refused word. Below saturation, `next + refused` gives enough
-capacity for the recorded unfulfilled requests; compute the sum on the host
-in 64 bits and check buffer limits and the `u32` capacity limit. The counter
-does not record which requests failed, so your application must retain that
-work. Replaying the entire input while preserving successful output would
-append duplicates. Work exceeding one counter's ID space needs separate
-output batches or separately identified counters.
+To retry unfulfilled work after a dispatch:
+
+1. Preserve successful output and the next ID.
+2. Retain the unfulfilled work in your application, including the remainder
+   of partial grants; the counter does not record which requests failed.
+3. Grow the output buffer and capacity as needed. Below saturation,
+   `next + refused` provides enough capacity for the recorded unfulfilled
+   requests. Compute the sum on the host in 64 bits and check buffer limits
+   and the `u32` capacity limit.
+4. Clear the refused word, then retry only the unfulfilled work.
+
+Replaying the entire input while preserving successful output would append
+duplicates. Work exceeding one counter's ID space needs separate output
+batches or separately identified counters.
 
 Allocation order depends on which invocations reach the counter first.
 Neither individual calls nor batches guarantee input order or reproducible
@@ -1943,7 +1913,6 @@ Module: `nibe_gpu::collections::device::id_counter`
 #### `id_counter_none`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const id_counter_none: u32 = 0xffffffffu;
 ```
 
@@ -1970,7 +1939,6 @@ buffer. See the module's "Set up a counter" section.
 #### `nibe_gpu::collections::device::id_counter::IdCounter`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounter {
     next_word: u32,
     refused_word: u32,
@@ -2008,7 +1976,6 @@ IDs granted by `id_counter_take_up_to`.
 #### `nibe_gpu::collections::device::id_counter::IdCounterGrant`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterGrant {
     first: u32,
     count: u32,
@@ -2044,7 +2011,6 @@ counters at once" section.
 #### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec2u {
     next_words: vec2u,
     reserved_words: vec2u,
@@ -2087,7 +2053,6 @@ Fields:
 #### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec3u {
     next_words: vec3u,
     reserved_words: vec3u,
@@ -2130,7 +2095,6 @@ Fields:
 #### `nibe_gpu::collections::device::id_counter::IdCounterSet_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec4u {
     next_words: vec4u,
     reserved_words: vec4u,
@@ -2181,7 +2145,6 @@ IDs granted by the `id_counter_set_take` functions.
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec2u {
     first: vec2u,
     units: u32,
@@ -2208,7 +2171,6 @@ Fields:
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec3u {
     first: vec3u,
     units: u32,
@@ -2235,7 +2197,6 @@ Fields:
 #### `nibe_gpu::collections::device::id_counter::IdCounterSetGrant_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec4u {
     first: vec4u,
     units: u32,
@@ -2279,8 +2240,7 @@ counter.
 Any invocation may call this independently, in any control flow. While
 calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take" data-axes="type">
@@ -2290,7 +2250,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
@@ -2301,7 +2260,6 @@ public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, rea
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
@@ -2312,7 +2270,6 @@ public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, rea
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
@@ -2351,8 +2308,7 @@ Lanes that ask for `0` units get `0` units. Otherwise each lane's result
 is as for `id_counter_set_take`. The result may differ between lanes.
 While calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_batch" data-axes="type">
@@ -2362,7 +2318,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
@@ -2378,7 +2333,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
@@ -2394,7 +2348,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
@@ -2428,8 +2381,7 @@ counter.
 Any invocation may call this independently, in any control flow. While
 calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to" data-axes="type">
@@ -2439,7 +2391,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
@@ -2450,7 +2401,6 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
@@ -2461,7 +2411,6 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
@@ -2501,8 +2450,7 @@ of one counter starts `j` units in for every counter.
 Lanes that ask for `0` units get `0` units. The result may differ between
 lanes. While calls are in progress, take from these counters only through
 the `id_counter_set_take` functions. Requires the setup described in "Take
-IDs from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+IDs from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to_batch" data-axes="type">
@@ -2512,7 +2460,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
@@ -2528,7 +2475,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
@@ -2544,7 +2490,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
@@ -2567,8 +2512,7 @@ Returns `id_counter_none` and leaves `next_word` unchanged when fewer than
 IDs returns `id_counter_none` and changes nothing.
 
 Any invocation may call this independently, in any control flow. Requires
-the setup described in "Set up a counter" and the WESL flag
-`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+the setup described in "Set up a counter". See "Read results and reuse the counter"
 for when the allocated items can be read.
 
 <div class="nibe-variants" data-family="id_counter_take" data-axes="">
@@ -2578,7 +2522,6 @@ for when the allocated items can be read.
 #### `nibe_gpu::collections::device::id_counter::id_counter_take`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> u32
 ```
 
@@ -2610,7 +2553,7 @@ IDs are left than the lanes ask for in total, every lane gets
 sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
 
 The result may differ between lanes. Requires the setup described in
-"Set up a counter" and the WESL flag `unrestricted_pointer_parameters`.
+"Set up a counter".
 See "Read results and reuse the counter" for when the allocated items
 can be read.
 
@@ -2626,7 +2569,6 @@ and a 16-byte one.
 #### `nibe_gpu::collections::device::id_counter::id_counter_take_batch`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_batch(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
@@ -2644,8 +2586,7 @@ left, possibly none, and adds the rest of `count` to `refused_word`. Asking
 for `0` IDs grants none and changes nothing.
 
 Any invocation may call this independently, in any control flow. Requires
-the setup described in "Set up a counter" and the WESL flag
-`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+the setup described in "Set up a counter". See "Read results and reuse the counter"
 for when the allocated items can be read.
 
 <div class="nibe-variants" data-family="id_counter_take_up_to" data-axes="">
@@ -2655,7 +2596,6 @@ for when the allocated items can be read.
 #### `nibe_gpu::collections::device::id_counter::id_counter_take_up_to`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_write>, counter: IdCounter, count: u32) -> IdCounterGrant
 ```
 
@@ -3375,12 +3315,12 @@ public fn sorted_search_upper_step_u32(search: SortedSearch, key: u32, value: u3
 
 ## Module `collections/workgroup/bitset` (unstable)
 
-Keep a bitset in Nibe's workgroup scratch memory, shared by the invocations
-of one workgroup: create it, set, clear and claim bits from any invocation,
+Keep a bitset in the shared workgroup scratch memory of
+`workgroup::scratch`, shared by the invocations of one workgroup: create it, set, clear and claim bits from any invocation,
 then destroy it. You pass only the bitset's handle.
 
 The bitset's words live at the pool end of `atomic_scratch` (see
-`nibe_gpu::workgroup::scratch`), so bitsets may be destroyed in any order
+`workgroup::scratch`), so bitsets may be destroyed in any order
 and stay live across other collectives. To place a bitset in your own
 array, use `nibe_gpu::collections::workgroup::raw::bitset`; its guide, and
 `nibe_gpu::collections::device::bitset` for the slot ownership rules, apply
@@ -3395,11 +3335,11 @@ room, and records the shortfall that `atomic_scratch_max_missing` reports.
 Synchronize as for any shared workgroup data: separate writes of associated
 data from reads with `workgroupBarrier()`, which every invocation reaches.
 
-**Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+**Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
 ### WorkgroupBitset
 
-A bitset in `atomic_scratch`: its first word and its length in bits.
+A bitset in `atomic_scratch`: its words and its length in bits.
 Create one with `bitset_create`.
 
 <div class="nibe-variants" data-family="WorkgroupBitset" data-axes="">
@@ -3409,19 +3349,19 @@ Create one with `bitset_create`.
 #### `nibe_gpu::collections::workgroup::bitset::WorkgroupBitset`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct WorkgroupBitset {
-    first_word: u32,
+    region: Allocation,
     bits: u32,
 }
 ```
 
 Fields:
 
-- `first_word: u32`
+- `region: Allocation`
 
-  Index in `atomic_scratch` of the word holding bits `0` to `31`, or
-  `ARENA_EXHAUSTED` for a bitset that could not be created.
+  The `atomic_scratch` words holding the bits, starting with the word
+  that holds bits `0` to `31`. A failed allocation for a bitset that
+  could not be created.
 
 - `bits: u32`
 
@@ -3437,8 +3377,6 @@ Sets one clear bit, searching upward from `start` and wrapping once, and
 returns its index or `bitset_none`; as the raw module's `bitset_claim`.
 Requires `start < flags.bits`. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_claim" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_claim">
@@ -3446,7 +3384,6 @@ Requires `start < flags.bits`. Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_claim`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim(flags: WorkgroupBitset, start: u32) -> u32
 ```
 
@@ -3462,8 +3399,6 @@ module's `bitset_claim_in_word`. Requires `w < bitset_word_count(flags.bits)`;
 mask `candidates` with `bitset_valid_mask` to stay within the bitset.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_claim_in_word" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_claim_in_word">
@@ -3471,7 +3406,6 @@ Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_claim_in_word`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(flags: WorkgroupBitset, w: u32, candidates: u32) -> u32
 ```
 
@@ -3487,8 +3421,6 @@ Every invocation must call in uniform control flow with the same `flags`,
 passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
 first lets earlier accesses finish, the second publishes the clear bitset.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_clear" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_clear">
@@ -3496,7 +3428,6 @@ first lets earlier accesses finish, the second publishes the clear bitset.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_clear(flags: WorkgroupBitset, ctx: WorkgroupContext)
 ```
 
@@ -3509,8 +3440,6 @@ public fn bitset_clear(flags: WorkgroupBitset, ctx: WorkgroupContext)
 Returns whether bit `bit` of `flags` is set, as one atomic read.
 Requires `bit < flags.bits`. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_contains" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_contains">
@@ -3518,7 +3447,7 @@ Requires `bit < flags.bits`. Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_contains`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn bitset_contains(flags: WorkgroupBitset, bit: u32) -> bool
 ```
 
@@ -3531,8 +3460,6 @@ public fn bitset_contains(flags: WorkgroupBitset, bit: u32) -> bool
 Returns how many bits of `flags` are set; as the raw module's `bitset_count`.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_count" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_count">
@@ -3540,7 +3467,7 @@ Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_count`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn bitset_count(flags: WorkgroupBitset) -> u32
 ```
 
@@ -3558,8 +3485,6 @@ at least `1`, passing the entry point's `ctx` unchanged. The result is
 workgroup-uniform. Check it with `bitset_ok`; on failure nothing stays
 allocated and the shortfall is recorded. Uses four workgroup barriers.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_create" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_create">
@@ -3567,7 +3492,6 @@ allocated and the shortfall is recorded. Uses four workgroup barriers.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_create`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_create(bits: u32, ctx: WorkgroupContext) -> WorkgroupBitset
 ```
 
@@ -3577,14 +3501,14 @@ public fn bitset_create(bits: u32, ctx: WorkgroupContext) -> WorkgroupBitset
 
 ### bitset_destroy
 
-Frees the bitset `flags`. Workgroup collective; compute stage only.
+Frees the bitset `flags` and returns true, or returns false and frees
+nothing if `atomic_scratch_release` rejects its region. Workgroup
+collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same `flags`, a
 successful result of `bitset_create` not yet destroyed, passing the entry
 point's `ctx` unchanged, after finishing with it. Never pass a failed
-handle. Uses two workgroup barriers.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+handle. Uses two workgroup barriers. The result is workgroup-uniform.
 
 <div class="nibe-variants" data-family="bitset_destroy" data-axes="">
 
@@ -3593,8 +3517,7 @@ handle. Uses two workgroup barriers.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_destroy`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn bitset_destroy(flags: WorkgroupBitset, ctx: WorkgroupContext)
+public fn bitset_destroy(flags: WorkgroupBitset, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -3612,7 +3535,7 @@ Returns true if `flags` is a bitset `bitset_create` succeeded in creating.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_ok`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn bitset_ok(flags: WorkgroupBitset) -> bool
 ```
 
@@ -3626,8 +3549,6 @@ Clears bit `bit` and returns true only if this call changed it from set to
 clear; as the raw module's `bitset_try_clear`. Requires `bit < flags.bits`.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_try_clear" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_try_clear">
@@ -3635,7 +3556,6 @@ Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_try_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(flags: WorkgroupBitset, bit: u32) -> bool
 ```
 
@@ -3649,8 +3569,6 @@ Sets bit `bit` and returns true only if this call changed it from clear to
 set; as the raw module's `bitset_try_set`. Requires `bit < flags.bits`.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="bitset_try_set" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::bitset::bitset_try_set">
@@ -3658,7 +3576,6 @@ Invocation-local.
 #### `nibe_gpu::collections::workgroup::bitset::bitset_try_set`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_set(flags: WorkgroupBitset, bit: u32) -> bool
 ```
 
@@ -3668,15 +3585,16 @@ public fn bitset_try_set(flags: WorkgroupBitset, bit: u32) -> bool
 
 ## Module `collections/workgroup/hash_map` (unstable)
 
-Map `u32` keys to `u32` values in Nibe's workgroup scratch memory, shared
-by the invocations of one workgroup. Create a map, insert and look up keys
+Map `u32` keys to `u32` values in the shared workgroup scratch memory of
+`workgroup::scratch`, shared by the invocations of one workgroup. Create a
+map, insert and look up keys
 from any invocation, then destroy it. You pass only the map's handle.
 
 The map's keys live at the pool end of `atomic_scratch` and its values at
-the pool end of `scratch` (see `nibe_gpu::workgroup::scratch`), so maps may
+the pool end of `scratch` (see `workgroup::scratch`), so maps may
 be destroyed in any order and stay live across other collectives. The
-handle type `WorkgroupHashMap` and the statuses `hash_map_new`,
-`hash_map_present` and `hash_map_full` are declared in
+handle is a `ScratchHashMap`, which records both allocations. The statuses
+`hash_map_new`, `hash_map_present` and `hash_map_full` are declared in
 `nibe_gpu::collections::workgroup::raw::hash_map`. That module also places
 a table in your own arrays, with several value words per key, entry slots,
 custom hashes and erased entries that inserts can reuse.
@@ -3725,7 +3643,7 @@ invocation calls the collective functions in uniform control flow.
 import nibe_gpu::collections::workgroup::hash_map::{
     hash_map_create, hash_map_destroy, hash_map_get, hash_map_insert, hash_map_ok,
 };
-import nibe_gpu::workgroup::context::WorkgroupContext;
+import workgroup::context::WorkgroupContext;
 
 // Returns the index of an invocation that inserted `key`, or `0xffffffffu`
 // if the map could not be created or was full.
@@ -3746,7 +3664,44 @@ Check `hash_map_ok` before using a map: creation fails when either buffer
 lacks room, and records the shortfall that `scratch_max_missing` and
 `atomic_scratch_max_missing` report.
 
-**Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+**Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+### ScratchHashMap
+
+A map in the `workgroup::scratch` buffers. Create one with `hash_map_create`.
+
+<div class="nibe-variants" data-family="ScratchHashMap" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::ScratchHashMap">
+
+#### `nibe_gpu::collections::workgroup::hash_map::ScratchHashMap`
+
+```wgsl
+public struct ScratchHashMap {
+    keys: Allocation,
+    values: Allocation,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `keys: Allocation`
+
+  The `atomic_scratch` words holding one key per entry. A failed
+  allocation for a map that could not be created.
+
+- `values: Allocation`
+
+  The `scratch` words holding one value per entry.
+
+- `capacity: u32`
+
+  Number of entries, a power of two.
+
+</div>
+
+</div>
 
 ### hash_map_clear
 
@@ -3758,8 +3713,6 @@ passing the entry point's `ctx` unchanged. Uses two workgroup barriers: the
 first lets earlier accesses to the map finish, the second publishes the
 empty map.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="hash_map_clear" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_clear">
@@ -3767,8 +3720,7 @@ empty map.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext)
+public fn hash_map_clear(map: ScratchHashMap, ctx: WorkgroupContext)
 ```
 
 </div>
@@ -3788,8 +3740,6 @@ Check the result with `hash_map_ok`. On failure, nothing stays allocated,
 and the buffer that lacked room records the shortfall. Destroy a successful
 map with `hash_map_destroy`. Uses up to six workgroup barriers.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="hash_map_create" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_create">
@@ -3797,8 +3747,7 @@ map with `hash_map_destroy`. Uses up to six workgroup barriers.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_create`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashMap
+public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> ScratchHashMap
 ```
 
 </div>
@@ -3807,14 +3756,16 @@ public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHash
 
 ### hash_map_destroy
 
-Frees the map `map`. Workgroup collective; compute stage only.
+Frees the map `map` and returns true, or returns false if
+`scratch_release` or `atomic_scratch_release` rejects one of its regions;
+a rejected region stays allocated. Workgroup collective; compute stage
+only.
 
 Every invocation must call in uniform control flow with the same `map`,
 a successful result of `hash_map_create` not yet destroyed, passing the
 entry point's `ctx` unchanged. Every invocation must have finished using
 the map. Never pass a failed handle. Uses up to four workgroup barriers.
-
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+The result is workgroup-uniform.
 
 <div class="nibe-variants" data-family="hash_map_destroy" data-axes="">
 
@@ -3823,8 +3774,7 @@ the map. Never pass a failed handle. Uses up to four workgroup barriers.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_destroy`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_destroy(map: WorkgroupHashMap, ctx: WorkgroupContext)
+public fn hash_map_destroy(map: ScratchHashMap, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -3840,8 +3790,6 @@ Sees inserts and their values from before the last barrier. Call in a
 separate phase of gets; see the module's "Phases"
 section. `key` must be at most `0xfffffffdu`.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="hash_map_get" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_get">
@@ -3849,8 +3797,8 @@ section. `key` must be at most `0xfffffffdu`.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_get`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_get(map: WorkgroupHashMap, key: u32, fallback: u32) -> u32
+@must_use
+public fn hash_map_get(map: ScratchHashMap, key: u32, fallback: u32) -> u32
 ```
 
 </div>
@@ -3873,8 +3821,6 @@ after the next barrier.
 Call only in a phase of inserts; see the module's "Phases" section. `key`
 must be at most `0xfffffffdu`.
 
-**Workgroup scratch:** ordinary (`SCRATCH_SIZE`) and atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="hash_map_insert" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_insert">
@@ -3882,8 +3828,7 @@ must be at most `0xfffffffdu`.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_insert`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32
+public fn hash_map_insert(map: ScratchHashMap, key: u32, value: u32) -> u32
 ```
 
 </div>
@@ -3901,8 +3846,8 @@ Returns true if `map` is a map `hash_map_create` succeeded in creating.
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_ok`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn hash_map_ok(map: WorkgroupHashMap) -> bool
+@must_use
+public fn hash_map_ok(map: ScratchHashMap) -> bool
 ```
 
 </div>
@@ -3919,8 +3864,6 @@ true. Removing a key frees no room for later inserts; only
 `hash_map_clear` does. Call only in a phase of removes; see the module's
 "Phases" section. `key` must be at most `0xfffffffdu`.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="hash_map_remove" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_map::hash_map_remove">
@@ -3928,8 +3871,7 @@ true. Removing a key frees no room for later inserts; only
 #### `nibe_gpu::collections::workgroup::hash_map::hash_map_remove`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
+public fn hash_map_remove(map: ScratchHashMap, key: u32) -> bool
 ```
 
 </div>
@@ -3938,16 +3880,18 @@ public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 
 ## Module `collections/workgroup/id_counter` (unstable)
 
-Allocate unique IDs within one workgroup from a counter in Nibe's workgroup
-scratch memory. Create a counter, take IDs from any invocation, then
+Allocate unique IDs within one workgroup from a counter in the shared
+workgroup scratch memory of `workgroup::scratch`. Create a counter, take IDs from any invocation, then
 destroy it. You pass only the counter's handle.
 
 The counter's words live at the pool end of `atomic_scratch` (see
-`nibe_gpu::workgroup::scratch`), so counters may be destroyed in any order
-and stay live across other collectives. To place a counter in your own
-array, use `nibe_gpu::collections::workgroup::raw::id_counter`, which also
-declares the handle types `IdCounter` and `IdCounterSet_*`, the grant
-types, and `id_counter_none`, and explains the rules that apply here.
+`workgroup::scratch`), so counters may be destroyed in any order
+and stay live across other collectives. The handles are `ScratchIdCounter`
+and `ScratchIdCounterSet_*`, which record the counters' allocation. To place
+a counter in your own array, use
+`nibe_gpu::collections::workgroup::raw::id_counter`, which also declares
+the grant types and `id_counter_none`, and explains the rules that apply
+here.
 
 A counter uses two atomic words, and a set of `n` counters `3 * n`, each
 rounded up to whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words.
@@ -3959,7 +3903,129 @@ Separate writes of the data you associate with IDs from reads with
 `workgroupBarrier()`, which every invocation reaches. Read a counter's
 words with `id_counter_next` and `id_counter_refused` after such a barrier.
 
-**Unstable API:** may change incompatibly in any release. Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+**Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+### ScratchIdCounter
+
+A counter in `atomic_scratch`. Create one with `id_counter_create`.
+
+<div class="nibe-variants" data-family="ScratchIdCounter" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounter">
+
+#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounter`
+
+```wgsl
+public struct ScratchIdCounter {
+    region: Allocation,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `region: Allocation`
+
+  The `atomic_scratch` words holding the next ID, then the refused count.
+  A failed allocation for a counter that could not be created.
+
+- `capacity: u32`
+
+  Number of IDs: every ID handed out is below it.
+
+</div>
+
+</div>
+
+### ScratchIdCounterSet
+
+<div class="nibe-variants" data-family="ScratchIdCounterSet" data-axes="type">
+
+<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec2u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec2u`
+
+```wgsl
+public struct ScratchIdCounterSet_vec2u {
+    region: Allocation,
+    capacity: vec2u,
+}
+```
+
+2 counters in `atomic_scratch` that hand out IDs together. Create them
+with `id_counter_set_create_vec2u`.
+
+Fields:
+
+- `region: Allocation`
+
+  The `atomic_scratch` words holding every counter's next word, then
+  reserved word, then refused word. A failed allocation for a set that
+  could not be created.
+
+- `capacity: vec2u`
+
+  Each counter's number of IDs: every ID it hands out is below it.
+
+</div>
+
+<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec3u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec3u`
+
+```wgsl
+public struct ScratchIdCounterSet_vec3u {
+    region: Allocation,
+    capacity: vec3u,
+}
+```
+
+3 counters in `atomic_scratch` that hand out IDs together. Create them
+with `id_counter_set_create_vec3u`.
+
+Fields:
+
+- `region: Allocation`
+
+  The `atomic_scratch` words holding every counter's next word, then
+  reserved word, then refused word. A failed allocation for a set that
+  could not be created.
+
+- `capacity: vec3u`
+
+  Each counter's number of IDs: every ID it hands out is below it.
+
+</div>
+
+<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec4u">
+
+#### `nibe_gpu::collections::workgroup::id_counter::ScratchIdCounterSet_vec4u`
+
+```wgsl
+public struct ScratchIdCounterSet_vec4u {
+    region: Allocation,
+    capacity: vec4u,
+}
+```
+
+4 counters in `atomic_scratch` that hand out IDs together. Create them
+with `id_counter_set_create_vec4u`.
+
+Fields:
+
+- `region: Allocation`
+
+  The `atomic_scratch` words holding every counter's next word, then
+  reserved word, then refused word. A failed allocation for a set that
+  could not be created.
+
+- `capacity: vec4u`
+
+  Each counter's number of IDs: every ID it hands out is below it.
+
+</div>
+
+</div>
 
 ### id_counter_create
 
@@ -3972,8 +4038,6 @@ passing the entry point's `ctx` unchanged. Requires `start <= capacity` and
 `id_counter_ok`; on failure nothing stays allocated and the shortfall is
 recorded. Uses three workgroup barriers.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_create" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_create">
@@ -3981,8 +4045,7 @@ recorded. Uses three workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_create`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) -> IdCounter
+public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) -> ScratchIdCounter
 ```
 
 </div>
@@ -3991,14 +4054,14 @@ public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) ->
 
 ### id_counter_destroy
 
-Frees the counter `counter`. Workgroup collective; compute stage only.
+Frees the counter `counter` and returns true, or returns false and frees
+nothing if `atomic_scratch_release` rejects its region. Workgroup
+collective; compute stage only.
 
 Every invocation must call in uniform control flow with the same `counter`,
 a successful result of `id_counter_create` not yet destroyed, passing the
 entry point's `ctx` unchanged, after finishing with it. Never pass a failed
-handle. Uses two workgroup barriers.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+handle. Uses two workgroup barriers. The result is workgroup-uniform.
 
 <div class="nibe-variants" data-family="id_counter_destroy" data-axes="">
 
@@ -4007,8 +4070,7 @@ handle. Uses two workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_destroy`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_destroy(counter: IdCounter, ctx: WorkgroupContext)
+public fn id_counter_destroy(counter: ScratchIdCounter, ctx: WorkgroupContext) -> bool
 ```
 
 </div>
@@ -4020,8 +4082,6 @@ public fn id_counter_destroy(counter: IdCounter, ctx: WorkgroupContext)
 Returns the counter's next ID: the lowest ID not yet handed out. Read it
 after a barrier that follows every take. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_next" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_next">
@@ -4029,8 +4089,8 @@ after a barrier that follows every take. Invocation-local.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_next`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_next(counter: IdCounter) -> u32
+@must_use
+public fn id_counter_next(counter: ScratchIdCounter) -> u32
 ```
 
 </div>
@@ -4048,8 +4108,8 @@ Returns true if `counter` is a counter `id_counter_create` succeeded in creating
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_ok`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_ok(counter: IdCounter) -> bool
+@must_use
+public fn id_counter_ok(counter: ScratchIdCounter) -> bool
 ```
 
 </div>
@@ -4062,8 +4122,6 @@ Returns how many requested IDs the counter has refused, saturating at
 `0xffffffff`. Read it after a barrier that follows every take.
 Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_refused" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_refused">
@@ -4071,8 +4129,8 @@ Invocation-local.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_refused`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_refused(counter: IdCounter) -> u32
+@must_use
+public fn id_counter_refused(counter: ScratchIdCounter) -> u32
 ```
 
 </div>
@@ -4081,8 +4139,6 @@ public fn id_counter_refused(counter: IdCounter) -> u32
 
 ### id_counter_set_create
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_set_create" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec2u">
@@ -4090,8 +4146,7 @@ public fn id_counter_refused(counter: IdCounter) -> u32
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_create_vec2u(start: vec2u, capacity: vec2u, ctx: WorkgroupContext) -> IdCounterSet_vec2u
+public fn id_counter_set_create_vec2u(start: vec2u, capacity: vec2u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec2u
 ```
 
 Creates 2 counters that hand out IDs together, with next IDs `start`
@@ -4111,8 +4166,7 @@ shortfall is recorded. Uses three workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_create_vec3u(start: vec3u, capacity: vec3u, ctx: WorkgroupContext) -> IdCounterSet_vec3u
+public fn id_counter_set_create_vec3u(start: vec3u, capacity: vec3u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec3u
 ```
 
 Creates 3 counters that hand out IDs together, with next IDs `start`
@@ -4132,8 +4186,7 @@ shortfall is recorded. Uses three workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_create_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_create_vec4u(start: vec4u, capacity: vec4u, ctx: WorkgroupContext) -> IdCounterSet_vec4u
+public fn id_counter_set_create_vec4u(start: vec4u, capacity: vec4u, ctx: WorkgroupContext) -> ScratchIdCounterSet_vec4u
 ```
 
 Creates 4 counters that hand out IDs together, with next IDs `start`
@@ -4152,9 +4205,9 @@ shortfall is recorded. Uses three workgroup barriers.
 
 ### id_counter_set_destroy
 
-Frees the counters `counters`. Workgroup collective; compute stage only.
-
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
+Frees the counters `counters` and returns true, or returns false and frees
+nothing if `atomic_scratch_release` rejects their region. Workgroup
+collective; compute stage only.
 
 <div class="nibe-variants" data-family="id_counter_set_destroy" data-axes="type">
 
@@ -4163,14 +4216,14 @@ Frees the counters `counters`. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_destroy_vec2u(counters: IdCounterSet_vec2u, ctx: WorkgroupContext)
+public fn id_counter_set_destroy_vec2u(counters: ScratchIdCounterSet_vec2u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
 `counters`, a successful result of `id_counter_set_create_vec2u` not yet
 destroyed, passing the entry point's `ctx` unchanged, after finishing with
-them. Never pass a failed handle. Uses two workgroup barriers.
+them. Never pass a failed handle. Uses two workgroup barriers. The result
+is workgroup-uniform.
 
 </div>
 
@@ -4179,14 +4232,14 @@ them. Never pass a failed handle. Uses two workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_destroy_vec3u(counters: IdCounterSet_vec3u, ctx: WorkgroupContext)
+public fn id_counter_set_destroy_vec3u(counters: ScratchIdCounterSet_vec3u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
 `counters`, a successful result of `id_counter_set_create_vec3u` not yet
 destroyed, passing the entry point's `ctx` unchanged, after finishing with
-them. Never pass a failed handle. Uses two workgroup barriers.
+them. Never pass a failed handle. Uses two workgroup barriers. The result
+is workgroup-uniform.
 
 </div>
 
@@ -4195,14 +4248,14 @@ them. Never pass a failed handle. Uses two workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_destroy_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_destroy_vec4u(counters: IdCounterSet_vec4u, ctx: WorkgroupContext)
+public fn id_counter_set_destroy_vec4u(counters: ScratchIdCounterSet_vec4u, ctx: WorkgroupContext) -> bool
 ```
 
 Every invocation must call in uniform control flow with the same
 `counters`, a successful result of `id_counter_set_create_vec4u` not yet
 destroyed, passing the entry point's `ctx` unchanged, after finishing with
-them. Never pass a failed handle. Uses two workgroup barriers.
+them. Never pass a failed handle. Uses two workgroup barriers. The result
+is workgroup-uniform.
 
 </div>
 
@@ -4217,8 +4270,8 @@ them. Never pass a failed handle. Uses two workgroup barriers.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_set_ok_vec2u(counters: IdCounterSet_vec2u) -> bool
+@must_use
+public fn id_counter_set_ok_vec2u(counters: ScratchIdCounterSet_vec2u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec2u`
@@ -4231,8 +4284,8 @@ succeeded in creating.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_set_ok_vec3u(counters: IdCounterSet_vec3u) -> bool
+@must_use
+public fn id_counter_set_ok_vec3u(counters: ScratchIdCounterSet_vec3u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec3u`
@@ -4245,8 +4298,8 @@ succeeded in creating.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
-public fn id_counter_set_ok_vec4u(counters: IdCounterSet_vec4u) -> bool
+@must_use
+public fn id_counter_set_ok_vec4u(counters: ScratchIdCounterSet_vec4u) -> bool
 ```
 
 Returns true if `counters` is a set `id_counter_set_create_vec4u`
@@ -4258,8 +4311,6 @@ succeeded in creating.
 
 ### id_counter_set_take
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_set_take" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec2u">
@@ -4267,8 +4318,7 @@ succeeded in creating.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_vec2u(counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4281,8 +4331,7 @@ Takes `units` units from every counter, all or none; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_vec3u(counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4295,8 +4344,7 @@ Takes `units` units from every counter, all or none; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_vec4u(counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 Takes `units` units from every counter, all or none; as the raw module's
@@ -4308,8 +4356,6 @@ Takes `units` units from every counter, all or none; as the raw module's
 
 ### id_counter_set_take_batch
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_set_take_batch" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec2u">
@@ -4317,8 +4363,7 @@ Takes `units` units from every counter, all or none; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_batch_vec2u(counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_batch_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4332,8 +4377,7 @@ its caller requirements. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_batch_vec3u(counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_batch_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4347,8 +4391,7 @@ its caller requirements. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_batch_vec4u(counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_batch_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Every lane takes `units` units in one request for the whole workgroup, all
@@ -4361,8 +4404,6 @@ its caller requirements. Workgroup collective; compute stage only.
 
 ### id_counter_set_take_up_to
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_set_take_up_to" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec2u">
@@ -4370,8 +4411,7 @@ its caller requirements. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_vec2u(counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4384,8 +4424,7 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_vec3u(counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4398,8 +4437,7 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_vec4u(counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
 Takes as many as `units` units as fit in every counter; as the raw module's
@@ -4411,8 +4449,6 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 
 ### id_counter_set_take_up_to_batch
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_set_take_up_to_batch" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec2u">
@@ -4420,8 +4456,7 @@ Takes as many as `units` units as fit in every counter; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_batch_vec2u(counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
+public fn id_counter_set_take_up_to_batch_vec2u(counters: ScratchIdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4435,8 +4470,7 @@ including its caller requirements. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_batch_vec3u(counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
+public fn id_counter_set_take_up_to_batch_vec3u(counters: ScratchIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4450,8 +4484,7 @@ including its caller requirements. Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_set_take_up_to_batch_vec4u(counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
+public fn id_counter_set_take_up_to_batch_vec4u(counters: ScratchIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
 Every lane takes up to `units` units in one request for the whole
@@ -4467,8 +4500,6 @@ including its caller requirements. Workgroup collective; compute stage only.
 Takes `count` consecutive IDs, all or none, and returns the first or
 `id_counter_none`; as the raw module's `id_counter_take`. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_take" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_take">
@@ -4476,8 +4507,7 @@ Takes `count` consecutive IDs, all or none, and returns the first or
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_take(counter: IdCounter, count: u32) -> u32
+public fn id_counter_take(counter: ScratchIdCounter, count: u32) -> u32
 ```
 
 </div>
@@ -4490,8 +4520,6 @@ Every lane takes `count` IDs in one request for the whole workgroup; as the
 raw module's `id_counter_take_batch`, including its caller requirements.
 Workgroup collective; compute stage only.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_take_batch" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_take_batch">
@@ -4499,8 +4527,7 @@ Workgroup collective; compute stage only.
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take_batch`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_take_batch(counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
+public fn id_counter_take_batch(counter: ScratchIdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
@@ -4512,8 +4539,6 @@ public fn id_counter_take_batch(counter: IdCounter, count: u32, ctx: WorkgroupCo
 Takes as many as `count` consecutive IDs as are left; as the raw module's
 `id_counter_take_up_to`. Invocation-local.
 
-**Workgroup scratch:** atomic (`ATOMIC_SCRATCH_SIZE`) buffer in `nibe_gpu::workgroup::scratch`. Capacities are in 4-byte words; see the function's free-capacity requirement.
-
 <div class="nibe-variants" data-family="id_counter_take_up_to" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::id_counter::id_counter_take_up_to">
@@ -4521,8 +4546,7 @@ Takes as many as `count` consecutive IDs as are left; as the raw module's
 #### `nibe_gpu::collections::workgroup::id_counter::id_counter_take_up_to`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
-public fn id_counter_take_up_to(counter: IdCounter, count: u32) -> IdCounterGrant
+public fn id_counter_take_up_to(counter: ScratchIdCounter, count: u32) -> IdCounterGrant
 ```
 
 </div>
@@ -4546,18 +4570,19 @@ layout and the value-level helpers, such as `bitset_word_index`, are in
 <h3 id="collections-workgroup-raw-bitset-before-you-start">Before you start</h3>
 
 
-Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-that supports the WGSL feature of the same name. The functions take a
-pointer to an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
-`ATOMIC_SCRATCH_SIZE` comes from `nibe_gpu::workgroup::scratch`: usually
+Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature. The functions take a pointer to an
+`array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
+`ATOMIC_SCRATCH_SIZE` comes from `workgroup::scratch`: usually
 `atomic_scratch` itself, or your own array of that exact type. They run in
 compute shaders only.
 
 To use a region of `atomic_scratch`, collectively acquire
 `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
-`atomic_scratch_pool_acquire`, check for `ARENA_EXHAUSTED`, and pass the
-returned offset as `first_word`. Release the region after every invocation
-has finished accessing it. Acquisition and release are workgroup
+`atomic_scratch_pool_acquire`, check the result with `allocation_ok`, and
+pass the allocation's `first` as `first_word`. Release the allocation with
+`atomic_scratch_release` after every invocation has finished accessing it.
+Acquisition and release are workgroup
 collectives; individual invocations can call the bitset operations.
 
 
@@ -4613,8 +4638,7 @@ when most bits are set.
 
 `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 `atomic_scratch`. Any invocations of the workgroup may update the same words
-at once. Compute stage only. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+at once. Compute stage only.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
@@ -4625,7 +4649,6 @@ at once. Compute stage only. Requires the WESL flag
 #### `nibe_gpu::collections::workgroup::raw::bitset::bitset_claim`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, first_word: u32, bits: u32, start: u32) -> u32
 ```
 
@@ -4654,8 +4677,7 @@ even when `candidates` is `0`: the word is always read.
 
 `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 `atomic_scratch`. Any invocations of the workgroup may update the same words
-at once. Compute stage only. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+at once. Compute stage only.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
@@ -4666,7 +4688,6 @@ at once. Compute stage only. Requires the WESL flag
 #### `nibe_gpu::collections::workgroup::raw::bitset::bitset_claim_in_word`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, at: u32, candidates: u32) -> u32
 ```
 
@@ -4689,8 +4710,7 @@ accessing `words` when `bits` is `0`. Invocation-local.
 
 `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 `atomic_scratch`. Any invocations of the workgroup may update the same words
-at once. Compute stage only. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+at once. Compute stage only.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
@@ -4701,7 +4721,7 @@ at once. Compute stage only. Requires the WESL flag
 #### `nibe_gpu::collections::workgroup::raw::bitset::bitset_count`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn bitset_count(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, first_word: u32, bits: u32) -> u32
 ```
 
@@ -4724,8 +4744,7 @@ less than the length of the array `words` points to.
 
 `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 `atomic_scratch`. Any invocations of the workgroup may update the same words
-at once. Compute stage only. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+at once. Compute stage only.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
@@ -4736,7 +4755,6 @@ at once. Compute stage only. Requires the WESL flag
 #### `nibe_gpu::collections::workgroup::raw::bitset::bitset_try_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, first_word: u32, bit: u32) -> bool
 ```
 
@@ -4759,8 +4777,7 @@ less than the length of the array `words` points to.
 
 `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 `atomic_scratch`. Any invocations of the workgroup may update the same words
-at once. Compute stage only. Requires the WESL flag
-`unrestricted_pointer_parameters`.
+at once. Compute stage only.
 
 **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
@@ -4771,7 +4788,6 @@ at once. Compute stage only. Requires the WESL flag
 #### `nibe_gpu::collections::workgroup::raw::bitset::bitset_try_set`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_set(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, first_word: u32, bit: u32) -> bool
 ```
 
@@ -4796,9 +4812,9 @@ buffer shared by many workgroups, use `nibe_gpu::collections::device::hash_map`.
 <h3 id="collections-workgroup-raw-hash_map-before-you-start">Before you start</h3>
 
 
-Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-that supports the WGSL feature of the same name. The functions run in
-compute shaders only.
+Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature. The functions run in compute
+shaders only.
 
 A table keeps its keys and its values in separate arrays:
 
@@ -4811,7 +4827,7 @@ A table keeps its keys and its values in separate arrays:
   `values_first`. The invocation that adds a key writes its values; others
   read them after a barrier.
 
-Both array sizes come from `nibe_gpu::workgroup::scratch`. To use your own
+Both array sizes come from `workgroup::scratch`. To use your own
 arrays instead, declare them with exactly these types.
 
 `capacity` is the number of entries: a power of two from `1` through
@@ -4888,7 +4904,6 @@ Module: `nibe_gpu::collections::workgroup::raw::hash_map`
 #### `hash_map_new`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_new: u32 = 0u;
 ```
 
@@ -4898,7 +4913,6 @@ entry's value words in this phase.
 #### `hash_map_present`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_present: u32 = 1u;
 ```
 
@@ -4908,7 +4922,6 @@ added it during this call.
 #### `hash_map_full`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_full: u32 = 2u;
 ```
 
@@ -4918,7 +4931,6 @@ may use.
 #### `hash_map_missing`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const hash_map_missing: u32 = 0xffffffffu;
 ```
 
@@ -4939,7 +4951,6 @@ key and value regions described in the module guide to fit in their arrays.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMap`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct WorkgroupHashMap {
     keys_first: u32,
     values_first: u32,
@@ -4984,7 +4995,6 @@ available, and `slot` is `hash_map_missing`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::WorkgroupHashMapInsert`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct WorkgroupHashMapInsert {
     status: u32,
     slot: u32,
@@ -5024,7 +5034,6 @@ Slots from before the call become invalid.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, default_value: u32, ctx: WorkgroupContext)
 ```
 
@@ -5051,7 +5060,6 @@ empty table. Slots from before the call become invalid.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_clear_keys`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, ctx: WorkgroupContext)
 ```
 
@@ -5077,7 +5085,7 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_contains`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_contains(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> bool
 ```
 
@@ -5099,7 +5107,7 @@ operation on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_contains_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> bool
 ```
 
@@ -5130,7 +5138,6 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, default_value: u32) -> u32
 ```
 
@@ -5154,7 +5161,6 @@ on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, values: ptr<workgroup, array<u32, SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32, default_value: u32) -> u32
 ```
 
@@ -5183,7 +5189,6 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_key(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> bool
 ```
 
@@ -5206,7 +5211,6 @@ operation on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_erase_key_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> bool
 ```
 
@@ -5233,7 +5237,7 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_find`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> u32
 ```
 
@@ -5256,7 +5260,7 @@ on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_find_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_find_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> u32
 ```
 
@@ -5286,7 +5290,6 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_exclusive`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
 ```
 
@@ -5309,7 +5312,6 @@ Every operation on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_exclusive_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
 ```
 
@@ -5340,7 +5342,6 @@ follow the module guide.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_if_absent`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32) -> WorkgroupHashMapInsert
 ```
 
@@ -5363,7 +5364,6 @@ Every operation on the table must use the same `hash` for `key`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_insert_if_absent_hashed`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn hash_map_insert_if_absent_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, map: WorkgroupHashMap, key: u32, hash: u32) -> WorkgroupHashMapInsert
 ```
 
@@ -5386,7 +5386,7 @@ in `u32`.
 #### `nibe_gpu::collections::workgroup::raw::hash_map::hash_map_value_index`
 
 ```wgsl
-@if(unrestricted_pointer_parameters) @must_use
+@must_use
 public fn hash_map_value_index(map: WorkgroupHashMap, slot: u32, word: u32) -> u32
 ```
 
@@ -5412,11 +5412,11 @@ between calls, use `allocate_ranges` in `nibe_gpu::collectives::allocate`.
 <h3 id="collections-workgroup-raw-id_counter-set-up-a-counter">Set up a counter</h3>
 
 
-Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-that supports the WGSL feature of the same name. The functions run in
-compute shaders only, and take a pointer to an
+Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+language feature. The functions run in compute
+shaders only, and take a pointer to an
 `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where `ATOMIC_SCRATCH_SIZE` comes
-from `nibe_gpu::workgroup::scratch`: usually `atomic_scratch` itself, or
+from `workgroup::scratch`: usually `atomic_scratch` itself, or
 your own array of exactly that type.
 
 `IdCounter(next_word, refused_word, capacity)` names two distinct words of
@@ -5473,7 +5473,6 @@ Module: `nibe_gpu::collections::workgroup::raw::id_counter`
 #### `id_counter_none`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public const id_counter_none: u32 = 0xffffffffu;
 ```
 
@@ -5500,7 +5499,6 @@ buffer. See the module's "Set up a counter" section.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounter`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounter {
     next_word: u32,
     refused_word: u32,
@@ -5538,7 +5536,6 @@ IDs granted by `id_counter_take_up_to`.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterGrant`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterGrant {
     first: u32,
     count: u32,
@@ -5574,7 +5571,6 @@ counters at once" section.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec2u {
     next_words: vec2u,
     reserved_words: vec2u,
@@ -5617,7 +5613,6 @@ Fields:
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec3u {
     next_words: vec3u,
     reserved_words: vec3u,
@@ -5660,7 +5655,6 @@ Fields:
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSet_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSet_vec4u {
     next_words: vec4u,
     reserved_words: vec4u,
@@ -5711,7 +5705,6 @@ IDs granted by the `id_counter_set_take` functions.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec2u {
     first: vec2u,
     units: u32,
@@ -5738,7 +5731,6 @@ Fields:
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec3u {
     first: vec3u,
     units: u32,
@@ -5765,7 +5757,6 @@ Fields:
 #### `nibe_gpu::collections::workgroup::raw::id_counter::IdCounterSetGrant_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public struct IdCounterSetGrant_vec4u {
     first: vec4u,
     units: u32,
@@ -5809,8 +5800,7 @@ counter.
 Any invocation may call this independently, in any control flow. While
 calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take" data-axes="type">
@@ -5820,7 +5810,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
@@ -5831,7 +5820,6 @@ public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, AT
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
@@ -5842,7 +5830,6 @@ public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, AT
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
@@ -5881,8 +5868,7 @@ Lanes that ask for `0` units get `0` units. Otherwise each lane's result
 is as for `id_counter_set_take`. The result may differ between lanes.
 While calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_batch" data-axes="type">
@@ -5892,7 +5878,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
@@ -5908,7 +5893,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
@@ -5924,7 +5908,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
@@ -5958,8 +5941,7 @@ counter.
 Any invocation may call this independently, in any control flow. While
 calls are in progress, take from these counters only through the
 `id_counter_set_take` functions. Requires the setup described in "Take IDs
-from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to" data-axes="type">
@@ -5969,7 +5951,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32) -> IdCounterSetGrant_vec2u
 ```
 
@@ -5980,7 +5961,6 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u3
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
 ```
 
@@ -5991,7 +5971,6 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u3
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
 ```
 
@@ -6031,8 +6010,7 @@ of one counter starts `j` units in for every counter.
 Lanes that ask for `0` units get `0` units. The result may differ between
 lanes. While calls are in progress, take from these counters only through
 the `id_counter_set_take` functions. Requires the setup described in "Take
-IDs from several counters at once" and the WESL flag
-`unrestricted_pointer_parameters`. That section also states what is
+IDs from several counters at once". That section also states what is
 guaranteed when calls run at the same time.
 
 <div class="nibe-variants" data-family="id_counter_set_take_up_to_batch" data-axes="type">
@@ -6042,7 +6020,6 @@ guaranteed when calls run at the same time.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec2u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec2u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec2u, per_unit: vec2u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec2u
 ```
 
@@ -6058,7 +6035,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
 ```
 
@@ -6074,7 +6050,6 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: IdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
 ```
 
@@ -6097,8 +6072,7 @@ Returns `id_counter_none` and leaves `next_word` unchanged when fewer than
 IDs returns `id_counter_none` and changes nothing.
 
 Any invocation may call this independently, in any control flow. Requires
-the setup described in "Set up a counter" and the WESL flag
-`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+the setup described in "Set up a counter". See "Read results and reuse the counter"
 for when the allocated items can be read.
 
 <div class="nibe-variants" data-family="id_counter_take" data-axes="">
@@ -6108,7 +6082,6 @@ for when the allocated items can be read.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32) -> u32
 ```
 
@@ -6140,7 +6113,7 @@ IDs are left than the lanes ask for in total, every lane gets
 sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
 
 The result may differ between lanes. Requires the setup described in
-"Set up a counter" and the WESL flag `unrestricted_pointer_parameters`.
+"Set up a counter".
 See "Read results and reuse the counter" for when the allocated items
 can be read.
 
@@ -6156,7 +6129,6 @@ and a 16-byte one.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_batch`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_batch(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32, ctx: WorkgroupContext) -> u32
 ```
 
@@ -6174,8 +6146,7 @@ left, possibly none, and adds the rest of `count` to `refused_word`. Asking
 for `0` IDs grants none and changes nothing.
 
 Any invocation may call this independently, in any control flow. Requires
-the setup described in "Set up a counter" and the WESL flag
-`unrestricted_pointer_parameters`. See "Read results and reuse the counter"
+the setup described in "Set up a counter". See "Read results and reuse the counter"
 for when the allocated items can be read.
 
 <div class="nibe-variants" data-family="id_counter_take_up_to" data-axes="">
@@ -6185,7 +6156,6 @@ for when the allocated items can be read.
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_up_to`
 
 ```wgsl
-@if(unrestricted_pointer_parameters)
 public fn id_counter_take_up_to(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counter: IdCounter, count: u32) -> IdCounterGrant
 ```
 

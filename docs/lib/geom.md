@@ -2133,13 +2133,17 @@ public fn delaunay_flip_needed_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f, tan
 Test whether spheres or boxes may be visible to a camera, using the six
 planes of its view frustum.
 
+
+<h3 id="geom-frustum-frustum-culling">Frustum culling</h3>
+
+
 A camera's [view frustum](https://en.wikipedia.org/wiki/Viewing_frustum)
 is the region it can see. Six boundary planes enclose this region, each
 represented by a `Plane_vec3f` from `nibe_gpu::geom::plane` with its normal
 pointing into the frustum. A point is inside the frustum when all six
 signed distances are zero or more. Build the frustum from a matrix that
 maps your points to clip space, then skip objects rejected by the frustum
-tests. This is called frustum culling.
+tests.
 
 ```wesl
 import nibe_gpu::geom::frustum::{frustum_all_planes, frustum_from_matrix_vec3f, frustum_overlaps_sphere_vec3f};
@@ -4372,9 +4376,7 @@ Returns the interior angle at `corner` of the triangle with corners `corner`,
 Stays accurate even for angles close to 0 or π. Returns 0 when
 `p` or `q` is the same point as `corner`.
 
-The error is at most about 2.5e-4 radians, and far smaller on most GPUs.
-This is the same bound as `angle_between` in `nibe_gpu::math::vector`,
-based on WGSL’s accuracy requirement for `atan`.
+The error is at most about 2.5e-4 radians.
 
 <div class="nibe-variants" data-family="triangle_corner_angle" data-axes="type">
 

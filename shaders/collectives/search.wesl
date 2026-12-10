@@ -15,8 +15,8 @@
 //! buffer and writes the position once:
 //!
 //! ```wesl
-//! public import nibe_gpu::workgroup::context::WORKGROUP_SIZE;
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
 //! import nibe_gpu::collections::search::{
 //!     sorted_search_begin,
 //!     sorted_search_done,
@@ -113,7 +113,7 @@
 // becomes the next window. A window no wider than the workgroup has empty gaps,
 // so it finishes in one round. Every product below stays within `size`.
 
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import nibe_gpu::collections::search::SortedSearch;
 import nibe_gpu::collectives::vote::count_true;
 
@@ -194,7 +194,6 @@ fn round_layout(search: SortedSearch) -> RoundLayout {
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
-/// @scratch bits
 public fn workgroup_search_step(
     search: SortedSearch,
     before: bool,
@@ -240,7 +239,6 @@ public fn workgroup_search_step(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_lower_step
 /// @variant type=u32
-/// @scratch bits
 public fn workgroup_search_lower_step_u32(
     search: SortedSearch,
     key: u32,
@@ -279,7 +277,6 @@ public fn workgroup_search_lower_step_u32(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_upper_step
 /// @variant type=u32
-/// @scratch bits
 public fn workgroup_search_upper_step_u32(
     search: SortedSearch,
     key: u32,
@@ -318,7 +315,6 @@ public fn workgroup_search_upper_step_u32(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_lower_step
 /// @variant type=i32
-/// @scratch bits
 public fn workgroup_search_lower_step_i32(
     search: SortedSearch,
     key: i32,
@@ -357,7 +353,6 @@ public fn workgroup_search_lower_step_i32(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_upper_step
 /// @variant type=i32
-/// @scratch bits
 public fn workgroup_search_upper_step_i32(
     search: SortedSearch,
     key: i32,
@@ -403,7 +398,6 @@ public fn workgroup_search_upper_step_i32(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_lower_step
 /// @variant type=f32
-/// @scratch bits
 public fn workgroup_search_lower_step_f32(
     search: SortedSearch,
     key: f32,
@@ -449,7 +443,6 @@ public fn workgroup_search_lower_step_f32(
 /// Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is nonzero.
 /// @family workgroup_search_upper_step
 /// @variant type=f32
-/// @scratch bits
 public fn workgroup_search_upper_step_f32(
     search: SortedSearch,
     key: f32,

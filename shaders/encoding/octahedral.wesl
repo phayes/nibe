@@ -94,8 +94,7 @@ fn fold(point: vec2f) -> vec2f {
 ///
 /// Observed on an Apple M1 Max through Metal: decoding with `octahedral_decode`
 /// recovered the direction within 2^-20 radians (about 9.5e-7). This is not a
-/// guarantee for every input or device. Tests covered axes, poles, octant
-/// boundaries and a grid of 8,320 directions over the sphere.
+/// guarantee for every input or device.
 @must_use public fn octahedral_encode(direction: vec3f) -> vec2f {
     // Project onto the octahedron, preserving exact zeros before folding.
     let l1_length = abs(direction.x) + abs(direction.y) + abs(direction.z);
@@ -145,8 +144,7 @@ fn fold(point: vec2f) -> vec2f {
 /// Observed on an Apple M1 Max through Metal: unpacking recovered the direction
 /// within `1.5 / (2^(bits - 1) - 1)` radians for every `bits` in `2..=16`. That is
 /// about 0.0118 at `bits = 8` and 4.6e-5 at `bits = 16`. This is not a guarantee for
-/// every input or device. Tests covered axes, poles, octant boundaries and a grid
-/// of 8,320 directions over the sphere.
+/// every input or device.
 ///
 /// Known issue: on Metal through wgpu, fast math can change the chosen code when
 /// two candidates decode to nearly equally accurate directions. See
@@ -216,8 +214,7 @@ fn fold(point: vec2f) -> vec2f {
 ///
 /// Observed on an Apple M1 Max through Metal: decoding with
 /// `hemi_octahedral_decode` recovered the direction within 2^-20 radians (about
-/// 9.5e-7). This is not a guarantee for every input or device. Tests covered the
-/// axes, the pole and a grid of 4,224 directions over the hemisphere.
+/// 9.5e-7). This is not a guarantee for every input or device.
 @must_use public fn hemi_octahedral_encode(direction: vec3f) -> vec2f {
     // Project onto the octahedron, then turn the upper diamond onto the square.
     let l1_length = abs(direction.x) + abs(direction.y) + abs(direction.z);

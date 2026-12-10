@@ -1623,9 +1623,8 @@ checked and does not trigger the fallback. For example, `1e30 / 1e-30`
 overflows even though its denominator passes the check.
 
 WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-spacing between representable floating-point values. For divisor magnitudes
-above 2^126, WGSL gives no accuracy bound.
+is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+accuracy bound.
 
 <div class="nibe-variants" data-family="div_or" data-axes="type">
 
@@ -1700,9 +1699,8 @@ checked and does not trigger the fallback. For example, `1e30 / 1e-30`
 overflows even though its denominator passes the check.
 
 WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-is in [2^-126, 2^126]. ULP means "unit in the last place" and measures the
-spacing between representable floating-point values. For divisor magnitudes
-above 2^126, WGSL gives no accuracy bound.
+is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
+accuracy bound.
 
 <div class="nibe-variants" data-family="div_or_zero" data-axes="type">
 
@@ -1773,8 +1771,7 @@ When division is used, the reciprocal's magnitude is at most 2^126
 (about 8.5e37), so it cannot overflow.
 
 For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-spacing between representable floating-point values. Above 2^126, WGSL
+of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 <div class="nibe-variants" data-family="recip_or" data-axes="type">
@@ -1844,8 +1841,7 @@ When division is used, the reciprocal's magnitude is at most 2^126
 (about 8.5e37), so it cannot overflow.
 
 For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-of up to 2.5 ULP. ULP means "unit in the last place", a measure of the
-spacing between representable floating-point values. Above 2^126, WGSL
+of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
 provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 <div class="nibe-variants" data-family="recip_or_zero" data-axes="type">
@@ -1913,13 +1909,15 @@ multiple. Vector variants round each component separately, using its
 corresponding component of `step`.
 
 A multiple of `step` means an integer times the stored `f32` value of `step`,
-calculated as a real number without [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) rounding. When the
-multiples on either side of `value` can be stored exactly, the result is
-exact, and nearest rounding sends halfway values away from zero. This covers
-power-of-two steps and integer steps whose multiples have magnitude below
-2^24. Many multiples of a decimal step such as `0.1` cannot be stored exactly.
-In those cases, results have a bounded error, and inputs close to a multiple
-or a halfway point can round to either neighbour.
+calculated as a real number without [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) rounding.
+
+- Exactly representable multiples: when the multiples on either side of
+  `value` can be stored exactly, the result is exact. Nearest rounding sends
+  halfway values away from zero. This covers power-of-two steps and integer
+  steps whose multiples have magnitude below 2^24.
+- Inexact multiples: many multiples of a decimal step such as `0.1` cannot
+  be stored exactly. Results have a bounded error, and inputs close to a
+  multiple or halfway point can round to either neighbour.
 
 ### ceil_to_multiple
 
@@ -2333,7 +2331,7 @@ source.
 
 ### expm1
 
-Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+Returns `exp(x) - 1`.
 
 Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 `1` can leave a result dominated by rounding error.
@@ -2350,9 +2348,8 @@ exactly zero.
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-input path with arithmetic
 in the code that calls it. Results near zero can then lose most of their
-digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-See
-[known issues](../known_issues.md#fast-math-on-metal).
+digits, as `exp(x) - 1.0` does.
+See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="expm1" data-axes="type">
 
@@ -2508,7 +2505,7 @@ input.
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, and the compiler may combine the small-input path with arithmetic
 in the code that calls it. Results near zero can then lose most of their
-digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+digits, as `log(1.0 + x)` does.
 See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="log1p" data-axes="type">
@@ -3814,10 +3811,8 @@ The function suffix names the input type, so `gcd_i32` returns `u32` and
 Returns the greatest common divisor of `a` and `b`: the largest positive
 integer that divides both without a remainder, with zero handled as below.
 
-If either input is `0`, returns the absolute value of the other input
-(its value without a minus sign). Returns `0` when both inputs are `0`.
-
-Runs a loop of at most 46 steps per component.
+If either input is `0`, returns the absolute value of the other input.
+Returns `0` when both inputs are `0`.
 
 <div class="nibe-variants" data-family="gcd" data-axes="type">
 
@@ -4108,8 +4103,6 @@ Returns `base` raised to the unsigned whole-number power `exponent`.
 
 Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 
-Runs a loop of at most 32 steps per component.
-
 <div class="nibe-variants" data-family="ipow" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_i32">
@@ -4247,8 +4240,6 @@ If the power exceeds `4294967295`, returns its remainder after division by
 Returns the square root of `n` rounded down to an integer: the largest
 integer whose square is at most `n`. The result is exact.
 
-Runs a loop of exactly 16 steps.
-
 <div class="nibe-variants" data-family="isqrt" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_i32">
@@ -4371,8 +4362,6 @@ If either input is `0`, returns `0`.
 If the true multiple exceeds `4294967295`, returns its remainder after division
 by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 `65536` and `65537` is `4295032832`, so the returned value is `65536`.
-
-Runs a loop of at most 46 steps per component.
 
 <div class="nibe-variants" data-family="lcm" data-axes="type">
 

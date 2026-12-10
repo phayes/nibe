@@ -5,13 +5,12 @@
 //! import modules in your shaders as `nibe_gpu::...`:
 //!
 //! ```
-//! let mut options = wesl::CompileOptions::default();
-//! // Functions that take storage or workgroup pointers are compiled only
-//! // with this flag on, and need a WGSL compiler that supports the language
-//! // feature of the same name.
-//! options.features.set("unrestricted_pointer_parameters", true);
+//! let options = wesl::CompileOptions::default();
 //! let mut resolver = wesl::resolver::PackageResolver::new();
 //! resolver.add_package(&nibe_gpu::nibe_gpu::PACKAGE);
+//! // Nibe's shaders import `workgroup::...`; register the same package so
+//! // your shaders and Nibe share one `workgroup` instance.
+//! resolver.add_package(&workgroup::workgroup::PACKAGE);
 //! let wgsl = wesl::Compiler::new(options)
 //!     .with_resolver(resolver)
 //!     .compile_module(&"nibe_gpu::hash::integer".parse().unwrap());

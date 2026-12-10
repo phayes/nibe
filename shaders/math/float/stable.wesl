@@ -322,7 +322,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+/// digits, as `log(1.0 + x)` does.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family log1p
@@ -381,7 +381,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+/// digits, as `log(1.0 + x)` does.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family log1p
@@ -440,7 +440,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+/// digits, as `log(1.0 + x)` does.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family log1p
@@ -499,7 +499,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `log(1.0 + x)` does. This function's tests pass on that backend.
+/// digits, as `log(1.0 + x)` does.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family log1p
@@ -541,7 +541,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= vec4f(stable_tiny));
 }
 
-/// Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+/// Returns `exp(x) - 1`.
 ///
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
@@ -558,9 +558,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-/// See
-/// [known issues](../known_issues.md#fast-math-on-metal).
+/// digits, as `exp(x) - 1.0` does.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family expm1
 /// @variant type=f32
@@ -596,7 +595,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= f32(stable_tiny));
 }
 
-/// Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+/// Returns `exp(x) - 1`.
 ///
 /// Works on each component separately.
 ///
@@ -615,9 +614,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-/// See
-/// [known issues](../known_issues.md#fast-math-on-metal).
+/// digits, as `exp(x) - 1.0` does.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family expm1
 /// @variant type=vec2f
@@ -653,7 +651,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= vec2f(stable_tiny));
 }
 
-/// Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+/// Returns `exp(x) - 1`.
 ///
 /// Works on each component separately.
 ///
@@ -672,9 +670,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-/// See
-/// [known issues](../known_issues.md#fast-math-on-metal).
+/// digits, as `exp(x) - 1.0` does.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family expm1
 /// @variant type=vec3f
@@ -710,7 +707,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= vec3f(stable_tiny));
 }
 
-/// Returns `exp(x) - 1`, where `exp(x)` means `e` raised to the power `x`.
+/// Returns `exp(x) - 1`.
 ///
 /// Works on each component separately.
 ///
@@ -729,9 +726,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, and the compiler may combine the small-input path with arithmetic
 /// in the code that calls it. Results near zero can then lose most of their
-/// digits, as `exp(x) - 1.0` does. This function's tests pass on that backend.
-/// See
-/// [known issues](../known_issues.md#fast-math-on-metal).
+/// digits, as `exp(x) - 1.0` does.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family expm1
 /// @variant type=vec4f

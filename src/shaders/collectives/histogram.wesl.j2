@@ -1,13 +1,14 @@
 {% from "unstable.j2" import unstable -%}
 //! Count items by bin within a compute workgroup, then use the counts to
 //! reserve a contiguous output range for each bin, with the histogram kept in
-//! Nibe's workgroup scratch memory. Create a histogram, count and claim, then
+//! the shared workgroup scratch memory of `workgroup::scratch`. Create a histogram, count and claim, then
 //! release it. You pass only the histogram's handle.
 //!
 //! `histogram_create` takes the histogram's counts and claim cursors from the
-//! stack end of `atomic_scratch` (see `nibe_gpu::workgroup::scratch`): release
+//! stack end of `atomic_scratch` (see `workgroup::scratch`): release
 //! histograms in reverse creation order, after any stack regions acquired
-//! since. To place a histogram in your own array, use
+//! since. The handle is a `ScratchHistogram`, which records the histogram's
+//! `atomic_scratch` allocation. To place a histogram in your own array, use
 //! `nibe_gpu::collectives::raw::histogram`, which declares the `Histogram` and
 //! `BinRange` types and explains bins, ranges, and each step's rules; they
 //! apply here too.
@@ -21,7 +22,7 @@
 //! import nibe_gpu::collectives::histogram::{
 //!     histogram, histogram_create, histogram_ok, histogram_release,
 //! };
-//! import nibe_gpu::workgroup::context::WorkgroupContext;
+//! import workgroup::context::WorkgroupContext;
 //!
 //! // Returns how many invocations share this invocation's low four bits, or 0
 //! // if the histogram can't be created.
@@ -37,9 +38,8 @@
 //! }
 //! ```
 //!
-{{ unstable("Its layout in Nibe's scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
+{{ unstable("Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collectives::raw::histogram::{
     BinRange, Histogram,
     histogram as raw_histogram,
@@ -50,12 +50,24 @@ import nibe_gpu::collectives::raw::histogram::{
     histogram_finish as raw_finish,
     histogram_read as raw_read,
 };
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::context::WorkgroupContext;
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+import workgroup::arena::{Allocation, allocation_ok};
+import workgroup::context::WorkgroupContext;
+import workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release};
+
+/// A histogram in `atomic_scratch`. Create one with `histogram_create`.
+public struct ScratchHistogram {
+    /// The `atomic_scratch` words holding the `bins` counts, then the `bins`
+    /// claim cursors. A failed allocation for a histogram that could not be
+    /// created.
+    region: Allocation,
+    /// The number of bins, at least `1`.
+    bins: u32,
+}
+
+// Returns the raw layer's view of `h`'s counts.
+fn counts(h: ScratchHistogram) -> Histogram {
+    return Histogram(h.region.first, h.bins);
+}
 
 /// Creates a histogram of `bins` bins, with room for its claim cursors, and
 /// returns its handle. Workgroup collective; compute stage only.
@@ -66,85 +78,69 @@ import nibe_gpu::workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, at
 /// zero: start counting with `histogram_begin`, or count once with
 /// `histogram`. Check the result with `histogram_ok`; on failure nothing is
 /// allocated and the shortfall is recorded. Uses two workgroup barriers.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> Histogram {
-    return Histogram(atomic_scratch_acquire(2u * bins, ctx), bins);
+public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram {
+    return ScratchHistogram(atomic_scratch_acquire(2u * bins, ctx), bins);
 }
 
 /// Returns true if `h` is a histogram `histogram_create` succeeded in creating.
-@if(unrestricted_pointer_parameters)
 @must_use
-public fn histogram_ok(h: Histogram) -> bool {
-    return h.first != ARENA_EXHAUSTED;
+public fn histogram_ok(h: ScratchHistogram) -> bool {
+    return allocation_ok(h.region);
 }
 
-/// Frees the histogram `h`. Workgroup collective; compute stage only.
+/// Frees the histogram `h` and returns true, or returns false and frees
+/// nothing if `atomic_scratch_release` rejects its region. Workgroup
+/// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same `h`, the
 /// most recently created histogram or stack region of `atomic_scratch` still
 /// live, passing the entry point's `ctx` unchanged, after finishing with it.
-/// Never pass a failed handle. Uses two workgroup barriers.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_release(h: Histogram, ctx: WorkgroupContext) {
-    atomic_scratch_release(h.first, ctx);
+/// Never pass a failed handle. Uses two workgroup barriers. The result is
+/// workgroup-uniform.
+public fn histogram_release(h: ScratchHistogram, ctx: WorkgroupContext) -> bool {
+    return atomic_scratch_release(h.region, ctx);
 }
 
 /// Starts a count with every bin at zero; as the raw module's
 /// `histogram_begin`. Workgroup collective; compute stage only.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_begin(h: Histogram, ctx: WorkgroupContext) {
-    raw_begin(&atomic_scratch, h, ctx);
+public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext) {
+    raw_begin(&atomic_scratch, counts(h), ctx);
 }
 
 /// Counts one item in bin `bin`; as the raw module's `histogram_add`.
 /// Invocation-local.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_add(h: Histogram, bin: u32) {
-    raw_add(&atomic_scratch, h, bin);
+public fn histogram_add(h: ScratchHistogram, bin: u32) {
+    raw_add(&atomic_scratch, counts(h), bin);
 }
 
 /// Finishes a count so bins can be read; as the raw module's
 /// `histogram_finish`. Workgroup collective; compute stage only.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_finish(h: Histogram, ctx: WorkgroupContext) {
-    raw_finish(&atomic_scratch, h, ctx);
+public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext) {
+    raw_finish(&atomic_scratch, counts(h), ctx);
 }
 
 /// Returns bin `query`'s range; as the raw module's `histogram_read`.
 /// Invocation-local.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
 @must_use
-public fn histogram_read(h: Histogram, query: u32) -> BinRange {
-    return raw_read(&atomic_scratch, h, query);
+public fn histogram_read(h: ScratchHistogram, query: u32) -> BinRange {
+    return raw_read(&atomic_scratch, counts(h), query);
 }
 
 /// Starts claiming output slots, using the cursors `histogram_create` set
 /// aside; as the raw module's `histogram_claim_start`. Workgroup collective;
 /// compute stage only.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_claim_start(h: Histogram, ctx: WorkgroupContext) {
-    raw_claim_start(&atomic_scratch, h, h.first + h.bins, ctx);
+public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext) {
+    raw_claim_start(&atomic_scratch, counts(h), h.region.first + h.bins, ctx);
 }
 
 /// Claims the next output slot in bin `bin`'s range; as the raw module's
 /// `histogram_claim`. Invocation-local.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram_claim(h: Histogram, bin: u32) -> u32 {
-    return raw_claim(&atomic_scratch, h, h.first + h.bins, bin);
+public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32 {
+    return raw_claim(&atomic_scratch, counts(h), h.region.first + h.bins, bin);
 }
 
 /// Counts one item per invocation in bin `bin` and returns bin `query`'s range;
 /// as the raw module's `histogram`. Workgroup collective; compute stage only.
-{{ scratch("atomic") }}
-@if(unrestricted_pointer_parameters)
-public fn histogram(h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange {
-    return raw_histogram(&atomic_scratch, h, bin, query, ctx);
+public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange {
+    return raw_histogram(&atomic_scratch, counts(h), bin, query, ctx);
 }

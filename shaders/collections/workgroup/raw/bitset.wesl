@@ -12,18 +12,19 @@
 //!
 //! ### Before you start
 //!
-//! Enable the WESL flag `unrestricted_pointer_parameters` and use a compiler
-//! that supports the WGSL feature of the same name. The functions take a
-//! pointer to an `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
-//! `ATOMIC_SCRATCH_SIZE` comes from `nibe_gpu::workgroup::scratch`: usually
+//! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
+//! language feature. The functions take a pointer to an
+//! `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, where
+//! `ATOMIC_SCRATCH_SIZE` comes from `workgroup::scratch`: usually
 //! `atomic_scratch` itself, or your own array of that exact type. They run in
 //! compute shaders only.
 //!
 //! To use a region of `atomic_scratch`, collectively acquire
 //! `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
-//! `atomic_scratch_pool_acquire`, check for `ARENA_EXHAUSTED`, and pass the
-//! returned offset as `first_word`. Release the region after every invocation
-//! has finished accessing it. Acquisition and release are workgroup
+//! `atomic_scratch_pool_acquire`, check the result with `allocation_ok`, and
+//! pass the allocation's `first` as `first_word`. Release the allocation with
+//! `atomic_scratch_release` after every invocation has finished accessing it.
+//! Acquisition and release are workgroup
 //! collectives; individual invocations can call the bitset operations.
 //!
 //! ### Operations
@@ -45,7 +46,6 @@
 //!
 //! **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
-@if(unrestricted_pointer_parameters)
 import nibe_gpu::collections::bitset::{
     bitset_first_clear_in,
     bitset_mask,
@@ -54,8 +54,7 @@ import nibe_gpu::collections::bitset::{
     bitset_word_count,
     bitset_word_index
 };
-@if(unrestricted_pointer_parameters)
-import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
+import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 
 /// Sets bit `bit` of the bitset whose first word is `(*words)[first_word]`.
 /// Returns true only if this call changed the bit from clear to set.
@@ -70,13 +69,11 @@ import nibe_gpu::workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 /// @unstable
 ///
 /// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_set(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     first_word: u32,
@@ -99,13 +96,11 @@ public fn bitset_try_set(
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 /// @unstable
 ///
 /// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
-@if(unrestricted_pointer_parameters)
 public fn bitset_try_clear(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     first_word: u32,
@@ -134,13 +129,11 @@ public fn bitset_try_clear(
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 /// @unstable
 ///
 /// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim_in_word(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     at: u32,
@@ -195,13 +188,11 @@ public fn bitset_claim_in_word(
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 /// @unstable
 ///
 /// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
-@if(unrestricted_pointer_parameters)
 public fn bitset_claim(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,
     first_word: u32,
@@ -248,13 +239,11 @@ public fn bitset_claim(
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
-/// at once. Compute stage only. Requires the WESL flag
-/// `unrestricted_pointer_parameters`.
+/// at once. Compute stage only.
 ///
 /// @unstable
 ///
 /// **Unstable API:** may change incompatibly in any release. It takes workgroup storage the way `nibe_gpu::collectives::raw::histogram` does, which may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
-@if(unrestricted_pointer_parameters)
 @must_use
 public fn bitset_count(
     words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>,

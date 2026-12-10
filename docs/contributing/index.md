@@ -31,30 +31,38 @@ For example, `src/shaders/math/integer/division.wesl.j2` produces
 `shaders/math/integer/division.wesl`. Its functions are imported as
 `nibe_gpu::math::integer::division::div_ceil_u32`, with other suffixes for other types.
 Tests live beside the
-template in family-specific files such as `div_ceil.test.wesl.j2` and are excluded
-from the generated library.
+template in family-specific files such as `div_ceil.test.wesl.j2`. They render
+beside the library as `shaders/**/*.test.wesl`, which the published packages
+leave out.
 
 Use Rust and Cargo to build the tooling. Run commands from the repository root
 or a directory beneath it; Nibe discovers the root automatically. Dependencies
-are pinned in `Cargo.lock`.
+are pinned in `Cargo.lock`. Shader tests run with the
+[niffer](https://github.com/phayes/niffer) command-line tool. Install it with:
+
+```sh
+cargo install --locked --git https://github.com/phayes/niffer niffer
+```
 
 ```sh
 cargo run --locked -- generate
 cargo run --locked -- check
 cargo run --locked -- doc
-cargo run --locked -- test
+niffer check
+niffer test
 ```
 
-`generate` updates the committed shaders. `check` rejects stale output and
-compiles shader tests and consumer fixtures without a GPU. `check --tint` also
-compiles them with a local build of Tint, Chrome's WGSL compiler; see
+`generate` updates the committed shaders and rendered tests. `check` rejects
+stale output, checks doc tags and links the consumer fixtures without a GPU.
+`check --tint` also compiles the library and fixtures with a local build of Tint, Chrome's WGSL compiler; see
 [checking with a local Tint
 build](architecture.md#checking-with-a-local-tint-build). `doc` renders the
 current library templates into the Markdown reference under
 `docs/lib/`. Regenerate that reference when public contracts or variants change.
-`test` executes the shader tests and requires a GPU. It renders the current templates itself, so
-it can run before generation. See [writing tests](testing.md) for interpreting
-results, including a run where no GPU is available.
+`niffer check` validates every shader test and fixture with Naga without a GPU;
+`niffer test` also runs the tests and requires a GPU. Both read the generated
+files, so run `generate` first. See [writing tests](testing.md) for
+interpreting results, including a run where no GPU is available.
 
 ## Add or change a function
 
@@ -86,8 +94,8 @@ library together.
 ## Compose algorithms that use scratch
 
 Follow [writing collectives](collectives.md) to choose scratch regions, preserve
-state across nested calls, and synchronize reuse. Declare the pools each
-function reaches and test that parent state survives its callees.
+state across nested calls, and synchronize reuse. Document how much scratch each
+function needs and test that parent state survives its callees.
 
 ## Check your change
 
@@ -98,10 +106,14 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo run --locked -- check
-cargo run --locked -- test
+niffer check
+niffer test
 ```
 
-`cargo test` and `nibe test` both need a GPU adapter. CI runs them on Mesa's
+`cargo test` and `niffer test` both need a GPU adapter. Rust GPU tests that
+need WGSL's `unrestricted_pointer_parameters` are ignored until released Naga
+supports it ([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158));
+niffer runs the shader tests on a wgpu fork that does. CI runs them on Mesa's
 lavapipe software Vulkan driver; on Linux, install `mesa-vulkan-drivers` and
 set `WGPU_BACKEND=vulkan` to reproduce that run. Compilation checks do not
 replace GPU correctness tests. Report which checks ran

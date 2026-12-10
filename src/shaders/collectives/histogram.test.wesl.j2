@@ -7,9 +7,9 @@ import nibe_gpu::collections::workgroup::bitset::{
     bitset_claim, bitset_count, bitset_create, bitset_destroy, bitset_ok,
 };
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
-import nibe_gpu::workgroup::arena::ARENA_EXHAUSTED;
-import nibe_gpu::workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
-import nibe_gpu::workgroup::scratch::{
+import workgroup::arena::allocation_ok;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{
     ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE, atomic_scratch, atomic_scratch_acquire,
     atomic_scratch_max_missing, atomic_scratch_release,
 };
@@ -36,7 +36,7 @@ fn test_histogram_default_nested_counts_and_claims(ctx: WorkgroupContext) -> vec
             histogram_add(inner, ctx.index % 3u);
             histogram_finish(inner, ctx);
             let range = histogram_read(inner, 2u);
-            result.x = outer.first == 0u && inner.first == 8u
+            result.x = outer.region.first == 0u && inner.region.first == 8u
                 && range.count == 2u * (WORKGROUP_SIZE / 3u)
                 && range.start == 2u * (WORKGROUP_SIZE - WORKGROUP_SIZE / 3u);
             histogram_release(inner, ctx);
@@ -53,7 +53,7 @@ fn test_histogram_default_nested_counts_and_claims(ctx: WorkgroupContext) -> vec
         result.z = reduce_sum_u32(u32(in_range), ctx) == WORKGROUP_SIZE;
         workgroupBarrier();
         // Each bin's cursor, just after the counts, has counted its claims.
-        result.w = atomicLoad(&atomic_scratch[outer.first + 4u + digit]) == kept.count;
+        result.w = atomicLoad(&atomic_scratch[outer.region.first + 4u + digit]) == kept.count;
         workgroupBarrier();
         histogram_release(outer, ctx);
     }
@@ -66,8 +66,8 @@ fn test_histogram_default_nested_counts_and_claims(ctx: WorkgroupContext) -> vec
 fn test_histogram_default_create_fails_without_room(ctx: WorkgroupContext) -> vec3u {
     let h = histogram_create(24u, ctx);
     let whole = atomic_scratch_acquire(40u, ctx);
-    if whole != ARENA_EXHAUSTED { atomic_scratch_release(whole, ctx); }
-    return vec3u(h.first, atomic_scratch_max_missing(ctx), whole);
+    if allocation_ok(whole) { atomic_scratch_release(whole, ctx); }
+    return vec3u(h.region.first, atomic_scratch_max_missing(ctx), whole.first);
 }
 
 // A histogram at the stack end of `atomic_scratch` and a bitset at its pool
@@ -84,7 +84,7 @@ fn test_histogram_default_coexists_with_a_pool_collection(ctx: WorkgroupContext)
         let counted = histogram(h, bin, bin, ctx);
         let claimed = bitset_claim(flags, ctx.index % 64u);
         workgroupBarrier();
-        result.x = h.first == 0u && flags.first_word == 62u;
+        result.x = h.region.first == 0u && flags.region.first == 62u;
         result.y = counted.count == (WORKGROUP_SIZE - bin + 7u) / 8u
             && histogram_read(h, bin).count == counted.count;
         let winners = reduce_sum_u32(u32(claimed != bitset_none), ctx);
