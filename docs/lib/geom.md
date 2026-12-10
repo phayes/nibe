@@ -2795,7 +2795,7 @@ A plane is a flat surface extending without an edge. Its `normal` points
 perpendicular to the surface, and its `offset` sets its position. For a
 point `p`, `dot(normal, p) + offset` is zero on the plane, positive on the side the
 normal points to, and negative on the other side. With a unit normal, this
-value is the signed distance from the plane. A unit normal has length 1.
+value is the signed distance from the plane.
 With any other nonzero normal, the value is that distance multiplied by
 the normal's length; use `plane_normalize_vec3f` when you need true distances.
 
@@ -4646,10 +4646,8 @@ public fn triangle_ray_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, origin: 
 
 ### triangle_segment_crossing_grid_i32
 
-Returns how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`,
-on integer grid coordinates: `1` when it crosses the triangle, `0` when it
-only touches it, and `-1` when they share no point. The triangle includes
-its edges and corners.
+Classifies how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`
+on integer grid coordinates. The triangle includes its edges and corners.
 
 - `1`, **crossing**: `p0` and `p1` lie strictly on opposite sides of the
   triangle's plane, and the segment passes strictly through the triangle's interior.

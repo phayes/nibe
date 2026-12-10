@@ -31,8 +31,7 @@
 //!
 //! Notes:
 //!
-//! - Names end in `_f32`, `_vec2f`, `_vec3f` or `_vec4f`; vector components are separate
-//!   statistics sharing one `count`.
+//! - Vector components are separate statistics sharing one `count`.
 //! - For the mean and variance, convert with `online_moments_to_stats` and use the functions in
 //!   `nibe_gpu::stats::online`.
 //! - Accuracy drops when the mean is large compared with the spread; see the accuracy guide in

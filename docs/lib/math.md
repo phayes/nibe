@@ -3842,8 +3842,7 @@ public fn gcd_u32(a: u32, b: u32) -> u32
 ```
 
 Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder: the amount left over after dividing
-unsigned 32-bit integers. In testing, this affected constants of
+incorrect results for `u32` remainder. In testing, this affected constants of
 `4294967168` or more used as the value being divided; values computed while
 the shader runs were not affected.
 This function uses remainder, but no wrong result has been observed for it.
@@ -3881,8 +3880,7 @@ public fn gcd_vec2u(a: vec2u, b: vec2u) -> vec2u
 Works on each component separately.
 
 Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder: the amount left over after dividing
-unsigned 32-bit integers. In testing, this affected constants of
+incorrect results for `u32` remainder. In testing, this affected constants of
 `4294967168` or more used as the value being divided; values computed while
 the shader runs were not affected.
 This function uses remainder, but no wrong result has been observed for it.
@@ -3920,8 +3918,7 @@ public fn gcd_vec3u(a: vec3u, b: vec3u) -> vec3u
 Works on each component separately.
 
 Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder: the amount left over after dividing
-unsigned 32-bit integers. In testing, this affected constants of
+incorrect results for `u32` remainder. In testing, this affected constants of
 `4294967168` or more used as the value being divided; values computed while
 the shader runs were not affected.
 This function uses remainder, but no wrong result has been observed for it.
@@ -3959,8 +3956,7 @@ public fn gcd_vec4u(a: vec4u, b: vec4u) -> vec4u
 Works on each component separately.
 
 Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder: the amount left over after dividing
-unsigned 32-bit integers. In testing, this affected constants of
+incorrect results for `u32` remainder. In testing, this affected constants of
 `4294967168` or more used as the value being divided; values computed while
 the shader runs were not affected.
 This function uses remainder, but no wrong result has been observed for it.

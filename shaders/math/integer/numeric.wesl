@@ -53,8 +53,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder: the amount left over after dividing
-/// unsigned 32-bit integers. In testing, this affected constants of
+/// incorrect results for `u32` remainder. In testing, this affected constants of
 /// `4294967168` or more used as the value being divided; values computed while
 /// the shader runs were not affected.
 /// This function uses remainder, but no wrong result has been observed for it.
@@ -112,8 +111,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder: the amount left over after dividing
-/// unsigned 32-bit integers. In testing, this affected constants of
+/// incorrect results for `u32` remainder. In testing, this affected constants of
 /// `4294967168` or more used as the value being divided; values computed while
 /// the shader runs were not affected.
 /// This function uses remainder, but no wrong result has been observed for it.
@@ -153,8 +151,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder: the amount left over after dividing
-/// unsigned 32-bit integers. In testing, this affected constants of
+/// incorrect results for `u32` remainder. In testing, this affected constants of
 /// `4294967168` or more used as the value being divided; values computed while
 /// the shader runs were not affected.
 /// This function uses remainder, but no wrong result has been observed for it.
@@ -194,8 +191,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Returns `0` when both inputs are `0`.
 ///
 /// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder: the amount left over after dividing
-/// unsigned 32-bit integers. In testing, this affected constants of
+/// incorrect results for `u32` remainder. In testing, this affected constants of
 /// `4294967168` or more used as the value being divided; values computed while
 /// the shader runs were not affected.
 /// This function uses remainder, but no wrong result has been observed for it.

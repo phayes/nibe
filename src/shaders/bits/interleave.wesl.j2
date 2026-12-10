@@ -5,7 +5,7 @@
 //! one bit from `x`, then `y`, then `z` for three components, and repeats.
 //! `interleave_2d` packs 16 bits per component into a `u32`; `interleave_3d`
 //! packs 10. The matching `deinterleave` functions recover those bits.
-//! Higher input bits are ignored, so there is no need to clear them first.
+//! Higher input bits are ignored.
 //! The `spread_bits` and `compact_bits` helpers handle one component at a time.
 //!
 //! **64-bit values**

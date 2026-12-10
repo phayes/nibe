@@ -35,8 +35,8 @@ nibe_gpu = {}
 workgroup = {}
 ```
 
-In Rust, the `wesl` crate links only packages you register in code, so also
-add both packages to the compiler's dependencies:
+In Rust, register both packages with the compiler. Your shaders import
+`workgroup` directly to set the workgroup size and context:
 
 ```rust
 let mut compiler = wesl::Compiler::default();

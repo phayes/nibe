@@ -249,7 +249,7 @@ Use conservative field/instance bounds and spatial bins to limit queries to near
 
 Start with value-level functions, following Nibe's composability pattern.
 
-```wgsl
+```wesl
 import gale_gpu::dynamics::spring::spring_step;
 import gale_gpu::collision::projection::project_blade_sample;
 import nibe_gpu::sdf::primitives::sdf_capsule_vec3f;

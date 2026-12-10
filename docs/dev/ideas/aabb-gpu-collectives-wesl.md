@@ -88,7 +88,7 @@ Each participating lane holds a different candidate. Every lane tests the same q
 
 `collectives/aabb_reduce.wesl`
 
-```wgsl
+```wesl
 import package::geometry::aabb::{Aabb, intersects};
 
 enable subgroups;
@@ -145,7 +145,7 @@ A simple baseline is a two-dimensional dispatch with one invocation per pair. Ea
 
 `kernels/intersect_matrix.wesl`
 
-```wgsl
+```wesl
 import package::geometry::aabb::{Aabb, intersects};
 
 @group(0) @binding(0)
@@ -192,7 +192,7 @@ A tile of 8 queries by 8 candidates requires only 16 distinct boxes to compute 6
 
 `kernels/intersect_tiled.wesl` (same three bindings as the dense kernel):
 
-```wgsl
+```wesl
 import package::geometry::aabb::{Aabb, intersects};
 
 @group(0) @binding(0)
@@ -295,7 +295,7 @@ fn subgroup_reserve(
 
 `kernels/intersect_collect.wesl`
 
-```wgsl
+```wesl
 import package::geometry::aabb::{Aabb, intersects};
 
 enable subgroups;
@@ -400,7 +400,7 @@ For four lanes:
 
 `collectives/aabb_cartesian.wesl`
 
-```wgsl
+```wesl
 import package::geometry::aabb::{Aabb, intersects};
 
 enable subgroups;

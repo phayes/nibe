@@ -6,7 +6,7 @@
 //! perpendicular to the surface, and its `offset` sets its position. For a
 //! point `p`, `dot(normal, p) + offset` is zero on the plane, positive on the side the
 //! normal points to, and negative on the other side. With a unit normal, this
-//! value is the signed distance from the plane. A unit normal has length 1.
+//! value is the signed distance from the plane.
 //! With any other nonzero normal, the value is that distance multiplied by
 //! the normal's length; use `plane_normalize_vec3f` when you need true distances.
 //!

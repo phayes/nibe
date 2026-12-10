@@ -9,6 +9,7 @@ create-missing = false
 [output.html]
 default-theme = "light"
 preferred-dark-theme = "light"
+theme = "docs/theme"
 additional-css = ["docs/assets/machlight.css", "docs/assets/nibe-docs.css"]
 additional-js = ["docs/assets/nibe-docs.js"]
 

@@ -29,8 +29,7 @@
 //!
 //! Notes:
 //!
-//! - Names end in `_f32`, `_vec2f`, `_vec3f` or `_vec4f`; vector components are separate
-//!   statistics sharing one `count`.
+//! - Vector components are separate statistics sharing one `count`.
 //! - Accuracy depends on how far the data sits from zero compared with its spread: the mean
 //!   divided by the standard deviation. As a rough guide from simulated, normally distributed
 //!   data (not a guarantee), the relative error of the variance is roughly:

@@ -334,7 +334,7 @@ optimization.
 
 Store each shift's N records consecutively; sort each segment by key. A `KeyId` record has an eight-byte stride. The following kernel helpers operate on this layout.
 
-```wgsl
+```wesl
 import package::spatial::shifted_morton::{KeyRange, choose_range};
 
 struct KeyId {
