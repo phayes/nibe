@@ -70,8 +70,9 @@ See [documenting function families](writing_shaders.md#group-variants)
 and [documenting structs](writing_shaders.md#document-fields) for authoring
 guidance. `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
 `target/book/`. The assets in `docs/assets/` add progressive type
-tabs without changing the Markdown output. When changing these assets, check
-keyboard navigation, fragment links, and copy controls in a browser. All
+tabs and move source links into their headings as icons, without changing the
+Markdown output. When changing these assets, check keyboard navigation, fragment
+links, and the copy and source controls in a browser. All
 variants should remain visible without JavaScript and when printing.
 
 ## Validation and GPU execution

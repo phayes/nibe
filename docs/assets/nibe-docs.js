@@ -143,12 +143,13 @@
     function initialize() {
         initializeExternalLinks();
         initializeMath();
+        // Source links go before the copy buttons so the copy status text
+        // cannot shift them. Print styles hide both.
+        initializeSourceLinks();
 
         // The printable book should always contain every specialization.
         if (window.location.pathname.endsWith("/print.html")) return;
 
-        // Source links go first so the copy status text cannot shift them.
-        initializeSourceLinks();
         initializeCopyButtons();
 
         const selectors = [];
