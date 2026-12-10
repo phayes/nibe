@@ -26,6 +26,15 @@ fn run(root: &Path, command: &str) -> Output {
         .unwrap()
 }
 
+/// Returns the source link block that follows the heading of `family`, pointing
+/// at `line` of the generated `math/example` module.
+fn family_link(line: usize, family: &str) -> String {
+    format!(
+        "<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L{line}\" \
+         title=\"View the first implementation of {family} on GitHub\">Source</a></p>"
+    )
+}
+
 fn success(output: Output) {
     assert!(
         output.status.success(),
@@ -82,6 +91,72 @@ fn generates_sections_families_and_parsed_signatures_from_current_templates() {
 }
 
 #[test]
+fn source_links_point_at_each_declaration_in_the_generated_module() {
+    let repo = fixture(SOURCE);
+    success(run(repo.path(), "generate"));
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    let generated = fs::read_to_string(repo.path().join("shaders/math/example.wesl")).unwrap();
+    let lines: Vec<_> = generated.lines().collect();
+    let base = "https://github.com/phayes/nibe/blob/master/";
+
+    // The module links to its template, which exists.
+    assert!(page.contains(&format!(
+        "## Module `math/example`\n\n<p class=\"nibe-source\"><a href=\"{base}src/shaders/math/example.wesl.j2\""
+    )));
+
+    // Each variant links to the line where its declaration, attributes
+    // included, starts in the generated module.
+    let marker = format!("<a href=\"{base}shaders/math/example.wesl#L");
+    let mut variants = 0;
+    for (index, _) in page.match_indices(&marker) {
+        let rest = &page[index + marker.len()..];
+        let (line, rest) = rest.split_once('"').unwrap();
+        let line: usize = line.parse().unwrap();
+        let title = rest
+            .split_once("title=\"")
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0;
+        let Some(name) = title
+            .strip_prefix("View ")
+            .and_then(|t| t.strip_suffix(" on GitHub"))
+            .filter(|t| !t.starts_with("the first"))
+        else {
+            continue;
+        };
+        let declaration = lines[line - 1..]
+            .iter()
+            .find(|l| !l.starts_with('@') || l.contains(" fn "))
+            .unwrap();
+        assert!(
+            declaration.contains(&format!("public fn {name}(")),
+            "{name} links to line {line}: {:?}",
+            lines[line - 1]
+        );
+        assert!(
+            line == 1 || !lines[line - 2].starts_with('@'),
+            "{name} skips an attribute"
+        );
+        variants += 1;
+    }
+    // Three scalar `example`s, nine `matrix` versions and `require_config`.
+    assert_eq!(variants, 13, "{page}");
+
+    // A family links to its version declared first in the module: the template
+    // emits `u32` first, though the reference lists `f32` first.
+    let first = lines
+        .iter()
+        .position(|l| l.contains("public fn example_"))
+        .unwrap()
+        + 1;
+    assert!(lines[first - 1].contains("example_u32"));
+    assert!(page.contains(&format!("### example\n\n{}", family_link(first, "example"))));
+}
+
+#[test]
 fn parent_module_introduces_its_own_section_before_children() {
     let repo = fixture(SOURCE);
     fs::write(
@@ -91,7 +166,11 @@ fn parent_module_introduces_its_own_section_before_children() {
     .unwrap();
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
-    assert!(page.contains("# math (unstable)\n\nParent introduction.\n\nPackage may move."));
+    assert!(page.contains(
+        "# math (unstable)\n\n<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/src/shaders/math.wesl.j2\" \
+         title=\"View the template src/shaders/math.wesl.j2 on GitHub\">Source</a></p>\n\n\
+         Parent introduction.\n\nPackage may move."
+    ));
     assert!(
         page.find("Parent introduction.").unwrap() < page.find("## Module `math/example`").unwrap()
     );
@@ -312,18 +391,24 @@ public fn steady() -> u32 { return 2u; }
     let warning = "**Unstable API:** may change incompatibly in any release.";
     // The tag line and the blank line after it are gone; the warning stays.
     assert!(!page.contains("@unstable"));
+    let template = "<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/src/shaders/math/example.wesl.j2\" title=\"View the template src/shaders/math/example.wesl.j2 on GitHub\">Source</a></p>";
     assert!(page.contains(&format!(
-        "## Module `math/example` (unstable)\n\nModule introduction.\n\n{warning} Module reason.\n\nMore introduction.\n"
+        "## Module `math/example` (unstable)\n\n{template}\n\nModule introduction.\n\n{warning} Module reason.\n\nMore introduction.\n"
     )));
     assert!(page.contains(&format!(
-        "### shaky (unstable)\n\nReturns one.\n\n{warning} Function reason.\n"
+        "### shaky (unstable)\n\n{}\n\nReturns one.\n\n{warning} Function reason.\n",
+        family_link(15, "shaky")
     )));
     assert!(page.contains(&format!(
-        "### Shaky (unstable)\n\n{warning} Struct reason.\n"
+        "### Shaky (unstable)\n\n{}\n\n{warning} Struct reason.\n",
+        family_link(22, "Shaky")
     )));
     assert!(page.contains("#### `shaky_size` (unstable)\n"));
     assert!(page.contains(&format!("{warning} Override reason.\n")));
-    assert!(page.contains("### steady\n\nReturns two.\n"));
+    assert!(page.contains(&format!(
+        "### steady\n\n{}\n\nReturns two.\n",
+        family_link(32, "steady")
+    )));
 }
 
 #[test]
@@ -400,7 +485,11 @@ public struct Plain { a: u32, b: vec3f }
 
 ## Module `math/example`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/example.wesl.j2" title="View the template src/shaders/math/example.wesl.j2 on GitHub">Source</a></p>
+
 ### Plain
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L3" title="View the first implementation of Plain on GitHub">Source</a></p>
 
 A plain struct.
 
@@ -409,6 +498,8 @@ A plain struct.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::example::Plain">
 
 #### `nibe_gpu::math::example::Plain`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L3" title="View Plain on GitHub">Source</a></p>
 
 ```wgsl
 public struct Plain {
@@ -450,6 +541,8 @@ public struct Mixed {
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
     let expected = r#"#### `nibe_gpu::math::example::Mixed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L3" title="View Mixed on GitHub">Source</a></p>
 
 ```wgsl
 @if(subgroups)
@@ -506,7 +599,10 @@ public struct Pair_{{ t.name }} {
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
     // The reference should list `i32` before `u32`, following the type order in
     // `src/types.toml`, even though the template declares the `u32` version first.
+    // The family links to the `u32` version, which comes first in the module.
     let expected = r#"### Pair
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L7" title="View the first implementation of Pair on GitHub">Source</a></p>
 
 Shared description.
 
@@ -515,6 +611,8 @@ Shared description.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::example::Pair_i32">
 
 #### `nibe_gpu::math::example::Pair_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L18" title="View Pair_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct Pair_i32 {
@@ -538,6 +636,8 @@ Fields:
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::example::Pair_u32">
 
 #### `nibe_gpu::math::example::Pair_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L7" title="View Pair_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct Pair_u32 {
@@ -685,6 +785,8 @@ public struct Layout {
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
     let expected = r#"### Layout
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L4" title="View the first implementation of Layout on GitHub">Source</a></p>
+
 Struct documentation.
 
 <div class="nibe-variants" data-family="Layout" data-axes="">
@@ -692,6 +794,8 @@ Struct documentation.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::example::Layout">
 
 #### `nibe_gpu::math::example::Layout`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L4" title="View Layout on GitHub">Source</a></p>
 
 ```wgsl
 public struct Layout {

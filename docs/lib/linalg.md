@@ -4,6 +4,8 @@
 
 ## Module `linalg/matrix`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/linalg/matrix.wesl.j2" title="View the template src/shaders/linalg/matrix.wesl.j2 on GitHub">Source</a></p>
+
 Matrix operations that WGSL lacks: [inverse](https://en.wikipedia.org/wiki/Invertible_matrix), [cofactor](https://en.wikipedia.org/wiki/Minor_%28linear_algebra%29#Cofactor_expansion_of_the_determinant) and [adjugate](https://en.wikipedia.org/wiki/Adjugate_matrix) matrices,
 [outer products](https://en.wikipedia.org/wiki/Outer_product), and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
 
@@ -11,6 +13,8 @@ WGSL already provides `determinant` and `transpose`. Matrices are
 [column-major](https://en.wikipedia.org/wiki/Row-_and_column-major_order): `m[j]` is column `j`, and constructors list columns.
 
 ### adjugate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L111" title="View the first implementation of adjugate on GitHub">Source</a></p>
 
 Returns the adjugate of `m`: the transpose of its cofactor matrix.
 
@@ -23,6 +27,8 @@ For an invertible `m`, the adjugate is `determinant(m) * inverse(m)`.
 
 #### `nibe_gpu::linalg::matrix::adjugate_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L111" title="View adjugate_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn adjugate_mat2x2f(m: mat2x2f) -> mat2x2f
@@ -34,6 +40,8 @@ public fn adjugate_mat2x2f(m: mat2x2f) -> mat2x2f
 
 #### `nibe_gpu::linalg::matrix::adjugate_mat3x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L122" title="View adjugate_mat3x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn adjugate_mat3x3f(m: mat3x3f) -> mat3x3f
@@ -44,6 +52,8 @@ public fn adjugate_mat3x3f(m: mat3x3f) -> mat3x3f
 <div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::linalg::matrix::adjugate_mat4x4f">
 
 #### `nibe_gpu::linalg::matrix::adjugate_mat4x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L136" title="View adjugate_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -59,6 +69,8 @@ every product of 3 entries and its sums stay finite.
 
 ### cofactor
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L18" title="View the first implementation of cofactor on GitHub">Source</a></p>
+
 Returns the cofactor matrix of `m`: the matrix whose entry at row `i`,
 column `j` is the determinant of `m` with row `i` and column `j` removed,
 negated when `i + j` is odd.
@@ -73,6 +85,8 @@ the adjugate; see `adjugate`.
 
 #### `nibe_gpu::linalg::matrix::cofactor_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L18" title="View cofactor_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cofactor_mat2x2f(m: mat2x2f) -> mat2x2f
@@ -83,6 +97,8 @@ public fn cofactor_mat2x2f(m: mat2x2f) -> mat2x2f
 <div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::matrix::cofactor_mat3x3f">
 
 #### `nibe_gpu::linalg::matrix::cofactor_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L39" title="View cofactor_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -99,6 +115,8 @@ winding of transformed triangles.
 
 #### `nibe_gpu::linalg::matrix::cofactor_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L62" title="View cofactor_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cofactor_mat4x4f(m: mat4x4f) -> mat4x4f
@@ -113,6 +131,8 @@ every product of 3 entries and its sums stay finite.
 
 ### cross_matrix
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L327" title="View the first implementation of cross_matrix on GitHub">Source</a></p>
+
 Returns the cross-product matrix of `v`: the matrix `k` with `k * w` equal
 to `cross(v, w)` for every `w`.
 
@@ -125,6 +145,8 @@ The matrix is skew-symmetric: `transpose(k)` is `-k`, so `w * k` equals
 
 #### `nibe_gpu::linalg::matrix::cross_matrix_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L327" title="View cross_matrix_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f
@@ -135,6 +157,8 @@ public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f
 </div>
 
 ### inverse
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L156" title="View the first implementation of inverse on GitHub">Source</a></p>
 
 Returns the inverse of `m`, so that `m * inverse(m)` is the identity.
 
@@ -156,6 +180,8 @@ For a rotation, `transpose` gives the inverse more cheaply.
 
 #### `nibe_gpu::linalg::matrix::inverse_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L156" title="View inverse_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn inverse_mat2x2f(m: mat2x2f) -> mat2x2f
@@ -166,6 +192,8 @@ public fn inverse_mat2x2f(m: mat2x2f) -> mat2x2f
 <div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::matrix::inverse_mat3x3f">
 
 #### `nibe_gpu::linalg::matrix::inverse_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L179" title="View inverse_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -181,6 +209,8 @@ every product of 3 entries and its sums stay finite.
 
 #### `nibe_gpu::linalg::matrix::inverse_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L203" title="View inverse_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn inverse_mat4x4f(m: mat4x4f) -> mat4x4f
@@ -195,6 +225,8 @@ every product of 4 entries and its sums stay finite.
 
 ### outer_product
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L215" title="View the first implementation of outer_product on GitHub">Source</a></p>
+
 Multiplying the result by a vector `v` gives `a * dot(b, v)`.
 
 <div class="nibe-variants" data-family="outer_product" data-axes="type">
@@ -202,6 +234,8 @@ Multiplying the result by a vector `v` gives `a * dot(b, v)`.
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::matrix::outer_product_mat2x2f">
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L215" title="View outer_product_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -217,6 +251,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L229" title="View outer_product_mat2x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn outer_product_mat2x3f(a: vec3f, b: vec2f) -> mat2x3f
@@ -230,6 +266,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 <div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::linalg::matrix::outer_product_mat2x4f">
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L240" title="View outer_product_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -245,6 +283,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L251" title="View outer_product_mat3x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn outer_product_mat3x2f(a: vec2f, b: vec3f) -> mat3x2f
@@ -258,6 +298,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 <div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::matrix::outer_product_mat3x3f">
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L262" title="View outer_product_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -273,6 +315,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L277" title="View outer_product_mat3x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn outer_product_mat3x4f(a: vec4f, b: vec3f) -> mat3x4f
@@ -286,6 +330,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 <div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::linalg::matrix::outer_product_mat4x2f">
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L288" title="View outer_product_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -301,6 +347,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L299" title="View outer_product_mat4x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn outer_product_mat4x3f(a: vec3f, b: vec4f) -> mat4x3f
@@ -314,6 +362,8 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 <div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::linalg::matrix::outer_product_mat4x4f">
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L310" title="View outer_product_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

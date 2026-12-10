@@ -91,10 +91,28 @@ body:has(main .nibe-variants) #mdbook-sidebar .header-item .header-item > .chapt
     cursor: pointer;
 }
 
-.nibe-copy-name:hover {
+.nibe-source-link {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin-left: 0.5em;
+    padding: 0.3em;
+    border-radius: 0.2em;
+    color: var(--links, #20609f);
+}
+
+/* Before the script runs, a source link is a small line under its heading. */
+p.nibe-source {
+    margin-top: -0.5em;
+    font-size: 0.85em;
+}
+
+.nibe-copy-name:hover,
+.nibe-source-link:hover {
     background: var(--theme-hover, #eee);
 }
 
+.nibe-source-link:focus-visible,
 .nibe-copy-name:focus-visible {
     outline: 2px solid var(--links, #20609f);
     outline-offset: 2px;
@@ -118,7 +136,7 @@ body:has(main .nibe-variants) #mdbook-sidebar .header-item .header-item > .chapt
 }
 
 @media print {
-    .nibe-copy-name, .nibe-copy-status {
+    .nibe-copy-name, .nibe-copy-status, .nibe-source, .nibe-source-link {
         display: none;
     }
 }

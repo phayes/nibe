@@ -4,6 +4,8 @@
 
 ## Module `diff/stencil`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/diff/stencil.wesl.j2" title="View the template src/shaders/diff/stencil.wesl.j2 on GitHub">Source</a></p>
+
 Finite-difference stencils on a regular grid, computed from neighbour
 samples that you have already loaded or evaluated.
 
@@ -93,6 +95,8 @@ first if `p` can be there.
 
 ### central_curl
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L236" title="View the first implementation of central_curl on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_curl" data-axes="type">
@@ -100,6 +104,8 @@ Every component of `spacing` must be positive.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_2d">
 
 #### `nibe_gpu::diff::stencil::central_curl_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L236" title="View central_curl_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -118,6 +124,8 @@ right and y up, it is positive where the field turns counter-clockwise.
 
 #### `nibe_gpu::diff::stencil::central_curl_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L258" title="View central_curl_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn central_curl_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y_plus: vec3f, z_minus: vec3f, z_plus: vec3f, spacing: vec3f) -> vec3f
@@ -133,6 +141,8 @@ values at the six neighbours:
 
 ### central_divergence
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L189" title="View the first implementation of central_divergence on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_divergence" data-axes="type">
@@ -140,6 +150,8 @@ Every component of `spacing` must be positive.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_2d">
 
 #### `nibe_gpu::diff::stencil::central_divergence_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L189" title="View central_divergence_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -158,6 +170,8 @@ Only the x components of `x_minus` and `x_plus`, and the y components of
 
 #### `nibe_gpu::diff::stencil::central_divergence_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L211" title="View central_divergence_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn central_divergence_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y_plus: vec3f, z_minus: vec3f, z_plus: vec3f, spacing: vec3f) -> f32
@@ -175,6 +189,8 @@ components of the y and z samples, affect the result.
 
 ### central_gradient
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L91" title="View the first implementation of central_gradient on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_gradient" data-axes="type">
@@ -182,6 +198,8 @@ Every component of `spacing` must be positive.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_2d">
 
 #### `nibe_gpu::diff::stencil::central_gradient_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L91" title="View central_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -198,6 +216,8 @@ same along y.
 
 #### `nibe_gpu::diff::stencil::central_gradient_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L110" title="View central_gradient_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn central_gradient_3d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, z_minus: f32, z_plus: f32, spacing: vec3f) -> vec3f
@@ -213,6 +233,8 @@ same along y and z.
 
 ### central_laplacian
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L134" title="View the first implementation of central_laplacian on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 Each axis's term, and their sum, must stay finite. Dividing by `spacing²`
@@ -223,6 +245,8 @@ can overflow when the spacing is tiny and the samples differ greatly.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_2d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L134" title="View central_laplacian_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -238,6 +262,8 @@ centre and its four neighbours: the sum over both axes of
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_3d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L161" title="View central_laplacian_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

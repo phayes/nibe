@@ -4,6 +4,8 @@
 
 ## Module `bits/field`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/field.wesl.j2" title="View the template src/shaders/bits/field.wesl.j2 on GitHub">Source</a></p>
+
 Reorder bytes and bits, count whether set bits are odd or even, and select or
 remove the lowest set bit in unsigned integers.
 
@@ -16,6 +18,8 @@ bit counts so each component can use a different count.
 
 ### clear_lowest_set
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L298" title="View the first implementation of clear_lowest_set on GitHub">Source</a></p>
+
 Returns `value` with its rightmost `1` bit changed to `0`, leaving all other
 bits unchanged. For example, `0x58` (binary `0101_1000`) returns `0x50`
 (binary `0101_0000`). Returns `0` when `value` is `0` or has only one `1` bit.
@@ -25,6 +29,8 @@ bits unchanged. For example, `0x58` (binary `0101_1000`) returns `0x50`
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::bits::field::clear_lowest_set_u32">
 
 #### `nibe_gpu::bits::field::clear_lowest_set_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L298" title="View clear_lowest_set_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -36,6 +42,8 @@ public fn clear_lowest_set_u32(value: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::field::clear_lowest_set_vec2u">
 
 #### `nibe_gpu::bits::field::clear_lowest_set_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L312" title="View clear_lowest_set_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -50,6 +58,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::clear_lowest_set_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L326" title="View clear_lowest_set_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn clear_lowest_set_vec3u(value: vec3u) -> vec3u
@@ -62,6 +72,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::field::clear_lowest_set_vec4u">
 
 #### `nibe_gpu::bits::field::clear_lowest_set_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L340" title="View clear_lowest_set_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -76,6 +88,8 @@ Works on each component separately.
 
 ### isolate_lowest_set
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L244" title="View the first implementation of isolate_lowest_set on GitHub">Source</a></p>
+
 Returns `value` with only its rightmost `1` bit kept; all other bits become
 `0`. For example, `0x58` (binary `0101_1000`) returns `0x08` (binary `0000_1000`).
 Returns `0` when `value` is `0`.
@@ -85,6 +99,8 @@ Returns `0` when `value` is `0`.
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::bits::field::isolate_lowest_set_u32">
 
 #### `nibe_gpu::bits::field::isolate_lowest_set_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L244" title="View isolate_lowest_set_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -96,6 +112,8 @@ public fn isolate_lowest_set_u32(value: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::field::isolate_lowest_set_vec2u">
 
 #### `nibe_gpu::bits::field::isolate_lowest_set_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L258" title="View isolate_lowest_set_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -110,6 +128,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::isolate_lowest_set_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L272" title="View isolate_lowest_set_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn isolate_lowest_set_vec3u(value: vec3u) -> vec3u
@@ -122,6 +142,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::field::isolate_lowest_set_vec4u">
 
 #### `nibe_gpu::bits::field::isolate_lowest_set_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L286" title="View isolate_lowest_set_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -136,6 +158,8 @@ Works on each component separately.
 
 ### parity
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L198" title="View the first implementation of parity on GitHub">Source</a></p>
+
 Returns `1` if `value` contains an odd number of `1` bits, or `0` if it contains
 an even number. For example, `0x7`
 (binary `111`) returns `1`, while `0x3` (binary `11`) and `0` both return `0`.
@@ -145,6 +169,8 @@ an even number. For example, `0x7`
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::bits::field::parity_u32">
 
 #### `nibe_gpu::bits::field::parity_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L198" title="View parity_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -156,6 +182,8 @@ public fn parity_u32(value: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::field::parity_vec2u">
 
 #### `nibe_gpu::bits::field::parity_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L210" title="View parity_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -170,6 +198,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::parity_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L222" title="View parity_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn parity_vec3u(value: vec3u) -> vec3u
@@ -183,6 +213,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::parity_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L234" title="View parity_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn parity_vec4u(value: vec4u) -> vec4u
@@ -195,6 +227,8 @@ Works on each component separately.
 </div>
 
 ### reverse_low_bits
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L97" title="View the first implementation of reverse_low_bits on GitHub">Source</a></p>
 
 Returns `value` with its lowest `count` bits in reverse order. Bit positions
 start at `0` for the rightmost bit. Bits at position `count` and above are
@@ -215,6 +249,8 @@ reverses all 32 bits.
 
 #### `nibe_gpu::bits::field::reverse_low_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L97" title="View reverse_low_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn reverse_low_bits_u32(value: u32, count: u32) -> u32
@@ -225,6 +261,8 @@ public fn reverse_low_bits_u32(value: u32, count: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::field::reverse_low_bits_vec2u">
 
 #### `nibe_gpu::bits::field::reverse_low_bits_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L125" title="View reverse_low_bits_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -239,6 +277,8 @@ Reverses each component using the matching component of `count`.
 
 #### `nibe_gpu::bits::field::reverse_low_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L153" title="View reverse_low_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn reverse_low_bits_vec3u(value: vec3u, count: vec3u) -> vec3u
@@ -251,6 +291,8 @@ Reverses each component using the matching component of `count`.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::field::reverse_low_bits_vec4u">
 
 #### `nibe_gpu::bits::field::reverse_low_bits_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L181" title="View reverse_low_bits_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -265,6 +307,8 @@ Reverses each component using the matching component of `count`.
 
 ### swap_bytes
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L27" title="View the first implementation of swap_bytes on GitHub">Source</a></p>
+
 Returns `value` with its four bytes in reverse order. The order of bits
 within each byte stays the same. For example,
 `0x12345678` returns `0x78563412`. Use this to swap between little-endian and
@@ -276,6 +320,8 @@ big-endian byte order when reading or writing data.
 
 #### `nibe_gpu::bits::field::swap_bytes_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L27" title="View swap_bytes_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn swap_bytes_u32(value: u32) -> u32
@@ -286,6 +332,8 @@ public fn swap_bytes_u32(value: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::field::swap_bytes_vec2u">
 
 #### `nibe_gpu::bits::field::swap_bytes_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L43" title="View swap_bytes_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -300,6 +348,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::swap_bytes_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L59" title="View swap_bytes_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn swap_bytes_vec3u(value: vec3u) -> vec3u
@@ -313,6 +363,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::field::swap_bytes_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl#L75" title="View swap_bytes_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn swap_bytes_vec4u(value: vec4u) -> vec4u
@@ -325,6 +377,8 @@ Works on each component separately.
 </div>
 
 ## Module `bits/float/classify`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/classify.wesl.j2" title="View the template src/shaders/bits/float/classify.wesl.j2 on GitHub">Source</a></p>
 
 Classification of `f32` values by their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit pattern.
 
@@ -347,6 +401,8 @@ bits through arithmetic, or that subnormals are not flushed to zero.
 
 ### is_finite_bits
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L393" title="View the first implementation of is_finite_bits on GitHub">Source</a></p>
+
 A finite encoding has at least one exponent bit clear: zero, subnormal, or
 normal, with either sign. NaNs and infinities do not match.
 
@@ -357,6 +413,8 @@ Uses only integer operations.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::bits::float::classify::is_finite_bits_f32">
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L393" title="View is_finite_bits_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -382,6 +440,8 @@ use the `u32` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L481" title="View is_finite_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_finite_bits_u32(bits: u32) -> bool
@@ -397,6 +457,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::classify::is_finite_bits_vec2f">
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L417" title="View is_finite_bits_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -422,6 +484,8 @@ use the `vec2u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L501" title="View is_finite_bits_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_finite_bits_vec2u(bits: vec2u) -> vec2<bool>
@@ -437,6 +501,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::bits::float::classify::is_finite_bits_vec3f">
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L441" title="View is_finite_bits_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -462,6 +528,8 @@ use the `vec3u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L521" title="View is_finite_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_finite_bits_vec3u(bits: vec3u) -> vec3<bool>
@@ -477,6 +545,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::bits::float::classify::is_finite_bits_vec4f">
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L465" title="View is_finite_bits_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -502,6 +572,8 @@ use the `vec4u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_finite_bits_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L541" title="View is_finite_bits_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_finite_bits_vec4u(bits: vec4u) -> vec4<bool>
@@ -518,6 +590,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 ### is_inf_bits
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L217" title="View the first implementation of is_inf_bits on GitHub">Source</a></p>
+
 An infinity encoding has every exponent bit set and a zero mantissa.
 Positive and negative infinity both match.
 
@@ -528,6 +602,8 @@ Uses only integer operations.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::bits::float::classify::is_inf_bits_f32">
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L217" title="View is_inf_bits_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -553,6 +629,8 @@ use the `u32` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L305" title="View is_inf_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_inf_bits_u32(bits: u32) -> bool
@@ -568,6 +646,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::classify::is_inf_bits_vec2f">
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L241" title="View is_inf_bits_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -593,6 +673,8 @@ use the `vec2u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L325" title="View is_inf_bits_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_inf_bits_vec2u(bits: vec2u) -> vec2<bool>
@@ -608,6 +690,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::bits::float::classify::is_inf_bits_vec3f">
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L265" title="View is_inf_bits_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -633,6 +717,8 @@ use the `vec3u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L345" title="View is_inf_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_inf_bits_vec3u(bits: vec3u) -> vec3<bool>
@@ -648,6 +734,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::bits::float::classify::is_inf_bits_vec4f">
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L289" title="View is_inf_bits_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -673,6 +761,8 @@ use the `vec4u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_inf_bits_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L365" title="View is_inf_bits_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_inf_bits_vec4u(bits: vec4u) -> vec4<bool>
@@ -689,6 +779,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 ### is_nan_bits
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L41" title="View the first implementation of is_nan_bits on GitHub">Source</a></p>
+
 A NaN encoding has every exponent bit set and a nonzero mantissa. Either
 sign matches, and quiet and signalling NaNs both match.
 
@@ -699,6 +791,8 @@ Uses only integer operations.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::bits::float::classify::is_nan_bits_f32">
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L41" title="View is_nan_bits_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -724,6 +818,8 @@ use the `u32` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L129" title="View is_nan_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_nan_bits_u32(bits: u32) -> bool
@@ -739,6 +835,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::classify::is_nan_bits_vec2f">
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L65" title="View is_nan_bits_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -764,6 +862,8 @@ use the `vec2u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L149" title="View is_nan_bits_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_nan_bits_vec2u(bits: vec2u) -> vec2<bool>
@@ -779,6 +879,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::bits::float::classify::is_nan_bits_vec3f">
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L89" title="View is_nan_bits_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -804,6 +906,8 @@ use the `vec3u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L169" title="View is_nan_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_nan_bits_vec3u(bits: vec3u) -> vec3<bool>
@@ -819,6 +923,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::bits::float::classify::is_nan_bits_vec4f">
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L113" title="View is_nan_bits_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -844,6 +950,8 @@ use the `vec4u` variant. See
 
 #### `nibe_gpu::bits::float::classify::is_nan_bits_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L189" title="View is_nan_bits_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_nan_bits_vec4u(bits: vec4u) -> vec4<bool>
@@ -860,6 +968,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 ### is_subnormal_bits
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L563" title="View the first implementation of is_subnormal_bits on GitHub">Source</a></p>
+
 A subnormal encoding has every exponent bit clear and a nonzero mantissa,
 with either sign. Zero is not subnormal.
 
@@ -870,6 +980,8 @@ Uses only integer operations.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::bits::float::classify::is_subnormal_bits_f32">
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L563" title="View is_subnormal_bits_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -889,6 +1001,8 @@ subnormals survive arithmetic without being flushed to zero.
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L633" title="View is_subnormal_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_subnormal_bits_u32(bits: u32) -> bool
@@ -904,6 +1018,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::classify::is_subnormal_bits_vec2f">
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L581" title="View is_subnormal_bits_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -923,6 +1039,8 @@ subnormals survive arithmetic without being flushed to zero.
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L655" title="View is_subnormal_bits_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_subnormal_bits_vec2u(bits: vec2u) -> vec2<bool>
@@ -938,6 +1056,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::bits::float::classify::is_subnormal_bits_vec3f">
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L599" title="View is_subnormal_bits_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -957,6 +1077,8 @@ subnormals survive arithmetic without being flushed to zero.
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L677" title="View is_subnormal_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_subnormal_bits_vec3u(bits: vec3u) -> vec3<bool>
@@ -972,6 +1094,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::bits::float::classify::is_subnormal_bits_vec4f">
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L617" title="View is_subnormal_bits_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -991,6 +1115,8 @@ subnormals survive arithmetic without being flushed to zero.
 
 #### `nibe_gpu::bits::float::classify::is_subnormal_bits_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl#L699" title="View is_subnormal_bits_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_subnormal_bits_vec4u(bits: vec4u) -> vec4<bool>
@@ -1007,6 +1133,8 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 ## Module `bits/float/compare`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/compare.wesl.j2" title="View the template src/shaders/bits/float/compare.wesl.j2 on GitHub">Source</a></p>
+
 Comparison of `f32` values stored as their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit patterns.
 
 `same_value_bits` tells whether two `f32` encodings hold the same value, using
@@ -1016,6 +1144,8 @@ treats [subnormals](https://en.wikipedia.org/wiki/Subnormal_number) or the [sign
 use `==`.
 
 ### same_value_bits
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl#L28" title="View the first implementation of same_value_bits on GitHub">Source</a></p>
 
 Two encodings match when their bits are identical, or when both are zeros:
 `0x00000000` (`+0.0`) matches `0x80000000` (`-0.0`). Every other pair is unequal.
@@ -1037,6 +1167,8 @@ Uses only integer operations.
 
 #### `nibe_gpu::bits::float::compare::same_value_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl#L28" title="View same_value_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn same_value_bits_u32(a: u32, b: u32) -> bool
@@ -1049,6 +1181,8 @@ Returns `true` when `a` and `b` encode the same `f32` value.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::float::compare::same_value_bits_vec2u">
 
 #### `nibe_gpu::bits::float::compare::same_value_bits_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl#L55" title="View same_value_bits_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1066,6 +1200,8 @@ are equal.
 
 #### `nibe_gpu::bits::float::compare::same_value_bits_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl#L82" title="View same_value_bits_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn same_value_bits_vec3u(a: vec3u, b: vec3u) -> vec3<bool>
@@ -1081,6 +1217,8 @@ are equal.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::float::compare::same_value_bits_vec4u">
 
 #### `nibe_gpu::bits::float::compare::same_value_bits_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl#L109" title="View same_value_bits_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1098,6 +1236,8 @@ are equal.
 
 ## Module `bits/float/ordered`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ordered.wesl.j2" title="View the template src/shaders/bits/float/ordered.wesl.j2 on GitHub">Source</a></p>
+
 Order-preserving integer encoding of `f32` values: `encode_ordered` and `decode_ordered`.
 
 `encode_ordered` turns a float into a `u32` key whose unsigned integer order follows the
@@ -1112,6 +1252,8 @@ flush a [subnormal](https://en.wikipedia.org/wiki/Subnormal_number) to zero when
 a zero. Normal values always keep their bits; subnormals and zeros may not.
 
 ### decode_ordered
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L169" title="View the first implementation of decode_ordered on GitHub">Source</a></p>
 
 Decodes a key from `encode_ordered` back into its float value.
 
@@ -1133,6 +1275,8 @@ guarantee that such an `f32` result keeps its bits.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L169" title="View decode_ordered_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn decode_ordered_f32(key: u32) -> f32
@@ -1143,6 +1287,8 @@ public fn decode_ordered_f32(key: u32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::ordered::decode_ordered_vec2f">
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L194" title="View decode_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1157,6 +1303,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L219" title="View decode_ordered_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn decode_ordered_vec3f(key: vec3u) -> vec3f
@@ -1170,6 +1318,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L244" title="View decode_ordered_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn decode_ordered_vec4f(key: vec4u) -> vec4f
@@ -1182,6 +1332,8 @@ Works on each component separately.
 </div>
 
 ### encode_ordered
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L39" title="View the first implementation of encode_ordered on GitHub">Source</a></p>
 
 Encodes `value` as an unsigned key whose integer order follows numeric order.
 
@@ -1211,6 +1363,8 @@ sentinels: `0x00000000` sorts below every finite key and `0xffffffff` above.
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L39" title="View encode_ordered_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn encode_ordered_f32(value: f32) -> u32
@@ -1221,6 +1375,8 @@ public fn encode_ordered_f32(value: f32) -> u32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::ordered::encode_ordered_vec2f">
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L74" title="View encode_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1235,6 +1391,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L109" title="View encode_ordered_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn encode_ordered_vec3f(value: vec3f) -> vec3u
@@ -1247,6 +1405,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::bits::float::ordered::encode_ordered_vec4f">
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L144" title="View encode_ordered_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1261,6 +1421,8 @@ Works on each component separately.
 
 ## Module `bits/float/ulp`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ulp.wesl.j2" title="View the template src/shaders/bits/float/ulp.wesl.j2 on GitHub">Source</a></p>
+
 Move floating-point values up or down in small, exact steps with `ulp_step`.
 
 A ULP (unit in the last place) is the gap between neighbouring `f32`
@@ -1273,6 +1435,8 @@ that preserve subnormals and those that replace them with zero, including
 when fast math is enabled. A zero result may have either sign.
 
 ### ulp_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L40" title="View the first implementation of ulp_step on GitHub">Source</a></p>
 
 Returns `value` moved up by `steps` when positive, or down by its absolute
 count when negative. Zero steps leave a normal value unchanged and turn
@@ -1303,6 +1467,8 @@ largest finite `f32` (bit pattern `0x7f7fffff`) or below its negation.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L40" title="View ulp_step_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ulp_step_f32(value: f32, steps: i32) -> f32
@@ -1313,6 +1479,8 @@ public fn ulp_step_f32(value: f32, steps: i32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::bits::float::ulp::ulp_step_vec2f">
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L85" title="View ulp_step_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1327,6 +1495,8 @@ Moves each component by the matching component of `steps`.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L134" title="View ulp_step_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ulp_step_vec3f(value: vec3f, steps: vec3i) -> vec3f
@@ -1340,6 +1510,8 @@ Moves each component by the matching component of `steps`.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L183" title="View ulp_step_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ulp_step_vec4f(value: vec4f, steps: vec4i) -> vec4f
@@ -1352,6 +1524,8 @@ Moves each component by the matching component of `steps`.
 </div>
 
 ## Module `bits/interleave`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/interleave.wesl.j2" title="View the template src/shaders/bits/interleave.wesl.j2 on GitHub">Source</a></p>
 
 Combine two or three unsigned components by alternating their bits, or
 separate a combined value back into its components.
@@ -1383,6 +1557,8 @@ values whose high words are equal.
 
 ### compact_bits_2d
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L62" title="View the first implementation of compact_bits_2d on GitHub">Source</a></p>
+
 Returns the even bits of `value` packed into the low 16 bits.
 Bit `2 * i` moves to bit `i`: for example, `0x5` becomes `0x3`.
 
@@ -1400,6 +1576,8 @@ Compacting a value returned by `spread_bits_2d` recovers the original low
 
 #### `nibe_gpu::bits::interleave::compact_bits_2d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L62" title="View compact_bits_2d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn compact_bits_2d(value: u32) -> u32
@@ -1410,6 +1588,8 @@ public fn compact_bits_2d(value: u32) -> u32
 </div>
 
 ### compact_bits_2d_64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L210" title="View the first implementation of compact_bits_2d_64 on GitHub">Source</a></p>
 
 Returns the even bits of a 64-bit `value` packed into a `u32`.
 Input bits `0`, `2`, ..., `62` become output bits `0` to `31`, in order.
@@ -1425,6 +1605,8 @@ It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
 
 #### `nibe_gpu::bits::interleave::compact_bits_2d_64`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L210" title="View compact_bits_2d_64 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn compact_bits_2d_64(value: U64) -> u32
@@ -1435,6 +1617,8 @@ public fn compact_bits_2d_64(value: U64) -> u32
 </div>
 
 ### compact_bits_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L100" title="View the first implementation of compact_bits_3d on GitHub">Source</a></p>
 
 Returns bits `0`, `3`, ..., `27` of `value` packed into the low 10 bits.
 Bit `3 * i` moves to bit `i`: for example, `0x9` becomes `0x3`.
@@ -1454,6 +1638,8 @@ Compacting a value returned by `spread_bits_3d` recovers the original low
 
 #### `nibe_gpu::bits::interleave::compact_bits_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L100" title="View compact_bits_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn compact_bits_3d(value: u32) -> u32
@@ -1464,6 +1650,8 @@ public fn compact_bits_3d(value: u32) -> u32
 </div>
 
 ### compact_bits_3d_64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L257" title="View the first implementation of compact_bits_3d_64 on GitHub">Source</a></p>
 
 Returns bits `0`, `3`, ..., `60` of a 64-bit `value` packed into a `u32`.
 The selected bits become output bits `0` to `20`, in order; higher output
@@ -1479,6 +1667,8 @@ It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
 
 #### `nibe_gpu::bits::interleave::compact_bits_3d_64`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L257" title="View compact_bits_3d_64 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn compact_bits_3d_64(value: U64) -> u32
@@ -1490,11 +1680,15 @@ public fn compact_bits_3d_64(value: U64) -> u32
 
 ### deinterleave
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L154" title="View the first implementation of deinterleave on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="deinterleave" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::interleave::deinterleave_2d">
 
 #### `nibe_gpu::bits::interleave::deinterleave_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L154" title="View deinterleave_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1519,6 +1713,8 @@ of each original component. Interleaving this function's result recovers
 
 #### `nibe_gpu::bits::interleave::deinterleave_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L172" title="View deinterleave_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn deinterleave_3d(value: u32) -> vec3u
@@ -1542,11 +1738,15 @@ only bits `0` to `29` of `value`.
 
 ### deinterleave_64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L304" title="View the first implementation of deinterleave_64 on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="deinterleave_64" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::interleave::deinterleave_2d_64">
 
 #### `nibe_gpu::bits::interleave::deinterleave_2d_64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L304" title="View deinterleave_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1566,6 +1766,8 @@ Calling `interleave_2d_64` on this result recovers `value` unchanged.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::bits::interleave::deinterleave_3d_64">
 
 #### `nibe_gpu::bits::interleave::deinterleave_3d_64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L321" title="View deinterleave_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1588,11 +1790,15 @@ bits `0` to `62` of `value`, with bit `63` cleared.
 
 ### interleave
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L120" title="View the first implementation of interleave on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="interleave" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::interleave::interleave_2d">
 
 #### `nibe_gpu::bits::interleave::interleave_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L120" title="View interleave_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1612,6 +1818,8 @@ Any of the 32 output bits can be set.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::bits::interleave::interleave_3d">
 
 #### `nibe_gpu::bits::interleave::interleave_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L135" title="View interleave_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1633,11 +1841,15 @@ are always zero.
 
 ### interleave_64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L271" title="View the first implementation of interleave_64 on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="interleave_64" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::interleave::interleave_2d_64">
 
 #### `nibe_gpu::bits::interleave::interleave_2d_64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L271" title="View interleave_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1657,6 +1869,8 @@ Use `deinterleave_2d_64` to recover both original components.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::bits::interleave::interleave_3d_64">
 
 #### `nibe_gpu::bits::interleave::interleave_3d_64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L287" title="View interleave_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1678,6 +1892,8 @@ Use `deinterleave_3d_64` to recover the low 21 bits of each component.
 
 ### spread_bits_2d
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L42" title="View the first implementation of spread_bits_2d on GitHub">Source</a></p>
+
 Returns the low 16 bits of `value` with a zero between each pair of bits.
 Bit `i` moves to bit `2 * i`: for example, `0x3` becomes `0x5`.
 
@@ -1692,6 +1908,8 @@ where `x` owns the least significant bit and `y` owns the next bit.
 
 #### `nibe_gpu::bits::interleave::spread_bits_2d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L42" title="View spread_bits_2d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spread_bits_2d(value: u32) -> u32
@@ -1702,6 +1920,8 @@ public fn spread_bits_2d(value: u32) -> u32
 </div>
 
 ### spread_bits_2d_64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L198" title="View the first implementation of spread_bits_2d_64 on GitHub">Source</a></p>
 
 Returns a 64-bit value with one zero between each of the 32 bits of `value`.
 Bit `i` moves to bit `2 * i`, leaving the odd bits zero. For example,
@@ -1716,6 +1936,8 @@ Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
 
 #### `nibe_gpu::bits::interleave::spread_bits_2d_64`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L198" title="View spread_bits_2d_64 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spread_bits_2d_64(value: u32) -> U64
@@ -1726,6 +1948,8 @@ public fn spread_bits_2d_64(value: u32) -> U64
 </div>
 
 ### spread_bits_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L79" title="View the first implementation of spread_bits_3d on GitHub">Source</a></p>
 
 Returns the low 10 bits of `value` with two zeros between each pair of bits.
 Bit `i` moves to bit `3 * i`: for example, `0x3` becomes `0x9`.
@@ -1741,6 +1965,8 @@ where `x` owns the least significant bit, followed by `y`, then `z`.
 
 #### `nibe_gpu::bits::interleave::spread_bits_3d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L79" title="View spread_bits_3d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spread_bits_3d(value: u32) -> u32
@@ -1751,6 +1977,8 @@ public fn spread_bits_3d(value: u32) -> u32
 </div>
 
 ### spread_bits_3d_64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L246" title="View the first implementation of spread_bits_3d_64 on GitHub">Source</a></p>
 
 Returns a 64-bit value with two zeros between each of the low 21 bits
 of `value`. Bit `i` moves to bit `3 * i`; all other output bits are zero.
@@ -1767,6 +1995,8 @@ result are used. These are the positions used for `x` by
 
 #### `nibe_gpu::bits::interleave::spread_bits_3d_64`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L246" title="View spread_bits_3d_64 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spread_bits_3d_64(value: u32) -> U64
@@ -1777,6 +2007,8 @@ public fn spread_bits_3d_64(value: u32) -> U64
 </div>
 
 ## Module `bits/mask`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/mask.wesl.j2" title="View the template src/shaders/bits/mask.wesl.j2 on GitHub">Source</a></p>
 
 [Bit masks](https://en.wikipedia.org/wiki/Mask_%28computing%29), [rotation](https://en.wikipedia.org/wiki/Circular_shift), and [alignment](https://en.wikipedia.org/wiki/Data_structure_alignment) for unsigned integers.
 
@@ -1792,6 +2024,8 @@ can use a different bit count, rotation amount, or alignment.
 
 ### align_down
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L401" title="View the first implementation of align_down on GitHub">Source</a></p>
+
 Rounds `value` down to the nearest multiple of `alignment`. For example, `value`
 `13` with `alignment` `5` returns `10`. Values that are already multiples are
 returned unchanged.
@@ -1805,6 +2039,8 @@ division; `align_down_pow2` is cheaper when the alignment is a power of two.
 
 #### `nibe_gpu::bits::mask::align_down_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L401" title="View align_down_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_u32(value: u32, alignment: u32) -> u32
@@ -1815,6 +2051,8 @@ public fn align_down_u32(value: u32, alignment: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::align_down_vec2u">
 
 #### `nibe_gpu::bits::mask::align_down_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L418" title="View align_down_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1829,6 +2067,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_down_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L435" title="View align_down_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_vec3u(value: vec3u, alignment: vec3u) -> vec3u
@@ -1842,6 +2082,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_down_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L452" title="View align_down_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_vec4u(value: vec4u, alignment: vec4u) -> vec4u
@@ -1854,6 +2096,8 @@ Rounds each component to the matching component of `alignment`.
 </div>
 
 ### align_down_pow2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L243" title="View the first implementation of align_down_pow2 on GitHub">Source</a></p>
 
 Rounds `value` down to the nearest multiple of `alignment`, which must be a
 power of two. For example, `value` `13` with `alignment` `4` returns `12`.
@@ -1870,6 +2114,8 @@ alignments that are not powers of two.
 
 #### `nibe_gpu::bits::mask::align_down_pow2_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L243" title="View align_down_pow2_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_pow2_u32(value: u32, alignment: u32) -> u32
@@ -1880,6 +2126,8 @@ public fn align_down_pow2_u32(value: u32, alignment: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::align_down_pow2_vec2u">
 
 #### `nibe_gpu::bits::mask::align_down_pow2_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L260" title="View align_down_pow2_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1894,6 +2142,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_down_pow2_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L277" title="View align_down_pow2_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_pow2_vec3u(value: vec3u, alignment: vec3u) -> vec3u
@@ -1907,6 +2157,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_down_pow2_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L294" title="View align_down_pow2_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_down_pow2_vec4u(value: vec4u, alignment: vec4u) -> vec4u
@@ -1919,6 +2171,8 @@ Rounds each component to the matching component of `alignment`.
 </div>
 
 ### align_up
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L472" title="View the first implementation of align_up on GitHub">Source</a></p>
 
 Rounds `value` up to the nearest multiple of `alignment`. For example, `value` `13`
 with `alignment` `5` returns `15`. Values that are already multiples are returned
@@ -1938,6 +2192,8 @@ than `value` signals this overflow.
 
 #### `nibe_gpu::bits::mask::align_up_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L472" title="View align_up_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_up_u32(value: u32, alignment: u32) -> u32
@@ -1948,6 +2204,8 @@ public fn align_up_u32(value: u32, alignment: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::align_up_vec2u">
 
 #### `nibe_gpu::bits::mask::align_up_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L498" title="View align_up_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1962,6 +2220,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_up_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L524" title="View align_up_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_up_vec3u(value: vec3u, alignment: vec3u) -> vec3u
@@ -1975,6 +2235,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_up_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L550" title="View align_up_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_up_vec4u(value: vec4u, alignment: vec4u) -> vec4u
@@ -1987,6 +2249,8 @@ Rounds each component to the matching component of `alignment`.
 </div>
 
 ### align_up_pow2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L313" title="View the first implementation of align_up_pow2 on GitHub">Source</a></p>
 
 Rounds `value` up to the nearest multiple of `alignment`, which must be a
 power of two. For example, `value` `13` with `alignment` `4` returns `16`.
@@ -2007,6 +2271,8 @@ When the rounded value would exceed `4294967295`, the result [wraps around](http
 
 #### `nibe_gpu::bits::mask::align_up_pow2_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L313" title="View align_up_pow2_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_up_pow2_u32(value: u32, alignment: u32) -> u32
@@ -2017,6 +2283,8 @@ public fn align_up_pow2_u32(value: u32, alignment: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::align_up_pow2_vec2u">
 
 #### `nibe_gpu::bits::mask::align_up_pow2_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L337" title="View align_up_pow2_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2031,6 +2299,8 @@ Rounds each component to the matching component of `alignment`.
 
 #### `nibe_gpu::bits::mask::align_up_pow2_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L361" title="View align_up_pow2_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn align_up_pow2_vec3u(value: vec3u, alignment: vec3u) -> vec3u
@@ -2043,6 +2313,8 @@ Rounds each component to the matching component of `alignment`.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::mask::align_up_pow2_vec4u">
 
 #### `nibe_gpu::bits::mask::align_up_pow2_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L385" title="View align_up_pow2_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2057,6 +2329,8 @@ Rounds each component to the matching component of `alignment`.
 
 ### low_mask
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L29" title="View the first implementation of low_mask on GitHub">Source</a></p>
+
 Returns a mask with the lowest `n` bits set and all other bits clear.
 For example, `n = 4` returns `0xF`; `n = 0` returns `0`; `n = 32` returns `0xFFFFFFFF`.
 
@@ -2068,6 +2342,8 @@ Values of `n` above 32 also return `0xFFFFFFFF`.
 
 #### `nibe_gpu::bits::mask::low_mask_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L29" title="View low_mask_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn low_mask_u32(n: u32) -> u32
@@ -2078,6 +2354,8 @@ public fn low_mask_u32(n: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::low_mask_vec2u">
 
 #### `nibe_gpu::bits::mask::low_mask_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L45" title="View low_mask_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2092,6 +2370,8 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::mask::low_mask_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L61" title="View low_mask_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn low_mask_vec3u(n: vec3u) -> vec3u
@@ -2104,6 +2384,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::mask::low_mask_vec4u">
 
 #### `nibe_gpu::bits::mask::low_mask_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L77" title="View low_mask_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2118,6 +2400,8 @@ Works on each component separately.
 
 ### rotate_left
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L93" title="View the first implementation of rotate_left on GitHub">Source</a></p>
+
 Rotates the bits of `value` left (toward the most significant bit) by `amount`.
 Bits shifted out at the top reappear at the bottom. For example, rotating
 `0x80000001` left by `1` returns `0x00000003`.
@@ -2131,6 +2415,8 @@ Rotation repeats every 32 bits, so an amount of `32` or more rotates by
 
 #### `nibe_gpu::bits::mask::rotate_left_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L93" title="View rotate_left_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rotate_left_u32(value: u32, amount: u32) -> u32
@@ -2141,6 +2427,8 @@ public fn rotate_left_u32(value: u32, amount: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::rotate_left_vec2u">
 
 #### `nibe_gpu::bits::mask::rotate_left_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L112" title="View rotate_left_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2155,6 +2443,8 @@ Rotates each component using the matching component of `amount`.
 
 #### `nibe_gpu::bits::mask::rotate_left_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L131" title="View rotate_left_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rotate_left_vec3u(value: vec3u, amount: vec3u) -> vec3u
@@ -2167,6 +2457,8 @@ Rotates each component using the matching component of `amount`.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::mask::rotate_left_vec4u">
 
 #### `nibe_gpu::bits::mask::rotate_left_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L150" title="View rotate_left_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2181,6 +2473,8 @@ Rotates each component using the matching component of `amount`.
 
 ### rotate_right
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L167" title="View the first implementation of rotate_right on GitHub">Source</a></p>
+
 Rotates the bits of `value` right (toward the least significant bit) by `amount`.
 Bits shifted out at the bottom reappear at the top. For example, rotating
 `0x80000001` right by `1` returns `0xC0000000`.
@@ -2194,6 +2488,8 @@ Rotation repeats every 32 bits, so an amount of `32` or more rotates by
 
 #### `nibe_gpu::bits::mask::rotate_right_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L167" title="View rotate_right_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rotate_right_u32(value: u32, amount: u32) -> u32
@@ -2204,6 +2500,8 @@ public fn rotate_right_u32(value: u32, amount: u32) -> u32
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::mask::rotate_right_vec2u">
 
 #### `nibe_gpu::bits::mask::rotate_right_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L186" title="View rotate_right_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2218,6 +2516,8 @@ Rotates each component using the matching component of `amount`.
 
 #### `nibe_gpu::bits::mask::rotate_right_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L205" title="View rotate_right_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rotate_right_vec3u(value: vec3u, amount: vec3u) -> vec3u
@@ -2231,6 +2531,8 @@ Rotates each component using the matching component of `amount`.
 
 #### `nibe_gpu::bits::mask::rotate_right_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl#L224" title="View rotate_right_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rotate_right_vec4u(value: vec4u, amount: vec4u) -> vec4u
@@ -2243,6 +2545,8 @@ Rotates each component using the matching component of `amount`.
 </div>
 
 ## Module `bits/power_of_two`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/power_of_two.wesl.j2" title="View the template src/shaders/bits/power_of_two.wesl.j2 on GitHub">Source</a></p>
 
 [Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: `is_power_of_two`, `next_power_of_two`,
 `floor_log2`, and `ceil_log2`.
@@ -2267,6 +2571,8 @@ logarithms require a positive value.
 
 ### ceil_log2
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L435" title="View the first implementation of ceil_log2 on GitHub">Source</a></p>
+
 Returns `ceil(log2(value))`: the exponent of the smallest power of two that is
 greater than or equal to `value`.
 
@@ -2275,6 +2581,8 @@ greater than or equal to `value`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::bits::power_of_two::ceil_log2_i32">
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L435" title="View ceil_log2_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2289,6 +2597,8 @@ The result for zero or a negative value is unspecified.
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::bits::power_of_two::ceil_log2_u32">
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L451" title="View ceil_log2_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2305,6 +2615,8 @@ The result for zero is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L468" title="View ceil_log2_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_log2_vec2i(value: vec2i) -> vec2i
@@ -2320,6 +2632,8 @@ The result for zero or a negative value is unspecified.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::bits::power_of_two::ceil_log2_vec2u">
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L486" title="View ceil_log2_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2338,6 +2652,8 @@ The result for zero is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L503" title="View ceil_log2_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_log2_vec3i(value: vec3i) -> vec3i
@@ -2353,6 +2669,8 @@ The result for zero or a negative value is unspecified.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::bits::power_of_two::ceil_log2_vec3u">
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L521" title="View ceil_log2_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2371,6 +2689,8 @@ The result for zero is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L538" title="View ceil_log2_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_log2_vec4i(value: vec4i) -> vec4i
@@ -2386,6 +2706,8 @@ The result for zero or a negative value is unspecified.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::power_of_two::ceil_log2_vec4u">
 
 #### `nibe_gpu::bits::power_of_two::ceil_log2_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L556" title="View ceil_log2_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2404,6 +2726,8 @@ The result for zero is unspecified.
 
 ### floor_log2
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L327" title="View the first implementation of floor_log2 on GitHub">Source</a></p>
+
 Returns `floor(log2(value))`: the position of the highest set bit, counting
 from `0` for the lowest bit.
 
@@ -2412,6 +2736,8 @@ from `0` for the lowest bit.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::bits::power_of_two::floor_log2_i32">
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L327" title="View floor_log2_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2427,6 +2753,8 @@ The result for zero or a negative value is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L339" title="View floor_log2_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_log2_u32(value: u32) -> u32
@@ -2440,6 +2768,8 @@ The result for zero is unspecified.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::bits::power_of_two::floor_log2_vec2i">
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L353" title="View floor_log2_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2457,6 +2787,8 @@ The result for zero or a negative value is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L367" title="View floor_log2_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_log2_vec2u(value: vec2u) -> vec2u
@@ -2472,6 +2804,8 @@ The result for zero is unspecified.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::bits::power_of_two::floor_log2_vec3i">
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L381" title="View floor_log2_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2489,6 +2823,8 @@ The result for zero or a negative value is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L395" title="View floor_log2_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_log2_vec3u(value: vec3u) -> vec3u
@@ -2504,6 +2840,8 @@ The result for zero is unspecified.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::bits::power_of_two::floor_log2_vec4i">
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L409" title="View floor_log2_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2521,6 +2859,8 @@ The result for zero or a negative value is unspecified.
 
 #### `nibe_gpu::bits::power_of_two::floor_log2_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L423" title="View floor_log2_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_log2_vec4u(value: vec4u) -> vec4u
@@ -2537,6 +2877,8 @@ The result for zero is unspecified.
 
 ### is_power_of_two
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L30" title="View the first implementation of is_power_of_two on GitHub">Source</a></p>
+
 Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 value with exactly one bit set. Zero is not a power of two.
 
@@ -2545,6 +2887,8 @@ value with exactly one bit set. Zero is not a power of two.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::bits::power_of_two::is_power_of_two_i32">
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L30" title="View is_power_of_two_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2559,6 +2903,8 @@ Zero and negative values, including `-2147483648`, return `false`.
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L41" title="View is_power_of_two_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_power_of_two_u32(value: u32) -> bool
@@ -2569,6 +2915,8 @@ public fn is_power_of_two_u32(value: u32) -> bool
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::bits::power_of_two::is_power_of_two_vec2i">
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L54" title="View is_power_of_two_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2585,6 +2933,8 @@ Zero and negative values, including `-2147483648`, return `false`.
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L67" title="View is_power_of_two_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_power_of_two_vec2u(value: vec2u) -> vec2<bool>
@@ -2597,6 +2947,8 @@ Works on each component separately, returning a vector of `bool`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::bits::power_of_two::is_power_of_two_vec3i">
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L80" title="View is_power_of_two_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2613,6 +2965,8 @@ Zero and negative values, including `-2147483648`, return `false`.
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L93" title="View is_power_of_two_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_power_of_two_vec3u(value: vec3u) -> vec3<bool>
@@ -2625,6 +2979,8 @@ Works on each component separately, returning a vector of `bool`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::bits::power_of_two::is_power_of_two_vec4i">
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L106" title="View is_power_of_two_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2641,6 +2997,8 @@ Zero and negative values, including `-2147483648`, return `false`.
 
 #### `nibe_gpu::bits::power_of_two::is_power_of_two_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L119" title="View is_power_of_two_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn is_power_of_two_vec4u(value: vec4u) -> vec4<bool>
@@ -2654,6 +3012,8 @@ Works on each component separately, returning a vector of `bool`.
 
 ### next_power_of_two
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L132" title="View the first implementation of next_power_of_two on GitHub">Source</a></p>
+
 Returns the smallest power of two that is greater than or equal to `value`.
 
 Returns `0` when the result doesn't fit in the type.
@@ -2663,6 +3023,8 @@ Returns `0` when the result doesn't fit in the type.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::bits::power_of_two::next_power_of_two_i32">
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L132" title="View next_power_of_two_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2678,6 +3040,8 @@ Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L155" title="View next_power_of_two_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn next_power_of_two_u32(value: u32) -> u32
@@ -2691,6 +3055,8 @@ doesn't fit in `u32`.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::bits::power_of_two::next_power_of_two_vec2i">
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L180" title="View next_power_of_two_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2708,6 +3074,8 @@ Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L205" title="View next_power_of_two_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn next_power_of_two_vec2u(value: vec2u) -> vec2u
@@ -2723,6 +3091,8 @@ doesn't fit in `u32`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::bits::power_of_two::next_power_of_two_vec3i">
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L230" title="View next_power_of_two_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2740,6 +3110,8 @@ Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L255" title="View next_power_of_two_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn next_power_of_two_vec3u(value: vec3u) -> vec3u
@@ -2756,6 +3128,8 @@ doesn't fit in `u32`.
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L280" title="View next_power_of_two_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn next_power_of_two_vec4i(value: vec4i) -> vec4i
@@ -2771,6 +3145,8 @@ Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::bits::power_of_two::next_power_of_two_vec4u">
 
 #### `nibe_gpu::bits::power_of_two::next_power_of_two_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl#L305" title="View next_power_of_two_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -12,6 +12,7 @@ preferred-dark-theme = "light"
 theme = "docs/theme"
 additional-css = ["docs/assets/machlight.css", "docs/assets/nibe-docs.css"]
 additional-js = ["docs/assets/nibe-docs.js"]
+git-repository-url = "https://github.com/phayes/nibe"
 
 [output.html.redirect]
 "lib/README.html" = "index.html"

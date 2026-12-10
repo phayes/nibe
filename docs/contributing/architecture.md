@@ -63,7 +63,9 @@ combines source `///` and `//!` comments with family/type metadata emitted by
 the `variant()` template helper, then writes a deterministic Markdown reference
 under `docs/lib/`. Each module lists its constants, pipeline overrides and type
 aliases, then its structs, then its functions. Common paragraphs appear once per family; type-specific paragraphs
-remain with their variants.
+remain with their variants. Each module links to its template on GitHub, each
+family to the line of its first version in the generated `shaders/` module, and
+each variant to its own line there. The links point at `master`.
 See [documenting function families](writing_shaders.md#group-variants)
 and [documenting structs](writing_shaders.md#document-fields) for authoring
 guidance. `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into

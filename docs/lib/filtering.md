@@ -4,6 +4,8 @@
 
 ## Module `filtering/binomial`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/binomial.wesl.j2" title="View the template src/shaders/filtering/binomial.wesl.j2 on GitHub">Source</a></p>
+
 Binomial smoothing filters over samples the caller has already loaded.
 
 The 7-tap binomial filter weights seven neighbouring samples by
@@ -63,6 +65,8 @@ reflecting at the edges, remap the tap coordinates with
 
 ### binomial7
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View the first implementation of binomial7 on GitHub">Source</a></p>
+
 Returns the 7-tap binomial filter of `samples`, using only the taps
 selected by `valid` and renormalizing their weights to sum to one.
 
@@ -84,6 +88,8 @@ magnitude, so it can be large relative to a result near zero.
 
 #### `nibe_gpu::filtering::binomial::binomial7_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View binomial7_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
@@ -94,6 +100,8 @@ public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec2f">
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L177" title="View binomial7_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -108,6 +116,8 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L210" title="View binomial7_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_vec3f(samples: array<vec3f, 7>, valid: u32) -> vec3f
@@ -121,6 +131,8 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L243" title="View binomial7_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_vec4f(samples: array<vec4f, 7>, valid: u32) -> vec4f
@@ -133,6 +145,8 @@ Filters each component independently.
 </div>
 
 ### binomial7_range_mask
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L66" title="View the first implementation of binomial7_range_mask on GitHub">Source</a></p>
 
 Returns the mask of the taps of a 7-tap filter centred on `centre` that
 fall inside a row of `count` elements.
@@ -151,6 +165,8 @@ A zero mask is not a valid input to the filter functions.
 
 #### `nibe_gpu::filtering::binomial::binomial7_range_mask`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L66" title="View binomial7_range_mask on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_range_mask(centre: u32, count: u32) -> u32
@@ -161,6 +177,8 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32
 </div>
 
 ### binomial7_sum
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
 
 Returns the binomial-weighted sum of the samples selected by `valid`,
 without dividing by the weights.
@@ -188,6 +206,8 @@ to keep the scale of a full filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View binomial7_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32
@@ -198,6 +218,8 @@ public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32
 </div>
 
 ### binomial7_weight_total
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L87" title="View the first implementation of binomial7_weight_total on GitHub">Source</a></p>
 
 Returns the sum of the integer binomial weights, 1, 6, 15, 20, 15, 6 and 1,
 of the taps selected by `valid`.
@@ -212,6 +234,8 @@ the exact numerator and denominator of the renormalized filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_weight_total`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L87" title="View binomial7_weight_total on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn binomial7_weight_total(valid: u32) -> u32
@@ -222,6 +246,8 @@ public fn binomial7_weight_total(valid: u32) -> u32
 </div>
 
 ## Module `filtering/dither`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/dither.wesl.j2" title="View the template src/shaders/filtering/dither.wesl.j2 on GitHub">Source</a></p>
 
 Ordered dithering with Bayer matrices: per-pixel thresholds that trade
 visible banding or hard cut-offs for a fine, regular pattern.
@@ -307,6 +333,8 @@ positive one.
 
 ### bayer_rank
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L91" title="View the first implementation of bayer_rank on GitHub">Source</a></p>
+
 Returns the rank of `pixel` in a `size` × `size` Bayer matrix, from `0` to
 `size * size - 1`. Every rank occurs exactly once in each tile of the matrix.
 
@@ -323,6 +351,8 @@ Use `bayer_threshold` for the rank as a fraction in (0, 1).
 
 #### `nibe_gpu::filtering::dither::bayer_rank`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L91" title="View bayer_rank on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn bayer_rank(pixel: vec2u, size: u32) -> u32
@@ -333,6 +363,8 @@ public fn bayer_rank(pixel: vec2u, size: u32) -> u32
 </div>
 
 ### bayer_threshold
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L112" title="View the first implementation of bayer_threshold on GitHub">Source</a></p>
 
 Returns the threshold of `pixel` in a `size` × `size` Bayer matrix,
 `(rank + 0.5) / (size * size)`.
@@ -350,6 +382,8 @@ unspecified results. `pixel` is used as in `bayer_rank`.
 
 #### `nibe_gpu::filtering::dither::bayer_threshold`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L112" title="View bayer_threshold on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn bayer_threshold(pixel: vec2u, size: u32) -> f32
@@ -360,6 +394,8 @@ public fn bayer_threshold(pixel: vec2u, size: u32) -> f32
 </div>
 
 ### dither
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L148" title="View the first implementation of dither on GitHub">Source</a></p>
 
 Returns `value` rounded to one of `levels` evenly spaced values from
 `0.0` to `1.0`, rounding up when the fraction past the lower level is at
@@ -393,6 +429,8 @@ WGSL's `f32` division rules (ULP is floating-point spacing).
 
 #### `nibe_gpu::filtering::dither::dither_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L148" title="View dither_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dither_f32(value: f32, threshold: f32, levels: u32) -> f32
@@ -403,6 +441,8 @@ public fn dither_f32(value: f32, threshold: f32, levels: u32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec2f">
 
 #### `nibe_gpu::filtering::dither::dither_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L191" title="View dither_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -419,6 +459,8 @@ threshold into a vector.
 
 #### `nibe_gpu::filtering::dither::dither_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L234" title="View dither_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dither_vec3f(value: vec3f, threshold: vec3f, levels: vec3u) -> vec3f
@@ -434,6 +476,8 @@ threshold into a vector.
 
 #### `nibe_gpu::filtering::dither::dither_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L277" title="View dither_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dither_vec4f(value: vec4f, threshold: vec4f, levels: vec4u) -> vec4f
@@ -448,6 +492,8 @@ threshold into a vector.
 </div>
 
 ## Module `filtering/edge`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/edge.wesl.j2" title="View the template src/shaders/filtering/edge.wesl.j2 on GitHub">Source</a></p>
 
 Edge-detection kernels: gradient estimates of a 2D or 3D scalar field, such
 as an image's brightness or a volume's density, from the 3×3 or 3×3×3
@@ -570,6 +616,8 @@ same way, and pass each group as a slice such as
 
 ### prewitt_gradient
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View the first implementation of prewitt_gradient on GitHub">Source</a></p>
+
 Returns the Prewitt estimate of the gradient of a 2D scalar field at the
 centre of a 3×3 block of samples.
 
@@ -595,6 +643,8 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::prewitt_gradient_2d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View prewitt_gradient_2d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3f, spacing: vec2f) -> vec2f
@@ -606,6 +656,8 @@ public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec
 
 ### scharr_gradient
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L175" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="scharr_gradient" data-axes="type">
@@ -613,6 +665,8 @@ Every component of `spacing` must be positive.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L175" title="View scharr_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -641,6 +695,8 @@ Divide a threshold for that response by `32 * spacing` to use it here.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L341" title="View scharr_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -674,6 +730,8 @@ Divide a threshold for that response by `512 * spacing` to use it here.
 
 ### sobel_gradient
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L136" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
+
 Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="sobel_gradient" data-axes="type">
@@ -681,6 +739,8 @@ Every component of `spacing` must be positive.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L136" title="View sobel_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -709,6 +769,8 @@ Divide a threshold for that response by `8 * spacing` to use it here.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L305" title="View sobel_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

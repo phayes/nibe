@@ -248,8 +248,8 @@ After editing templates or the registry:
 
 1. Add or update [tests](testing.md) for each supported specialization.
 2. Run `cargo run --locked -- generate` and inspect the generated WESL.
-3. Run `cargo run --locked -- doc` when public contracts or variants change.
-   Commit the generated reference too.
+3. Run `cargo run --locked -- doc`, so the reference's source links match the
+   generated line numbers. Commit the generated reference too.
 4. Run the [contributor checks](index.md#check-your-change).
 
 Library `.wesl.j2` files map to `.wesl` files under `shaders/`, preserving

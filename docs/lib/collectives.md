@@ -4,6 +4,8 @@
 
 ## Module `collectives/allocate`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/allocate.wesl.j2" title="View the template src/shaders/collectives/allocate.wesl.j2 on GitHub">Source</a></p>
+
 Workgroup collectives that give each lane its own range of output slots.
 
 Use these functions to pack a workgroup's results into a local array or a
@@ -68,6 +70,8 @@ let total = broadcast_u32(range.total, 0u, ctx);
 
 ### RangeAllocation
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L73" title="View the first implementation of RangeAllocation on GitHub">Source</a></p>
+
 One lane's share of an allocation made by `allocate_ranges` or
 `allocate_ranges_ordered`.
 
@@ -76,6 +80,8 @@ One lane's share of an allocation made by `allocate_ranges` or
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::allocate::RangeAllocation">
 
 #### `nibe_gpu::collectives::allocate::RangeAllocation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L73" title="View RangeAllocation on GitHub">Source</a></p>
 
 ```wgsl
 public struct RangeAllocation {
@@ -101,6 +107,8 @@ Fields:
 </div>
 
 ### allocate_ranges
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L109" title="View the first implementation of allocate_ranges on GitHub">Source</a></p>
 
 Every lane receives its own range of `count` slots and the workgroup's total.
 Workgroup collective; compute stage only.
@@ -136,6 +144,8 @@ toward the device's workgroup storage limit.
 
 #### `nibe_gpu::collectives::allocate::allocate_ranges`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L109" title="View allocate_ranges on GitHub">Source</a></p>
+
 ```wgsl
 public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation
 ```
@@ -145,6 +155,8 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation
 </div>
 
 ### allocate_ranges_ordered
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L182" title="View the first implementation of allocate_ranges_ordered on GitHub">Source</a></p>
 
 Every lane receives its own range of `count` slots, in `ctx.index` order, and
 the workgroup's total.
@@ -192,6 +204,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::allocate::allocate_ranges_ordered`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L182" title="View allocate_ranges_ordered on GitHub">Source</a></p>
+
 ```wgsl
 public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAllocation
 ```
@@ -201,6 +215,8 @@ public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAll
 </div>
 
 ## Module `collectives/broadcast`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/broadcast.wesl.j2" title="View the template src/shaders/collectives/broadcast.wesl.j2 on GitHub">Source</a></p>
 
 Workgroup collectives that share one lane's value with every lane.
 
@@ -229,6 +245,8 @@ fn main(ctx: WorkgroupContext) {
 
 ### broadcast
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L55" title="View the first implementation of broadcast on GitHub">Source</a></p>
+
 Every lane receives the `value` passed by lane `source_lane`.
 Workgroup collective; compute stage only.
 
@@ -253,6 +271,8 @@ Uses one 16-byte workgroup variable per entry point.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L55" title="View broadcast_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_f32(value: f32, source_lane: u32, ctx: WorkgroupContext) -> f32
 ```
@@ -266,6 +286,8 @@ or as zero; zeros may have either sign.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L90" title="View broadcast_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_i32(value: i32, source_lane: u32, ctx: WorkgroupContext) -> i32
 ```
@@ -278,6 +300,8 @@ Every bit of `value` arrives unchanged.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L125" title="View broadcast_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_u32(value: u32, source_lane: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -289,6 +313,8 @@ Every bit of `value` arrives unchanged.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L161" title="View broadcast_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn broadcast_vec2f(value: vec2f, source_lane: u32, ctx: WorkgroupContext) -> vec2f
@@ -303,6 +329,8 @@ or as zero; zeros may have either sign.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L196" title="View broadcast_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec2i(value: vec2i, source_lane: u32, ctx: WorkgroupContext) -> vec2i
 ```
@@ -315,6 +343,8 @@ Every bit of `value` arrives unchanged.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L231" title="View broadcast_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec2u(value: vec2u, source_lane: u32, ctx: WorkgroupContext) -> vec2u
 ```
@@ -326,6 +356,8 @@ Every bit of `value` arrives unchanged.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L267" title="View broadcast_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn broadcast_vec3f(value: vec3f, source_lane: u32, ctx: WorkgroupContext) -> vec3f
@@ -340,6 +372,8 @@ or as zero; zeros may have either sign.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L302" title="View broadcast_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec3i(value: vec3i, source_lane: u32, ctx: WorkgroupContext) -> vec3i
 ```
@@ -352,6 +386,8 @@ Every bit of `value` arrives unchanged.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L337" title="View broadcast_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec3u(value: vec3u, source_lane: u32, ctx: WorkgroupContext) -> vec3u
 ```
@@ -363,6 +399,8 @@ Every bit of `value` arrives unchanged.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L373" title="View broadcast_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn broadcast_vec4f(value: vec4f, source_lane: u32, ctx: WorkgroupContext) -> vec4f
@@ -377,6 +415,8 @@ or as zero; zeros may have either sign.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L408" title="View broadcast_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec4i(value: vec4i, source_lane: u32, ctx: WorkgroupContext) -> vec4i
 ```
@@ -389,6 +429,8 @@ Every bit of `value` arrives unchanged.
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L443" title="View broadcast_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn broadcast_vec4u(value: vec4u, source_lane: u32, ctx: WorkgroupContext) -> vec4u
 ```
@@ -400,6 +442,8 @@ Every bit of `value` arrives unchanged.
 </div>
 
 ## Module `collectives/histogram` (unstable)
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/histogram.wesl.j2" title="View the template src/shaders/collectives/histogram.wesl.j2 on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin, with the histogram kept in
@@ -444,6 +488,8 @@ fn digit_count(key: u32, ctx: WorkgroupContext) -> u32 {
 
 ### ScratchHistogram
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L61" title="View the first implementation of ScratchHistogram on GitHub">Source</a></p>
+
 A histogram in `atomic_scratch`. Create one with `histogram_create`.
 
 <div class="nibe-variants" data-family="ScratchHistogram" data-axes="">
@@ -451,6 +497,8 @@ A histogram in `atomic_scratch`. Create one with `histogram_create`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::ScratchHistogram">
 
 #### `nibe_gpu::collectives::histogram::ScratchHistogram`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L61" title="View ScratchHistogram on GitHub">Source</a></p>
 
 ```wgsl
 public struct ScratchHistogram {
@@ -477,6 +525,8 @@ Fields:
 
 ### histogram
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L145" title="View the first implementation of histogram on GitHub">Source</a></p>
+
 Counts one item per invocation in bin `bin` and returns bin `query`'s range;
 as the raw module's `histogram`. Workgroup collective; compute stage only.
 
@@ -485,6 +535,8 @@ as the raw module's `histogram`. Workgroup collective; compute stage only.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram">
 
 #### `nibe_gpu::collectives::histogram::histogram`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L145" title="View histogram on GitHub">Source</a></p>
 
 ```wgsl
 public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
@@ -496,6 +548,8 @@ public fn histogram(h: ScratchHistogram, bin: u32, query: u32, ctx: WorkgroupCon
 
 ### histogram_add
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L114" title="View the first implementation of histogram_add on GitHub">Source</a></p>
+
 Counts one item in bin `bin`; as the raw module's `histogram_add`.
 Invocation-local.
 
@@ -504,6 +558,8 @@ Invocation-local.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_add">
 
 #### `nibe_gpu::collectives::histogram::histogram_add`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L114" title="View histogram_add on GitHub">Source</a></p>
 
 ```wgsl
 public fn histogram_add(h: ScratchHistogram, bin: u32)
@@ -515,6 +571,8 @@ public fn histogram_add(h: ScratchHistogram, bin: u32)
 
 ### histogram_begin
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L108" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
+
 Starts a count with every bin at zero; as the raw module's
 `histogram_begin`. Workgroup collective; compute stage only.
 
@@ -523,6 +581,8 @@ Starts a count with every bin at zero; as the raw module's
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_begin">
 
 #### `nibe_gpu::collectives::histogram::histogram_begin`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L108" title="View histogram_begin on GitHub">Source</a></p>
 
 ```wgsl
 public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext)
@@ -534,6 +594,8 @@ public fn histogram_begin(h: ScratchHistogram, ctx: WorkgroupContext)
 
 ### histogram_claim
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L139" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
+
 Claims the next output slot in bin `bin`'s range; as the raw module's
 `histogram_claim`. Invocation-local.
 
@@ -542,6 +604,8 @@ Claims the next output slot in bin `bin`'s range; as the raw module's
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_claim">
 
 #### `nibe_gpu::collectives::histogram::histogram_claim`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L139" title="View histogram_claim on GitHub">Source</a></p>
 
 ```wgsl
 public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32
@@ -553,6 +617,8 @@ public fn histogram_claim(h: ScratchHistogram, bin: u32) -> u32
 
 ### histogram_claim_start
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
+
 Starts claiming output slots, using the cursors `histogram_create` set
 aside; as the raw module's `histogram_claim_start`. Workgroup collective;
 compute stage only.
@@ -563,6 +629,8 @@ compute stage only.
 
 #### `nibe_gpu::collectives::histogram::histogram_claim_start`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View histogram_claim_start on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext)
 ```
@@ -572,6 +640,8 @@ public fn histogram_claim_start(h: ScratchHistogram, ctx: WorkgroupContext)
 </div>
 
 ### histogram_create
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L84" title="View the first implementation of histogram_create on GitHub">Source</a></p>
 
 Creates a histogram of `bins` bins, with room for its claim cursors, and
 returns its handle. Workgroup collective; compute stage only.
@@ -589,6 +659,8 @@ allocated and the shortfall is recorded. Uses two workgroup barriers.
 
 #### `nibe_gpu::collectives::histogram::histogram_create`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L84" title="View histogram_create on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram
 ```
@@ -599,6 +671,8 @@ public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> ScratchHistogram
 
 ### histogram_finish
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L120" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
+
 Finishes a count so bins can be read; as the raw module's
 `histogram_finish`. Workgroup collective; compute stage only.
 
@@ -607,6 +681,8 @@ Finishes a count so bins can be read; as the raw module's
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_finish">
 
 #### `nibe_gpu::collectives::histogram::histogram_finish`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L120" title="View histogram_finish on GitHub">Source</a></p>
 
 ```wgsl
 public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext)
@@ -618,6 +694,8 @@ public fn histogram_finish(h: ScratchHistogram, ctx: WorkgroupContext)
 
 ### histogram_ok
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L89" title="View the first implementation of histogram_ok on GitHub">Source</a></p>
+
 Returns true if `h` is a histogram `histogram_create` succeeded in creating.
 
 <div class="nibe-variants" data-family="histogram_ok" data-axes="">
@@ -625,6 +703,8 @@ Returns true if `h` is a histogram `histogram_create` succeeded in creating.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_ok">
 
 #### `nibe_gpu::collectives::histogram::histogram_ok`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L89" title="View histogram_ok on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -637,6 +717,8 @@ public fn histogram_ok(h: ScratchHistogram) -> bool
 
 ### histogram_read
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L126" title="View the first implementation of histogram_read on GitHub">Source</a></p>
+
 Returns bin `query`'s range; as the raw module's `histogram_read`.
 Invocation-local.
 
@@ -645,6 +727,8 @@ Invocation-local.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::histogram::histogram_read">
 
 #### `nibe_gpu::collectives::histogram::histogram_read`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L126" title="View histogram_read on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -656,6 +740,8 @@ public fn histogram_read(h: ScratchHistogram, query: u32) -> BinRange
 </div>
 
 ### histogram_release
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L102" title="View the first implementation of histogram_release on GitHub">Source</a></p>
 
 Frees the histogram `h` and returns true, or returns false and frees
 nothing if `atomic_scratch_release` rejects its region. Workgroup
@@ -673,6 +759,8 @@ workgroup-uniform.
 
 #### `nibe_gpu::collectives::histogram::histogram_release`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L102" title="View histogram_release on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_release(h: ScratchHistogram, ctx: WorkgroupContext) -> bool
 ```
@@ -682,6 +770,8 @@ public fn histogram_release(h: ScratchHistogram, ctx: WorkgroupContext) -> bool
 </div>
 
 ## Module `collectives/raw/histogram` (unstable)
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/raw/histogram.wesl.j2" title="View the template src/shaders/collectives/raw/histogram.wesl.j2 on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin. Typical uses include counting
@@ -995,6 +1085,8 @@ Reusing the storage ends access to the previous histogram.
 
 ### BinRange
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L316" title="View the first implementation of BinRange on GitHub">Source</a></p>
+
 The result of a histogram query for one bin.
 
 <div class="nibe-variants" data-family="BinRange" data-axes="">
@@ -1002,6 +1094,8 @@ The result of a histogram query for one bin.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::BinRange">
 
 #### `nibe_gpu::collectives::raw::histogram::BinRange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L316" title="View BinRange on GitHub">Source</a></p>
 
 ```wgsl
 public struct BinRange {
@@ -1027,6 +1121,8 @@ Fields:
 
 ### Histogram
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L307" title="View the first implementation of Histogram on GitHub">Source</a></p>
+
 A histogram's place in the pool: `bins` words starting at word
 `first`, one per bin.
 
@@ -1035,6 +1131,8 @@ A histogram's place in the pool: `bins` words starting at word
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::histogram::Histogram">
 
 #### `nibe_gpu::collectives::raw::histogram::Histogram`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L307" title="View Histogram on GitHub">Source</a></p>
 
 ```wgsl
 public struct Histogram {
@@ -1059,6 +1157,8 @@ Fields:
 </div>
 
 ### histogram
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L571" title="View the first implementation of histogram on GitHub">Source</a></p>
 
 Counts how many lanes pass each `bin` below `h.bins` into histogram `h` of
 `pool`, and returns the range of bin `query`.
@@ -1097,6 +1197,8 @@ With `subgroups`, also uses the 4-byte workgroup variable of
 
 #### `nibe_gpu::collectives::raw::histogram::histogram`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L571" title="View histogram on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange
 ```
@@ -1106,6 +1208,8 @@ public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>
 </div>
 
 ### histogram_add
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L367" title="View the first implementation of histogram_add on GitHub">Source</a></p>
 
 Adds one to `bin` of the count in histogram `h` of `pool` started by
 `histogram_begin`.
@@ -1122,6 +1226,8 @@ Invocation-local; compute stage only.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_add`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L367" title="View histogram_add on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, bin: u32)
 ```
@@ -1131,6 +1237,8 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 </div>
 
 ### histogram_begin
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L342" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
 
 Starts a count in histogram `h` of `pool`, with every bin at zero.
 Workgroup collective; compute stage only.
@@ -1152,6 +1260,8 @@ counts in `h`'s words can no longer be read.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_begin`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L342" title="View histogram_begin on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
@@ -1161,6 +1271,8 @@ public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 </div>
 
 ### histogram_claim
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L524" title="View the first implementation of histogram_claim on GitHub">Source</a></p>
 
 Returns the next unclaimed slot of bin `bin`'s range in the count in histogram
 `h` of `pool`: `start` for the first claim, then `start + 1`, and so on.
@@ -1184,6 +1296,8 @@ Invocation-local; compute stage only.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L524" title="View histogram_claim on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, bin: u32) -> u32
 ```
@@ -1193,6 +1307,8 @@ public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 </div>
 
 ### histogram_claim_start
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L492" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
 
 Prepares to hand out the slots of each bin's range in histogram `h` of `pool`
 with `histogram_claim`, with no slot claimed yet. The claim cursors are the
@@ -1217,6 +1333,8 @@ barriers: the first releases whatever last used the cursors' words.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_claim_start`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L492" title="View histogram_claim_start on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, cursors: u32, ctx: WorkgroupContext)
 ```
@@ -1226,6 +1344,8 @@ public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 </div>
 
 ### histogram_finish
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L396" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
 
 Ends the adds of the count in histogram `h` of `pool`, so that
 `histogram_read` can return each bin's range.
@@ -1252,6 +1372,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_finish`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L396" title="View histogram_finish on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, ctx: WorkgroupContext)
 ```
@@ -1261,6 +1383,8 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
 </div>
 
 ### histogram_read
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L459" title="View the first implementation of histogram_read on GitHub">Source</a></p>
 
 Returns the range of bin `query` in the count in histogram `h` of `pool`
 ended by `histogram_finish`.
@@ -1283,6 +1407,8 @@ than 2^32 adds; `start` is exact while the bins it covers receive fewer than
 
 #### `nibe_gpu::collectives::raw::histogram::histogram_read`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L459" title="View histogram_read on GitHub">Source</a></p>
+
 ```wgsl
 public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, query: u32) -> BinRange
 ```
@@ -1292,6 +1418,8 @@ public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 </div>
 
 ## Module `collectives/reduce`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/reduce.wesl.j2" title="View the template src/shaders/collectives/reduce.wesl.j2 on GitHub">Source</a></p>
 
 Combine one number from each invocation (lane) in a workgroup into one result.
 
@@ -1312,6 +1440,8 @@ one pass over the workgroup, in place of two separate calls.
 
 ### MinMax
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8802" title="View the first implementation of MinMax on GitHub">Source</a></p>
+
 A workgroup's minimum and maximum, from `reduce_min_max`.
 
 <div class="nibe-variants" data-family="MinMax" data-axes="type">
@@ -1319,6 +1449,8 @@ A workgroup's minimum and maximum, from `reduce_min_max`.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_f32">
 
 #### `nibe_gpu::collectives::reduce::MinMax_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8802" title="View MinMax_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_f32 {
@@ -1343,6 +1475,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8812" title="View MinMax_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_i32 {
     min: i32,
@@ -1365,6 +1499,8 @@ Fields:
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_u32">
 
 #### `nibe_gpu::collectives::reduce::MinMax_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8822" title="View MinMax_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_u32 {
@@ -1389,6 +1525,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8832" title="View MinMax_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_vec2f {
     min: vec2f,
@@ -1411,6 +1549,8 @@ Fields:
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2i">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8842" title="View MinMax_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_vec2i {
@@ -1435,6 +1575,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8852" title="View MinMax_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_vec2u {
     min: vec2u,
@@ -1457,6 +1599,8 @@ Fields:
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3f">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8862" title="View MinMax_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_vec3f {
@@ -1481,6 +1625,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8872" title="View MinMax_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_vec3i {
     min: vec3i,
@@ -1503,6 +1649,8 @@ Fields:
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3u">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8882" title="View MinMax_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_vec3u {
@@ -1527,6 +1675,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8892" title="View MinMax_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_vec4f {
     min: vec4f,
@@ -1549,6 +1699,8 @@ Fields:
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4i">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8902" title="View MinMax_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 public struct MinMax_vec4i {
@@ -1573,6 +1725,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8912" title="View MinMax_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public struct MinMax_vec4u {
     min: vec4u,
@@ -1596,6 +1750,8 @@ Fields:
 
 ### SumCount
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11987" title="View the first implementation of SumCount on GitHub">Source</a></p>
+
 A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
 
 <div class="nibe-variants" data-family="SumCount" data-axes="type">
@@ -1603,6 +1759,8 @@ A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_f32">
 
 #### `nibe_gpu::collectives::reduce::SumCount_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11987" title="View SumCount_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct SumCount_f32 {
@@ -1627,6 +1785,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::SumCount_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11997" title="View SumCount_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public struct SumCount_i32 {
     sum: i32,
@@ -1649,6 +1809,8 @@ Fields:
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_u32">
 
 #### `nibe_gpu::collectives::reduce::SumCount_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12007" title="View SumCount_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct SumCount_u32 {
@@ -1673,6 +1835,8 @@ Fields:
 
 ### ValueIndex
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8056" title="View the first implementation of ValueIndex on GitHub">Source</a></p>
+
 A workgroup's minimum or maximum `value` and the index passed with it, from
 `reduce_argmin` or `reduce_argmax`.
 
@@ -1681,6 +1845,8 @@ A workgroup's minimum or maximum `value` and the index passed with it, from
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_f32">
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8056" title="View ValueIndex_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct ValueIndex_f32 {
@@ -1705,6 +1871,8 @@ Fields:
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8067" title="View ValueIndex_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public struct ValueIndex_i32 {
     value: i32,
@@ -1727,6 +1895,8 @@ Fields:
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_u32">
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8078" title="View ValueIndex_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct ValueIndex_u32 {
@@ -1751,6 +1921,8 @@ Fields:
 
 ### reduce_and
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7252" title="View the first implementation of reduce_and on GitHub">Source</a></p>
+
 Returns the bitwise AND of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -1772,6 +1944,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_and_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7252" title="View reduce_and_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -1788,6 +1962,8 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 #### `nibe_gpu::collectives::reduce::reduce_and_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7389" title="View reduce_and_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -1803,6 +1979,8 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 ### reduce_argmax
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8679" title="View the first implementation of reduce_argmax on GitHub">Source</a></p>
 
 Returns the maximum of all lanes' `value` contributions, and the lowest
 `index` passed together with it, to every lane.
@@ -1840,6 +2018,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8679" title="View reduce_argmax_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32
 ```
@@ -1875,6 +2055,8 @@ Zeros and subnormals are subject to the library's
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8736" title="View reduce_argmax_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32
 ```
@@ -1900,6 +2082,8 @@ public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8791" title="View reduce_argmax_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32
 ```
@@ -1924,6 +2108,8 @@ public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 </div>
 
 ### reduce_argmin
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8503" title="View the first implementation of reduce_argmin on GitHub">Source</a></p>
 
 Returns the minimum of all lanes' `value` contributions, and the lowest
 `index` passed together with it, to every lane.
@@ -1961,6 +2147,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8503" title="View reduce_argmin_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> ValueIndex_f32
 ```
@@ -1996,6 +2184,8 @@ Zeros and subnormals are subject to the library's
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8560" title="View reduce_argmin_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> ValueIndex_i32
 ```
@@ -2020,6 +2210,8 @@ public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8615" title="View reduce_argmin_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> ValueIndex_u32
@@ -2046,6 +2238,8 @@ public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 
 ### reduce_max
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5007" title="View the first implementation of reduce_max on GitHub">Source</a></p>
+
 Returns the maximum of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -2059,6 +2253,8 @@ calls more collectives.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5007" title="View reduce_max_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -2082,6 +2278,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5146" title="View reduce_max_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_i32(value: i32, ctx: WorkgroupContext) -> i32
@@ -2108,6 +2306,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5285" title="View reduce_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -2132,6 +2332,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5425" title="View reduce_max_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -2158,6 +2360,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5621" title="View reduce_max_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
@@ -2187,6 +2391,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5817" title="View reduce_max_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ```
@@ -2215,6 +2421,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L6011" title="View reduce_max_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -2240,6 +2448,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L6217" title="View reduce_max_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -2269,6 +2479,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L6423" title="View reduce_max_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -2297,6 +2509,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L6627" title="View reduce_max_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 ```
@@ -2322,6 +2536,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L6837" title="View reduce_max_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
@@ -2351,6 +2567,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7047" title="View reduce_max_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ```
@@ -2379,6 +2597,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_min
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2762" title="View the first implementation of reduce_min on GitHub">Source</a></p>
+
 Returns the minimum of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -2392,6 +2612,8 @@ calls more collectives.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2762" title="View reduce_min_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -2415,6 +2637,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2901" title="View reduce_min_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_i32(value: i32, ctx: WorkgroupContext) -> i32
@@ -2441,6 +2665,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3040" title="View reduce_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -2465,6 +2691,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3180" title="View reduce_min_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -2491,6 +2719,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3376" title="View reduce_min_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
@@ -2520,6 +2750,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3572" title="View reduce_min_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ```
@@ -2548,6 +2780,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3766" title="View reduce_min_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -2573,6 +2807,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L3972" title="View reduce_min_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -2602,6 +2838,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L4178" title="View reduce_min_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -2630,6 +2868,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L4382" title="View reduce_min_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
 ```
@@ -2655,6 +2895,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L4592" title="View reduce_min_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
@@ -2684,6 +2926,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L4802" title="View reduce_min_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ```
@@ -2712,6 +2956,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_min_max
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8961" title="View the first implementation of reduce_min_max on GitHub">Source</a></p>
+
 Returns the minimum of all lanes' `low` contributions and the maximum of all
 lanes' `high` contributions to every lane.
 Workgroup collective; compute stage only.
@@ -2738,6 +2984,8 @@ or loop that calls more collectives.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8961" title="View reduce_min_max_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_f32(low: f32, high: f32, ctx: WorkgroupContext) -> MinMax_f32
@@ -2768,6 +3016,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L9143" title="View reduce_min_max_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_i32(low: i32, high: i32, ctx: WorkgroupContext) -> MinMax_i32
@@ -2800,6 +3050,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L9325" title="View reduce_min_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_max_u32(low: u32, high: u32, ctx: WorkgroupContext) -> MinMax_u32
 ```
@@ -2830,6 +3082,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L9511" title="View reduce_min_max_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_vec2f(low: vec2f, high: vec2f, ctx: WorkgroupContext) -> MinMax_vec2f
@@ -2865,6 +3119,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L9756" title="View reduce_min_max_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_vec2i(low: vec2i, high: vec2i, ctx: WorkgroupContext) -> MinMax_vec2i
@@ -2902,6 +3158,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L10001" title="View reduce_min_max_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_max_vec2u(low: vec2u, high: vec2u, ctx: WorkgroupContext) -> MinMax_vec2u
 ```
@@ -2937,6 +3195,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L10252" title="View reduce_min_max_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_vec3f(low: vec3f, high: vec3f, ctx: WorkgroupContext) -> MinMax_vec3f
@@ -2979,6 +3239,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L10542" title="View reduce_min_max_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_vec3i(low: vec3i, high: vec3i, ctx: WorkgroupContext) -> MinMax_vec3i
@@ -3023,6 +3285,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L10832" title="View reduce_min_max_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_max_vec3u(low: vec3u, high: vec3u, ctx: WorkgroupContext) -> MinMax_vec3u
 ```
@@ -3066,6 +3330,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11121" title="View reduce_min_max_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_max_vec4f(low: vec4f, high: vec4f, ctx: WorkgroupContext) -> MinMax_vec4f
 ```
@@ -3107,6 +3373,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11427" title="View reduce_min_max_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_min_max_vec4i(low: vec4i, high: vec4i, ctx: WorkgroupContext) -> MinMax_vec4i
@@ -3151,6 +3419,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11733" title="View reduce_min_max_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_min_max_vec4u(low: vec4u, high: vec4u, ctx: WorkgroupContext) -> MinMax_vec4u
 ```
@@ -3194,6 +3464,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_or
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7526" title="View the first implementation of reduce_or on GitHub">Source</a></p>
+
 Returns the bitwise OR of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -3215,6 +3487,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_or_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7526" title="View reduce_or_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -3231,6 +3505,8 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 #### `nibe_gpu::collectives::reduce::reduce_or_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7663" title="View reduce_or_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -3246,6 +3522,8 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 ### reduce_product
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2347" title="View the first implementation of reduce_product on GitHub">Source</a></p>
 
 Returns the product of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
@@ -3267,6 +3545,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_product_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2347" title="View reduce_product_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_product_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -3291,6 +3571,8 @@ result may differ between settings.
 
 #### `nibe_gpu::collectives::reduce::reduce_product_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2486" title="View reduce_product_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -3308,6 +3590,8 @@ Integer products wrap modulo 2^32.
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_product_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2625" title="View reduce_product_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32
@@ -3327,6 +3611,8 @@ Integer products wrap modulo 2^32.
 
 ### reduce_sum
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L74" title="View the first implementation of reduce_sum on GitHub">Source</a></p>
+
 Returns the sum of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -3340,6 +3626,8 @@ calls more collectives.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L74" title="View reduce_sum_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_sum_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -3371,6 +3659,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L213" title="View reduce_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -3396,6 +3686,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L352" title="View reduce_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -3420,6 +3712,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L499" title="View reduce_sum_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -3454,6 +3748,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L695" title="View reduce_sum_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -3482,6 +3778,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L891" title="View reduce_sum_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ```
@@ -3509,6 +3807,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L1092" title="View reduce_sum_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
@@ -3543,6 +3843,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L1298" title="View reduce_sum_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ```
@@ -3571,6 +3873,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L1504" title="View reduce_sum_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -3598,6 +3902,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L1715" title="View reduce_sum_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -3632,6 +3938,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L1925" title="View reduce_sum_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -3660,6 +3968,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2135" title="View reduce_sum_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ```
@@ -3687,6 +3997,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 ### reduce_sum_count
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12056" title="View the first implementation of reduce_sum_count on GitHub">Source</a></p>
 
 Returns the sum of all lanes' `value` contributions and the sum of all lanes'
 `count` contributions to every lane.
@@ -3718,6 +4030,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12056" title="View reduce_sum_count_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_count_f32(value: f32, count: u32, ctx: WorkgroupContext) -> SumCount_f32
 ```
@@ -3745,6 +4059,8 @@ The `subgroups` feature changes the order in which values are combined, so
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12231" title="View reduce_sum_count_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_sum_count_i32(value: i32, count: u32, ctx: WorkgroupContext) -> SumCount_i32
 ```
@@ -3765,6 +4081,8 @@ Integer sums wrap modulo 2^32, as does `count`.
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12406" title="View reduce_sum_count_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_sum_count_u32(value: u32, count: u32, ctx: WorkgroupContext) -> SumCount_u32
@@ -3787,6 +4105,8 @@ Integer sums wrap modulo 2^32, as does `count`.
 
 ### reduce_xor
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7800" title="View the first implementation of reduce_xor on GitHub">Source</a></p>
+
 Returns the bitwise XOR of all lanes' `value` contributions to every lane.
 Workgroup collective; compute stage only.
 
@@ -3808,6 +4128,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::reduce::reduce_xor_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7800" title="View reduce_xor_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -3824,6 +4146,8 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 #### `nibe_gpu::collectives::reduce::reduce_xor_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7937" title="View reduce_xor_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -3839,6 +4163,8 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 ## Module `collectives/scan`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/scan.wesl.j2" title="View the template src/shaders/collectives/scan.wesl.j2 on GitHub">Source</a></p>
 
 [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 Each invocation (lane) receives the running value at its own position.
@@ -3893,6 +4219,8 @@ Usage notes:
 
 ### ScanTotal
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L58" title="View the first implementation of ScanTotal on GitHub">Source</a></p>
+
 One lane's result from `inclusive_scan_sum_total_u32`.
 
 <div class="nibe-variants" data-family="ScanTotal" data-axes="">
@@ -3900,6 +4228,8 @@ One lane's result from `inclusive_scan_sum_total_u32`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::scan::ScanTotal">
 
 #### `nibe_gpu::collectives::scan::ScanTotal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L58" title="View ScanTotal on GitHub">Source</a></p>
 
 ```wgsl
 public struct ScanTotal {
@@ -3926,6 +4256,8 @@ Fields:
 
 ### exclusive_scan_max
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6915" title="View the first implementation of exclusive_scan_max on GitHub">Source</a></p>
+
 Returns the max of `value` over every lane before this one in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -3940,6 +4272,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6915" title="View exclusive_scan_max_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -3966,6 +4300,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7175" title="View exclusive_scan_max_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -3991,6 +4327,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7435" title="View exclusive_scan_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -4015,6 +4353,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7733" title="View exclusive_scan_max_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -4043,6 +4383,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8063" title="View exclusive_scan_max_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -4069,6 +4411,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8393" title="View exclusive_scan_max_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
@@ -4097,6 +4441,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8728" title="View exclusive_scan_max_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -4123,6 +4469,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9064" title="View exclusive_scan_max_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -4151,6 +4499,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9400" title="View exclusive_scan_max_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -4177,6 +4527,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9738" title="View exclusive_scan_max_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -4205,6 +4557,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10077" title="View exclusive_scan_max_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -4231,6 +4585,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10416" title="View exclusive_scan_max_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
@@ -4259,6 +4615,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### exclusive_scan_min
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3120" title="View the first implementation of exclusive_scan_min on GitHub">Source</a></p>
+
 Returns the min of `value` over every lane before this one in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -4273,6 +4631,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3120" title="View exclusive_scan_min_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -4299,6 +4659,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3380" title="View exclusive_scan_min_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -4324,6 +4686,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3640" title="View exclusive_scan_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -4348,6 +4712,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3938" title="View exclusive_scan_min_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -4376,6 +4742,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4268" title="View exclusive_scan_min_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -4402,6 +4770,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4598" title="View exclusive_scan_min_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
@@ -4430,6 +4800,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4933" title="View exclusive_scan_min_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -4456,6 +4828,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5269" title="View exclusive_scan_min_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -4484,6 +4858,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5605" title="View exclusive_scan_min_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -4510,6 +4886,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5943" title="View exclusive_scan_min_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -4538,6 +4916,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6282" title="View exclusive_scan_min_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -4564,6 +4944,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6621" title="View exclusive_scan_min_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
@@ -4592,6 +4974,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### exclusive_scan_sum
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L301" title="View the first implementation of exclusive_scan_sum on GitHub">Source</a></p>
+
 Returns the sum of `value` over every lane before this one in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -4606,6 +4990,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L301" title="View exclusive_scan_sum_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -4636,6 +5022,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L484" title="View exclusive_scan_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -4661,6 +5049,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L667" title="View exclusive_scan_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -4685,6 +5075,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L890" title="View exclusive_scan_sum_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -4717,6 +5109,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1131" title="View exclusive_scan_sum_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -4744,6 +5138,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1372" title="View exclusive_scan_sum_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ```
@@ -4770,6 +5166,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1626" title="View exclusive_scan_sum_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
@@ -4802,6 +5200,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1873" title="View exclusive_scan_sum_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ```
@@ -4829,6 +5229,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2120" title="View exclusive_scan_sum_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -4855,6 +5257,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2370" title="View exclusive_scan_sum_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -4887,6 +5291,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2606" title="View exclusive_scan_sum_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -4913,6 +5319,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2842" title="View exclusive_scan_sum_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
@@ -4941,6 +5349,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### inclusive_scan_max
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6846" title="View the first implementation of inclusive_scan_max on GitHub">Source</a></p>
+
 Returns the max of `value` over this lane and every lane before it in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -4957,6 +5367,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6846" title="View inclusive_scan_max_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -4981,6 +5393,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7106" title="View inclusive_scan_max_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -5004,6 +5418,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7366" title="View inclusive_scan_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -5026,6 +5442,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7645" title="View inclusive_scan_max_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -5052,6 +5470,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L7975" title="View inclusive_scan_max_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -5076,6 +5496,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8305" title="View inclusive_scan_max_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
@@ -5102,6 +5524,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8640" title="View inclusive_scan_max_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -5126,6 +5550,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L8976" title="View inclusive_scan_max_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -5152,6 +5578,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9312" title="View inclusive_scan_max_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -5176,6 +5604,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9650" title="View inclusive_scan_max_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -5202,6 +5632,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L9989" title="View inclusive_scan_max_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_max_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -5226,6 +5658,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10328" title="View inclusive_scan_max_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_max_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
@@ -5252,6 +5686,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### inclusive_scan_min
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3051" title="View the first implementation of inclusive_scan_min on GitHub">Source</a></p>
+
 Returns the min of `value` over this lane and every lane before it in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -5268,6 +5704,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3051" title="View inclusive_scan_min_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -5292,6 +5730,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3311" title="View inclusive_scan_min_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -5315,6 +5755,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3571" title="View inclusive_scan_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -5337,6 +5779,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3850" title="View inclusive_scan_min_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -5363,6 +5807,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4180" title="View inclusive_scan_min_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -5387,6 +5833,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4510" title="View inclusive_scan_min_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
@@ -5413,6 +5861,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L4845" title="View inclusive_scan_min_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
 ```
@@ -5437,6 +5887,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5181" title="View inclusive_scan_min_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
@@ -5463,6 +5915,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5517" title="View inclusive_scan_min_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -5487,6 +5941,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L5855" title="View inclusive_scan_min_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -5513,6 +5969,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6194" title="View inclusive_scan_min_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_min_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -5537,6 +5995,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6533" title="View inclusive_scan_min_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_min_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
@@ -5563,6 +6023,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### inclusive_scan_sum
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L230" title="View the first implementation of inclusive_scan_sum on GitHub">Source</a></p>
+
 Returns the sum of `value` over this lane and every lane before it in `ctx.index` order.
 
 Workgroup collective; compute stage only.
@@ -5579,6 +6041,8 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L230" title="View inclusive_scan_sum_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_sum_f32(value: f32, ctx: WorkgroupContext) -> f32
@@ -5607,6 +6071,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L417" title="View inclusive_scan_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 ```
@@ -5630,6 +6096,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L600" title="View inclusive_scan_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -5652,6 +6120,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L806" title="View inclusive_scan_sum_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_sum_vec2f(value: vec2f, ctx: WorkgroupContext) -> vec2f
@@ -5682,6 +6152,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1051" title="View inclusive_scan_sum_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 ```
@@ -5707,6 +6179,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1292" title="View inclusive_scan_sum_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 ```
@@ -5731,6 +6205,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1542" title="View inclusive_scan_sum_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_sum_vec3f(value: vec3f, ctx: WorkgroupContext) -> vec3f
@@ -5761,6 +6237,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L1793" title="View inclusive_scan_sum_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 ```
@@ -5786,6 +6264,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2040" title="View inclusive_scan_sum_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 ```
@@ -5810,6 +6290,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2293" title="View inclusive_scan_sum_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn inclusive_scan_sum_vec4f(value: vec4f, ctx: WorkgroupContext) -> vec4f
@@ -5840,6 +6322,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2533" title="View inclusive_scan_sum_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 ```
@@ -5865,6 +6349,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L2769" title="View inclusive_scan_sum_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 ```
@@ -5889,6 +6375,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 ### inclusive_scan_sum_total_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View the first implementation of inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
 
 Returns the sum of `value` over this lane and every lane before it in
 `ctx.index` order, and the sum over every lane.
@@ -5927,6 +6415,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal
 ```
@@ -5936,6 +6426,8 @@ public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> Sca
 </div>
 
 ## Module `collectives/search`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/search.wesl.j2" title="View the template src/shaders/collectives/search.wesl.j2 on GitHub">Source</a></p>
 
 Workgroup collectives that search sorted data together for one shared
 value: every invocation (lane) of a workgroup loads a different key in each
@@ -6049,6 +6541,8 @@ barriers and takes $`\lceil \log_2 n \rceil + 1`$ probes per lane.
 
 ### workgroup_search_lower_step
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L242" title="View the first implementation of workgroup_search_lower_step on GitHub">Source</a></p>
+
 Returns the next state of a workgroup search for the first key greater than
 or equal to `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)`
 as `key`. The completed search returns `end` if no key qualifies.
@@ -6083,6 +6577,8 @@ Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is no
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L401" title="View workgroup_search_lower_step_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_lower_step_f32(search: SortedSearch, key: f32, value: f32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6100,6 +6596,8 @@ insertion position.
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L318" title="View workgroup_search_lower_step_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_lower_step_i32(search: SortedSearch, key: i32, value: i32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6110,6 +6608,8 @@ public fn workgroup_search_lower_step_i32(search: SortedSearch, key: i32, value:
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L242" title="View workgroup_search_lower_step_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_lower_step_u32(search: SortedSearch, key: u32, value: u32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6119,6 +6619,8 @@ public fn workgroup_search_lower_step_u32(search: SortedSearch, key: u32, value:
 </div>
 
 ### workgroup_search_probe
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L157" title="View the first implementation of workgroup_search_probe on GitHub">Source</a></p>
 
 Returns the index of the key this lane loads for the next round of a
 workgroup search. The index is at least the original `start` and less than
@@ -6146,6 +6648,8 @@ onward receive the last key's index.
 
 #### `nibe_gpu::collectives::search::workgroup_search_probe`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L157" title="View workgroup_search_probe on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn workgroup_search_probe(search: SortedSearch, ctx: WorkgroupContext) -> u32
@@ -6156,6 +6660,8 @@ public fn workgroup_search_probe(search: SortedSearch, ctx: WorkgroupContext) ->
 </div>
 
 ### workgroup_search_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L197" title="View the first implementation of workgroup_search_step on GitHub">Source</a></p>
 
 Returns the next state of a workgroup search after every lane compares the
 key at its `workgroup_search_probe(search, ctx)`. Pass `before = true` to
@@ -6196,6 +6702,8 @@ Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is no
 
 #### `nibe_gpu::collectives::search::workgroup_search_step`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L197" title="View workgroup_search_step on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_step(search: SortedSearch, before: bool, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6205,6 +6713,8 @@ public fn workgroup_search_step(search: SortedSearch, before: bool, ctx: Workgro
 </div>
 
 ### workgroup_search_upper_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L280" title="View the first implementation of workgroup_search_upper_step on GitHub">Source</a></p>
 
 Returns the next state of a workgroup search for the first key greater than
 `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)` as
@@ -6240,6 +6750,8 @@ Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is no
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L446" title="View workgroup_search_upper_step_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_upper_step_f32(search: SortedSearch, key: f32, value: f32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6257,6 +6769,8 @@ insertion position.
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L356" title="View workgroup_search_upper_step_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_upper_step_i32(search: SortedSearch, key: i32, value: i32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6267,6 +6781,8 @@ public fn workgroup_search_upper_step_i32(search: SortedSearch, key: i32, value:
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L280" title="View workgroup_search_upper_step_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn workgroup_search_upper_step_u32(search: SortedSearch, key: u32, value: u32, ctx: WorkgroupContext) -> SortedSearch
 ```
@@ -6276,6 +6792,8 @@ public fn workgroup_search_upper_step_u32(search: SortedSearch, key: u32, value:
 </div>
 
 ## Module `collectives/segmented`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/segmented.wesl.j2" title="View the template src/shaders/collectives/segmented.wesl.j2 on GitHub">Source</a></p>
 
 Running sums, minimums and maximums that restart at each segment of a
 workgroup, and each segment's total.
@@ -6341,6 +6859,8 @@ Usage notes:
 
 ### SegmentScanTotal
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L69" title="View the first implementation of SegmentScanTotal on GitHub">Source</a></p>
+
 One lane's result from `segmented_inclusive_scan_sum_total_u32`.
 
 <div class="nibe-variants" data-family="SegmentScanTotal" data-axes="">
@@ -6348,6 +6868,8 @@ One lane's result from `segmented_inclusive_scan_sum_total_u32`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::segmented::SegmentScanTotal">
 
 #### `nibe_gpu::collectives::segmented::SegmentScanTotal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L69" title="View SegmentScanTotal on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentScanTotal {
@@ -6372,6 +6894,8 @@ Fields:
 
 ### segmented_exclusive_scan_max
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3224" title="View the first implementation of segmented_exclusive_scan_max on GitHub">Source</a></p>
+
 Returns the max of `value` over every earlier lane of its segment.
 
 Workgroup collective; compute stage only.
@@ -6395,6 +6919,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3224" title="View segmented_exclusive_scan_max_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_max_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6415,6 +6941,8 @@ The first lane of each segment receives `-bitcast<f32>(0x7f7fffffu)`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3676" title="View segmented_exclusive_scan_max_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_exclusive_scan_max_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -6437,6 +6965,8 @@ The first lane of each segment receives `(-2147483647i - 1i)`.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4128" title="View segmented_exclusive_scan_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_max_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6457,6 +6987,8 @@ The first lane of each segment receives `0u`.
 </div>
 
 ### segmented_exclusive_scan_min
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1868" title="View the first implementation of segmented_exclusive_scan_min on GitHub">Source</a></p>
 
 Returns the min of `value` over every earlier lane of its segment.
 
@@ -6481,6 +7013,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1868" title="View segmented_exclusive_scan_min_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_min_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6501,6 +7035,8 @@ The first lane of each segment receives `bitcast<f32>(0x7f7fffffu)`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2320" title="View segmented_exclusive_scan_min_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_exclusive_scan_min_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -6523,6 +7059,8 @@ The first lane of each segment receives `2147483647i`.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2772" title="View segmented_exclusive_scan_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_min_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6543,6 +7081,8 @@ The first lane of each segment receives `4294967295u`.
 </div>
 
 ### segmented_exclusive_scan_sum
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L509" title="View the first implementation of segmented_exclusive_scan_sum on GitHub">Source</a></p>
 
 Returns the sum of `value` over every earlier lane of its segment.
 
@@ -6566,6 +7106,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L509" title="View segmented_exclusive_scan_sum_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_exclusive_scan_sum_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
@@ -6591,6 +7133,8 @@ The first lane of each segment receives `0.0`.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L964" title="View segmented_exclusive_scan_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_sum_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
 ```
@@ -6612,6 +7156,8 @@ The first lane of each segment receives `0i`.
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1416" title="View segmented_exclusive_scan_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_exclusive_scan_sum_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6632,6 +7178,8 @@ The first lane of each segment receives `0u`.
 </div>
 
 ### segmented_inclusive_scan_max
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3117" title="View the first implementation of segmented_inclusive_scan_max on GitHub">Source</a></p>
 
 Returns the max of `value` over this lane and every earlier lane of its segment.
 
@@ -6658,6 +7206,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3117" title="View segmented_inclusive_scan_max_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_max_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6676,6 +7226,8 @@ Float comparisons are exact.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3569" title="View segmented_inclusive_scan_max_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_inclusive_scan_max_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -6696,6 +7248,8 @@ Integer comparisons are exact across the full input range.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4021" title="View segmented_inclusive_scan_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_max_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6714,6 +7268,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 ### segmented_inclusive_scan_min
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1761" title="View the first implementation of segmented_inclusive_scan_min on GitHub">Source</a></p>
 
 Returns the min of `value` over this lane and every earlier lane of its segment.
 
@@ -6740,6 +7296,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1761" title="View segmented_inclusive_scan_min_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_min_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6758,6 +7316,8 @@ Float comparisons are exact.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2213" title="View segmented_inclusive_scan_min_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_inclusive_scan_min_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -6778,6 +7338,8 @@ Integer comparisons are exact across the full input range.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2665" title="View segmented_inclusive_scan_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_min_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6796,6 +7358,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 ### segmented_inclusive_scan_sum
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L399" title="View the first implementation of segmented_inclusive_scan_sum on GitHub">Source</a></p>
 
 Returns the sum of `value` over this lane and every earlier lane of its segment.
 
@@ -6822,6 +7386,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L399" title="View segmented_inclusive_scan_sum_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_sum_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6844,6 +7410,8 @@ left-to-right sum and from other workgroup sizes; no error bound is promised.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L857" title="View segmented_inclusive_scan_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_sum_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
 ```
@@ -6863,6 +7431,8 @@ Integer sums wrap modulo 2^32.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1309" title="View segmented_inclusive_scan_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_sum_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -6881,6 +7451,8 @@ Integer sums wrap modulo 2^32.
 </div>
 
 ### segmented_inclusive_scan_sum_total_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4358" title="View the first implementation of segmented_inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
 
 Returns the sum of `value` over this lane and every earlier lane of its
 segment, and the sum over every lane of its segment.
@@ -6917,6 +7489,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4358" title="View segmented_inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> SegmentScanTotal
 ```
@@ -6926,6 +7500,8 @@ public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: boo
 </div>
 
 ### segmented_reduce_max
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3346" title="View the first implementation of segmented_reduce_max on GitHub">Source</a></p>
 
 Returns the max of `value` over every lane of this lane's segment.
 
@@ -6953,6 +7529,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3346" title="View segmented_reduce_max_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_max_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -6971,6 +7549,8 @@ Float comparisons are exact.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3798" title="View segmented_reduce_max_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_reduce_max_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -6991,6 +7571,8 @@ Integer comparisons are exact across the full input range.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4250" title="View segmented_reduce_max_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_max_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -7009,6 +7591,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 ### segmented_reduce_min
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1990" title="View the first implementation of segmented_reduce_min on GitHub">Source</a></p>
 
 Returns the min of `value` over every lane of this lane's segment.
 
@@ -7036,6 +7620,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1990" title="View segmented_reduce_min_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_min_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -7054,6 +7640,8 @@ Float comparisons are exact.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2442" title="View segmented_reduce_min_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_reduce_min_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
@@ -7074,6 +7662,8 @@ Integer comparisons are exact across the full input range.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L2894" title="View segmented_reduce_min_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_min_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -7092,6 +7682,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 ### segmented_reduce_sum
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L634" title="View the first implementation of segmented_reduce_sum on GitHub">Source</a></p>
 
 Returns the sum of `value` over every lane of this lane's segment.
 
@@ -7119,6 +7711,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L634" title="View segmented_reduce_sum_f32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_sum_f32(value: f32, starts_segment: bool, ctx: WorkgroupContext) -> f32
 ```
@@ -7141,6 +7735,8 @@ left-to-right sum and from other workgroup sizes; no error bound is promised.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1086" title="View segmented_reduce_sum_i32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: WorkgroupContext) -> i32
 ```
@@ -7160,6 +7756,8 @@ Integer sums wrap modulo 2^32.
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1538" title="View segmented_reduce_sum_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -7178,6 +7776,8 @@ Integer sums wrap modulo 2^32.
 </div>
 
 ## Module `collectives/sort`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/sort.wesl.j2" title="View the template src/shaders/collectives/sort.wesl.j2 on GitHub">Source</a></p>
 
 Workgroup collectives that place each lane's key in [stable](https://en.wikipedia.org/wiki/Sorting_algorithm#Stability) sorted order.
 
@@ -7257,6 +7857,8 @@ fn main(ctx: WorkgroupContext) {
 
 ### BucketRank
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L97" title="View the first implementation of BucketRank on GitHub">Source</a></p>
+
 Bucket start offset and rank within the bucket for a lane's key.
 
 Add `start` and `rank` to obtain the key's position in the workgroup's
@@ -7268,6 +7870,8 @@ so each lane has a distinct destination even when keys repeat.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::BucketRank">
 
 #### `nibe_gpu::collectives::sort::BucketRank`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L97" title="View BucketRank on GitHub">Source</a></p>
 
 ```wgsl
 public struct BucketRank {
@@ -7293,6 +7897,8 @@ Fields:
 </div>
 
 ### bucket_rank (unstable)
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L213" title="View the first implementation of bucket_rank on GitHub">Source</a></p>
 
 Returns where this lane's `key` falls when the workgroup's keys are sorted
 into buckets `0` to `h.bins - 1`, keeping lanes with equal keys in `ctx.index`
@@ -7338,6 +7944,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::bucket_rank`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L213" title="View bucket_rank on GitHub">Source</a></p>
+
 ```wgsl
 public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: Histogram, key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
@@ -7347,6 +7955,8 @@ public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZ
 </div>
 
 ### count_bucket_rank_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View the first implementation of count_bucket_rank_u32 on GitHub">Source</a></p>
 
 Returns where this lane's `key` falls when the workgroup's keys are sorted,
 with every distinct key as its own bucket and lanes with equal keys in
@@ -7390,6 +8000,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::count_bucket_rank_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View count_bucket_rank_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
@@ -7399,6 +8011,8 @@ public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank
 </div>
 
 ### count_sort_rank_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View the first implementation of count_sort_rank_u32 on GitHub">Source</a></p>
 
 Returns this lane's position when every lane's `key` is sorted in ascending
 order, keeping lanes with equal keys in `ctx.index` order. Gives the same
@@ -7437,6 +8051,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::count_sort_rank_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View count_sort_rank_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> u32
 ```
@@ -7446,6 +8062,8 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 </div>
 
 ### sort_rank_bits_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View the first implementation of sort_rank_bits_u32 on GitHub">Source</a></p>
 
 Returns this lane's position when every lane's `key` is sorted in ascending
 order of its low `bits` bits, keeping lanes with equal low bits in `ctx.index`
@@ -7485,6 +8103,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::sort_rank_bits_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View sort_rank_bits_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -7494,6 +8114,8 @@ public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 ### sort_rank_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View the first implementation of sort_rank_u32 on GitHub">Source</a></p>
 
 Returns this lane's position when every lane's `key` is sorted in ascending
 order, keeping lanes with equal keys in `ctx.index` order.
@@ -7524,6 +8146,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::sort_rank_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View sort_rank_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32
 ```
@@ -7533,6 +8157,8 @@ public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 ### sort_segment_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L493" title="View the first implementation of sort_segment_u32 on GitHub">Source</a></p>
 
 Writes the `length` keys of `src` starting at `src_first` to `dst` starting at
 `dst_first`, sorted in ascending order. Use it for rows longer than the
@@ -7596,6 +8222,8 @@ segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::sort::sort_segment_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L493" title="View sort_segment_u32 on GitHub">Source</a></p>
+
 ```wgsl
 public fn sort_segment_u32(src: ptr<storage, array<u32>, read_write>, src_first: u32, dst: ptr<storage, array<u32>, read_write>, dst_first: u32, length: u32, ctx: WorkgroupContext)
 ```
@@ -7605,6 +8233,8 @@ public fn sort_segment_u32(src: ptr<storage, array<u32>, read_write>, src_first:
 </div>
 
 ## Module `collectives/vote`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/vote.wesl.j2" title="View the template src/shaders/collectives/vote.wesl.j2 on GitHub">Source</a></p>
 
 Workgroup collectives that combine a `bool` from every lane.
 
@@ -7644,6 +8274,8 @@ fn main(ctx: WorkgroupContext) {
 
 ### all_true
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L84" title="View the first implementation of all_true on GitHub">Source</a></p>
+
 Every lane receives `true` if every lane passes `true` as `predicate`.
 Workgroup collective; compute stage only.
 
@@ -7670,6 +8302,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::vote::all_true`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L84" title="View all_true on GitHub">Source</a></p>
+
 ```wgsl
 public fn all_true(predicate: bool, ctx: WorkgroupContext) -> bool
 ```
@@ -7679,6 +8313,8 @@ public fn all_true(predicate: bool, ctx: WorkgroupContext) -> bool
 </div>
 
 ### any_true
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L60" title="View the first implementation of any_true on GitHub">Source</a></p>
 
 Every lane receives `true` if at least one lane passes `true` as `predicate`.
 Workgroup collective; compute stage only.
@@ -7706,6 +8342,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::collectives::vote::any_true`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L60" title="View any_true on GitHub">Source</a></p>
+
 ```wgsl
 public fn any_true(predicate: bool, ctx: WorkgroupContext) -> bool
 ```
@@ -7715,6 +8353,8 @@ public fn any_true(predicate: bool, ctx: WorkgroupContext) -> bool
 </div>
 
 ### count_true
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L109" title="View the first implementation of count_true on GitHub">Source</a></p>
 
 Every lane receives the number of lanes that pass `true` as `predicate`, at most
 `WORKGROUP_SIZE`.
@@ -7742,6 +8382,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::vote::count_true">
 
 #### `nibe_gpu::collectives::vote::count_true`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L109" title="View count_true on GitHub">Source</a></p>
 
 ```wgsl
 public fn count_true(predicate: bool, ctx: WorkgroupContext) -> u32

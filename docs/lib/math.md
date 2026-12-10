@@ -4,6 +4,8 @@
 
 ## Module `math/complex`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/complex.wesl.j2" title="View the template src/shaders/math/complex.wesl.j2 on GitHub">Source</a></p>
+
 [Complex numbers](https://en.wikipedia.org/wiki/Complex_number) stored as `vec2f`: `x` is the real part and `y` the
 imaginary part, so `vec2f(3.0, 4.0)` is 3 + 4i.
 
@@ -40,6 +42,8 @@ fn dft_term(x: vec2f, j: u32, k: u32, n: u32) -> vec2f {
 
 ### complex_abs
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L384" title="View the first implementation of complex_abs on GitHub">Source</a></p>
+
 Avoids overflow and underflow from squaring very large or
 very small components. This is `hypot` from `nibe_gpu::math::float::stable`
 applied to the real and imaginary parts; its requirements, accuracy and
@@ -50,6 +54,8 @@ known issue apply.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_vec2f">
 
 #### `nibe_gpu::math::complex::complex_abs_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L384" title="View complex_abs_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -67,6 +73,8 @@ component separately.
 
 #### `nibe_gpu::math::complex::complex_abs_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L399" title="View complex_abs_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_abs_mat2x2f(z: mat2x2f) -> vec2f
@@ -79,6 +87,8 @@ Returns |z|, the distance of `z` from zero, for each column.
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_abs_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L415" title="View complex_abs_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -93,6 +103,8 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 #### `nibe_gpu::math::complex::complex_abs_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L431" title="View complex_abs_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_abs_mat4x2f(z: mat4x2f) -> vec4f
@@ -105,6 +117,8 @@ Returns |z|, the distance of `z` from zero, for each column.
 </div>
 
 ### complex_arg
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L569" title="View the first implementation of complex_arg on GitHub">Source</a></p>
 
 Returns the argument of `z`, its angle from the positive real axis, in
 radians from -π to π. Returns 0 for zero.
@@ -127,6 +141,8 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_arg`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L569" title="View complex_arg on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_arg(z: vec2f) -> f32
@@ -138,6 +154,8 @@ public fn complex_arg(z: vec2f) -> f32
 
 ### complex_conj
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L51" title="View the first implementation of complex_conj on GitHub">Source</a></p>
+
 Returns the complex conjugate: the imaginary part negated.
 
 <div class="nibe-variants" data-family="complex_conj" data-axes="type">
@@ -145,6 +163,8 @@ Returns the complex conjugate: the imaginary part negated.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_vec2f">
 
 #### `nibe_gpu::math::complex::complex_conj_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L51" title="View complex_conj_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -156,6 +176,8 @@ public fn complex_conj_vec2f(z: vec2f) -> vec2f
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_conj_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L64" title="View complex_conj_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -171,6 +193,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_conj_mat3x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L83" title="View complex_conj_mat3x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_conj_mat3x2f(z: mat3x2f) -> mat3x2f
@@ -185,6 +209,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_conj_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L97" title="View complex_conj_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_conj_mat4x2f(z: mat4x2f) -> mat4x2f
@@ -198,6 +224,8 @@ each column.
 </div>
 
 ### complex_div
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L208" title="View the first implementation of complex_div on GitHub">Source</a></p>
 
 Returns the complex quotient `a / b`.
 
@@ -219,6 +247,8 @@ can add error.
 
 #### `nibe_gpu::math::complex::complex_div_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L208" title="View complex_div_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_div_vec2f(a: vec2f, b: vec2f) -> vec2f
@@ -229,6 +259,8 @@ public fn complex_div_vec2f(a: vec2f, b: vec2f) -> vec2f
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_div_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L251" title="View complex_div_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -244,6 +276,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_div_mat3x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L301" title="View complex_div_mat3x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_div_mat3x2f(a: mat3x2f, b: mat3x2f) -> mat3x2f
@@ -258,6 +292,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_div_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L346" title="View complex_div_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_div_mat4x2f(a: mat4x2f, b: mat4x2f) -> mat4x2f
@@ -271,6 +307,8 @@ each column.
 </div>
 
 ### complex_dot
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L487" title="View the first implementation of complex_dot on GitHub">Source</a></p>
 
 Returns the Hermitian inner product of `a` and `b`: the sum over columns of
 `complex_conj_vec2f(a[i])` times `b[i]`.
@@ -289,6 +327,8 @@ relative error can be large.
 
 #### `nibe_gpu::math::complex::complex_dot_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L487" title="View complex_dot_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_dot_mat2x2f(a: mat2x2f, b: mat2x2f) -> vec2f
@@ -299,6 +339,8 @@ public fn complex_dot_mat2x2f(a: mat2x2f, b: mat2x2f) -> vec2f
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_dot_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L511" title="View complex_dot_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -311,6 +353,8 @@ public fn complex_dot_mat3x2f(a: mat3x2f, b: mat3x2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_dot_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L535" title="View complex_dot_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_dot_mat4x2f(a: mat4x2f, b: mat4x2f) -> vec2f
@@ -321,6 +365,8 @@ public fn complex_dot_mat4x2f(a: mat4x2f, b: mat4x2f) -> vec2f
 </div>
 
 ### complex_exp
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L633" title="View the first implementation of complex_exp on GitHub">Source</a></p>
 
 Returns `e` raised to the complex power `z`: `exp(z.x)` times the unit
 complex number at `z.y` radians.
@@ -336,6 +382,8 @@ Requires `z.x` no larger than 88, so that `exp(z.x)` stays finite. For
 
 #### `nibe_gpu::math::complex::complex_exp`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L633" title="View complex_exp on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_exp(z: vec2f) -> vec2f
@@ -346,6 +394,8 @@ public fn complex_exp(z: vec2f) -> vec2f
 </div>
 
 ### complex_from_angle
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L597" title="View the first implementation of complex_from_angle on GitHub">Source</a></p>
 
 Returns the unit complex number at `angle` radians, `vec2f(cos(angle),
 sin(angle))`.
@@ -361,6 +411,8 @@ stays inside the bounded range for every input.
 
 #### `nibe_gpu::math::complex::complex_from_angle`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L597" title="View complex_from_angle on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_from_angle(angle: f32) -> vec2f
@@ -371,6 +423,8 @@ public fn complex_from_angle(angle: f32) -> vec2f
 </div>
 
 ### complex_from_polar
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L609" title="View the first implementation of complex_from_polar on GitHub">Source</a></p>
 
 Returns the complex number with magnitude `r` at `angle` radians,
 `r * vec2f(cos(angle), sin(angle))`.
@@ -387,6 +441,8 @@ and `cos`.
 
 #### `nibe_gpu::math::complex::complex_from_polar`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L609" title="View complex_from_polar on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_from_polar(r: f32, angle: f32) -> vec2f
@@ -397,6 +453,8 @@ public fn complex_from_polar(r: f32, angle: f32) -> vec2f
 </div>
 
 ### complex_log
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L657" title="View the first implementation of complex_log on GitHub">Source</a></p>
 
 Returns the principal natural logarithm of `z`: `log(|z|)` as the real part
 and `complex_arg(z)` as the imaginary part.
@@ -425,6 +483,8 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_log`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L657" title="View complex_log on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_log(z: vec2f) -> vec2f
@@ -435,6 +495,8 @@ public fn complex_log(z: vec2f) -> vec2f
 </div>
 
 ### complex_mul
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L112" title="View the first implementation of complex_mul on GitHub">Source</a></p>
 
 Returns the complex product `a * b`.
 
@@ -448,6 +510,8 @@ component can be large.
 
 #### `nibe_gpu::math::complex::complex_mul_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L112" title="View complex_mul_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_mul_vec2f(a: vec2f, b: vec2f) -> vec2f
@@ -458,6 +522,8 @@ public fn complex_mul_vec2f(a: vec2f, b: vec2f) -> vec2f
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_mul_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L132" title="View complex_mul_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -473,6 +539,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_mul_mat3x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L159" title="View complex_mul_mat3x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_mul_mat3x2f(a: mat3x2f, b: mat3x2f) -> mat3x2f
@@ -487,6 +555,8 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_mul_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L181" title="View complex_mul_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_mul_mat4x2f(a: mat4x2f, b: mat4x2f) -> mat4x2f
@@ -500,6 +570,8 @@ each column.
 </div>
 
 ### complex_pow
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L721" title="View the first implementation of complex_pow on GitHub">Source</a></p>
 
 Returns the principal value of `z` raised to the real power `p`,
 `complex_exp(p * complex_log(z))`.
@@ -524,6 +596,8 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_pow`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L721" title="View complex_pow on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_pow(z: vec2f, p: f32) -> vec2f
@@ -534,6 +608,8 @@ public fn complex_pow(z: vec2f, p: f32) -> vec2f
 </div>
 
 ### complex_recip
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L551" title="View the first implementation of complex_recip on GitHub">Source</a></p>
 
 Returns the complex reciprocal `1 / z`.
 
@@ -547,6 +623,8 @@ of 1 / |z| of the exact value.
 
 #### `nibe_gpu::math::complex::complex_recip`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L551" title="View complex_recip on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_recip(z: vec2f) -> vec2f
@@ -557,6 +635,8 @@ public fn complex_recip(z: vec2f) -> vec2f
 </div>
 
 ### complex_root_of_unity
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L741" title="View the first implementation of complex_root_of_unity on GitHub">Source</a></p>
 
 Returns the `n`th root of unity raised to the power `k`: the unit complex
 number at angle 2π·k/n radians.
@@ -577,6 +657,8 @@ them never exceeds π/4.
 
 #### `nibe_gpu::math::complex::complex_root_of_unity`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L741" title="View complex_root_of_unity on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_root_of_unity(k: u32, n: u32) -> vec2f
@@ -587,6 +669,8 @@ public fn complex_root_of_unity(k: u32, n: u32) -> vec2f
 </div>
 
 ### complex_scale
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L446" title="View the first implementation of complex_scale on GitHub">Source</a></p>
 
 Returns every column of `m` multiplied by the complex number `w`.
 
@@ -600,6 +684,8 @@ component can be large.
 
 #### `nibe_gpu::math::complex::complex_scale_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L446" title="View complex_scale_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_scale_mat2x2f(m: mat2x2f, w: vec2f) -> mat2x2f
@@ -610,6 +696,8 @@ public fn complex_scale_mat2x2f(m: mat2x2f, w: vec2f) -> mat2x2f
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_scale_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L458" title="View complex_scale_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -622,6 +710,8 @@ public fn complex_scale_mat3x2f(m: mat3x2f, w: vec2f) -> mat3x2f
 
 #### `nibe_gpu::math::complex::complex_scale_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L470" title="View complex_scale_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_scale_mat4x2f(m: mat4x2f, w: vec2f) -> mat4x2f
@@ -632,6 +722,8 @@ public fn complex_scale_mat4x2f(m: mat4x2f, w: vec2f) -> mat4x2f
 </div>
 
 ### complex_sqrt
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L691" title="View the first implementation of complex_sqrt on GitHub">Source</a></p>
 
 Returns the principal square root of `z`, the root whose real part is not
 negative. Returns zero for zero.
@@ -654,6 +746,8 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_sqrt`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L691" title="View complex_sqrt on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_sqrt(z: vec2f) -> vec2f
@@ -664,6 +758,8 @@ public fn complex_sqrt(z: vec2f) -> vec2f
 </div>
 
 ### complex_to_real_matrix
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L619" title="View the first implementation of complex_to_real_matrix on GitHub">Source</a></p>
 
 Returns `z` as a 2×2 real matrix, with columns `(z.x, z.y)` and
 `(-z.y, z.x)`.
@@ -678,6 +774,8 @@ For a unit `z` it is the rotation matrix for the angle `complex_arg(z)`.
 
 #### `nibe_gpu::math::complex::complex_to_real_matrix`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L619" title="View complex_to_real_matrix on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn complex_to_real_matrix(z: vec2f) -> mat2x2f
@@ -688,6 +786,8 @@ public fn complex_to_real_matrix(z: vec2f) -> mat2x2f
 </div>
 
 ## Module `math/consts`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/consts.wesl.j2" title="View the template src/shaders/math/consts.wesl.j2 on GitHub">Source</a></p>
 
 Mathematical constants.
 
@@ -842,6 +942,8 @@ ln(10)
 
 ## Module `math/float/comparison`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/comparison.wesl.j2" title="View the template src/shaders/math/float/comparison.wesl.j2 on GitHub">Source</a></p>
+
 Floating-point approximate equality.
 
 `approx_eq`, `approx_eq_abs`, and `approx_eq_rel` return a single `bool` that is `true`
@@ -860,6 +962,8 @@ an infinity to produce a finite value instead, and the comparison can't
 detect that.
 
 ### approx_eq
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L415" title="View the first implementation of approx_eq on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies
 `|a - b| <= max(abs_tol, rel_tol * max(|a|, |b|))`.
@@ -885,6 +989,8 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L415" title="View approx_eq_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool
@@ -895,6 +1001,8 @@ public fn approx_eq_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L439" title="View approx_eq_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -907,6 +1015,8 @@ public fn approx_eq_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -> boo
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L463" title="View approx_eq_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> bool
@@ -917,6 +1027,8 @@ public fn approx_eq_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> boo
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L487" title="View approx_eq_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -929,6 +1041,8 @@ public fn approx_eq_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -> boo
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L511" title="View approx_eq_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: f32) -> bool
@@ -939,6 +1053,8 @@ public fn approx_eq_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: f32) 
 <div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L536" title="View approx_eq_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -951,6 +1067,8 @@ public fn approx_eq_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L561" title="View approx_eq_mat2x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: f32) -> bool
@@ -961,6 +1079,8 @@ public fn approx_eq_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: f32) 
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L586" title="View approx_eq_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -973,6 +1093,8 @@ public fn approx_eq_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L612" title="View approx_eq_mat3x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: f32) -> bool
@@ -983,6 +1105,8 @@ public fn approx_eq_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: f32) 
 <div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L638" title="View approx_eq_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -995,6 +1119,8 @@ public fn approx_eq_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L664" title="View approx_eq_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: f32) -> bool
@@ -1005,6 +1131,8 @@ public fn approx_eq_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: f32) 
 <div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L691" title="View approx_eq_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1017,6 +1145,8 @@ public fn approx_eq_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L718" title="View approx_eq_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: f32) -> bool
@@ -1027,6 +1157,8 @@ public fn approx_eq_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: f32) 
 </div>
 
 ### approx_eq_abs
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L743" title="View the first implementation of approx_eq_abs on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 
@@ -1050,6 +1182,8 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L743" title="View approx_eq_abs_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_f32(a: f32, b: f32, tol: f32) -> bool
@@ -1060,6 +1194,8 @@ public fn approx_eq_abs_f32(a: f32, b: f32, tol: f32) -> bool
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L765" title="View approx_eq_abs_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1072,6 +1208,8 @@ public fn approx_eq_abs_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L787" title="View approx_eq_abs_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
@@ -1082,6 +1220,8 @@ public fn approx_eq_abs_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L809" title="View approx_eq_abs_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1094,6 +1234,8 @@ public fn approx_eq_abs_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L831" title="View approx_eq_abs_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
@@ -1104,6 +1246,8 @@ public fn approx_eq_abs_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L853" title="View approx_eq_abs_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1116,6 +1260,8 @@ public fn approx_eq_abs_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L875" title="View approx_eq_abs_mat2x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
@@ -1126,6 +1272,8 @@ public fn approx_eq_abs_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L897" title="View approx_eq_abs_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1138,6 +1286,8 @@ public fn approx_eq_abs_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L919" title="View approx_eq_abs_mat3x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
@@ -1148,6 +1298,8 @@ public fn approx_eq_abs_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L941" title="View approx_eq_abs_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1160,6 +1312,8 @@ public fn approx_eq_abs_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L963" title="View approx_eq_abs_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
@@ -1170,6 +1324,8 @@ public fn approx_eq_abs_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L985" title="View approx_eq_abs_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1182,6 +1338,8 @@ public fn approx_eq_abs_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1007" title="View approx_eq_abs_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_abs_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
@@ -1192,6 +1350,8 @@ public fn approx_eq_abs_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 </div>
 
 ### approx_eq_each
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L46" title="View the first implementation of approx_eq_each on GitHub">Source</a></p>
 
 Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 
@@ -1211,6 +1371,8 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L46" title="View approx_eq_each_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool
@@ -1226,6 +1388,8 @@ Returns `true` when `a` and `b` match.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L72" title="View approx_eq_each_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1243,6 +1407,8 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L99" title="View approx_eq_each_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> vec3<bool>
@@ -1259,6 +1425,8 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L126" title="View approx_eq_each_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -> vec4<bool>
@@ -1274,6 +1442,8 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 <div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L154" title="View approx_eq_each_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1292,6 +1462,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L182" title="View approx_eq_each_mat2x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: f32) -> mat2x3f
@@ -1308,6 +1480,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 <div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L210" title="View approx_eq_each_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1326,6 +1500,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L238" title="View approx_eq_each_mat3x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: f32) -> mat3x2f
@@ -1342,6 +1518,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 <div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L267" title="View approx_eq_each_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1360,6 +1538,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L296" title="View approx_eq_each_mat3x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: f32) -> mat3x4f
@@ -1376,6 +1556,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 <div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L325" title="View approx_eq_each_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1394,6 +1576,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L355" title="View approx_eq_each_mat4x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: f32) -> mat4x3f
@@ -1411,6 +1595,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L385" title="View approx_eq_each_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: f32) -> mat4x4f
@@ -1427,6 +1613,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 </div>
 
 ### approx_eq_rel
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1032" title="View the first implementation of approx_eq_rel on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies
 `|a - b| <= tol * max(|a|, |b|)`.
@@ -1453,6 +1641,8 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1032" title="View approx_eq_rel_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_f32(a: f32, b: f32, tol: f32) -> bool
@@ -1463,6 +1653,8 @@ public fn approx_eq_rel_f32(a: f32, b: f32, tol: f32) -> bool
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1057" title="View approx_eq_rel_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1475,6 +1667,8 @@ public fn approx_eq_rel_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1082" title="View approx_eq_rel_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
@@ -1485,6 +1679,8 @@ public fn approx_eq_rel_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1107" title="View approx_eq_rel_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1497,6 +1693,8 @@ public fn approx_eq_rel_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1132" title="View approx_eq_rel_mat2x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
@@ -1507,6 +1705,8 @@ public fn approx_eq_rel_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1157" title="View approx_eq_rel_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1519,6 +1719,8 @@ public fn approx_eq_rel_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1182" title="View approx_eq_rel_mat2x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
@@ -1529,6 +1731,8 @@ public fn approx_eq_rel_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1207" title="View approx_eq_rel_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1541,6 +1745,8 @@ public fn approx_eq_rel_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1232" title="View approx_eq_rel_mat3x3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
@@ -1551,6 +1757,8 @@ public fn approx_eq_rel_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1257" title="View approx_eq_rel_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1563,6 +1771,8 @@ public fn approx_eq_rel_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1282" title="View approx_eq_rel_mat4x2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
@@ -1573,6 +1783,8 @@ public fn approx_eq_rel_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 <div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1307" title="View approx_eq_rel_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1585,6 +1797,8 @@ public fn approx_eq_rel_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1332" title="View approx_eq_rel_mat4x4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn approx_eq_rel_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
@@ -1596,6 +1810,8 @@ public fn approx_eq_rel_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 
 ## Module `math/float/reciprocal`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/reciprocal.wesl.j2" title="View the template src/shaders/math/float/reciprocal.wesl.j2 on GitHub">Source</a></p>
+
 Reciprocals and division with a fallback for zero or very small divisors.
 
 `recip_or` computes `1 / value`, and `div_or` computes
@@ -1606,6 +1822,8 @@ These functions support `f32` scalars and vectors, handling each vector
 component independently.
 
 ### div_or
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L216" title="View the first implementation of div_or on GitHub">Source</a></p>
 
 Returns `numerator / denominator`, using `fallback` wherever the
 denominator is too small.
@@ -1632,6 +1850,8 @@ accuracy bound.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L216" title="View div_or_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_f32(numerator: f32, denominator: f32, fallback: f32) -> f32
@@ -1642,6 +1862,8 @@ public fn div_or_f32(numerator: f32, denominator: f32, fallback: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L248" title="View div_or_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1657,6 +1879,8 @@ or returns the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L280" title="View div_or_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_vec3f(numerator: vec3f, denominator: vec3f, fallback: vec3f) -> vec3f
@@ -1671,6 +1895,8 @@ or returns the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L312" title="View div_or_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_vec4f(numerator: vec4f, denominator: vec4f, fallback: vec4f) -> vec4f
@@ -1684,6 +1910,8 @@ or returns the matching component of `fallback`.
 </div>
 
 ### div_or_zero
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L339" title="View the first implementation of div_or_zero on GitHub">Source</a></p>
 
 Returns `numerator / denominator`, using zero wherever the denominator
 is too small.
@@ -1708,6 +1936,8 @@ accuracy bound.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L339" title="View div_or_zero_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32
@@ -1718,6 +1948,8 @@ public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_zero_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L364" title="View div_or_zero_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1732,6 +1964,8 @@ Divides each component using the matching component of `denominator`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L389" title="View div_or_zero_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_zero_vec3f(numerator: vec3f, denominator: vec3f) -> vec3f
@@ -1745,6 +1979,8 @@ Divides each component using the matching component of `denominator`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L414" title="View div_or_zero_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_or_zero_vec4f(numerator: vec4f, denominator: vec4f) -> vec4f
@@ -1757,6 +1993,8 @@ Divides each component using the matching component of `denominator`.
 </div>
 
 ### recip_or
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L33" title="View the first implementation of recip_or on GitHub">Source</a></p>
 
 Returns `1 / value`, using `fallback` wherever `value` is too small.
 
@@ -1780,6 +2018,8 @@ provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L33" title="View recip_or_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_f32(value: f32, fallback: f32) -> f32
@@ -1790,6 +2030,8 @@ public fn recip_or_f32(value: f32, fallback: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L57" title="View recip_or_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1804,6 +2046,8 @@ Works on each component separately, using the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L81" title="View recip_or_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
@@ -1817,6 +2061,8 @@ Works on each component separately, using the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L105" title="View recip_or_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
@@ -1829,6 +2075,8 @@ Works on each component separately, using the matching component of `fallback`.
 </div>
 
 ### recip_or_zero
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L125" title="View the first implementation of recip_or_zero on GitHub">Source</a></p>
 
 Returns `1 / value`, using zero wherever `value` is too small.
 
@@ -1850,6 +2098,8 @@ provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L125" title="View recip_or_zero_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_zero_f32(value: f32) -> f32
@@ -1860,6 +2110,8 @@ public fn recip_or_zero_f32(value: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_zero_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L147" title="View recip_or_zero_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1874,6 +2126,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L169" title="View recip_or_zero_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_zero_vec3f(value: vec3f) -> vec3f
@@ -1887,6 +2141,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L191" title="View recip_or_zero_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn recip_or_zero_vec4f(value: vec4f) -> vec4f
@@ -1899,6 +2155,8 @@ Works on each component separately.
 </div>
 
 ## Module `math/float/rounding`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/rounding.wesl.j2" title="View the template src/shaders/math/float/rounding.wesl.j2 on GitHub">Source</a></p>
 
 Round values to integers or [evenly spaced multiples](https://en.wikipedia.org/wiki/Rounding#Rounding_to_a_specified_multiple), such as grid positions.
 
@@ -1920,6 +2178,8 @@ calculated as a real number without [floating-point](https://en.wikipedia.org/wi
   multiple or halfway point can round to either neighbour.
 
 ### ceil_to_multiple
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L411" title="View the first implementation of ceil_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` up to a multiple of `step`.
 
@@ -1953,6 +2213,8 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L411" title="View ceil_to_multiple_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_to_multiple_f32(value: f32, step: f32) -> f32
@@ -1963,6 +2225,8 @@ public fn ceil_to_multiple_f32(value: f32, step: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L476" title="View ceil_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1977,6 +2241,8 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L541" title="View ceil_to_multiple_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_to_multiple_vec3f(value: vec3f, step: vec3f) -> vec3f
@@ -1990,6 +2256,8 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L606" title="View ceil_to_multiple_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ceil_to_multiple_vec4f(value: vec4f, step: vec4f) -> vec4f
@@ -2002,6 +2270,8 @@ Rounds each component using the matching component of `step`.
 </div>
 
 ### floor_to_multiple
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L169" title="View the first implementation of floor_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` down to a multiple of `step`.
 
@@ -2035,6 +2305,8 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L169" title="View floor_to_multiple_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_to_multiple_f32(value: f32, step: f32) -> f32
@@ -2045,6 +2317,8 @@ public fn floor_to_multiple_f32(value: f32, step: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L230" title="View floor_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2059,6 +2333,8 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L291" title="View floor_to_multiple_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn floor_to_multiple_vec3f(value: vec3f, step: vec3f) -> vec3f
@@ -2071,6 +2347,8 @@ Rounds each component using the matching component of `step`.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec4f">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L352" title="View floor_to_multiple_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2085,6 +2363,8 @@ Rounds each component using the matching component of `step`.
 
 ### round_half_away
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L35" title="View the first implementation of round_half_away on GitHub">Source</a></p>
+
 Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
 zero: `2.5` becomes `3`, and `-2.5` becomes `-3`. WGSL's `round` instead
 chooses the even integer at a tie.
@@ -2098,6 +2378,8 @@ The result is exact for every finite input. Values with magnitude at least
 
 #### `nibe_gpu::math::float::rounding::round_half_away_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L35" title="View round_half_away_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn round_half_away_f32(value: f32) -> f32
@@ -2108,6 +2390,8 @@ public fn round_half_away_f32(value: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec2f">
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L53" title="View round_half_away_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2122,6 +2406,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L71" title="View round_half_away_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn round_half_away_vec3f(value: vec3f) -> vec3f
@@ -2135,6 +2421,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L89" title="View round_half_away_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn round_half_away_vec4f(value: vec4f) -> vec4f
@@ -2147,6 +2435,8 @@ Works on each component separately.
 </div>
 
 ### round_to_multiple
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L671" title="View the first implementation of round_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` to the nearest multiple of `step`.
 
@@ -2182,6 +2472,8 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L671" title="View round_to_multiple_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn round_to_multiple_f32(value: f32, step: f32) -> f32
@@ -2192,6 +2484,8 @@ public fn round_to_multiple_f32(value: f32, step: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L743" title="View round_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2206,6 +2500,8 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L815" title="View round_to_multiple_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn round_to_multiple_vec3f(value: vec3f, step: vec3f) -> vec3f
@@ -2218,6 +2514,8 @@ Rounds each component using the matching component of `step`.
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec4f">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L887" title="View round_to_multiple_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2232,6 +2530,8 @@ Rounds each component using the matching component of `step`.
 
 ## Module `math/float/sign`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/sign.wesl.j2" title="View the template src/shaders/math/float/sign.wesl.j2 on GitHub">Source</a></p>
+
 Floating-point sign manipulation.
 
 `copysign` combines the magnitude of one value with the sign of another,
@@ -2242,6 +2542,8 @@ may
 not keep the sign of a zero.
 
 ### copysign
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/sign.wesl#L25" title="View the first implementation of copysign on GitHub">Source</a></p>
 
 Returns `magnitude` with its sign bit replaced by the sign bit of `sign_from`.
 
@@ -2261,6 +2563,8 @@ itself be returned as zero.
 
 #### `nibe_gpu::math::float::sign::copysign_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/sign.wesl#L25" title="View copysign_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn copysign_f32(magnitude: f32, sign_from: f32) -> f32
@@ -2271,6 +2575,8 @@ public fn copysign_f32(magnitude: f32, sign_from: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::sign::copysign_vec2f">
 
 #### `nibe_gpu::math::float::sign::copysign_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/sign.wesl#L47" title="View copysign_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2285,6 +2591,8 @@ Copies the sign to each component using the matching component of `sign_from`.
 
 #### `nibe_gpu::math::float::sign::copysign_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/sign.wesl#L69" title="View copysign_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn copysign_vec3f(magnitude: vec3f, sign_from: vec3f) -> vec3f
@@ -2298,6 +2606,8 @@ Copies the sign to each component using the matching component of `sign_from`.
 
 #### `nibe_gpu::math::float::sign::copysign_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/sign.wesl#L91" title="View copysign_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn copysign_vec4f(magnitude: vec4f, sign_from: vec4f) -> vec4f
@@ -2310,6 +2620,8 @@ Copies the sign to each component using the matching component of `sign_from`.
 </div>
 
 ## Module `math/float/stable`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/stable.wesl.j2" title="View the template src/shaders/math/float/stable.wesl.j2 on GitHub">Source</a></p>
 
 Accurate alternatives to common floating-point formulas.
 
@@ -2330,6 +2642,8 @@ hold when the implementation evaluates operations in the order written in the
 source.
 
 ### expm1
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L566" title="View the first implementation of expm1 on GitHub">Source</a></p>
 
 Returns `exp(x) - 1`.
 
@@ -2357,6 +2671,8 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::stable::expm1_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L566" title="View expm1_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn expm1_f32(x: f32) -> f32
@@ -2367,6 +2683,8 @@ public fn expm1_f32(x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec2f">
 
 #### `nibe_gpu::math::float::stable::expm1_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L622" title="View expm1_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2381,6 +2699,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::expm1_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L678" title="View expm1_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn expm1_vec3f(x: vec3f) -> vec3f
@@ -2394,6 +2714,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::expm1_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L734" title="View expm1_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn expm1_vec4f(x: vec4f) -> vec4f
@@ -2406,6 +2728,8 @@ Works on each component separately.
 </div>
 
 ### hypot
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L77" title="View the first implementation of hypot on GitHub">Source</a></p>
 
 Returns `sqrt(x * x + y * y)`, the length of a right triangle's hypotenuse
 for side lengths `|x|` and `|y|`.
@@ -2440,6 +2764,8 @@ overflow or lose accuracy as the direct formula does. See
 
 #### `nibe_gpu::math::float::stable::hypot_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L77" title="View hypot_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn hypot_f32(x: f32, y: f32) -> f32
@@ -2450,6 +2776,8 @@ public fn hypot_f32(x: f32, y: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec2f">
 
 #### `nibe_gpu::math::float::stable::hypot_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L140" title="View hypot_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2464,6 +2792,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::hypot_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L207" title="View hypot_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn hypot_vec3f(x: vec3f, y: vec3f) -> vec3f
@@ -2477,6 +2807,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::hypot_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L274" title="View hypot_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn hypot_vec4f(x: vec4f, y: vec4f) -> vec4f
@@ -2489,6 +2821,8 @@ Works on each component separately.
 </div>
 
 ### log1p
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L330" title="View the first implementation of log1p on GitHub">Source</a></p>
 
 Returns the natural logarithm (base `e`) of `1 + x`.
 
@@ -2514,6 +2848,8 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::stable::log1p_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L330" title="View log1p_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn log1p_f32(x: f32) -> f32
@@ -2524,6 +2860,8 @@ public fn log1p_f32(x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec2f">
 
 #### `nibe_gpu::math::float::stable::log1p_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L389" title="View log1p_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2538,6 +2876,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::log1p_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L448" title="View log1p_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn log1p_vec3f(x: vec3f) -> vec3f
@@ -2551,6 +2891,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::log1p_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L507" title="View log1p_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn log1p_vec4f(x: vec4f) -> vec4f
@@ -2563,6 +2905,8 @@ Works on each component separately.
 </div>
 
 ### sigmoid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L784" title="View the first implementation of sigmoid on GitHub">Source</a></p>
 
 Returns the logistic sigmoid `1 / (1 + exp(-x))`, which rises smoothly
 from `0` toward `1` and passes through `0.5` at zero.
@@ -2586,6 +2930,8 @@ evaluates the operations in the order written in the source:
 
 #### `nibe_gpu::math::float::stable::sigmoid_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L784" title="View sigmoid_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_f32(x: f32) -> f32
@@ -2596,6 +2942,8 @@ public fn sigmoid_f32(x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec2f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L816" title="View sigmoid_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2610,6 +2958,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L848" title="View sigmoid_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_vec3f(x: vec3f) -> vec3f
@@ -2623,6 +2973,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L880" title="View sigmoid_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_vec4f(x: vec4f) -> vec4f
@@ -2635,6 +2987,8 @@ Works on each component separately.
 </div>
 
 ### sigmoid_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L911" title="View the first implementation of sigmoid_derivative on GitHub">Source</a></p>
 
 Returns the slope of `sigmoid` at `x`, equal to
 `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
@@ -2659,6 +3013,8 @@ evaluates the operations in the order written in the source:
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L911" title="View sigmoid_derivative_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_derivative_f32(x: f32) -> f32
@@ -2669,6 +3025,8 @@ public fn sigmoid_derivative_f32(x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec2f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L941" title="View sigmoid_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2683,6 +3041,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L971" title="View sigmoid_derivative_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_derivative_vec3f(x: vec3f) -> vec3f
@@ -2696,6 +3056,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L1001" title="View sigmoid_derivative_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sigmoid_derivative_vec4f(x: vec4f) -> vec4f
@@ -2708,6 +3070,8 @@ Works on each component separately.
 </div>
 
 ## Module `math/integer/arith`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/arith.wesl.j2" title="View the template src/shaders/math/integer/arith.wesl.j2 on GitHub">Source</a></p>
 
 Overflow-safe integer arithmetic: `midpoint`, `abs_diff`, `unsigned_abs`,
 `saturating_add`, `saturating_sub`, and `saturating_mul`.
@@ -2725,6 +3089,8 @@ returns `vec3u`.
 
 ### abs_diff
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L163" title="View the first implementation of abs_diff on GitHub">Source</a></p>
+
 Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 
 <div class="nibe-variants" data-family="abs_diff" data-axes="type">
@@ -2732,6 +3098,8 @@ Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_i32">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L163" title="View abs_diff_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2747,6 +3115,8 @@ Returns `u32`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L173" title="View abs_diff_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn abs_diff_u32(a: u32, b: u32) -> u32
@@ -2757,6 +3127,8 @@ public fn abs_diff_u32(a: u32, b: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec2i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L186" title="View abs_diff_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2774,6 +3146,8 @@ Returns `vec2u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L198" title="View abs_diff_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn abs_diff_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -2786,6 +3160,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec3i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L211" title="View abs_diff_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2803,6 +3179,8 @@ Returns `vec3u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L223" title="View abs_diff_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn abs_diff_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -2815,6 +3193,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec4i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L236" title="View abs_diff_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2832,6 +3212,8 @@ Returns `vec4u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L248" title="View abs_diff_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn abs_diff_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -2845,6 +3227,8 @@ Works on each component separately.
 
 ### midpoint
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L38" title="View the first implementation of midpoint on GitHub">Source</a></p>
+
 Returns the average of `a` and `b`, rounded down toward negative infinity,
 without overflowing for any inputs. Signed and unsigned types round the same
 way, so a midpoint of `-1` and `0` is `-1`.
@@ -2854,6 +3238,8 @@ way, so a midpoint of `-1` and `0` is `-1`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_i32">
 
 #### `nibe_gpu::math::integer::arith::midpoint_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L38" title="View midpoint_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2866,6 +3252,8 @@ public fn midpoint_i32(a: i32, b: i32) -> i32
 
 #### `nibe_gpu::math::integer::arith::midpoint_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L52" title="View midpoint_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn midpoint_u32(a: u32, b: u32) -> u32
@@ -2876,6 +3264,8 @@ public fn midpoint_u32(a: u32, b: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec2i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L68" title="View midpoint_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2890,6 +3280,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L84" title="View midpoint_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn midpoint_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -2902,6 +3294,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec3i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L100" title="View midpoint_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2916,6 +3310,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L116" title="View midpoint_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn midpoint_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -2928,6 +3324,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec4i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L132" title="View midpoint_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2942,6 +3340,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L148" title="View midpoint_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn midpoint_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -2955,6 +3355,8 @@ Works on each component separately.
 
 ### saturating_add
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L325" title="View the first implementation of saturating_add on GitHub">Source</a></p>
+
 Returns `a + b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_add" data-axes="type">
@@ -2962,6 +3364,8 @@ Returns `a + b`, clamped to the type's range.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L325" title="View saturating_add_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2977,6 +3381,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L342" title="View saturating_add_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_add_u32(a: u32, b: u32) -> u32
@@ -2989,6 +3395,8 @@ Sums above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L356" title="View saturating_add_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3006,6 +3414,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L375" title="View saturating_add_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_add_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -3020,6 +3430,8 @@ Sums above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L389" title="View saturating_add_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3037,6 +3449,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L408" title="View saturating_add_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_add_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -3051,6 +3465,8 @@ Sums above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L422" title="View saturating_add_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3068,6 +3484,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L441" title="View saturating_add_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_add_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -3083,6 +3501,8 @@ Sums above `4294967295` return `4294967295`.
 
 ### saturating_mul
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L585" title="View the first implementation of saturating_mul on GitHub">Source</a></p>
+
 Returns `a * b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_mul" data-axes="type">
@@ -3090,6 +3510,8 @@ Returns `a * b`, clamped to the type's range.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L585" title="View saturating_mul_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3105,6 +3527,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L603" title="View saturating_mul_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_mul_u32(a: u32, b: u32) -> u32
@@ -3117,6 +3541,8 @@ Products above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L617" title="View saturating_mul_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3134,6 +3560,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L637" title="View saturating_mul_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_mul_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -3148,6 +3576,8 @@ Products above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L651" title="View saturating_mul_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3165,6 +3595,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L671" title="View saturating_mul_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_mul_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -3179,6 +3611,8 @@ Products above `4294967295` return `4294967295`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L685" title="View saturating_mul_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3196,6 +3630,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L705" title="View saturating_mul_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_mul_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -3211,6 +3647,8 @@ Products above `4294967295` return `4294967295`.
 
 ### saturating_sub
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L453" title="View the first implementation of saturating_sub on GitHub">Source</a></p>
+
 Returns `a - b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_sub" data-axes="type">
@@ -3218,6 +3656,8 @@ Returns `a - b`, clamped to the type's range.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L453" title="View saturating_sub_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3233,6 +3673,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L471" title="View saturating_sub_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_sub_u32(a: u32, b: u32) -> u32
@@ -3245,6 +3687,8 @@ Differences below `0` return `0`.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L485" title="View saturating_sub_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3262,6 +3706,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L505" title="View saturating_sub_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_sub_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -3276,6 +3722,8 @@ Differences below `0` return `0`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L519" title="View saturating_sub_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3293,6 +3741,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L539" title="View saturating_sub_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_sub_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -3307,6 +3757,8 @@ Differences below `0` return `0`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L553" title="View saturating_sub_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3324,6 +3776,8 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L573" title="View saturating_sub_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn saturating_sub_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -3339,6 +3793,8 @@ Differences below `0` return `0`.
 
 ### unsigned_abs
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L260" title="View the first implementation of unsigned_abs on GitHub">Source</a></p>
+
 Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
 Handles the most negative value correctly.
 
@@ -3347,6 +3803,8 @@ Handles the most negative value correctly.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_i32">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L260" title="View unsigned_abs_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3361,6 +3819,8 @@ doesn't fit in `i32`.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec2i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L277" title="View unsigned_abs_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3378,6 +3838,8 @@ doesn't fit in `i32`.
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L294" title="View unsigned_abs_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unsigned_abs_vec3i(value: vec3i) -> vec3u
@@ -3393,6 +3855,8 @@ doesn't fit in `i32`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec4i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L311" title="View unsigned_abs_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3410,6 +3874,8 @@ doesn't fit in `i32`.
 
 ## Module `math/integer/division`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/division.wesl.j2" title="View the template src/shaders/math/integer/division.wesl.j2 on GitHub">Source</a></p>
+
 Integer division and remainder: `div_ceil`, `div_floor`, `div_euclid`, and `rem_euclid`.
 
 The Euclidean nonnegative remainder is useful for wrapping indices that can go negative.
@@ -3421,6 +3887,8 @@ For unsigned integers, `/` and `%` already give Euclidean division.
 
 ### div_ceil
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L177" title="View the first implementation of div_ceil on GitHub">Source</a></p>
+
 Ceiling division: `value / divisor`, rounded up toward positive infinity,
 without the overflow of the usual `(value + divisor - 1) / divisor` trick.
 
@@ -3431,6 +3899,8 @@ Preconditions: every component of `divisor` must be nonzero.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_i32">
 
 #### `nibe_gpu::math::integer::division::div_ceil_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L177" title="View div_ceil_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3446,6 +3916,8 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 #### `nibe_gpu::math::integer::division::div_ceil_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L193" title="View div_ceil_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_ceil_u32(value: u32, divisor: u32) -> u32
@@ -3456,6 +3928,8 @@ public fn div_ceil_u32(value: u32, divisor: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L211" title="View div_ceil_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3473,6 +3947,8 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L229" title="View div_ceil_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_ceil_vec2u(value: vec2u, divisor: vec2u) -> vec2u
@@ -3485,6 +3961,8 @@ Divides each component using the matching component of `divisor`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec3i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L247" title="View div_ceil_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3502,6 +3980,8 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L265" title="View div_ceil_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_ceil_vec3u(value: vec3u, divisor: vec3u) -> vec3u
@@ -3514,6 +3994,8 @@ Divides each component using the matching component of `divisor`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L283" title="View div_ceil_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3531,6 +4013,8 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L301" title="View div_ceil_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_ceil_vec4u(value: vec4u, divisor: vec4u) -> vec4u
@@ -3543,6 +4027,8 @@ Divides each component using the matching component of `divisor`.
 </div>
 
 ### div_euclid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L441" title="View the first implementation of div_euclid on GitHub">Source</a></p>
 
 Euclidean quotient: `value / divisor`, rounded so that the matching
 `rem_euclid` is never negative. For a positive divisor this rounds down.
@@ -3558,6 +4044,8 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 #### `nibe_gpu::math::integer::division::div_euclid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L441" title="View div_euclid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_euclid_i32(value: i32, divisor: i32) -> i32
@@ -3568,6 +4056,8 @@ public fn div_euclid_i32(value: i32, divisor: i32) -> i32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L477" title="View div_euclid_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3582,6 +4072,8 @@ Divides each component using the matching component of `divisor`.
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L515" title="View div_euclid_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_euclid_vec3i(value: vec3i, divisor: vec3i) -> vec3i
@@ -3594,6 +4086,8 @@ Divides each component using the matching component of `divisor`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L553" title="View div_euclid_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3608,6 +4102,8 @@ Divides each component using the matching component of `divisor`.
 
 ### div_floor
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L316" title="View the first implementation of div_floor on GitHub">Source</a></p>
+
 Returns `value / divisor` rounded down toward negative infinity.
 
 Requires every component of `divisor` to be nonzero.
@@ -3617,6 +4113,8 @@ Requires every component of `divisor` to be nonzero.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_floor_i32">
 
 #### `nibe_gpu::math::integer::division::div_floor_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L316" title="View div_floor_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3632,6 +4130,8 @@ WGSL's signed division rule. All other quotients are representable.
 
 #### `nibe_gpu::math::integer::division::div_floor_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L330" title="View div_floor_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_floor_u32(value: u32, divisor: u32) -> u32
@@ -3642,6 +4142,8 @@ public fn div_floor_u32(value: u32, divisor: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L346" title="View div_floor_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3659,6 +4161,8 @@ WGSL's signed division rule. All other quotients are representable.
 
 #### `nibe_gpu::math::integer::division::div_floor_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L362" title="View div_floor_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_floor_vec2u(value: vec2u, divisor: vec2u) -> vec2u
@@ -3671,6 +4175,8 @@ Divides each component using the matching component of `divisor`.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec3i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L378" title="View div_floor_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3688,6 +4194,8 @@ WGSL's signed division rule. All other quotients are representable.
 
 #### `nibe_gpu::math::integer::division::div_floor_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L394" title="View div_floor_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_floor_vec3u(value: vec3u, divisor: vec3u) -> vec3u
@@ -3700,6 +4208,8 @@ Divides each component using the matching component of `divisor`.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L410" title="View div_floor_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3717,6 +4227,8 @@ WGSL's signed division rule. All other quotients are representable.
 
 #### `nibe_gpu::math::integer::division::div_floor_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L426" title="View div_floor_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn div_floor_vec4u(value: vec4u, divisor: vec4u) -> vec4u
@@ -3730,6 +4242,8 @@ Divides each component using the matching component of `divisor`.
 
 ### rem_euclid
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L457" title="View the first implementation of rem_euclid on GitHub">Source</a></p>
+
 Euclidean remainder: the part of `value` left after `div_euclid`, always in
 `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 signed divisor.
@@ -3742,6 +4256,8 @@ Preconditions: every component of `divisor` must be nonzero.
 
 #### `nibe_gpu::math::integer::division::rem_euclid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L457" title="View rem_euclid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rem_euclid_i32(value: i32, divisor: i32) -> i32
@@ -3752,6 +4268,8 @@ public fn rem_euclid_i32(value: i32, divisor: i32) -> i32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec2i">
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L495" title="View rem_euclid_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3766,6 +4284,8 @@ Computes each remainder using the matching component of `divisor`.
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L533" title="View rem_euclid_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rem_euclid_vec3i(value: vec3i, divisor: vec3i) -> vec3i
@@ -3779,6 +4299,8 @@ Computes each remainder using the matching component of `divisor`.
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L571" title="View rem_euclid_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn rem_euclid_vec4i(value: vec4i, divisor: vec4i) -> vec4i
@@ -3791,6 +4313,8 @@ Computes each remainder using the matching component of `divisor`.
 </div>
 
 ## Module `math/integer/numeric`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/numeric.wesl.j2" title="View the template src/shaders/math/integer/numeric.wesl.j2 on GitHub">Source</a></p>
 
 [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) (`gcd`, `lcm`), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
 (`isqrt`), whole-number powers (`ipow`), and decimal logarithms rounded down
@@ -3808,6 +4332,8 @@ The function suffix names the input type, so `gcd_i32` returns `u32` and
 
 ### gcd
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L45" title="View the first implementation of gcd on GitHub">Source</a></p>
+
 Returns the greatest common divisor of `a` and `b`: the largest positive
 integer that divides both without a remainder, with zero handled as below.
 
@@ -3819,6 +4345,8 @@ Returns `0` when both inputs are `0`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_i32">
 
 #### `nibe_gpu::math::integer::numeric::gcd_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L45" title="View gcd_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3835,6 +4363,8 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 <div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_u32">
 
 #### `nibe_gpu::math::integer::numeric::gcd_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L64" title="View gcd_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3854,6 +4384,8 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L101" title="View gcd_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn gcd_vec2i(a: vec2i, b: vec2i) -> vec2u
@@ -3871,6 +4403,8 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L122" title="View gcd_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3892,6 +4426,8 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L141" title="View gcd_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn gcd_vec3i(a: vec3i, b: vec3i) -> vec3u
@@ -3909,6 +4445,8 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L162" title="View gcd_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3930,6 +4468,8 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L181" title="View gcd_vec4i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn gcd_vec4i(a: vec4i, b: vec4i) -> vec4u
@@ -3947,6 +4487,8 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L202" title="View gcd_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3968,6 +4510,8 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 ### ilog10
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L690" title="View the first implementation of ilog10 on GitHub">Source</a></p>
+
 For positive `n`, returns its base-10 logarithm rounded down: one less than
 its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
 
@@ -3978,6 +4522,8 @@ Uses no loop.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_i32">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L690" title="View ilog10_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3992,6 +4538,8 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L708" title="View ilog10_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ilog10_u32(n: u32) -> u32
@@ -4004,6 +4552,8 @@ Returns `0` for zero, whose logarithm is undefined.
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L728" title="View ilog10_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4020,6 +4570,8 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L753" title="View ilog10_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ilog10_vec2u(n: vec2u) -> vec2u
@@ -4034,6 +4586,8 @@ Returns `0` for zero, whose logarithm is undefined.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L778" title="View ilog10_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4050,6 +4604,8 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L803" title="View ilog10_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ilog10_vec3u(n: vec3u) -> vec3u
@@ -4064,6 +4620,8 @@ Returns `0` for zero, whose logarithm is undefined.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L828" title="View ilog10_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4080,6 +4638,8 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L853" title="View ilog10_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ilog10_vec4u(n: vec4u) -> vec4u
@@ -4095,6 +4655,8 @@ Returns `0` for zero, whose logarithm is undefined.
 
 ### ipow
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L540" title="View the first implementation of ipow on GitHub">Source</a></p>
+
 Returns `base` raised to the unsigned whole-number power `exponent`.
 
 Returns `1` when `exponent` is `0`, including when `base` is also `0`.
@@ -4104,6 +4666,8 @@ Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_i32">
 
 #### `nibe_gpu::math::integer::numeric::ipow_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L540" title="View ipow_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4120,6 +4684,8 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L555" title="View ipow_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ipow_u32(base: u32, exponent: u32) -> u32
@@ -4133,6 +4699,8 @@ If the power exceeds `4294967295`, returns its remainder after division by
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L585" title="View ipow_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4151,6 +4719,8 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L602" title="View ipow_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ipow_vec2u(base: vec2u, exponent: vec2u) -> vec2u
@@ -4166,6 +4736,8 @@ If the power exceeds `4294967295`, returns its remainder after division by
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L618" title="View ipow_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4184,6 +4756,8 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L635" title="View ipow_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ipow_vec3u(base: vec3u, exponent: vec3u) -> vec3u
@@ -4199,6 +4773,8 @@ If the power exceeds `4294967295`, returns its remainder after division by
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L655" title="View ipow_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4217,6 +4793,8 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L672" title="View ipow_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ipow_vec4u(base: vec4u, exponent: vec4u) -> vec4u
@@ -4233,6 +4811,8 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 ### isqrt
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L393" title="View the first implementation of isqrt on GitHub">Source</a></p>
+
 Returns the square root of `n` rounded down to an integer: the largest
 integer whose square is at most `n`. The result is exact.
 
@@ -4241,6 +4821,8 @@ integer whose square is at most `n`. The result is exact.
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_i32">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L393" title="View isqrt_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4255,6 +4837,8 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L402" title="View isqrt_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn isqrt_u32(n: u32) -> u32
@@ -4265,6 +4849,8 @@ public fn isqrt_u32(n: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L428" title="View isqrt_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4281,6 +4867,8 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L439" title="View isqrt_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn isqrt_vec2u(n: vec2u) -> vec2u
@@ -4293,6 +4881,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L465" title="View isqrt_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4309,6 +4899,8 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L476" title="View isqrt_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn isqrt_vec3u(n: vec3u) -> vec3u
@@ -4321,6 +4913,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L502" title="View isqrt_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4337,6 +4931,8 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L513" title="View isqrt_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn isqrt_vec4u(n: vec4u) -> vec4u
@@ -4349,6 +4945,8 @@ Works on each component separately.
 </div>
 
 ### lcm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L222" title="View the first implementation of lcm on GitHub">Source</a></p>
 
 Returns the least common multiple of `a` and `b`: the smallest positive
 integer divisible by both, with zero and overflow handled as below.
@@ -4364,6 +4962,8 @@ by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_i32">
 
 #### `nibe_gpu::math::integer::numeric::lcm_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L222" title="View lcm_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4381,6 +4981,8 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L237" title="View lcm_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn lcm_u32(a: u32, b: u32) -> u32
@@ -4391,6 +4993,8 @@ public fn lcm_u32(a: u32, b: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L266" title="View lcm_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4410,6 +5014,8 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L283" title="View lcm_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn lcm_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -4422,6 +5028,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L312" title="View lcm_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4441,6 +5049,8 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L329" title="View lcm_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn lcm_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -4453,6 +5063,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L358" title="View lcm_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4472,6 +5084,8 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L375" title="View lcm_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn lcm_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -4484,6 +5098,8 @@ Works on each component separately.
 </div>
 
 ## Module `math/integer/order`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/order.wesl.j2" title="View the template src/shaders/math/integer/order.wesl.j2 on GitHub">Source</a></p>
 
 Exact orderings of integer values: `cmp_ratio_u32` compares two fractions,
 and `cmp_lexicographic` compares integer vectors component by component.
@@ -4501,11 +5117,15 @@ let full_order = select(cmp_lexicographic_vec2i(cell_a, cell_b), order, order !=
 
 ### cmp_lexicographic
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L61" title="View the first implementation of cmp_lexicographic on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="cmp_lexicographic" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec2i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L61" title="View cmp_lexicographic_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4529,6 +5149,8 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L83" title="View cmp_lexicographic_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cmp_lexicographic_vec2u(a: vec2u, b: vec2u) -> i32
@@ -4550,6 +5172,8 @@ when `order` is `0`:
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec3i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L105" title="View cmp_lexicographic_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4573,6 +5197,8 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L128" title="View cmp_lexicographic_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cmp_lexicographic_vec3u(a: vec3u, b: vec3u) -> i32
@@ -4594,6 +5220,8 @@ when `order` is `0`:
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec4i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L151" title="View cmp_lexicographic_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4617,6 +5245,8 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L175" title="View cmp_lexicographic_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cmp_lexicographic_vec4u(a: vec4u, b: vec4u) -> i32
@@ -4638,6 +5268,8 @@ when `order` is `0`:
 </div>
 
 ### cmp_ratio_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L36" title="View the first implementation of cmp_ratio_u32 on GitHub">Source</a></p>
 
 Returns `-1`, `0`, or `1` as the fraction `num_a / den_a` is smaller than,
 equal to, or larger than `num_b / den_b`.
@@ -4663,6 +5295,8 @@ to 3/4: priority grows nonlinearly with weight.
 
 #### `nibe_gpu::math::integer::order::cmp_ratio_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L36" title="View cmp_ratio_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cmp_ratio_u32(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32
@@ -4673,6 +5307,8 @@ public fn cmp_ratio_u32(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32
 </div>
 
 ## Module `math/integer/wide`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/wide.wesl.j2" title="View the template src/shaders/math/integer/wide.wesl.j2 on GitHub">Source</a></p>
 
 Wide integer arithmetic: results that need more than 32 bits, split into 32-bit words.
 
@@ -4740,6 +5376,8 @@ fn sign_of_difference(a: i32, b: i32, c: i32, d: i32) -> i32 {
 
 ### I128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L314" title="View the first implementation of I128 on GitHub">Source</a></p>
+
 A signed 128-bit integer.
 
 Negative numbers use two's complement.
@@ -4749,6 +5387,8 @@ Negative numbers use two's complement.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I128">
 
 #### `nibe_gpu::math::integer::wide::I128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L314" title="View I128 on GitHub">Source</a></p>
 
 ```wgsl
 public struct I128 {
@@ -4769,6 +5409,8 @@ Fields:
 
 ### I192
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L323" title="View the first implementation of I192 on GitHub">Source</a></p>
+
 A signed 192-bit integer, wide enough for the product of an `I128` and an `I64`.
 
 Negative numbers use two's complement.
@@ -4778,6 +5420,8 @@ Negative numbers use two's complement.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I192">
 
 #### `nibe_gpu::math::integer::wide::I192`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L323" title="View I192 on GitHub">Source</a></p>
 
 ```wgsl
 public struct I192 {
@@ -4802,6 +5446,8 @@ Fields:
 
 ### I64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L305" title="View the first implementation of I64 on GitHub">Source</a></p>
+
 A signed 64-bit integer.
 
 Negative numbers use two's complement.
@@ -4811,6 +5457,8 @@ Negative numbers use two's complement.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::I64">
 
 #### `nibe_gpu::math::integer::wide::I64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L305" title="View I64 on GitHub">Source</a></p>
 
 ```wgsl
 public struct I64 {
@@ -4831,6 +5479,8 @@ Fields:
 
 ### U128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L296" title="View the first implementation of U128 on GitHub">Source</a></p>
+
 An unsigned 128-bit integer.
 
 <div class="nibe-variants" data-family="U128" data-axes="">
@@ -4838,6 +5488,8 @@ An unsigned 128-bit integer.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::U128">
 
 #### `nibe_gpu::math::integer::wide::U128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L296" title="View U128 on GitHub">Source</a></p>
 
 ```wgsl
 public struct U128 {
@@ -4858,6 +5510,8 @@ Fields:
 
 ### U64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L289" title="View the first implementation of U64 on GitHub">Source</a></p>
+
 An unsigned 64-bit integer.
 
 <div class="nibe-variants" data-family="U64" data-axes="">
@@ -4865,6 +5519,8 @@ An unsigned 64-bit integer.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::U64">
 
 #### `nibe_gpu::math::integer::wide::U64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L289" title="View U64 on GitHub">Source</a></p>
 
 ```wgsl
 public struct U64 {
@@ -4885,6 +5541,8 @@ Fields:
 
 ### add_carry
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L260" title="View the first implementation of add_carry on GitHub">Source</a></p>
+
 Returns `a + b + carry_in` as `vec2u(sum, carry_out)`, where `sum` is the low 32 bits of the
 total and `carry_out` is the number of times it wrapped past 2^32.
 
@@ -4901,6 +5559,8 @@ Use `add_wide_u32` for the full sum of two `u32` values as a `U64`.
 
 #### `nibe_gpu::math::integer::wide::add_carry_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L260" title="View add_carry_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u
@@ -4912,6 +5572,8 @@ public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u
 
 ### add_i128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L564" title="View the first implementation of add_i128 on GitHub">Source</a></p>
+
 Returns `a + b`, wrapping modulo 2^128.
 
 A sum outside [-2^127, 2^127) wraps to the other end of the range.
@@ -4921,6 +5583,8 @@ A sum outside [-2^127, 2^127) wraps to the other end of the range.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_i128">
 
 #### `nibe_gpu::math::integer::wide::add_i128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L564" title="View add_i128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4933,6 +5597,8 @@ public fn add_i128(a: I128, b: I128) -> I128
 
 ### add_i192
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L670" title="View the first implementation of add_i192 on GitHub">Source</a></p>
+
 Returns `a + b`, wrapping modulo 2^192.
 
 A sum outside [-2^191, 2^191) wraps to the other end of the range.
@@ -4942,6 +5608,8 @@ A sum outside [-2^191, 2^191) wraps to the other end of the range.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_i192">
 
 #### `nibe_gpu::math::integer::wide::add_i192`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L670" title="View add_i192 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4954,6 +5622,8 @@ public fn add_i192(a: I192, b: I192) -> I192
 
 ### add_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L533" title="View the first implementation of add_i64 on GitHub">Source</a></p>
+
 Returns `a + b`, wrapping modulo 2^64.
 
 A sum outside [-2^63, 2^63) wraps to the other end of the range.
@@ -4963,6 +5633,8 @@ A sum outside [-2^63, 2^63) wraps to the other end of the range.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_i64">
 
 #### `nibe_gpu::math::integer::wide::add_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L533" title="View add_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4975,6 +5647,8 @@ public fn add_i64(a: I64, b: I64) -> I64
 
 ### add_u128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L511" title="View the first implementation of add_u128 on GitHub">Source</a></p>
+
 Returns `a + b`, wrapping modulo 2^128.
 
 A sum of 2^128 or more wraps around to a smaller number.
@@ -4984,6 +5658,8 @@ A sum of 2^128 or more wraps around to a smaller number.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_u128">
 
 #### `nibe_gpu::math::integer::wide::add_u128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L511" title="View add_u128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4996,6 +5672,8 @@ public fn add_u128(a: U128, b: U128) -> U128
 
 ### add_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L480" title="View the first implementation of add_u64 on GitHub">Source</a></p>
+
 Returns `a + b`, wrapping modulo 2^64.
 
 A sum of 2^64 or more wraps around to a smaller number.
@@ -5005,6 +5683,8 @@ A sum of 2^64 or more wraps around to a smaller number.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_u64">
 
 #### `nibe_gpu::math::integer::wide::add_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L480" title="View add_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5017,6 +5697,8 @@ public fn add_u64(a: U64, b: U64) -> U64
 
 ### add_wide_u32
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L447" title="View the first implementation of add_wide_u32 on GitHub">Source</a></p>
+
 Returns the full sum `a + b` as a `U64`. The high word is `0` or `1`.
 
 <div class="nibe-variants" data-family="add_wide_u32" data-axes="">
@@ -5024,6 +5706,8 @@ Returns the full sum `a + b` as a `U64`. The high word is `0` or `1`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::add_wide_u32">
 
 #### `nibe_gpu::math::integer::wide::add_wide_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L447" title="View add_wide_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5036,6 +5720,8 @@ public fn add_wide_u32(a: u32, b: u32) -> U64
 
 ### cmp_i128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L578" title="View the first implementation of cmp_i128 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_i128" data-axes="">
@@ -5043,6 +5729,8 @@ Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_i128">
 
 #### `nibe_gpu::math::integer::wide::cmp_i128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L578" title="View cmp_i128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5055,6 +5743,8 @@ public fn cmp_i128(a: I128, b: I128) -> i32
 
 ### cmp_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L556" title="View the first implementation of cmp_i64 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_i64" data-axes="">
@@ -5062,6 +5752,8 @@ Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_i64">
 
 #### `nibe_gpu::math::integer::wide::cmp_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L556" title="View cmp_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5074,6 +5766,8 @@ public fn cmp_i64(a: I64, b: I64) -> i32
 
 ### cmp_u128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L525" title="View the first implementation of cmp_u128 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_u128" data-axes="">
@@ -5081,6 +5775,8 @@ Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_u128">
 
 #### `nibe_gpu::math::integer::wide::cmp_u128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L525" title="View cmp_u128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5093,6 +5789,8 @@ public fn cmp_u128(a: U128, b: U128) -> i32
 
 ### cmp_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L503" title="View the first implementation of cmp_u64 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 
 <div class="nibe-variants" data-family="cmp_u64" data-axes="">
@@ -5100,6 +5798,8 @@ Returns `-1`, `0`, or `1` as `a` is less than, equal to, or greater than `b`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::cmp_u64">
 
 #### `nibe_gpu::math::integer::wide::cmp_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L503" title="View cmp_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5111,6 +5811,8 @@ public fn cmp_u64(a: U64, b: U64) -> i32
 </div>
 
 ### count_leading_zeros_u64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L604" title="View the first implementation of count_leading_zeros_u64 on GitHub">Source</a></p>
 
 Returns the number of consecutive zero bits before the first `1`, starting
 at the most significant bit of `value`.
@@ -5125,6 +5827,8 @@ Use WGSL's `countLeadingZeros` for a single 32-bit number.
 
 #### `nibe_gpu::math::integer::wide::count_leading_zeros_u64`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L604" title="View count_leading_zeros_u64 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn count_leading_zeros_u64(value: U64) -> u32
@@ -5136,6 +5840,8 @@ public fn count_leading_zeros_u64(value: U64) -> u32
 
 ### i128_from_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L471" title="View the first implementation of i128_from_i64 on GitHub">Source</a></p>
+
 Returns `value` as an `I128`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 
 <div class="nibe-variants" data-family="i128_from_i64" data-axes="">
@@ -5143,6 +5849,8 @@ Returns `value` as an `I128`, [sign-extended](https://en.wikipedia.org/wiki/Sign
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::i128_from_i64">
 
 #### `nibe_gpu::math::integer::wide::i128_from_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L471" title="View i128_from_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5155,6 +5863,8 @@ public fn i128_from_i64(value: I64) -> I128
 
 ### i64_from_i32
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L459" title="View the first implementation of i64_from_i32 on GitHub">Source</a></p>
+
 Returns `value` as an `I64`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 
 <div class="nibe-variants" data-family="i64_from_i32" data-axes="">
@@ -5162,6 +5872,8 @@ Returns `value` as an `I64`, [sign-extended](https://en.wikipedia.org/wiki/Sign_
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::i64_from_i32">
 
 #### `nibe_gpu::math::integer::wide::i64_from_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L459" title="View i64_from_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5174,6 +5886,8 @@ public fn i64_from_i32(value: i32) -> I64
 
 ### mul_hi
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L67" title="View the first implementation of mul_hi on GitHub">Source</a></p>
+
 Returns the high 32 bits of the full 64-bit product `a * b`, the part that `a * b` discards.
 
 <div class="nibe-variants" data-family="mul_hi" data-axes="type">
@@ -5181,6 +5895,8 @@ Returns the high 32 bits of the full 64-bit product `a * b`, the part that `a * 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_i32">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L67" title="View mul_hi_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5196,6 +5912,8 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 #### `nibe_gpu::math::integer::wide::mul_hi_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L84" title="View mul_hi_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn mul_hi_u32(a: u32, b: u32) -> u32
@@ -5206,6 +5924,8 @@ public fn mul_hi_u32(a: u32, b: u32) -> u32
 <div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec2i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L113" title="View mul_hi_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5223,6 +5943,8 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L132" title="View mul_hi_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn mul_hi_vec2u(a: vec2u, b: vec2u) -> vec2u
@@ -5235,6 +5957,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec3i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L161" title="View mul_hi_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5252,6 +5976,8 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L180" title="View mul_hi_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn mul_hi_vec3u(a: vec3u, b: vec3u) -> vec3u
@@ -5264,6 +5990,8 @@ Works on each component separately.
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec4i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L209" title="View mul_hi_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5281,6 +6009,8 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec4u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L228" title="View mul_hi_vec4u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn mul_hi_vec4u(a: vec4u, b: vec4u) -> vec4u
@@ -5294,6 +6024,8 @@ Works on each component separately.
 
 ### mul_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L549" title="View the first implementation of mul_i64 on GitHub">Source</a></p>
+
 Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
 
 Use `mul_wide_i64` for the full 128-bit product.
@@ -5303,6 +6035,8 @@ Use `mul_wide_i64` for the full 128-bit product.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_i64">
 
 #### `nibe_gpu::math::integer::wide::mul_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L549" title="View mul_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5315,6 +6049,8 @@ public fn mul_i64(a: I64, b: I64) -> I64
 
 ### mul_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L496" title="View the first implementation of mul_u64 on GitHub">Source</a></p>
+
 Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
 
 Use `mul_wide_u64` for the full 128-bit product.
@@ -5324,6 +6060,8 @@ Use `mul_wide_u64` for the full 128-bit product.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_u64">
 
 #### `nibe_gpu::math::integer::wide::mul_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L496" title="View mul_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5336,11 +6074,15 @@ public fn mul_u64(a: U64, b: U64) -> U64
 
 ### mul_wide
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L426" title="View the first implementation of mul_wide on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="mul_wide" data-axes="type">
 
 <div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_i32">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L439" title="View mul_wide_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5360,6 +6102,8 @@ the 64-bit pattern of `-1`.
 
 #### `nibe_gpu::math::integer::wide::mul_wide_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L426" title="View mul_wide_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn mul_wide_u32(a: u32, b: u32) -> U64
@@ -5375,6 +6119,8 @@ The low word equals WGSL's `a * b`.
 
 ### mul_wide_i128_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L650" title="View the first implementation of mul_wide_i128_i64 on GitHub">Source</a></p>
+
 Returns the full 192-bit product `a * b`.
 
 The product is exact for every input: it lies within [-2^190, 2^190].
@@ -5384,6 +6130,8 @@ The product is exact for every input: it lies within [-2^190, 2^190].
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_i128_i64">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_i128_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L650" title="View mul_wide_i128_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5396,6 +6144,8 @@ public fn mul_wide_i128_i64(a: I128, b: I64) -> I192
 
 ### mul_wide_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L619" title="View the first implementation of mul_wide_i64 on GitHub">Source</a></p>
+
 Returns the full 128-bit product `a * b`.
 
 The product is exact for every input: it lies in [-2^126 + 2^63, 2^126].
@@ -5405,6 +6155,8 @@ The product is exact for every input: it lies in [-2^126 + 2^63, 2^126].
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_i64">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L619" title="View mul_wide_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5417,6 +6169,8 @@ public fn mul_wide_i64(a: I64, b: I64) -> I128
 
 ### mul_wide_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L611" title="View the first implementation of mul_wide_u64 on GitHub">Source</a></p>
+
 Returns the full 128-bit product `a * b`.
 
 <div class="nibe-variants" data-family="mul_wide_u64" data-axes="">
@@ -5424,6 +6178,8 @@ Returns the full 128-bit product `a * b`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_u64">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L611" title="View mul_wide_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5436,6 +6192,8 @@ public fn mul_wide_u64(a: U64, b: U64) -> U128
 
 ### neg_i128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L635" title="View the first implementation of neg_i128 on GitHub">Source</a></p>
+
 Returns `-value`, wrapping modulo 2^128.
 
 The minimum, -2^127, has no positive counterpart and is returned unchanged.
@@ -5445,6 +6203,8 @@ The minimum, -2^127, has no positive counterpart and is returned unchanged.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::neg_i128">
 
 #### `nibe_gpu::math::integer::wide::neg_i128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L635" title="View neg_i128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5457,6 +6217,8 @@ public fn neg_i128(value: I128) -> I128
 
 ### neg_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L586" title="View the first implementation of neg_i64 on GitHub">Source</a></p>
+
 Returns `-value`, wrapping modulo 2^64.
 
 The minimum, -2^63, has no positive counterpart and is returned unchanged.
@@ -5466,6 +6228,8 @@ The minimum, -2^63, has no positive counterpart and is returned unchanged.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::neg_i64">
 
 #### `nibe_gpu::math::integer::wide::neg_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L586" title="View neg_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5478,6 +6242,8 @@ public fn neg_i64(value: I64) -> I64
 
 ### sign_i128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L641" title="View the first implementation of sign_i128 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i128" data-axes="">
@@ -5485,6 +6251,8 @@ Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sign_i128">
 
 #### `nibe_gpu::math::integer::wide::sign_i128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L641" title="View sign_i128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5497,6 +6265,8 @@ public fn sign_i128(value: I128) -> i32
 
 ### sign_i192
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L681" title="View the first implementation of sign_i192 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i192" data-axes="">
@@ -5504,6 +6274,8 @@ Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sign_i192">
 
 #### `nibe_gpu::math::integer::wide::sign_i192`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L681" title="View sign_i192 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5516,6 +6288,8 @@ public fn sign_i192(value: I192) -> i32
 
 ### sign_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L592" title="View the first implementation of sign_i64 on GitHub">Source</a></p>
+
 Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 
 <div class="nibe-variants" data-family="sign_i64" data-axes="">
@@ -5523,6 +6297,8 @@ Returns `-1`, `0`, or `1` as `value` is negative, zero, or positive.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sign_i64">
 
 #### `nibe_gpu::math::integer::wide::sign_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L592" title="View sign_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5534,6 +6310,8 @@ public fn sign_i64(value: I64) -> i32
 </div>
 
 ### sub_borrow
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L280" title="View the first implementation of sub_borrow on GitHub">Source</a></p>
 
 Returns `a - b - borrow_in` as `vec2u(difference, borrow_out)`, where `difference` is the low
 32 bits of the result and `borrow_out` is the number of times 2^32 had to be borrowed to
@@ -5551,6 +6329,8 @@ passing each call's `borrow_out` as the next call's `borrow_in`, and `0` for the
 
 #### `nibe_gpu::math::integer::wide::sub_borrow_u32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L280" title="View sub_borrow_u32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u
@@ -5562,6 +6342,8 @@ public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u
 
 ### sub_i128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L572" title="View the first implementation of sub_i128 on GitHub">Source</a></p>
+
 Returns `a - b`, wrapping modulo 2^128.
 
 A difference outside [-2^127, 2^127) wraps to the other end of the range.
@@ -5571,6 +6353,8 @@ A difference outside [-2^127, 2^127) wraps to the other end of the range.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_i128">
 
 #### `nibe_gpu::math::integer::wide::sub_i128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L572" title="View sub_i128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5583,6 +6367,8 @@ public fn sub_i128(a: I128, b: I128) -> I128
 
 ### sub_i64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L541" title="View the first implementation of sub_i64 on GitHub">Source</a></p>
+
 Returns `a - b`, wrapping modulo 2^64.
 
 A difference outside [-2^63, 2^63) wraps to the other end of the range.
@@ -5592,6 +6378,8 @@ A difference outside [-2^63, 2^63) wraps to the other end of the range.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_i64">
 
 #### `nibe_gpu::math::integer::wide::sub_i64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L541" title="View sub_i64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5604,6 +6392,8 @@ public fn sub_i64(a: I64, b: I64) -> I64
 
 ### sub_u128
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L519" title="View the first implementation of sub_u128 on GitHub">Source</a></p>
+
 Returns `a - b`, wrapping modulo 2^128.
 
 When `b` is greater than `a`, the difference wraps around to a large number.
@@ -5613,6 +6403,8 @@ When `b` is greater than `a`, the difference wraps around to a large number.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_u128">
 
 #### `nibe_gpu::math::integer::wide::sub_u128`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L519" title="View sub_u128 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5625,6 +6417,8 @@ public fn sub_u128(a: U128, b: U128) -> U128
 
 ### sub_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L488" title="View the first implementation of sub_u64 on GitHub">Source</a></p>
+
 Returns `a - b`, wrapping modulo 2^64.
 
 When `b` is greater than `a`, the difference wraps around to a large number.
@@ -5634,6 +6428,8 @@ When `b` is greater than `a`, the difference wraps around to a large number.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::sub_u64">
 
 #### `nibe_gpu::math::integer::wide::sub_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L488" title="View sub_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5646,6 +6442,8 @@ public fn sub_u64(a: U64, b: U64) -> U64
 
 ### u128_from_u64
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L465" title="View the first implementation of u128_from_u64 on GitHub">Source</a></p>
+
 Returns `value` as a `U128`.
 
 <div class="nibe-variants" data-family="u128_from_u64" data-axes="">
@@ -5653,6 +6451,8 @@ Returns `value` as a `U128`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::u128_from_u64">
 
 #### `nibe_gpu::math::integer::wide::u128_from_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L465" title="View u128_from_u64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5665,6 +6465,8 @@ public fn u128_from_u64(value: U64) -> U128
 
 ### u64_from_u32
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L453" title="View the first implementation of u64_from_u32 on GitHub">Source</a></p>
+
 Returns `value` as a `U64`.
 
 <div class="nibe-variants" data-family="u64_from_u32" data-axes="">
@@ -5672,6 +6474,8 @@ Returns `value` as a `U64`.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::math::integer::wide::u64_from_u32">
 
 #### `nibe_gpu::math::integer::wide::u64_from_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L453" title="View u64_from_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5683,6 +6487,8 @@ public fn u64_from_u32(value: u32) -> U64
 </div>
 
 ## Module `math/interpolation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/interpolation.wesl.j2" title="View the template src/shaders/math/interpolation.wesl.j2 on GitHub">Source</a></p>
 
 Interpolation helpers that complement WGSL's `mix` and `smoothstep`.
 
@@ -5729,6 +6535,8 @@ with vector endpoints.
 
 ### bilinear
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L232" title="View the first implementation of bilinear on GitHub">Source</a></p>
+
 Returns the [bilinear](https://en.wikipedia.org/wiki/Bilinear_interpolation) blend of four corner values at `t` in the unit square.
 
 The corners sit at `c00` = (0, 0), `c10` = (1, 0), `c01` = (0, 1) and
@@ -5751,6 +6559,8 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::bilinear_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L232" title="View bilinear_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn bilinear_f32(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f) -> f32
@@ -5761,6 +6571,8 @@ public fn bilinear_f32(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec2f">
 
 #### `nibe_gpu::math::interpolation::bilinear_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L257" title="View bilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5776,6 +6588,8 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L283" title="View bilinear_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn bilinear_vec3f(c00: vec3f, c10: vec3f, c01: vec3f, c11: vec3f, t: vec2f) -> vec3f
@@ -5790,6 +6604,8 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L309" title="View bilinear_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn bilinear_vec4f(c00: vec4f, c10: vec4f, c01: vec4f, c11: vec4f, t: vec2f) -> vec4f
@@ -5803,6 +6619,8 @@ Each component blends the matching components of the corners, with the same
 </div>
 
 ### ease_in
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1110" title="View the first implementation of ease_in on GitHub">Source</a></p>
 
 Returns `t^power`, an easing curve that starts slowly and speeds up towards
 `1`.
@@ -5831,6 +6649,8 @@ confirmed on Metal only.
 
 #### `nibe_gpu::math::interpolation::ease_in_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1110" title="View ease_in_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_f32(t: f32, power: f32) -> f32
@@ -5841,6 +6661,8 @@ public fn ease_in_f32(t: f32, power: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1210" title="View ease_in_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5855,6 +6677,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_in_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1314" title="View ease_in_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_vec3f(t: vec3f, power: vec3f) -> vec3f
@@ -5868,6 +6692,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_in_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1418" title="View ease_in_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_vec4f(t: vec4f, power: vec4f) -> vec4f
@@ -5880,6 +6706,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 ### ease_in_back
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2625" title="View the first implementation of ease_in_back on GitHub">Source</a></p>
 
 Returns an easing curve that first pulls back below `0`, then accelerates
 to `1`: `t^2 * ((overshoot + 1) * t - overshoot)`.
@@ -5901,6 +6729,8 @@ largest term.
 
 #### `nibe_gpu::math::interpolation::ease_in_back_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2625" title="View ease_in_back_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
@@ -5911,6 +6741,8 @@ public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2703" title="View ease_in_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5926,6 +6758,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2787" title="View ease_in_back_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
@@ -5940,6 +6774,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2871" title="View ease_in_back_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
@@ -5953,6 +6789,8 @@ Works on each component separately, with the matching component of
 </div>
 
 ### ease_in_bounce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3434" title="View the first implementation of ease_in_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that bounces off `0` three times, each bounce higher
 than the last, then rises to `1`: `ease_out_bounce` turned upside down and
@@ -5976,6 +6814,8 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3434" title="View ease_in_bounce_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_bounce_f32(t: f32) -> f32
@@ -5986,6 +6826,8 @@ public fn ease_in_bounce_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3533" title="View ease_in_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6000,6 +6842,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3634" title="View ease_in_bounce_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_bounce_vec3f(t: vec3f) -> vec3f
@@ -6013,6 +6857,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3735" title="View ease_in_bounce_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_bounce_vec4f(t: vec4f) -> vec4f
@@ -6025,6 +6871,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1789" title="View the first implementation of ease_in_cubic on GitHub">Source</a></p>
 
 Returns `t^3`, the cube of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
@@ -6044,6 +6892,8 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1789" title="View ease_in_cubic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_cubic_f32(t: f32) -> f32
@@ -6054,6 +6904,8 @@ public fn ease_in_cubic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1856" title="View ease_in_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6068,6 +6920,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1927" title="View ease_in_cubic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_cubic_vec3f(t: vec3f) -> vec3f
@@ -6081,6 +6935,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1998" title="View ease_in_cubic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_cubic_vec4f(t: vec4f) -> vec4f
@@ -6093,6 +6949,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2958" title="View the first implementation of ease_in_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that swings around `0` with growing amplitude, then
 rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
@@ -6120,6 +6978,8 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2958" title="View ease_in_elastic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_elastic_f32(t: f32) -> f32
@@ -6130,6 +6990,8 @@ public fn ease_in_elastic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3067" title="View ease_in_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6144,6 +7006,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3180" title="View ease_in_elastic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_elastic_vec3f(t: vec3f) -> vec3f
@@ -6157,6 +7021,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3293" title="View ease_in_elastic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_elastic_vec4f(t: vec4f) -> vec4f
@@ -6169,6 +7035,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_exponential
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3788" title="View the first implementation of ease_in_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that starts very slowly and rises ever faster to
 `1`: `(2^(10t) - 1) / (2^10 - 1)`.
@@ -6194,6 +7062,8 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3788" title="View ease_in_exponential_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_exponential_f32(t: f32) -> f32
@@ -6204,6 +7074,8 @@ public fn ease_in_exponential_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3885" title="View ease_in_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6218,6 +7090,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3986" title="View ease_in_exponential_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_exponential_vec3f(t: vec3f) -> vec3f
@@ -6231,6 +7105,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4087" title="View ease_in_exponential_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_exponential_vec4f(t: vec4f) -> vec4f
@@ -6243,6 +7119,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1175" title="View the first implementation of ease_in_out on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
 slows down again: `ease_in` over the first half, compressed to end at `0.5`,
@@ -6278,6 +7156,8 @@ confirmed on Metal only.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1175" title="View ease_in_out_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_f32(t: f32, power: f32) -> f32
@@ -6288,6 +7168,8 @@ public fn ease_in_out_f32(t: f32, power: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1279" title="View ease_in_out_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6302,6 +7184,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1383" title="View ease_in_out_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_vec3f(t: vec3f, power: vec3f) -> vec3f
@@ -6315,6 +7199,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1487" title="View ease_in_out_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_vec4f(t: vec4f, power: vec4f) -> vec4f
@@ -6327,6 +7213,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 ### ease_in_out_back
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2678" title="View the first implementation of ease_in_out_back on GitHub">Source</a></p>
 
 Returns an easing curve that pulls back below `0`, accelerates through the
 middle, runs past `1` and settles back to it: `ease_in_back` over the first
@@ -6357,6 +7245,8 @@ polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2678" title="View ease_in_out_back_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_back_f32(t: f32, overshoot: f32) -> f32
@@ -6367,6 +7257,8 @@ public fn ease_in_out_back_f32(t: f32, overshoot: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2762" title="View ease_in_out_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6382,6 +7274,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2846" title="View ease_in_out_back_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
@@ -6396,6 +7290,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2930" title="View ease_in_out_back_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
@@ -6409,6 +7305,8 @@ Works on each component separately, with the matching component of
 </div>
 
 ### ease_in_out_bounce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3457" title="View the first implementation of ease_in_out_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that bounces off `0`, crosses the middle, then
 bounces off `1` as it settles: `ease_in_bounce` over the first half,
@@ -6433,6 +7331,8 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3457" title="View ease_in_out_bounce_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_bounce_f32(t: f32) -> f32
@@ -6443,6 +7343,8 @@ public fn ease_in_out_bounce_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3558" title="View ease_in_out_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6457,6 +7359,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3659" title="View ease_in_out_bounce_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_bounce_vec3f(t: vec3f) -> vec3f
@@ -6470,6 +7374,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3760" title="View ease_in_out_bounce_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_bounce_vec4f(t: vec4f) -> vec4f
@@ -6482,6 +7388,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1833" title="View the first implementation of ease_in_out_cubic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
 slows down again: `ease_in_cubic` over the first half, compressed to
@@ -6507,6 +7415,8 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1833" title="View ease_in_out_cubic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_cubic_f32(t: f32) -> f32
@@ -6517,6 +7427,8 @@ public fn ease_in_out_cubic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1904" title="View ease_in_out_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6531,6 +7443,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1975" title="View ease_in_out_cubic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_cubic_vec3f(t: vec3f) -> vec3f
@@ -6544,6 +7458,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2046" title="View ease_in_out_cubic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_cubic_vec4f(t: vec4f) -> vec4f
@@ -6556,6 +7472,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3035" title="View the first implementation of ease_in_out_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that swings around `0`, crosses the middle, then
 swings around `1` as it settles: `ease_in_elastic` over the first half,
@@ -6589,6 +7507,8 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3035" title="View ease_in_out_elastic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_elastic_f32(t: f32) -> f32
@@ -6599,6 +7519,8 @@ public fn ease_in_out_elastic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3148" title="View ease_in_out_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6613,6 +7535,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3261" title="View ease_in_out_elastic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_elastic_vec3f(t: vec3f) -> vec3f
@@ -6626,6 +7550,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3374" title="View ease_in_out_elastic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_elastic_vec4f(t: vec4f) -> vec4f
@@ -6638,6 +7564,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_exponential
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3855" title="View the first implementation of ease_in_out_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that starts very slowly, rises steeply through the
 middle and settles slowly at `1`: `ease_in_exponential` over the first
@@ -6668,6 +7596,8 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3855" title="View ease_in_out_exponential_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_exponential_f32(t: f32) -> f32
@@ -6678,6 +7608,8 @@ public fn ease_in_out_exponential_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3956" title="View ease_in_out_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6692,6 +7624,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4057" title="View ease_in_out_exponential_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_exponential_vec3f(t: vec3f) -> vec3f
@@ -6705,6 +7639,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4158" title="View ease_in_out_exponential_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_exponential_vec4f(t: vec4f) -> vec4f
@@ -6717,6 +7653,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_quadratic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1555" title="View the first implementation of ease_in_out_quadratic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
 slows down again: `ease_in_quadratic` over the first half, compressed to
@@ -6742,6 +7680,8 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1555" title="View ease_in_out_quadratic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quadratic_f32(t: f32) -> f32
@@ -6752,6 +7692,8 @@ public fn ease_in_out_quadratic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1626" title="View ease_in_out_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6766,6 +7708,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1697" title="View ease_in_out_quadratic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quadratic_vec3f(t: vec3f) -> vec3f
@@ -6779,6 +7723,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1768" title="View ease_in_out_quadratic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quadratic_vec4f(t: vec4f) -> vec4f
@@ -6791,6 +7737,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_quartic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2111" title="View the first implementation of ease_in_out_quartic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
 slows down again: `ease_in_quartic` over the first half, compressed to
@@ -6816,6 +7764,8 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2111" title="View ease_in_out_quartic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quartic_f32(t: f32) -> f32
@@ -6826,6 +7776,8 @@ public fn ease_in_out_quartic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2182" title="View ease_in_out_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6840,6 +7792,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2253" title="View ease_in_out_quartic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quartic_vec3f(t: vec3f) -> vec3f
@@ -6853,6 +7807,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2324" title="View ease_in_out_quartic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quartic_vec4f(t: vec4f) -> vec4f
@@ -6865,6 +7821,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_out_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2389" title="View the first implementation of ease_in_out_quintic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
 slows down again: `ease_in_quintic` over the first half, compressed to
@@ -6890,6 +7848,8 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2389" title="View ease_in_out_quintic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quintic_f32(t: f32) -> f32
@@ -6900,6 +7860,8 @@ public fn ease_in_out_quintic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2460" title="View ease_in_out_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6914,6 +7876,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2531" title="View ease_in_out_quintic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quintic_vec3f(t: vec3f) -> vec3f
@@ -6927,6 +7891,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2602" title="View ease_in_out_quintic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_out_quintic_vec4f(t: vec4f) -> vec4f
@@ -6939,6 +7905,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_quadratic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1511" title="View the first implementation of ease_in_quadratic on GitHub">Source</a></p>
 
 Returns `t^2`, the square of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
@@ -6958,6 +7926,8 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1511" title="View ease_in_quadratic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quadratic_f32(t: f32) -> f32
@@ -6968,6 +7938,8 @@ public fn ease_in_quadratic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1578" title="View ease_in_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6982,6 +7954,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1649" title="View ease_in_quadratic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quadratic_vec3f(t: vec3f) -> vec3f
@@ -6995,6 +7969,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1720" title="View ease_in_quadratic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quadratic_vec4f(t: vec4f) -> vec4f
@@ -7007,6 +7983,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_quartic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2067" title="View the first implementation of ease_in_quartic on GitHub">Source</a></p>
 
 Returns `t^4`, the fourth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
@@ -7026,6 +8004,8 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2067" title="View ease_in_quartic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quartic_f32(t: f32) -> f32
@@ -7036,6 +8016,8 @@ public fn ease_in_quartic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2134" title="View ease_in_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7050,6 +8032,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2205" title="View ease_in_quartic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quartic_vec3f(t: vec3f) -> vec3f
@@ -7063,6 +8047,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2276" title="View ease_in_quartic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quartic_vec4f(t: vec4f) -> vec4f
@@ -7075,6 +8061,8 @@ Works on each component separately.
 </div>
 
 ### ease_in_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2345" title="View the first implementation of ease_in_quintic on GitHub">Source</a></p>
 
 Returns `t^5`, the fifth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
@@ -7094,6 +8082,8 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2345" title="View ease_in_quintic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quintic_f32(t: f32) -> f32
@@ -7104,6 +8094,8 @@ public fn ease_in_quintic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2412" title="View ease_in_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7118,6 +8110,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2483" title="View ease_in_quintic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quintic_vec3f(t: vec3f) -> vec3f
@@ -7131,6 +8125,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2554" title="View ease_in_quintic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_in_quintic_vec4f(t: vec4f) -> vec4f
@@ -7143,6 +8139,8 @@ Works on each component separately.
 </div>
 
 ### ease_out
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1139" title="View the first implementation of ease_out on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
 as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
@@ -7171,6 +8169,8 @@ confirmed on Metal only.
 
 #### `nibe_gpu::math::interpolation::ease_out_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1139" title="View ease_out_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_f32(t: f32, power: f32) -> f32
@@ -7181,6 +8181,8 @@ public fn ease_out_f32(t: f32, power: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1241" title="View ease_out_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7195,6 +8197,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_out_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1345" title="View ease_out_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_vec3f(t: vec3f, power: vec3f) -> vec3f
@@ -7208,6 +8212,8 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::math::interpolation::ease_out_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1449" title="View ease_out_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_vec4f(t: vec4f, power: vec4f) -> vec4f
@@ -7220,6 +8226,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 ### ease_out_back
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2647" title="View the first implementation of ease_out_back on GitHub">Source</a></p>
 
 Returns an easing curve that runs past `1`, then settles back to it:
 `ease_in_back` turned upside down and reversed in time,
@@ -7242,6 +8250,8 @@ largest term.
 
 #### `nibe_gpu::math::interpolation::ease_out_back_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2647" title="View ease_out_back_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
@@ -7252,6 +8262,8 @@ public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2728" title="View ease_out_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7267,6 +8279,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2812" title="View ease_out_back_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
@@ -7281,6 +8295,8 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2896" title="View ease_out_back_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
@@ -7294,6 +8310,8 @@ Works on each component separately, with the matching component of
 </div>
 
 ### ease_out_bounce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3406" title="View the first implementation of ease_out_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that rises to `1` like a falling ball, then bounces
 off it three times, each bounce lower than the last.
@@ -7323,6 +8341,8 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3406" title="View ease_out_bounce_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_bounce_f32(t: f32) -> f32
@@ -7333,6 +8353,8 @@ public fn ease_out_bounce_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3491" title="View ease_out_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7347,6 +8369,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3592" title="View ease_out_bounce_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_bounce_vec3f(t: vec3f) -> vec3f
@@ -7360,6 +8384,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3693" title="View ease_out_bounce_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_bounce_vec4f(t: vec4f) -> vec4f
@@ -7372,6 +8398,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1808" title="View the first implementation of ease_out_cubic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
 down as it reaches `1`. It is `ease_in_cubic` turned upside down and
@@ -7392,6 +8420,8 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1808" title="View ease_out_cubic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_cubic_f32(t: f32) -> f32
@@ -7402,6 +8432,8 @@ public fn ease_out_cubic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1877" title="View ease_out_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7416,6 +8448,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1948" title="View ease_out_cubic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_cubic_vec3f(t: vec3f) -> vec3f
@@ -7429,6 +8463,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2019" title="View ease_out_cubic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_cubic_vec4f(t: vec4f) -> vec4f
@@ -7441,6 +8477,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2994" title="View the first implementation of ease_out_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that runs past `1`, then swings around it with
 shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
@@ -7469,6 +8507,8 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2994" title="View ease_out_elastic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_elastic_f32(t: f32) -> f32
@@ -7479,6 +8519,8 @@ public fn ease_out_elastic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3105" title="View ease_out_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7493,6 +8535,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3218" title="View ease_out_elastic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_elastic_vec3f(t: vec3f) -> vec3f
@@ -7506,6 +8550,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3331" title="View ease_out_elastic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_elastic_vec4f(t: vec4f) -> vec4f
@@ -7518,6 +8564,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_exponential
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3821" title="View the first implementation of ease_out_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that rises very fast, then slows ever more as it
 settles at `1`: `ease_in_exponential` turned upside down and reversed in
@@ -7544,6 +8592,8 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3821" title="View ease_out_exponential_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_exponential_f32(t: f32) -> f32
@@ -7554,6 +8604,8 @@ public fn ease_out_exponential_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3920" title="View ease_out_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7568,6 +8620,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4021" title="View ease_out_exponential_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_exponential_vec3f(t: vec3f) -> vec3f
@@ -7581,6 +8635,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4122" title="View ease_out_exponential_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_exponential_vec4f(t: vec4f) -> vec4f
@@ -7593,6 +8649,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_quadratic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1530" title="View the first implementation of ease_out_quadratic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
 down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
@@ -7613,6 +8671,8 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1530" title="View ease_out_quadratic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quadratic_f32(t: f32) -> f32
@@ -7623,6 +8683,8 @@ public fn ease_out_quadratic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1599" title="View ease_out_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7637,6 +8699,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1670" title="View ease_out_quadratic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quadratic_vec3f(t: vec3f) -> vec3f
@@ -7650,6 +8714,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1741" title="View ease_out_quadratic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quadratic_vec4f(t: vec4f) -> vec4f
@@ -7662,6 +8728,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_quartic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2086" title="View the first implementation of ease_out_quartic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
 down as it reaches `1`. It is `ease_in_quartic` turned upside down and
@@ -7682,6 +8750,8 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2086" title="View ease_out_quartic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quartic_f32(t: f32) -> f32
@@ -7692,6 +8762,8 @@ public fn ease_out_quartic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2155" title="View ease_out_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7706,6 +8778,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2226" title="View ease_out_quartic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quartic_vec3f(t: vec3f) -> vec3f
@@ -7719,6 +8793,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2297" title="View ease_out_quartic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quartic_vec4f(t: vec4f) -> vec4f
@@ -7731,6 +8807,8 @@ Works on each component separately.
 </div>
 
 ### ease_out_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2364" title="View the first implementation of ease_out_quintic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
 down as it reaches `1`. It is `ease_in_quintic` turned upside down and
@@ -7751,6 +8829,8 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2364" title="View ease_out_quintic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quintic_f32(t: f32) -> f32
@@ -7761,6 +8841,8 @@ public fn ease_out_quintic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2433" title="View ease_out_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7775,6 +8857,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2504" title="View ease_out_quintic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quintic_vec3f(t: vec3f) -> vec3f
@@ -7788,6 +8872,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2575" title="View ease_out_quintic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn ease_out_quintic_vec4f(t: vec4f) -> vec4f
@@ -7800,6 +8886,8 @@ Works on each component separately.
 </div>
 
 ### fade_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L500" title="View the first implementation of fade_cubic on GitHub">Source</a></p>
 
 Returns the cubic fade `3t^2 - 2t^3` of `t`: `0` at `0`, `1` at `1`, with
 zero slope at both ends.
@@ -7818,6 +8906,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L500" title="View fade_cubic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_f32(t: f32) -> f32
@@ -7828,6 +8918,8 @@ public fn fade_cubic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L595" title="View fade_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7842,6 +8934,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L700" title="View fade_cubic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_vec3f(t: vec3f) -> vec3f
@@ -7855,6 +8949,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L805" title="View fade_cubic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_vec4f(t: vec4f) -> vec4f
@@ -7867,6 +8963,8 @@ Works on each component separately.
 </div>
 
 ### fade_cubic_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L514" title="View the first implementation of fade_cubic_derivative on GitHub">Source</a></p>
 
 Returns the first derivative of `fade_cubic` at `t`: `6t(1 - t)`.
 
@@ -7882,6 +8980,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L514" title="View fade_cubic_derivative_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_derivative_f32(t: f32) -> f32
@@ -7892,6 +8992,8 @@ public fn fade_cubic_derivative_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L611" title="View fade_cubic_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7906,6 +9008,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L716" title="View fade_cubic_derivative_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_derivative_vec3f(t: vec3f) -> vec3f
@@ -7919,6 +9023,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L821" title="View fade_cubic_derivative_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_derivative_vec4f(t: vec4f) -> vec4f
@@ -7931,6 +9037,8 @@ Works on each component separately.
 </div>
 
 ### fade_cubic_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L530" title="View the first implementation of fade_cubic_second_derivative on GitHub">Source</a></p>
 
 Returns the second derivative of `fade_cubic` at `t`: `6 - 12t`.
 It is `6` at `0` and `-6` at `1`, so `fade_cubic` is not smooth to the second
@@ -7948,6 +9056,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L530" title="View fade_cubic_second_derivative_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_second_derivative_f32(t: f32) -> f32
@@ -7958,6 +9068,8 @@ public fn fade_cubic_second_derivative_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L629" title="View fade_cubic_second_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -7972,6 +9084,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L734" title="View fade_cubic_second_derivative_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_second_derivative_vec3f(t: vec3f) -> vec3f
@@ -7985,6 +9099,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L839" title="View fade_cubic_second_derivative_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_cubic_second_derivative_vec4f(t: vec4f) -> vec4f
@@ -7997,6 +9113,8 @@ Works on each component separately.
 </div>
 
 ### fade_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View the first implementation of fade_quintic on GitHub">Source</a></p>
 
 Returns the quintic fade `6t^5 - 15t^4 + 10t^3` of `t`: `0` at `0`, `1` at
 `1`, with zero first and second derivatives at both ends.
@@ -8015,6 +9133,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View fade_quintic_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_f32(t: f32) -> f32
@@ -8025,6 +9145,8 @@ public fn fade_quintic_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L648" title="View fade_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8039,6 +9161,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L753" title="View fade_quintic_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_vec3f(t: vec3f) -> vec3f
@@ -8052,6 +9176,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L858" title="View fade_quintic_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_vec4f(t: vec4f) -> vec4f
@@ -8064,6 +9190,8 @@ Works on each component separately.
 </div>
 
 ### fade_quintic_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L561" title="View the first implementation of fade_quintic_derivative on GitHub">Source</a></p>
 
 Returns the first derivative of `fade_quintic` at `t`: `30t^2(t - 1)^2`.
 
@@ -8079,6 +9207,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L561" title="View fade_quintic_derivative_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_derivative_f32(t: f32) -> f32
@@ -8089,6 +9219,8 @@ public fn fade_quintic_derivative_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L664" title="View fade_quintic_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8103,6 +9235,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L769" title="View fade_quintic_derivative_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_derivative_vec3f(t: vec3f) -> vec3f
@@ -8116,6 +9250,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L874" title="View fade_quintic_derivative_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_derivative_vec4f(t: vec4f) -> vec4f
@@ -8128,6 +9264,8 @@ Works on each component separately.
 </div>
 
 ### fade_quintic_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L576" title="View the first implementation of fade_quintic_second_derivative on GitHub">Source</a></p>
 
 Returns the second derivative of `fade_quintic` at `t`:
 `60t(t - 1)(2t - 1)`. It is `0` at `0` and at `1`.
@@ -8144,6 +9282,8 @@ rounding error relative to the polynomial's largest term.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L576" title="View fade_quintic_second_derivative_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_second_derivative_f32(t: f32) -> f32
@@ -8154,6 +9294,8 @@ public fn fade_quintic_second_derivative_f32(t: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L681" title="View fade_quintic_second_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8168,6 +9310,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L786" title="View fade_quintic_second_derivative_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_second_derivative_vec3f(t: vec3f) -> vec3f
@@ -8181,6 +9325,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L891" title="View fade_quintic_second_derivative_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn fade_quintic_second_derivative_vec4f(t: vec4f) -> vec4f
@@ -8193,6 +9339,8 @@ Works on each component separately.
 </div>
 
 ### inverse_lerp
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
 
 Returns `(value - a) / (b - a)`: `0` at `a`, `1` at `b`, and a proportional
 value elsewhere, including outside the range from `a` to `b`.
@@ -8208,6 +9356,8 @@ division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View inverse_lerp_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn inverse_lerp_f32(a: f32, b: f32, value: f32) -> f32
@@ -8218,6 +9368,8 @@ public fn inverse_lerp_f32(a: f32, b: f32, value: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec2f">
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L73" title="View inverse_lerp_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8232,6 +9384,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L89" title="View inverse_lerp_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn inverse_lerp_vec3f(a: vec3f, b: vec3f, value: vec3f) -> vec3f
@@ -8245,6 +9399,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L105" title="View inverse_lerp_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn inverse_lerp_vec4f(a: vec4f, b: vec4f, value: vec4f) -> vec4f
@@ -8257,6 +9413,8 @@ Works on each component separately.
 </div>
 
 ### remap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L129" title="View the first implementation of remap on GitHub">Source</a></p>
 
 Maps `value` from the range `in_a` to `in_b` onto the range `out_a` to `out_b`,
 so `in_a` maps to `out_a` and `in_b` maps to `out_b`.
@@ -8282,6 +9440,8 @@ have a large relative error. The results at `in_a` and `in_b` approximate
 
 #### `nibe_gpu::math::interpolation::remap_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L129" title="View remap_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn remap_f32(value: f32, in_a: f32, in_b: f32, out_a: f32, out_b: f32) -> f32
@@ -8292,6 +9452,8 @@ public fn remap_f32(value: f32, in_a: f32, in_b: f32, out_a: f32, out_b: f32) ->
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec2f">
 
 #### `nibe_gpu::math::interpolation::remap_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L155" title="View remap_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8306,6 +9468,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L182" title="View remap_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn remap_vec3f(value: vec3f, in_a: vec3f, in_b: vec3f, out_a: vec3f, out_b: vec3f) -> vec3f
@@ -8319,6 +9483,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L209" title="View remap_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn remap_vec4f(value: vec4f, in_a: vec4f, in_b: vec4f, out_a: vec4f, out_b: vec4f) -> vec4f
@@ -8331,6 +9497,8 @@ Works on each component separately.
 </div>
 
 ### smootherstep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L908" title="View the first implementation of smootherstep on GitHub">Source</a></p>
 
 Returns a smooth step from `0` at `edge0` to `1` at `edge1`, following
 `fade_quintic`. Values at or beyond either edge give exactly `0` or `1`.
@@ -8349,6 +9517,8 @@ Requires `edge0` to differ from `edge1` in every component.
 
 #### `nibe_gpu::math::interpolation::smootherstep_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L908" title="View smootherstep_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smootherstep_f32(edge0: f32, edge1: f32, x: f32) -> f32
@@ -8359,6 +9529,8 @@ public fn smootherstep_f32(edge0: f32, edge1: f32, x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec2f">
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L928" title="View smootherstep_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8373,6 +9545,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L948" title="View smootherstep_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smootherstep_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
@@ -8386,6 +9560,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L968" title="View smootherstep_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smootherstep_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
@@ -8398,6 +9574,8 @@ Works on each component separately.
 </div>
 
 ### smoothstep_or_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L992" title="View the first implementation of smoothstep_or_step on GitHub">Source</a></p>
 
 Returns WGSL's `smoothstep` curve from `0` at `edge0` to `1` at `edge1`, or a
 hard step at `edge0` when the edges are equal.
@@ -8422,6 +9600,8 @@ Follows WGSL `f32` evaluation. Inside the edges the division is within
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L992" title="View smoothstep_or_step_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
@@ -8432,6 +9612,8 @@ public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec2f">
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1021" title="View smoothstep_or_step_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8446,6 +9628,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1050" title="View smoothstep_or_step_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smoothstep_or_step_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
@@ -8459,6 +9643,8 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1079" title="View smoothstep_or_step_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn smoothstep_or_step_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
@@ -8471,6 +9657,8 @@ Works on each component separately.
 </div>
 
 ### trilinear
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L338" title="View the first implementation of trilinear on GitHub">Source</a></p>
 
 Returns the [trilinear](https://en.wikipedia.org/wiki/Trilinear_interpolation) blend of eight corner values at `t` in the unit cube.
 
@@ -8500,6 +9688,8 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::trilinear_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L338" title="View trilinear_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c101: f32, c011: f32, c111: f32, t: vec3f) -> f32
@@ -8510,6 +9700,8 @@ public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec2f">
 
 #### `nibe_gpu::math::interpolation::trilinear_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L382" title="View trilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8525,6 +9717,8 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::trilinear_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L426" title="View trilinear_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn trilinear_vec3f(c000: vec3f, c100: vec3f, c010: vec3f, c110: vec3f, c001: vec3f, c101: vec3f, c011: vec3f, c111: vec3f, t: vec3f) -> vec3f
@@ -8538,6 +9732,8 @@ Each component blends the matching components of the corners, with the same
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec4f">
 
 #### `nibe_gpu::math::interpolation::trilinear_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L470" title="View trilinear_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8553,6 +9749,8 @@ Each component blends the matching components of the corners, with the same
 
 ## Module `math/vector`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/vector.wesl.j2" title="View the template src/shaders/math/vector.wesl.j2 on GitHub">Source</a></p>
+
 Floating-point vector length and normalization helpers.
 
 `length_squared` and `distance_squared` return a squared [Euclidean length](https://en.wikipedia.org/wiki/Norm_%28mathematics%29#Euclidean_norm) as an
@@ -8566,6 +9764,8 @@ another vector. For `vec2f`, `perp` turns a vector a quarter turn
 counter-clockwise, and `cross` returns the signed area spanned by two vectors.
 
 ### angle_between
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L248" title="View the first implementation of angle_between on GitHub">Source</a></p>
 
 Returns the angle between `u` and `v` in radians, from 0 to π.
 
@@ -8582,6 +9782,8 @@ The error is at most 4096 ULP of the result's distance to the nearest of 0,
 
 #### `nibe_gpu::math::vector::angle_between_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L248" title="View angle_between_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn angle_between_vec2f(u: vec2f, v: vec2f) -> f32
@@ -8596,6 +9798,8 @@ the cross and dot products both compute below 2^-126.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::angle_between_vec3f">
 
 #### `nibe_gpu::math::vector::angle_between_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L269" title="View angle_between_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8613,6 +9817,8 @@ the cross and dot products both compute below 2^-126.
 </div>
 
 ### cross
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L429" title="View the first implementation of cross on GitHub">Source</a></p>
 
 Returns the 2D cross product `a.x * b.y - a.y * b.x`.
 
@@ -8633,6 +9839,8 @@ give a result of the wrong sign, and parallel ones a nonzero result.
 
 #### `nibe_gpu::math::vector::cross_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L429" title="View cross_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn cross_vec2f(a: vec2f, b: vec2f) -> f32
@@ -8643,6 +9851,8 @@ public fn cross_vec2f(a: vec2f, b: vec2f) -> f32
 </div>
 
 ### distance_squared
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L62" title="View the first implementation of distance_squared on GitHub">Source</a></p>
 
 Returns the squared Euclidean distance between `a` and `b` as an `f32`.
 
@@ -8655,6 +9865,8 @@ exactly representable, as for small integer components, the result is exact.
 
 #### `nibe_gpu::math::vector::distance_squared_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L62" title="View distance_squared_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn distance_squared_vec2f(a: vec2f, b: vec2f) -> f32
@@ -8665,6 +9877,8 @@ public fn distance_squared_vec2f(a: vec2f, b: vec2f) -> f32
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec3f">
 
 #### `nibe_gpu::math::vector::distance_squared_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L74" title="View distance_squared_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8677,6 +9891,8 @@ public fn distance_squared_vec3f(a: vec3f, b: vec3f) -> f32
 
 #### `nibe_gpu::math::vector::distance_squared_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L86" title="View distance_squared_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn distance_squared_vec4f(a: vec4f, b: vec4f) -> f32
@@ -8687,6 +9903,8 @@ public fn distance_squared_vec4f(a: vec4f, b: vec4f) -> f32
 </div>
 
 ### length_squared
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L29" title="View the first implementation of length_squared on GitHub">Source</a></p>
 
 Returns the squared Euclidean length of `value`, `dot(value, value)`, as an `f32`.
 
@@ -8699,6 +9917,8 @@ exactly representable, as for small integer components, the result is exact.
 
 #### `nibe_gpu::math::vector::length_squared_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L29" title="View length_squared_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn length_squared_vec2f(value: vec2f) -> f32
@@ -8709,6 +9929,8 @@ public fn length_squared_vec2f(value: vec2f) -> f32
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec3f">
 
 #### `nibe_gpu::math::vector::length_squared_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L40" title="View length_squared_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8721,6 +9943,8 @@ public fn length_squared_vec3f(value: vec3f) -> f32
 
 #### `nibe_gpu::math::vector::length_squared_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L51" title="View length_squared_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn length_squared_vec4f(value: vec4f) -> f32
@@ -8731,6 +9955,8 @@ public fn length_squared_vec4f(value: vec4f) -> f32
 </div>
 
 ### normalize_or
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L157" title="View the first implementation of normalize_or on GitHub">Source</a></p>
 
 Returns `value` scaled to unit length, or `fallback` unchanged when `value` is too
 short to normalize reliably.
@@ -8751,6 +9977,8 @@ squared length with correctly rounded steps and `inverseSqrt` within 2 ULP.
 
 #### `nibe_gpu::math::vector::normalize_or_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L157" title="View normalize_or_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn normalize_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f
@@ -8761,6 +9989,8 @@ public fn normalize_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec3f">
 
 #### `nibe_gpu::math::vector::normalize_or_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L180" title="View normalize_or_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8773,6 +10003,8 @@ public fn normalize_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
 
 #### `nibe_gpu::math::vector::normalize_or_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L203" title="View normalize_or_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn normalize_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
@@ -8783,6 +10015,8 @@ public fn normalize_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
 </div>
 
 ### normalize_or_zero
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L104" title="View the first implementation of normalize_or_zero on GitHub">Source</a></p>
 
 Returns `value` scaled to unit length, or the zero vector when `value` is too
 short to normalize reliably.
@@ -8801,6 +10035,8 @@ squared length with correctly rounded steps and `inverseSqrt` within 2 ULP.
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L104" title="View normalize_or_zero_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn normalize_or_zero_vec2f(value: vec2f) -> vec2f
@@ -8811,6 +10047,8 @@ public fn normalize_or_zero_vec2f(value: vec2f) -> vec2f
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec3f">
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L121" title="View normalize_or_zero_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8823,6 +10061,8 @@ public fn normalize_or_zero_vec3f(value: vec3f) -> vec3f
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L138" title="View normalize_or_zero_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn normalize_or_zero_vec4f(value: vec4f) -> vec4f
@@ -8833,6 +10073,8 @@ public fn normalize_or_zero_vec4f(value: vec4f) -> vec4f
 </div>
 
 ### perp
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L410" title="View the first implementation of perp on GitHub">Source</a></p>
 
 Returns `v` turned a quarter turn counter-clockwise: `vec2f(-v.y, v.x)`.
 
@@ -8846,6 +10088,8 @@ the same length as `v`. Treating `v` as a complex number, as
 
 #### `nibe_gpu::math::vector::perp_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L410" title="View perp_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn perp_vec2f(v: vec2f) -> vec2f
@@ -8856,6 +10100,8 @@ public fn perp_vec2f(v: vec2f) -> vec2f
 </div>
 
 ### project
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L290" title="View the first implementation of project on GitHub">Source</a></p>
 
 Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
 
@@ -8878,6 +10124,8 @@ less work.
 
 #### `nibe_gpu::math::vector::project_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L290" title="View project_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn project_vec2f(v: vec2f, onto: vec2f) -> vec2f
@@ -8888,6 +10136,8 @@ public fn project_vec2f(v: vec2f, onto: vec2f) -> vec2f
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::project_vec3f">
 
 #### `nibe_gpu::math::vector::project_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L311" title="View project_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8900,6 +10150,8 @@ public fn project_vec3f(v: vec3f, onto: vec3f) -> vec3f
 
 #### `nibe_gpu::math::vector::project_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L332" title="View project_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn project_vec4f(v: vec4f, onto: vec4f) -> vec4f
@@ -8910,6 +10162,8 @@ public fn project_vec4f(v: vec4f, onto: vec4f) -> vec4f
 </div>
 
 ### reject
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L354" title="View the first implementation of reject on GitHub">Source</a></p>
 
 Returns the rejection of `v` from `onto`: the part of `v` perpendicular to
 `onto`, `v - project(v, onto)`.
@@ -8933,6 +10187,8 @@ relative error is large when `v` is nearly parallel to `onto`.
 
 #### `nibe_gpu::math::vector::reject_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L354" title="View reject_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn reject_vec2f(v: vec2f, onto: vec2f) -> vec2f
@@ -8944,6 +10200,8 @@ public fn reject_vec2f(v: vec2f, onto: vec2f) -> vec2f
 
 #### `nibe_gpu::math::vector::reject_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L376" title="View reject_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn reject_vec3f(v: vec3f, onto: vec3f) -> vec3f
@@ -8954,6 +10212,8 @@ public fn reject_vec3f(v: vec3f, onto: vec3f) -> vec3f
 <div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::reject_vec4f">
 
 #### `nibe_gpu::math::vector::reject_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L398" title="View reject_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

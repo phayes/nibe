@@ -58,7 +58,8 @@ stale output, checks doc tags and links the consumer fixtures without a GPU.
 [checking with a local Tint
 build](architecture.md#checking-with-a-local-tint-build). `doc` renders the
 current library templates into the Markdown reference under
-`docs/lib/`. Regenerate that reference when public contracts or variants change.
+`docs/lib/`. Regenerate that reference after any template change: its source
+links point at line numbers in the generated shaders, which move when a template does.
 `niffer check` validates every shader test and fixture with Naga without a GPU;
 `niffer test` also runs the tests and requires a GPU. Both read the generated
 files, so run `generate` first. See [writing tests](testing.md) for

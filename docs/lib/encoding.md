@@ -4,6 +4,8 @@
 
 ## Module `encoding/octahedral`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/octahedral.wesl.j2" title="View the template src/shaders/encoding/octahedral.wesl.j2 on GitHub">Source</a></p>
+
 Store a 3D direction, such as a [surface normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), as two coordinates or one `u32`.
 
 Packed coordinates support `2..=16` bits each; fewer bits save space but add
@@ -74,6 +76,8 @@ Octahedral mapping: [Meyer et al. (2010)](https://doi.org/10.1111/j.1467-8659.20
 
 ### hemi_octahedral_decode
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L236" title="View the first implementation of hemi_octahedral_decode on GitHub">Source</a></p>
+
 Returns the unit-length direction represented by the hemi-octahedral `point`.
 
 Clamps to [-1, 1], so every finite input gives a direction with `z >= 0`.
@@ -91,6 +95,8 @@ on the edge.
 
 #### `nibe_gpu::encoding::octahedral::hemi_octahedral_decode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L236" title="View hemi_octahedral_decode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn hemi_octahedral_decode(point: vec2f) -> vec3f
@@ -101,6 +107,8 @@ public fn hemi_octahedral_decode(point: vec2f) -> vec3f
 </div>
 
 ### hemi_octahedral_encode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L218" title="View the first implementation of hemi_octahedral_encode on GitHub">Source</a></p>
 
 Returns a point in [-1, 1]^2 representing the orientation of `direction`,
 using the whole square for the upper hemisphere (`z >= 0`).
@@ -133,6 +141,8 @@ Observed on an Apple M1 Max through Metal: decoding with
 
 #### `nibe_gpu::encoding::octahedral::hemi_octahedral_encode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L218" title="View hemi_octahedral_encode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn hemi_octahedral_encode(direction: vec3f) -> vec2f
@@ -143,6 +153,8 @@ public fn hemi_octahedral_encode(direction: vec3f) -> vec2f
 </div>
 
 ### octahedral_decode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L117" title="View the first implementation of octahedral_decode on GitHub">Source</a></p>
 
 Returns the unit-length direction represented by the octahedral `point`.
 
@@ -160,6 +172,8 @@ both poles.
 
 #### `nibe_gpu::encoding::octahedral::octahedral_decode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L117" title="View octahedral_decode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn octahedral_decode(point: vec2f) -> vec3f
@@ -170,6 +184,8 @@ public fn octahedral_decode(point: vec2f) -> vec3f
 </div>
 
 ### octahedral_encode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L98" title="View the first implementation of octahedral_encode on GitHub">Source</a></p>
 
 Returns a point in [-1, 1]^2 representing the orientation of `direction`.
 
@@ -193,6 +209,8 @@ guarantee for every input or device.
 
 #### `nibe_gpu::encoding::octahedral::octahedral_encode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L98" title="View octahedral_encode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn octahedral_encode(direction: vec3f) -> vec2f
@@ -203,6 +221,8 @@ public fn octahedral_encode(direction: vec3f) -> vec2f
 </div>
 
 ### octahedral_pack
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L152" title="View the first implementation of octahedral_pack on GitHub">Source</a></p>
 
 Returns one `u32` storing the orientation of `direction` as two coordinates.
 
@@ -235,6 +255,8 @@ two candidates decode to nearly equally accurate directions. See
 
 #### `nibe_gpu::encoding::octahedral::octahedral_pack`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L152" title="View octahedral_pack on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn octahedral_pack(direction: vec3f, bits: u32) -> u32
@@ -245,6 +267,8 @@ public fn octahedral_pack(direction: vec3f, bits: u32) -> u32
 </div>
 
 ### octahedral_unpack
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L190" title="View the first implementation of octahedral_unpack on GitHub">Source</a></p>
 
 Returns the unit-length direction stored in `packed`.
 
@@ -262,6 +286,8 @@ Code `-2^(bits - 1)` reads as `-1.0`, though `octahedral_pack` never writes it.
 
 #### `nibe_gpu::encoding::octahedral::octahedral_unpack`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L190" title="View octahedral_unpack on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn octahedral_unpack(packed: u32, bits: u32) -> vec3f
@@ -272,6 +298,8 @@ public fn octahedral_unpack(packed: u32, bits: u32) -> vec3f
 </div>
 
 ### spherical_cap_decode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L321" title="View the first implementation of spherical_cap_decode on GitHub">Source</a></p>
 
 Returns the unit-length direction represented by `point` in the spherical cap
 of directions within `cap_angle` of `+z`.
@@ -293,6 +321,8 @@ Length is within a few ULP of `1.0`.
 
 #### `nibe_gpu::encoding::octahedral::spherical_cap_decode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L321" title="View spherical_cap_decode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spherical_cap_decode(point: vec2f, cap_angle: f32) -> vec3f
@@ -303,6 +333,8 @@ public fn spherical_cap_decode(point: vec2f, cap_angle: f32) -> vec3f
 </div>
 
 ### spherical_cap_encode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L295" title="View the first implementation of spherical_cap_encode on GitHub">Source</a></p>
 
 Returns a point in [-1, 1]^2 representing `direction`, using the whole square
 for the spherical cap of directions within `cap_angle` of `+z`.
@@ -345,6 +377,8 @@ guarantee for every input or device.
 
 #### `nibe_gpu::encoding::octahedral::spherical_cap_encode`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L295" title="View spherical_cap_encode on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f
@@ -355,6 +389,8 @@ public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f
 </div>
 
 ## Module `encoding/pack`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/pack.wesl.j2" title="View the template src/shaders/encoding/pack.wesl.j2 on GitHub">Source</a></p>
 
 Pack values into one `u32` word for two storage patterns: keeping the longest
 of many vectors with `atomicMax`, and storing a value together with an earlier
@@ -424,6 +460,8 @@ To store two independent values in one word, use `pack_unorm_vec2f` or
 
 ### pack_delta_pair_snorm
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L329" title="View the first implementation of pack_delta_pair_snorm on GitHub">Source</a></p>
+
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
 
@@ -453,6 +491,8 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L329" title="View pack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_delta_pair_snorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
@@ -463,6 +503,8 @@ public fn pack_delta_pair_snorm_f32(value: f32, previous: f32, value_bits: u32, 
 </div>
 
 ### pack_delta_pair_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L249" title="View the first implementation of pack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
@@ -493,6 +535,8 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L249" title="View pack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_delta_pair_unorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
@@ -503,6 +547,8 @@ public fn pack_delta_pair_unorm_f32(value: f32, previous: f32, value_bits: u32, 
 </div>
 
 ### pack_magnitude_ordered
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L117" title="View the first implementation of pack_magnitude_ordered on GitHub">Source</a></p>
 
 Returns a `u32` word holding `value`, whose unsigned integer order follows
 the stored length of `value`.
@@ -521,6 +567,8 @@ Vectors whose length rounds to code `0`, including the zero vector, give `0u`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::pack::pack_magnitude_ordered_vec2f">
 
 #### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L117" title="View pack_magnitude_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -544,6 +592,8 @@ are zero. For example, `vec2f(1.0, 0.0)` with 8 and 16 bits gives
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::pack::pack_magnitude_ordered_vec3f">
 
 #### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L185" title="View pack_magnitude_ordered_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -571,6 +621,8 @@ when two candidate codes decode to nearly equally accurate directions. See
 
 ### unpack_delta_pair_snorm
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L370" title="View the first implementation of unpack_delta_pair_snorm on GitHub">Source</a></p>
+
 Returns `vec2f(value, previous)` from a word packed by
 `pack_delta_pair_snorm_f32`.
 
@@ -593,6 +645,8 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L370" title="View unpack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_delta_pair_snorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
@@ -603,6 +657,8 @@ public fn unpack_delta_pair_snorm_f32(packed: u32, value_bits: u32, delta_bits: 
 </div>
 
 ### unpack_delta_pair_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L290" title="View the first implementation of unpack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `vec2f(value, previous)` from a word packed by
 `pack_delta_pair_unorm_f32`.
@@ -626,6 +682,8 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L290" title="View unpack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
@@ -637,11 +695,15 @@ public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: 
 
 ### unpack_magnitude_ordered
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L142" title="View the first implementation of unpack_magnitude_ordered on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="unpack_magnitude_ordered" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec2f">
 
 #### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L142" title="View unpack_magnitude_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -663,6 +725,8 @@ the stored length, up to rounding, in the stored direction.
 
 #### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L211" title="View unpack_magnitude_ordered_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direction_bits: u32) -> vec3f
@@ -683,6 +747,8 @@ rounding, in the stored direction.
 </div>
 
 ## Module `encoding/quantize`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/quantize.wesl.j2" title="View the template src/shaders/encoding/quantize.wesl.j2 on GitHub">Source</a></p>
 
 Store values in [0, 1] or [-1, 1] as small integer codes, optionally packed
 into one `u32`.
@@ -723,6 +789,8 @@ value, see `nibe_gpu::encoding::pack`.
 
 ### dequantize_snorm
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L428" title="View the first implementation of dequantize_snorm on GitHub">Source</a></p>
+
 Returns the floating-point value `code / (2^(bits - 1) - 1)`, clamped to [-1, 1].
 
 Each component of `bits` must be in `2..=16`; other counts give unspecified
@@ -746,6 +814,8 @@ comes back as `-(2^(bits - 1) - 1)`.
 
 #### `nibe_gpu::encoding::quantize::dequantize_snorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L428" title="View dequantize_snorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_snorm_f32(code: i32, bits: u32) -> f32
@@ -756,6 +826,8 @@ public fn dequantize_snorm_f32(code: i32, bits: u32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::quantize::dequantize_snorm_vec2f">
 
 #### `nibe_gpu::encoding::quantize::dequantize_snorm_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L458" title="View dequantize_snorm_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -770,6 +842,8 @@ Converts each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::dequantize_snorm_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L488" title="View dequantize_snorm_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_snorm_vec3f(code: vec3i, bits: vec3u) -> vec3f
@@ -783,6 +857,8 @@ Converts each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::dequantize_snorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L518" title="View dequantize_snorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_snorm_vec4f(code: vec4i, bits: vec4u) -> vec4f
@@ -795,6 +871,8 @@ Converts each component using the matching component of `bits`.
 </div>
 
 ### dequantize_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L327" title="View the first implementation of dequantize_unorm on GitHub">Source</a></p>
 
 Returns the floating-point value `code / (2^bits - 1)`, clamped to [0, 1].
 
@@ -816,6 +894,8 @@ With the same `bits`, `quantize_unorm` recovers every code from `0` to
 
 #### `nibe_gpu::encoding::quantize::dequantize_unorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L327" title="View dequantize_unorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_unorm_f32(code: u32, bits: u32) -> f32
@@ -826,6 +906,8 @@ public fn dequantize_unorm_f32(code: u32, bits: u32) -> f32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::quantize::dequantize_unorm_vec2f">
 
 #### `nibe_gpu::encoding::quantize::dequantize_unorm_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L352" title="View dequantize_unorm_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -840,6 +922,8 @@ Converts each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::dequantize_unorm_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L377" title="View dequantize_unorm_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_unorm_vec3f(code: vec3u, bits: vec3u) -> vec3f
@@ -853,6 +937,8 @@ Converts each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::dequantize_unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L402" title="View dequantize_unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dequantize_unorm_vec4f(code: vec4u, bits: vec4u) -> vec4f
@@ -865,6 +951,8 @@ Converts each component using the matching component of `bits`.
 </div>
 
 ### pack_snorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L636" title="View the first implementation of pack_snorm on GitHub">Source</a></p>
 
 Returns one `u32` containing signed normalized codes for `value`.
 
@@ -885,6 +973,8 @@ last field; unpacking ignores them.
 
 #### `nibe_gpu::encoding::quantize::pack_snorm_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L636" title="View pack_snorm_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_snorm_vec2f(value: vec2f, bits: vec2u) -> u32
@@ -899,6 +989,8 @@ For example, with `bits` of
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::quantize::pack_snorm_vec3f">
 
 #### `nibe_gpu::encoding::quantize::pack_snorm_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L665" title="View pack_snorm_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -915,6 +1007,8 @@ For example, with `bits` of
 
 #### `nibe_gpu::encoding::quantize::pack_snorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L696" title="View pack_snorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_snorm_vec4f(value: vec4f, bits: vec4u) -> u32
@@ -929,6 +1023,8 @@ For example, with `bits` of
 </div>
 
 ### pack_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L545" title="View the first implementation of pack_unorm on GitHub">Source</a></p>
 
 Returns one `u32` containing unsigned normalized codes for `value`.
 
@@ -948,6 +1044,8 @@ last field; unpacking ignores them.
 
 #### `nibe_gpu::encoding::quantize::pack_unorm_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L545" title="View pack_unorm_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_unorm_vec2f(value: vec2f, bits: vec2u) -> u32
@@ -962,6 +1060,8 @@ For example, with `bits` of
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::quantize::pack_unorm_vec3f">
 
 #### `nibe_gpu::encoding::quantize::pack_unorm_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L573" title="View pack_unorm_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -978,6 +1078,8 @@ For example, with `bits` of
 
 #### `nibe_gpu::encoding::quantize::pack_unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L603" title="View pack_unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_unorm_vec4f(value: vec4f, bits: vec4u) -> u32
@@ -992,6 +1094,8 @@ For example, with `bits` of
 </div>
 
 ### quantize_snorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L219" title="View the first implementation of quantize_snorm on GitHub">Source</a></p>
 
 Returns the nearest signed normalized code for `value` in [-1, 1].
 
@@ -1015,6 +1119,8 @@ Values below `-1.0` give `-(2^(bits - 1) - 1)`; values above `1.0` give
 
 #### `nibe_gpu::encoding::quantize::quantize_snorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L219" title="View quantize_snorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_snorm_f32(value: f32, bits: u32) -> i32
@@ -1025,6 +1131,8 @@ public fn quantize_snorm_f32(value: f32, bits: u32) -> i32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::quantize::quantize_snorm_vec2f">
 
 #### `nibe_gpu::encoding::quantize::quantize_snorm_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L247" title="View quantize_snorm_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1039,6 +1147,8 @@ Encodes each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::quantize_snorm_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L275" title="View quantize_snorm_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_snorm_vec3f(value: vec3f, bits: vec3u) -> vec3i
@@ -1052,6 +1162,8 @@ Encodes each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::quantize_snorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L303" title="View quantize_snorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_snorm_vec4f(value: vec4f, bits: vec4u) -> vec4i
@@ -1064,6 +1176,8 @@ Encodes each component using the matching component of `bits`.
 </div>
 
 ### quantize_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L130" title="View the first implementation of quantize_unorm on GitHub">Source</a></p>
 
 Returns the nearest unsigned normalized code for `value` in [0, 1].
 
@@ -1084,6 +1198,8 @@ fixes clamping and the endpoint codes.
 
 #### `nibe_gpu::encoding::quantize::quantize_unorm_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L130" title="View quantize_unorm_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_unorm_f32(value: f32, bits: u32) -> u32
@@ -1094,6 +1210,8 @@ public fn quantize_unorm_f32(value: f32, bits: u32) -> u32
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::encoding::quantize::quantize_unorm_vec2f">
 
 #### `nibe_gpu::encoding::quantize::quantize_unorm_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L152" title="View quantize_unorm_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1108,6 +1226,8 @@ Encodes each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::quantize_unorm_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L174" title="View quantize_unorm_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_unorm_vec3f(value: vec3f, bits: vec3u) -> vec3u
@@ -1121,6 +1241,8 @@ Encodes each component using the matching component of `bits`.
 
 #### `nibe_gpu::encoding::quantize::quantize_unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L196" title="View quantize_unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn quantize_unorm_vec4f(value: vec4f, bits: vec4u) -> vec4u
@@ -1133,6 +1255,8 @@ Encodes each component using the matching component of `bits`.
 </div>
 
 ### unpack_snorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L821" title="View the first implementation of unpack_snorm on GitHub">Source</a></p>
 
 Returns the floating-point values of the signed normalized codes in `packed`.
 
@@ -1155,6 +1279,8 @@ last field; unpacking ignores them.
 
 #### `nibe_gpu::encoding::quantize::unpack_snorm_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L821" title="View unpack_snorm_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_snorm_vec2f(packed: u32, bits: vec2u) -> vec2f
@@ -1169,6 +1295,8 @@ For example, with `bits` of
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::quantize::unpack_snorm_vec3f">
 
 #### `nibe_gpu::encoding::quantize::unpack_snorm_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L853" title="View unpack_snorm_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1185,6 +1313,8 @@ For example, with `bits` of
 
 #### `nibe_gpu::encoding::quantize::unpack_snorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L887" title="View unpack_snorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_snorm_vec4f(packed: u32, bits: vec4u) -> vec4f
@@ -1199,6 +1329,8 @@ For example, with `bits` of
 </div>
 
 ### unpack_unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L729" title="View the first implementation of unpack_unorm on GitHub">Source</a></p>
 
 Returns the floating-point values of the unsigned normalized codes in `packed`.
 
@@ -1219,6 +1351,8 @@ last field; unpacking ignores them.
 
 #### `nibe_gpu::encoding::quantize::unpack_unorm_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L729" title="View unpack_unorm_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_unorm_vec2f(packed: u32, bits: vec2u) -> vec2f
@@ -1233,6 +1367,8 @@ For example, with `bits` of
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::quantize::unpack_unorm_vec3f">
 
 #### `nibe_gpu::encoding::quantize::unpack_unorm_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L755" title="View unpack_unorm_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1249,6 +1385,8 @@ For example, with `bits` of
 
 #### `nibe_gpu::encoding::quantize::unpack_unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl#L786" title="View unpack_unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_unorm_vec4f(packed: u32, bits: vec4u) -> vec4f
@@ -1263,6 +1401,8 @@ For example, with `bits` of
 </div>
 
 ## Module `encoding/texture_format`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/texture_format.wesl.j2" title="View the template src/shaders/encoding/texture_format.wesl.j2 on GitHub">Source</a></p>
 
 Pack colours and other small vectors into one `u32` word with the bit layout
 of a WebGPU texture format, and unpack them again.
@@ -1313,6 +1453,8 @@ For other unorm layouts, use `pack_unorm_vec4f` from
 
 ### pack_rg11b10ufloat
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L174" title="View the first implementation of pack_rg11b10ufloat on GitHub">Source</a></p>
+
 Returns the non-negative `value` as an `rg11b10ufloat` word: three unsigned
 floats, each with its own 5-bit exponent.
 
@@ -1342,6 +1484,8 @@ sizes.
 
 #### `nibe_gpu::encoding::texture_format::pack_rg11b10ufloat_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L174" title="View pack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32
@@ -1352,6 +1496,8 @@ public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32
 </div>
 
 ### pack_rgb10a2unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L215" title="View the first implementation of pack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns `value` as an `rgb10a2unorm` word: 10-bit red, green and blue codes
 and a 2-bit alpha code.
@@ -1373,6 +1519,8 @@ For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
 
 #### `nibe_gpu::encoding::texture_format::pack_rgb10a2unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L215" title="View pack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32
@@ -1383,6 +1531,8 @@ public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32
 </div>
 
 ### pack_rgb9e5ufloat
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L76" title="View the first implementation of pack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the non-negative `value` as an `rgb9e5ufloat` word: three 9-bit
 mantissas that share one 5-bit exponent.
@@ -1413,6 +1563,8 @@ sizes differ widely, `pack_rg11b10ufloat_vec3f` keeps more precision.
 
 #### `nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L76" title="View pack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32
@@ -1423,6 +1575,8 @@ public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32
 </div>
 
 ### unpack_rg11b10ufloat
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L194" title="View the first implementation of unpack_rg11b10ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rg11b10ufloat` word `packed`.
 
@@ -1442,6 +1596,8 @@ other word returns that word.
 
 #### `nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L194" title="View unpack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f
@@ -1452,6 +1608,8 @@ public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f
 </div>
 
 ### unpack_rgb10a2unorm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L231" title="View the first implementation of unpack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb10a2unorm` word `packed`.
 
@@ -1469,6 +1627,8 @@ Packing the result returns `packed`.
 
 #### `nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L231" title="View unpack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn unpack_rgb10a2unorm_vec4f(packed: u32) -> vec4f
@@ -1479,6 +1639,8 @@ public fn unpack_rgb10a2unorm_vec4f(packed: u32) -> vec4f
 </div>
 
 ### unpack_rgb9e5ufloat
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L108" title="View the first implementation of unpack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb9e5ufloat` word `packed`.
 
@@ -1494,6 +1656,8 @@ the smallest nonzero channel $`2^{-24}`$.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat_vec3f">
 
 #### `nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L108" title="View unpack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

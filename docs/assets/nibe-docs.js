@@ -64,6 +64,23 @@
         });
     }
 
+    // Show each generated source link as an icon at the end of the heading it
+    // follows, instead of on a line of its own.
+    function initializeSourceLinks() {
+        document.querySelectorAll("p.nibe-source").forEach(block => {
+            const heading = block.previousElementSibling;
+            const link = block.querySelector("a");
+            if (!link || !/^H[1-6]$/.test(heading?.tagName)) return;
+            link.className = "nibe-source-link";
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.setAttribute("aria-label", link.title);
+            link.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>';
+            heading.append(link);
+            block.remove();
+        });
+    }
+
     // Open Wikipedia links in a new tab so readers keep their place in the book.
     function initializeExternalLinks() {
         document.querySelectorAll("a[href]").forEach(link => {
@@ -130,6 +147,8 @@
         // The printable book should always contain every specialization.
         if (window.location.pathname.endsWith("/print.html")) return;
 
+        // Source links go first so the copy status text cannot shift them.
+        initializeSourceLinks();
         initializeCopyButtons();
 
         const selectors = [];

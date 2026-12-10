@@ -2,6 +2,8 @@
 
 # dispatch
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/dispatch.wesl.j2" title="View the template src/shaders/dispatch.wesl.j2 on GitHub">Source</a></p>
+
 Distribute a one-dimensional list of items across a compute dispatch.
 
 Use `nibe_gpu::dispatch` to choose workgroup counts, give each invocation a
@@ -227,6 +229,8 @@ two invocations access the same item.
 
 ### dispatch_invocation_count
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L290" title="View the first implementation of dispatch_invocation_count on GitHub">Source</a></p>
+
 Returns the total number of invocations in the dispatch, for use as the
 `stride` of `grid_stride_next`.
 
@@ -243,6 +247,8 @@ Returns `0` if any count is zero. A total above
 
 #### `nibe_gpu::dispatch::dispatch_invocation_count`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L290" title="View dispatch_invocation_count on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dispatch_invocation_count(num_workgroups: vec3u, workgroup_size: u32) -> u32
@@ -253,6 +259,8 @@ public fn dispatch_invocation_count(num_workgroups: vec3u, workgroup_size: u32) 
 </div>
 
 ### dispatch_size_1d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L234" title="View the first implementation of dispatch_size_1d on GitHub">Source</a></p>
 
 Returns workgroup counts `vec3u(x, y, z)` that give each of `item_count`
 items its own invocation.
@@ -281,6 +289,8 @@ Results:
 
 #### `nibe_gpu::dispatch::dispatch_size_1d`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L234" title="View dispatch_size_1d on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn dispatch_size_1d(item_count: u32, workgroup_size: u32, max_per_dimension: u32) -> vec3u
@@ -291,6 +301,8 @@ public fn dispatch_size_1d(item_count: u32, workgroup_size: u32, max_per_dimensi
 </div>
 
 ### grid_stride_next
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L310" title="View the first implementation of grid_stride_next on GitHub">Source</a></p>
 
 Returns the next index of a grid-stride loop over `count` items:
 `current + stride` if that is below `count`, otherwise `count`.
@@ -311,6 +323,8 @@ Edge cases:
 
 #### `nibe_gpu::dispatch::grid_stride_next`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L310" title="View grid_stride_next on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn grid_stride_next(current: u32, stride: u32, count: u32) -> u32
@@ -321,6 +335,8 @@ public fn grid_stride_next(current: u32, stride: u32, count: u32) -> u32
 </div>
 
 ### linear_invocation_index
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L265" title="View the first implementation of linear_invocation_index on GitHub">Source</a></p>
 
 Returns the item index of the calling invocation. Each workgroup takes the
 next `workgroup_size` items, with workgroups ordered `x` fastest, then `y`,
@@ -345,6 +361,8 @@ extra invocations never land on a real item.
 <div class="nibe-variant" data-qualified-name="nibe_gpu::dispatch::linear_invocation_index">
 
 #### `nibe_gpu::dispatch::linear_invocation_index`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L265" title="View linear_invocation_index on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

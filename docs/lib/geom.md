@@ -4,6 +4,8 @@
 
 ## Module `geom/barycentric`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/barycentric.wesl.j2" title="View the template src/shaders/geom/barycentric.wesl.j2 on GitHub">Source</a></p>
+
 [Barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system): where a point lies relative to a triangle's
 corners, and values interpolated across the triangle.
 
@@ -31,11 +33,15 @@ which must stay within the finite `f32` range.
 
 ### barycentric
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L56" title="View the first implementation of barycentric on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="barycentric" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec2f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L56" title="View barycentric_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -59,6 +65,8 @@ nearly degenerate triangle can exceed.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec3f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L76" title="View barycentric_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -84,6 +92,8 @@ stay within the finite `f32` range, which a point far from a nearly degenerate t
 
 ### barycentric_interpolate
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L126" title="View the first implementation of barycentric_interpolate on GitHub">Source</a></p>
+
 Returns `wa * a + wb * b + wc * c`, the value at barycentric coordinates
 `weights = (wa, wb, wc)` of a quantity that takes the values `a`, `b` and
 `c` at the triangle's corners.
@@ -96,6 +106,8 @@ Requires results and intermediate products within the finite `f32` range.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_f32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L126" title="View barycentric_interpolate_f32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn barycentric_interpolate_f32(weights: vec3f, a: f32, b: f32, c: f32) -> f32
@@ -106,6 +118,8 @@ public fn barycentric_interpolate_f32(weights: vec3f, a: f32, b: f32, c: f32) ->
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L140" title="View barycentric_interpolate_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -120,6 +134,8 @@ Works on each component separately.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L155" title="View barycentric_interpolate_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn barycentric_interpolate_vec3f(weights: vec3f, a: vec3f, b: vec3f, c: vec3f) -> vec3f
@@ -133,6 +149,8 @@ Works on each component separately.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L170" title="View barycentric_interpolate_vec4f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn barycentric_interpolate_vec4f(weights: vec3f, a: vec4f, b: vec4f, c: vec4f) -> vec4f
@@ -145,6 +163,8 @@ Works on each component separately.
 </div>
 
 ### point_in_triangle
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L110" title="View the first implementation of point_in_triangle on GitHub">Source</a></p>
 
 Returns `true` when `p` lies inside the triangle `a`, `b`, `c` or on its
 boundary, for either corner order.
@@ -167,6 +187,8 @@ points very close to an edge, so two backends may disagree there. See
 
 #### `nibe_gpu::geom::barycentric::point_in_triangle_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L110" title="View point_in_triangle_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn point_in_triangle_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> bool
@@ -177,6 +199,8 @@ public fn point_in_triangle_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> boo
 </div>
 
 ### triangle_gradient
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L208" title="View the first implementation of triangle_gradient on GitHub">Source</a></p>
 
 Returns the [gradient](https://en.wikipedia.org/wiki/Gradient) of the plane through the points `a`, `b` and `c` with
 heights `heights.x`, `heights.y` and `heights.z`: the change in height per
@@ -195,6 +219,8 @@ triangles can exceed.
 
 #### `nibe_gpu::geom::barycentric::triangle_gradient_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L208" title="View triangle_gradient_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_gradient_vec2f(a: vec2f, b: vec2f, c: vec2f, heights: vec3f) -> vec2f
@@ -205,6 +231,8 @@ public fn triangle_gradient_vec2f(a: vec2f, b: vec2f, c: vec2f, heights: vec3f) 
 </div>
 
 ### triangle_height
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L188" title="View the first implementation of triangle_height on GitHub">Source</a></p>
 
 Returns the height at `p` of the plane through the points `a`, `b` and `c`
 with heights `heights.x`, `heights.y` and `heights.z`.
@@ -223,6 +251,8 @@ weights, within the finite `f32` range.
 
 #### `nibe_gpu::geom::barycentric::triangle_height_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L188" title="View triangle_height_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_height_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f, heights: vec3f) -> f32
@@ -233,6 +263,8 @@ public fn triangle_height_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f, heights:
 </div>
 
 ## Module `geom/box`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/box.wesl.j2" title="View the template src/shaders/geom/box.wesl.j2 on GitHub">Source</a></p>
 
 Boxes in 2D and 3D, also known as [axis-aligned bounding boxes](https://en.wikipedia.org/wiki/Minimum_bounding_box#Axis-aligned_minimum_bounding_box) (AABBs):
 build them, combine them, and test points, other boxes, and [rays](https://en.wikipedia.org/wiki/Ray_casting)
@@ -277,6 +309,8 @@ from `nibe_gpu::geom::sphere`.
 
 ### Box
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L50" title="View the first implementation of Box on GitHub">Source</a></p>
+
 An axis-aligned box covering every point from `low` to `high`, inclusive.
 The box is empty when `low` is above `high` in any component.
 
@@ -285,6 +319,8 @@ The box is empty when `low` is above `high` in any component.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::Box_vec2f">
 
 #### `nibe_gpu::geom::box::Box_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L50" title="View Box_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Box_vec2f {
@@ -309,6 +345,8 @@ Fields:
 
 #### `nibe_gpu::geom::box::Box_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L481" title="View Box_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 public struct Box_vec2i {
     low: vec2i,
@@ -331,6 +369,8 @@ Fields:
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::Box_vec2u">
 
 #### `nibe_gpu::geom::box::Box_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L609" title="View Box_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 public struct Box_vec2u {
@@ -355,6 +395,8 @@ Fields:
 
 #### `nibe_gpu::geom::box::Box_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L737" title="View Box_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public struct Box_vec3f {
     low: vec3f,
@@ -377,6 +419,8 @@ Fields:
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::Box_vec3i">
 
 #### `nibe_gpu::geom::box::Box_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1172" title="View Box_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 public struct Box_vec3i {
@@ -401,6 +445,8 @@ Fields:
 
 #### `nibe_gpu::geom::box::Box_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1300" title="View Box_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 public struct Box_vec3u {
     low: vec3u,
@@ -424,6 +470,8 @@ Fields:
 
 ### box_centre
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L184" title="View the first implementation of box_centre on GitHub">Source</a></p>
+
 Returns the midpoint between the `low` and `high` corners of `box`.
 
 The coordinates are rounded to `f32` precision.
@@ -436,6 +484,8 @@ Requires a non-empty box.
 
 #### `nibe_gpu::geom::box::box_centre_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L184" title="View box_centre_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_centre_vec2f(box: Box_vec2f) -> vec2f
@@ -446,6 +496,8 @@ public fn box_centre_vec2f(box: Box_vec2f) -> vec2f
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_centre_vec3f">
 
 #### `nibe_gpu::geom::box::box_centre_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L871" title="View box_centre_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -458,6 +510,8 @@ public fn box_centre_vec3f(box: Box_vec3f) -> vec3f
 
 ### box_contains_point
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L123" title="View the first implementation of box_contains_point on GitHub">Source</a></p>
+
 Returns whether `point` lies inside `box` or on its boundary. Returns
 `false` for every point when the box is empty.
 
@@ -466,6 +520,8 @@ Returns whether `point` lies inside `box` or on its boundary. Returns
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2f">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L123" title="View box_contains_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -481,6 +537,8 @@ strictly inside.
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L554" title="View box_contains_point_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_contains_point_vec2i(box: Box_vec2i, point: vec2i) -> bool
@@ -494,6 +552,8 @@ strictly inside.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2u">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L682" title="View box_contains_point_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -509,6 +569,8 @@ strictly inside.
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L810" title="View box_contains_point_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_contains_point_vec3f(box: Box_vec3f, point: vec3f) -> bool
@@ -522,6 +584,8 @@ strictly inside.
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3i">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1245" title="View box_contains_point_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -537,6 +601,8 @@ strictly inside.
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1373" title="View box_contains_point_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_contains_point_vec3u(box: Box_vec3u, point: vec3u) -> bool
@@ -551,6 +617,8 @@ strictly inside.
 
 ### box_distance_squared
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L341" title="View the first implementation of box_distance_squared on GitHub">Source</a></p>
+
 Returns the squared distance from `point` to the nearest point of `box`:
 zero for a point inside it.
 
@@ -564,6 +632,8 @@ Requires a non-empty box.
 
 #### `nibe_gpu::geom::box::box_distance_squared_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L341" title="View box_distance_squared_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_distance_squared_vec2f(box: Box_vec2f, point: vec2f) -> f32
@@ -574,6 +644,8 @@ public fn box_distance_squared_vec2f(box: Box_vec2f, point: vec2f) -> f32
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_distance_squared_vec3f">
 
 #### `nibe_gpu::geom::box::box_distance_squared_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1032" title="View box_distance_squared_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -586,6 +658,8 @@ public fn box_distance_squared_vec3f(box: Box_vec3f, point: vec3f) -> f32
 
 ### box_empty
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L67" title="View the first implementation of box_empty on GitHub">Source</a></p>
+
 Returns an empty box to use as the starting point for building bounds.
 Expanding it by a point gives a box containing only that point; uniting it
 with another box gives that box unchanged.
@@ -595,6 +669,8 @@ with another box gives that box unchanged.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2f">
 
 #### `nibe_gpu::geom::box::box_empty_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L67" title="View box_empty_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -610,6 +686,8 @@ Every component of `low` is the largest finite `f32`; every component of
 
 #### `nibe_gpu::geom::box::box_empty_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L498" title="View box_empty_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_empty_vec2i() -> Box_vec2i
@@ -623,6 +701,8 @@ of `high` is the smallest.
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2u">
 
 #### `nibe_gpu::geom::box::box_empty_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L626" title="View box_empty_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -638,6 +718,8 @@ of `high` is the smallest.
 
 #### `nibe_gpu::geom::box::box_empty_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L754" title="View box_empty_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_empty_vec3f() -> Box_vec3f
@@ -651,6 +733,8 @@ Every component of `low` is the largest finite `f32`; every component of
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3i">
 
 #### `nibe_gpu::geom::box::box_empty_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1189" title="View box_empty_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -666,6 +750,8 @@ of `high` is the smallest.
 
 #### `nibe_gpu::geom::box::box_empty_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1317" title="View box_empty_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_empty_vec3u() -> Box_vec3u
@@ -680,6 +766,8 @@ of `high` is the smallest.
 
 ### box_expand
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L84" title="View the first implementation of box_expand on GitHub">Source</a></p>
+
 Returns the smallest box containing `box` and `point`. Expanding any empty
 box gives the box containing only `point`.
 
@@ -688,6 +776,8 @@ box gives the box containing only `point`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2f">
 
 #### `nibe_gpu::geom::box::box_expand_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L84" title="View box_expand_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -700,6 +790,8 @@ public fn box_expand_vec2f(box: Box_vec2f, point: vec2f) -> Box_vec2f
 
 #### `nibe_gpu::geom::box::box_expand_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L515" title="View box_expand_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_expand_vec2i(box: Box_vec2i, point: vec2i) -> Box_vec2i
@@ -710,6 +802,8 @@ public fn box_expand_vec2i(box: Box_vec2i, point: vec2i) -> Box_vec2i
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2u">
 
 #### `nibe_gpu::geom::box::box_expand_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L643" title="View box_expand_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -722,6 +816,8 @@ public fn box_expand_vec2u(box: Box_vec2u, point: vec2u) -> Box_vec2u
 
 #### `nibe_gpu::geom::box::box_expand_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L771" title="View box_expand_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_expand_vec3f(box: Box_vec3f, point: vec3f) -> Box_vec3f
@@ -732,6 +828,8 @@ public fn box_expand_vec3f(box: Box_vec3f, point: vec3f) -> Box_vec3f
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3i">
 
 #### `nibe_gpu::geom::box::box_expand_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1206" title="View box_expand_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -744,6 +842,8 @@ public fn box_expand_vec3i(box: Box_vec3i, point: vec3i) -> Box_vec3i
 
 #### `nibe_gpu::geom::box::box_expand_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1334" title="View box_expand_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_expand_vec3u(box: Box_vec3u, point: vec3u) -> Box_vec3u
@@ -754,6 +854,8 @@ public fn box_expand_vec3u(box: Box_vec3u, point: vec3u) -> Box_vec3u
 </div>
 
 ### box_from_centre_half_extents
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L217" title="View the first implementation of box_from_centre_half_extents on GitHub">Source</a></p>
 
 Returns a box centred at `centre`, with `half_extents` giving the
 distance to each side along each axis. Its corners are
@@ -769,6 +871,8 @@ Requires every component of `half_extents` to be nonnegative.
 
 #### `nibe_gpu::geom::box::box_from_centre_half_extents_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L217" title="View box_from_centre_half_extents_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f) -> Box_vec2f
@@ -782,6 +886,8 @@ Use `box_empty_vec2f` for a box containing no points.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_from_centre_half_extents_vec3f">
 
 #### `nibe_gpu::geom::box::box_from_centre_half_extents_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L904" title="View box_from_centre_half_extents_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -797,6 +903,8 @@ Use `box_empty_vec3f` for a box containing no points.
 
 ### box_from_point
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L75" title="View the first implementation of box_from_point on GitHub">Source</a></p>
+
 Returns the box containing only `point`.
 
 <div class="nibe-variants" data-family="box_from_point" data-axes="type">
@@ -804,6 +912,8 @@ Returns the box containing only `point`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2f">
 
 #### `nibe_gpu::geom::box::box_from_point_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L75" title="View box_from_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -816,6 +926,8 @@ public fn box_from_point_vec2f(point: vec2f) -> Box_vec2f
 
 #### `nibe_gpu::geom::box::box_from_point_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L506" title="View box_from_point_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_from_point_vec2i(point: vec2i) -> Box_vec2i
@@ -826,6 +938,8 @@ public fn box_from_point_vec2i(point: vec2i) -> Box_vec2i
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2u">
 
 #### `nibe_gpu::geom::box::box_from_point_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L634" title="View box_from_point_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -838,6 +952,8 @@ public fn box_from_point_vec2u(point: vec2u) -> Box_vec2u
 
 #### `nibe_gpu::geom::box::box_from_point_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L762" title="View box_from_point_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_from_point_vec3f(point: vec3f) -> Box_vec3f
@@ -848,6 +964,8 @@ public fn box_from_point_vec3f(point: vec3f) -> Box_vec3f
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3i">
 
 #### `nibe_gpu::geom::box::box_from_point_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1197" title="View box_from_point_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -860,6 +978,8 @@ public fn box_from_point_vec3i(point: vec3i) -> Box_vec3i
 
 #### `nibe_gpu::geom::box::box_from_point_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1325" title="View box_from_point_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_from_point_vec3u(point: vec3u) -> Box_vec3u
@@ -871,6 +991,8 @@ public fn box_from_point_vec3u(point: vec3u) -> Box_vec3u
 
 ### box_half_extents
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L200" title="View the first implementation of box_half_extents on GitHub">Source</a></p>
+
 Returns the distance from the centre of `box` to each side along each
 axis, also called its half-extents.
 
@@ -881,6 +1003,8 @@ Requires a non-empty box.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_half_extents_vec2f">
 
 #### `nibe_gpu::geom::box::box_half_extents_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L200" title="View box_half_extents_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -898,6 +1022,8 @@ rebuilt box with a margin large enough to cover the rounding error.
 
 #### `nibe_gpu::geom::box::box_half_extents_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L887" title="View box_half_extents_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_half_extents_vec3f(box: Box_vec3f) -> vec3f
@@ -914,6 +1040,8 @@ rebuilt box with a margin large enough to cover the rounding error.
 
 ### box_intersection
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L170" title="View the first implementation of box_intersection on GitHub">Source</a></p>
+
 Returns the box containing only the region shared by `a` and `b`.
 Use it to limit a search box to the bounds of a scene, for example.
 
@@ -922,6 +1050,8 @@ Use it to limit a search box to the bounds of a scene, for example.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2f">
 
 #### `nibe_gpu::geom::box::box_intersection_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L170" title="View box_intersection_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -941,6 +1071,8 @@ To check for overlap with positive size along every axis, use
 
 #### `nibe_gpu::geom::box::box_intersection_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L599" title="View box_intersection_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_intersection_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i
@@ -958,6 +1090,8 @@ one layer of cells, the result is one cell thick along that axis.
 
 #### `nibe_gpu::geom::box::box_intersection_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L727" title="View box_intersection_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_intersection_vec2u(a: Box_vec2u, b: Box_vec2u) -> Box_vec2u
@@ -974,6 +1108,8 @@ one layer of cells, the result is one cell thick along that axis.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3f">
 
 #### `nibe_gpu::geom::box::box_intersection_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L857" title="View box_intersection_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -993,6 +1129,8 @@ To check for overlap with positive size along every axis, use
 
 #### `nibe_gpu::geom::box::box_intersection_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1290" title="View box_intersection_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_intersection_vec3i(a: Box_vec3i, b: Box_vec3i) -> Box_vec3i
@@ -1009,6 +1147,8 @@ one layer of cells, the result is one cell thick along that axis.
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3u">
 
 #### `nibe_gpu::geom::box::box_intersection_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1418" title="View box_intersection_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1027,6 +1167,8 @@ one layer of cells, the result is one cell thick along that axis.
 
 ### box_is_empty
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L111" title="View the first implementation of box_is_empty on GitHub">Source</a></p>
+
 Returns whether `box` is empty: `low` is above `high` in some component.
 
 <div class="nibe-variants" data-family="box_is_empty" data-axes="type">
@@ -1034,6 +1176,8 @@ Returns whether `box` is empty: `low` is above `high` in some component.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2f">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L111" title="View box_is_empty_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1046,6 +1190,8 @@ public fn box_is_empty_vec2f(box: Box_vec2f) -> bool
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L542" title="View box_is_empty_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_is_empty_vec2i(box: Box_vec2i) -> bool
@@ -1056,6 +1202,8 @@ public fn box_is_empty_vec2i(box: Box_vec2i) -> bool
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2u">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L670" title="View box_is_empty_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1068,6 +1216,8 @@ public fn box_is_empty_vec2u(box: Box_vec2u) -> bool
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L798" title="View box_is_empty_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_is_empty_vec3f(box: Box_vec3f) -> bool
@@ -1078,6 +1228,8 @@ public fn box_is_empty_vec3f(box: Box_vec3f) -> bool
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3i">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1233" title="View box_is_empty_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1090,6 +1242,8 @@ public fn box_is_empty_vec3i(box: Box_vec3i) -> bool
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1361" title="View box_is_empty_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_is_empty_vec3u(box: Box_vec3u) -> bool
@@ -1101,6 +1255,8 @@ public fn box_is_empty_vec3u(box: Box_vec3u) -> bool
 
 ### box_overlaps
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L153" title="View the first implementation of box_overlaps on GitHub">Source</a></p>
+
 Returns whether boxes `a` and `b` share at least one point. Boxes that only
 touch on their boundaries overlap. An empty box overlaps nothing.
 
@@ -1109,6 +1265,8 @@ touch on their boundaries overlap. An empty box overlaps nothing.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2f">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L153" title="View box_overlaps_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1121,6 +1279,8 @@ public fn box_overlaps_vec2f(a: Box_vec2f, b: Box_vec2f) -> bool
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L583" title="View box_overlaps_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_overlaps_vec2i(a: Box_vec2i, b: Box_vec2i) -> bool
@@ -1131,6 +1291,8 @@ public fn box_overlaps_vec2i(a: Box_vec2i, b: Box_vec2i) -> bool
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2u">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L711" title="View box_overlaps_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1143,6 +1305,8 @@ public fn box_overlaps_vec2u(a: Box_vec2u, b: Box_vec2u) -> bool
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L840" title="View box_overlaps_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_overlaps_vec3f(a: Box_vec3f, b: Box_vec3f) -> bool
@@ -1153,6 +1317,8 @@ public fn box_overlaps_vec3f(a: Box_vec3f, b: Box_vec3f) -> bool
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3i">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1274" title="View box_overlaps_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1165,6 +1331,8 @@ public fn box_overlaps_vec3i(a: Box_vec3i, b: Box_vec3i) -> bool
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1402" title="View box_overlaps_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_overlaps_vec3u(a: Box_vec3u, b: Box_vec3u) -> bool
@@ -1175,6 +1343,8 @@ public fn box_overlaps_vec3u(a: Box_vec3u, b: Box_vec3u) -> bool
 </div>
 
 ### box_pad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L233" title="View the first implementation of box_pad on GitHub">Source</a></p>
 
 Returns a box with corners `low - margin` and `high + margin`, moving
 both sides on each axis by that axis's component of `margin`.
@@ -1191,6 +1361,8 @@ margin may leave a coordinate unchanged.
 
 #### `nibe_gpu::geom::box::box_pad_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L233" title="View box_pad_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_pad_vec2f(box: Box_vec2f, margin: vec2f) -> Box_vec2f
@@ -1202,6 +1374,8 @@ public fn box_pad_vec2f(box: Box_vec2f, margin: vec2f) -> Box_vec2f
 
 #### `nibe_gpu::geom::box::box_pad_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L920" title="View box_pad_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_pad_vec3f(box: Box_vec3f, margin: vec3f) -> Box_vec3f
@@ -1212,6 +1386,8 @@ public fn box_pad_vec3f(box: Box_vec3f, margin: vec3f) -> Box_vec3f
 </div>
 
 ### box_pad_ulp
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L273" title="View the first implementation of box_pad_ulp on GitHub">Source</a></p>
 
 Returns `box` expanded outward by `ulps` floating-point steps on every
 side. Use this to include points that rounding may have left just outside
@@ -1233,6 +1409,8 @@ beyond the largest finite `f32` in either direction.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_pad_ulp_vec2f">
 
 #### `nibe_gpu::geom::box::box_pad_ulp_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L273" title="View box_pad_ulp_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1261,6 +1439,8 @@ distance with `box_pad_vec2f` in that case.
 
 #### `nibe_gpu::geom::box::box_pad_ulp_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L960" title="View box_pad_ulp_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_pad_ulp_vec3f(box: Box_vec3f, ulps: u32) -> Box_vec3f
@@ -1288,6 +1468,8 @@ distance with `box_pad_vec3f` in that case.
 
 ### box_point_side
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L142" title="View the first implementation of box_point_side on GitHub">Source</a></p>
+
 Returns `-1` if `point` is strictly inside `box`, `0` if it is on the
 boundary, or `1` if it is outside.
 
@@ -1300,6 +1482,8 @@ it contains gives `0`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2f">
 
 #### `nibe_gpu::geom::box::box_point_side_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L142" title="View box_point_side_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1318,6 +1502,8 @@ inside the box, excluding its boundary.
 
 #### `nibe_gpu::geom::box::box_point_side_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L572" title="View box_point_side_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_point_side_vec2i(box: Box_vec2i, point: vec2i) -> i32
@@ -1334,6 +1520,8 @@ inside the box, excluding its boundary.
 
 #### `nibe_gpu::geom::box::box_point_side_vec2u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L700" title="View box_point_side_vec2u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_point_side_vec2u(box: Box_vec2u, point: vec2u) -> i32
@@ -1349,6 +1537,8 @@ inside the box, excluding its boundary.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3f">
 
 #### `nibe_gpu::geom::box::box_point_side_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L829" title="View box_point_side_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1367,6 +1557,8 @@ inside the box, excluding its boundary.
 
 #### `nibe_gpu::geom::box::box_point_side_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1263" title="View box_point_side_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_point_side_vec3i(box: Box_vec3i, point: vec3i) -> i32
@@ -1383,6 +1575,8 @@ inside the box, excluding its boundary.
 
 #### `nibe_gpu::geom::box::box_point_side_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1391" title="View box_point_side_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_point_side_vec3u(box: Box_vec3u, point: vec3u) -> i32
@@ -1398,6 +1592,8 @@ inside the box, excluding its boundary.
 </div>
 
 ### box_ray_interval
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L361" title="View the first implementation of box_ray_interval on GitHub">Source</a></p>
 
 Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside `box`, limited to `t_min` to `t_max`.
@@ -1418,6 +1614,8 @@ The ray hits the box when `t_enter <= t_exit`:
 
 #### `nibe_gpu::geom::box::box_ray_interval_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L361" title="View box_ray_interval_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_ray_interval_vec2f(box: Box_vec2f, origin: vec2f, direction: vec2f, t_min: f32, t_max: f32) -> vec2f
@@ -1429,6 +1627,8 @@ public fn box_ray_interval_vec2f(box: Box_vec2f, origin: vec2f, direction: vec2f
 
 #### `nibe_gpu::geom::box::box_ray_interval_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1052" title="View box_ray_interval_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_ray_interval_vec3f(box: Box_vec3f, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> vec2f
@@ -1439,6 +1639,8 @@ public fn box_ray_interval_vec3f(box: Box_vec3f, origin: vec3f, direction: vec3f
 </div>
 
 ### box_ray_interval_conservative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L431" title="View the first implementation of box_ray_interval_conservative on GitHub">Source</a></p>
 
 Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside `box`, limited to `t_min` to `t_max`,
@@ -1472,6 +1674,8 @@ box can then miss it. See
 
 #### `nibe_gpu::geom::box::box_ray_interval_conservative_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L431" title="View box_ray_interval_conservative_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_ray_interval_conservative_vec2f(box: Box_vec2f, origin: vec2f, direction: vec2f, t_min: f32, t_max: f32) -> vec2f
@@ -1493,6 +1697,8 @@ error, or the ray can still miss. For example, pad a box from
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec3f">
 
 #### `nibe_gpu::geom::box::box_ray_interval_conservative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1122" title="View box_ray_interval_conservative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1516,6 +1722,8 @@ error, or the ray can still miss. For example, pad a box from
 
 ### box_transform
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L304" title="View the first implementation of box_transform on GitHub">Source</a></p>
+
 Returns the bounds of `box` after applying `linear * point + translation`
 to its points. The result stays aligned with the coordinate axes, even
 when the transformed box is tilted.
@@ -1532,6 +1740,8 @@ mirroring axes, provided the translation introduces no rounding.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_transform_vec2f">
 
 #### `nibe_gpu::geom::box::box_transform_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L304" title="View box_transform_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1554,6 +1764,8 @@ to cover that error.
 
 #### `nibe_gpu::geom::box::box_transform_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L991" title="View box_transform_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_transform_vec3f(box: Box_vec3f, linear: mat3x3f, translation: vec3f) -> Box_vec3f
@@ -1575,6 +1787,8 @@ to cover that error.
 
 ### box_union
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L96" title="View the first implementation of box_union on GitHub">Source</a></p>
+
 Returns the smallest box containing both `a` and `b`. Any empty box adds
 nothing, and uniting two empty boxes gives an empty box.
 
@@ -1583,6 +1797,8 @@ nothing, and uniting two empty boxes gives an empty box.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_union_vec2f">
 
 #### `nibe_gpu::geom::box::box_union_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L96" title="View box_union_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1595,6 +1811,8 @@ public fn box_union_vec2f(a: Box_vec2f, b: Box_vec2f) -> Box_vec2f
 
 #### `nibe_gpu::geom::box::box_union_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L527" title="View box_union_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_union_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i
@@ -1605,6 +1823,8 @@ public fn box_union_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_union_vec2u">
 
 #### `nibe_gpu::geom::box::box_union_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L655" title="View box_union_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1617,6 +1837,8 @@ public fn box_union_vec2u(a: Box_vec2u, b: Box_vec2u) -> Box_vec2u
 
 #### `nibe_gpu::geom::box::box_union_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L783" title="View box_union_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_union_vec3f(a: Box_vec3f, b: Box_vec3f) -> Box_vec3f
@@ -1627,6 +1849,8 @@ public fn box_union_vec3f(a: Box_vec3f, b: Box_vec3f) -> Box_vec3f
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_union_vec3i">
 
 #### `nibe_gpu::geom::box::box_union_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1218" title="View box_union_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1639,6 +1863,8 @@ public fn box_union_vec3i(a: Box_vec3i, b: Box_vec3i) -> Box_vec3i
 
 #### `nibe_gpu::geom::box::box_union_vec3u`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L1346" title="View box_union_vec3u on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn box_union_vec3u(a: Box_vec3u, b: Box_vec3u) -> Box_vec3u
@@ -1649,6 +1875,8 @@ public fn box_union_vec3u(a: Box_vec3u, b: Box_vec3u) -> Box_vec3u
 </div>
 
 ## Module `geom/circle`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/circle.wesl.j2" title="View the template src/shaders/geom/circle.wesl.j2 on GitHub">Source</a></p>
 
 Circles in 2D: test them against points, each other, boxes, and rays.
 
@@ -1722,6 +1950,8 @@ fn blocks(a: Candidate, b: Candidate) -> bool {
 
 ### circle_bounds
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L159" title="View the first implementation of circle_bounds on GitHub">Source</a></p>
+
 Returns the smallest box containing the circle with the given `centre`
 and `radius`: from `centre - radius` to `centre + radius` on every axis.
 
@@ -1730,6 +1960,8 @@ and `radius`: from `centre - radius` to `centre + radius` on every axis.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_bounds_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_bounds_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L159" title="View circle_bounds_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1748,6 +1980,8 @@ Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
 
 #### `nibe_gpu::geom::circle::circle_bounds_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L363" title="View circle_bounds_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circle_bounds_vec2i(centre: vec2i, radius: u32) -> Box_vec2i
@@ -1762,6 +1996,8 @@ every grid point of the circle.
 
 ### circle_contains_point
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L124" title="View the first implementation of circle_contains_point on GitHub">Source</a></p>
+
 Returns whether `point` is strictly inside the circle with the given
 `centre` and `radius`. Points on the edge are not contained, and a radius
 of `0` contains no point.
@@ -1774,6 +2010,8 @@ To check whether two points are closer than a distance `d`, pass one as
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_contains_point_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_contains_point_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L124" title="View circle_contains_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1789,6 +2027,8 @@ reported either way.
 
 #### `nibe_gpu::geom::circle::circle_contains_point_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L329" title="View circle_contains_point_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circle_contains_point_vec2i(centre: vec2i, radius: u32, point: vec2i) -> bool
@@ -1803,6 +2043,8 @@ points on the edge from points outside.
 
 ### circle_overlaps_box
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L141" title="View the first implementation of circle_overlaps_box on GitHub">Source</a></p>
+
 Returns whether the circle with the given `centre` and `radius`
 overlaps `box`: whether some point of the box, including its boundary, is
 strictly inside the circle.
@@ -1815,6 +2057,8 @@ overlaps nothing, and an empty box overlaps nothing.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_overlaps_box_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_overlaps_box_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L141" title="View circle_overlaps_box_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1830,6 +2074,8 @@ touches, the box may be reported either way.
 
 #### `nibe_gpu::geom::circle::circle_overlaps_box_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L344" title="View circle_overlaps_box_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circle_overlaps_box_vec2i(centre: vec2i, radius: u32, box: Box_vec2i) -> bool
@@ -1842,6 +2088,8 @@ The result is exact for every input.
 </div>
 
 ### circle_point_side
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L294" title="View the first implementation of circle_point_side on GitHub">Source</a></p>
 
 Returns `-1` if `point` is strictly inside the circle with the given
 `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
@@ -1858,6 +2106,8 @@ The result is exact for every input.
 
 #### `nibe_gpu::geom::circle::circle_point_side_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L294" title="View circle_point_side_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circle_point_side_vec2i(centre: vec2i, radius: u32, point: vec2i) -> i32
@@ -1868,6 +2118,8 @@ public fn circle_point_side_vec2i(centre: vec2i, radius: u32, point: vec2i) -> i
 </div>
 
 ### circle_ray_interval
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L186" title="View the first implementation of circle_ray_interval on GitHub">Source</a></p>
 
 Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside the circle with the given `centre`
@@ -1896,6 +2148,8 @@ Requires a radius that is not negative.
 
 #### `nibe_gpu::geom::circle::circle_ray_interval_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L186" title="View circle_ray_interval_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circle_ray_interval_vec2f(centre: vec2f, radius: f32, origin: vec2f, direction: vec2f, t_min: f32, t_max: f32) -> vec2f
@@ -1906,6 +2160,8 @@ public fn circle_ray_interval_vec2f(centre: vec2f, radius: f32, origin: vec2f, d
 </div>
 
 ### circles_gap_sign
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L269" title="View the first implementation of circles_gap_sign on GitHub">Source</a></p>
 
 Returns `-1` when two circles overlap, `0` when they just touch, or `1`
 when they are separated by a gap.
@@ -1925,6 +2181,8 @@ the `i32` range and radii whose sum exceeds the `u32` range.
 
 #### `nibe_gpu::geom::circle::circles_gap_sign_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L269" title="View circles_gap_sign_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circles_gap_sign_vec2i(centre_a: vec2i, radius_a: u32, centre_b: vec2i, radius_b: u32) -> i32
@@ -1936,6 +2194,8 @@ public fn circles_gap_sign_vec2i(centre_a: vec2i, radius_a: u32, centre_b: vec2i
 
 ### circles_overlap
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L100" title="View the first implementation of circles_overlap on GitHub">Source</a></p>
+
 Returns whether two circles overlap: whether the distance between
 `centre_a` and `centre_b` is less than `radius_a + radius_b`. Circles that
 only touch do not overlap, so two circles of radius `0` never do.
@@ -1945,6 +2205,8 @@ only touch do not overlap, so two circles of radius `0` never do.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circles_overlap_vec2f">
 
 #### `nibe_gpu::geom::circle::circles_overlap_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L100" title="View circles_overlap_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1960,6 +2222,8 @@ may be reported either way.
 
 #### `nibe_gpu::geom::circle::circles_overlap_vec2i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L307" title="View circles_overlap_vec2i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circles_overlap_vec2i(centre_a: vec2i, radius_a: u32, centre_b: vec2i, radius_b: u32) -> bool
@@ -1973,6 +2237,8 @@ touching circles from separated ones.
 </div>
 
 ## Module `geom/circumcircle`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/circumcircle.wesl.j2" title="View the template src/shaders/geom/circumcircle.wesl.j2 on GitHub">Source</a></p>
 
 The [circumcircle](https://en.wikipedia.org/wiki/Circumcircle) of a triangle: the circle through its three corners.
 
@@ -1990,6 +2256,8 @@ anything else. Near that area, rounding decides which way a triangle counts.
 
 ### circumcentre
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L56" title="View the first implementation of circumcentre on GitHub">Source</a></p>
+
 Returns the centre of the circle through the corners `a`, `b` and `c`.
 
 Returns the midpoint of a longest edge for a degenerate triangle, as the
@@ -2000,6 +2268,8 @@ module defines it.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumcentre_vec2f">
 
 #### `nibe_gpu::geom::circumcircle::circumcentre_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L56" title="View circumcentre_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2018,6 +2288,8 @@ away.
 
 #### `nibe_gpu::geom::circumcircle::circumcentre_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L139" title="View circumcentre_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circumcentre_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
@@ -2035,6 +2307,8 @@ away.
 
 ### circumradius
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L89" title="View the first implementation of circumradius on GitHub">Source</a></p>
+
 Returns the radius of the circle through the corners `a`, `b` and `c`.
 
 Returns half the length of a longest edge for a degenerate triangle, as the
@@ -2045,6 +2319,8 @@ module defines it.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumradius_vec2f">
 
 #### `nibe_gpu::geom::circumcircle::circumradius_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L89" title="View circumradius_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2063,6 +2339,8 @@ large.
 
 #### `nibe_gpu::geom::circumcircle::circumradius_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L170" title="View circumradius_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn circumradius_vec3f(a: vec3f, b: vec3f, c: vec3f) -> f32
@@ -2080,6 +2358,8 @@ large.
 
 ## Module `geom/delaunay`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/delaunay.wesl.j2" title="View the template src/shaders/geom/delaunay.wesl.j2 on GitHub">Source</a></p>
+
 Edge-flip test for [Delaunay triangulations](https://en.wikipedia.org/wiki/Delaunay_triangulation) of [triangle meshes](https://en.wikipedia.org/wiki/Triangle_mesh).
 
 An edge shared by two triangles is locally Delaunay when the two angles
@@ -2089,6 +2369,8 @@ diagonal of the two triangles improves the mesh. It uses no trigonometric
 functions, and the two triangles need not lie in one plane.
 
 ### delaunay_flip_needed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/delaunay.wesl#L50" title="View the first implementation of delaunay_flip_needed on GitHub">Source</a></p>
 
 Returns `true` when the angles at `c` and `d` opposite the edge from `a` to
 `b` sum to more than π + δ, where `tan_tolerance` is tan(δ).
@@ -2119,6 +2401,8 @@ Otherwise underflow can add error.
 
 #### `nibe_gpu::geom::delaunay::delaunay_flip_needed_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/delaunay.wesl#L50" title="View delaunay_flip_needed_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn delaunay_flip_needed_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f, tan_tolerance: f32) -> bool
@@ -2129,6 +2413,8 @@ public fn delaunay_flip_needed_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f, tan
 </div>
 
 ## Module `geom/frustum`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/frustum.wesl.j2" title="View the template src/shaders/geom/frustum.wesl.j2 on GitHub">Source</a></p>
 
 Test whether spheres or boxes may be visible to a camera, using the six
 planes of its view frustum.
@@ -2235,6 +2521,8 @@ mask of crossed planes; check for it before reusing a result as a mask.
 
 ### Frustum
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L109" title="View the first implementation of Frustum on GitHub">Source</a></p>
+
 A camera's visible region, bounded by six planes whose normals point
 into the region. A point is inside the frustum when all six signed
 distances are zero or more; this includes points on its boundary.
@@ -2258,6 +2546,8 @@ In a buffer, this struct occupies 96 bytes, with 16 bytes per plane.
 
 #### `nibe_gpu::geom::frustum::Frustum_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L109" title="View Frustum_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public struct Frustum_vec3f {
     planes: array<Plane_vec3f, 6>,
@@ -2275,6 +2565,8 @@ Fields:
 </div>
 
 ### frustum_bounds
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L420" title="View the first implementation of frustum_bounds on GitHub">Source</a></p>
 
 Returns the smallest axis-aligned box containing the corners of
 `frustum`, which therefore contains the whole frustum, up to rounding.
@@ -2302,6 +2594,8 @@ such boxes, widen the result with `box_pad_vec3f`.
 
 #### `nibe_gpu::geom::frustum::frustum_bounds_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L420" title="View frustum_bounds_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_bounds_vec3f(frustum: Frustum_vec3f) -> Box_vec3f
@@ -2312,6 +2606,8 @@ public fn frustum_bounds_vec3f(frustum: Frustum_vec3f) -> Box_vec3f
 </div>
 
 ### frustum_classify_box
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L312" title="View the first implementation of frustum_classify_box on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by `box`, or `frustum_outside` if the
 box is empty or wholly outside a selected plane.
@@ -2336,6 +2632,8 @@ plane may be classified either way. Plane normals need not have unit length.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_box_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L312" title="View frustum_classify_box_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_classify_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mask: u32) -> u32
@@ -2346,6 +2644,8 @@ public fn frustum_classify_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 </div>
 
 ### frustum_classify_oriented_box
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L513" title="View the first implementation of frustum_classify_oriented_box on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by an oriented box, or `frustum_outside`
 if `box` is empty or the oriented box is wholly outside a selected plane.
@@ -2374,6 +2674,8 @@ length, and the same magnitude limit applies.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L513" title="View frustum_classify_oriented_box_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_classify_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, linear: mat3x3f, translation: vec3f, mask: u32) -> u32
@@ -2384,6 +2686,8 @@ public fn frustum_classify_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_v
 </div>
 
 ### frustum_classify_sphere
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L269" title="View the first implementation of frustum_classify_sphere on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by the sphere, or `frustum_outside`
 if a selected plane rejects it.
@@ -2416,6 +2720,8 @@ clear unless `radius` exceeds the offset.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_sphere_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L269" title="View frustum_classify_sphere_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_classify_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, radius: f32, mask: u32) -> u32
@@ -2426,6 +2732,8 @@ public fn frustum_classify_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, r
 </div>
 
 ### frustum_corners
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L362" title="View the first implementation of frustum_corners on GitHub">Source</a></p>
 
 Returns the eight corners of `frustum`, where three of its planes meet.
 
@@ -2453,6 +2761,8 @@ plane, as at the corners of a frustum with a very narrow field of view.
 
 #### `nibe_gpu::geom::frustum::frustum_corners_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L362" title="View frustum_corners_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_corners_vec3f(frustum: Frustum_vec3f) -> array<vec3f, 8>
@@ -2463,6 +2773,8 @@ public fn frustum_corners_vec3f(frustum: Frustum_vec3f) -> array<vec3f, 8>
 </div>
 
 ### frustum_from_matrix
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L149" title="View the first implementation of frustum_from_matrix on GitHub">Source</a></p>
 
 Returns the six inward-facing boundary planes of a camera's visible
 region. See `Frustum_vec3f` for the plane order.
@@ -2495,6 +2807,8 @@ $`2^{16}`$. Reversed-depth matrices do not have this loss.
 
 #### `nibe_gpu::geom::frustum::frustum_from_matrix_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L149" title="View frustum_from_matrix_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_from_matrix_vec3f(clip_from_world: mat4x4f) -> Frustum_vec3f
@@ -2505,6 +2819,8 @@ public fn frustum_from_matrix_vec3f(clip_from_world: mat4x4f) -> Frustum_vec3f
 </div>
 
 ### frustum_overlaps_box
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L224" title="View the first implementation of frustum_overlaps_box on GitHub">Source</a></p>
 
 Returns whether `box` may overlap the selected part of `frustum`.
 Returns `false` for an empty box or a box wholly outside any selected plane.
@@ -2524,6 +2840,8 @@ reported either way. Plane normals need not have unit length.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_box_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L224" title="View frustum_overlaps_box_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mask: u32) -> bool
@@ -2534,6 +2852,8 @@ public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 </div>
 
 ### frustum_overlaps_oriented_box
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L462" title="View the first implementation of frustum_overlaps_oriented_box on GitHub">Source</a></p>
 
 Returns whether an oriented box may overlap the selected part of
 `frustum`. Returns `false` for an empty `box` or a box wholly outside any
@@ -2570,6 +2890,8 @@ that products of three of them stay finite.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L462" title="View frustum_overlaps_oriented_box_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_overlaps_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, linear: mat3x3f, translation: vec3f, mask: u32) -> bool
@@ -2580,6 +2902,8 @@ public fn frustum_overlaps_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_v
 </div>
 
 ### frustum_overlaps_sphere
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L194" title="View the first implementation of frustum_overlaps_sphere on GitHub">Source</a></p>
 
 Returns whether a sphere may overlap the selected part of `frustum`.
 The sphere is rejected only if a selected plane's signed distance at
@@ -2604,6 +2928,8 @@ a zero normal and a positive offset, such as the plane at infinity from
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_sphere_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L194" title="View frustum_overlaps_sphere_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn frustum_overlaps_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, radius: f32, mask: u32) -> bool
@@ -2614,6 +2940,8 @@ public fn frustum_overlaps_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, r
 </div>
 
 ## Module `geom/line`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/line.wesl.j2" title="View the template src/shaders/geom/line.wesl.j2 on GitHub">Source</a></p>
 
 Infinite lines through two points: where two 2D lines cross, and how far a
 point is from a line.
@@ -2628,6 +2956,8 @@ about 1.1e-19. Every function applies this rule before anything else.
 
 ### LineIntersection
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L28" title="View the first implementation of LineIntersection on GitHub">Source</a></p>
+
 Intersection flags and line parameters returned by `line_intersection_vec2f`.
 
 When `crosses` is true, reconstruct the intersection as
@@ -2641,6 +2971,8 @@ unique intersection point.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::LineIntersection_vec2f">
 
 #### `nibe_gpu::geom::line::LineIntersection_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L28" title="View LineIntersection_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct LineIntersection_vec2f {
@@ -2678,6 +3010,8 @@ Fields:
 
 ### line_distance
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L139" title="View the first implementation of line_distance on GitHub">Source</a></p>
+
 Returns the distance from `p` to the line through `a` and `b`, which is
 never negative.
 
@@ -2689,6 +3023,8 @@ distance from `p` to `a`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_distance_vec2f">
 
 #### `nibe_gpu::geom::line::line_distance_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L139" title="View line_distance_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2705,6 +3041,8 @@ result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that 
 
 #### `nibe_gpu::geom::line::line_distance_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L167" title="View line_distance_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn line_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
@@ -2719,6 +3057,8 @@ result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that 
 </div>
 
 ### line_intersection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L70" title="View the first implementation of line_intersection on GitHub">Source</a></p>
 
 Returns where the line through `p0` and `p1` meets the line through `q0`
 and `q1`.
@@ -2749,6 +3089,8 @@ lines can exceed.
 
 #### `nibe_gpu::geom::line::line_intersection_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L70" title="View line_intersection_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn line_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> LineIntersection_vec2f
@@ -2759,6 +3101,8 @@ public fn line_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) ->
 </div>
 
 ### line_signed_distance
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L115" title="View the first implementation of line_signed_distance on GitHub">Source</a></p>
 
 Returns the signed distance from `p` to the line through `a` and `b`:
 positive when `p` lies to the left, looking from `a` toward `b`, negative to
@@ -2777,6 +3121,8 @@ exact.
 
 #### `nibe_gpu::geom::line::line_signed_distance_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L115" title="View line_signed_distance_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn line_signed_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
@@ -2787,6 +3133,8 @@ public fn line_signed_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 </div>
 
 ## Module `geom/plane`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/plane.wesl.j2" title="View the template src/shaders/geom/plane.wesl.j2 on GitHub">Source</a></p>
 
 Create 3D planes, measure signed distances, find closest points, and
 intersect rays with planes.
@@ -2815,6 +3163,8 @@ For camera frustums built from planes, see `nibe_gpu::geom::frustum`.
 
 ### Plane
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L47" title="View the first implementation of Plane on GitHub">Source</a></p>
+
 An unbounded flat surface in 3D, defined by `dot(normal, p) + offset = 0`.
 For a point `p`, this expression is positive on the side `normal` points
 to, negative on the other side, and zero on the plane.
@@ -2827,6 +3177,8 @@ In a buffer, this struct occupies 16 bytes, with the layout of a `vec4f`:
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::Plane_vec3f">
 
 #### `nibe_gpu::geom::plane::Plane_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L47" title="View Plane_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Plane_vec3f {
@@ -2853,6 +3205,8 @@ Fields:
 
 ### plane_from_point_normal
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L66" title="View the first implementation of plane_from_point_normal on GitHub">Source</a></p>
+
 Returns a plane through `point`, perpendicular to `normal`. Values of
 the plane equation are positive on the side `normal` points to.
 
@@ -2866,6 +3220,8 @@ scales signed-distance results. To measure distances in the same units as
 
 #### `nibe_gpu::geom::plane::plane_from_point_normal_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L66" title="View plane_from_point_normal_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_from_point_normal_vec3f(point: vec3f, normal: vec3f) -> Plane_vec3f
@@ -2876,6 +3232,8 @@ public fn plane_from_point_normal_vec3f(point: vec3f, normal: vec3f) -> Plane_ve
 </div>
 
 ### plane_from_points
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L84" title="View the first implementation of plane_from_points on GitHub">Source</a></p>
 
 Returns a plane through `a`, `b`, and `c`, with a unit normal pointing
 toward the side from which `a`, `b`, and `c` appear counter-clockwise.
@@ -2895,6 +3253,8 @@ large edge products can exceed this limit even for a small or zero true area.
 
 #### `nibe_gpu::geom::plane::plane_from_points_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L84" title="View plane_from_points_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_from_points_vec3f(a: vec3f, b: vec3f, c: vec3f) -> Plane_vec3f
@@ -2905,6 +3265,8 @@ public fn plane_from_points_vec3f(a: vec3f, b: vec3f, c: vec3f) -> Plane_vec3f
 </div>
 
 ### plane_normalize
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L101" title="View the first implementation of plane_normalize on GitHub">Source</a></p>
 
 Returns a copy of `plane` scaled to measure signed distances in position
 units. Both the normal and offset are scaled, preserving the surface and
@@ -2922,6 +3284,8 @@ This includes zero normals. With a zero normal, the value
 
 #### `nibe_gpu::geom::plane::plane_normalize_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L101" title="View plane_normalize_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f
@@ -2932,6 +3296,8 @@ public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f
 </div>
 
 ### plane_project_point
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L243" title="View the first implementation of plane_project_point on GitHub">Source</a></p>
 
 Returns the closest point on `plane` when the plane has a unit normal.
 Moves `point` along the normal by the negative of its signed distance.
@@ -2951,6 +3317,8 @@ The result's error comes mostly from the signed distance; see
 
 #### `nibe_gpu::geom::plane::plane_project_point_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L243" title="View plane_project_point_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_project_point_vec3f(plane: Plane_vec3f, point: vec3f) -> vec3f
@@ -2961,6 +3329,8 @@ public fn plane_project_point_vec3f(plane: Plane_vec3f, point: vec3f) -> vec3f
 </div>
 
 ### plane_ray_interval
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L271" title="View the first implementation of plane_ray_interval on GitHub">Source</a></p>
 
 Returns the range of `t` values where the ray `origin + t * direction`
 meets `plane`, limited to `t_min <= t <= t_max`. The parameter `t` measures
@@ -2990,6 +3360,8 @@ normal needs unit length.
 
 #### `nibe_gpu::geom::plane::plane_ray_interval_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L271" title="View plane_ray_interval_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_ray_interval_vec3f(plane: Plane_vec3f, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> vec2f
@@ -3000,6 +3372,8 @@ public fn plane_ray_interval_vec3f(plane: Plane_vec3f, origin: vec3f, direction:
 </div>
 
 ### plane_signed_distance
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L125" title="View the first implementation of plane_signed_distance on GitHub">Source</a></p>
 
 Returns `dot(plane.normal, point) + plane.offset`: positive on the side
 the normal points to, negative on the other side, and zero on the plane.
@@ -3020,6 +3394,8 @@ result.
 
 #### `nibe_gpu::geom::plane::plane_signed_distance_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L125" title="View plane_signed_distance_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32
@@ -3030,6 +3406,8 @@ public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32
 </div>
 
 ### plane_to_local
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L218" title="View the first implementation of plane_to_local on GitHub">Source</a></p>
 
 Returns `plane` expressed in an object's own coordinates, where a local
 point `p` sits at `linear * p + translation` in the plane's coordinates.
@@ -3079,6 +3457,8 @@ representable values) of the sum of the magnitudes of its terms.
 
 #### `nibe_gpu::geom::plane::plane_to_local_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L218" title="View plane_to_local_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_to_local_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation: vec3f) -> Plane_vec3f
@@ -3089,6 +3469,8 @@ public fn plane_to_local_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation:
 </div>
 
 ### plane_transform
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L156" title="View the first implementation of plane_transform on GitHub">Source</a></p>
 
 Returns `plane` moved by the transform `linear * point + translation`:
 a point on `plane` lands on the result, and points keep the side they
@@ -3121,6 +3503,8 @@ magnitude, so that products of four of them stay finite.
 
 #### `nibe_gpu::geom::plane::plane_transform_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L156" title="View plane_transform_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn plane_transform_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation: vec3f) -> Plane_vec3f
@@ -3131,6 +3515,8 @@ public fn plane_transform_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation
 </div>
 
 ## Module `geom/predicates`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/predicates.wesl.j2" title="View the template src/shaders/geom/predicates.wesl.j2 on GitHub">Source</a></p>
 
 Orientation, incircle and insphere tests: which side of a line or plane a
 point lies on, and whether a point lies inside a circle through three others
@@ -3173,6 +3559,8 @@ give unspecified results.
 
 ### incircle_estimate
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L244" title="View the first implementation of incircle_estimate on GitHub">Source</a></p>
+
 Returns an estimate of the incircle determinant: positive when `d` lies
 inside the circle through the counter-clockwise `a`, `b` and `c`, negative
 outside, and near zero near the circle. The signs swap when `a`, `b`, `c`
@@ -3191,6 +3579,8 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 #### `nibe_gpu::geom::predicates::incircle_estimate_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L244" title="View incircle_estimate_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn incircle_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f, d: vec2f) -> f32
@@ -3201,6 +3591,8 @@ public fn incircle_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f, d: vec2f) -> f32
 </div>
 
 ### incircle_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L106" title="View the first implementation of incircle_grid_i32 on GitHub">Source</a></p>
 
 Returns `1` when `d` lies strictly inside the circle through `a`, `b` and
 `c`, `-1` when it lies strictly outside, and `0` when it lies on the
@@ -3227,6 +3619,8 @@ coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
 
 #### `nibe_gpu::geom::predicates::incircle_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L106" title="View incircle_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn incircle_grid_i32(a: vec2i, b: vec2i, c: vec2i, d: vec2i) -> i32
@@ -3237,6 +3631,8 @@ public fn incircle_grid_i32(a: vec2i, b: vec2i, c: vec2i, d: vec2i) -> i32
 </div>
 
 ### insphere_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L179" title="View the first implementation of insphere_grid_i32 on GitHub">Source</a></p>
 
 Returns `1` when `e` lies strictly inside the sphere through `a`, `b`, `c`
 and `d`, `-1` when it lies strictly outside, and `0` when it lies on the
@@ -3264,6 +3660,8 @@ coordinate among `a`, `b`, `c`, `d` and `e` to differ by at most 2^31 - 1.
 
 #### `nibe_gpu::geom::predicates::insphere_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L179" title="View insphere_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn insphere_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i, e: vec3i) -> i32
@@ -3274,6 +3672,8 @@ public fn insphere_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i, e: vec3i) ->
 </div>
 
 ### orient2d_estimate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L224" title="View the first implementation of orient2d_estimate on GitHub">Source</a></p>
 
 Returns an estimate of `cross(b - a, c - a)`, twice the signed area of the
 triangle `a`, `b`, `c`: positive when they are counter-clockwise, negative
@@ -3288,6 +3688,8 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 #### `nibe_gpu::geom::predicates::orient2d_estimate_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L224" title="View orient2d_estimate_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn orient2d_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32
@@ -3298,6 +3700,8 @@ public fn orient2d_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32
 </div>
 
 ### orient2d_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L82" title="View the first implementation of orient2d_grid_i32 on GitHub">Source</a></p>
 
 Returns `1` when `a`, `b`, `c` are counter-clockwise, `-1` when they are
 clockwise, and `0` when they are collinear, including when two or more
@@ -3315,6 +3719,8 @@ coordinate among `a`, `b` and `c` to differ by at most 2^31 - 1.
 
 #### `nibe_gpu::geom::predicates::orient2d_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L82" title="View orient2d_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn orient2d_grid_i32(a: vec2i, b: vec2i, c: vec2i) -> i32
@@ -3325,6 +3731,8 @@ public fn orient2d_grid_i32(a: vec2i, b: vec2i, c: vec2i) -> i32
 </div>
 
 ### orient3d_estimate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L267" title="View the first implementation of orient3d_estimate on GitHub">Source</a></p>
 
 Returns an estimate of `dot(cross(b - a, c - a), d - a)`, six times the
 signed volume of the tetrahedron `a`, `b`, `c`, `d`: positive when `d` lies
@@ -3343,6 +3751,8 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 #### `nibe_gpu::geom::predicates::orient3d_estimate_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L267" title="View orient3d_estimate_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn orient3d_estimate_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32
@@ -3353,6 +3763,8 @@ public fn orient3d_estimate_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32
 </div>
 
 ### orient3d_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L146" title="View the first implementation of orient3d_grid_i32 on GitHub">Source</a></p>
 
 Returns `1` when `d` lies on the side of the plane through `a`, `b` and `c`
 from which `a`, `b`, `c` appear counter-clockwise, `-1` when it lies on the
@@ -3373,6 +3785,8 @@ coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
 
 #### `nibe_gpu::geom::predicates::orient3d_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L146" title="View orient3d_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn orient3d_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32
@@ -3383,6 +3797,8 @@ public fn orient3d_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32
 </div>
 
 ## Module `geom/segment`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/segment.wesl.j2" title="View the template src/shaders/geom/segment.wesl.j2 on GitHub">Source</a></p>
 
 Line segments: the closest point to a point, the closest points between two
 segments, and where two 2D segments intersect.
@@ -3401,6 +3817,8 @@ for the grid contract.
 
 ### SegmentIntersection
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L280" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
+
 Intersection status and segment parameters returned by
 `segment_intersection_vec2f`.
 
@@ -3414,6 +3832,8 @@ collinear segments, the result identifies the shared point closest to
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::SegmentIntersection_vec2f">
 
 #### `nibe_gpu::geom::segment::SegmentIntersection_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L280" title="View SegmentIntersection_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentIntersection_vec2f {
@@ -3445,6 +3865,8 @@ Fields:
 
 ### segment_closest_parameter
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L44" title="View the first implementation of segment_closest_parameter on GitHub">Source</a></p>
+
 Returns the parameter, in [0, 1], of the point on the segment from `a` to
 `b` closest to `p`: the projection of `p` onto the segment's line, clamped
 to the segment.
@@ -3457,6 +3879,8 @@ Returns 0 for a zero-length segment, as the module defines it.
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L44" title="View segment_closest_parameter_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_closest_parameter_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
@@ -3468,6 +3892,8 @@ public fn segment_closest_parameter_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L163" title="View segment_closest_parameter_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_closest_parameter_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
@@ -3478,6 +3904,8 @@ public fn segment_closest_parameter_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 </div>
 
 ### segment_closest_parameters
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View the first implementation of segment_closest_parameters on GitHub">Source</a></p>
 
 Returns the parameters `vec2f(s, t)` of the closest points between the
 segment from `p0` to `p1` and the segment from `q0` to `q1`: the points are
@@ -3504,6 +3932,8 @@ products of four differences stay normal and their sums stay finite.
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View segment_closest_parameters_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> vec2f
@@ -3518,6 +3948,8 @@ rounding. Use `segment_intersection_vec2f` to test whether they cross.
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L230" title="View segment_closest_parameters_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: vec3f) -> vec2f
@@ -3529,6 +3961,8 @@ public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: 
 
 ### segment_closest_point
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L59" title="View the first implementation of segment_closest_point on GitHub">Source</a></p>
+
 Returns the point on the segment from `a` to `b` closest to `p`.
 
 Returns `a` for a zero-length segment, as the module defines it.
@@ -3538,6 +3972,8 @@ Returns `a` for a zero-length segment, as the module defines it.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_point_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_closest_point_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L59" title="View segment_closest_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3550,6 +3986,8 @@ public fn segment_closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::segment::segment_closest_point_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L178" title="View segment_closest_point_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f) -> vec3f
@@ -3561,6 +3999,8 @@ public fn segment_closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f) -> vec3f
 
 ### segment_distance
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View the first implementation of segment_distance on GitHub">Source</a></p>
+
 Returns the distance from `p` to the closest point on the segment from `a`
 to `b`.
 
@@ -3569,6 +4009,8 @@ to `b`.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_distance_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View segment_distance_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3585,6 +4027,8 @@ so may the result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) 
 
 #### `nibe_gpu::geom::segment::segment_distance_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L205" title="View segment_distance_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
@@ -3600,6 +4044,8 @@ so may the result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) 
 
 ### segment_distance_squared
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
+
 Returns the squared distance from `p` to the closest point on the segment
 from `a` to `b`.
 
@@ -3612,6 +4058,8 @@ segment without a square root.
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View segment_distance_squared_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
@@ -3623,6 +4071,8 @@ public fn segment_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L190" title="View segment_distance_squared_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
@@ -3633,6 +4083,8 @@ public fn segment_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 </div>
 
 ### segment_intersection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L320" title="View the first implementation of segment_intersection on GitHub">Source</a></p>
 
 Returns where the segment from `p0` to `p1` meets the segment from `q0` to
 `q1`.
@@ -3665,6 +4117,8 @@ disagree there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::segment::segment_intersection_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L320" title="View segment_intersection_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segment_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> SegmentIntersection_vec2f
@@ -3675,6 +4129,8 @@ public fn segment_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f)
 </div>
 
 ### segments_intersect_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L410" title="View the first implementation of segments_intersect_grid_i32 on GitHub">Source</a></p>
 
 Returns `true` when the segment from `p0` to `p1` and the segment from `q0`
 to `q1` share at least one point: when they cross, when an endpoint of one
@@ -3692,6 +4148,8 @@ coordinate among the four points to differ by at most 2^31 - 1.
 
 #### `nibe_gpu::geom::segment::segments_intersect_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L410" title="View segments_intersect_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn segments_intersect_grid_i32(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i) -> bool
@@ -3702,6 +4160,8 @@ public fn segments_intersect_grid_i32(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i
 </div>
 
 ## Module `geom/sphere`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/sphere.wesl.j2" title="View the template src/shaders/geom/sphere.wesl.j2 on GitHub">Source</a></p>
 
 Spheres in 3D: test them against points, each other, boxes, and rays.
 
@@ -3775,6 +4235,8 @@ fn blocks(a: Candidate, b: Candidate) -> bool {
 
 ### sphere_bounds
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L159" title="View the first implementation of sphere_bounds on GitHub">Source</a></p>
+
 Returns the smallest box containing the sphere with the given `centre`
 and `radius`: from `centre - radius` to `centre + radius` on every axis.
 
@@ -3783,6 +4245,8 @@ and `radius`: from `centre - radius` to `centre + radius` on every axis.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_bounds_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_bounds_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L159" title="View sphere_bounds_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3801,6 +4265,8 @@ Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
 
 #### `nibe_gpu::geom::sphere::sphere_bounds_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L364" title="View sphere_bounds_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sphere_bounds_vec3i(centre: vec3i, radius: u32) -> Box_vec3i
@@ -3815,6 +4281,8 @@ every grid point of the sphere.
 
 ### sphere_contains_point
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L124" title="View the first implementation of sphere_contains_point on GitHub">Source</a></p>
+
 Returns whether `point` is strictly inside the sphere with the given
 `centre` and `radius`. Points on the edge are not contained, and a radius
 of `0` contains no point.
@@ -3827,6 +4295,8 @@ To check whether two points are closer than a distance `d`, pass one as
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_contains_point_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_contains_point_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L124" title="View sphere_contains_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3842,6 +4312,8 @@ reported either way.
 
 #### `nibe_gpu::geom::sphere::sphere_contains_point_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L330" title="View sphere_contains_point_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sphere_contains_point_vec3i(centre: vec3i, radius: u32, point: vec3i) -> bool
@@ -3856,6 +4328,8 @@ points on the edge from points outside.
 
 ### sphere_overlaps_box
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L141" title="View the first implementation of sphere_overlaps_box on GitHub">Source</a></p>
+
 Returns whether the sphere with the given `centre` and `radius`
 overlaps `box`: whether some point of the box, including its boundary, is
 strictly inside the sphere.
@@ -3868,6 +4342,8 @@ overlaps nothing, and an empty box overlaps nothing.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_overlaps_box_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_overlaps_box_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L141" title="View sphere_overlaps_box_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3883,6 +4359,8 @@ touches, the box may be reported either way.
 
 #### `nibe_gpu::geom::sphere::sphere_overlaps_box_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L345" title="View sphere_overlaps_box_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sphere_overlaps_box_vec3i(centre: vec3i, radius: u32, box: Box_vec3i) -> bool
@@ -3895,6 +4373,8 @@ The result is exact for every input.
 </div>
 
 ### sphere_point_side
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L295" title="View the first implementation of sphere_point_side on GitHub">Source</a></p>
 
 Returns `-1` if `point` is strictly inside the sphere with the given
 `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
@@ -3911,6 +4391,8 @@ The result is exact for every input.
 
 #### `nibe_gpu::geom::sphere::sphere_point_side_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L295" title="View sphere_point_side_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sphere_point_side_vec3i(centre: vec3i, radius: u32, point: vec3i) -> i32
@@ -3921,6 +4403,8 @@ public fn sphere_point_side_vec3i(centre: vec3i, radius: u32, point: vec3i) -> i
 </div>
 
 ### sphere_ray_interval
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L186" title="View the first implementation of sphere_ray_interval on GitHub">Source</a></p>
 
 Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
 `origin + t * direction` is inside the sphere with the given `centre`
@@ -3949,6 +4433,8 @@ Requires a radius that is not negative.
 
 #### `nibe_gpu::geom::sphere::sphere_ray_interval_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L186" title="View sphere_ray_interval_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn sphere_ray_interval_vec3f(centre: vec3f, radius: f32, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> vec2f
@@ -3959,6 +4445,8 @@ public fn sphere_ray_interval_vec3f(centre: vec3f, radius: f32, origin: vec3f, d
 </div>
 
 ### spheres_gap_sign
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L270" title="View the first implementation of spheres_gap_sign on GitHub">Source</a></p>
 
 Returns `-1` when two spheres overlap, `0` when they just touch, or `1`
 when they are separated by a gap.
@@ -3978,6 +4466,8 @@ the `i32` range and radii whose sum exceeds the `u32` range.
 
 #### `nibe_gpu::geom::sphere::spheres_gap_sign_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L270" title="View spheres_gap_sign_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spheres_gap_sign_vec3i(centre_a: vec3i, radius_a: u32, centre_b: vec3i, radius_b: u32) -> i32
@@ -3989,6 +4479,8 @@ public fn spheres_gap_sign_vec3i(centre_a: vec3i, radius_a: u32, centre_b: vec3i
 
 ### spheres_overlap
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L100" title="View the first implementation of spheres_overlap on GitHub">Source</a></p>
+
 Returns whether two spheres overlap: whether the distance between
 `centre_a` and `centre_b` is less than `radius_a + radius_b`. Spheres that
 only touch do not overlap, so two spheres of radius `0` never do.
@@ -3998,6 +4490,8 @@ only touch do not overlap, so two spheres of radius `0` never do.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::spheres_overlap_vec3f">
 
 #### `nibe_gpu::geom::sphere::spheres_overlap_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L100" title="View spheres_overlap_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4013,6 +4507,8 @@ may be reported either way.
 
 #### `nibe_gpu::geom::sphere::spheres_overlap_vec3i`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L308" title="View spheres_overlap_vec3i on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn spheres_overlap_vec3i(centre_a: vec3i, radius_a: u32, centre_b: vec3i, radius_b: u32) -> bool
@@ -4026,6 +4522,8 @@ touching spheres from separated ones.
 </div>
 
 ## Module `geom/triangle`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/triangle.wesl.j2" title="View the template src/shaders/geom/triangle.wesl.j2 on GitHub">Source</a></p>
 
 [Centroid](https://en.wikipedia.org/wiki/Centroid), area, [normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), and corner angles of a triangle given by its three
 corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.
@@ -4072,11 +4570,15 @@ way.
 
 ### TriangleClosestPoint
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L771" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="TriangleClosestPoint" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::TriangleClosestPoint_vec2f">
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L771" title="View TriangleClosestPoint_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleClosestPoint_vec2f {
@@ -4106,6 +4608,8 @@ Fields:
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L969" title="View TriangleClosestPoint_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 public struct TriangleClosestPoint_vec3f {
     weights: vec3f,
@@ -4134,6 +4638,8 @@ Fields:
 
 ### TriangleRayHit
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L422" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
+
 The hit or miss result from `triangle_ray_intersection_vec3f`, including
 the hit location and which face was hit.
 
@@ -4142,6 +4648,8 @@ the hit location and which face was hit.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::TriangleRayHit_vec3f">
 
 #### `nibe_gpu::geom::triangle::TriangleRayHit_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L422" title="View TriangleRayHit_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleRayHit_vec3f {
@@ -4180,11 +4688,15 @@ Fields:
 
 ### triangle_area
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L154" title="View the first implementation of triangle_area on GitHub">Source</a></p>
+
 <div class="nibe-variants" data-family="triangle_area" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L295" title="View triangle_area_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4203,6 +4715,8 @@ nearly on a straight line, rounding can give zero or a small nonzero area.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L154" title="View triangle_area_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4226,6 +4740,8 @@ as squares underflow, and may compute as zero.
 
 ### triangle_area_vector
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L119" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
+
 Returns the area vector `cross(b - a, c - a)`: perpendicular to the triangle,
 with length twice its area. A zero-area triangle gives the zero vector.
 
@@ -4234,6 +4750,8 @@ with length twice its area. A zero-area triangle gives the zero vector.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vector_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vector_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L119" title="View triangle_area_vector_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4245,6 +4763,8 @@ public fn triangle_area_vector_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 ### triangle_centroid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L90" title="View the first implementation of triangle_centroid on GitHub">Source</a></p>
 
 Returns the mean of the corners `a`, `b`, and `c`.
 
@@ -4264,6 +4784,8 @@ can then give an infinite result. See
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L90" title="View triangle_centroid_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_centroid_vec2f(a: vec2f, b: vec2f, c: vec2f) -> vec2f
@@ -4275,6 +4797,8 @@ public fn triangle_centroid_vec2f(a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L109" title="View triangle_centroid_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_centroid_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
@@ -4285,6 +4809,8 @@ public fn triangle_centroid_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 ### triangle_closest_point
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L955" title="View the first implementation of triangle_closest_point on GitHub">Source</a></p>
 
 Returns the closest point on triangle `a`, `b`, `c` to `p`, as corner
 weights, together with its squared distance from `p`. The triangle includes
@@ -4315,6 +4841,8 @@ This keeps products of four differences normal and their sums finite.
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_vec2f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L955" title="View triangle_closest_point_vec2f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> TriangleClosestPoint_vec2f
@@ -4339,6 +4867,8 @@ distance is zero unless `p` is within rounding of an edge.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_closest_point_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1159" title="View triangle_closest_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4370,6 +4900,8 @@ the triangle, that is the closest point.
 
 ### triangle_corner_angle
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L172" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
+
 Returns the interior angle at `corner` of the triangle with corners `corner`,
 `p`, and `q`, in radians from 0 to π.
 
@@ -4383,6 +4915,8 @@ The error is at most about 2.5e-4 radians.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L172" title="View triangle_corner_angle_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4398,6 +4932,8 @@ For smaller products, underflow can increase the error.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L226" title="View triangle_corner_angle_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4416,6 +4952,8 @@ For smaller products, underflow can increase the error.
 </div>
 
 ### triangle_corner_cotangent
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L203" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
 
 Returns the cotangent of the interior angle at `corner` of the triangle with
 corners `corner`, `p`, and `q`. The cotangent is cosine divided by sine;
@@ -4436,6 +4974,8 @@ or π, rounding of the cross product dominates; no error bound is promised.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L203" title="View triangle_corner_cotangent_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4458,6 +4998,8 @@ For smaller products, underflow can increase the error.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L260" title="View triangle_corner_cotangent_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4484,6 +5026,8 @@ For smaller products, underflow can increase the error.
 
 ### triangle_normal
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L137" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
+
 Returns the triangle's unit normal, or the zero vector when the triangle is too
 small to normalize reliably.
 
@@ -4502,6 +5046,8 @@ true area is small or zero.
 
 #### `nibe_gpu::geom::triangle::triangle_normal_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L137" title="View triangle_normal_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_normal_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
@@ -4512,6 +5058,8 @@ public fn triangle_normal_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 ### triangle_quality
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L312" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
 
 Returns the triangle's quality, `4 * sqrt(3) * area / (sum of squared edge
 lengths)`: 1 for an equilateral triangle, smaller for less regular shapes,
@@ -4525,6 +5073,8 @@ order up to rounding.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_quality_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L312" title="View triangle_quality_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4540,6 +5090,8 @@ collinear triangles whose doubled area underflows.
 <div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_quality_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L347" title="View triangle_quality_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4560,6 +5112,8 @@ differences stay normal and their sums stay finite.
 </div>
 
 ### triangle_ray_intersection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L510" title="View the first implementation of triangle_ray_intersection on GitHub">Source</a></p>
 
 Finds where a ray meets triangle `a`, `b`, `c`. A hit must lie at
 `origin + t * direction` with `t_min <= t <= t_max`.
@@ -4635,6 +5189,8 @@ for the two triangles, so the watertight guarantee is not promised there. See
 
 #### `nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L510" title="View triangle_ray_intersection_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_ray_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> TriangleRayHit_vec3f
@@ -4645,6 +5201,8 @@ public fn triangle_ray_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, origin: 
 </div>
 
 ### triangle_segment_crossing_grid_i32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L717" title="View the first implementation of triangle_segment_crossing_grid_i32 on GitHub">Source</a></p>
 
 Classifies how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`
 on integer grid coordinates. The triangle includes its edges and corners.
@@ -4686,6 +5244,8 @@ coordinates.
 
 #### `nibe_gpu::geom::triangle::triangle_segment_crossing_grid_i32`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L717" title="View triangle_segment_crossing_grid_i32 on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p1: vec3i) -> i32
@@ -4696,6 +5256,8 @@ public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: v
 </div>
 
 ### triangle_segment_intersection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L614" title="View the first implementation of triangle_segment_intersection on GitHub">Source</a></p>
 
 Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
 
@@ -4755,6 +5317,8 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f`
 
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L614" title="View triangle_segment_intersection_vec3f on GitHub">Source</a></p>
+
 ```wgsl
 @must_use
 public fn triangle_segment_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f) -> TriangleRayHit_vec3f
@@ -4765,6 +5329,8 @@ public fn triangle_segment_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, p0: 
 </div>
 
 ### triangle_signed_area
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L280" title="View the first implementation of triangle_signed_area on GitHub">Source</a></p>
 
 Returns the signed area of the triangle `a`, `b`, `c`: positive when the
 corners are counter-clockwise, negative when they are clockwise, and zero
@@ -4783,6 +5349,8 @@ exact.
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_signed_area_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_signed_area_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L280" title="View triangle_signed_area_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
