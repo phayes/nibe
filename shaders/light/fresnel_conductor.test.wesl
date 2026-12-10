@@ -127,3 +127,38 @@ fn test_fresnel_conductor_index_bounds_vec3f() -> vec3<bool> {
 fn test_fresnel_conductor_tiny_extinction_oblique_f32() -> bool {
     return approx_eq_f32(fresnel_conductor_f32(0.5, 4.0, two_m30), 0.357911973, 1e-6, 1e-5);
 }
+
+@expects(vec2<bool>(true))
+fn test_fresnel_conductor_cancellation_cases_f32() -> vec2<bool> {
+    // Two cases where a direct closed form loses accuracy, from a search of
+    // the documented domain against the 50-digit complex-arithmetic
+    // reference, with inputs written as their exact `f32` values.
+    //
+    // - An index just above 1 with a little extinction reflects almost
+    //   nothing, so the result is a small difference of nearly equal terms.
+    // - An index well below 1 with a little extinction, beyond the critical
+    //   angle, reflects almost everything: the result falls short of 1 by
+    //   about `6e-4`, which the tolerance of `1e-5` must resolve.
+    return vec2(
+            approx_eq_f32(
+                fresnel_conductor_f32(
+                    0.8282266855239868,
+                    1.0007871389389038,
+                    0.0012803522404283285,
+                ),
+                6.82274640e-7,
+                0.0,
+                1e-4,
+            ),
+            approx_eq_f32(
+                fresnel_conductor_f32(
+                    0.6971952319145203,
+                    0.06770431250333786,
+                    0.0015293743927031755,
+                ),
+                0.999390541,
+                0.0,
+                1e-5,
+            ),
+        );
+}
