@@ -9,8 +9,6 @@
 //! - `sigmoid` computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
 //!   `sigmoid_derivative` its slope, without overflowing `exp` for inputs of
 //!   any size.
-//!
-//! Vector variants process each component separately.
 
 // `hypot` scales large inputs down and small inputs up before squaring them.
 // These thresholds and scale factors are exact powers of two in `f32`:
