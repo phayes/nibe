@@ -184,16 +184,15 @@ Decisions to revisit. None blocks the work above.
   at a time to avoid a compiler defect at 17 to 31 lanes (see the
   [write-up](issues/metal-vec2-threadgroup-exchange/README.md)). Recheck on
   new macOS releases and remove the workaround once fixed.
-- [ ] **Make the workgroup stats reductions robust to fast math.**
-  `reduce_online_stats` and `reduce_online_covariance` correct their mean with
-  `(lane_mean - rough_mean) - correction`, which Metal's fast math may regroup
-  so that the correction is lost (see
-  [known issues](../known_issues.md#fast-math-on-metal)). Some of their vector
-  `small_spread_large_base` tests fail on an Apple M1 Max and are left failing
-  until this is fixed. A likely fix: subtract a shift every lane shares, such as
-  the mean of the first non-empty lane, before reducing, so the reduction works
-  on small values and needs no order-sensitive correction. It costs one
-  broadcast. Measure its speed, then remove the known issue.
+- [ ] **Make `reduce_online_moments` robust to fast math.** It still corrects
+  each lane's distance from the mean with `(lane_mean - rough_mean) - correction`,
+  which Metal's fast math may regroup so that the correction is lost (see
+  [known issues](../known_issues.md#fast-math-on-metal)). Its tests pass on an
+  Apple M1 Max, but the same form failed `reduce_online_stats` tests there.
+  `reduce_online_stats` and `reduce_online_covariance` now measure each lane from
+  `rough_mean`, sum, and apply the correction once after the sums. The moments
+  version: sum the central sums shifted to `rough_mean`, then shift them to the
+  corrected mean with the binomial expansion, using the uniform correction.
 
 ## MOPMesh adoption
 

@@ -95,16 +95,6 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 {%- endif %}
 {%- endmacro %}
 
-{# The Metal fast-math issue of the reductions that correct the mean. #}
-{% macro fast_math_issue() -%}
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-{%- endmacro %}
-
 {# What a fast variant gives up; `corrected` names the corrected function. #}
 {% macro fast_note(corrected, means) -%}
 /// Matches `{{ corrected }}` closely while the {{ means }} divided by the spread stays below
@@ -156,17 +146,25 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_{{ t.name }}(weight * lane_mean, ctx) / divisor;
 {% if fast %}
-    let mean = rough_mean;
     let delta = select({{ t.zero }}, lane_mean - rough_mean, has_samples);
-{% else %}
-    let correction = mean_correction_{{ t.name }}(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
-    let delta = select({{ t.zero }}, (lane_mean - rough_mean) - correction, has_samples);
-{% endif %}
 
     // Each lane adds its own `m2` and the spread of its mean around the combined mean.
     let m2 = reduce_sum_{{ t.name }}(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_{{ t.name }}(count, mean, m2);
+    return OnlineStats_{{ t.name }}(count, rough_mean, m2);
+{% else %}
+    // `rough_mean` can be a whole rounding step off, which can exceed the spread.
+    // Measure every lane from it instead: the offsets are small and nearly exact.
+    // An empty lane gets a zero offset, so it adds zero.
+    let offset = select({{ t.zero }}, lane_mean - rough_mean, has_samples);
+    let offset_sum = reduce_sum_{{ t.name }}(weight * offset, ctx);
+    let spread = reduce_sum_{{ t.name }}(lane_m2 + weight * offset * offset, ctx);
+
+    // Move the mean and the spread from `rough_mean` to the exact mean, once, from
+    // the sums. Rounding can leave a spread a little below zero, so clamp it.
+    let correction = offset_sum / divisor;
+    let m2 = max(spread - offset_sum * correction, {{ t.zero }});
+    return OnlineStats_{{ t.name }}(count, rough_mean + correction, m2);
+{% endif %}
 {%- endmacro %}
 
 {# Body of `reduce_online_covariance`, or of `reduce_online_covariance_fast` when `fast` is true. #}
@@ -185,23 +183,30 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
     let rough_mean_x = reduce_sum_{{ t.name }}(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_{{ t.name }}(weight * lane_mean_y, ctx) / divisor;
 {% if fast %}
-    let mean_x = rough_mean_x;
-    let mean_y = rough_mean_y;
     let delta_x = select({{ t.zero }}, lane_mean_x - rough_mean_x, has_samples);
     let delta_y = select({{ t.zero }}, lane_mean_y - rough_mean_y, has_samples);
-{% else %}
-    let correction_x = mean_correction_{{ t.name }}(lane_mean_x, weight, rough_mean_x, divisor, ctx);
-    let correction_y = mean_correction_{{ t.name }}(lane_mean_y, weight, rough_mean_y, divisor, ctx);
-    let mean_x = rough_mean_x + correction_x;
-    let mean_y = rough_mean_y + correction_y;
-    let delta_x = select({{ t.zero }}, (lane_mean_x - rough_mean_x) - correction_x, has_samples);
-    let delta_y = select({{ t.zero }}, (lane_mean_y - rough_mean_y) - correction_y, has_samples);
-{% endif %}
 
     // Each lane adds its own `comoment` and the co-spread of its means around the
     // combined means.
     let comoment = reduce_sum_{{ t.name }}(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_{{ t.name }}(count, mean_x, mean_y, comoment);
+    return OnlineCovariance_{{ t.name }}(count, rough_mean_x, rough_mean_y, comoment);
+{% else %}
+    // The rough means can be a whole rounding step off, which can exceed the spread.
+    // Measure every lane from them instead: the offsets are small and nearly exact.
+    // An empty lane gets zero offsets, so it adds zero.
+    let offset_x = select({{ t.zero }}, lane_mean_x - rough_mean_x, has_samples);
+    let offset_y = select({{ t.zero }}, lane_mean_y - rough_mean_y, has_samples);
+    let offset_sum_x = reduce_sum_{{ t.name }}(weight * offset_x, ctx);
+    let offset_sum_y = reduce_sum_{{ t.name }}(weight * offset_y, ctx);
+    let co_spread = reduce_sum_{{ t.name }}(lane_comoment + weight * offset_x * offset_y, ctx);
+
+    // Move the means and the co-spread from the rough means to the exact means,
+    // once, from the sums.
+    let correction_x = offset_sum_x / divisor;
+    let correction_y = offset_sum_y / divisor;
+    let comoment = co_spread - offset_sum_x * correction_y;
+    return OnlineCovariance_{{ t.name }}(count, rough_mean_x + correction_x, rough_mean_y + correction_y, comoment);
+{% endif %}
 {%- endmacro %}
 {% for t in types(kind="float") %}
 
@@ -227,8 +232,6 @@ fn mean_correction_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean
 {{ stats_requirements() }}
 ///
 {{ result_contract("online_stats_merge", t) }}
-///
-{{ fast_math_issue() }}
 ///
 {{ variant("reduce_online_stats", type=t) }}
 {{ scratch_requirement(t) }}
@@ -262,8 +265,6 @@ public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }},
 {{ covariance_requirements() }}
 ///
 {{ result_contract("online_covariance_merge", t) }}
-///
-{{ fast_math_issue() }}
 ///
 {{ variant("reduce_online_covariance", type=t) }}
 {{ scratch_requirement(t) }}
