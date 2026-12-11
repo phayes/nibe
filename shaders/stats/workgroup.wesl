@@ -66,24 +66,32 @@ import nibe_gpu::collectives::reduce::reduce_sum_vec4f;
 import nibe_gpu::stats::online::{OnlineCovariance_vec4f, OnlineStats_vec4f};
 import nibe_gpu::stats::moments::OnlineMoments_vec4f;
 
-// Returns the amount to add to `rough_mean`, the count-weighted mean of every
-// lane's `lane_mean` after one rounded division by `divisor`, to bring it close to
-// the exact weighted mean. The rounded mean can be off by a unit in its last place,
-// which can exceed the samples' spread; the lanes' differences from it are small
-// and nearly exact, so their weighted mean corrects it. Compute each lane's
-// difference from the corrected mean as `(lane_mean - rough_mean) - correction`, in
-// that order, to keep the precision the correction adds.
+// Returns a center close to the exact count-weighted mean of every lane's
+// `lane_mean`. `rough_mean` is that mean after rounded sums and one rounded
+// division, and can be several rounding steps off, more than the spread. The
+// lanes' differences from it are small and nearly exact, so their weighted mean
+// corrects it.
+//
+// The reductions use two stages, and both are needed:
+// - Measure each lane from this center with one subtraction. Don't fold the
+//   correction into each lane as `(lane_mean - rough_mean) - correction`:
+//   Metal's fast math may regroup it and round the correction away, and the
+//   tests can still pass. A helper call or `let` doesn't stop regrouping.
+// - After the sums, shift by the remaining offset, since the center itself is
+//   rounded. Don't skip the center to save a reduction: in moments, one rounding
+//   step of offset raised to the fourth power overflows for equal samples below
+//   2^60.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
 // The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
-fn mean_correction_f32(
+fn mean_center_f32(
     lane_mean: f32,
     weight: f32,
     rough_mean: f32,
     divisor: f32,
     ctx: WorkgroupContext,
 ) -> f32 {
-    return reduce_sum_f32(weight * (lane_mean - rough_mean), ctx) / divisor;
+    return rough_mean + reduce_sum_f32(weight * (lane_mean - rough_mean), ctx) / divisor;
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane.
@@ -120,13 +128,6 @@ fn mean_correction_f32(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_stats
 /// @variant type=f32
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
@@ -148,13 +149,18 @@ public fn reduce_online_stats_f32(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_f32(weight * lane_mean, ctx) / divisor;
 
-    let correction = mean_correction_f32(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
-    let delta = select(0.0, (lane_mean - rough_mean) - correction, has_samples);
+    // Measure every lane from a center close to the mean; see `mean_center`. An
+    // empty lane gets a zero offset, so it adds zero.
+    let center = mean_center_f32(lane_mean, weight, rough_mean, divisor, ctx);
+    let offset = select(0.0, lane_mean - center, has_samples);
+    let offset_sum = reduce_sum_f32(weight * offset, ctx);
+    let spread = reduce_sum_f32(lane_m2 + weight * offset * offset, ctx);
 
-    // Each lane adds its own `m2` and the spread of its mean around the combined mean.
-    let m2 = reduce_sum_f32(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_f32(count, mean, m2);
+    // Move the mean and the spread from `center` to the mean, from the sums.
+    // Rounding can leave a spread a little below zero, so clamp it.
+    let residual = offset_sum / divisor;
+    let m2 = max(spread - offset_sum * residual, 0.0);
+    return OnlineStats_f32(count, center + residual, m2);
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
@@ -218,12 +224,11 @@ public fn reduce_online_stats_fast_f32(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_f32(weight * lane_mean, ctx) / divisor;
 
-    let mean = rough_mean;
     let delta = select(0.0, lane_mean - rough_mean, has_samples);
 
     // Each lane adds its own `m2` and the spread of its mean around the combined mean.
     let m2 = reduce_sum_f32(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_f32(count, mean, m2);
+    return OnlineStats_f32(count, rough_mean, m2);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
@@ -260,13 +265,6 @@ public fn reduce_online_stats_fast_f32(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_covariance
 /// @variant type=f32
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
@@ -290,17 +288,21 @@ public fn reduce_online_covariance_f32(
     let rough_mean_x = reduce_sum_f32(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_f32(weight * lane_mean_y, ctx) / divisor;
 
-    let correction_x = mean_correction_f32(lane_mean_x, weight, rough_mean_x, divisor, ctx);
-    let correction_y = mean_correction_f32(lane_mean_y, weight, rough_mean_y, divisor, ctx);
-    let mean_x = rough_mean_x + correction_x;
-    let mean_y = rough_mean_y + correction_y;
-    let delta_x = select(0.0, (lane_mean_x - rough_mean_x) - correction_x, has_samples);
-    let delta_y = select(0.0, (lane_mean_y - rough_mean_y) - correction_y, has_samples);
+    // Measure every lane from centers close to the means; see `mean_center`. An
+    // empty lane gets zero offsets, so it adds zero.
+    let center_x = mean_center_f32(lane_mean_x, weight, rough_mean_x, divisor, ctx);
+    let center_y = mean_center_f32(lane_mean_y, weight, rough_mean_y, divisor, ctx);
+    let offset_x = select(0.0, lane_mean_x - center_x, has_samples);
+    let offset_y = select(0.0, lane_mean_y - center_y, has_samples);
+    let offset_sum_x = reduce_sum_f32(weight * offset_x, ctx);
+    let offset_sum_y = reduce_sum_f32(weight * offset_y, ctx);
+    let co_spread = reduce_sum_f32(lane_comoment + weight * offset_x * offset_y, ctx);
 
-    // Each lane adds its own `comoment` and the co-spread of its means around the
-    // combined means.
-    let comoment = reduce_sum_f32(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_f32(count, mean_x, mean_y, comoment);
+    // Move the means and the co-spread from the centers to the means, from the sums.
+    let residual_x = offset_sum_x / divisor;
+    let residual_y = offset_sum_y / divisor;
+    let comoment = co_spread - offset_sum_x * residual_y;
+    return OnlineCovariance_f32(count, center_x + residual_x, center_y + residual_y, comoment);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
@@ -366,15 +368,13 @@ public fn reduce_online_covariance_fast_f32(
     let rough_mean_x = reduce_sum_f32(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_f32(weight * lane_mean_y, ctx) / divisor;
 
-    let mean_x = rough_mean_x;
-    let mean_y = rough_mean_y;
     let delta_x = select(0.0, lane_mean_x - rough_mean_x, has_samples);
     let delta_y = select(0.0, lane_mean_y - rough_mean_y, has_samples);
 
     // Each lane adds its own `comoment` and the co-spread of its means around the
     // combined means.
     let comoment = reduce_sum_f32(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_f32(count, mean_x, mean_y, comoment);
+    return OnlineCovariance_f32(count, rough_mean_x, rough_mean_y, comoment);
 }
 
 /// Returns one accumulator holding the samples of every lane's `moments`, to every lane.
@@ -428,44 +428,61 @@ public fn reduce_online_moments_f32(
     let lane_m4 = select(0.0, moments.m4, has_samples);
     let weight = f32(moments.count);
 
-    // The combined mean is the count-weighted mean of the lane means, corrected
-    // for rounding: a mean off by its rounding step could overflow `d^4` below.
-    // The divisor is clamped so an all-empty workgroup gets a zero mean.
+    // The combined mean is the count-weighted mean of the lane means. Lanes are
+    // measured from a center close to it, since an offset of even one rounding
+    // step can overflow `d^4` below; see `mean_center`. The divisor is clamped so
+    // an all-empty workgroup gets a zero mean.
     let count = reduce_sum_u32(moments.count, ctx);
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_f32(weight * lane_mean, ctx) / divisor;
-    let correction = mean_correction_f32(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
+    let center = mean_center_f32(lane_mean, weight, rough_mean, divisor, ctx);
 
-    // Shift each lane's central sums from its own mean to the combined mean, by
-    // `d = lane_mean - mean`, using the binomial expansion of `(x - lane_mean + d)^p`.
+    // Shift each lane's central sums from its own mean to `center`, by
+    // `d = lane_mean - center`, using the binomial expansion of `(x - lane_mean + d)^p`.
     // An empty lane adds zero, since all its sums, its weight and its `d` are zero.
-    let d = select(0.0, (lane_mean - rough_mean) - correction, has_samples);
+    let d = select(0.0, lane_mean - center, has_samples);
     let d2 = d * d;
-    let m2 = reduce_sum_f32(lane_m2 + weight * d2, ctx);
-    let m3 = reduce_sum_f32(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
-    let m4 = reduce_sum_f32(lane_m4 + d * (4.0 * lane_m3 + d * (6.0 * lane_m2 + weight * d2)), ctx);
-    return OnlineMoments_f32(count, mean, m2, m3, m4);
+    let s1 = reduce_sum_f32(weight * d, ctx);
+    let s2 = reduce_sum_f32(lane_m2 + weight * d2, ctx);
+    let s3 = reduce_sum_f32(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
+    let s4 = reduce_sum_f32(lane_m4 + d * (4.0 * lane_m3 + d * (6.0 * lane_m2 + weight * d2)), ctx);
+
+    // Shift the sums from `center` to the mean, `center + r`, the same way. In
+    // exact arithmetic `s1` is `divisor * r`, so the expansion's last two terms
+    // combine. Rounding can leave an even sum a little below zero, so clamp those.
+    let r = s1 / divisor;
+    let m2 = max(s2 - r * s1, 0.0);
+    let m3 = s3 - r * (3.0 * s2 - 2.0 * r * s1);
+    let m4 = max(s4 - r * (4.0 * s3 - r * (6.0 * s2 - 3.0 * r * s1)), 0.0);
+    return OnlineMoments_f32(count, center + r, m2, m3, m4);
 }
 
-// Returns the amount to add to `rough_mean`, the count-weighted mean of every
-// lane's `lane_mean` after one rounded division by `divisor`, to bring it close to
-// the exact weighted mean. The rounded mean can be off by a unit in its last place,
-// which can exceed the samples' spread; the lanes' differences from it are small
-// and nearly exact, so their weighted mean corrects it. Compute each lane's
-// difference from the corrected mean as `(lane_mean - rough_mean) - correction`, in
-// that order, to keep the precision the correction adds.
+// Returns a center close to the exact count-weighted mean of every lane's
+// `lane_mean`. `rough_mean` is that mean after rounded sums and one rounded
+// division, and can be several rounding steps off, more than the spread. The
+// lanes' differences from it are small and nearly exact, so their weighted mean
+// corrects it.
+//
+// The reductions use two stages, and both are needed:
+// - Measure each lane from this center with one subtraction. Don't fold the
+//   correction into each lane as `(lane_mean - rough_mean) - correction`:
+//   Metal's fast math may regroup it and round the correction away, and the
+//   tests can still pass. A helper call or `let` doesn't stop regrouping.
+// - After the sums, shift by the remaining offset, since the center itself is
+//   rounded. Don't skip the center to save a reduction: in moments, one rounding
+//   step of offset raised to the fourth power overflows for equal samples below
+//   2^60.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
 // The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
-fn mean_correction_vec2f(
+fn mean_center_vec2f(
     lane_mean: vec2f,
     weight: f32,
     rough_mean: vec2f,
     divisor: f32,
     ctx: WorkgroupContext,
 ) -> vec2f {
-    return reduce_sum_vec2f(weight * (lane_mean - rough_mean), ctx) / divisor;
+    return rough_mean + reduce_sum_vec2f(weight * (lane_mean - rough_mean), ctx) / divisor;
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane.
@@ -504,13 +521,6 @@ fn mean_correction_vec2f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_stats
 /// @variant type=vec2f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -532,13 +542,18 @@ public fn reduce_online_stats_vec2f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec2f(weight * lane_mean, ctx) / divisor;
 
-    let correction = mean_correction_vec2f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
-    let delta = select(vec2f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    // Measure every lane from a center close to the mean; see `mean_center`. An
+    // empty lane gets a zero offset, so it adds zero.
+    let center = mean_center_vec2f(lane_mean, weight, rough_mean, divisor, ctx);
+    let offset = select(vec2f(0.0), lane_mean - center, has_samples);
+    let offset_sum = reduce_sum_vec2f(weight * offset, ctx);
+    let spread = reduce_sum_vec2f(lane_m2 + weight * offset * offset, ctx);
 
-    // Each lane adds its own `m2` and the spread of its mean around the combined mean.
-    let m2 = reduce_sum_vec2f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec2f(count, mean, m2);
+    // Move the mean and the spread from `center` to the mean, from the sums.
+    // Rounding can leave a spread a little below zero, so clamp it.
+    let residual = offset_sum / divisor;
+    let m2 = max(spread - offset_sum * residual, vec2f(0.0));
+    return OnlineStats_vec2f(count, center + residual, m2);
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
@@ -604,12 +619,11 @@ public fn reduce_online_stats_fast_vec2f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec2f(weight * lane_mean, ctx) / divisor;
 
-    let mean = rough_mean;
     let delta = select(vec2f(0.0), lane_mean - rough_mean, has_samples);
 
     // Each lane adds its own `m2` and the spread of its mean around the combined mean.
     let m2 = reduce_sum_vec2f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec2f(count, mean, m2);
+    return OnlineStats_vec2f(count, rough_mean, m2);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
@@ -648,13 +662,6 @@ public fn reduce_online_stats_fast_vec2f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_covariance
 /// @variant type=vec2f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -678,17 +685,21 @@ public fn reduce_online_covariance_vec2f(
     let rough_mean_x = reduce_sum_vec2f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec2f(weight * lane_mean_y, ctx) / divisor;
 
-    let correction_x = mean_correction_vec2f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
-    let correction_y = mean_correction_vec2f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
-    let mean_x = rough_mean_x + correction_x;
-    let mean_y = rough_mean_y + correction_y;
-    let delta_x = select(vec2f(0.0), (lane_mean_x - rough_mean_x) - correction_x, has_samples);
-    let delta_y = select(vec2f(0.0), (lane_mean_y - rough_mean_y) - correction_y, has_samples);
+    // Measure every lane from centers close to the means; see `mean_center`. An
+    // empty lane gets zero offsets, so it adds zero.
+    let center_x = mean_center_vec2f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
+    let center_y = mean_center_vec2f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
+    let offset_x = select(vec2f(0.0), lane_mean_x - center_x, has_samples);
+    let offset_y = select(vec2f(0.0), lane_mean_y - center_y, has_samples);
+    let offset_sum_x = reduce_sum_vec2f(weight * offset_x, ctx);
+    let offset_sum_y = reduce_sum_vec2f(weight * offset_y, ctx);
+    let co_spread = reduce_sum_vec2f(lane_comoment + weight * offset_x * offset_y, ctx);
 
-    // Each lane adds its own `comoment` and the co-spread of its means around the
-    // combined means.
-    let comoment = reduce_sum_vec2f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec2f(count, mean_x, mean_y, comoment);
+    // Move the means and the co-spread from the centers to the means, from the sums.
+    let residual_x = offset_sum_x / divisor;
+    let residual_y = offset_sum_y / divisor;
+    let comoment = co_spread - offset_sum_x * residual_y;
+    return OnlineCovariance_vec2f(count, center_x + residual_x, center_y + residual_y, comoment);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
@@ -756,15 +767,13 @@ public fn reduce_online_covariance_fast_vec2f(
     let rough_mean_x = reduce_sum_vec2f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec2f(weight * lane_mean_y, ctx) / divisor;
 
-    let mean_x = rough_mean_x;
-    let mean_y = rough_mean_y;
     let delta_x = select(vec2f(0.0), lane_mean_x - rough_mean_x, has_samples);
     let delta_y = select(vec2f(0.0), lane_mean_y - rough_mean_y, has_samples);
 
     // Each lane adds its own `comoment` and the co-spread of its means around the
     // combined means.
     let comoment = reduce_sum_vec2f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec2f(count, mean_x, mean_y, comoment);
+    return OnlineCovariance_vec2f(count, rough_mean_x, rough_mean_y, comoment);
 }
 
 /// Returns one accumulator holding the samples of every lane's `moments`, to every lane.
@@ -820,47 +829,64 @@ public fn reduce_online_moments_vec2f(
     let lane_m4 = select(vec2f(0.0), moments.m4, has_samples);
     let weight = f32(moments.count);
 
-    // The combined mean is the count-weighted mean of the lane means, corrected
-    // for rounding: a mean off by its rounding step could overflow `d^4` below.
-    // The divisor is clamped so an all-empty workgroup gets a zero mean.
+    // The combined mean is the count-weighted mean of the lane means. Lanes are
+    // measured from a center close to it, since an offset of even one rounding
+    // step can overflow `d^4` below; see `mean_center`. The divisor is clamped so
+    // an all-empty workgroup gets a zero mean.
     let count = reduce_sum_u32(moments.count, ctx);
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec2f(weight * lane_mean, ctx) / divisor;
-    let correction = mean_correction_vec2f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
+    let center = mean_center_vec2f(lane_mean, weight, rough_mean, divisor, ctx);
 
-    // Shift each lane's central sums from its own mean to the combined mean, by
-    // `d = lane_mean - mean`, using the binomial expansion of `(x - lane_mean + d)^p`.
+    // Shift each lane's central sums from its own mean to `center`, by
+    // `d = lane_mean - center`, using the binomial expansion of `(x - lane_mean + d)^p`.
     // An empty lane adds zero, since all its sums, its weight and its `d` are zero.
-    let d = select(vec2f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    let d = select(vec2f(0.0), lane_mean - center, has_samples);
     let d2 = d * d;
-    let m2 = reduce_sum_vec2f(lane_m2 + weight * d2, ctx);
-    let m3 = reduce_sum_vec2f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
-    let m4 = reduce_sum_vec2f(
+    let s1 = reduce_sum_vec2f(weight * d, ctx);
+    let s2 = reduce_sum_vec2f(lane_m2 + weight * d2, ctx);
+    let s3 = reduce_sum_vec2f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
+    let s4 = reduce_sum_vec2f(
             lane_m4 + d * (4.0 * lane_m3 + d * (6.0 * lane_m2 + weight * d2)),
             ctx,
         );
-    return OnlineMoments_vec2f(count, mean, m2, m3, m4);
+
+    // Shift the sums from `center` to the mean, `center + r`, the same way. In
+    // exact arithmetic `s1` is `divisor * r`, so the expansion's last two terms
+    // combine. Rounding can leave an even sum a little below zero, so clamp those.
+    let r = s1 / divisor;
+    let m2 = max(s2 - r * s1, vec2f(0.0));
+    let m3 = s3 - r * (3.0 * s2 - 2.0 * r * s1);
+    let m4 = max(s4 - r * (4.0 * s3 - r * (6.0 * s2 - 3.0 * r * s1)), vec2f(0.0));
+    return OnlineMoments_vec2f(count, center + r, m2, m3, m4);
 }
 
-// Returns the amount to add to `rough_mean`, the count-weighted mean of every
-// lane's `lane_mean` after one rounded division by `divisor`, to bring it close to
-// the exact weighted mean. The rounded mean can be off by a unit in its last place,
-// which can exceed the samples' spread; the lanes' differences from it are small
-// and nearly exact, so their weighted mean corrects it. Compute each lane's
-// difference from the corrected mean as `(lane_mean - rough_mean) - correction`, in
-// that order, to keep the precision the correction adds.
+// Returns a center close to the exact count-weighted mean of every lane's
+// `lane_mean`. `rough_mean` is that mean after rounded sums and one rounded
+// division, and can be several rounding steps off, more than the spread. The
+// lanes' differences from it are small and nearly exact, so their weighted mean
+// corrects it.
+//
+// The reductions use two stages, and both are needed:
+// - Measure each lane from this center with one subtraction. Don't fold the
+//   correction into each lane as `(lane_mean - rough_mean) - correction`:
+//   Metal's fast math may regroup it and round the correction away, and the
+//   tests can still pass. A helper call or `let` doesn't stop regrouping.
+// - After the sums, shift by the remaining offset, since the center itself is
+//   rounded. Don't skip the center to save a reduction: in moments, one rounding
+//   step of offset raised to the fourth power overflows for equal samples below
+//   2^60.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
 // The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
-fn mean_correction_vec3f(
+fn mean_center_vec3f(
     lane_mean: vec3f,
     weight: f32,
     rough_mean: vec3f,
     divisor: f32,
     ctx: WorkgroupContext,
 ) -> vec3f {
-    return reduce_sum_vec3f(weight * (lane_mean - rough_mean), ctx) / divisor;
+    return rough_mean + reduce_sum_vec3f(weight * (lane_mean - rough_mean), ctx) / divisor;
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane.
@@ -899,13 +925,6 @@ fn mean_correction_vec3f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_stats
 /// @variant type=vec3f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -927,13 +946,18 @@ public fn reduce_online_stats_vec3f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec3f(weight * lane_mean, ctx) / divisor;
 
-    let correction = mean_correction_vec3f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
-    let delta = select(vec3f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    // Measure every lane from a center close to the mean; see `mean_center`. An
+    // empty lane gets a zero offset, so it adds zero.
+    let center = mean_center_vec3f(lane_mean, weight, rough_mean, divisor, ctx);
+    let offset = select(vec3f(0.0), lane_mean - center, has_samples);
+    let offset_sum = reduce_sum_vec3f(weight * offset, ctx);
+    let spread = reduce_sum_vec3f(lane_m2 + weight * offset * offset, ctx);
 
-    // Each lane adds its own `m2` and the spread of its mean around the combined mean.
-    let m2 = reduce_sum_vec3f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec3f(count, mean, m2);
+    // Move the mean and the spread from `center` to the mean, from the sums.
+    // Rounding can leave a spread a little below zero, so clamp it.
+    let residual = offset_sum / divisor;
+    let m2 = max(spread - offset_sum * residual, vec3f(0.0));
+    return OnlineStats_vec3f(count, center + residual, m2);
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
@@ -999,12 +1023,11 @@ public fn reduce_online_stats_fast_vec3f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec3f(weight * lane_mean, ctx) / divisor;
 
-    let mean = rough_mean;
     let delta = select(vec3f(0.0), lane_mean - rough_mean, has_samples);
 
     // Each lane adds its own `m2` and the spread of its mean around the combined mean.
     let m2 = reduce_sum_vec3f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec3f(count, mean, m2);
+    return OnlineStats_vec3f(count, rough_mean, m2);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
@@ -1043,13 +1066,6 @@ public fn reduce_online_stats_fast_vec3f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_covariance
 /// @variant type=vec3f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -1073,17 +1089,21 @@ public fn reduce_online_covariance_vec3f(
     let rough_mean_x = reduce_sum_vec3f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec3f(weight * lane_mean_y, ctx) / divisor;
 
-    let correction_x = mean_correction_vec3f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
-    let correction_y = mean_correction_vec3f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
-    let mean_x = rough_mean_x + correction_x;
-    let mean_y = rough_mean_y + correction_y;
-    let delta_x = select(vec3f(0.0), (lane_mean_x - rough_mean_x) - correction_x, has_samples);
-    let delta_y = select(vec3f(0.0), (lane_mean_y - rough_mean_y) - correction_y, has_samples);
+    // Measure every lane from centers close to the means; see `mean_center`. An
+    // empty lane gets zero offsets, so it adds zero.
+    let center_x = mean_center_vec3f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
+    let center_y = mean_center_vec3f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
+    let offset_x = select(vec3f(0.0), lane_mean_x - center_x, has_samples);
+    let offset_y = select(vec3f(0.0), lane_mean_y - center_y, has_samples);
+    let offset_sum_x = reduce_sum_vec3f(weight * offset_x, ctx);
+    let offset_sum_y = reduce_sum_vec3f(weight * offset_y, ctx);
+    let co_spread = reduce_sum_vec3f(lane_comoment + weight * offset_x * offset_y, ctx);
 
-    // Each lane adds its own `comoment` and the co-spread of its means around the
-    // combined means.
-    let comoment = reduce_sum_vec3f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec3f(count, mean_x, mean_y, comoment);
+    // Move the means and the co-spread from the centers to the means, from the sums.
+    let residual_x = offset_sum_x / divisor;
+    let residual_y = offset_sum_y / divisor;
+    let comoment = co_spread - offset_sum_x * residual_y;
+    return OnlineCovariance_vec3f(count, center_x + residual_x, center_y + residual_y, comoment);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
@@ -1151,15 +1171,13 @@ public fn reduce_online_covariance_fast_vec3f(
     let rough_mean_x = reduce_sum_vec3f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec3f(weight * lane_mean_y, ctx) / divisor;
 
-    let mean_x = rough_mean_x;
-    let mean_y = rough_mean_y;
     let delta_x = select(vec3f(0.0), lane_mean_x - rough_mean_x, has_samples);
     let delta_y = select(vec3f(0.0), lane_mean_y - rough_mean_y, has_samples);
 
     // Each lane adds its own `comoment` and the co-spread of its means around the
     // combined means.
     let comoment = reduce_sum_vec3f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec3f(count, mean_x, mean_y, comoment);
+    return OnlineCovariance_vec3f(count, rough_mean_x, rough_mean_y, comoment);
 }
 
 /// Returns one accumulator holding the samples of every lane's `moments`, to every lane.
@@ -1215,47 +1233,64 @@ public fn reduce_online_moments_vec3f(
     let lane_m4 = select(vec3f(0.0), moments.m4, has_samples);
     let weight = f32(moments.count);
 
-    // The combined mean is the count-weighted mean of the lane means, corrected
-    // for rounding: a mean off by its rounding step could overflow `d^4` below.
-    // The divisor is clamped so an all-empty workgroup gets a zero mean.
+    // The combined mean is the count-weighted mean of the lane means. Lanes are
+    // measured from a center close to it, since an offset of even one rounding
+    // step can overflow `d^4` below; see `mean_center`. The divisor is clamped so
+    // an all-empty workgroup gets a zero mean.
     let count = reduce_sum_u32(moments.count, ctx);
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec3f(weight * lane_mean, ctx) / divisor;
-    let correction = mean_correction_vec3f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
+    let center = mean_center_vec3f(lane_mean, weight, rough_mean, divisor, ctx);
 
-    // Shift each lane's central sums from its own mean to the combined mean, by
-    // `d = lane_mean - mean`, using the binomial expansion of `(x - lane_mean + d)^p`.
+    // Shift each lane's central sums from its own mean to `center`, by
+    // `d = lane_mean - center`, using the binomial expansion of `(x - lane_mean + d)^p`.
     // An empty lane adds zero, since all its sums, its weight and its `d` are zero.
-    let d = select(vec3f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    let d = select(vec3f(0.0), lane_mean - center, has_samples);
     let d2 = d * d;
-    let m2 = reduce_sum_vec3f(lane_m2 + weight * d2, ctx);
-    let m3 = reduce_sum_vec3f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
-    let m4 = reduce_sum_vec3f(
+    let s1 = reduce_sum_vec3f(weight * d, ctx);
+    let s2 = reduce_sum_vec3f(lane_m2 + weight * d2, ctx);
+    let s3 = reduce_sum_vec3f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
+    let s4 = reduce_sum_vec3f(
             lane_m4 + d * (4.0 * lane_m3 + d * (6.0 * lane_m2 + weight * d2)),
             ctx,
         );
-    return OnlineMoments_vec3f(count, mean, m2, m3, m4);
+
+    // Shift the sums from `center` to the mean, `center + r`, the same way. In
+    // exact arithmetic `s1` is `divisor * r`, so the expansion's last two terms
+    // combine. Rounding can leave an even sum a little below zero, so clamp those.
+    let r = s1 / divisor;
+    let m2 = max(s2 - r * s1, vec3f(0.0));
+    let m3 = s3 - r * (3.0 * s2 - 2.0 * r * s1);
+    let m4 = max(s4 - r * (4.0 * s3 - r * (6.0 * s2 - 3.0 * r * s1)), vec3f(0.0));
+    return OnlineMoments_vec3f(count, center + r, m2, m3, m4);
 }
 
-// Returns the amount to add to `rough_mean`, the count-weighted mean of every
-// lane's `lane_mean` after one rounded division by `divisor`, to bring it close to
-// the exact weighted mean. The rounded mean can be off by a unit in its last place,
-// which can exceed the samples' spread; the lanes' differences from it are small
-// and nearly exact, so their weighted mean corrects it. Compute each lane's
-// difference from the corrected mean as `(lane_mean - rough_mean) - correction`, in
-// that order, to keep the precision the correction adds.
+// Returns a center close to the exact count-weighted mean of every lane's
+// `lane_mean`. `rough_mean` is that mean after rounded sums and one rounded
+// division, and can be several rounding steps off, more than the spread. The
+// lanes' differences from it are small and nearly exact, so their weighted mean
+// corrects it.
+//
+// The reductions use two stages, and both are needed:
+// - Measure each lane from this center with one subtraction. Don't fold the
+//   correction into each lane as `(lane_mean - rough_mean) - correction`:
+//   Metal's fast math may regroup it and round the correction away, and the
+//   tests can still pass. A helper call or `let` doesn't stop regrouping.
+// - After the sums, shift by the remaining offset, since the center itself is
+//   rounded. Don't skip the center to save a reduction: in moments, one rounding
+//   step of offset raised to the fourth power overflows for equal samples below
+//   2^60.
 //
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
 // The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
-fn mean_correction_vec4f(
+fn mean_center_vec4f(
     lane_mean: vec4f,
     weight: f32,
     rough_mean: vec4f,
     divisor: f32,
     ctx: WorkgroupContext,
 ) -> vec4f {
-    return reduce_sum_vec4f(weight * (lane_mean - rough_mean), ctx) / divisor;
+    return rough_mean + reduce_sum_vec4f(weight * (lane_mean - rough_mean), ctx) / divisor;
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane.
@@ -1294,13 +1329,6 @@ fn mean_correction_vec4f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_stats
 /// @variant type=vec4f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -1322,13 +1350,18 @@ public fn reduce_online_stats_vec4f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec4f(weight * lane_mean, ctx) / divisor;
 
-    let correction = mean_correction_vec4f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
-    let delta = select(vec4f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    // Measure every lane from a center close to the mean; see `mean_center`. An
+    // empty lane gets a zero offset, so it adds zero.
+    let center = mean_center_vec4f(lane_mean, weight, rough_mean, divisor, ctx);
+    let offset = select(vec4f(0.0), lane_mean - center, has_samples);
+    let offset_sum = reduce_sum_vec4f(weight * offset, ctx);
+    let spread = reduce_sum_vec4f(lane_m2 + weight * offset * offset, ctx);
 
-    // Each lane adds its own `m2` and the spread of its mean around the combined mean.
-    let m2 = reduce_sum_vec4f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec4f(count, mean, m2);
+    // Move the mean and the spread from `center` to the mean, from the sums.
+    // Rounding can leave a spread a little below zero, so clamp it.
+    let residual = offset_sum / divisor;
+    let m2 = max(spread - offset_sum * residual, vec4f(0.0));
+    return OnlineStats_vec4f(count, center + residual, m2);
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
@@ -1394,12 +1427,11 @@ public fn reduce_online_stats_fast_vec4f(
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec4f(weight * lane_mean, ctx) / divisor;
 
-    let mean = rough_mean;
     let delta = select(vec4f(0.0), lane_mean - rough_mean, has_samples);
 
     // Each lane adds its own `m2` and the spread of its mean around the combined mean.
     let m2 = reduce_sum_vec4f(lane_m2 + weight * delta * delta, ctx);
-    return OnlineStats_vec4f(count, mean, m2);
+    return OnlineStats_vec4f(count, rough_mean, m2);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
@@ -1438,13 +1470,6 @@ public fn reduce_online_stats_fast_vec4f(
 /// They are the variables of `nibe_gpu::collectives::reduce`, shared by every type, so an
 /// entry point that also calls those reductions pays for them once.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may regroup the arithmetic that corrects the mean
-/// so that the correction is lost. For samples far from zero with a small
-/// spread, the result can then be far less accurate than it should be.
-/// Subtracting a rough center from the samples before pushing them helps. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
-///
 /// @family reduce_online_covariance
 /// @variant type=vec4f
 /// Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
@@ -1468,17 +1493,21 @@ public fn reduce_online_covariance_vec4f(
     let rough_mean_x = reduce_sum_vec4f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec4f(weight * lane_mean_y, ctx) / divisor;
 
-    let correction_x = mean_correction_vec4f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
-    let correction_y = mean_correction_vec4f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
-    let mean_x = rough_mean_x + correction_x;
-    let mean_y = rough_mean_y + correction_y;
-    let delta_x = select(vec4f(0.0), (lane_mean_x - rough_mean_x) - correction_x, has_samples);
-    let delta_y = select(vec4f(0.0), (lane_mean_y - rough_mean_y) - correction_y, has_samples);
+    // Measure every lane from centers close to the means; see `mean_center`. An
+    // empty lane gets zero offsets, so it adds zero.
+    let center_x = mean_center_vec4f(lane_mean_x, weight, rough_mean_x, divisor, ctx);
+    let center_y = mean_center_vec4f(lane_mean_y, weight, rough_mean_y, divisor, ctx);
+    let offset_x = select(vec4f(0.0), lane_mean_x - center_x, has_samples);
+    let offset_y = select(vec4f(0.0), lane_mean_y - center_y, has_samples);
+    let offset_sum_x = reduce_sum_vec4f(weight * offset_x, ctx);
+    let offset_sum_y = reduce_sum_vec4f(weight * offset_y, ctx);
+    let co_spread = reduce_sum_vec4f(lane_comoment + weight * offset_x * offset_y, ctx);
 
-    // Each lane adds its own `comoment` and the co-spread of its means around the
-    // combined means.
-    let comoment = reduce_sum_vec4f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec4f(count, mean_x, mean_y, comoment);
+    // Move the means and the co-spread from the centers to the means, from the sums.
+    let residual_x = offset_sum_x / divisor;
+    let residual_y = offset_sum_y / divisor;
+    let comoment = co_spread - offset_sum_x * residual_y;
+    return OnlineCovariance_vec4f(count, center_x + residual_x, center_y + residual_y, comoment);
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
@@ -1546,15 +1575,13 @@ public fn reduce_online_covariance_fast_vec4f(
     let rough_mean_x = reduce_sum_vec4f(weight * lane_mean_x, ctx) / divisor;
     let rough_mean_y = reduce_sum_vec4f(weight * lane_mean_y, ctx) / divisor;
 
-    let mean_x = rough_mean_x;
-    let mean_y = rough_mean_y;
     let delta_x = select(vec4f(0.0), lane_mean_x - rough_mean_x, has_samples);
     let delta_y = select(vec4f(0.0), lane_mean_y - rough_mean_y, has_samples);
 
     // Each lane adds its own `comoment` and the co-spread of its means around the
     // combined means.
     let comoment = reduce_sum_vec4f(lane_comoment + weight * delta_x * delta_y, ctx);
-    return OnlineCovariance_vec4f(count, mean_x, mean_y, comoment);
+    return OnlineCovariance_vec4f(count, rough_mean_x, rough_mean_y, comoment);
 }
 
 /// Returns one accumulator holding the samples of every lane's `moments`, to every lane.
@@ -1610,25 +1637,34 @@ public fn reduce_online_moments_vec4f(
     let lane_m4 = select(vec4f(0.0), moments.m4, has_samples);
     let weight = f32(moments.count);
 
-    // The combined mean is the count-weighted mean of the lane means, corrected
-    // for rounding: a mean off by its rounding step could overflow `d^4` below.
-    // The divisor is clamped so an all-empty workgroup gets a zero mean.
+    // The combined mean is the count-weighted mean of the lane means. Lanes are
+    // measured from a center close to it, since an offset of even one rounding
+    // step can overflow `d^4` below; see `mean_center`. The divisor is clamped so
+    // an all-empty workgroup gets a zero mean.
     let count = reduce_sum_u32(moments.count, ctx);
     let divisor = f32(max(count, 1u));
     let rough_mean = reduce_sum_vec4f(weight * lane_mean, ctx) / divisor;
-    let correction = mean_correction_vec4f(lane_mean, weight, rough_mean, divisor, ctx);
-    let mean = rough_mean + correction;
+    let center = mean_center_vec4f(lane_mean, weight, rough_mean, divisor, ctx);
 
-    // Shift each lane's central sums from its own mean to the combined mean, by
-    // `d = lane_mean - mean`, using the binomial expansion of `(x - lane_mean + d)^p`.
+    // Shift each lane's central sums from its own mean to `center`, by
+    // `d = lane_mean - center`, using the binomial expansion of `(x - lane_mean + d)^p`.
     // An empty lane adds zero, since all its sums, its weight and its `d` are zero.
-    let d = select(vec4f(0.0), (lane_mean - rough_mean) - correction, has_samples);
+    let d = select(vec4f(0.0), lane_mean - center, has_samples);
     let d2 = d * d;
-    let m2 = reduce_sum_vec4f(lane_m2 + weight * d2, ctx);
-    let m3 = reduce_sum_vec4f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
-    let m4 = reduce_sum_vec4f(
+    let s1 = reduce_sum_vec4f(weight * d, ctx);
+    let s2 = reduce_sum_vec4f(lane_m2 + weight * d2, ctx);
+    let s3 = reduce_sum_vec4f(lane_m3 + d * (3.0 * lane_m2 + weight * d2), ctx);
+    let s4 = reduce_sum_vec4f(
             lane_m4 + d * (4.0 * lane_m3 + d * (6.0 * lane_m2 + weight * d2)),
             ctx,
         );
-    return OnlineMoments_vec4f(count, mean, m2, m3, m4);
+
+    // Shift the sums from `center` to the mean, `center + r`, the same way. In
+    // exact arithmetic `s1` is `divisor * r`, so the expansion's last two terms
+    // combine. Rounding can leave an even sum a little below zero, so clamp those.
+    let r = s1 / divisor;
+    let m2 = max(s2 - r * s1, vec4f(0.0));
+    let m3 = s3 - r * (3.0 * s2 - 2.0 * r * s1);
+    let m4 = max(s4 - r * (4.0 * s3 - r * (6.0 * s2 - 3.0 * r * s1)), vec4f(0.0));
+    return OnlineMoments_vec4f(count, center + r, m2, m3, m4);
 }

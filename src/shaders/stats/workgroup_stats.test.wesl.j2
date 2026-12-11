@@ -192,6 +192,29 @@ fn test_reduce_online_stats_small_spread_large_base_{{ t.name }}(ctx: WorkgroupC
     let total = reduce_online_stats_{{ t.name }}(lane_stats_{{ t.name }}(1u, ctx.index), ctx);
     return matches_{{ t.name }}(total, expected_stats_{{ t.name }}(1u));
 }
+
+@expects(vec3<bool>(true))
+fn test_reduce_online_stats_no_spread_rounded_count_{{ t.name }}(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true `m2` is zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bound, `n * 2^20`, is far below one spacing squared. On an Apple M1 Max
+    // the rounded mean lands a spacing or more off at every size above 1, so
+    // measuring the lanes from it without correcting it first, as the fast variant
+    // does, puts `m2` above the bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = {{ components(t, [12582913.0, 12582915.0, 12582917.0, 12582919.0]) }} * 68719476736.0;
+    let total = reduce_online_stats_{{ t.name }}(OnlineStats_{{ t.name }}(count, mean, {{ t.zero }}), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec3(
+        total.count == n,
+        approx_eq_{{ t.name }}(total.mean, mean, 0.0, 0.0000153),
+        all(total.m2 <= {{ t.wgsl }}(f32(n) * 1048576.0)),
+    );
+}
 {% endfor %}
 
 // The module example's samples: mean `5` and population variance `4`.

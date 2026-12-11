@@ -273,6 +273,31 @@ fn test_reduce_online_moments_no_spread_large_base_{{ t.name }}(ctx: WorkgroupCo
 }
 
 @expects(vec4<bool>(true))
+fn test_reduce_online_moments_no_spread_rounded_count_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true sums are zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bounds match the test with no spread above. On an Apple M1 Max the
+    // rounded mean lands a spacing or more off at every size above 1, so measuring
+    // the lanes from it without correcting it first puts `m2` above its bound and
+    // overflows `m4`, and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = {{ components(t, [12582913.0, 12582915.0, 12582917.0, 12582919.0]) }} * 68719476736.0;
+    let total = reduce_online_moments_{{ t.name }}(OnlineMoments_{{ t.name }}(count, mean, {{ t.zero }}, {{ t.zero }}, {{ t.zero }}), ctx);
+    let count_total = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    let n = f32(count_total);
+    return vec4(
+        (total.count == count_total) & approx_eq_{{ t.name }}(total.mean, mean, 0.0, 0.0000153),
+        all(abs(total.m2) <= {{ t.wgsl }}(n * 68719476736.0)),
+        all(abs(total.m3) <= {{ t.wgsl }}(n * 18014398509481984.0)),
+        all(abs(total.m4) <= {{ t.wgsl }}(n * 4722366482869645213696.0)),
+    );
+}
+
+@expects(vec4<bool>(true))
 fn test_reduce_online_moments_all_empty_{{ t.name }}(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes an empty accumulator with garbage fields.
     let total = reduce_online_moments_{{ t.name }}({{ garbage }}, ctx);
