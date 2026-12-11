@@ -4,7 +4,7 @@
 
 ## Module `diff/stencil`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/diff/stencil.wesl.j2" title="View the template src/shaders/diff/stencil.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl" title="View shaders/diff/stencil.wesl on GitHub">Source</a></p>
 
 Finite-difference stencils on a regular grid, computed from neighbour
 samples that you have already loaded or evaluated.

@@ -4,7 +4,7 @@
 
 ## Module `signal/window`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/signal/window.wesl.j2" title="View the template src/shaders/signal/window.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl" title="View shaders/signal/window.wesl on GitHub">Source</a></p>
 
 Window functions: weights that taper a block of samples smoothly towards
 its ends, evaluated one sample at a time.

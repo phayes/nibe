@@ -4,7 +4,7 @@
 
 ## Module `stats/moments`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/stats/moments.wesl.j2" title="View the template src/shaders/stats/moments.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl" title="View shaders/stats/moments.wesl on GitHub">Source</a></p>
 
 Running [skewness](https://en.wikipedia.org/wiki/Skewness) and
 [kurtosis](https://en.wikipedia.org/wiki/Kurtosis) without storing samples.
@@ -685,7 +685,7 @@ public fn online_moments_to_stats_vec4f(moments: OnlineMoments_vec4f) -> OnlineS
 
 ## Module `stats/online`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/stats/online.wesl.j2" title="View the template src/shaders/stats/online.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl" title="View shaders/stats/online.wesl on GitHub">Source</a></p>
 
 Running mean, [variance](https://en.wikipedia.org/wiki/Variance) and [covariance](https://en.wikipedia.org/wiki/Covariance) without storing samples.
 
@@ -1793,7 +1793,7 @@ Vector components are separate statistics that share one `count`.
 
 ## Module `stats/workgroup`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/stats/workgroup.wesl.j2" title="View the template src/shaders/stats/workgroup.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl" title="View shaders/stats/workgroup.wesl on GitHub">Source</a></p>
 
 Combine one running-statistics accumulator per invocation (lane) into one
 accumulator for the whole workgroup.

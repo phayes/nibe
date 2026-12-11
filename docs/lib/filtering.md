@@ -4,7 +4,7 @@
 
 ## Module `filtering/binomial`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/binomial.wesl.j2" title="View the template src/shaders/filtering/binomial.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl" title="View shaders/filtering/binomial.wesl on GitHub">Source</a></p>
 
 Binomial smoothing filters over samples the caller has already loaded.
 
@@ -258,7 +258,7 @@ public fn binomial7_weight_total(valid: u32) -> u32
 
 ## Module `filtering/dither`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/dither.wesl.j2" title="View the template src/shaders/filtering/dither.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl" title="View shaders/filtering/dither.wesl on GitHub">Source</a></p>
 
 Ordered dithering with Bayer matrices: per-pixel thresholds that trade
 visible banding or hard cut-offs for a fine, regular pattern.
@@ -510,7 +510,7 @@ threshold into a vector.
 
 ## Module `filtering/edge`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/edge.wesl.j2" title="View the template src/shaders/filtering/edge.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl" title="View shaders/filtering/edge.wesl on GitHub">Source</a></p>
 
 Edge-detection kernels: gradient estimates of a 2D or 3D scalar field, such
 as an image's brightness or a volume's density, from the 3×3 or 3×3×3

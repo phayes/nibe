@@ -4,7 +4,7 @@
 
 ## Module `noise/cellular`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/cellular.wesl.j2" title="View the template src/shaders/noise/cellular.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/cellular.wesl" title="View shaders/noise/cellular.wesl on GitHub">Source</a></p>
 
 Cellular ([Worley](https://en.wikipedia.org/wiki/Worley_noise)) noise in 2D and 3D: distances to the nearest [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator)
 feature points.
@@ -271,7 +271,7 @@ missed, giving a slightly larger result.
 
 ## Module `noise/fractal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/fractal.wesl.j2" title="View the template src/shaders/noise/fractal.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl" title="View shaders/noise/fractal.wesl on GitHub">Source</a></p>
 
 Fractal sums of noise ([fBm](https://en.wikipedia.org/wiki/Fractional_Brownian_motion)): several octaves of noise at doubling
 frequencies and shrinking amplitudes, for detail at many scales.
@@ -1218,7 +1218,7 @@ Requires, where `n` is the number of octaves summed:
 
 ## Module `noise/gradient`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/gradient.wesl.j2" title="View the template src/shaders/noise/gradient.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl" title="View shaders/noise/gradient.wesl on GitHub">Source</a></p>
 
 Gradient ([Perlin](https://en.wikipedia.org/wiki/Perlin_noise)) noise in 2D and 3D, with analytic derivatives.
 
@@ -1738,7 +1738,7 @@ public fn gradient_noise_split_hessian(p: Split_2d, seed: u32) -> vec3f
 
 ## Module `noise/simplex`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/simplex.wesl.j2" title="View the template src/shaders/noise/simplex.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/simplex.wesl" title="View shaders/noise/simplex.wesl on GitHub">Source</a></p>
 
 Simplex noise in 2D, 3D and 4D, with analytic gradients.
 
@@ -1952,7 +1952,7 @@ position is already rounded to $`2^{-7}`$ of a cell.
 
 ## Module `noise/split`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/split.wesl.j2" title="View the template src/shaders/noise/split.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/split.wesl" title="View shaders/noise/split.wesl on GitHub">Source</a></p>
 
 Split coordinates: positions held as an integer lattice cell plus a
 fraction within that cell.
@@ -2328,7 +2328,7 @@ public fn split_translate_3d(split: Split_3d, offset: vec3f) -> Split_3d
 
 ## Module `noise/value`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/noise/value.wesl.j2" title="View the template src/shaders/noise/value.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl" title="View shaders/noise/value.wesl on GitHub">Source</a></p>
 
 Value noise in 1D, 2D and 3D, with analytic gradients.
 

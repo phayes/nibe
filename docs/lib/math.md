@@ -4,7 +4,7 @@
 
 ## Module `math/complex`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/complex.wesl.j2" title="View the template src/shaders/math/complex.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl" title="View shaders/math/complex.wesl on GitHub">Source</a></p>
 
 [Complex numbers](https://en.wikipedia.org/wiki/Complex_number) stored as `vec2f`: `x` is the real part and `y` the
 imaginary part, so `vec2f(3.0, 4.0)` is 3 + 4i.
@@ -820,7 +820,7 @@ public fn complex_to_real_matrix(z: vec2f) -> mat2x2f
 
 ## Module `math/consts`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/consts.wesl.j2" title="View the template src/shaders/math/consts.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/consts.wesl" title="View shaders/math/consts.wesl on GitHub">Source</a></p>
 
 Mathematical constants.
 
@@ -1007,7 +1007,7 @@ ln(10)
 
 ## Module `math/float/comparison`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/comparison.wesl.j2" title="View the template src/shaders/math/float/comparison.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl" title="View shaders/math/float/comparison.wesl on GitHub">Source</a></p>
 
 Floating-point approximate equality.
 
@@ -1871,7 +1871,7 @@ public fn approx_eq_rel_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 
 ## Module `math/float/reciprocal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/reciprocal.wesl.j2" title="View the template src/shaders/math/float/reciprocal.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl" title="View shaders/math/float/reciprocal.wesl on GitHub">Source</a></p>
 
 Reciprocals and division with a fallback for zero or very small divisors.
 
@@ -2017,7 +2017,7 @@ public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
 
 ## Module `math/float/rounding`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/rounding.wesl.j2" title="View the template src/shaders/math/float/rounding.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl" title="View shaders/math/float/rounding.wesl on GitHub">Source</a></p>
 
 Round values to integers or [evenly spaced multiples](https://en.wikipedia.org/wiki/Rounding#Rounding_to_a_specified_multiple), such as grid positions.
 
@@ -2396,7 +2396,7 @@ Rounds each component using the matching component of `step`.
 
 ## Module `math/float/stable`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/float/stable.wesl.j2" title="View the template src/shaders/math/float/stable.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl" title="View shaders/math/float/stable.wesl on GitHub">Source</a></p>
 
 Accurate alternatives to common floating-point formulas.
 
@@ -2851,7 +2851,7 @@ Works on each component separately.
 
 ## Module `math/integer/arith`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/arith.wesl.j2" title="View the template src/shaders/math/integer/arith.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl" title="View shaders/math/integer/arith.wesl on GitHub">Source</a></p>
 
 Overflow-safe integer arithmetic: [`midpoint`](math.md#math-integer-arith--fn-family-midpoint), [`abs_diff`](math.md#math-integer-arith--fn-family-abs_diff), [`unsigned_abs`](math.md#math-integer-arith--fn-family-unsigned_abs),
 [`saturating_add`](math.md#math-integer-arith--fn-family-saturating_add), [`saturating_sub`](math.md#math-integer-arith--fn-family-saturating_sub), and [`saturating_mul`](math.md#math-integer-arith--fn-family-saturating_mul).
@@ -3647,7 +3647,7 @@ Works on each component separately.
 
 ## Module `math/integer/division`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/division.wesl.j2" title="View the template src/shaders/math/integer/division.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl" title="View shaders/math/integer/division.wesl on GitHub">Source</a></p>
 
 Integer division and remainder: [`div_ceil`](math.md#math-integer-division--fn-family-div_ceil), [`div_floor`](math.md#math-integer-division--fn-family-div_floor), [`div_euclid`](math.md#math-integer-division--fn-family-div_euclid), and [`rem_euclid`](math.md#math-integer-division--fn-family-rem_euclid).
 
@@ -4095,7 +4095,7 @@ Computes each remainder using the matching component of `divisor`.
 
 ## Module `math/integer/numeric`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/numeric.wesl.j2" title="View the template src/shaders/math/integer/numeric.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl" title="View shaders/math/integer/numeric.wesl on GitHub">Source</a></p>
 
 [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) ([`gcd`](math.md#math-integer-numeric--fn-family-gcd), [`lcm`](math.md#math-integer-numeric--fn-family-lcm)), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
 ([`isqrt`](math.md#math-integer-numeric--fn-family-isqrt)), whole-number powers ([`ipow`](math.md#math-integer-numeric--fn-family-ipow)), and decimal logarithms rounded down
@@ -4813,7 +4813,7 @@ Works on each component separately.
 
 ## Module `math/integer/order`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/order.wesl.j2" title="View the template src/shaders/math/integer/order.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl" title="View shaders/math/integer/order.wesl on GitHub">Source</a></p>
 
 Exact orderings of integer values: [`cmp_ratio`](math.md#math-integer-order--fn-cmp_ratio) compares two fractions,
 and [`cmp_lexicographic`](math.md#math-integer-order--fn-family-cmp_lexicographic) compares integer vectors component by component.
@@ -5031,7 +5031,7 @@ public fn cmp_ratio(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32
 
 ## Module `math/integer/wide`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/wide.wesl.j2" title="View the template src/shaders/math/integer/wide.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl" title="View shaders/math/integer/wide.wesl on GitHub">Source</a></p>
 
 Wide integer arithmetic: results that need more than 32 bits, split into 32-bit words.
 
@@ -6288,7 +6288,7 @@ public fn u64_from_u32(value: u32) -> U64
 
 ## Module `math/interpolation`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/interpolation.wesl.j2" title="View the template src/shaders/math/interpolation.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl" title="View shaders/math/interpolation.wesl on GitHub">Source</a></p>
 
 Interpolation and range mapping that complement WGSL's `mix`.
 
@@ -6647,7 +6647,7 @@ Each component blends the matching components of the corners, with the same
 
 ## Module `math/smoothing`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/smoothing.wesl.j2" title="View the template src/shaders/math/smoothing.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl" title="View shaders/math/smoothing.wesl on GitHub">Source</a></p>
 
 Smooth ramps and steps for noise, transitions and drawing.
 
@@ -7292,7 +7292,7 @@ Works on each component separately.
 
 ## Module `math/vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/vector.wesl.j2" title="View the template src/shaders/math/vector.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl" title="View shaders/math/vector.wesl on GitHub">Source</a></p>
 
 Floating-point vector length and normalization helpers.
 

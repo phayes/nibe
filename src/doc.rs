@@ -1384,15 +1384,11 @@ fn render_section(section: &str, mut modules: Vec<Documented>) -> Result<String>
                 unstable_marker(module.unstable)
             )?;
         }
-        let template = format!("src/shaders/{}.wesl.j2", module.path);
         let generated = format!("shaders/{}.wesl", module.path);
         writeln!(
             output,
             "{}",
-            source_link(
-                &template,
-                &format!("View the template {template} on GitHub")
-            )
+            source_link(&generated, &format!("View {generated} on GitHub"))
         )?;
         if !module.description.is_empty() {
             writeln!(output, "{}\n", module.description)?;

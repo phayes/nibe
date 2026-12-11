@@ -4,7 +4,7 @@
 
 ## Module `spatial/grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/grid.wesl.j2" title="View the template src/shaders/spatial/grid.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl" title="View shaders/spatial/grid.wesl on GitHub">Source</a></p>
 
 Find which cell of a [uniform grid](https://en.wikipedia.org/wiki/Regular_grid) contains a point, or which cells a box
 touches.
@@ -321,7 +321,7 @@ See
 
 ## Module `spatial/hash`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/hash.wesl.j2" title="View the template src/shaders/spatial/hash.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl" title="View shaders/spatial/hash.wesl on GitHub">Source</a></p>
 
 Hash grid cells, including cells with negative coordinates, for spatial
 hashing.
@@ -493,7 +493,7 @@ hash, but distinct cells can still share a hash.
 
 ## Module `spatial/lbvh`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/lbvh.wesl.j2" title="View the template src/shaders/spatial/lbvh.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl" title="View shaders/spatial/lbvh.wesl on GitHub">Source</a></p>
 
 Find the tree structure of a linear [bounding volume hierarchy](https://en.wikipedia.org/wiki/Bounding_volume_hierarchy) (LBVH) over
 sorted [Morton codes](https://en.wikipedia.org/wiki/Z-order_curve), one internal node at a time.
@@ -860,7 +860,7 @@ public fn lbvh_search_step(search: LbvhSearch, prefix: u32) -> LbvhSearch
 
 ## Module `spatial/morton`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/morton.wesl.j2" title="View the template src/shaders/spatial/morton.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl" title="View shaders/spatial/morton.wesl on GitHub">Source</a></p>
 
 Morton ([Z-order](https://en.wikipedia.org/wiki/Z-order_curve)) codes for points in a bounding box.
 
@@ -2123,7 +2123,7 @@ Pass `offset` as cell counts along each axis, encoded with
 
 ## Module `spatial/neighbourhood`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/neighbourhood.wesl.j2" title="View the template src/shaders/spatial/neighbourhood.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl" title="View shaders/spatial/neighbourhood.wesl on GitHub">Source</a></p>
 
 Visit the cells around a query point, for neighbour searches on a uniform
 grid.

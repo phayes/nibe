@@ -2,7 +2,7 @@
 
 # collections
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections.wesl.j2" title="View the template src/shaders/collections.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections.wesl" title="View shaders/collections.wesl on GitHub">Source</a></p>
 
 Collections and helpers for storing, finding and allocating items:
 
@@ -25,7 +25,7 @@ Collections and helpers for storing, finding and allocating items:
 
 ## Module `collections/bitset`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/bitset.wesl.j2" title="View the template src/shaders/collections/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/bitset.wesl" title="View shaders/collections/bitset.wesl on GitHub">Source</a></p>
 
 Store membership flags or track free slots with one bit per item. A bitset
 is an array of words that you allocate and initialize; this module lays out
@@ -372,7 +372,7 @@ public fn bitset_word_index(first_word: u32, bit: u32) -> u32
 
 ## Module `collections/csr`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/csr.wesl.j2" title="View the template src/shaders/collections/csr.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/csr.wesl" title="View shaders/collections/csr.wesl on GitHub">Source</a></p>
 
 Rows of a [compressed sparse row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29) (CSR) structure stored in buffers you own.
 
@@ -529,7 +529,7 @@ public fn csr_row_length(row: CsrRow) -> u32
 
 ## Module `collections/device/bitset`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/bitset.wesl.j2" title="View the template src/shaders/collections/device/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/bitset.wesl" title="View shaders/collections/device/bitset.wesl on GitHub">Source</a></p>
 
 Share a bitset in a storage buffer between invocations of any workgroups,
 using atomic operations to set, clear and claim bits. Use it for membership
@@ -886,7 +886,7 @@ public fn bitset_try_set(words: ptr<storage, array<atomic<u32>>, read_write>, fi
 
 ## Module `collections/device/hash_map`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/hash_map.wesl.j2" title="View the template src/shaders/collections/device/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl" title="View shaders/collections/device/hash_map.wesl on GitHub">Source</a></p>
 
 Store `u32` keys and their values in a GPU storage buffer, with concurrent
 insertion and lookup from many workgroups. Use a map to associate each key
@@ -1836,7 +1836,7 @@ public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32
 
 ## Module `collections/device/id_counter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/id_counter.wesl.j2" title="View the template src/shaders/collections/device/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl" title="View shaders/collections/device/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs for items created by a compute shader, such as particles,
 mesh elements, or records appended to an output buffer. Use this module when
@@ -3019,7 +3019,7 @@ public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_wr
 
 ## Module `collections/hash_probe`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/hash_probe.wesl.j2" title="View the template src/shaders/collections/hash_probe.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/hash_probe.wesl" title="View shaders/collections/hash_probe.wesl on GitHub">Source</a></p>
 
 Probe sequences and entry offsets for [open-addressing](https://en.wikipedia.org/wiki/Open_addressing) [hash tables](https://en.wikipedia.org/wiki/Hash_table) stored in a
 buffer you own.
@@ -3307,7 +3307,7 @@ public fn probe_stride(key: u32) -> u32
 
 ## Module `collections/search`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/search.wesl.j2" title="View the template src/shaders/collections/search.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/search.wesl" title="View shaders/collections/search.wesl on GitHub">Source</a></p>
 
 Find values and insertion positions in sorted data with binary search.
 You supply the keys; the module keeps track of which index to examine next.
@@ -3854,7 +3854,7 @@ public fn sorted_search_upper_step_u32(search: SortedSearch, key: u32, value: u3
 
 ## Module `collections/workgroup/bitset` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/bitset.wesl.j2" title="View the template src/shaders/collections/workgroup/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/bitset.wesl" title="View shaders/collections/workgroup/bitset.wesl on GitHub">Source</a></p>
 
 Keep a bitset in the shared workgroup scratch memory of
 `workgroup::scratch`, shared by the invocations of one workgroup: create it, set, clear and claim bits from any invocation,
@@ -4206,7 +4206,7 @@ public fn bitset_try_set(flags: WorkgroupBitset, bit: u32) -> bool
 
 ## Module `collections/workgroup/hash_map` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/hash_map.wesl.j2" title="View the template src/shaders/collections/workgroup/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl" title="View shaders/collections/workgroup/hash_map.wesl on GitHub">Source</a></p>
 
 Map `u32` keys to `u32` values in the shared workgroup scratch memory of
 `workgroup::scratch`, shared by the invocations of one workgroup. Create a
@@ -4590,7 +4590,7 @@ public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 
 ## Module `collections/workgroup/id_counter` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/id_counter.wesl.j2" title="View the template src/shaders/collections/workgroup/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl" title="View shaders/collections/workgroup/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs within one workgroup from a counter in the shared
 workgroup scratch memory of `workgroup::scratch`. Create a counter, take IDs from any invocation, then
@@ -5572,7 +5572,7 @@ public fn id_counter_take_up_to(counter: WorkgroupIdCounter, count: u32) -> IdCo
 
 ## Module `collections/workgroup/raw/bitset` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/bitset.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/bitset.wesl" title="View shaders/collections/workgroup/raw/bitset.wesl on GitHub">Source</a></p>
 
 Share a bitset in workgroup memory between the invocations of one
 workgroup, using atomic operations on words you pass in. Use it for flags or
@@ -5853,7 +5853,7 @@ public fn bitset_try_set(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 
 ## Module `collections/workgroup/raw/hash_map` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/hash_map.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl" title="View shaders/collections/workgroup/raw/hash_map.wesl on GitHub">Source</a></p>
 
 Store `u32` keys and their values in workgroup memory, shared by the
 invocations of one workgroup. Use it to remove duplicates within a
@@ -6571,7 +6571,7 @@ public fn hash_map_value_index(map: RawWorkgroupHashMap, slot: u32, word: u32) -
 
 ## Module `collections/workgroup/raw/id_counter` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/id_counter.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl" title="View shaders/collections/workgroup/raw/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs within one workgroup from a counter in workgroup memory.
 Invocations reserve consecutive ranges of `u32` IDs, up to a capacity you

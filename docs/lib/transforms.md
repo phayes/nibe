@@ -4,7 +4,7 @@
 
 ## Module `transforms/affine`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/affine.wesl.j2" title="View the template src/shaders/transforms/affine.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl" title="View shaders/transforms/affine.wesl on GitHub">Source</a></p>
 
 [Affine transforms](https://en.wikipedia.org/wiki/Affine_transformation) of points, directions and normals: a compact
 [scale–rotation–translation transform](https://en.wikipedia.org/wiki/Similarity_%28geometry%29), packed 3×4 rows, inverses of 4×4
@@ -507,7 +507,7 @@ public fn transform_normal(m: mat3x3f, n: vec3f) -> vec3f
 
 ## Module `transforms/coordinates`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/coordinates.wesl.j2" title="View the template src/shaders/transforms/coordinates.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl" title="View shaders/transforms/coordinates.wesl on GitHub">Source</a></p>
 
 Conversions between Cartesian coordinates and [spherical](https://en.wikipedia.org/wiki/Spherical_coordinate_system) or
 [cylindrical](https://en.wikipedia.org/wiki/Cylindrical_coordinate_system) coordinates, both about the +y axis.
@@ -730,7 +730,7 @@ public fn spherical_to_cartesian(s: vec3f) -> vec3f
 
 ## Module `transforms/frame`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/frame.wesl.j2" title="View the template src/shaders/transforms/frame.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl" title="View shaders/transforms/frame.wesl on GitHub">Source</a></p>
 
 [Orthonormal frames](https://en.wikipedia.org/wiki/Orthonormal_basis): three perpendicular unit vectors built from one or two
 directions.
@@ -917,7 +917,7 @@ public fn tangent_frame(normal: vec3f, tangent: vec4f) -> mat3x3f
 
 ## Module `transforms/projection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/projection.wesl.j2" title="View the template src/shaders/transforms/projection.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl" title="View shaders/transforms/projection.wesl on GitHub">Source</a></p>
 
 Camera projection: [perspective](https://en.wikipedia.org/wiki/3D_projection#Perspective_projection) and [orthographic](https://en.wikipedia.org/wiki/Orthographic_projection) matrices, linear depth,
 world units per pixel, screen UVs, and [motion vectors](https://en.wikipedia.org/wiki/Motion_estimation).
@@ -1296,7 +1296,7 @@ public fn world_units_per_pixel(clip_from_view: mat4x4f, clip_w: f32, viewport_w
 
 ## Module `transforms/quaternion`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/quaternion.wesl.j2" title="View the template src/shaders/transforms/quaternion.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl" title="View shaders/transforms/quaternion.wesl on GitHub">Source</a></p>
 
 Rotation [quaternions](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation) stored as `vec4f` in XYZW order: `xyz` is the vector
 part and `w` the scalar part.
@@ -1781,7 +1781,7 @@ public fn quat_to_mat3(q: vec4f) -> mat3x3f
 
 ## Module `transforms/rotation`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/transforms/rotation.wesl.j2" title="View the template src/shaders/transforms/rotation.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl" title="View shaders/transforms/rotation.wesl on GitHub">Source</a></p>
 
 Rotations of vectors and [rotation matrices](https://en.wikipedia.org/wiki/Rotation_matrix), in 2D and about an axis in 3D.
 

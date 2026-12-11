@@ -4,7 +4,7 @@
 
 ## Module `collectives/allocate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/allocate.wesl.j2" title="View the template src/shaders/collectives/allocate.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl" title="View shaders/collectives/allocate.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that give each lane its own range of output slots.
 
@@ -228,7 +228,7 @@ public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAll
 
 ## Module `collectives/broadcast`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/broadcast.wesl.j2" title="View the template src/shaders/collectives/broadcast.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl" title="View shaders/collectives/broadcast.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that share one lane's value with every lane.
 
@@ -457,7 +457,7 @@ Every bit of `value` arrives unchanged.
 
 ## Module `collectives/histogram` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/histogram.wesl.j2" title="View the template src/shaders/collectives/histogram.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl" title="View shaders/collectives/histogram.wesl on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin, with the histogram kept in
@@ -852,7 +852,7 @@ public fn histogram_release(h: WorkgroupHistogram, ctx: WorkgroupContext) -> boo
 
 ## Module `collectives/raw/histogram` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/raw/histogram.wesl.j2" title="View the template src/shaders/collectives/raw/histogram.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl" title="View shaders/collectives/raw/histogram.wesl on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin. Typical uses include counting
@@ -1489,7 +1489,7 @@ public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 
 ## Module `collectives/reduce`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/reduce.wesl.j2" title="View the template src/shaders/collectives/reduce.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl" title="View shaders/collectives/reduce.wesl on GitHub">Source</a></p>
 
 Combine one number from each invocation (lane) in a workgroup into one result.
 
@@ -4254,7 +4254,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32
 
 ## Module `collectives/scan`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/scan.wesl.j2" title="View the template src/shaders/collectives/scan.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl" title="View shaders/collectives/scan.wesl on GitHub">Source</a></p>
 
 [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 Each invocation (lane) receives the running value at its own position.
@@ -6533,7 +6533,7 @@ public fn inclusive_scan_sum_total(value: u32, ctx: WorkgroupContext) -> ScanTot
 
 ## Module `collectives/search`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/search.wesl.j2" title="View the template src/shaders/collectives/search.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl" title="View shaders/collectives/search.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that search sorted data together for one shared
 value: every invocation (lane) of a workgroup loads a different key in each
@@ -6917,7 +6917,7 @@ public fn workgroup_search_upper_step_u32(search: SortedSearch, key: u32, value:
 
 ## Module `collectives/segmented`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/segmented.wesl.j2" title="View the template src/shaders/collectives/segmented.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl" title="View shaders/collectives/segmented.wesl on GitHub">Source</a></p>
 
 Running sums, minimums and maximums that restart at each segment of a
 workgroup, and each segment's total.
@@ -7922,7 +7922,7 @@ Integer sums wrap modulo $`2^{32}`$.
 
 ## Module `collectives/sort`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/sort.wesl.j2" title="View the template src/shaders/collectives/sort.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl" title="View shaders/collectives/sort.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that place each lane's key in [stable](https://en.wikipedia.org/wiki/Sorting_algorithm#Stability) sorted order.
 
@@ -8394,7 +8394,7 @@ public fn sort_segment(src: ptr<storage, array<u32>, read_write>, src_first: u32
 
 ## Module `collectives/vote`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/vote.wesl.j2" title="View the template src/shaders/collectives/vote.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl" title="View shaders/collectives/vote.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that combine a `bool` from every lane.
 

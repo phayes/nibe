@@ -4,7 +4,7 @@
 
 ## Module `animation/easing`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/animation/easing.wesl.j2" title="View the template src/shaders/animation/easing.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl" title="View shaders/animation/easing.wesl on GitHub">Source</a></p>
 
 Easing curves that control animation progress.
 

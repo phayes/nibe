@@ -2,7 +2,7 @@
 
 # dispatch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/dispatch.wesl.j2" title="View the template src/shaders/dispatch.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl" title="View shaders/dispatch.wesl on GitHub">Source</a></p>
 
 Distribute a one-dimensional list of items across a compute dispatch.
 

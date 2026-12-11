@@ -4,7 +4,7 @@
 
 ## Module `encoding/octahedral`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/octahedral.wesl.j2" title="View the template src/shaders/encoding/octahedral.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl" title="View shaders/encoding/octahedral.wesl on GitHub">Source</a></p>
 
 Store a 3D direction, such as a [surface normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), as two coordinates or one `u32`.
 
@@ -408,7 +408,7 @@ public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f
 
 ## Module `encoding/pack`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/pack.wesl.j2" title="View the template src/shaders/encoding/pack.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl" title="View shaders/encoding/pack.wesl on GitHub">Source</a></p>
 
 Pack values into one `u32` word for two storage patterns: keeping the longest
 of many vectors with `atomicMax`, and storing a value together with an earlier
@@ -791,7 +791,7 @@ direction.
 
 ## Module `encoding/quantize`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/quantize.wesl.j2" title="View the template src/shaders/encoding/quantize.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/quantize.wesl" title="View shaders/encoding/quantize.wesl on GitHub">Source</a></p>
 
 Store values in [0, 1] or [-1, 1] as small integer codes, optionally packed
 into one `u32`.
@@ -1461,7 +1461,7 @@ For example, with `bits` of
 
 ## Module `encoding/texture_format`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/encoding/texture_format.wesl.j2" title="View the template src/shaders/encoding/texture_format.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl" title="View shaders/encoding/texture_format.wesl on GitHub">Source</a></p>
 
 Pack colours and other small vectors into one `u32` word with the bit layout
 of a WebGPU texture format, and unpack them again.

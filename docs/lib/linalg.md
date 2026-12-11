@@ -4,7 +4,7 @@
 
 ## Module `linalg/matrix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/linalg/matrix.wesl.j2" title="View the template src/shaders/linalg/matrix.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl" title="View shaders/linalg/matrix.wesl on GitHub">Source</a></p>
 
 Matrix operations that WGSL lacks: [inverse](https://en.wikipedia.org/wiki/Invertible_matrix), [cofactor](https://en.wikipedia.org/wiki/Minor_%28linear_algebra%29#Cofactor_expansion_of_the_determinant) and [adjugate](https://en.wikipedia.org/wiki/Adjugate_matrix) matrices,
 [outer products](https://en.wikipedia.org/wiki/Outer_product), and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).

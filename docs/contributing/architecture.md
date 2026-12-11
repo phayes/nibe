@@ -63,8 +63,8 @@ combines source `///` and `//!` comments with family and type or dimension metad
 the `variant()` template helper, then writes a deterministic Markdown reference
 under `docs/lib/`. Each module lists its constants, pipeline overrides and type
 aliases, then its structs, then its functions. Common paragraphs appear once per family; type-specific paragraphs
-remain with their variants. Each module links to its template on GitHub, each
-family to the line of its first version in the generated `shaders/` module, and
+remain with their variants. Each module links to its generated `shaders/` module on GitHub, each
+family to the line of its first version there, and
 each variant to its own line there. The links point at `master`.
 See [documenting function families](writing_shaders.md#group-variants),
 [documenting structs](writing_shaders.md#document-fields) and

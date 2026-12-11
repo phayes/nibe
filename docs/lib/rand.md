@@ -4,7 +4,7 @@
 
 ## Module `rand/distribution`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/distribution.wesl.j2" title="View the template src/shaders/rand/distribution.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl" title="View shaders/rand/distribution.wesl on GitHub">Source</a></p>
 
 Turn random bits into random values with a chosen distribution.
 
@@ -732,7 +732,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 
 ## Module `rand/pcg`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/pcg.wesl.j2" title="View the template src/shaders/rand/pcg.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl" title="View shaders/rand/pcg.wesl on GitHub">Source</a></p>
 
 [PCG32](https://en.wikipedia.org/wiki/Permuted_congruential_generator) produces a repeatable sequence of values, matching the reference C and C++
 `pcg32` generator, with a period of $`2^{64}`$ draws. Keep a [`Pcg32`](rand.md#rand-pcg--struct-pcg32) in a function-scope
@@ -1063,7 +1063,7 @@ public fn pcg32_next_range(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f3
 
 ## Module `rand/philox`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/philox.wesl.j2" title="View the template src/shaders/rand/philox.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl" title="View shaders/rand/philox.wesl on GitHub">Source</a></p>
 
 Philox4x32 counter-based random number generators, which turn a 128-bit counter and a
 64-bit key into four random `u32` values.
@@ -1199,7 +1199,7 @@ public fn philox4x32_7(counter: vec4u, key: vec2u) -> vec4u
 
 ## Module `rand/sample`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/sample.wesl.j2" title="View the template src/shaders/rand/sample.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl" title="View shaders/rand/sample.wesl on GitHub">Source</a></p>
 
 Map uniform random numbers in [0, 1) to points on shapes and to choices.
 
@@ -1576,7 +1576,7 @@ public fn triangle_weights(u: vec2f) -> vec3f
 
 ## Module `rand/sequence`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/sequence.wesl.j2" title="View the template src/shaders/rand/sequence.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl" title="View shaders/rand/sequence.wesl on GitHub">Source</a></p>
 
 [Low-discrepancy sequences](https://en.wikipedia.org/wiki/Low-discrepancy_sequence) cover [0, 1) more evenly than random points, for sample
 patterns, jitter and [numerical integration](https://en.wikipedia.org/wiki/Quasi-Monte_Carlo_method). Each sample index gives a repeatable point.

@@ -4,7 +4,7 @@
 
 ## Module `geom/barycentric`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/barycentric.wesl.j2" title="View the template src/shaders/geom/barycentric.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl" title="View shaders/geom/barycentric.wesl on GitHub">Source</a></p>
 
 [Barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system): where a point lies relative to a triangle's
 corners, and values interpolated across the triangle.
@@ -273,7 +273,7 @@ public fn triangle_height(p: vec2f, a: vec2f, b: vec2f, c: vec2f, heights: vec3f
 
 ## Module `geom/box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/box.wesl.j2" title="View the template src/shaders/geom/box.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl" title="View shaders/geom/box.wesl on GitHub">Source</a></p>
 
 Boxes in 2D and 3D, also known as [axis-aligned bounding boxes](https://en.wikipedia.org/wiki/Minimum_bounding_box#Axis-aligned_minimum_bounding_box) (AABBs):
 build them, combine them, and test points, other boxes, and [rays](https://en.wikipedia.org/wiki/Ray_casting)
@@ -1939,7 +1939,7 @@ public fn box_union_3d_u32(a: Box_3d_u32, b: Box_3d_u32) -> Box_3d_u32
 
 ## Module `geom/circle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/circle.wesl.j2" title="View the template src/shaders/geom/circle.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl" title="View shaders/geom/circle.wesl on GitHub">Source</a></p>
 
 Circles in 2D: test them against points, each other, boxes, and rays.
 
@@ -2320,7 +2320,7 @@ touching circles from separated ones.
 
 ## Module `geom/circumcircle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/circumcircle.wesl.j2" title="View the template src/shaders/geom/circumcircle.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl" title="View shaders/geom/circumcircle.wesl on GitHub">Source</a></p>
 
 The [circumcircle](https://en.wikipedia.org/wiki/Circumcircle) of a triangle: the circle through its three corners.
 
@@ -2444,7 +2444,7 @@ large.
 
 ## Module `geom/delaunay`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/delaunay.wesl.j2" title="View the template src/shaders/geom/delaunay.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/delaunay.wesl" title="View shaders/geom/delaunay.wesl on GitHub">Source</a></p>
 
 Edge-flip test for [Delaunay triangulations](https://en.wikipedia.org/wiki/Delaunay_triangulation) of [triangle meshes](https://en.wikipedia.org/wiki/Triangle_mesh).
 
@@ -2502,7 +2502,7 @@ public fn delaunay_flip_needed(a: vec3f, b: vec3f, c: vec3f, d: vec3f, tan_toler
 
 ## Module `geom/frustum`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/frustum.wesl.j2" title="View the template src/shaders/geom/frustum.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl" title="View shaders/geom/frustum.wesl on GitHub">Source</a></p>
 
 Test whether spheres or boxes may be visible to a camera, using the six
 planes of its view frustum.
@@ -3064,7 +3064,7 @@ public fn frustum_overlaps_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 
 ## Module `geom/line`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/line.wesl.j2" title="View the template src/shaders/geom/line.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl" title="View shaders/geom/line.wesl on GitHub">Source</a></p>
 
 Infinite lines through two points: where two 2D lines cross, and how far a
 point is from a line.
@@ -3267,7 +3267,7 @@ public fn line_signed_distance(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 ## Module `geom/plane`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/plane.wesl.j2" title="View the template src/shaders/geom/plane.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl" title="View shaders/geom/plane.wesl on GitHub">Source</a></p>
 
 Create 3D planes, measure signed distances, find closest points, and
 intersect rays with planes.
@@ -3670,7 +3670,7 @@ public fn plane_transform(plane: Plane, linear: mat3x3f, translation: vec3f) -> 
 
 ## Module `geom/predicates`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/predicates.wesl.j2" title="View the template src/shaders/geom/predicates.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl" title="View shaders/geom/predicates.wesl on GitHub">Source</a></p>
 
 Orientation, incircle and insphere tests: which side of a line or plane a
 point lies on, and whether a point lies inside a circle through three others
@@ -3969,7 +3969,7 @@ public fn orient3d_grid(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32
 
 ## Module `geom/segment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/segment.wesl.j2" title="View the template src/shaders/geom/segment.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl" title="View shaders/geom/segment.wesl on GitHub">Source</a></p>
 
 Line segments: the closest point to a point, the closest points between two
 segments, and where two 2D segments intersect.
@@ -4348,7 +4348,7 @@ public fn segments_intersect_grid(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i) ->
 
 ## Module `geom/sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/sphere.wesl.j2" title="View the template src/shaders/geom/sphere.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl" title="View shaders/geom/sphere.wesl on GitHub">Source</a></p>
 
 Spheres in 3D: test them against points, each other, boxes, and rays.
 
@@ -4729,7 +4729,7 @@ touching spheres from separated ones.
 
 ## Module `geom/triangle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/geom/triangle.wesl.j2" title="View the template src/shaders/geom/triangle.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl" title="View shaders/geom/triangle.wesl on GitHub">Source</a></p>
 
 [Centroid](https://en.wikipedia.org/wiki/Centroid), area, [normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), and corner angles of a triangle given by its three
 corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.

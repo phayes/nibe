@@ -100,9 +100,9 @@ fn source_links_point_at_each_declaration_in_the_generated_module() {
     let lines: Vec<_> = generated.lines().collect();
     let base = "https://github.com/phayes/nibe/blob/master/";
 
-    // The module links to its template, which exists.
+    // The module links to its generated shader as a whole, not to a line.
     assert!(page.contains(&format!(
-        "## Module `math/example`\n\n<p class=\"nibe-source\"><a href=\"{base}src/shaders/math/example.wesl.j2\""
+        "## Module `math/example`\n\n<p class=\"nibe-source\"><a href=\"{base}shaders/math/example.wesl\""
     )));
 
     // Each variant links to the line where its declaration, attributes
@@ -167,8 +167,8 @@ fn parent_module_introduces_its_own_section_before_children() {
     success(run(repo.path(), "doc"));
     let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
     assert!(page.contains(
-        "# math (unstable)\n\n<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/src/shaders/math.wesl.j2\" \
-         title=\"View the template src/shaders/math.wesl.j2 on GitHub\">Source</a></p>\n\n\
+        "# math (unstable)\n\n<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/shaders/math.wesl\" \
+         title=\"View shaders/math.wesl on GitHub\">Source</a></p>\n\n\
          Parent introduction.\n\nPackage may move."
     ));
     assert!(
@@ -391,7 +391,7 @@ public fn steady() -> u32 { return 2u; }
     let warning = "**Unstable API:** may change incompatibly in any release.";
     // The tag line and the blank line after it are gone; the warning stays.
     assert!(!page.contains("@unstable"));
-    let template = "<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/src/shaders/math/example.wesl.j2\" title=\"View the template src/shaders/math/example.wesl.j2 on GitHub\">Source</a></p>";
+    let template = "<p class=\"nibe-source\"><a href=\"https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl\" title=\"View shaders/math/example.wesl on GitHub\">Source</a></p>";
     assert!(page.contains(&format!(
         "## Module `math/example` (unstable)\n\n{template}\n\nModule introduction.\n\n{warning} Module reason.\n\nMore introduction.\n"
     )));
@@ -485,7 +485,7 @@ public struct Plain { a: u32, b: vec3f }
 
 ## Module `math/example`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/example.wesl.j2" title="View the template src/shaders/math/example.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl" title="View shaders/math/example.wesl on GitHub">Source</a></p>
 
 <div id="math-example--struct-plain"></div>
 
