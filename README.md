@@ -48,7 +48,7 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 
 ## AI Use
 
-Nibe makes heavy use of agentic-coding, but aims to avoid the pitfalls of "vibe-coding". We're still in the process of discovering the right balance between agent-led implementation, human-led architectural design, rigorous code review, and good software engineering practices. Regardless of the methods, the end-goal remains an extremely well-engineered, well-tested, robust, pleasent-to-use WESL package with good APIs and solid documentation. We expect to make mistakes and revise our approach here as part of this discovery process - please bear with us in this learning process.
+Nibe makes heavy use of agentic-coding, but aims to avoid the pitfalls of "vibe-coding". We're still in the process of discovering the right balance between agent-led implementation, human-led architectural design, rigorous code review, and good software engineering practices. Regardless of the methods, the end-goal remains an extremely well-engineered, well-tested, robust, pleasant-to-use WESL package with good APIs and solid documentation. We expect to make mistakes and revise our approach here as part of this discovery process - please bear with us in this learning process.
 
 A 1.0 version will not be released until we are totally satisfied with the quality of this project.
 
