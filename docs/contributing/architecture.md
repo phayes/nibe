@@ -113,9 +113,9 @@ on Mesa's lavapipe, a software Vulkan driver that executes on the CPU, selected
 with `WGPU_BACKEND=vulkan`. Passing CI establishes correctness on that one
 adapter only.
 
-Branch pushes and pull requests run each workflow only when files it depends
-on change; each workflow lists those paths in its `on:` section. Pushing a
-release tag such as `v1.0.0` runs every check regardless of what changed.
+The CI and Tint workflows do not run on pushes, pull requests or release tags.
+Start them by hand from the repository's Actions tab, or with
+`gh workflow run ci.yml` and `gh workflow run tint.yml`.
 
 ### Checking with Tint
 

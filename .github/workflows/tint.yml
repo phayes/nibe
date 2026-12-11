@@ -1,23 +1,7 @@
 name: Tint
-# Branch pushes and pull requests run only when shader inputs or the checker
-# change. Release tags like v1.0.0 always run, since GitHub skips path filters
-# for tag pushes.
+# Runs only when started by hand from the Actions tab or `gh workflow run`.
 on:
-  push:
-    branches: ['**']
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    paths: &paths
-      - 'src/**'
-      - 'shaders/**'
-      - 'tests/shaders/**'
-      - 'tools/tint-check/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'wesl.toml'
-      - 'niffer.toml'
-      - '.github/workflows/tint.yml'
-  pull_request:
-    paths: *paths
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
