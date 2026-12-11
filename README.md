@@ -76,7 +76,7 @@ Contributors should be open and honest about any AI use, and work with us constr
 | [Math](https://phayes.github.io/nibe/lib/math.html) | Constants, float comparison, rounding, and stable arithmetic, integer and wide-integer arithmetic, interpolation and smooth ramps, numerical functions, vector operations, and complex numbers. | ✅ |
 | [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, boundary index modes, alignment, and buffer layout utilities. | ✅ |
 | [Noise](https://phayes.github.io/nibe/lib/noise.html) | Gradient (Perlin), value, simplex, and cellular (Worley) noise, periodic noise, and fBm, ridged, turbulence, and domain-warp fractals. | ✅ |
-| Numerics | Root finding, numerical integration, optimization, and differential equation solvers. |  |
+| Numerics | Root finding and numerical integration. |  |
 | [Rand](https://phayes.github.io/nibe/lib/rand.html) | PCG32 and Philox generators, probability distributions, shape sampling, and low-discrepancy sequences. | ✅ |
 | [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texel coordinates and mip sizes, boundary handling, filter weights for linear, B-spline, Catmull–Rom, and Mitchell–Netravali reconstruction, triplanar projection, texture interpolation, and importance sampling. | 🚧 |
 | [SDF](https://phayes.github.io/nibe/lib/sdf.html) | Signed distance primitives, operators that combine (including smooth unions), round, repeat, and mirror them, distance gradients, and antialiased fill and stroke coverage. | 🚧 |

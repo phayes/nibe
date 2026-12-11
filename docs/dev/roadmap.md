@@ -616,7 +616,7 @@ mesh-specific and stay in MOPMesh.
 
     Remaining:
 
-    - numerics — Root finding, numerical integration, optimization and differential equation solvers.
+    - numerics — Root finding and numerical integration.
     - signal — Fourier transforms, convolution and correlation. Window
       functions are done in `signal::window`.
     - curve — Follow-ups to `curve::bezier_patch`:
@@ -750,8 +750,7 @@ mesh-specific and stay in MOPMesh.
 
     **signal —** Fourier transforms, convolution and window functions.
 
-    **numerics —** Root finding, integration, optimization and differential
-    equation solvers.
+    **numerics —** Root finding and numerical integration.
 
     **colour —** Colour spaces, gamma, luminance, blending and tone mapping.
 
