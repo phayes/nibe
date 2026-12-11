@@ -963,7 +963,7 @@ detect that.
 
 ### approx_eq
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L415" title="View the first implementation of approx_eq on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L373" title="View the first implementation of approx_eq on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies
 `|a - b| <= max(abs_tol, rel_tol * max(|a|, |b|))`.
@@ -974,13 +974,10 @@ give `abs_tol` a small positive value when values can be close to zero.
 Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 
 Positive and negative zero compare equal. A component where `a` or `b`
-holds the bits of a NaN or an infinity never matches, on backends that
-compile with fast math too.
+are NaN or infinity never match.
 
-Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled. The comparison may report a match for values that would differ if
-rounded separately: the compiler can combine an argument's expression with
-the comparison's arithmetic. See
+Known issue: With fast math enabled (default on Metal through wgpu),
+The comparison may report a match differently when values are close to the tolerance. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="approx_eq" data-axes="type">
@@ -989,7 +986,7 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L415" title="View approx_eq_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L373" title="View approx_eq_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1002,7 +999,7 @@ public fn approx_eq_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L439" title="View approx_eq_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L394" title="View approx_eq_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1015,7 +1012,7 @@ public fn approx_eq_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -> boo
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L463" title="View approx_eq_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L415" title="View approx_eq_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1028,7 +1025,7 @@ public fn approx_eq_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> boo
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L487" title="View approx_eq_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L436" title="View approx_eq_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1041,7 +1038,7 @@ public fn approx_eq_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -> boo
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L511" title="View approx_eq_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L457" title="View approx_eq_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1054,7 +1051,7 @@ public fn approx_eq_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L536" title="View approx_eq_mat2x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L479" title="View approx_eq_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1067,7 +1064,7 @@ public fn approx_eq_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L561" title="View approx_eq_mat2x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L501" title="View approx_eq_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1080,7 +1077,7 @@ public fn approx_eq_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L586" title="View approx_eq_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L523" title="View approx_eq_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1093,7 +1090,7 @@ public fn approx_eq_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L612" title="View approx_eq_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L546" title="View approx_eq_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1106,7 +1103,7 @@ public fn approx_eq_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L638" title="View approx_eq_mat3x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L569" title="View approx_eq_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1119,7 +1116,7 @@ public fn approx_eq_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L664" title="View approx_eq_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L592" title="View approx_eq_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1132,7 +1129,7 @@ public fn approx_eq_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L691" title="View approx_eq_mat4x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L616" title="View approx_eq_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1145,7 +1142,7 @@ public fn approx_eq_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: f32) 
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L718" title="View approx_eq_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L640" title="View approx_eq_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1158,7 +1155,7 @@ public fn approx_eq_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: f32) 
 
 ### approx_eq_abs
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L743" title="View the first implementation of approx_eq_abs on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L662" title="View the first implementation of approx_eq_abs on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 
@@ -1167,13 +1164,10 @@ Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 Requires a finite nonnegative `tol`.
 
 Positive and negative zero compare equal. A component where `a` or `b`
-holds the bits of a NaN or an infinity never matches, on backends that
-compile with fast math too.
+are NaN or infinity never match.
 
-Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled. The comparison may report a match for values that would differ if
-rounded separately: the compiler can combine an argument's expression with
-the comparison's arithmetic. See
+Known issue: With fast math enabled (default on Metal through wgpu),
+The comparison may report a match differently when values are close to the tolerance. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="approx_eq_abs" data-axes="type">
@@ -1182,7 +1176,7 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L743" title="View approx_eq_abs_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L662" title="View approx_eq_abs_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1195,7 +1189,7 @@ public fn approx_eq_abs_f32(a: f32, b: f32, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L765" title="View approx_eq_abs_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L681" title="View approx_eq_abs_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1208,7 +1202,7 @@ public fn approx_eq_abs_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L787" title="View approx_eq_abs_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L700" title="View approx_eq_abs_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1221,7 +1215,7 @@ public fn approx_eq_abs_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L809" title="View approx_eq_abs_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L719" title="View approx_eq_abs_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1234,7 +1228,7 @@ public fn approx_eq_abs_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L831" title="View approx_eq_abs_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L738" title="View approx_eq_abs_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1247,7 +1241,7 @@ public fn approx_eq_abs_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L853" title="View approx_eq_abs_mat2x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L757" title="View approx_eq_abs_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1260,7 +1254,7 @@ public fn approx_eq_abs_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L875" title="View approx_eq_abs_mat2x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L776" title="View approx_eq_abs_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1273,7 +1267,7 @@ public fn approx_eq_abs_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L897" title="View approx_eq_abs_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L795" title="View approx_eq_abs_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1286,7 +1280,7 @@ public fn approx_eq_abs_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L919" title="View approx_eq_abs_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L814" title="View approx_eq_abs_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1299,7 +1293,7 @@ public fn approx_eq_abs_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L941" title="View approx_eq_abs_mat3x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L833" title="View approx_eq_abs_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1312,7 +1306,7 @@ public fn approx_eq_abs_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L963" title="View approx_eq_abs_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L852" title="View approx_eq_abs_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1325,7 +1319,7 @@ public fn approx_eq_abs_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L985" title="View approx_eq_abs_mat4x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L871" title="View approx_eq_abs_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1338,7 +1332,7 @@ public fn approx_eq_abs_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1007" title="View approx_eq_abs_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L890" title="View approx_eq_abs_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1351,18 +1345,15 @@ public fn approx_eq_abs_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 
 ### approx_eq_each
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L46" title="View the first implementation of approx_eq_each on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L43" title="View the first implementation of approx_eq_each on GitHub">Source</a></p>
 
 Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 
 Positive and negative zero compare equal. A component where `a` or `b`
-holds the bits of a NaN or an infinity never matches, on backends that
-compile with fast math too.
+are NaN or infinity never match.
 
-Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled. The comparison may report a match for values that would differ if
-rounded separately: the compiler can combine an argument's expression with
-the comparison's arithmetic. See
+Known issue: With fast math enabled (default on Metal through wgpu),
+The comparison may report a match differently when values are close to the tolerance. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="approx_eq_each" data-axes="type">
@@ -1371,7 +1362,7 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L46" title="View approx_eq_each_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L43" title="View approx_eq_each_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1389,7 +1380,7 @@ Returns `true` when `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L72" title="View approx_eq_each_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L66" title="View approx_eq_each_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1407,7 +1398,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L99" title="View approx_eq_each_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L90" title="View approx_eq_each_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1425,7 +1416,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L126" title="View approx_eq_each_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L114" title="View approx_eq_each_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1443,7 +1434,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L154" title="View approx_eq_each_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L139" title="View approx_eq_each_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1462,7 +1453,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L182" title="View approx_eq_each_mat2x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L164" title="View approx_eq_each_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1481,7 +1472,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L210" title="View approx_eq_each_mat2x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L189" title="View approx_eq_each_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1500,7 +1491,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L238" title="View approx_eq_each_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L214" title="View approx_eq_each_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1519,7 +1510,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L267" title="View approx_eq_each_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L240" title="View approx_eq_each_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1538,7 +1529,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L296" title="View approx_eq_each_mat3x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L266" title="View approx_eq_each_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1557,7 +1548,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L325" title="View approx_eq_each_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L292" title="View approx_eq_each_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1576,7 +1567,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L355" title="View approx_eq_each_mat4x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L319" title="View approx_eq_each_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1595,7 +1586,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L385" title="View approx_eq_each_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L346" title="View approx_eq_each_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1614,7 +1605,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 ### approx_eq_rel
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1032" title="View the first implementation of approx_eq_rel on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L912" title="View the first implementation of approx_eq_rel on GitHub">Source</a></p>
 
 Returns `true` when every component of `a` and `b` satisfies
 `|a - b| <= tol * max(|a|, |b|)`.
@@ -1626,13 +1617,10 @@ zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero
 Requires a `tol` from `0` to `1` inclusive.
 
 Positive and negative zero compare equal. A component where `a` or `b`
-holds the bits of a NaN or an infinity never matches, on backends that
-compile with fast math too.
+are NaN or infinity never match.
 
-Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled. The comparison may report a match for values that would differ if
-rounded separately: the compiler can combine an argument's expression with
-the comparison's arithmetic. See
+Known issue: With fast math enabled (default on Metal through wgpu),
+The comparison may report a match differently when values are close to the tolerance. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="approx_eq_rel" data-axes="type">
@@ -1641,7 +1629,7 @@ the comparison's arithmetic. See
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1032" title="View approx_eq_rel_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L912" title="View approx_eq_rel_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1654,7 +1642,7 @@ public fn approx_eq_rel_f32(a: f32, b: f32, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1057" title="View approx_eq_rel_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L934" title="View approx_eq_rel_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1667,7 +1655,7 @@ public fn approx_eq_rel_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1082" title="View approx_eq_rel_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L956" title="View approx_eq_rel_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1680,7 +1668,7 @@ public fn approx_eq_rel_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1107" title="View approx_eq_rel_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L978" title="View approx_eq_rel_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1693,7 +1681,7 @@ public fn approx_eq_rel_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1132" title="View approx_eq_rel_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1000" title="View approx_eq_rel_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1706,7 +1694,7 @@ public fn approx_eq_rel_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1157" title="View approx_eq_rel_mat2x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1022" title="View approx_eq_rel_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1719,7 +1707,7 @@ public fn approx_eq_rel_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1182" title="View approx_eq_rel_mat2x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1044" title="View approx_eq_rel_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1732,7 +1720,7 @@ public fn approx_eq_rel_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1207" title="View approx_eq_rel_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1066" title="View approx_eq_rel_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1745,7 +1733,7 @@ public fn approx_eq_rel_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1232" title="View approx_eq_rel_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1088" title="View approx_eq_rel_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1758,7 +1746,7 @@ public fn approx_eq_rel_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1257" title="View approx_eq_rel_mat3x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1110" title="View approx_eq_rel_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1771,7 +1759,7 @@ public fn approx_eq_rel_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1282" title="View approx_eq_rel_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1132" title="View approx_eq_rel_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1784,7 +1772,7 @@ public fn approx_eq_rel_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1307" title="View approx_eq_rel_mat4x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1154" title="View approx_eq_rel_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1797,7 +1785,7 @@ public fn approx_eq_rel_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1332" title="View approx_eq_rel_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L1176" title="View approx_eq_rel_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1816,33 +1804,30 @@ Reciprocals and division with a fallback for zero or very small divisors.
 
 `recip_or` computes `1 / value`, and `div_or` computes
 `numerator / denominator`. Both use your chosen fallback when the divisor's
-magnitude is below 2^-126 (about 1.18e-38). The `recip_or_zero` and
-`div_or_zero` versions use zero as the fallback.
-These functions support `f32` scalars and vectors, handling each vector
-component independently.
+magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
+This includes zero of either sign and all subnormals. A magnitude of exactly
+2^-126 uses division. The `recip_or_zero` and `div_or_zero` versions use zero
+as the fallback; a supplied `fallback` must be finite and is returned unchanged.
+
+These functions support `f32` scalars and vectors. Vectors operate component
+by component, using the matching divisor and fallback components.
+
+When division is used, reciprocals have magnitude at most 2^126 (about
+8.5e37), so they cannot overflow. For `div_or` and `div_or_zero`, you must
+keep the quotient within the finite `f32` range (up to about 3.4e38 in
+magnitude). Quotient overflow is not checked and does not trigger the
+fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
+
+WGSL division allows an error of up to 2.5 ULP (units in the last place)
+for divisor magnitudes in [2^-126, 2^126]. Above 2^126, WGSL provides no
+accuracy bound; reciprocals are subnormal and may become zero.
 
 ### div_or
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L216" title="View the first implementation of div_or on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L97" title="View the first implementation of div_or on GitHub">Source</a></p>
 
 Returns `numerator / denominator`, using `fallback` wherever the
 denominator is too small.
-
-`fallback` must be finite and is returned unchanged when used.
-
-A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-`f32`) uses the fallback. This includes zero of either sign and all
-subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division.
-
-Wherever division is used, you must keep the quotient within the finite
-`f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-overflows even though its denominator passes the check.
-
-WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-accuracy bound.
 
 <div class="nibe-variants" data-family="div_or" data-axes="type">
 
@@ -1850,7 +1835,7 @@ accuracy bound.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L216" title="View div_or_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L97" title="View div_or_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1863,15 +1848,12 @@ public fn div_or_f32(numerator: f32, denominator: f32, fallback: f32) -> f32
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L248" title="View div_or_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L110" title="View div_or_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_vec2f(numerator: vec2f, denominator: vec2f, fallback: vec2f) -> vec2f
 ```
-
-Divides each component using the matching component of `denominator`
-or returns the matching component of `fallback`.
 
 </div>
 
@@ -1879,15 +1861,12 @@ or returns the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L280" title="View div_or_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L123" title="View div_or_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_vec3f(numerator: vec3f, denominator: vec3f, fallback: vec3f) -> vec3f
 ```
-
-Divides each component using the matching component of `denominator`
-or returns the matching component of `fallback`.
 
 </div>
 
@@ -1895,15 +1874,12 @@ or returns the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L312" title="View div_or_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L136" title="View div_or_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_vec4f(numerator: vec4f, denominator: vec4f, fallback: vec4f) -> vec4f
 ```
-
-Divides each component using the matching component of `denominator`
-or returns the matching component of `fallback`.
 
 </div>
 
@@ -1911,24 +1887,10 @@ or returns the matching component of `fallback`.
 
 ### div_or_zero
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L339" title="View the first implementation of div_or_zero on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L149" title="View the first implementation of div_or_zero on GitHub">Source</a></p>
 
 Returns `numerator / denominator`, using zero wherever the denominator
 is too small.
-
-A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-`f32`) uses the fallback. This includes zero of either sign and all
-subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division.
-
-Wherever division is used, you must keep the quotient within the finite
-`f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-overflows even though its denominator passes the check.
-
-WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-accuracy bound.
 
 <div class="nibe-variants" data-family="div_or_zero" data-axes="type">
 
@@ -1936,7 +1898,7 @@ accuracy bound.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L339" title="View div_or_zero_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L149" title="View div_or_zero_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1949,14 +1911,12 @@ public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L364" title="View div_or_zero_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L158" title="View div_or_zero_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_zero_vec2f(numerator: vec2f, denominator: vec2f) -> vec2f
 ```
-
-Divides each component using the matching component of `denominator`.
 
 </div>
 
@@ -1964,14 +1924,12 @@ Divides each component using the matching component of `denominator`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L389" title="View div_or_zero_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L167" title="View div_or_zero_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_zero_vec3f(numerator: vec3f, denominator: vec3f) -> vec3f
 ```
-
-Divides each component using the matching component of `denominator`.
 
 </div>
 
@@ -1979,14 +1937,12 @@ Divides each component using the matching component of `denominator`.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_zero_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L414" title="View div_or_zero_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L176" title="View div_or_zero_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_zero_vec4f(numerator: vec4f, denominator: vec4f) -> vec4f
 ```
-
-Divides each component using the matching component of `denominator`.
 
 </div>
 
@@ -1994,23 +1950,9 @@ Divides each component using the matching component of `denominator`.
 
 ### recip_or
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L33" title="View the first implementation of recip_or on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L32" title="View the first implementation of recip_or on GitHub">Source</a></p>
 
 Returns `1 / value`, using `fallback` wherever `value` is too small.
-
-`fallback` must be finite and is returned unchanged when used.
-
-A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-`f32`) uses the fallback. This includes zero of either sign and all
-subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division.
-
-When division is used, the reciprocal's magnitude is at most 2^126
-(about 8.5e37), so it cannot overflow.
-
-For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 <div class="nibe-variants" data-family="recip_or" data-axes="type">
 
@@ -2018,7 +1960,7 @@ provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L33" title="View recip_or_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L32" title="View recip_or_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2031,14 +1973,12 @@ public fn recip_or_f32(value: f32, fallback: f32) -> f32
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L57" title="View recip_or_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L40" title="View recip_or_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f
 ```
-
-Works on each component separately, using the matching component of `fallback`.
 
 </div>
 
@@ -2046,14 +1986,12 @@ Works on each component separately, using the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L81" title="View recip_or_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L48" title="View recip_or_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
 ```
-
-Works on each component separately, using the matching component of `fallback`.
 
 </div>
 
@@ -2061,14 +1999,12 @@ Works on each component separately, using the matching component of `fallback`.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L105" title="View recip_or_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L56" title="View recip_or_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
 ```
-
-Works on each component separately, using the matching component of `fallback`.
 
 </div>
 
@@ -2076,21 +2012,9 @@ Works on each component separately, using the matching component of `fallback`.
 
 ### recip_or_zero
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L125" title="View the first implementation of recip_or_zero on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L64" title="View the first implementation of recip_or_zero on GitHub">Source</a></p>
 
 Returns `1 / value`, using zero wherever `value` is too small.
-
-A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-`f32`) uses the fallback. This includes zero of either sign and all
-subnormals: nonzero values smaller in magnitude than the smallest normal
-`f32`. A magnitude of exactly 2^-126 uses division.
-
-When division is used, the reciprocal's magnitude is at most 2^126
-(about 8.5e37), so it cannot overflow.
-
-For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 <div class="nibe-variants" data-family="recip_or_zero" data-axes="type">
 
@@ -2098,7 +2022,7 @@ provides no accuracy bound; the reciprocal is subnormal and may become zero.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L125" title="View recip_or_zero_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L64" title="View recip_or_zero_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2111,14 +2035,12 @@ public fn recip_or_zero_f32(value: f32) -> f32
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L147" title="View recip_or_zero_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L72" title="View recip_or_zero_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_zero_vec2f(value: vec2f) -> vec2f
 ```
-
-Works on each component separately.
 
 </div>
 
@@ -2126,14 +2048,12 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L169" title="View recip_or_zero_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L80" title="View recip_or_zero_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_zero_vec3f(value: vec3f) -> vec3f
 ```
-
-Works on each component separately.
 
 </div>
 
@@ -2141,14 +2061,12 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L191" title="View recip_or_zero_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L88" title="View recip_or_zero_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn recip_or_zero_vec4f(value: vec4f) -> vec4f
 ```
-
-Works on each component separately.
 
 </div>
 

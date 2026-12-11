@@ -3,30 +3,29 @@
 //!
 //! `recip_or` computes `1 / value`, and `div_or` computes
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
-//! magnitude is below 2^-126 (about 1.18e-38). The `recip_or_zero` and
-//! `div_or_zero` versions use zero as the fallback.
-//! These functions support `f32` scalars and vectors, handling each vector
-//! component independently.
+//! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
+//! This includes zero of either sign and all subnormals. A magnitude of exactly
+//! 2^-126 uses division. The `recip_or_zero` and `div_or_zero` versions use zero
+//! as the fallback; a supplied `fallback` must be finite and is returned unchanged.
+//!
+//! These functions support `f32` scalars and vectors. Vectors operate component
+//! by component, using the matching divisor and fallback components.
+//!
+//! When division is used, reciprocals have magnitude at most 2^126 (about
+//! 8.5e37), so they cannot overflow. For `div_or` and `div_or_zero`, you must
+//! keep the quotient within the finite `f32` range (up to about 3.4e38 in
+//! magnitude). Quotient overflow is not checked and does not trigger the
+//! fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
+//!
+//! WGSL division allows an error of up to 2.5 ULP (units in the last place)
+//! for divisor magnitudes in [2^-126, 2^126]. Above 2^126, WGSL provides no
+//! accuracy bound; reciprocals are subnormal and may become zero.
 
 // Smallest divisor magnitude accepted for division: 2^-126, the smallest
 // normal `f32`. Smaller magnitudes use the fallback instead.
 const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using `fallback` wherever `value` is too small.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
 /// @variant type=f32
@@ -36,22 +35,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using `fallback` wherever `value` is too small.
 ///
-/// Works on each component separately, using the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
-///
 /// @family recip_or
 /// @variant type=vec2f
 @must_use public fn recip_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f {
@@ -59,22 +42,6 @@ const min_divisor = 1.1754943508222875e-38;
 }
 
 /// Returns `1 / value`, using `fallback` wherever `value` is too small.
-///
-/// Works on each component separately, using the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or
 /// @variant type=vec3f
@@ -84,22 +51,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using `fallback` wherever `value` is too small.
 ///
-/// Works on each component separately, using the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
-///
 /// @family recip_or
 /// @variant type=vec4f
 @must_use public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f {
@@ -107,18 +58,6 @@ const min_divisor = 1.1754943508222875e-38;
 }
 
 /// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
 /// @variant type=f32
@@ -128,20 +67,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using zero wherever `value` is too small.
 ///
-/// Works on each component separately.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
-///
 /// @family recip_or_zero
 /// @variant type=vec2f
 @must_use public fn recip_or_zero_vec2f(value: vec2f) -> vec2f {
@@ -149,20 +74,6 @@ const min_divisor = 1.1754943508222875e-38;
 }
 
 /// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// Works on each component separately.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
 ///
 /// @family recip_or_zero
 /// @variant type=vec3f
@@ -172,20 +83,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `1 / value`, using zero wherever `value` is too small.
 ///
-/// Works on each component separately.
-///
-/// A `value` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// When division is used, the reciprocal's magnitude is at most 2^126
-/// (about 8.5e37), so it cannot overflow.
-///
-/// For divisor magnitudes in [2^-126, 2^126], WGSL division allows an error
-/// of up to 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Above 2^126, WGSL
-/// provides no accuracy bound; the reciprocal is subnormal and may become zero.
-///
 /// @family recip_or_zero
 /// @variant type=vec4f
 @must_use public fn recip_or_zero_vec4f(value: vec4f) -> vec4f {
@@ -194,22 +91,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `numerator / denominator`, using `fallback` wherever the
 /// denominator is too small.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=f32
@@ -224,25 +105,6 @@ const min_divisor = 1.1754943508222875e-38;
 /// Returns `numerator / denominator`, using `fallback` wherever the
 /// denominator is too small.
 ///
-/// Divides each component using the matching component of `denominator`
-/// or returns the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
-///
 /// @family div_or
 /// @variant type=vec2f
 @must_use public fn div_or_vec2f(numerator: vec2f, denominator: vec2f, fallback: vec2f) -> vec2f {
@@ -255,25 +117,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `numerator / denominator`, using `fallback` wherever the
 /// denominator is too small.
-///
-/// Divides each component using the matching component of `denominator`
-/// or returns the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
 ///
 /// @family div_or
 /// @variant type=vec3f
@@ -288,25 +131,6 @@ const min_divisor = 1.1754943508222875e-38;
 /// Returns `numerator / denominator`, using `fallback` wherever the
 /// denominator is too small.
 ///
-/// Divides each component using the matching component of `denominator`
-/// or returns the matching component of `fallback`.
-///
-/// `fallback` must be finite and is returned unchanged when used.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
-///
 /// @family div_or
 /// @variant type=vec4f
 @must_use public fn div_or_vec4f(numerator: vec4f, denominator: vec4f, fallback: vec4f) -> vec4f {
@@ -320,20 +144,6 @@ const min_divisor = 1.1754943508222875e-38;
 /// Returns `numerator / denominator`, using zero wherever the denominator
 /// is too small.
 ///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
-///
 /// @family div_or_zero
 /// @variant type=f32
 @must_use public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32 {
@@ -342,22 +152,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `numerator / denominator`, using zero wherever the denominator
 /// is too small.
-///
-/// Divides each component using the matching component of `denominator`.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=vec2f
@@ -368,22 +162,6 @@ const min_divisor = 1.1754943508222875e-38;
 /// Returns `numerator / denominator`, using zero wherever the denominator
 /// is too small.
 ///
-/// Divides each component using the matching component of `denominator`.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
-///
 /// @family div_or_zero
 /// @variant type=vec3f
 @must_use public fn div_or_zero_vec3f(numerator: vec3f, denominator: vec3f) -> vec3f {
@@ -392,22 +170,6 @@ const min_divisor = 1.1754943508222875e-38;
 
 /// Returns `numerator / denominator`, using zero wherever the denominator
 /// is too small.
-///
-/// Divides each component using the matching component of `denominator`.
-///
-/// A `denominator` magnitude below 2^-126 (about 1.18e-38, the smallest normal
-/// `f32`) uses the fallback. This includes zero of either sign and all
-/// subnormals: nonzero values smaller in magnitude than the smallest normal
-/// `f32`. A magnitude of exactly 2^-126 uses division.
-///
-/// Wherever division is used, you must keep the quotient within the finite
-/// `f32` range (up to about 3.4e38 in magnitude). Quotient overflow is not
-/// checked and does not trigger the fallback. For example, `1e30 / 1e-30`
-/// overflows even though its denominator passes the check.
-///
-/// WGSL division allows an error of up to 2.5 ULP when the divisor's magnitude
-/// is in [2^-126, 2^126]. For divisor magnitudes above 2^126, WGSL gives no
-/// accuracy bound.
 ///
 /// @family div_or_zero
 /// @variant type=vec4f
