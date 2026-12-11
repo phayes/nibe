@@ -1,9 +1,9 @@
 //! [Bit masks](https://en.wikipedia.org/wiki/Mask_%28computing%29), [rotation](https://en.wikipedia.org/wiki/Circular_shift), and [alignment](https://en.wikipedia.org/wiki/Data_structure_alignment) for unsigned integers.
 //!
-//! `low_mask` builds a mask of the lowest `n` bits. `rotate_left` and `rotate_right`
+//! [`low_mask`] builds a mask of the lowest `n` bits. [`rotate_left`] and [`rotate_right`]
 //! rotate bits, moving the bits shifted out of one end back in at the other.
-//! `align_down` and `align_up` round a value to a multiple of any nonzero
-//! alignment; `align_down_pow2` and `align_up_pow2` do the same faster when the
+//! [`align_down`] and [`align_up`] round a value to a multiple of any nonzero
+//! alignment; [`align_down_pow2`] and [`align_up_pow2`] do the same faster when the
 //! alignment is a [power of two](https://en.wikipedia.org/wiki/Power_of_two).
 //!
 //! Vectors operate component by component, so each component can use a
@@ -94,7 +94,7 @@ public fn rotate_right_{{ t.name }}(value: {{ t.wgsl }}, amount: {{ t.wgsl }}) -
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_down` for
+/// The caller must enforce the alignment precondition. Use [`align_down`] for
 /// alignments that are not powers of two.
 ///
 {{ variant("align_down_pow2", type=t) }}
@@ -116,7 +116,7 @@ public fn align_down_pow2_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_up` for
+/// The caller must enforce the alignment precondition. Use [`align_up`] for
 /// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -144,7 +144,7 @@ public fn align_up_pow2_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }
 {%- endif %}
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_down_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_down_pow2`] is cheaper when the alignment is a power of two.
 ///
 {{ variant("align_down", type=t) }}
 @must_use
@@ -166,7 +166,7 @@ public fn align_down_{{ t.name }}(value: {{ t.wgsl }}, alignment: {{ t.wgsl }}) 
 {%- endif %}
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_up_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_up_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result wraps modulo
 /// 2^32, giving a small value less than `alignment`. This happens only for values

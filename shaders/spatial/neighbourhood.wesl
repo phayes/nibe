@@ -8,11 +8,13 @@
 //! two ways to choose the cells:
 //!
 //! - **Any radius:** pass the box around the query sphere, `query - radius` to
-//!   `query + radius`, to `unbounded_grid_cell_range_3d` (or
-//!   `grid_cell_range_3d` for a bounded grid) and loop over the range.
+//!   `query + radius`, to
+//!   [`unbounded_grid_cell_range_3d`](nibe_gpu::spatial::grid::unbounded_grid_cell_range_3d)
+//!   (or [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d)
+//!   for a bounded grid) and loop over the range.
 //! - **A fixed block:** visit the query's cell and its neighbours, using
-//!   `neighbour_offset_2d` for the 9 cells of a 3x3 block or
-//!   `neighbour_offset_3d` for the 27 cells of a 3x3x3 block. On an unbounded
+//!   [`neighbour_offset_2d`] for the 9 cells of a 3x3 block or
+//!   [`neighbour_offset_3d`] for the 27 cells of a 3x3x3 block. On an unbounded
 //!   grid this finds every point within `radius` when
 //!   `radius + (m + cell_size) * 2^-20 <= cell_size`, where `m` is the largest
 //!   coordinate magnitude of the query and the points. Use the same

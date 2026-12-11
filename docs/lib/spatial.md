@@ -10,38 +10,43 @@ Find which cell of a [uniform grid](https://en.wikipedia.org/wiki/Regular_grid) 
 touches.
 
 The grid covers an [axis-aligned box](https://en.wikipedia.org/wiki/Minimum_bounding_box#Axis-aligned_minimum_bounding_box) from `low` to `high` and divides each
-axis into `cells_per_axis` equal cells. `grid_cell_2d` and `grid_cell_3d`
-return the cell's coordinates, from `0` at `low` to `cells_per_axis - 1` at
-`high`. Points outside the box map to the nearest cell on its edge.
+axis into `cells_per_axis` equal cells. [`grid_cell_2d`](spatial.md#spatial-grid--fn-grid_cell_2d) and
+[`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d) return the cell's coordinates, from `0` at `low` to
+`cells_per_axis - 1` at `high`. Points outside the box map to the nearest
+cell on its edge.
 
-`unbounded_grid_cell_2d` and `unbounded_grid_cell_3d` instead divide all of
-space into cells of a fixed size and return signed cell coordinates. Hash
+[`unbounded_grid_cell_2d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_2d) and [`unbounded_grid_cell_3d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_3d) instead divide all
+of space into cells of a fixed size and return signed cell coordinates. Hash
 those cells with `nibe_gpu::spatial::hash` to store data only for occupied
 cells.
 
-`grid_cell_range_2d`, `grid_cell_range_3d`, and their `unbounded_` versions
-return an integer box from `nibe_gpu::geom::box` containing the cells
-touched by a query box. Its `low` and `high` fields are cell coordinates:
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d), [`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d), and their `unbounded_`
+versions return an integer box from `nibe_gpu::geom::box` containing the
+cells touched by a query box. Its `low` and `high` fields are cell coordinates:
 visit every coordinate between them on each axis, including both ends.
 Use this range to search for nearby points; see
 `nibe_gpu::spatial::neighbourhood` for an example.
 
-To store per-cell data in a flat array, pass the cell to `flatten_2d` or
-`flatten_3d` in `nibe_gpu::memory::index`. To turn a point into a single
-sortable key, use `morton_code_2d` or `morton_code_3d` in
+To store per-cell data in a flat array, pass the cell to
+[`flatten_2d`](memory.md#memory-index--fn-flatten_2d) or
+[`flatten_3d`](memory.md#memory-index--fn-flatten_3d) in
+`nibe_gpu::memory::index`. To turn a point into a single sortable key, use
+[`morton_code_2d`](spatial.md#spatial-morton--fn-morton_code_2d) or
+[`morton_code_3d`](spatial.md#spatial-morton--fn-morton_code_3d) in
 `nibe_gpu::spatial::morton`.
 
 To group points by cell within one workgroup, count each point's flattened
 cell with the accumulating steps of `nibe_gpu::collectives::histogram`,
-then fill each cell's list with `histogram_claim`; that module's example
-builds such lists. Each cell takes two words of the histogram's pool: one for
-its count and one for its claim cursor.
+then fill each cell's list with
+[`histogram_claim`](collectives.md#collectives-histogram--fn-histogram_claim);
+that module's example builds such lists. Each cell takes two words of the
+histogram's pool: one for its count and one for its claim cursor.
 
 <div id="spatial-grid--fn-family-grid_cell"></div>
 
 ### grid_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L111" title="View the first implementation of grid_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L116" title="View the first implementation of grid_cell on GitHub">Source</a></p>
 
 Returns the cell containing `point` in a grid over the box from `low` to
 `high`, with `cells_per_axis` cells along each axis.
@@ -75,7 +80,7 @@ two-cell rounding limits near cell boundaries. Results at or beyond
 
 #### `nibe_gpu::spatial::grid::grid_cell_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L111" title="View grid_cell_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L116" title="View grid_cell_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -88,7 +93,7 @@ public fn grid_cell_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u3
 
 #### `nibe_gpu::spatial::grid::grid_cell_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L219" title="View grid_cell_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L224" title="View grid_cell_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -103,7 +108,7 @@ public fn grid_cell_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u3
 
 ### grid_cell_range
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L153" title="View the first implementation of grid_cell_range on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L158" title="View the first implementation of grid_cell_range on GitHub">Source</a></p>
 
 - To avoid missing points because of rounding, the range may include
   extra cells on either side: up to one near a cell boundary, up to three
@@ -121,14 +126,14 @@ Requires:
 
 #### `nibe_gpu::spatial::grid::grid_cell_range_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L153" title="View grid_cell_range_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L158" title="View grid_cell_range_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn grid_cell_range_2d(query_low: vec2f, query_high: vec2f, low: vec2f, high: vec2f, cells_per_axis: u32) -> Box_vec2u
 ```
 
-Returns the cells of the grid used by `grid_cell_2d` that the
+Returns the cells of the grid used by [`grid_cell_2d`](spatial.md#spatial-grid--fn-grid_cell_2d) that the
 query box from `query_low` to `query_high` touches. The returned integer
 box contains every cell between its `low` and `high` fields on each axis,
 including both ends. It always contains at least one cell.
@@ -150,14 +155,14 @@ that `grid_cell_2d` returns for points in the query box. See
 
 #### `nibe_gpu::spatial::grid::grid_cell_range_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L261" title="View grid_cell_range_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L266" title="View grid_cell_range_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn grid_cell_range_3d(query_low: vec3f, query_high: vec3f, low: vec3f, high: vec3f, cells_per_axis: u32) -> Box_vec3u
 ```
 
-Returns the cells of the grid used by `grid_cell_3d` that the
+Returns the cells of the grid used by [`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d) that the
 query box from `query_low` to `query_high` touches. The returned integer
 box contains every cell between its `low` and `high` fields on each axis,
 including both ends. It always contains at least one cell.
@@ -181,7 +186,7 @@ that `grid_cell_3d` returns for points in the query box. See
 
 ### unbounded_grid_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L310" title="View the first implementation of unbounded_grid_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L315" title="View the first implementation of unbounded_grid_cell on GitHub">Source</a></p>
 
 Returns the cell containing `point` in an unbounded grid of cells of size
 `cell_size`, where cell `0` starts at the origin on every axis.
@@ -210,7 +215,7 @@ guaranteed. See
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L310" title="View unbounded_grid_cell_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L315" title="View unbounded_grid_cell_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -223,7 +228,7 @@ public fn unbounded_grid_cell_2d(point: vec2f, cell_size: vec2f) -> vec2i
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L375" title="View unbounded_grid_cell_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L381" title="View unbounded_grid_cell_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -238,7 +243,7 @@ public fn unbounded_grid_cell_3d(point: vec3f, cell_size: vec3f) -> vec3i
 
 ### unbounded_grid_cell_range
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L338" title="View the first implementation of unbounded_grid_cell_range on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L344" title="View the first implementation of unbounded_grid_cell_range on GitHub">Source</a></p>
 
 Requires:
 
@@ -248,17 +253,18 @@ Requires:
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_range_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L338" title="View unbounded_grid_cell_range_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L344" title="View unbounded_grid_cell_range_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn unbounded_grid_cell_range_2d(query_low: vec2f, query_high: vec2f, cell_size: vec2f) -> Box_vec2i
 ```
 
-Returns the cells of the grid used by `unbounded_grid_cell_2d`
-that the query box from `query_low` to `query_high` touches. The returned
-integer box contains every cell between its `low` and `high` fields on
-each axis, including both ends. It always contains at least one cell.
+Returns the cells of the grid used by
+[`unbounded_grid_cell_2d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_2d) that the query box from `query_low`
+to `query_high` touches. The returned integer box contains every cell
+between its `low` and `high` fields on each axis, including both ends. It
+always contains at least one cell.
 
 For every point in the closed query box, `unbounded_grid_cell_2d`
 with the same `cell_size` returns a cell in the range. The range can have
@@ -281,17 +287,18 @@ See
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_range_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L403" title="View unbounded_grid_cell_range_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L410" title="View unbounded_grid_cell_range_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn unbounded_grid_cell_range_3d(query_low: vec3f, query_high: vec3f, cell_size: vec3f) -> Box_vec3i
 ```
 
-Returns the cells of the grid used by `unbounded_grid_cell_3d`
-that the query box from `query_low` to `query_high` touches. The returned
-integer box contains every cell between its `low` and `high` fields on
-each axis, including both ends. It always contains at least one cell.
+Returns the cells of the grid used by
+[`unbounded_grid_cell_3d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_3d) that the query box from `query_low`
+to `query_high` touches. The returned integer box contains every cell
+between its `low` and `high` fields on each axis, including both ends. It
+always contains at least one cell.
 
 For every point in the closed query box, `unbounded_grid_cell_3d`
 with the same `cell_size` returns a cell in the range. The range can have
@@ -320,12 +327,15 @@ Hash grid cells, including cells with negative coordinates, for spatial
 hashing.
 
 A [spatial hash](https://en.wikipedia.org/wiki/Glossary_of_computer_graphics#spatial_hashing) stores data only for occupied cells of an unbounded grid:
-find a point's cell with `unbounded_grid_cell_2d` or `unbounded_grid_cell_3d`
+find a point's cell with
+[`unbounded_grid_cell_2d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_2d)
+or
+[`unbounded_grid_cell_3d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_3d)
 from `nibe_gpu::spatial::grid`, then hash the cell to find where its data lives.
 
-- `cell_hash_2d` and `cell_hash_3d` return a hash of a cell. Use it as
+- [`cell_hash_2d`](spatial.md#spatial-hash--fn-cell_hash_2d) and [`cell_hash_3d`](spatial.md#spatial-hash--fn-cell_hash_3d) return a hash of a cell. Use it as
   the key and starting point in a `nibe_gpu::collections::hash_probe` table.
-- `cell_bucket_2d` and `cell_bucket_3d` return one of any number of
+- [`cell_bucket_2d`](spatial.md#spatial-hash--fn-cell_bucket_2d) and [`cell_bucket_3d`](spatial.md#spatial-hash--fn-cell_bucket_3d) return one of any number of
   buckets, for example to sort points by bucket.
 
 Different cells can share a hash or a bucket. Treat what you find there as
@@ -334,7 +344,9 @@ candidates and check each one, for example by its distance to the query.
 This example counts points by cell hash, in a `hash_probe` table of
 two-word entries: a hash, then its count. Cells that share a hash share a
 count, so a count is an upper bound for each of its cells. Fill the key
-words with `probe_empty_key` and the counts with `0` first.
+words with
+[`probe_empty_key`](collections.md#collections-hash_probe--const-probe_empty_key) and
+the counts with `0` first.
 
 ```wesl
 import nibe_gpu::collections::hash_probe::{
@@ -378,7 +390,7 @@ fn count_point(capacity: u32, point: vec3f, cell_size: f32) -> bool {
 
 ### cell_bucket
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L91" title="View the first implementation of cell_bucket on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L99" title="View the first implementation of cell_bucket on GitHub">Source</a></p>
 
 Returns which of `bucket_count` buckets the grid cell `cell` falls in,
 from `0` to `bucket_count - 1`.
@@ -391,17 +403,19 @@ Requires `bucket_count` of at least `1`.
 
 #### `nibe_gpu::spatial::hash::cell_bucket_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L91" title="View cell_bucket_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L99" title="View cell_bucket_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn cell_bucket_2d(cell: vec2i, bucket_count: u32) -> u32
 ```
 
-Buckets come from the high bits of `cell_hash_2d(cell)`, so any
-`bucket_count` spreads cells evenly. A
+Buckets come from the high bits of
+[`cell_hash_2d(cell)`](spatial.md#spatial-hash--fn-cell_hash_2d),
+so any `bucket_count` spreads cells evenly. A
 `hash_probe` table picks its first entry from the low bits instead, so
-don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
+don't mix the two: pass `cell_hash_2d(cell)` to
+[`probe_first`](collections.md#collections-hash_probe--fn-probe_first).
 
 </div>
 
@@ -409,17 +423,19 @@ don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
 
 #### `nibe_gpu::spatial::hash::cell_bucket_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L121" title="View cell_bucket_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L132" title="View cell_bucket_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn cell_bucket_3d(cell: vec3i, bucket_count: u32) -> u32
 ```
 
-Buckets come from the high bits of `cell_hash_3d(cell)`, so any
-`bucket_count` spreads cells evenly. A
+Buckets come from the high bits of
+[`cell_hash_3d(cell)`](spatial.md#spatial-hash--fn-cell_hash_3d),
+so any `bucket_count` spreads cells evenly. A
 `hash_probe` table picks its first entry from the low bits instead, so
-don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
+don't mix the two: pass `cell_hash_3d(cell)` to
+[`probe_first`](collections.md#collections-hash_probe--fn-probe_first).
 
 </div>
 
@@ -429,7 +445,7 @@ don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
 
 ### cell_hash
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L75" title="View the first implementation of cell_hash on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L81" title="View the first implementation of cell_hash on GitHub">Source</a></p>
 
 Returns a hash of the grid cell `cell`.
 
@@ -439,15 +455,16 @@ Returns a hash of the grid cell `cell`.
 
 #### `nibe_gpu::spatial::hash::cell_hash_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L75" title="View cell_hash_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L81" title="View cell_hash_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn cell_hash_2d(cell: vec2i) -> u32
 ```
 
-The result is `hash_vec2u` from `nibe_gpu::hash::vector` applied to the
-bits of `cell`, so negative coordinates hash like any others. Every
+The result is
+[`hash_vec2u`](hash.md#hash-vector--fn-hash_vec2u) from
+`nibe_gpu::hash::vector` applied to the bits of `cell`, so negative coordinates hash like any others. Every
 device gives the same result. Changing one coordinate always changes the
 hash, but distinct cells can still share a hash.
 
@@ -457,15 +474,16 @@ hash, but distinct cells can still share a hash.
 
 #### `nibe_gpu::spatial::hash::cell_hash_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L105" title="View cell_hash_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L114" title="View cell_hash_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn cell_hash_3d(cell: vec3i) -> u32
 ```
 
-The result is `hash_vec3u` from `nibe_gpu::hash::vector` applied to the
-bits of `cell`, so negative coordinates hash like any others. Every
+The result is
+[`hash_vec3u`](hash.md#hash-vector--fn-hash_vec3u) from
+`nibe_gpu::hash::vector` applied to the bits of `cell`, so negative coordinates hash like any others. Every
 device gives the same result. Changing one coordinate always changes the
 hash, but distinct cells can still share a hash.
 
@@ -490,27 +508,30 @@ whole tree in a single pass without atomics.
 The codes stay in your buffer. You hold each node's search state in a
 local variable and do every load, in a loop:
 
-1. Start with `lbvh_search_begin(node, count)`.
-2. While `lbvh_search_done` is false, load the code at
-   `lbvh_search_probe` and pass its `lbvh_common_prefix` with the node's own
-   code to `lbvh_search_step`. The probe is always a key below `count` and
-   never the node's own key, so it is always safe to load.
-3. Read the node's keys and children with `lbvh_search_result`.
+1. Start with
+   [`lbvh_search_begin(node, count)`](spatial.md#spatial-lbvh--fn-lbvh_search_begin).
+2. While [`lbvh_search_done`](spatial.md#spatial-lbvh--fn-lbvh_search_done) is false, load the code at
+   [`lbvh_search_probe`](spatial.md#spatial-lbvh--fn-lbvh_search_probe) and pass its [`lbvh_common_prefix`](spatial.md#spatial-lbvh--fn-lbvh_common_prefix) with the node's
+   own code to [`lbvh_search_step`](spatial.md#spatial-lbvh--fn-lbvh_search_step). The probe is always a key below `count`
+   and never the node's own key, so it is always safe to load.
+3. Read the node's keys and children with [`lbvh_search_result`](spatial.md#spatial-lbvh--fn-lbvh_search_result).
 
 The node covers keys `first` to `last`. Its left child covers `first` to
 `split` and its right child `split + 1` to `last`. A child covering one key
 is leaf `split` or `split + 1`; otherwise it is internal node `split` or
 `split + 1`.
 
-Use `lbvh_search_begin` with `count` from `2` to $`2^{31}`$, inclusive.
+Use [`lbvh_search_begin`](spatial.md#spatial-lbvh--fn-lbvh_search_begin) with `count` from `2` to $`2^{31}`$, inclusive.
 For a single key, use leaf `0` as the whole tree: there are no internal
 nodes, so no search is needed.
 
-For 64-bit codes, such as those from `morton_code_3d_64`, store each code's
-`words` as `vec2u(low word, high word)` and sort by the high word first, then
-the low word, both unsigned. Use `lbvh_common_prefix_64` in the search loop,
-wrapping each loaded code as `U64(codes[i])` from `math::integer::wide`; the
-other steps are unchanged.
+For 64-bit codes, such as those from
+[`morton_code_3d_64`](spatial.md#spatial-morton--fn-morton_code_3d_64), store
+each code's `words` as `vec2u(low word, high word)` and sort by the high word
+first, then the low word, both unsigned. Use [`lbvh_common_prefix_64`](spatial.md#spatial-lbvh--fn-lbvh_common_prefix_64) in the
+search loop, wrapping each loaded code as
+[`U64(codes[i])`](math.md#math-integer-wide--struct-u64) from
+`math::integer::wide`; the other steps are unchanged.
 
 ```wesl
 import nibe_gpu::spatial::lbvh::{
@@ -550,7 +571,7 @@ boxes are a separate pass, for example bottom-up with `nibe_gpu::geom::box`.
 
 ### LbvhNodeRange
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L124" title="View the first implementation of LbvhNodeRange on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L127" title="View the first implementation of LbvhNodeRange on GitHub">Source</a></p>
 
 An internal node's keys and split: the node covers keys `first` to
 `last`, its left child `first` to `split`, and its right child
@@ -562,7 +583,7 @@ An internal node's keys and split: the node covers keys `first` to
 
 #### `nibe_gpu::spatial::lbvh::LbvhNodeRange`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L124" title="View LbvhNodeRange on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L127" title="View LbvhNodeRange on GitHub">Source</a></p>
 
 ```wgsl
 public struct LbvhNodeRange {
@@ -594,11 +615,11 @@ Fields:
 
 ### LbvhSearch
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L92" title="View the first implementation of LbvhSearch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L95" title="View the first implementation of LbvhSearch on GitHub">Source</a></p>
 
 The state of one internal node's search, held by the caller. Create it
-with `lbvh_search_begin`, advance it with `lbvh_search_step`, and read the
-outcome with `lbvh_search_result`. Don't read or change its fields.
+with [`lbvh_search_begin`](spatial.md#spatial-lbvh--fn-lbvh_search_begin), advance it with [`lbvh_search_step`](spatial.md#spatial-lbvh--fn-lbvh_search_step), and read
+the outcome with [`lbvh_search_result`](spatial.md#spatial-lbvh--fn-lbvh_search_result). Don't read or change its fields.
 
 <div class="nibe-variants" data-family="LbvhSearch" data-axes="">
 
@@ -606,7 +627,7 @@ outcome with `lbvh_search_result`. Don't read or change its fields.
 
 #### `nibe_gpu::spatial::lbvh::LbvhSearch`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L92" title="View LbvhSearch on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L95" title="View LbvhSearch on GitHub">Source</a></p>
 
 ```wgsl
 public struct LbvhSearch {
@@ -630,7 +651,7 @@ public struct LbvhSearch {
 
 ### lbvh_common_prefix
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L145" title="View the first implementation of lbvh_common_prefix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L148" title="View the first implementation of lbvh_common_prefix on GitHub">Source</a></p>
 
 Returns the length of the common prefix of two sorted keys, from `0` to
 `63`, the measure that orders the tree.
@@ -648,7 +669,7 @@ the sorted order.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_common_prefix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L145" title="View lbvh_common_prefix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L148" title="View lbvh_common_prefix on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -663,7 +684,7 @@ public fn lbvh_common_prefix(code_a: u32, index_a: u32, code_b: u32, index_b: u3
 
 ### lbvh_common_prefix_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L164" title="View the first implementation of lbvh_common_prefix_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L167" title="View the first implementation of lbvh_common_prefix_64 on GitHub">Source</a></p>
 
 Returns the number of matching leading bits in two sorted keys with
 64-bit codes, from `0` to `95`.
@@ -681,7 +702,7 @@ the sorted order.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_common_prefix_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L164" title="View lbvh_common_prefix_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L167" title="View lbvh_common_prefix_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -696,7 +717,7 @@ public fn lbvh_common_prefix_64(code_a: U64, index_a: u32, code_b: U64, index_b:
 
 ### lbvh_search_begin
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L263" title="View the first implementation of lbvh_search_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L266" title="View the first implementation of lbvh_search_begin on GitHub">Source</a></p>
 
 Starts the search for internal node `node` of a tree over `count` keys.
 
@@ -709,7 +730,7 @@ sorted in non-decreasing order; duplicate codes are allowed.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_search_begin`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L263" title="View lbvh_search_begin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L266" title="View lbvh_search_begin on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -724,9 +745,9 @@ public fn lbvh_search_begin(node: u32, count: u32) -> LbvhSearch
 
 ### lbvh_search_done
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L269" title="View the first implementation of lbvh_search_done on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L272" title="View the first implementation of lbvh_search_done on GitHub">Source</a></p>
 
-Returns whether `search` has finished, so `lbvh_search_result` is ready.
+Returns whether `search` has finished, so [`lbvh_search_result`](spatial.md#spatial-lbvh--fn-lbvh_search_result) is ready.
 
 <div class="nibe-variants" data-family="lbvh_search_done" data-axes="">
 
@@ -734,7 +755,7 @@ Returns whether `search` has finished, so `lbvh_search_result` is ready.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_search_done`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L269" title="View lbvh_search_done on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L272" title="View lbvh_search_done on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -749,9 +770,9 @@ public fn lbvh_search_done(search: LbvhSearch) -> bool
 
 ### lbvh_search_probe
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L278" title="View the first implementation of lbvh_search_probe on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L281" title="View the first implementation of lbvh_search_probe on GitHub">Source</a></p>
 
-Returns the key whose code the next `lbvh_search_step` needs: always
+Returns the key whose code the next [`lbvh_search_step`](spatial.md#spatial-lbvh--fn-lbvh_search_step) needs: always
 below `count` and never the node's own key.
 
 Requires a search that is not done.
@@ -762,7 +783,7 @@ Requires a search that is not done.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_search_probe`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L278" title="View lbvh_search_probe on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L281" title="View lbvh_search_probe on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -777,7 +798,7 @@ public fn lbvh_search_probe(search: LbvhSearch) -> u32
 
 ### lbvh_search_result
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L303" title="View the first implementation of lbvh_search_result on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L308" title="View the first implementation of lbvh_search_result on GitHub">Source</a></p>
 
 Returns the keys covered by the searched node and where they split
 between its children.
@@ -790,7 +811,7 @@ Requires a finished search.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_search_result`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L303" title="View lbvh_search_result on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L308" title="View lbvh_search_result on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -805,15 +826,17 @@ public fn lbvh_search_result(search: LbvhSearch) -> LbvhNodeRange
 
 ### lbvh_search_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L294" title="View the first implementation of lbvh_search_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L299" title="View the first implementation of lbvh_search_step on GitHub">Source</a></p>
 
 Returns the updated search state after comparing the node's key with
 the current probe's key.
 
-Get `probe` from `lbvh_search_probe(search)` and load its code as
-`probe_code`. Pass `lbvh_common_prefix(code, node, probe_code, probe)` as
-`prefix`, where `node` is the index passed to `lbvh_search_begin` and
-`code` is that key's code. For 64-bit codes, use `lbvh_common_prefix_64`
+Get `probe` from
+[`lbvh_search_probe(search)`](spatial.md#spatial-lbvh--fn-lbvh_search_probe)
+and load its code as `probe_code`. Pass
+[`lbvh_common_prefix(code, node, probe_code, probe)`](spatial.md#spatial-lbvh--fn-lbvh_common_prefix)
+as `prefix`, where `node` is the index passed to [`lbvh_search_begin`](spatial.md#spatial-lbvh--fn-lbvh_search_begin) and
+`code` is that key's code. For 64-bit codes, use [`lbvh_common_prefix_64`](spatial.md#spatial-lbvh--fn-lbvh_common_prefix_64)
 with the same arguments. Use the same function for every node of a tree.
 
 Requires a search that is not done.
@@ -824,7 +847,7 @@ Requires a search that is not done.
 
 #### `nibe_gpu::spatial::lbvh::lbvh_search_step`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L294" title="View lbvh_search_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L299" title="View lbvh_search_step on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -846,9 +869,12 @@ tend to have keys close in value. Sorting points by their codes puts nearby
 points next to each other, which is a common first step when building a
 [bounding volume hierarchy](https://en.wikipedia.org/wiki/Bounding_volume_hierarchy) or grouping work spatially.
 
-`morton_code_2d` and `morton_code_3d` find the point's cell in the finest
-grid that fits in a `u32` code, then interleave the cell's coordinates with
-`bits::interleave`. `deinterleave_2d` and `deinterleave_3d` recover the cell.
+[`morton_code_2d`](spatial.md#spatial-morton--fn-morton_code_2d) and [`morton_code_3d`](spatial.md#spatial-morton--fn-morton_code_3d) find the point's cell in the
+finest grid that fits in a `u32` code, then interleave the cell's
+coordinates with `bits::interleave`.
+[`deinterleave_2d`](bits.md#bits-interleave--fn-deinterleave_2d) and
+[`deinterleave_3d`](bits.md#bits-interleave--fn-deinterleave_3d) recover the
+cell.
 
 ```wesl
 import nibe_gpu::bits::interleave::deinterleave_3d;
@@ -865,11 +891,14 @@ let cell = deinterleave_3d(code);
 <h3 id="spatial-morton-64-bit-codes">64-bit codes</h3>
 
 
-Use `morton_code_3d_64` when the `1024` cells per axis of a 3D `u32`
+Use [`morton_code_3d_64`](spatial.md#spatial-morton--fn-morton_code_3d_64) when the `1024` cells per axis of a 3D `u32`
 code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
-per axis. Use `deinterleave_3d_64` to recover a point's cell coordinates.
+per axis. Use
+[`deinterleave_3d_64`](bits.md#bits-interleave--fn-deinterleave_3d_64) to
+recover a point's cell coordinates.
 
-WGSL has no 64-bit integer type, so each code is a `U64` from
+WGSL has no 64-bit integer type, so each code is a
+[`U64`](math.md#math-integer-wide--struct-u64) from
 `math::integer::wide`, holding two `u32` words as
 `vec2u(low word, high word)`. To keep codes in a buffer, store `code.words`
 in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
@@ -877,10 +906,11 @@ in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
 - To sort codes, compare the high words first, then the low words. Treat
   both as unsigned. For two 32-bit sorting passes, sort by the low word
   first, then use a stable sort by the high word to preserve ties' order.
-- To compare codes, use `math::integer::wide::cmp_u64`. Comparing the low
-  words first does not give numeric order.
+- To compare codes, use
+  [`math::integer::wide::cmp_u64`](math.md#math-integer-wide--fn-cmp_u64).
+  Comparing the low words first does not give numeric order.
 - To build a tree over sorted codes, use `spatial::lbvh` with
-  `lbvh_common_prefix_64`.
+  [`lbvh_common_prefix_64`](spatial.md#spatial-lbvh--fn-lbvh_common_prefix_64).
 
 The box-query helpers support only 32-bit codes.
 
@@ -906,13 +936,13 @@ For 32-bit codes, the finest level is `16` in 2D and `10` in 3D.
 For 64-bit 3D codes, it is `21`. This nesting forms a quadtree in 2D
 or an octree in 3D.
 
-- `morton_common_level_2d`, `morton_common_level_3d`, and
-  `morton_common_level_3d_64` find the smallest cell shared by two codes
+- [`morton_common_level_2d`](spatial.md#spatial-morton--fn-morton_common_level_2d), [`morton_common_level_3d`](spatial.md#spatial-morton--fn-morton_common_level_3d), and
+  [`morton_common_level_3d_64`](spatial.md#spatial-morton--fn-morton_common_level_3d_64) find the smallest cell shared by two codes
   and return its level.
-- `morton_cell_range_2d`, `morton_cell_range_3d`, and
-  `morton_cell_range_3d_64` return a cell's first and last codes, both
+- [`morton_cell_range_2d`](spatial.md#spatial-morton--fn-morton_cell_range_2d), [`morton_cell_range_3d`](spatial.md#spatial-morton--fn-morton_cell_range_3d), and
+  [`morton_cell_range_3d_64`](spatial.md#spatial-morton--fn-morton_cell_range_3d_64) return a cell's first and last codes, both
   included. Pass a code inside the cell and the level to search. The
-  64-bit version returns them in a `MortonCellRange64`.
+  64-bit version returns them in a [`MortonCellRange64`](spatial.md#spatial-morton--struct-mortoncellrange64).
 
 All codes in a cell are consecutive, so its entries are together in a
 sorted array. To search a query box, find the smallest cell containing its
@@ -922,15 +952,20 @@ but can also contain cells outside the query. Use
 positions against the query box. The lower bound of the first code starts
 the candidate range; the upper bound of the last code ends it.
 
-For 64-bit codes, use `collections::search::sorted_search_step` with
-`math::integer::wide::cmp_u64`. At each step, load `key` at the search
-probe index. Pass `cmp_u64(key, first) < 0` to find the first entry at
-least as large as `first`. Pass `cmp_u64(key, last) <= 0` to find the
-first entry greater than `last`. This includes duplicate endpoint codes.
+For 64-bit codes, use
+[`collections::search::sorted_search_step`](collections.md#collections-search--fn-sorted_search_step)
+with
+[`math::integer::wide::cmp_u64`](math.md#math-integer-wide--fn-cmp_u64).
+At each step, load `key` at the search probe index. Pass
+`cmp_u64(key, first) < 0` to find the first entry at least as large as
+`first`. Pass `cmp_u64(key, last) <= 0` to find the first entry greater
+than `last`. This includes duplicate endpoint codes.
 
-For a box query using 64-bit codes, call `grid_cell_range_3d` with
+For a box query using 64-bit codes, call
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d) with
 `2097152` cells per axis. Encode its `low` and `high` cell coordinates
-with `interleave_3d_64` to get the first and last codes to search.
+with [`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64) to
+get the first and last codes to search.
 
 
 <h3 id="spatial-morton-box-queries-on-codes">Box queries on codes</h3>
@@ -943,14 +978,15 @@ cells. Both corners and all cells on the boundary are included. `low` and
 them can also represent cells outside the box, especially when the box is
 long and thin.
 
-- `morton_in_box_2d` and `morton_in_box_3d` test whether a code's cell is in the box.
-- `morton_next_in_box_2d` and `morton_next_in_box_3d` find the smallest
-  code in the box strictly greater than a given code. `morton_prev_in_box_2d`
-  and `morton_prev_in_box_3d` find the largest code strictly less than it.
-  If no such code exists, they return the input code; the 3D variants
-  clear bits `30` and `31` in the result.
-- `morton_add_2d`, `morton_add_3d`, `morton_sub_2d`, and `morton_sub_3d`
-  move a cell by an offset along each axis. Pass the offset as a Morton code.
+- [`morton_in_box_2d`](spatial.md#spatial-morton--fn-morton_in_box_2d) and [`morton_in_box_3d`](spatial.md#spatial-morton--fn-morton_in_box_3d) test whether a code's cell is in the box.
+- [`morton_next_in_box_2d`](spatial.md#spatial-morton--fn-morton_next_in_box_2d) and [`morton_next_in_box_3d`](spatial.md#spatial-morton--fn-morton_next_in_box_3d) find the smallest
+  code in the box strictly greater than a given code.
+  [`morton_prev_in_box_2d`](spatial.md#spatial-morton--fn-morton_prev_in_box_2d) and [`morton_prev_in_box_3d`](spatial.md#spatial-morton--fn-morton_prev_in_box_3d) find the largest
+  code strictly less than it. If no such code exists, they return the input
+  code; the 3D variants clear bits `30` and `31` in the result.
+- [`morton_add_2d`](spatial.md#spatial-morton--fn-morton_add_2d), [`morton_add_3d`](spatial.md#spatial-morton--fn-morton_add_3d), [`morton_sub_2d`](spatial.md#spatial-morton--fn-morton_sub_2d), and
+  [`morton_sub_3d`](spatial.md#spatial-morton--fn-morton_sub_3d) move a cell by an offset along each axis. Pass the
+  offset as a Morton code.
 
 When scanning sorted codes, use the next code in the box to skip entries
 outside it. This example counts points in the grid cells covered by a 2D
@@ -1017,15 +1053,15 @@ the query's corner codes.
 Even a small query box can cross a boundary between large cells, forcing
 a search to include many unwanted points. Keeping several sorted copies
 of the points with different grid offsets can give the query a smaller
-containing cell in one copy. `morton_code_shifted_2d`,
-`morton_code_shifted_3d`, and `morton_code_shifted_3d_64` encode a point
-for copy `shift` of `shift_count`:
+containing cell in one copy. [`morton_code_shifted_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_2d),
+[`morton_code_shifted_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_3d), and [`morton_code_shifted_3d_64`](spatial.md#spatial-morton--fn-morton_code_shifted_3d_64) encode a
+point for copy `shift` of `shift_count`:
 
-- First divide the box into `morton_shifted_cells_2d` (`32768`),
-  `morton_shifted_cells_3d` (`512`), or `morton_shifted_cells_3d_64`
+- First divide the box into [`morton_shifted_cells_2d`](spatial.md#spatial-morton--const-morton_shifted_cells_2d) (`32768`),
+  [`morton_shifted_cells_3d`](spatial.md#spatial-morton--const-morton_shifted_cells_3d) (`512`), or [`morton_shifted_cells_3d_64`](spatial.md#spatial-morton--const-morton_shifted_cells_3d_64)
   (`1048576`) cells per axis, respectively. Each count is half that used
-  by the matching unshifted encoder: `morton_code_2d`, `morton_code_3d`,
-  or `morton_code_3d_64`.
+  by the matching unshifted encoder: [`morton_code_2d`](spatial.md#spatial-morton--fn-morton_code_2d), [`morton_code_3d`](spatial.md#spatial-morton--fn-morton_code_3d),
+  or [`morton_code_3d_64`](spatial.md#spatial-morton--fn-morton_code_3d_64).
 - Add the same offset to every cell coordinate: `shift` times the cell
   count per axis, divided by `shift_count` and rounded down.
 - Encode the moved cell in a grid with twice as many cells per axis,
@@ -1039,7 +1075,9 @@ Choose `shift_count` from `1` to `4096` for 64-bit shifted codes, or
 from `1` to `65536` for 32-bit shifted codes.
 
 How small a cell some copy finds depends on the query's size. Take the
-query's cells from `grid_cell_range_2d` or `grid_cell_range_3d` with the
+query's cells from
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d) or
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d) with the
 matching `morton_shifted_cells_` constant as the cells per axis, and
 let `span` be the largest `high - low` over the axes. If:
 
@@ -1132,9 +1170,10 @@ public const morton_shifted_cells_2d: u32 = 32768u;
 
 Number of cells per axis before applying a shift: `32768`.
 
-Pass this to `grid_cell_2d` or `grid_cell_range_2d` as `cells_per_axis`
-to obtain cells for `morton_code_shifted_cell_2d`. The point encoder
-`morton_code_shifted_2d` uses this count automatically.
+Pass this to [`grid_cell_2d`](spatial.md#spatial-grid--fn-grid_cell_2d) or
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d) as
+`cells_per_axis` to obtain cells for [`morton_code_shifted_cell_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_2d). The
+point encoder [`morton_code_shifted_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_2d) uses this count automatically.
 
 <div id="spatial-morton--const-morton_shifted_cells_3d"></div>
 
@@ -1146,9 +1185,10 @@ public const morton_shifted_cells_3d: u32 = 512u;
 
 Number of cells per axis before applying a shift: `512`.
 
-Pass this to `grid_cell_3d` or `grid_cell_range_3d` as `cells_per_axis`
-to obtain cells for `morton_code_shifted_cell_3d`. The point encoder
-`morton_code_shifted_3d` uses this count automatically.
+Pass this to [`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d) or
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d) as
+`cells_per_axis` to obtain cells for [`morton_code_shifted_cell_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_3d). The
+point encoder [`morton_code_shifted_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_3d) uses this count automatically.
 
 <div id="spatial-morton--const-morton_shifted_cells_3d_64"></div>
 
@@ -1161,18 +1201,20 @@ public const morton_shifted_cells_3d_64: u32 = 1048576u;
 Grid resolution for 64-bit shifted codes: `1048576` ($`2^{20}`$) cells
 per axis before the offset is added.
 
-Pass this as `cells_per_axis` to `grid_cell_3d` or `grid_cell_range_3d`
-when preparing cells for `morton_code_shifted_cell_3d_64`.
-`morton_code_shifted_3d_64` uses this count automatically.
+Pass this as `cells_per_axis` to
+[`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d) or
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d) when
+preparing cells for [`morton_code_shifted_cell_3d_64`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_3d_64).
+[`morton_code_shifted_3d_64`](spatial.md#spatial-morton--fn-morton_code_shifted_3d_64) uses this count automatically.
 
 <div id="spatial-morton--struct-mortoncellrange64"></div>
 
 ### MortonCellRange64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1039" title="View the first implementation of MortonCellRange64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1088" title="View the first implementation of MortonCellRange64 on GitHub">Source</a></p>
 
 The first and last 64-bit Morton codes in a cell, both included, as
-returned by `morton_cell_range_3d_64`.
+returned by [`morton_cell_range_3d_64`](spatial.md#spatial-morton--fn-morton_cell_range_3d_64).
 
 <div class="nibe-variants" data-family="MortonCellRange64" data-axes="">
 
@@ -1180,7 +1222,7 @@ returned by `morton_cell_range_3d_64`.
 
 #### `nibe_gpu::spatial::morton::MortonCellRange64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1039" title="View MortonCellRange64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1088" title="View MortonCellRange64 on GitHub">Source</a></p>
 
 ```wgsl
 public struct MortonCellRange64 {
@@ -1207,7 +1249,7 @@ Fields:
 
 ### morton_add
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L536" title="View the first implementation of morton_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L562" title="View the first implementation of morton_add on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="morton_add" data-axes="type">
 
@@ -1215,7 +1257,7 @@ Fields:
 
 #### `nibe_gpu::spatial::morton::morton_add_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L536" title="View morton_add_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L562" title="View morton_add_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1228,9 +1270,10 @@ with each coordinate wrapped as described below.
 
 Each coordinate wraps modulo 65536 independently: moving past the
 last cell wraps to the start without changing any other coordinate.
-To move in the negative direction, use `morton_sub_2d`.
+To move in the negative direction, use [`morton_sub_2d`](spatial.md#spatial-morton--fn-morton_sub_2d).
 
-Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
+Pass `offset` as cell counts along each axis, encoded with
+[`interleave_2d`](bits.md#bits-interleave--fn-interleave_2d).
 For example, `interleave_2d(vec2u(1u, 0u))` moves one
 cell along `x`.
 
@@ -1240,7 +1283,7 @@ cell along `x`.
 
 #### `nibe_gpu::spatial::morton::morton_add_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L880" title="View morton_add_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L918" title="View morton_add_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1253,11 +1296,12 @@ with each coordinate wrapped as described below.
 
 Each coordinate wraps modulo 1024 independently: moving past the
 last cell wraps to the start without changing any other coordinate.
-To move in the negative direction, use `morton_sub_3d`.
+To move in the negative direction, use [`morton_sub_3d`](spatial.md#spatial-morton--fn-morton_sub_3d).
 
 Bits `30` and `31` are ignored in both inputs and always zero in the result.
 
-Pass `offset` as cell counts along each axis, encoded with `interleave_3d`.
+Pass `offset` as cell counts along each axis, encoded with
+[`interleave_3d`](bits.md#bits-interleave--fn-interleave_3d).
 For example, `interleave_3d(vec3u(1u, 0u, 0u))` moves one
 cell along `x`.
 
@@ -1269,7 +1313,7 @@ cell along `x`.
 
 ### morton_cell_range
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L368" title="View the first implementation of morton_cell_range on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L390" title="View the first implementation of morton_cell_range on GitHub">Source</a></p>
 
 Returns the inclusive range of codes in the cell containing `code` at
 `level`: `x` is the first code and `y` is the last.
@@ -1285,7 +1329,7 @@ include every copy of a code that appears more than once.
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L368" title="View morton_cell_range_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L390" title="View morton_cell_range_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1302,7 +1346,7 @@ as `16`.
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L701" title="View morton_cell_range_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L735" title="View morton_cell_range_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1323,7 +1367,7 @@ Bits `30` and `31` of `code` are ignored and are zero in both endpoints.
 
 ### morton_cell_range_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1061" title="View the first implementation of morton_cell_range_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1111" title="View the first implementation of morton_cell_range_64 on GitHub">Source</a></p>
 
 Returns the first and last codes in the cell containing `code` at `level`.
 Both endpoints are included.
@@ -1334,8 +1378,9 @@ Both endpoints are included.
 
 To find all entries in a sorted array, search for the first entry at least
 as large as the first code and the first entry greater than the last code.
-Compare codes with `math::integer::wide::cmp_u64`. These bounds include
-all duplicates of either endpoint.
+Compare codes with
+[`math::integer::wide::cmp_u64`](math.md#math-integer-wide--fn-cmp_u64).
+These bounds include all duplicates of either endpoint.
 
 <div class="nibe-variants" data-family="morton_cell_range_64" data-axes="type">
 
@@ -1343,7 +1388,7 @@ all duplicates of either endpoint.
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1061" title="View morton_cell_range_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1111" title="View morton_cell_range_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1358,7 +1403,7 @@ public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64
 
 ### morton_code
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L332" title="View the first implementation of morton_code on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L354" title="View the first implementation of morton_code on GitHub">Source</a></p>
 
 Returns the Morton code of `point` in the box from `low` to `high`.
 
@@ -1385,7 +1430,7 @@ are not affected. See
 
 #### `nibe_gpu::spatial::morton::morton_code_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L332" title="View morton_code_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L354" title="View morton_code_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1393,9 +1438,12 @@ public fn morton_code_2d(point: vec2f, low: vec2f, high: vec2f) -> u32
 ```
 
 The box is divided into 65536 cells along each axis. The code
-interleaves the bits of the cell `grid_cell_2d(point, low, high, 65536u)`
-as `interleave_2d` does, with `x` in the least significant bit.
-It uses all 32 bits. Use `deinterleave_2d` to recover the cell.
+interleaves the bits of the cell
+[`grid_cell_2d(point, low, high, 65536u)`](spatial.md#spatial-grid--fn-grid_cell_2d)
+as [`interleave_2d`](bits.md#bits-interleave--fn-interleave_2d)
+does, with `x` in the least significant bit. It uses all 32 bits. Use
+[`deinterleave_2d`](bits.md#bits-interleave--fn-deinterleave_2d)
+to recover the cell.
 
 The cell follows `grid_cell_2d`:
 
@@ -1405,7 +1453,7 @@ The cell follows `grid_cell_2d`:
 
 #### `nibe_gpu::spatial::morton::morton_code_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L661" title="View morton_code_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L695" title="View morton_code_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1413,9 +1461,12 @@ public fn morton_code_3d(point: vec3f, low: vec3f, high: vec3f) -> u32
 ```
 
 The box is divided into 1024 cells along each axis. The code
-interleaves the bits of the cell `grid_cell_3d(point, low, high, 1024u)`
-as `interleave_3d` does, with `x` in the least significant bit.
-It uses bits `0` to `29`; bits `30` and `31` are always zero. Use `deinterleave_3d` to recover the cell.
+interleaves the bits of the cell
+[`grid_cell_3d(point, low, high, 1024u)`](spatial.md#spatial-grid--fn-grid_cell_3d)
+as [`interleave_3d`](bits.md#bits-interleave--fn-interleave_3d)
+does, with `x` in the least significant bit. It uses bits `0` to `29`; bits `30` and `31` are always zero. Use
+[`deinterleave_3d`](bits.md#bits-interleave--fn-deinterleave_3d)
+to recover the cell.
 
 The cell follows `grid_cell_3d`:
 
@@ -1427,18 +1478,24 @@ The cell follows `grid_cell_3d`:
 
 ### morton_code_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1010" title="View the first implementation of morton_code_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1059" title="View the first implementation of morton_code_64 on GitHub">Source</a></p>
 
 Returns a 64-bit Morton code for `point` in the box from `low` to `high`.
 
 Each axis has `2097152` ($`2^{21}`$) cells. The code interleaves the cell
-coordinates with `interleave_3d_64`, with `x` in the least significant bit.
-Use `deinterleave_3d_64` to recover the cell coordinates.
+coordinates with
+[`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64), with
+`x` in the least significant bit. Use
+[`deinterleave_3d_64`](bits.md#bits-interleave--fn-deinterleave_3d_64) to
+recover the cell coordinates.
 
 The code is in bits `0` through `62`, and bit `63` is zero. Compare codes
-with `math::integer::wide::cmp_u64`.
+with
+[`math::integer::wide::cmp_u64`](math.md#math-integer-wide--fn-cmp_u64).
 
-Cell selection follows `grid_cell_3d` with `2097152` cells per axis;
+Cell selection follows
+[`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d) with `2097152`
+cells per axis;
 see that function for rounding limits and handling of box boundaries
 and small boxes. Flat axes contribute zero bits.
 
@@ -1460,7 +1517,7 @@ and `high`, and on flat axes, are unaffected. See
 
 #### `nibe_gpu::spatial::morton::morton_code_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1010" title="View morton_code_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1059" title="View morton_code_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1475,7 +1532,7 @@ public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64
 
 ### morton_code_shifted
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L621" title="View the first implementation of morton_code_shifted on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L652" title="View the first implementation of morton_code_shifted on GitHub">Source</a></p>
 
 Returns the Morton code of `point` in shifted grid copy `shift`.
 
@@ -1497,7 +1554,7 @@ are not affected. See
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L621" title="View morton_code_shifted_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L652" title="View morton_code_shifted_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1506,17 +1563,18 @@ public fn morton_code_shifted_2d(point: vec2f, low: vec2f, high: vec2f, shift: u
 
 The box from `low` to `high` is divided into `32768` cells
 per axis. The point's cell is then offset and encoded by
-`morton_code_shifted_cell_2d`, using copy `shift` of `shift_count`.
-Use the same box, `shift`, and `shift_count` for codes that will be
-compared or searched together.
+[`morton_code_shifted_cell_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_2d), using copy `shift` of
+`shift_count`. Use the same box, `shift`, and `shift_count` for codes that
+will be compared or searched together.
 
-Before the offset, cell selection follows `morton_code_2d` at
+Before the offset, cell selection follows [`morton_code_2d`](spatial.md#spatial-morton--fn-morton_code_2d) at
 this lower resolution: points at or outside the box bounds map to edge
 cells, and flat axes map to cell `0`. Rounding near a boundary can move a
 point into a neighbouring cell, but no further. To encode a query box's
-corner cells, use `grid_cell_range_2d` with
-`morton_shifted_cells_2d` cells per axis, then encode those cells
-with `morton_code_shifted_cell_2d`.
+corner cells, use
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d)
+with [`morton_shifted_cells_2d`](spatial.md#spatial-morton--const-morton_shifted_cells_2d) cells per axis, then encode
+those cells with `morton_code_shifted_cell_2d`.
 
 </div>
 
@@ -1524,7 +1582,7 @@ with `morton_code_shifted_cell_2d`.
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L967" title="View morton_code_shifted_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1010" title="View morton_code_shifted_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1533,17 +1591,18 @@ public fn morton_code_shifted_3d(point: vec3f, low: vec3f, high: vec3f, shift: u
 
 The box from `low` to `high` is divided into `512` cells
 per axis. The point's cell is then offset and encoded by
-`morton_code_shifted_cell_3d`, using copy `shift` of `shift_count`.
-Use the same box, `shift`, and `shift_count` for codes that will be
-compared or searched together.
+[`morton_code_shifted_cell_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_3d), using copy `shift` of
+`shift_count`. Use the same box, `shift`, and `shift_count` for codes that
+will be compared or searched together.
 
-Before the offset, cell selection follows `morton_code_3d` at
+Before the offset, cell selection follows [`morton_code_3d`](spatial.md#spatial-morton--fn-morton_code_3d) at
 this lower resolution: points at or outside the box bounds map to edge
 cells, and flat axes map to cell `0`. Rounding near a boundary can move a
 point into a neighbouring cell, but no further. To encode a query box's
-corner cells, use `grid_cell_range_3d` with
-`morton_shifted_cells_3d` cells per axis, then encode those cells
-with `morton_code_shifted_cell_3d`.
+corner cells, use
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d)
+with [`morton_shifted_cells_3d`](spatial.md#spatial-morton--const-morton_shifted_cells_3d) cells per axis, then encode
+those cells with `morton_code_shifted_cell_3d`.
 
 </div>
 
@@ -1553,25 +1612,27 @@ with `morton_code_shifted_cell_3d`.
 
 ### morton_code_shifted_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1133" title="View the first implementation of morton_code_shifted_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1187" title="View the first implementation of morton_code_shifted_64 on GitHub">Source</a></p>
 
 Returns a 64-bit Morton code for `point` in shifted grid copy `shift`.
 
 The box from `low` to `high` has `1048576` cells per axis.
 `shift_count` is the number of copies; `shift` selects one, starting at `0`.
-The point's cell is offset and encoded by `morton_code_shifted_cell_3d_64`.
-Use the same box, `shift`, and `shift_count` for codes compared or searched
-together.
+The point's cell is offset and encoded by
+[`morton_code_shifted_cell_3d_64`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_3d_64). Use the same box, `shift`, and
+`shift_count` for codes compared or searched together.
 
-Before the offset, the cell is `grid_cell_3d(point, low, high, 1048576u)`:
+Before the offset, the cell is
+[`grid_cell_3d(point, low, high, 1048576u)`](spatial.md#spatial-grid--fn-grid_cell_3d):
 
 - Points at or outside the box bounds map to edge cells.
 - Flat axes map to cell `0`.
 - Rounding near a boundary can move a point into a neighbouring cell,
   but no further.
 
-For a query box, find its corner cells with `grid_cell_range_3d`, using
-`morton_shifted_cells_3d_64` cells per axis. Encode those cells with
+For a query box, find its corner cells with
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d), using
+[`morton_shifted_cells_3d_64`](spatial.md#spatial-morton--const-morton_shifted_cells_3d_64) cells per axis. Encode those cells with
 `morton_code_shifted_cell_3d_64`.
 
 Requires:
@@ -1591,7 +1652,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1133" title="View morton_code_shifted_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1187" title="View morton_code_shifted_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1606,7 +1667,7 @@ public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift
 
 ### morton_code_shifted_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L584" title="View the first implementation of morton_code_shifted_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L614" title="View the first implementation of morton_code_shifted_cell on GitHub">Source</a></p>
 
 Requires:
 
@@ -1616,7 +1677,7 @@ Requires:
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L584" title="View morton_code_shifted_cell_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L614" title="View morton_code_shifted_cell_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1624,16 +1685,19 @@ public fn morton_code_shifted_cell_2d(cell: vec2u, shift: u32, shift_count: u32)
 ```
 
 Returns the Morton code of `cell` in shifted grid copy `shift`.
-Use `morton_code_shifted_2d` to encode a point directly.
+Use [`morton_code_shifted_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_2d) to encode a point directly.
 
-Obtain `cell` from `grid_cell_2d` or `grid_cell_range_2d`
-using `morton_shifted_cells_2d` (`32768`) cells per
-axis. `shift_count` is the number of copies, and `shift` selects one.
+Obtain `cell` from
+[`grid_cell_2d`](spatial.md#spatial-grid--fn-grid_cell_2d)
+or
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d)
+using [`morton_shifted_cells_2d`](spatial.md#spatial-morton--const-morton_shifted_cells_2d) (`32768`) cells
+per axis. `shift_count` is the number of copies, and `shift` selects one.
 The offset added to each coordinate is `shift * 32768 / shift_count`,
 rounded down. Shift `0` leaves the cell coordinates unchanged.
 
 The result uses all 32 bits. The input grid has half as many cells
-per axis as `morton_code_2d`, so even shift `0` is not a
+per axis as [`morton_code_2d`](spatial.md#spatial-morton--fn-morton_code_2d), so even shift `0` is not a
 substitute for that encoder.
 
 - Every component of `cell` below 32768.
@@ -1646,7 +1710,7 @@ substitute for that encoder.
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L930" title="View morton_code_shifted_cell_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L972" title="View morton_code_shifted_cell_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1654,16 +1718,19 @@ public fn morton_code_shifted_cell_3d(cell: vec3u, shift: u32, shift_count: u32)
 ```
 
 Returns the Morton code of `cell` in shifted grid copy `shift`.
-Use `morton_code_shifted_3d` to encode a point directly.
+Use [`morton_code_shifted_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_3d) to encode a point directly.
 
-Obtain `cell` from `grid_cell_3d` or `grid_cell_range_3d`
-using `morton_shifted_cells_3d` (`512`) cells per
-axis. `shift_count` is the number of copies, and `shift` selects one.
+Obtain `cell` from
+[`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d)
+or
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d)
+using [`morton_shifted_cells_3d`](spatial.md#spatial-morton--const-morton_shifted_cells_3d) (`512`) cells
+per axis. `shift_count` is the number of copies, and `shift` selects one.
 The offset added to each coordinate is `shift * 512 / shift_count`,
 rounded down. Shift `0` leaves the cell coordinates unchanged.
 
 The result uses bits `0` to `29`; bits `30` and `31` are always zero. The input grid has half as many cells
-per axis as `morton_code_3d`, so even shift `0` is not a
+per axis as [`morton_code_3d`](spatial.md#spatial-morton--fn-morton_code_3d), so even shift `0` is not a
 substitute for that encoder.
 
 - Every component of `cell` below 512.
@@ -1678,20 +1745,22 @@ substitute for that encoder.
 
 ### morton_code_shifted_cell_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1092" title="View the first implementation of morton_code_shifted_cell_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1144" title="View the first implementation of morton_code_shifted_cell_64 on GitHub">Source</a></p>
 
 Returns a 64-bit Morton code for `cell` in shifted grid copy `shift`.
-Use `morton_code_shifted_3d_64` to encode a point directly.
+Use [`morton_code_shifted_3d_64`](spatial.md#spatial-morton--fn-morton_code_shifted_3d_64) to encode a point directly.
 
-Prepare `cell` with `grid_cell_3d` or `grid_cell_range_3d`, using
-`morton_shifted_cells_3d_64` (`1048576`) cells per axis.
+Prepare `cell` with [`grid_cell_3d`](spatial.md#spatial-grid--fn-grid_cell_3d)
+or [`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d),
+using [`morton_shifted_cells_3d_64`](spatial.md#spatial-morton--const-morton_shifted_cells_3d_64) (`1048576`) cells per axis.
 `shift_count` is the number of copies; `shift` selects one, starting at `0`.
 Each coordinate gets the offset `shift * 1048576 / shift_count`, rounded
 down. Copy `0` leaves the cell coordinates unchanged.
 
 The result uses bits `0` to `62`.
 Bit `63` is always zero. The input grid has half the resolution of
-`morton_code_3d_64`, so copy `0` also uses a different grid from that encoder.
+[`morton_code_3d_64`](spatial.md#spatial-morton--fn-morton_code_3d_64), so copy `0` also uses a different grid from that
+encoder.
 
 Requires:
 
@@ -1705,7 +1774,7 @@ Requires:
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1092" title="View morton_code_shifted_cell_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1144" title="View morton_code_shifted_cell_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1720,7 +1789,7 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 
 ### morton_common_level
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L347" title="View the first implementation of morton_common_level on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L369" title="View the first implementation of morton_common_level on GitHub">Source</a></p>
 
 Returns the level of the smallest grid cell containing both `a` and `b`.
 
@@ -1733,7 +1802,7 @@ use the same `shift` and `shift_count` for both inputs.
 
 #### `nibe_gpu::spatial::morton::morton_common_level_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L347" title="View morton_common_level_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L369" title="View morton_common_level_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1750,7 +1819,7 @@ level `16` contains just one code and is returned for equal codes.
 
 #### `nibe_gpu::spatial::morton::morton_common_level_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L678" title="View morton_common_level_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L712" title="View morton_common_level_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1771,7 +1840,7 @@ Bits `30` and `31` are ignored, including when comparing codes for equality.
 
 ### morton_common_level_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1028" title="View the first implementation of morton_common_level_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1077" title="View the first implementation of morton_common_level_64 on GitHub">Source</a></p>
 
 Returns the level of the smallest grid cell shared by codes `a` and `b`.
 
@@ -1791,7 +1860,7 @@ also use the same `shift` and `shift_count`.
 
 #### `nibe_gpu::spatial::morton::morton_common_level_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1028" title="View morton_common_level_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1077" title="View morton_common_level_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1806,7 +1875,7 @@ public fn morton_common_level_3d_64(a: U64, b: U64) -> u32
 
 ### morton_in_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L394" title="View the first implementation of morton_in_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L419" title="View the first implementation of morton_in_box on GitHub">Source</a></p>
 
 Returns whether `code` represents a cell inside the box, including its boundary.
 The codes `low` and `high` identify the lowest and highest corner cells.
@@ -1817,21 +1886,24 @@ The codes `low` and `high` identify the lowest and highest corner cells.
 
 #### `nibe_gpu::spatial::morton::morton_in_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L394" title="View morton_in_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L419" title="View morton_in_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn morton_in_box_2d(code: u32, low: u32, high: u32) -> bool
 ```
 
-Returns `true` when the cell `deinterleave_2d(code)` is at or
-above `deinterleave_2d(low)` and at or below
+Returns `true` when the cell
+[`deinterleave_2d(code)`](bits.md#bits-interleave--fn-deinterleave_2d)
+is at or above `deinterleave_2d(low)` and at or below
 `deinterleave_2d(high)` on every axis. Returns `false` if the
 low corner is above the high corner on any axis.
 
 Use the same grid for the box corners and `code`. To encode the corners,
-interleave the `low` and `high` cells from `grid_cell_range_2d`.
-For shifted codes, use `morton_code_shifted_cell_2d` with the same shift.
+interleave the `low` and `high` cells from
+[`grid_cell_range_2d`](spatial.md#spatial-grid--fn-grid_cell_range_2d).
+For shifted codes, use [`morton_code_shifted_cell_2d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_2d) with the
+same shift.
 
 </div>
 
@@ -1839,23 +1911,26 @@ For shifted codes, use `morton_code_shifted_cell_2d` with the same shift.
 
 #### `nibe_gpu::spatial::morton::morton_in_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L729" title="View morton_in_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L766" title="View morton_in_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn morton_in_box_3d(code: u32, low: u32, high: u32) -> bool
 ```
 
-Returns `true` when the cell `deinterleave_3d(code)` is at or
-above `deinterleave_3d(low)` and at or below
+Returns `true` when the cell
+[`deinterleave_3d(code)`](bits.md#bits-interleave--fn-deinterleave_3d)
+is at or above `deinterleave_3d(low)` and at or below
 `deinterleave_3d(high)` on every axis. Returns `false` if the
 low corner is above the high corner on any axis.
 
 Bits `30` and `31` of every input are ignored.
 
 Use the same grid for the box corners and `code`. To encode the corners,
-interleave the `low` and `high` cells from `grid_cell_range_3d`.
-For shifted codes, use `morton_code_shifted_cell_3d` with the same shift.
+interleave the `low` and `high` cells from
+[`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d).
+For shifted codes, use [`morton_code_shifted_cell_3d`](spatial.md#spatial-morton--fn-morton_code_shifted_cell_3d) with the
+same shift.
 
 </div>
 
@@ -1865,7 +1940,7 @@ For shifted codes, use `morton_code_shifted_cell_3d` with the same shift.
 
 ### morton_next_in_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L419" title="View the first implementation of morton_next_in_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L444" title="View the first implementation of morton_next_in_box on GitHub">Source</a></p>
 
 Returns the smallest code in the box that is strictly greater than `code`.
 The codes `low` and `high` identify the lowest and highest corner cells.
@@ -1884,7 +1959,7 @@ code exists in the box: exactly when `code >= high`.
 
 #### `nibe_gpu::spatial::morton::morton_next_in_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L419" title="View morton_next_in_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L444" title="View morton_next_in_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1892,7 +1967,7 @@ public fn morton_next_in_box_2d(code: u32, low: u32, high: u32) -> u32
 ```
 
 Requires the low corner's coordinates to be at or below the high corner's
-on every axis, as for a nonempty box in `morton_in_box_2d`.
+on every axis, as for a nonempty box in [`morton_in_box_2d`](spatial.md#spatial-morton--fn-morton_in_box_2d).
 Encode both corners in the same grid as `code`.
 
 </div>
@@ -1901,7 +1976,7 @@ Encode both corners in the same grid as `code`.
 
 #### `nibe_gpu::spatial::morton::morton_next_in_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L757" title="View morton_next_in_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L794" title="View morton_next_in_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1912,7 +1987,7 @@ Bits `30` and `31` of all inputs are ignored. Both bits are zero in the
 result, even when no matching code exists.
 
 Requires the low corner's coordinates to be at or below the high corner's
-on every axis, as for a nonempty box in `morton_in_box_3d`.
+on every axis, as for a nonempty box in [`morton_in_box_3d`](spatial.md#spatial-morton--fn-morton_in_box_3d).
 Encode both corners in the same grid as `code`.
 
 </div>
@@ -1923,7 +1998,7 @@ Encode both corners in the same grid as `code`.
 
 ### morton_prev_in_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L480" title="View the first implementation of morton_prev_in_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L505" title="View the first implementation of morton_prev_in_box on GitHub">Source</a></p>
 
 Returns the largest code in the box that is strictly less than `code`.
 The codes `low` and `high` identify the lowest and highest corner cells.
@@ -1937,7 +2012,7 @@ code exists in the box: exactly when `code <= low`.
 
 #### `nibe_gpu::spatial::morton::morton_prev_in_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L480" title="View morton_prev_in_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L505" title="View morton_prev_in_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1949,11 +2024,11 @@ Use this when scanning from larger codes to smaller ones. It also bounds
 a search from the other side: when a divide-and-conquer search over
 sorted codes reaches a code outside the box, only entries up to this
 result can match to its left, and only entries from
-`morton_next_in_box_2d` onwards to its right.
+[`morton_next_in_box_2d`](spatial.md#spatial-morton--fn-morton_next_in_box_2d) onwards to its right.
 The input `code` may be inside or outside the box.
 
 Requires the low corner's coordinates to be at or below the high corner's
-on every axis, as for a nonempty box in `morton_in_box_2d`.
+on every axis, as for a nonempty box in [`morton_in_box_2d`](spatial.md#spatial-morton--fn-morton_in_box_2d).
 Encode both corners in the same grid as `code`.
 
 </div>
@@ -1962,7 +2037,7 @@ Encode both corners in the same grid as `code`.
 
 #### `nibe_gpu::spatial::morton::morton_prev_in_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L822" title="View morton_prev_in_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L859" title="View morton_prev_in_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1974,14 +2049,14 @@ Use this when scanning from larger codes to smaller ones. It also bounds
 a search from the other side: when a divide-and-conquer search over
 sorted codes reaches a code outside the box, only entries up to this
 result can match to its left, and only entries from
-`morton_next_in_box_3d` onwards to its right.
+[`morton_next_in_box_3d`](spatial.md#spatial-morton--fn-morton_next_in_box_3d) onwards to its right.
 The input `code` may be inside or outside the box.
 
 Bits `30` and `31` of all inputs are ignored. Both bits are zero in the
 result, even when no matching code exists.
 
 Requires the low corner's coordinates to be at or below the high corner's
-on every axis, as for a nonempty box in `morton_in_box_3d`.
+on every axis, as for a nonempty box in [`morton_in_box_3d`](spatial.md#spatial-morton--fn-morton_in_box_3d).
 Encode both corners in the same grid as `code`.
 
 </div>
@@ -1992,7 +2067,7 @@ Encode both corners in the same grid as `code`.
 
 ### morton_sub
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L555" title="View the first implementation of morton_sub on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L582" title="View the first implementation of morton_sub on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="morton_sub" data-axes="type">
 
@@ -2000,7 +2075,7 @@ Encode both corners in the same grid as `code`.
 
 #### `nibe_gpu::spatial::morton::morton_sub_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L555" title="View morton_sub_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L582" title="View morton_sub_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2014,7 +2089,8 @@ with each coordinate wrapped as described below.
 Each coordinate wraps modulo 65536 independently: moving below
 zero wraps to the end without changing any other coordinate.
 
-Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
+Pass `offset` as cell counts along each axis, encoded with
+[`interleave_2d`](bits.md#bits-interleave--fn-interleave_2d).
 
 </div>
 
@@ -2022,7 +2098,7 @@ Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
 
 #### `nibe_gpu::spatial::morton::morton_sub_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L901" title="View morton_sub_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L940" title="View morton_sub_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2038,7 +2114,8 @@ zero wraps to the end without changing any other coordinate.
 
 Bits `30` and `31` are ignored in both inputs and always zero in the result.
 
-Pass `offset` as cell counts along each axis, encoded with `interleave_3d`.
+Pass `offset` as cell counts along each axis, encoded with
+[`interleave_3d`](bits.md#bits-interleave--fn-interleave_3d).
 
 </div>
 
@@ -2057,11 +2134,13 @@ that might hold them, then check each point's actual distance. There are
 two ways to choose the cells:
 
 - **Any radius:** pass the box around the query sphere, `query - radius` to
-  `query + radius`, to `unbounded_grid_cell_range_3d` (or
-  `grid_cell_range_3d` for a bounded grid) and loop over the range.
+  `query + radius`, to
+  [`unbounded_grid_cell_range_3d`](spatial.md#spatial-grid--fn-unbounded_grid_cell_range_3d)
+  (or [`grid_cell_range_3d`](spatial.md#spatial-grid--fn-grid_cell_range_3d)
+  for a bounded grid) and loop over the range.
 - **A fixed block:** visit the query's cell and its neighbours, using
-  `neighbour_offset_2d` for the 9 cells of a 3x3 block or
-  `neighbour_offset_3d` for the 27 cells of a 3x3x3 block. On an unbounded
+  [`neighbour_offset_2d`](spatial.md#spatial-neighbourhood--fn-neighbour_offset_2d) for the 9 cells of a 3x3 block or
+  [`neighbour_offset_3d`](spatial.md#spatial-neighbourhood--fn-neighbour_offset_3d) for the 27 cells of a 3x3x3 block. On an unbounded
   grid this finds every point within `radius` when
   `radius + (m + cell_size) * 2^-20 <= cell_size`, where `m` is the largest
   coordinate magnitude of the query and the points. Use the same
@@ -2108,7 +2187,7 @@ guaranteed. See
 
 ### neighbour_offset_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L74" title="View the first implementation of neighbour_offset_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L76" title="View the first implementation of neighbour_offset_2d on GitHub">Source</a></p>
 
 Returns the `k`-th cell offset of a 3x3 block, each component from `-1` to
 `1`, with `x` changing fastest: `k = 0` is `(-1, -1)`, `k = 4` is `(0, 0)`,
@@ -2122,7 +2201,7 @@ Requires `k` below `9`.
 
 #### `nibe_gpu::spatial::neighbourhood::neighbour_offset_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L74" title="View neighbour_offset_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L76" title="View neighbour_offset_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2137,7 +2216,7 @@ public fn neighbour_offset_2d(k: u32) -> vec2i
 
 ### neighbour_offset_3d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L84" title="View the first implementation of neighbour_offset_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L86" title="View the first implementation of neighbour_offset_3d on GitHub">Source</a></p>
 
 Returns the `k`-th cell offset of a 3x3x3 block, each component from `-1`
 to `1`, with `x` changing fastest, then `y`: `k = 0` is `(-1, -1, -1)`,
@@ -2151,7 +2230,7 @@ Requires `k` below `27`.
 
 #### `nibe_gpu::spatial::neighbourhood::neighbour_offset_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L84" title="View neighbour_offset_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L86" title="View neighbour_offset_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

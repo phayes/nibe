@@ -1,16 +1,16 @@
 // Generated from src/shaders/math/interpolation.wesl.j2. Do not edit.
 //! Interpolation and range mapping that complement WGSL's `mix`.
 //!
-//! - `inverse_lerp` finds where a value lies between two endpoints: it returns
+//! - [`inverse_lerp`] finds where a value lies between two endpoints: it returns
 //!   `t` such that `mix(a, b, t)` equals `value`.
-//! - `remap` moves a value from one range to another by applying
+//! - [`remap`] moves a value from one range to another by applying
 //!   `inverse_lerp` on the input range and `mix` on the output range.
-//! - `bilinear` blends four corner values over a unit square.
-//! - `trilinear` blends eight corner values over a unit cube.
+//! - [`bilinear`] blends four corner values over a unit square.
+//! - [`trilinear`] blends eight corner values over a unit cube.
 //!
 //! All four accept values outside their ranges and extrapolate linearly.
-//! `inverse_lerp` and `remap` accept reversed ranges, where the first endpoint
-//! is the larger. Vector variants blend or map each component separately.
+//! [`inverse_lerp`] and [`remap`] accept reversed ranges, where the first
+//! endpoint is the larger. Vector variants blend or map each component separately.
 
 /// Returns `(value - a) / (b - a)`: `0` at `a`, `1` at `b`, and a proportional
 /// value elsewhere, including outside the range from `a` to `b`.
@@ -283,7 +283,7 @@ public fn bilinear_vec4f(c00: vec4f, c10: vec4f, c01: vec4f, c11: vec4f, t: vec2
 ///
 /// Each corner is named by its position: `cXYZ` sits at (X, Y, Z), so `c000`
 /// is at (0, 0, 0), `c100` at (1, 0, 0), and `c111` at (1, 1, 1). The first
-/// four corners form the `z = 0` face, in the same order as `bilinear`'s
+/// four corners form the `z = 0` face, in the same order as [`bilinear`]'s
 /// corners; the last four form the `z = 1` face. `t.x` and `t.y` blend each
 /// face as `bilinear` does, and `t.z` then blends between the two faces.
 ///
@@ -324,7 +324,7 @@ public fn trilinear_f32(
 ///
 /// Each corner is named by its position: `cXYZ` sits at (X, Y, Z), so `c000`
 /// is at (0, 0, 0), `c100` at (1, 0, 0), and `c111` at (1, 1, 1). The first
-/// four corners form the `z = 0` face, in the same order as `bilinear`'s
+/// four corners form the `z = 0` face, in the same order as [`bilinear`]'s
 /// corners; the last four form the `z = 1` face. `t.x` and `t.y` blend each
 /// face as `bilinear` does, and `t.z` then blends between the two faces.
 ///
@@ -368,7 +368,7 @@ public fn trilinear_vec2f(
 ///
 /// Each corner is named by its position: `cXYZ` sits at (X, Y, Z), so `c000`
 /// is at (0, 0, 0), `c100` at (1, 0, 0), and `c111` at (1, 1, 1). The first
-/// four corners form the `z = 0` face, in the same order as `bilinear`'s
+/// four corners form the `z = 0` face, in the same order as [`bilinear`]'s
 /// corners; the last four form the `z = 1` face. `t.x` and `t.y` blend each
 /// face as `bilinear` does, and `t.z` then blends between the two faces.
 ///
@@ -412,7 +412,7 @@ public fn trilinear_vec3f(
 ///
 /// Each corner is named by its position: `cXYZ` sits at (X, Y, Z), so `c000`
 /// is at (0, 0, 0), `c100` at (1, 0, 0), and `c111` at (1, 1, 1). The first
-/// four corners form the `z = 0` face, in the same order as `bilinear`'s
+/// four corners form the `z = 0` face, in the same order as [`bilinear`]'s
 /// corners; the last four form the `z = 1` face. `t.x` and `t.y` blend each
 /// face as `bilinear` does, and `t.z` then blends between the two faces.
 ///

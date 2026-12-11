@@ -6,8 +6,8 @@
 //!
 //! A box holds the corners `low` and `high` and covers every point with
 //! `low <= point <= high` in every component, including its boundary. Build
-//! one by starting from `box_empty` and adding points with `box_expand` or
-//! boxes with `box_union`:
+//! one by starting from [`box_empty`] and adding points with [`box_expand`] or
+//! boxes with [`box_union`]:
 //!
 //! ```wesl
 //! import nibe_gpu::geom::box::{box_empty_vec3f, box_expand_vec3f, box_ray_interval_vec3f};
@@ -22,20 +22,22 @@
 //! ```
 //!
 //! A box is empty when `low` is above `high` on any axis. Start with
-//! `box_empty` when no points have been added yet; expanding or combining it
+//! [`box_empty`] when no points have been added yet; expanding or combining it
 //! works just like expanding or combining any other box.
 //!
 //! Integer boxes describe blocks of grid cells, including both end cells,
 //! such as the ranges returned by `nibe_gpu::spatial::grid`. Every test on
 //! integer boxes is exact.
 //!
-//! `box_contains_point` and `box_overlaps` count the boundary as part of the
-//! box. `box_point_side` tells points inside, on the boundary, and outside
-//! apart. `box_ray_interval` may miss a box that a ray only grazes, by
-//! rounding; `box_ray_interval_conservative` never does, at the cost of
+//! [`box_contains_point`] and [`box_overlaps`] count the boundary as part of
+//! the box. [`box_point_side`] tells points inside, on the boundary, and
+//! outside apart. [`box_ray_interval`] may miss a box that a ray only grazes,
+//! by rounding; [`box_ray_interval_conservative`] never does, at the cost of
 //! sometimes hitting a box the ray passes very closely. To check whether a
-//! circle overlaps a box, use `circle_overlaps_box`
-//! from `nibe_gpu::geom::circle`. For a sphere, use `sphere_overlaps_box`
+//! circle overlaps a box, use
+//! [`circle_overlaps_box`](nibe_gpu::geom::circle::circle_overlaps_box)
+//! from `nibe_gpu::geom::circle`. For a sphere, use
+//! [`sphere_overlaps_box`](nibe_gpu::geom::sphere::sphere_overlaps_box)
 //! from `nibe_gpu::geom::sphere`.
 
 // Provenance: original Nibe code. The ray test is the standard slab method.
@@ -113,7 +115,7 @@ public struct Box_vec2f {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec2f` to tell a point on the boundary from one
+/// Use [`box_point_side_vec2f`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -157,7 +159,9 @@ public struct Box_vec2f {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec2f(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec2f(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2f)
+/// returns `false`.
 ///
 /// Boxes that only touch return their shared boundary as a non-empty box.
 /// To check for overlap with positive size along every axis, use
@@ -187,8 +191,8 @@ public struct Box_vec2f {
 /// axis, also called its half-extents.
 ///
 /// Rounding to `f32` means that rebuilding the box with
-/// `box_from_centre_half_extents_vec2f` may not preserve its corners.
-/// To keep every original point inside, use `box_pad_vec2f` on the
+/// [`box_from_centre_half_extents_vec2f`] may not preserve its corners.
+/// To keep every original point inside, use [`box_pad_vec2f`] on the
 /// rebuilt box with a margin large enough to cover the rounding error.
 ///
 /// Requires a non-empty box.
@@ -204,7 +208,7 @@ public struct Box_vec2f {
 /// `centre - half_extents` and `centre + half_extents`.
 ///
 /// A zero half-extent makes a nonempty box flat along that axis.
-/// Use `box_empty_vec2f` for a box containing no points.
+/// Use [`box_empty_vec2f`] for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.
 ///
@@ -241,7 +245,9 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// A ULP (unit in the last place) is the gap between neighbouring `f32`
 /// values. Each coordinate of `low` steps down and each coordinate of `high`
-/// steps up, following `ulp_step_vec2f` in `nibe_gpu::bits::float::ulp`.
+/// steps up, following
+/// [`ulp_step_vec2f`](nibe_gpu::bits::float::ulp::ulp_step_vec2f)
+/// in `nibe_gpu::bits::float::ulp`.
 /// The distance of each step depends on the coordinate's magnitude and can
 /// change as it crosses a power of two.
 ///
@@ -254,12 +260,12 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 /// become zero. An empty input is returned unchanged for any `ulps`.
 ///
 /// Choose `ulps` to cover the rounding error in the calculation that produced
-/// the box; this function does not estimate that error. Use `box_pad_vec2f`
-/// to expand by a distance instead.
+/// the box; this function does not estimate that error. Use
+/// [`box_pad_vec2f`] to expand by a distance instead.
 ///
 /// A ULP count only covers error that is small relative to the coordinate
 /// itself. When the terms that produced a coordinate nearly cancel, as in
-/// `box_transform_vec2f` with a large translation, the error scales
+/// [`box_transform_vec2f`] with a large translation, the error scales
 /// with those terms and can far exceed a few ULPs of the result. Pad by a
 /// distance with `box_pad_vec2f` in that case.
 ///
@@ -282,8 +288,8 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// `linear` rotates, scales or shears (slants) the box; `translation` then
 /// moves it. To bound a rotated box, pass
-/// `box_from_centre_half_extents_vec2f(vec2f(0.0), half_extents)`, its
-/// rotation matrix as `linear`, and its centre as `translation`.
+/// [`box_from_centre_half_extents_vec2f(vec2f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_vec2f),
+/// its rotation matrix as `linear`, and its centre as `translation`.
 ///
 /// An empty input returns an empty box.
 ///
@@ -294,7 +300,7 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// Otherwise, the bounds are the smallest enclosing box apart from rounding
 /// error. Rounding can leave some transformed points just outside the result.
-/// To include them all, use `box_pad_vec2f` with a margin large enough
+/// To include them all, use [`box_pad_vec2f`] with a margin large enough
 /// to cover that error.
 ///
 /// @family box_transform
@@ -393,7 +399,7 @@ public fn box_ray_interval_vec2f(
 /// Use it where a false miss is worse than a false hit, such as when walking
 /// a tree of bounding boxes, where a missed box hides everything inside it.
 ///
-/// The parameters and results are those of `box_ray_interval_vec2f`:
+/// The parameters and results are those of [`box_ray_interval_vec2f`]:
 /// the ray hits when `t_enter <= t_exit`, and every miss returns
 /// `vec2f(1.0, 0.0)`. The differences are in rounding:
 ///
@@ -411,8 +417,8 @@ public fn box_ray_interval_vec2f(
 /// `origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
 /// from earlier rounded calculations, widen them first so they cover that
 /// error, or the ray can still miss. For example, pad a box from
-/// `box_transform_vec2f` with `box_pad_vec2f`. Similarly, raise a
-/// `t_max` taken from an earlier hit by that hit test's error bound.
+/// [`box_transform_vec2f`] with [`box_pad_vec2f`]. Similarly,
+/// raise a `t_max` taken from an earlier hit by that hit test's error bound.
 ///
 /// The guarantee also needs every `t` at which the ray crosses a face plane
 /// of `box` to be either zero or at least `2^-126` in magnitude. A smaller
@@ -544,7 +550,7 @@ public struct Box_vec2i {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec2i` to tell a point on the boundary from one
+/// Use [`box_point_side_vec2i`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -587,7 +593,9 @@ public struct Box_vec2i {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec2i(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec2i(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2i)
+/// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
@@ -672,7 +680,7 @@ public struct Box_vec2u {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec2u` to tell a point on the boundary from one
+/// Use [`box_point_side_vec2u`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -715,7 +723,9 @@ public struct Box_vec2u {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec2u(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec2u(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2u)
+/// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
@@ -800,7 +810,7 @@ public struct Box_vec3f {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec3f` to tell a point on the boundary from one
+/// Use [`box_point_side_vec3f`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -844,7 +854,9 @@ public struct Box_vec3f {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec3f(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec3f(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3f)
+/// returns `false`.
 ///
 /// Boxes that only touch return their shared boundary as a non-empty box.
 /// To check for overlap with positive size along every axis, use
@@ -874,8 +886,8 @@ public struct Box_vec3f {
 /// axis, also called its half-extents.
 ///
 /// Rounding to `f32` means that rebuilding the box with
-/// `box_from_centre_half_extents_vec3f` may not preserve its corners.
-/// To keep every original point inside, use `box_pad_vec3f` on the
+/// [`box_from_centre_half_extents_vec3f`] may not preserve its corners.
+/// To keep every original point inside, use [`box_pad_vec3f`] on the
 /// rebuilt box with a margin large enough to cover the rounding error.
 ///
 /// Requires a non-empty box.
@@ -891,7 +903,7 @@ public struct Box_vec3f {
 /// `centre - half_extents` and `centre + half_extents`.
 ///
 /// A zero half-extent makes a nonempty box flat along that axis.
-/// Use `box_empty_vec3f` for a box containing no points.
+/// Use [`box_empty_vec3f`] for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.
 ///
@@ -928,7 +940,9 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// A ULP (unit in the last place) is the gap between neighbouring `f32`
 /// values. Each coordinate of `low` steps down and each coordinate of `high`
-/// steps up, following `ulp_step_vec3f` in `nibe_gpu::bits::float::ulp`.
+/// steps up, following
+/// [`ulp_step_vec3f`](nibe_gpu::bits::float::ulp::ulp_step_vec3f)
+/// in `nibe_gpu::bits::float::ulp`.
 /// The distance of each step depends on the coordinate's magnitude and can
 /// change as it crosses a power of two.
 ///
@@ -941,12 +955,12 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 /// become zero. An empty input is returned unchanged for any `ulps`.
 ///
 /// Choose `ulps` to cover the rounding error in the calculation that produced
-/// the box; this function does not estimate that error. Use `box_pad_vec3f`
-/// to expand by a distance instead.
+/// the box; this function does not estimate that error. Use
+/// [`box_pad_vec3f`] to expand by a distance instead.
 ///
 /// A ULP count only covers error that is small relative to the coordinate
 /// itself. When the terms that produced a coordinate nearly cancel, as in
-/// `box_transform_vec3f` with a large translation, the error scales
+/// [`box_transform_vec3f`] with a large translation, the error scales
 /// with those terms and can far exceed a few ULPs of the result. Pad by a
 /// distance with `box_pad_vec3f` in that case.
 ///
@@ -969,8 +983,8 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// `linear` rotates, scales or shears (slants) the box; `translation` then
 /// moves it. To bound a rotated box, pass
-/// `box_from_centre_half_extents_vec3f(vec3f(0.0), half_extents)`, its
-/// rotation matrix as `linear`, and its centre as `translation`.
+/// [`box_from_centre_half_extents_vec3f(vec3f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_vec3f),
+/// its rotation matrix as `linear`, and its centre as `translation`.
 ///
 /// An empty input returns an empty box.
 ///
@@ -981,7 +995,7 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// Otherwise, the bounds are the smallest enclosing box apart from rounding
 /// error. Rounding can leave some transformed points just outside the result.
-/// To include them all, use `box_pad_vec3f` with a margin large enough
+/// To include them all, use [`box_pad_vec3f`] with a margin large enough
 /// to cover that error.
 ///
 /// @family box_transform
@@ -1084,7 +1098,7 @@ public fn box_ray_interval_vec3f(
 /// Use it where a false miss is worse than a false hit, such as when walking
 /// a tree of bounding boxes, where a missed box hides everything inside it.
 ///
-/// The parameters and results are those of `box_ray_interval_vec3f`:
+/// The parameters and results are those of [`box_ray_interval_vec3f`]:
 /// the ray hits when `t_enter <= t_exit`, and every miss returns
 /// `vec2f(1.0, 0.0)`. The differences are in rounding:
 ///
@@ -1102,8 +1116,8 @@ public fn box_ray_interval_vec3f(
 /// `origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
 /// from earlier rounded calculations, widen them first so they cover that
 /// error, or the ray can still miss. For example, pad a box from
-/// `box_transform_vec3f` with `box_pad_vec3f`. Similarly, raise a
-/// `t_max` taken from an earlier hit by that hit test's error bound.
+/// [`box_transform_vec3f`] with [`box_pad_vec3f`]. Similarly,
+/// raise a `t_max` taken from an earlier hit by that hit test's error bound.
 ///
 /// The guarantee also needs every `t` at which the ray crosses a face plane
 /// of `box` to be either zero or at least `2^-126` in magnitude. A smaller
@@ -1235,7 +1249,7 @@ public struct Box_vec3i {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec3i` to tell a point on the boundary from one
+/// Use [`box_point_side_vec3i`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -1278,7 +1292,9 @@ public struct Box_vec3i {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec3i(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec3i(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3i)
+/// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
@@ -1363,7 +1379,7 @@ public struct Box_vec3u {
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use `box_point_side_vec3u` to tell a point on the boundary from one
+/// Use [`box_point_side_vec3u`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
@@ -1406,7 +1422,9 @@ public struct Box_vec3u {
 /// Use it to limit a search box to the bounds of a scene, for example.
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
-/// just as `box_overlaps_vec3u(a, b)` returns `false`.
+/// just as
+/// [`box_overlaps_vec3u(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3u)
+/// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.

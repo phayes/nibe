@@ -7,13 +7,13 @@
 //! [convex hulls](https://en.wikipedia.org/wiki/Convex_hull). A wrong answer there can corrupt a mesh, so the module offers
 //! two kinds of function:
 //!
-//! - **Exact tests on grid coordinates**: `orient2d_grid_i32`,
-//!   `incircle_grid_i32`, `orient3d_grid_i32` and `insphere_grid_i32` take
-//!   integer coordinates and return `-1`, `0` or `1`. The answer is always
+//! - **Exact tests on grid coordinates**: [`orient2d_grid_i32`],
+//!   [`incircle_grid_i32`], [`orient3d_grid_i32`] and [`insphere_grid_i32`]
+//!   take integer coordinates and return `-1`, `0` or `1`. The answer is always
 //!   correct, including `0` for exactly [collinear](https://en.wikipedia.org/wiki/Collinearity), [cocircular](https://en.wikipedia.org/wiki/Concyclic_points), [coplanar](https://en.wikipedia.org/wiki/Coplanarity) or
 //!   cospherical points.
-//! - **Estimates**: `orient2d_estimate`, `incircle_estimate` and
-//!   `orient3d_estimate` take `f32` coordinates and return the [determinant](https://en.wikipedia.org/wiki/Determinant)
+//! - **Estimates**: [`orient2d_estimate`], [`incircle_estimate`] and
+//!   [`orient3d_estimate`] take `f32` coordinates and return the [determinant](https://en.wikipedia.org/wiki/Determinant)
 //!   itself. Their sign can be wrong when the points are close to degenerate.
 //!   WGSL lets the compiler reorder and fuse floating-point arithmetic and flush
 //!   tiny values to zero, so no error bound is promised. Use them where an
@@ -89,7 +89,7 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// circle. This holds when `a`, `b`, `c` are counter-clockwise; when they are
 /// clockwise, the signs swap.
 ///
-/// Check the orientation of `a`, `b`, `c` with `orient2d_grid_i32` first:
+/// Check the orientation of `a`, `b`, `c` with [`orient2d_grid_i32`] first:
 ///
 /// - When `a`, `b`, `c` are collinear and distinct, the result is `0` for `d`
 ///   on their line. Otherwise it is nonzero, with inside/outside classification
@@ -136,7 +136,9 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// `b` and `c` are collinear.
 ///
 /// This is the sign of `dot(cross(b - a, c - a), d - a)`: `1` when `d` is on the
-/// side that `triangle_area_vector` from `nibe_gpu::geom::triangle` points to.
+/// side that
+/// [`triangle_area_vector`](nibe_gpu::geom::triangle::triangle_area_vector)
+/// from `nibe_gpu::geom::triangle` points to.
 /// Note that some libraries, including Shewchuk's predicates, use the opposite
 /// sign.
 ///
@@ -158,10 +160,11 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 
 /// Returns `1` when `e` lies strictly inside the sphere through `a`, `b`, `c`
 /// and `d`, `-1` when it lies strictly outside, and `0` when it lies on the
-/// sphere. This holds when `orient3d_grid_i32(a, b, c, d)` is `1`; when it is
-/// `-1`, the signs swap.
+/// sphere. This holds when
+/// [`orient3d_grid_i32(a, b, c, d)`](nibe_gpu::geom::predicates::orient3d_grid_i32)
+/// is `1`; when it is `-1`, the signs swap.
 ///
-/// Check the orientation of `a`, `b`, `c`, `d` with `orient3d_grid_i32`
+/// Check the orientation of `a`, `b`, `c`, `d` with [`orient3d_grid_i32`]
 /// first:
 ///
 /// - When `a`, `b`, `c`, `d` are coplanar, the result is `0` for `e` in their
@@ -217,7 +220,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// when they are clockwise, and near zero when they are nearly collinear.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// `orient2d_grid_i32` when the decision must be exact.
+/// [`orient2d_grid_i32`] when the decision must be exact.
 ///
 /// @family orient2d_estimate
 /// @variant type=vec2f
@@ -237,7 +240,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// within the `f32` range, below about 1e9.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// `incircle_grid_i32` when the decision must be exact.
+/// [`incircle_grid_i32`] when the decision must be exact.
 ///
 /// @family incircle_estimate
 /// @variant type=vec2f
@@ -260,7 +263,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// about 1.1e12, in magnitude, so products of three of them stay finite.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// `orient3d_grid_i32` when the decision must be exact.
+/// [`orient3d_grid_i32`] when the decision must be exact.
 ///
 /// @family orient3d_estimate
 /// @variant type=vec3f

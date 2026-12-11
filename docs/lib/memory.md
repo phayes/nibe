@@ -8,10 +8,10 @@
 
 Convert grid coordinates to array indices and back.
 
-`flatten_2d`, `flatten_3d`, and `flatten_4d` find an element's index in a
-one-dimensional array that stores a grid without gaps. `dims` gives the size
-of each axis. `unflatten_2d`, `unflatten_3d`, and `unflatten_4d` recover the
-coordinates from an array index.
+[`flatten_2d`](memory.md#memory-index--fn-flatten_2d), [`flatten_3d`](memory.md#memory-index--fn-flatten_3d), and [`flatten_4d`](memory.md#memory-index--fn-flatten_4d) find an element's index
+in a one-dimensional array that stores a grid without gaps. `dims` gives the
+size of each axis. [`unflatten_2d`](memory.md#memory-index--fn-unflatten_2d), [`unflatten_3d`](memory.md#memory-index--fn-unflatten_3d), and [`unflatten_4d`](memory.md#memory-index--fn-unflatten_4d)
+recover the coordinates from an array index.
 
 Elements are stored with `x` changing fastest, then `y`, then `z`, then `w`.
 For example, a grid with `dims = vec2u(4u, 3u)` stores `(0, 0)` through
@@ -122,7 +122,7 @@ public fn unflatten_2d(index: u32, dims: vec2u) -> vec2u
 ```
 
 Returns the coordinate of linear `index` in a grid of size `dims`, with `x`
-varying fastest. This is the inverse of `flatten_2d`.
+varying fastest. This is the inverse of [`flatten_2d`](memory.md#memory-index--fn-flatten_2d).
 
 Requires every component of `dims` to be positive and `index` to be less than
 the product of all components of `dims`. That product may exceed the `u32`
@@ -142,7 +142,7 @@ public fn unflatten_3d(index: u32, dims: vec3u) -> vec3u
 ```
 
 Returns the coordinate of linear `index` in a grid of size `dims`, with `x`
-varying fastest. This is the inverse of `flatten_3d`.
+varying fastest. This is the inverse of [`flatten_3d`](memory.md#memory-index--fn-flatten_3d).
 
 Requires every component of `dims` to be positive and `index` to be less than
 the product of all components of `dims`. That product may exceed the `u32`
@@ -162,7 +162,7 @@ public fn unflatten_4d(index: u32, dims: vec4u) -> vec4u
 ```
 
 Returns the four-dimensional coordinate at array position `index` in a grid
-of size `dims`. Uses the same storage order as `flatten_4d`: `x` changes
+of size `dims`. Uses the same storage order as [`flatten_4d`](memory.md#memory-index--fn-flatten_4d): `x` changes
 fastest, followed by `y`, `z`, and `w`.
 
 Every component of `dims` must be positive. `index` must be less than the
@@ -181,8 +181,9 @@ returned coordinate is less than the matching component of `dims`.
 Array strides and grid-edge handling.
 
 A stride is the number of array elements to skip for one step along an axis.
-`strides` computes these distances for grids stored without gaps. For example,
-a grid four elements wide has an `x` stride of `1` and a `y` stride of `4`.
+[`strides`](memory.md#memory-stride--fn-family-strides) computes these distances for grids stored without gaps. For
+example, a grid four elements wide has an `x` stride of `1` and a `y` stride
+of `4`.
 Use WGSL's built-in `dot(coord, strides)` to calculate an array index. Custom
 strides can account for padding between rows or gaps between elements.
 
@@ -192,19 +193,19 @@ coordinates and array indices.
 
 For coordinates outside the grid:
 
-- `wrap_index` treats opposite edges as connected.
-- `clamp_index` uses the nearest edge coordinate.
-- `mirror_index` reflects back and forth across the grid, like a sampler's
+- [`wrap_index`](memory.md#memory-stride--fn-family-wrap_index) treats opposite edges as connected.
+- [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) uses the nearest edge coordinate.
+- [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) reflects back and forth across the grid, like a sampler's
   mirror-repeat addressing. Each edge element appears twice in a row.
-- `reflect_index` also reflects back and forth, but without repeating the
+- [`reflect_index`](memory.md#memory-stride--fn-family-reflect_index) also reflects back and forth, but without repeating the
   edge element. This is the usual border for filters and stencils.
-- `mirror_clamp_index` reflects once across the low edge, then uses the
+- [`mirror_clamp_index`](memory.md#memory-stride--fn-family-mirror_clamp_index) reflects once across the low edge, then uses the
   nearest edge coordinate, like a sampler's mirror-clamp-to-edge addressing.
-- `border_index` returns `border_index_outside` in every component when the
+- [`border_index`](memory.md#memory-stride--fn-family-border_index) returns [`border_index_outside`](memory.md#memory-stride--const-border_index_outside) in every component when the
   coordinate lies outside the grid, like a sampler's clamp-to-border
   addressing. Check for it and substitute a border value.
 
-All of them accept negative coordinates. All except `border_index` handle
+All of them accept negative coordinates. All except [`border_index`](memory.md#memory-stride--fn-family-border_index) handle
 each axis independently.
 
 Inputs are not checked.
@@ -221,18 +222,18 @@ Module: `nibe_gpu::memory::stride`
 public const border_index_outside: u32 = 0xffffffffu;
 ```
 
-Returned in every component by `border_index_2d` and `border_index_3d` for
-a coordinate outside the grid: `0xffffffffu`. Never a component of a
+Returned in every component by [`border_index_2d`](memory.md#memory-stride--fn-border_index_2d) and [`border_index_3d`](memory.md#memory-stride--fn-border_index_3d)
+for a coordinate outside the grid: `0xffffffffu`. Never a component of a
 coordinate inside the grid.
 
 <div id="memory-stride--fn-family-border_index"></div>
 
 ### border_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L407" title="View the first implementation of border_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L408" title="View the first implementation of border_index on GitHub">Source</a></p>
 
 Returns `coord` unchanged if it lies inside the grid of size `dims`, and
-`border_index_outside` in every component otherwise. This matches a
+[`border_index_outside`](memory.md#memory-stride--const-border_index_outside) in every component otherwise. This matches a
 sampler's clamp-to-border addressing on integer texel indices: a texel is
 outside when any component is negative or at or beyond `dims`.
 
@@ -261,7 +262,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::border_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L407" title="View border_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L408" title="View border_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -274,7 +275,7 @@ public fn border_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::border_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L441" title="View border_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L442" title="View border_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -289,7 +290,7 @@ public fn border_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 ### clamp_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L148" title="View the first implementation of clamp_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L149" title="View the first implementation of clamp_index on GitHub">Source</a></p>
 
 Returns `coord` with each component limited to the grid of size `dims`.
 Negative components become zero, components at or beyond `dims` become
@@ -305,7 +306,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::clamp_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L148" title="View clamp_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L149" title="View clamp_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -318,7 +319,7 @@ public fn clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::clamp_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L163" title="View clamp_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L164" title="View clamp_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -333,7 +334,7 @@ public fn clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 ### mirror_clamp_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L339" title="View the first implementation of mirror_clamp_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L340" title="View the first implementation of mirror_clamp_index on GitHub">Source</a></p>
 
 Returns `coord` reflected once across the low edge of the grid of size
 `dims`, then limited to the grid. This matches a sampler's
@@ -360,7 +361,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::mirror_clamp_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L339" title="View mirror_clamp_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L340" title="View mirror_clamp_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -373,7 +374,7 @@ public fn mirror_clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::mirror_clamp_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L368" title="View mirror_clamp_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L369" title="View mirror_clamp_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -388,7 +389,7 @@ public fn mirror_clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 ### mirror_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L191" title="View the first implementation of mirror_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L192" title="View the first implementation of mirror_index on GitHub">Source</a></p>
 
 Returns `coord` mirrored back and forth across the grid of size `dims`,
 matching a sampler's mirror-repeat addressing on integer texel indices.
@@ -399,7 +400,7 @@ in both directions.
 Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
 mirroring. For the reflect-101 form, which skips the repeated edge texel,
-use `reflect_index`.
+use [`reflect_index`](memory.md#memory-stride--fn-family-reflect_index).
 
 Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
 SciPy `reflect`, and Halide `mirror_image`.
@@ -417,7 +418,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::mirror_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L191" title="View mirror_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L192" title="View mirror_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -430,7 +431,7 @@ public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::mirror_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L227" title="View mirror_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L228" title="View mirror_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -445,7 +446,7 @@ public fn mirror_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 ### reflect_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L263" title="View the first implementation of reflect_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L264" title="View the first implementation of reflect_index on GitHub">Source</a></p>
 
 Returns `coord` reflected back and forth across the grid of size `dims`
 without repeating the edge elements. On each axis, indices run forwards
@@ -456,7 +457,7 @@ Each edge element appears once: `-1` gives `1`, `dims` gives `dims - 2`,
 and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
 `k`. This is whole-sample symmetric mirroring, the usual border for filters
 and stencils. For the form that repeats each edge element, matching a
-sampler's mirror-repeat addressing, use `mirror_index`.
+sampler's mirror-repeat addressing, use [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index).
 
 Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
 SciPy `mirror`, and Halide `mirror_interior`.
@@ -474,7 +475,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::reflect_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L263" title="View reflect_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L264" title="View reflect_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -487,7 +488,7 @@ public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::reflect_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L302" title="View reflect_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L303" title="View reflect_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -502,7 +503,7 @@ public fn reflect_index_3d(coord: vec3i, dims: vec3u) -> vec3u
 
 ### strides
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L49" title="View the first implementation of strides on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L50" title="View the first implementation of strides on GitHub">Source</a></p>
 
 Returns the strides for a grid stored in an array without gaps. Each stride
 is the distance in array elements for one step along an axis. `dims` gives
@@ -522,7 +523,7 @@ of every later axis zero.
 
 #### `nibe_gpu::memory::stride::strides_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L49" title="View strides_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L50" title="View strides_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -535,7 +536,7 @@ public fn strides_2d(dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::strides_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L67" title="View strides_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L68" title="View strides_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -548,7 +549,7 @@ public fn strides_3d(dims: vec3u) -> vec3u
 
 #### `nibe_gpu::memory::stride::strides_4d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L85" title="View strides_4d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L86" title="View strides_4d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -563,7 +564,7 @@ public fn strides_4d(dims: vec4u) -> vec4u
 
 ### wrap_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L101" title="View the first implementation of wrap_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L102" title="View the first implementation of wrap_index on GitHub">Source</a></p>
 
 Returns `coord` wrapped into a grid of size `dims`, treating each edge as
 connected to the opposite edge. On each axis, `-1` wraps to `dims - 1`, and
@@ -580,7 +581,7 @@ Every component of `dims` must be positive. Supports every `i32` value in
 
 #### `nibe_gpu::memory::stride::wrap_index_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L101" title="View wrap_index_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L102" title="View wrap_index_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -593,7 +594,7 @@ public fn wrap_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 #### `nibe_gpu::memory::stride::wrap_index_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L125" title="View wrap_index_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl#L126" title="View wrap_index_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

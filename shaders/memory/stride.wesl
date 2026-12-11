@@ -2,8 +2,9 @@
 //! Array strides and grid-edge handling.
 //!
 //! A stride is the number of array elements to skip for one step along an axis.
-//! `strides` computes these distances for grids stored without gaps. For example,
-//! a grid four elements wide has an `x` stride of `1` and a `y` stride of `4`.
+//! [`strides`] computes these distances for grids stored without gaps. For
+//! example, a grid four elements wide has an `x` stride of `1` and a `y` stride
+//! of `4`.
 //! Use WGSL's built-in `dot(coord, strides)` to calculate an array index. Custom
 //! strides can account for padding between rows or gaps between elements.
 //!
@@ -13,19 +14,19 @@
 //!
 //! For coordinates outside the grid:
 //!
-//! - `wrap_index` treats opposite edges as connected.
-//! - `clamp_index` uses the nearest edge coordinate.
-//! - `mirror_index` reflects back and forth across the grid, like a sampler's
+//! - [`wrap_index`] treats opposite edges as connected.
+//! - [`clamp_index`] uses the nearest edge coordinate.
+//! - [`mirror_index`] reflects back and forth across the grid, like a sampler's
 //!   mirror-repeat addressing. Each edge element appears twice in a row.
-//! - `reflect_index` also reflects back and forth, but without repeating the
+//! - [`reflect_index`] also reflects back and forth, but without repeating the
 //!   edge element. This is the usual border for filters and stencils.
-//! - `mirror_clamp_index` reflects once across the low edge, then uses the
+//! - [`mirror_clamp_index`] reflects once across the low edge, then uses the
 //!   nearest edge coordinate, like a sampler's mirror-clamp-to-edge addressing.
-//! - `border_index` returns `border_index_outside` in every component when the
+//! - [`border_index`] returns [`border_index_outside`] in every component when the
 //!   coordinate lies outside the grid, like a sampler's clamp-to-border
 //!   addressing. Check for it and substitute a border value.
 //!
-//! All of them accept negative coordinates. All except `border_index` handle
+//! All of them accept negative coordinates. All except [`border_index`] handle
 //! each axis independently.
 //!
 //! Inputs are not checked.
@@ -174,7 +175,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 /// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
 /// mirroring. For the reflect-101 form, which skips the repeated edge texel,
-/// use `reflect_index`.
+/// use [`reflect_index`].
 ///
 /// Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
 /// SciPy `reflect`, and Halide `mirror_image`.
@@ -210,7 +211,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// Each edge texel appears twice in a row: `-1` gives zero, `dims` gives
 /// `dims - 1`, and `2 * dims` gives zero again. This is half-sample symmetric
 /// mirroring. For the reflect-101 form, which skips the repeated edge texel,
-/// use `reflect_index`.
+/// use [`reflect_index`].
 ///
 /// Other libraries call this mode OpenCV `BORDER_REFLECT`, NumPy `symmetric`,
 /// SciPy `reflect`, and Halide `mirror_image`.
@@ -246,7 +247,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
 /// `k`. This is whole-sample symmetric mirroring, the usual border for filters
 /// and stencils. For the form that repeats each edge element, matching a
-/// sampler's mirror-repeat addressing, use `mirror_index`.
+/// sampler's mirror-repeat addressing, use [`mirror_index`].
 ///
 /// Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
 /// SciPy `mirror`, and Halide `mirror_interior`.
@@ -285,7 +286,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// and `2 * (dims - 1)` gives zero again. Every `-k` gives the same result as
 /// `k`. This is whole-sample symmetric mirroring, the usual border for filters
 /// and stencils. For the form that repeats each edge element, matching a
-/// sampler's mirror-repeat addressing, use `mirror_index`.
+/// sampler's mirror-repeat addressing, use [`mirror_index`].
 ///
 /// Other libraries call this mode OpenCV `BORDER_REFLECT_101`, NumPy `reflect`,
 /// SciPy `mirror`, and Halide `mirror_interior`.
@@ -373,13 +374,13 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
     return min(folded, dims - vec3u(1u));
 }
 
-/// Returned in every component by `border_index_2d` and `border_index_3d` for
-/// a coordinate outside the grid: `0xffffffffu`. Never a component of a
+/// Returned in every component by [`border_index_2d`] and [`border_index_3d`]
+/// for a coordinate outside the grid: `0xffffffffu`. Never a component of a
 /// coordinate inside the grid.
 public const border_index_outside: u32 = 0xffffffffu;
 
 /// Returns `coord` unchanged if it lies inside the grid of size `dims`, and
-/// `border_index_outside` in every component otherwise. This matches a
+/// [`border_index_outside`] in every component otherwise. This matches a
 /// sampler's clamp-to-border addressing on integer texel indices: a texel is
 /// outside when any component is negative or at or beyond `dims`.
 ///
@@ -413,7 +414,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 }
 
 /// Returns `coord` unchanged if it lies inside the grid of size `dims`, and
-/// `border_index_outside` in every component otherwise. This matches a
+/// [`border_index_outside`] in every component otherwise. This matches a
 /// sampler's clamp-to-border addressing on integer texel indices: a texel is
 /// outside when any component is negative or at or beyond `dims`.
 ///

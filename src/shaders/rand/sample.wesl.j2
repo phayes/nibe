@@ -1,19 +1,22 @@
 //! Map uniform random numbers in [0, 1) to points on shapes and to choices.
 //!
 //! Each function takes its random inputs as `f32` values, so any source works: a
-//! `Pcg32` from `nibe_gpu::rand::pcg`, hashes through `nibe_gpu::hash::float::hash_to_unit`,
+//! [`Pcg32`](nibe_gpu::rand::pcg::Pcg32) from `nibe_gpu::rand::pcg`, hashes through
+//! [`nibe_gpu::hash::float::hash_to_unit`](nibe_gpu::hash::float::hash_to_unit),
 //! or a low-discrepancy sequence from `nibe_gpu::rand::sequence`. For evenly spread
-//! directions without random inputs, use `fibonacci_sphere_vec3f` in
+//! directions without random inputs, use
+//! [`fibonacci_sphere_vec3f`](nibe_gpu::rand::sequence::fibonacci_sphere_vec3f) in
 //! `nibe_gpu::rand::sequence`.
 //!
 //! Directions use `+z` as the polar axis, so they drop straight into a frame from
-//! `orthonormal_basis` in `nibe_gpu::transforms::frame`, which puts its normal on `+z`.
+//! [`orthonormal_basis`](nibe_gpu::transforms::frame::orthonormal_basis) in
+//! `nibe_gpu::transforms::frame`, which puts its normal on `+z`.
 //!
 //! To choose among categories:
 //!
-//! - Use `categorical` when you know each category's relative weight. It needs one
+//! - Use [`categorical`] when you know each category's relative weight. It needs one
 //!   draw.
-//! - Use `categorical_conditional` when each category has its own chance of being
+//! - Use [`categorical_conditional`] when each category has its own chance of being
 //!   taken once the earlier ones were passed over, and its own draw. Each draw can
 //!   then come from a different source, such as one shared by neighbours to make
 //!   clusters.
@@ -50,7 +53,8 @@ const below_one: f32 = 0.99999994;
 ///
 /// Pass `u` with both components in [0, 1]. The map is Heitz's
 /// [low-distortion map](https://core.ac.uk/download/222881599.pdf), which keeps evenly
-/// spread or stratified inputs, such as `r2_vec2f`, evenly spread:
+/// spread or stratified inputs, such as
+/// [`r2_vec2f`](nibe_gpu::rand::sequence::r2_vec2f), evenly spread:
 ///
 /// - When `u.x < u.y`: `wa = u.x / 2` and `wb = u.y - wa`.
 /// - Otherwise: `wb = u.y / 2` and `wa = u.x - wb`.
@@ -65,8 +69,9 @@ const below_one: f32 = 0.99999994;
 /// - Inputs on the diagonal `u.x = u.y` map to the line from `c` to that
 ///   midpoint.
 ///
-/// To get a point, pass the weights to `barycentric_interpolate` in
-/// `nibe_gpu::geom::barycentric`, or call `triangle_point`.
+/// To get a point, pass the weights to
+/// [`barycentric_interpolate`](nibe_gpu::geom::barycentric::barycentric_interpolate) in
+/// `nibe_gpu::geom::barycentric`, or call [`triangle_point`].
 ///
 {{ variant("triangle_weights", type=named_types.vec3f) }}
 @must_use
@@ -90,8 +95,9 @@ public fn triangle_weights_vec3f(u: vec2f) -> vec3f {
 /// Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 /// chosen by `u`.
 ///
-/// Uses `triangle_weights_vec3f(u)` as barycentric weights, with the same range
-/// for `u` and the same corners. The point lies in the triangle up to rounding.
+/// Uses [`triangle_weights_vec3f(u)`](nibe_gpu::rand::sample::triangle_weights_vec3f)
+/// as barycentric weights, with the same range for `u` and the same corners. The
+/// point lies in the triangle up to rounding.
 ///
 {{ variant("triangle_point", type=t) }}
 @must_use
@@ -105,7 +111,8 @@ public fn triangle_point_{{ t.name }}(u: vec2f, a: {{ t.wgsl }}, b: {{ t.wgsl }}
 /// Pass `u` with both components in [0, 1]. The map is Shirley and Chiu's
 /// [concentric map](https://doi.org/10.1080/10867651.1997.10487479): it turns
 /// each square ring around `u = (0.5, 0.5)` into a ring of the disk, so evenly
-/// spread or stratified inputs, such as `r2_vec2f`, stay evenly spread.
+/// spread or stratified inputs, such as
+/// [`r2_vec2f`](nibe_gpu::rand::sequence::r2_vec2f), stay evenly spread.
 ///
 /// - `u = (0.5, 0.5)` gives the origin.
 /// - The result's length is `max(|2 * u.x - 1|, |2 * u.y - 1|)` up to the
@@ -194,7 +201,7 @@ public fn stratified_f32(index: u32, count: u32, u: f32) -> f32 {
 ///   result is below the vector's length, even when rounding pushes `u * sum`
 ///   past the last boundary.
 ///
-/// To choose with one draw per category, use `categorical_conditional`.
+/// To choose with one draw per category, use [`categorical_conditional`].
 ///
 {{ variant("categorical", type=t) }}
 @must_use

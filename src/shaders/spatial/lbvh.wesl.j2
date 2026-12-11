@@ -11,27 +11,30 @@
 //! The codes stay in your buffer. You hold each node's search state in a
 //! local variable and do every load, in a loop:
 //!
-//! 1. Start with `lbvh_search_begin(node, count)`.
-//! 2. While `lbvh_search_done` is false, load the code at
-//!    `lbvh_search_probe` and pass its `lbvh_common_prefix` with the node's own
-//!    code to `lbvh_search_step`. The probe is always a key below `count` and
-//!    never the node's own key, so it is always safe to load.
-//! 3. Read the node's keys and children with `lbvh_search_result`.
+//! 1. Start with
+//!    [`lbvh_search_begin(node, count)`](nibe_gpu::spatial::lbvh::lbvh_search_begin).
+//! 2. While [`lbvh_search_done`] is false, load the code at
+//!    [`lbvh_search_probe`] and pass its [`lbvh_common_prefix`] with the node's
+//!    own code to [`lbvh_search_step`]. The probe is always a key below `count`
+//!    and never the node's own key, so it is always safe to load.
+//! 3. Read the node's keys and children with [`lbvh_search_result`].
 //!
 //! The node covers keys `first` to `last`. Its left child covers `first` to
 //! `split` and its right child `split + 1` to `last`. A child covering one key
 //! is leaf `split` or `split + 1`; otherwise it is internal node `split` or
 //! `split + 1`.
 //!
-//! Use `lbvh_search_begin` with `count` from `2` to $`2^{31}`$, inclusive.
+//! Use [`lbvh_search_begin`] with `count` from `2` to $`2^{31}`$, inclusive.
 //! For a single key, use leaf `0` as the whole tree: there are no internal
 //! nodes, so no search is needed.
 //!
-//! For 64-bit codes, such as those from `morton_code_3d_64`, store each code's
-//! `words` as `vec2u(low word, high word)` and sort by the high word first, then
-//! the low word, both unsigned. Use `lbvh_common_prefix_64` in the search loop,
-//! wrapping each loaded code as `U64(codes[i])` from `math::integer::wide`; the
-//! other steps are unchanged.
+//! For 64-bit codes, such as those from
+//! [`morton_code_3d_64`](nibe_gpu::spatial::morton::morton_code_3d_64), store
+//! each code's `words` as `vec2u(low word, high word)` and sort by the high word
+//! first, then the low word, both unsigned. Use [`lbvh_common_prefix_64`] in the
+//! search loop, wrapping each loaded code as
+//! [`U64(codes[i])`](nibe_gpu::math::integer::wide::U64) from
+//! `math::integer::wide`; the other steps are unchanged.
 //!
 //! ```wesl
 //! import nibe_gpu::spatial::lbvh::{
@@ -86,8 +89,8 @@ const phase_split = 5u;   // Binary search for the split.
 const phase_done = 6u;
 
 /// The state of one internal node's search, held by the caller. Create it
-/// with `lbvh_search_begin`, advance it with `lbvh_search_step`, and read the
-/// outcome with `lbvh_search_result`. Don't read or change its fields.
+/// with [`lbvh_search_begin`], advance it with [`lbvh_search_step`], and read
+/// the outcome with [`lbvh_search_result`]. Don't read or change its fields.
 public struct LbvhSearch {
     // The internal node being searched.
     node: u32,
@@ -252,14 +255,14 @@ public fn lbvh_search_begin(node: u32, count: u32) -> LbvhSearch {
     return settle(LbvhSearch(node, count, phase_next, 1u, 0i, 0i, 0u, 0u, 0u));
 }
 
-/// Returns whether `search` has finished, so `lbvh_search_result` is ready.
+/// Returns whether `search` has finished, so [`lbvh_search_result`] is ready.
 ///
 @must_use
 public fn lbvh_search_done(search: LbvhSearch) -> bool {
     return search.phase == phase_done;
 }
 
-/// Returns the key whose code the next `lbvh_search_step` needs: always
+/// Returns the key whose code the next [`lbvh_search_step`] needs: always
 /// below `count` and never the node's own key.
 ///
 /// Requires a search that is not done.
@@ -273,10 +276,12 @@ public fn lbvh_search_probe(search: LbvhSearch) -> u32 {
 /// Returns the updated search state after comparing the node's key with
 /// the current probe's key.
 ///
-/// Get `probe` from `lbvh_search_probe(search)` and load its code as
-/// `probe_code`. Pass `lbvh_common_prefix(code, node, probe_code, probe)` as
-/// `prefix`, where `node` is the index passed to `lbvh_search_begin` and
-/// `code` is that key's code. For 64-bit codes, use `lbvh_common_prefix_64`
+/// Get `probe` from
+/// [`lbvh_search_probe(search)`](nibe_gpu::spatial::lbvh::lbvh_search_probe)
+/// and load its code as `probe_code`. Pass
+/// [`lbvh_common_prefix(code, node, probe_code, probe)`](nibe_gpu::spatial::lbvh::lbvh_common_prefix)
+/// as `prefix`, where `node` is the index passed to [`lbvh_search_begin`] and
+/// `code` is that key's code. For 64-bit codes, use [`lbvh_common_prefix_64`]
 /// with the same arguments. Use the same function for every node of a tree.
 ///
 /// Requires a search that is not done.

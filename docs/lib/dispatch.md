@@ -18,16 +18,16 @@ buffers and submits the dispatch.
 For independent work on a list, choose one of these patterns:
 
 - **One item per invocation.** Launch enough workgroups to cover the list,
-  then use `linear_invocation_index` to find each invocation's item. If a
-  preceding GPU pass produces the item count, use `dispatch_size_1d` to
+  then use [`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index) to find each invocation's item. If a
+  preceding GPU pass produces the item count, use [`dispatch_size_1d`](dispatch.md#dispatch--fn-dispatch_size_1d) to
   prepare an indirect dispatch.
 - **Several items per invocation.** Launch a nonempty dispatch of a size you
-  choose, then use `dispatch_invocation_count` and `grid_stride_next` to loop
-  over the whole list. This is useful when you want to limit the number of
-  workgroups independently of the number of items.
+  choose, then use [`dispatch_invocation_count`](dispatch.md#dispatch--fn-dispatch_invocation_count) and [`grid_stride_next`](dispatch.md#dispatch--fn-grid_stride_next) to
+  loop over the whole list. This is useful when you want to limit the number
+  of workgroups independently of the number of items.
 
 For images or volumes where each invocation handles a grid coordinate, see
-[Process a 2D or 3D grid](#process-a-2d-or-3d-grid) below.
+[Process a 2D or 3D grid](#dispatch-process-a-2d-or-3d-grid) below.
 
 
 <h3 id="dispatch-process-one-item-per-invocation">Process one item per invocation</h3>
@@ -63,10 +63,10 @@ fn process(
 }
 ```
 
-`linear_invocation_index` gives each workgroup a consecutive block of items.
-It orders workgroups along `x` first, then `y`, then `z`; within each block,
-items follow `local_invocation_index`. This also works when a large list
-needs workgroups on more than one dispatch axis. Using only
+[`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index) gives each workgroup a consecutive block of
+items. It orders workgroups along `x` first, then `y`, then `z`; within each
+block, items follow `local_invocation_index`. This also works when a large
+list needs workgroups on more than one dispatch axis. Using only
 `global_invocation_id.x` in that case would repeat indices across rows.
 
 Pass the entry point's total invocations per workgroup as `workgroup_size`.
@@ -80,10 +80,10 @@ configuring the shared overrides.
 
 
 When an earlier pass produces `item_count`, the GPU can calculate the next
-dispatch's dimensions without a CPU readback. `dispatch_size_1d` rounds the
-item count up to whole workgroups and returns their counts as `vec3u(x, y,
-z)`. It fills `x` first, spilling into `y` and then `z` when necessary.
-Those extra dimensions still describe one linear list of items.
+dispatch's dimensions without a CPU readback. [`dispatch_size_1d`](dispatch.md#dispatch--fn-dispatch_size_1d) rounds
+the item count up to whole workgroups and returns their counts as
+`vec3u(x, y, z)`. It fills `x` first, spilling into `y` and then `z` when
+necessary. Those extra dimensions still describe one linear list of items.
 
 Add this sizing entry point and binding to the preceding example:
 
@@ -163,14 +163,14 @@ fn process_all(
 }
 ```
 
-The three helpers work together: `linear_invocation_index` chooses the first
-item, `dispatch_invocation_count` gives the stride, and `grid_stride_next`
-advances to the next item or returns `count` to end the loop. Together they
-visit every item exactly once, even when there are fewer invocations than
-items. Invocations whose starting index is already at or beyond `count` do
-no work.
+The three helpers work together: [`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index) chooses the
+first item, [`dispatch_invocation_count`](dispatch.md#dispatch--fn-dispatch_invocation_count) gives the stride, and
+[`grid_stride_next`](dispatch.md#dispatch--fn-grid_stride_next) advances to the next item or returns `count` to end the
+loop. Together they visit every item exactly once, even when there are fewer
+invocations than items. Invocations whose starting index is already at or
+beyond `count` do no work.
 
-Use `grid_stride_next` to advance safely: near the end
+Use [`grid_stride_next`](dispatch.md#dispatch--fn-grid_stride_next) to advance safely: near the end
 of the `u32` range, ordinary addition can wrap to a small index and keep the
 loop running. The stride must be positive; a zero stride never advances an
 in-range index.
@@ -200,7 +200,7 @@ checks above reject saturated indices, and grid-stride iteration still
 terminates. This arithmetic support does not remove device limits on buffer
 sizes, workgroup sizes, or dispatch dimensions.
 
-`dispatch_size_1d` requires positive `workgroup_size` and
+[`dispatch_size_1d`](dispatch.md#dispatch--fn-dispatch_size_1d) requires positive `workgroup_size` and
 `max_per_dimension`. It always keeps `x` and `y` within that dimension limit.
 If you supply a limit below `1626`, a sufficiently large job can require a
 `z` count above the limit. Check the returned `z` before launching; if it is
@@ -213,14 +213,18 @@ too large, use a legal nonempty dispatch with the grid-stride pattern.
 For an image or volume, size the dispatch independently along each data axis
 and use the `global_invocation_id` builtin as the item coordinate. For
 example, a 100 by 50 image with `(8, 8, 1)` workgroups needs `(13, 7, 1)`
-workgroups. In shader code, `div_ceil_vec2u(vec2u(100u, 50u), vec2u(8u))`
+workgroups. In shader code,
+[`div_ceil_vec2u(vec2u(100u, 50u), vec2u(8u))`](math.md#math-integer-division--fn-div_ceil_vec2u)
 from `nibe_gpu::math::integer::division` calculates the two counts. Use
-`div_ceil_vec3u` for a volume.
+[`div_ceil_vec3u`](math.md#math-integer-division--fn-div_ceil_vec3u) for a
+volume.
 
 Before accessing an item, check `all(global_invocation_id.xy < item_dims)`
 in 2D or `all(global_invocation_id < item_dims)` in 3D. If the grid lives in
 a flat buffer, convert a valid coordinate to its buffer index with
-`flatten_2d` or `flatten_3d` from `nibe_gpu::memory::index`.
+[`flatten_2d`](memory.md#memory-index--fn-flatten_2d) or
+[`flatten_3d`](memory.md#memory-index--fn-flatten_3d) from
+`nibe_gpu::memory::index`.
 
 Check the coordinates before flattening. In the 100-wide image, a padding
 coordinate `(100, 0)` flattens to index 100, the same index as the valid
@@ -231,17 +235,18 @@ two invocations access the same item.
 
 ### dispatch_invocation_count
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L290" title="View the first implementation of dispatch_invocation_count on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L295" title="View the first implementation of dispatch_invocation_count on GitHub">Source</a></p>
 
 Returns the total number of invocations in the dispatch, for use as the
-`stride` of `grid_stride_next`.
+`stride` of [`grid_stride_next`](dispatch.md#dispatch--fn-grid_stride_next).
 
 - `num_workgroups`: the builtin of the same name.
 - `workgroup_size`: invocations per workgroup, normally `WORKGROUP_SIZE`.
 
 Returns `0` if any count is zero. A total above
 `4294967295` returns `4294967295`; a grid-stride loop starting at
-`linear_invocation_index` with that stride still visits every item exactly once.
+[`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index) with that stride still visits every item exactly
+once.
 
 <div class="nibe-variants" data-family="dispatch_invocation_count" data-axes="">
 
@@ -249,7 +254,7 @@ Returns `0` if any count is zero. A total above
 
 #### `nibe_gpu::dispatch::dispatch_invocation_count`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L290" title="View dispatch_invocation_count on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L295" title="View dispatch_invocation_count on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -264,7 +269,7 @@ public fn dispatch_invocation_count(num_workgroups: vec3u, workgroup_size: u32) 
 
 ### dispatch_size_1d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L234" title="View the first implementation of dispatch_size_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L238" title="View the first implementation of dispatch_size_1d on GitHub">Source</a></p>
 
 Returns workgroup counts `vec3u(x, y, z)` that give each of `item_count`
 items its own invocation.
@@ -281,7 +286,7 @@ Results:
   count fits on one axis, the result is `vec3u(count, 1u, 1u)`.
 - Counts that don't fit in `x` spill into `y`, then `z`. This can add extra
   workgroups: fewer than `x` when `z == 1`, fewer than `x * y` otherwise.
-  Find each invocation's item with `linear_invocation_index` and skip
+  Find each invocation's item with [`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index) and skip
   indices at or above `item_count`.
 - `x` and `y` never exceed `max_per_dimension`. `z` can, but only when
   `max_per_dimension` is below `1626`; check `z` before dispatching then.
@@ -293,7 +298,7 @@ Results:
 
 #### `nibe_gpu::dispatch::dispatch_size_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L234" title="View dispatch_size_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L238" title="View dispatch_size_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -308,14 +313,15 @@ public fn dispatch_size_1d(item_count: u32, workgroup_size: u32, max_per_dimensi
 
 ### grid_stride_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L310" title="View the first implementation of grid_stride_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L316" title="View the first implementation of grid_stride_next on GitHub">Source</a></p>
 
 Returns the next index of a grid-stride loop over `count` items:
 `current + stride` if that is below `count`, otherwise `count`.
 
 Use as the update of a loop that runs while `current < count`, with a positive
-`stride` from `dispatch_invocation_count`. It never wraps past `4294967295`
-back to a small index, so a positive stride always ends the loop.
+`stride` from [`dispatch_invocation_count`](dispatch.md#dispatch--fn-dispatch_invocation_count). It never wraps past
+`4294967295` back to a small index, so a positive stride always ends the
+loop.
 
 Edge cases:
 
@@ -329,7 +335,7 @@ Edge cases:
 
 #### `nibe_gpu::dispatch::grid_stride_next`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L310" title="View grid_stride_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L316" title="View grid_stride_next on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -344,7 +350,7 @@ public fn grid_stride_next(current: u32, stride: u32, count: u32) -> u32
 
 ### linear_invocation_index
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L265" title="View the first implementation of linear_invocation_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L269" title="View the first implementation of linear_invocation_index on GitHub">Source</a></p>
 
 Returns the item index of the calling invocation. Each workgroup takes the
 next `workgroup_size` items, with workgroups ordered `x` fastest, then `y`,
@@ -359,7 +365,7 @@ then `z`. Within a workgroup, indices follow `local_index`.
 Works for any workgroup shape. The builtins satisfy these bounds when
 `workgroup_size` matches the entry point's total invocations per workgroup.
 
-In a dispatch sized by `dispatch_size_1d`, every item below `item_count`
+In a dispatch sized by [`dispatch_size_1d`](dispatch.md#dispatch--fn-dispatch_size_1d), every item below `item_count`
 gets exactly one invocation; check `index < item_count` before using it. An
 index above `4294967295` returns `4294967295`, which that check rejects, so
 extra invocations never land on a real item.
@@ -370,7 +376,7 @@ extra invocations never land on a real item.
 
 #### `nibe_gpu::dispatch::linear_invocation_index`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L265" title="View linear_invocation_index on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L269" title="View linear_invocation_index on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

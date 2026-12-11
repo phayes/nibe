@@ -1,8 +1,8 @@
 //! Round values to integers or [evenly spaced multiples](https://en.wikipedia.org/wiki/Rounding#Rounding_to_a_specified_multiple), such as grid positions.
 //!
-//! `round_half_away` chooses the nearest integer and rounds halfway values away
-//! from zero. For a spacing of `step`, `floor_to_multiple` rounds down,
-//! `ceil_to_multiple` rounds up, and `round_to_multiple` chooses the nearest
+//! [`round_half_away`] chooses the nearest integer and rounds halfway values away
+//! from zero. For a spacing of `step`, [`floor_to_multiple`] rounds down,
+//! [`ceil_to_multiple`] rounds up, and [`round_to_multiple`] chooses the nearest
 //! multiple. Vector variants round each component separately, using its
 //! corresponding component of `step`.
 //!

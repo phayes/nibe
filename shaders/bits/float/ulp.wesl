@@ -1,5 +1,6 @@
 // Generated from src/shaders/bits/float/ulp.wesl.j2. Do not edit.
-//! Move floating-point values up or down in small, exact steps with `ulp_step`.
+//! Move floating-point values up or down in small, exact steps with
+//! [`ulp_step`].
 //!
 //! A ULP (unit in the last place) is the gap between neighbouring `f32`
 //! values. These steps can widen a rounded bound without requiring a fixed

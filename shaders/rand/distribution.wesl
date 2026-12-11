@@ -2,9 +2,12 @@
 //! Turn random bits into random values with a chosen distribution.
 //!
 //! Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`. To draw
-//! from a `Pcg32` generator instead, use
-//! `pcg32_next_range_f32` and `pcg32_next_normal_pair_vec2f` in `nibe_gpu::rand::pcg`.
-//! For a value in [0, 1), use `nibe_gpu::hash::float::hash_to_unit`.
+//! from a [`Pcg32`](nibe_gpu::rand::pcg::Pcg32) generator instead, use
+//! [`pcg32_next_range_f32`](nibe_gpu::rand::pcg::pcg32_next_range_f32) and
+//! [`pcg32_next_normal_pair_vec2f`](nibe_gpu::rand::pcg::pcg32_next_normal_pair_vec2f)
+//! in `nibe_gpu::rand::pcg`.
+//! For a value in [0, 1), use
+//! [`nibe_gpu::hash::float::hash_to_unit`](nibe_gpu::hash::float::hash_to_unit).
 //!
 //! The module also gives the density and cumulative distribution function of
 //! the exponential and truncated exponential distributions, for weighting the
@@ -226,7 +229,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// Returns the probability density of the exponential distribution at `x`,
 /// which is $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$.
 ///
-/// This is the density of the values `exponential` returns for the same
+/// This is the density of the values [`exponential`] returns for the same
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
@@ -250,7 +253,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 }
 
 /// Returns the cumulative distribution function of the exponential
-/// distribution at `x`: the probability that a value drawn with `exponential`
+/// distribution at `x`: the probability that a value drawn with [`exponential`]
 /// at the same `rate` is at most `x`, which is $`1 - e^{-\mathit{rate} \cdot x}`$.
 ///
 /// In a participating medium, this is the probability that a ray interacts
@@ -268,7 +271,8 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 ///   precision, when operations are evaluated in source order.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -288,9 +292,9 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// the trimmed exponential. Use it to sample a free-flight distance inside a
 /// bounded volume, with `rate` the extinction coefficient and `limit` the
 /// distance to the far side, so that no sample is wasted beyond it.
-/// `truncated_exponential_pdf` gives the density of the result,
-/// `truncated_exponential_cdf` maps a result back to its probability, and
-/// `exponential_cdf` gives the probability of interacting by `limit`.
+/// [`truncated_exponential_pdf`] gives the density of the result,
+/// [`truncated_exponential_cdf`] maps a result back to its probability, and
+/// [`exponential_cdf`] gives the probability of interacting by `limit`.
 ///
 /// Requires, per component:
 ///
@@ -309,13 +313,15 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 ///   order.
 /// - When `rate * limit` is small, the result is close to `p * limit`, an
 ///   even spread over the range. When it is large, the result is close to
-///   what `exponential` returns for the same `bits` and `rate`.
+///   what [`exponential`] returns for the same `bits` and `rate`.
 /// - All 32 bits are used. Nearby bits can still give the same result after
 ///   rounding.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument paths of `expm1`
-/// and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
+/// enabled, and the compiler may combine the small-argument paths of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) and
+/// [`log1p`](nibe_gpu::math::float::stable::log1p) in
+/// `nibe_gpu::math::float::stable`, which this function uses,
 /// with the arithmetic around them. Results near zero can then lose most of
 /// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
@@ -349,8 +355,8 @@ fn unit_exponential_f32(bits: u32) -> f32 {
     return min(unit / rate, limit);
 }
 
-/// Returns the probability density at `x` of the values `truncated_exponential`
-/// returns for the same `rate` and `limit`, which is
+/// Returns the probability density at `x` of the values
+/// [`truncated_exponential`] returns for the same `rate` and `limit`, which is
 /// $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
 /// Requires, per component:
@@ -373,7 +379,8 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 ///   be zero.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * limit` can then lose most
 /// of their digits. See
@@ -387,7 +394,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 }
 
 /// Returns the cumulative distribution function at `x` of the values
-/// `truncated_exponential` returns for the same `rate` and `limit`: the
+/// [`truncated_exponential`] returns for the same `rate` and `limit`: the
 /// probability that such a value is at most `x`, which is
 /// $`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
@@ -409,7 +416,8 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// - When `rate * limit` is small, the result is close to `x / limit`.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -485,7 +493,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
 ///
-/// This is the density of the values `exponential` returns for the same
+/// This is the density of the values [`exponential`] returns for the same
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
@@ -509,7 +517,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 }
 
 /// Returns the cumulative distribution function of the exponential
-/// distribution at `x`: the probability that a value drawn with `exponential`
+/// distribution at `x`: the probability that a value drawn with [`exponential`]
 /// at the same `rate` is at most `x`, which is $`1 - e^{-\mathit{rate} \cdot x}`$.
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
@@ -529,7 +537,8 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///   precision, when operations are evaluated in source order.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -552,9 +561,9 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// the trimmed exponential. Use it to sample a free-flight distance inside a
 /// bounded volume, with `rate` the extinction coefficient and `limit` the
 /// distance to the far side, so that no sample is wasted beyond it.
-/// `truncated_exponential_pdf` gives the density of the result,
-/// `truncated_exponential_cdf` maps a result back to its probability, and
-/// `exponential_cdf` gives the probability of interacting by `limit`.
+/// [`truncated_exponential_pdf`] gives the density of the result,
+/// [`truncated_exponential_cdf`] maps a result back to its probability, and
+/// [`exponential_cdf`] gives the probability of interacting by `limit`.
 ///
 /// Requires, per component:
 ///
@@ -573,13 +582,15 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///   order.
 /// - When `rate * limit` is small, the result is close to `p * limit`, an
 ///   even spread over the range. When it is large, the result is close to
-///   what `exponential` returns for the same `bits` and `rate`.
+///   what [`exponential`] returns for the same `bits` and `rate`.
 /// - All 32 bits are used. Nearby bits can still give the same result after
 ///   rounding.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument paths of `expm1`
-/// and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
+/// enabled, and the compiler may combine the small-argument paths of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) and
+/// [`log1p`](nibe_gpu::math::float::stable::log1p) in
+/// `nibe_gpu::math::float::stable`, which this function uses,
 /// with the arithmetic around them. Results near zero can then lose most of
 /// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
@@ -613,8 +624,8 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
     return min(unit / rate, limit);
 }
 
-/// Returns the probability density at `x` of the values `truncated_exponential`
-/// returns for the same `rate` and `limit`, which is
+/// Returns the probability density at `x` of the values
+/// [`truncated_exponential`] returns for the same `rate` and `limit`, which is
 /// $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
 /// Evaluates each component using the matching components of `x`, `rate`, and
@@ -640,7 +651,8 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///   be zero.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * limit` can then lose most
 /// of their digits. See
@@ -654,7 +666,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 }
 
 /// Returns the cumulative distribution function at `x` of the values
-/// `truncated_exponential` returns for the same `rate` and `limit`: the
+/// [`truncated_exponential`] returns for the same `rate` and `limit`: the
 /// probability that such a value is at most `x`, which is
 /// $`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
@@ -679,7 +691,8 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// - When `rate * limit` is small, the result is close to `x / limit`.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -755,7 +768,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
 ///
-/// This is the density of the values `exponential` returns for the same
+/// This is the density of the values [`exponential`] returns for the same
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
@@ -779,7 +792,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 }
 
 /// Returns the cumulative distribution function of the exponential
-/// distribution at `x`: the probability that a value drawn with `exponential`
+/// distribution at `x`: the probability that a value drawn with [`exponential`]
 /// at the same `rate` is at most `x`, which is $`1 - e^{-\mathit{rate} \cdot x}`$.
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
@@ -799,7 +812,8 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///   precision, when operations are evaluated in source order.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -822,9 +836,9 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// the trimmed exponential. Use it to sample a free-flight distance inside a
 /// bounded volume, with `rate` the extinction coefficient and `limit` the
 /// distance to the far side, so that no sample is wasted beyond it.
-/// `truncated_exponential_pdf` gives the density of the result,
-/// `truncated_exponential_cdf` maps a result back to its probability, and
-/// `exponential_cdf` gives the probability of interacting by `limit`.
+/// [`truncated_exponential_pdf`] gives the density of the result,
+/// [`truncated_exponential_cdf`] maps a result back to its probability, and
+/// [`exponential_cdf`] gives the probability of interacting by `limit`.
 ///
 /// Requires, per component:
 ///
@@ -843,13 +857,15 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///   order.
 /// - When `rate * limit` is small, the result is close to `p * limit`, an
 ///   even spread over the range. When it is large, the result is close to
-///   what `exponential` returns for the same `bits` and `rate`.
+///   what [`exponential`] returns for the same `bits` and `rate`.
 /// - All 32 bits are used. Nearby bits can still give the same result after
 ///   rounding.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument paths of `expm1`
-/// and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
+/// enabled, and the compiler may combine the small-argument paths of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) and
+/// [`log1p`](nibe_gpu::math::float::stable::log1p) in
+/// `nibe_gpu::math::float::stable`, which this function uses,
 /// with the arithmetic around them. Results near zero can then lose most of
 /// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
@@ -883,8 +899,8 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
     return min(unit / rate, limit);
 }
 
-/// Returns the probability density at `x` of the values `truncated_exponential`
-/// returns for the same `rate` and `limit`, which is
+/// Returns the probability density at `x` of the values
+/// [`truncated_exponential`] returns for the same `rate` and `limit`, which is
 /// $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
 /// Evaluates each component using the matching components of `x`, `rate`, and
@@ -910,7 +926,8 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///   be zero.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * limit` can then lose most
 /// of their digits. See
@@ -924,7 +941,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 }
 
 /// Returns the cumulative distribution function at `x` of the values
-/// `truncated_exponential` returns for the same `rate` and `limit`: the
+/// [`truncated_exponential`] returns for the same `rate` and `limit`: the
 /// probability that such a value is at most `x`, which is
 /// $`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
@@ -949,7 +966,8 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// - When `rate * limit` is small, the result is close to `x / limit`.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -1025,7 +1043,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
 ///
-/// This is the density of the values `exponential` returns for the same
+/// This is the density of the values [`exponential`] returns for the same
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
@@ -1049,7 +1067,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 }
 
 /// Returns the cumulative distribution function of the exponential
-/// distribution at `x`: the probability that a value drawn with `exponential`
+/// distribution at `x`: the probability that a value drawn with [`exponential`]
 /// at the same `rate` is at most `x`, which is $`1 - e^{-\mathit{rate} \cdot x}`$.
 ///
 /// Evaluates each component using the matching components of `x` and `rate`.
@@ -1069,7 +1087,8 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///   precision, when operations are evaluated in source order.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See
@@ -1092,9 +1111,9 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// the trimmed exponential. Use it to sample a free-flight distance inside a
 /// bounded volume, with `rate` the extinction coefficient and `limit` the
 /// distance to the far side, so that no sample is wasted beyond it.
-/// `truncated_exponential_pdf` gives the density of the result,
-/// `truncated_exponential_cdf` maps a result back to its probability, and
-/// `exponential_cdf` gives the probability of interacting by `limit`.
+/// [`truncated_exponential_pdf`] gives the density of the result,
+/// [`truncated_exponential_cdf`] maps a result back to its probability, and
+/// [`exponential_cdf`] gives the probability of interacting by `limit`.
 ///
 /// Requires, per component:
 ///
@@ -1113,13 +1132,15 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///   order.
 /// - When `rate * limit` is small, the result is close to `p * limit`, an
 ///   even spread over the range. When it is large, the result is close to
-///   what `exponential` returns for the same `bits` and `rate`.
+///   what [`exponential`] returns for the same `bits` and `rate`.
 /// - All 32 bits are used. Nearby bits can still give the same result after
 ///   rounding.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument paths of `expm1`
-/// and `log1p` in `nibe_gpu::math::float::stable`, which this function uses,
+/// enabled, and the compiler may combine the small-argument paths of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) and
+/// [`log1p`](nibe_gpu::math::float::stable::log1p) in
+/// `nibe_gpu::math::float::stable`, which this function uses,
 /// with the arithmetic around them. Results near zero can then lose most of
 /// their digits. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
@@ -1153,8 +1174,8 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
     return min(unit / rate, limit);
 }
 
-/// Returns the probability density at `x` of the values `truncated_exponential`
-/// returns for the same `rate` and `limit`, which is
+/// Returns the probability density at `x` of the values
+/// [`truncated_exponential`] returns for the same `rate` and `limit`, which is
 /// $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
 /// Evaluates each component using the matching components of `x`, `rate`, and
@@ -1180,7 +1201,8 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///   be zero.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * limit` can then lose most
 /// of their digits. See
@@ -1194,7 +1216,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 }
 
 /// Returns the cumulative distribution function at `x` of the values
-/// `truncated_exponential` returns for the same `rate` and `limit`: the
+/// [`truncated_exponential`] returns for the same `rate` and `limit`: the
 /// probability that such a value is at most `x`, which is
 /// $`(1 - e^{-\mathit{rate} \cdot x}) / (1 - e^{-\mathit{rate} \cdot \mathit{limit}})`$.
 ///
@@ -1219,7 +1241,8 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// - When `rate * limit` is small, the result is close to `x / limit`.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, and the compiler may combine the small-argument path of `expm1` in
+/// enabled, and the compiler may combine the small-argument path of
+/// [`expm1`](nibe_gpu::math::float::stable::expm1) in
 /// `nibe_gpu::math::float::stable`, which this function uses, with the
 /// arithmetic around it. Results for small `rate * x` can then lose most of
 /// their digits. See

@@ -4,29 +4,30 @@
 //!
 //! Every function takes linear-light colours with nonnegative components,
 //! such as the result of lighting. Scale the colour by the exposure you want
-//! first, tone map it, then encode the result with `srgb_encode` from
+//! first, tone map it, then encode the result with
+//! [`srgb_encode`](nibe_gpu::colour::transfer::srgb_encode) from
 //! `colour::transfer` for display.
 //!
 //! The operators differ in shape:
 //!
-//! - `tone_map_reinhard` approaches `1` without reaching it.
-//!   `tone_map_reinhard_extended` takes a white point that maps to `1`.
-//! - `tone_map_reinhard_luminance` and `tone_map_reinhard_extended_luminance`
-//!   apply the same curves to the luminance and scale the colour by the
-//!   change, keeping its hue and saturation. A saturated colour can then keep
-//!   components above `1`.
-//! - `tone_map_aces_narkowicz` is a fitted filmic curve with a toe and a
+//! - [`tone_map_reinhard`] approaches `1` without reaching it.
+//!   [`tone_map_reinhard_extended`] takes a white point that maps to `1`.
+//! - [`tone_map_reinhard_luminance`] and
+//!   [`tone_map_reinhard_extended_luminance`] apply the same curves to the
+//!   luminance and scale the colour by the change, keeping its hue and
+//!   saturation. A saturated colour can then keep components above `1`.
+//! - [`tone_map_aces_narkowicz`] is a fitted filmic curve with a toe and a
 //!   shoulder that reaches `1` at a finite input.
-//! - `tone_map_hable` is John Hable's filmic curve, scaled so that a white
+//! - [`tone_map_hable`] is John Hable's filmic curve, scaled so that a white
 //!   point maps to `1`.
-//! - `tone_map_exponential` returns $`1 - e^{-x}`$, which approaches `1`
+//! - [`tone_map_exponential`] returns $`1 - e^{-x}`$, which approaches `1`
 //!   faster than Reinhard.
 //!
 //! The per-channel operators map red, green, and blue separately, so bright
 //! saturated colours shift toward white. The `vec4f` variants return alpha
 //! unchanged.
 //!
-//! Only `tone_map_aces_narkowicz` clamps its result. The operators with a
+//! Only [`tone_map_aces_narkowicz`] clamps its result. The operators with a
 //! white point, and the luminance forms, can return components above `1`.
 //! Apply `saturate` to the result when you need it in [0, 1].
 //!
@@ -79,7 +80,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to `0.5`, and larger values approach `1` without
 /// reaching it, up to rounding. To make a chosen value map to `1`, use
-/// `tone_map_reinhard_extended`.
+/// [`tone_map_reinhard_extended`].
 ///
 /// Requires nonnegative inputs.
 ///
@@ -98,7 +99,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to `0.5`, and larger values approach `1` without
 /// reaching it, up to rounding. To make a chosen value map to `1`, use
-/// `tone_map_reinhard_extended`.
+/// [`tone_map_reinhard_extended`].
 ///
 /// Requires nonnegative inputs.
 ///
@@ -120,7 +121,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to `0.5`, and larger values approach `1` without
 /// reaching it, up to rounding. To make a chosen value map to `1`, use
-/// `tone_map_reinhard_extended`.
+/// [`tone_map_reinhard_extended`].
 ///
 /// Requires nonnegative inputs.
 ///
@@ -145,7 +146,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// `0` maps to `0` and `white` maps to `1`. The result is not clamped: values
 /// above `white` map above `1`. Set `white` to the brightest value you want
 /// shown as full brightness. As `white` grows, the curve approaches
-/// `tone_map_reinhard`.
+/// [`tone_map_reinhard`].
 ///
 /// Requires nonnegative inputs and a positive `white`. Each input divided by
 /// `white * white` must be within the finite `f32` range. Any `white` of at
@@ -176,7 +177,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// `0` maps to `0` and `white` maps to `1`. The result is not clamped: values
 /// above `white` map above `1`. Set `white` to the brightest value you want
 /// shown as full brightness. As `white` grows, the curve approaches
-/// `tone_map_reinhard`.
+/// [`tone_map_reinhard`].
 ///
 /// Requires nonnegative inputs and a positive `white`. Each input divided by
 /// `white * white` must be within the finite `f32` range. Any `white` of at
@@ -210,7 +211,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// `0` maps to `0` and `white` maps to `1`. The result is not clamped: values
 /// above `white` map above `1`. Set `white` to the brightest value you want
 /// shown as full brightness. As `white` grows, the curve approaches
-/// `tone_map_reinhard`.
+/// [`tone_map_reinhard`].
 ///
 /// Requires nonnegative inputs and a positive `white`. Each input divided by
 /// `white * white` must be within the finite `f32` range. Any `white` of at
@@ -229,8 +230,9 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// Reinhard operator, keeping its hue and saturation.
 ///
 /// The colour is divided by $`1 + L`$, where $`L`$ is its relative luminance,
-/// as `luminance` from `colour::luminance` measures it. The luminance of the
-/// result is $`L / (1 + L)`$. A grey maps like `tone_map_reinhard`; a
+/// as [`luminance`](nibe_gpu::colour::luminance::luminance) from
+/// `colour::luminance` measures it. The luminance of the result is
+/// $`L / (1 + L)`$. A grey maps like [`tone_map_reinhard`]; a
 /// saturated colour can keep components above `1`. A pure blue of `10` gives
 /// a blue component of about `5.8`. Black maps to black.
 ///
@@ -252,8 +254,9 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// bound below apply to red, green, and blue.
 ///
 /// The colour is divided by $`1 + L`$, where $`L`$ is its relative luminance,
-/// as `luminance` from `colour::luminance` measures it. The luminance of the
-/// result is $`L / (1 + L)`$. A grey maps like `tone_map_reinhard`; a
+/// as [`luminance`](nibe_gpu::colour::luminance::luminance) from
+/// `colour::luminance` measures it. The luminance of the result is
+/// $`L / (1 + L)`$. A grey maps like [`tone_map_reinhard`]; a
 /// saturated colour can keep components above `1`. A pure blue of `10` gives
 /// a blue component of about `5.8`. Black maps to black.
 ///
@@ -277,7 +280,8 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// \frac{1 + L / white^2}{1 + L}
 /// ```
 ///
-/// where $`L`$ is its relative luminance, as `luminance` from
+/// where $`L`$ is its relative luminance, as
+/// [`luminance`](nibe_gpu::colour::luminance::luminance) from
 /// `colour::luminance` measures it. A colour whose luminance is `white` gets
 /// luminance `1`; a grey of `white` maps to `1` in every component. The
 /// result is not clamped: brighter colours, and saturated colours below
@@ -311,7 +315,8 @@ fn hable_curve_f32(x: f32) -> f32 {
 /// \frac{1 + L / white^2}{1 + L}
 /// ```
 ///
-/// where $`L`$ is its relative luminance, as `luminance` from
+/// where $`L`$ is its relative luminance, as
+/// [`luminance`](nibe_gpu::colour::luminance::luminance) from
 /// `colour::luminance` measures it. A colour whose luminance is `white` gets
 /// luminance `1`; a grey of `white` maps to `1` in every component. The
 /// result is not clamped: brighter colours, and saturated colours below
@@ -533,7 +538,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to about `0.632`, and larger values approach `1`,
 /// which inputs above about `17.3` reach after rounding. It starts with slope
-/// `1`, like `tone_map_reinhard`, but compresses highlights sooner.
+/// `1`, like [`tone_map_reinhard`], but compresses highlights sooner.
 ///
 /// Requires nonnegative inputs.
 ///
@@ -553,7 +558,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to about `0.632`, and larger values approach `1`,
 /// which inputs above about `17.3` reach after rounding. It starts with slope
-/// `1`, like `tone_map_reinhard`, but compresses highlights sooner.
+/// `1`, like [`tone_map_reinhard`], but compresses highlights sooner.
 ///
 /// Requires nonnegative inputs.
 ///
@@ -576,7 +581,7 @@ fn hable_curve_f32(x: f32) -> f32 {
 ///
 /// `0` maps to `0`, `1` to about `0.632`, and larger values approach `1`,
 /// which inputs above about `17.3` reach after rounding. It starts with slope
-/// `1`, like `tone_map_reinhard`, but compresses highlights sooner.
+/// `1`, like [`tone_map_reinhard`], but compresses highlights sooner.
 ///
 /// Requires nonnegative inputs.
 ///

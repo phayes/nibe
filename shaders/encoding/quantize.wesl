@@ -319,7 +319,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_unorm` recovers every code from `0` to
+/// With the same `bits`, [`quantize_unorm`] recovers every code from `0` to
 /// `2^bits - 1`.
 ///
 /// @family dequantize_unorm
@@ -344,7 +344,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_unorm` recovers every code from `0` to
+/// With the same `bits`, [`quantize_unorm`] recovers every code from `0` to
 /// `2^bits - 1`.
 ///
 /// @family dequantize_unorm
@@ -369,7 +369,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_unorm` recovers every code from `0` to
+/// With the same `bits`, [`quantize_unorm`] recovers every code from `0` to
 /// `2^bits - 1`.
 ///
 /// @family dequantize_unorm
@@ -394,7 +394,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_unorm` recovers every code from `0` to
+/// With the same `bits`, [`quantize_unorm`] recovers every code from `0` to
 /// `2^bits - 1`.
 ///
 /// @family dequantize_unorm
@@ -419,7 +419,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_snorm` recovers every code from
+/// With the same `bits`, [`quantize_snorm`] recovers every code from
 /// `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 /// comes back as `-(2^(bits - 1) - 1)`.
 ///
@@ -449,7 +449,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_snorm` recovers every code from
+/// With the same `bits`, [`quantize_snorm`] recovers every code from
 /// `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 /// comes back as `-(2^(bits - 1) - 1)`.
 ///
@@ -479,7 +479,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_snorm` recovers every code from
+/// With the same `bits`, [`quantize_snorm`] recovers every code from
 /// `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 /// comes back as `-(2^(bits - 1) - 1)`.
 ///
@@ -509,7 +509,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Other codes return `code` divided by the largest code, within 2.5 ULP of the
 /// exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 ///
-/// With the same `bits`, `quantize_snorm` recovers every code from
+/// With the same `bits`, [`quantize_snorm`] recovers every code from
 /// `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 /// comes back as `-(2^(bits - 1) - 1)`.
 ///
@@ -529,7 +529,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `1..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_unorm` with its matching component of `bits`,
+/// Each component uses [`quantize_unorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -557,7 +557,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `1..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_unorm` with its matching component of `bits`,
+/// Each component uses [`quantize_unorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -587,7 +587,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `1..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_unorm` with its matching component of `bits`,
+/// Each component uses [`quantize_unorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -619,7 +619,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `2..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_snorm` with its matching component of `bits`,
+/// Each component uses [`quantize_snorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 /// Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement).
 ///
@@ -648,7 +648,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `2..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_snorm` with its matching component of `bits`,
+/// Each component uses [`quantize_snorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 /// Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement).
 ///
@@ -679,7 +679,7 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 /// Each component of `bits` must be in `2..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_snorm` with its matching component of `bits`,
+/// Each component uses [`quantize_snorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 /// Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement).
 ///
@@ -711,9 +711,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `1..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_unorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_unorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_unorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_unorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) bound for other codes.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -737,9 +737,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `1..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_unorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_unorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_unorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_unorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) bound for other codes.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -768,9 +768,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `1..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_unorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_unorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_unorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_unorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) bound for other codes.
 ///
 /// The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -801,9 +801,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `2..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_snorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_snorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_snorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_snorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 ULP bound for other codes.
 /// Fields use two's complement; `-2^(bits - 1)` returns `-1.0`, although
 /// `pack_snorm` never writes that code.
@@ -833,9 +833,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `2..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_snorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_snorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_snorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_snorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 ULP bound for other codes.
 /// Fields use two's complement; `-2^(bits - 1)` returns `-1.0`, although
 /// `pack_snorm` never writes that code.
@@ -867,9 +867,9 @@ fn round_scaled_vec4f(magnitude: vec4f, scale: vec4u) -> vec4u {
 ///
 /// - Each component of `bits` must be in `2..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_snorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_snorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_snorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_snorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 ULP bound for other codes.
 /// Fields use two's complement; `-2^(bits - 1)` returns `-1.0`, although
 /// `pack_snorm` never writes that code.

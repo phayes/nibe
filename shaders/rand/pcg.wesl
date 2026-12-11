@@ -1,10 +1,11 @@
 // Generated from src/shaders/rand/pcg.wesl.j2. Do not edit.
 //! [PCG32](https://en.wikipedia.org/wiki/Permuted_congruential_generator) produces a repeatable sequence of values, matching the reference C and C++
-//! `pcg32` generator, with a period of 2^64 draws. Keep a `Pcg32` in a function-scope
+//! `pcg32` generator, with a period of 2^64 draws. Keep a [`Pcg32`] in a function-scope
 //! `var` and pass `&rng` to draw or skip values.
 //!
 //! The same seed and stream always give the same sequence. For one or a few values
-//! derived from an index, use `pcg_u32` in `nibe_gpu::hash::integer`. Neither is
+//! derived from an index, use [`pcg_u32`](nibe_gpu::hash::integer::pcg_u32) in
+//! `nibe_gpu::hash::integer`. Neither is
 //! cryptographic. To transform existing random bits into these distributions, use
 //! `nibe_gpu::rand::distribution`.
 //!
@@ -56,16 +57,16 @@ import nibe_gpu::hash::float::hash_to_unit_f32;
 import nibe_gpu::math::integer::wide::{U64, add_u64, mul_u64, mul_wide_u32};
 import nibe_gpu::rand::distribution::{normal_pair_vec2f, uniform_range_f32};
 
-/// A PCG32 generator. Create it with `pcg32_from_seed` or `pcg32_from_seed_stream`,
-/// keep it in a function-scope `var`, and pass `&rng` to the `pcg32_*` functions.
-/// Change it only through those functions; editing its members by hand can break
-/// the sequence.
+/// A PCG32 generator. Create it with [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`], keep it in a function-scope `var`, and pass `&rng`
+/// to the `pcg32_*` functions. Change it only through those functions; editing
+/// its members by hand can break the sequence.
 public struct Pcg32 {
     /// Position in the sequence. Every draw moves it forward.
     state: U64,
     /// State increment that selects the generator's stream. Set by the
     /// constructor and unchanged by draws. Choose a stream through
-    /// `pcg32_from_seed_stream`; do not edit this field directly, because the
+    /// [`pcg32_from_seed_stream`]; do not edit this field directly, because the
     /// increment must remain odd.
     increment: U64,
 }
@@ -81,7 +82,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// Returns a generator for `seed` on stream `stream`.
 ///
 /// - `seed` picks the starting point and `stream` picks one of 2^63 independent
-///   sequences. For a 32-bit value, pass `u64_from_u32(value)` from
+///   sequences. For a 32-bit value, pass
+///   [`u64_from_u32(value)`](nibe_gpu::math::integer::wide::u64_from_u32) from
 ///   `math::integer::wide`.
 /// - For independent generators per invocation, give each its own `stream`, such as
 ///   its global index.
@@ -101,10 +103,12 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// Returns a generator for `seed` on the default stream, matching the reference C++
 /// `pcg32(seed)`.
 ///
-/// For a 32-bit seed, pass `u64_from_u32(value)` from `math::integer::wide`.
-/// Equivalent to `pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)))`.
+/// For a 32-bit seed, pass
+/// [`u64_from_u32(value)`](nibe_gpu::math::integer::wide::u64_from_u32) from
+/// `math::integer::wide`. Equivalent to
+/// [`pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)))`](nibe_gpu::rand::pcg::pcg32_from_seed_stream).
 /// Generators with different seeds share one sequence and only start at different
-/// points in it. For independent generators, use `pcg32_from_seed_stream`.
+/// points in it. For independent generators, use [`pcg32_from_seed_stream`].
 ///
 @must_use public fn pcg32_from_seed(seed: U64) -> Pcg32 {
     return pcg32_from_seed_stream(seed, U64(vec2u(0x7bb3c0a7u, 0x0a02bdbfu)));
@@ -113,7 +117,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// Returns the next `u32` from `rng`, using one step. Over the generator's full period,
 /// every `u32` occurs equally often.
 ///
-/// `rng` must point to a generator created by `pcg32_from_seed` or `pcg32_from_seed_stream`.
+/// `rng` must point to a generator created by [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`].
 ///
 @must_use public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32 {
     let old = (*rng).state.words;
@@ -128,7 +133,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 
 /// Returns a value in [0, 1) from `rng`, using one step.
 ///
-/// `rng` must point to a generator created by `pcg32_from_seed` or `pcg32_from_seed_stream`.
+/// `rng` must point to a generator created by [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`].
 ///
 /// The result is a multiple of 2^-24, and each of the 2^24 possible values is equally
 /// likely. The largest is `0.99999994`.
@@ -139,11 +145,12 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 
 /// Returns a value between `low` and `high`, drawing one step from `rng`.
 ///
-/// `rng` must point to a generator created by `pcg32_from_seed` or
-/// `pcg32_from_seed_stream`.
+/// `rng` must point to a generator created by [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`].
 ///
-/// Same as `uniform_range_f32(pcg32_next_u32(rng), low, high)`, with the same
-/// preconditions and guarantees, including when it can return `high` and how it
+/// Same as
+/// [`uniform_range_f32(pcg32_next_u32(rng), low, high)`](nibe_gpu::rand::distribution::uniform_range_f32),
+/// with the same preconditions and guarantees, including when it can return `high` and how it
 /// treats subnormal endpoints.
 ///
 @must_use public fn pcg32_next_range_f32(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f32 {
@@ -153,11 +160,11 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// Returns two independent standard normal values (mean `0.0`, standard deviation
 /// `1.0`) from `rng`, using two steps.
 ///
-/// `rng` must point to a generator created by `pcg32_from_seed` or
-/// `pcg32_from_seed_stream`.
+/// `rng` must point to a generator created by [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`].
 ///
-/// Uses `normal_pair_vec2f`: first draw as `x`, second as `y`,
-/// with the same guarantees and error bound.
+/// Uses [`normal_pair_vec2f`](nibe_gpu::rand::distribution::normal_pair_vec2f):
+/// first draw as `x`, second as `y`, with the same guarantees and error bound.
 ///
 @must_use public fn pcg32_next_normal_pair_vec2f(rng: ptr<function, Pcg32>) -> vec2f {
     let first = pcg32_next_u32(rng);
@@ -169,8 +176,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 ///
 /// Preconditions:
 ///
-/// - `rng` points to a generator created by `pcg32_from_seed` or
-///   `pcg32_from_seed_stream`.
+/// - `rng` points to a generator created by [`pcg32_from_seed`] or
+///   [`pcg32_from_seed_stream`].
 /// - `bound` is nonzero.
 ///
 /// Each value has equal probability. Most calls
@@ -195,11 +202,11 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
     return product.y;
 }
 
-/// Moves `rng` forward by `steps` steps, as if `pcg32_next_u32` had been called that
-/// many times, without computing the skipped values.
+/// Moves `rng` forward by `steps` steps, as if [`pcg32_next_u32`] had been called
+/// that many times, without computing the skipped values.
 ///
-/// `rng` must point to a generator created by `pcg32_from_seed` or
-/// `pcg32_from_seed_stream`. A `steps` of `0` leaves `rng` unchanged.
+/// `rng` must point to a generator created by [`pcg32_from_seed`] or
+/// [`pcg32_from_seed_stream`]. A `steps` of `0` leaves `rng` unchanged.
 ///
 /// The cost grows with the number of bits in `steps`, at most 32 loop
 /// iterations. To give each

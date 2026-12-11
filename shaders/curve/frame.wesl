@@ -44,8 +44,9 @@ const min_tangent_gap_squared = 9.5367431640625e-7;
 /// reference `r0`, perpendicular to `t0`. `t1` is the unit tangent at `x1`.
 ///
 /// The result is a unit vector perpendicular to `t1`. Complete the frame with
-/// `cross(t1, result)`, or with `frame_from_tangent(t1, result)` from
-/// `nibe_gpu::transforms::frame`.
+/// `cross(t1, result)`, or with
+/// [`frame_from_tangent(t1, result)`](nibe_gpu::transforms::frame::frame_from_tangent)
+/// from `nibe_gpu::transforms::frame`.
 ///
 /// Uses the double reflection method of Wang, Jüttler, Zheng, and Liu,
 /// ["Computation of Rotation Minimizing Frames"](https://doi.org/10.1145/1330511.1330513)
@@ -62,7 +63,9 @@ const min_tangent_gap_squared = 9.5367431640625e-7;
 /// The final step uses `frame_from_tangent` from `nibe_gpu::transforms::frame`, with
 /// its fallback: if the reflected or projected reference is within about
 /// 0.056° of `t1` or `-t1` (an angle whose sine is below 2^-10), the result is
-/// the first column of `orthonormal_basis(t1)` instead. For example, a fallback
+/// the first column of
+/// [`orthonormal_basis(t1)`](nibe_gpu::transforms::frame::orthonormal_basis)
+/// instead. For example, a fallback
 /// step with `t1 = (0, 1, 2^-12)` and `r0 = (0, 1, 0)` returns `(1, 0, 0)`.
 ///
 /// Requires unit-length `t0`, `t1`, and `r0`, accurate to a few ULP, `r0`

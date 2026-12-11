@@ -6,10 +6,11 @@
 //! distance. That never reaches zero, so a renderer that gives each light a
 //! limited range of influence also fades it out smoothly before that range.
 //!
-//! - `inverse_square_attenuation` gives the physical falloff, limited near the
-//!   light so it stays finite.
-//! - `range_falloff_window` fades from 1 at the light to 0 at a chosen range.
-//! - `windowed_inverse_square_attenuation` multiplies the two, the usual
+//! - [`inverse_square_attenuation`] gives the physical falloff, limited near
+//!   the light so it stays finite.
+//! - [`range_falloff_window`] fades from 1 at the light to 0 at a chosen
+//!   range.
+//! - [`windowed_inverse_square_attenuation`] multiplies the two, the usual
 //!   falloff for point and spot lights.
 //!
 //! Each function takes the squared distance, which is `dot(offset, offset)`
@@ -43,8 +44,9 @@
 ///   for the scale of your scene, such as a centimetre (`0.01` in a scene
 ///   measured in metres) or the radius of the light's bulb.
 ///
-/// The falloff never reaches zero. Use `windowed_inverse_square_attenuation`
-/// to fade a light out at a limited range.
+/// The falloff never reaches zero. Use
+/// [`windowed_inverse_square_attenuation`] to fade a light out at a limited
+/// range.
 ///
 /// @family inverse_square_attenuation
 /// @variant type=f32
@@ -87,8 +89,10 @@ public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f3
 /// Returns the inverse-square falloff of light with distance, faded to 0 at
 /// distance `range`.
 ///
-/// The result is `inverse_square_attenuation(distance_squared, min_distance)`
-/// multiplied by `range_falloff_window(distance_squared, range)`.
+/// The result is
+/// [`inverse_square_attenuation(distance_squared, min_distance)`](nibe_gpu::light::attenuation::inverse_square_attenuation)
+/// multiplied by
+/// [`range_falloff_window(distance_squared, range)`](nibe_gpu::light::attenuation::range_falloff_window).
 ///
 /// - `distance_squared` is the squared distance from the light. It must not
 ///   be negative.

@@ -30,7 +30,7 @@
 //! - Every lane must call each function, in the same order, passing its entry
 //!   point's `ctx`. Lanes are numbered by `ctx.index`.
 //! - Every result is workgroup-uniform, so it can control a branch or loop that
-//!   contains more collectives, as `all_true` does in the example.
+//!   contains more collectives, as [`all_true`] does in the example.
 //! - For the sum, product, minimum or maximum of numbers across the workgroup, use
 //!   `nibe_gpu::collectives::reduce`.
 //! - To share one lane's value with every lane, use `nibe_gpu::collectives::broadcast`.

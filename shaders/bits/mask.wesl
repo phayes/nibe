@@ -1,10 +1,10 @@
 // Generated from src/shaders/bits/mask.wesl.j2. Do not edit.
 //! [Bit masks](https://en.wikipedia.org/wiki/Mask_%28computing%29), [rotation](https://en.wikipedia.org/wiki/Circular_shift), and [alignment](https://en.wikipedia.org/wiki/Data_structure_alignment) for unsigned integers.
 //!
-//! `low_mask` builds a mask of the lowest `n` bits. `rotate_left` and `rotate_right`
+//! [`low_mask`] builds a mask of the lowest `n` bits. [`rotate_left`] and [`rotate_right`]
 //! rotate bits, moving the bits shifted out of one end back in at the other.
-//! `align_down` and `align_up` round a value to a multiple of any nonzero
-//! alignment; `align_down_pow2` and `align_up_pow2` do the same faster when the
+//! [`align_down`] and [`align_up`] round a value to a multiple of any nonzero
+//! alignment; [`align_down_pow2`] and [`align_up_pow2`] do the same faster when the
 //! alignment is a [power of two](https://en.wikipedia.org/wiki/Power_of_two).
 //!
 //! Vectors operate component by component, so each component can use a
@@ -234,7 +234,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_down` for
+/// The caller must enforce the alignment precondition. Use [`align_down`] for
 /// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
@@ -251,7 +251,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_down` for
+/// The caller must enforce the alignment precondition. Use [`align_down`] for
 /// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
@@ -268,7 +268,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_down` for
+/// The caller must enforce the alignment precondition. Use [`align_down`] for
 /// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
@@ -285,7 +285,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_down` for
+/// The caller must enforce the alignment precondition. Use [`align_down`] for
 /// alignments that are not powers of two.
 ///
 /// @family align_down_pow2
@@ -300,7 +300,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_up` for
+/// The caller must enforce the alignment precondition. Use [`align_up`] for
 /// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -324,7 +324,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_up` for
+/// The caller must enforce the alignment precondition. Use [`align_up`] for
 /// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -348,7 +348,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_up` for
+/// The caller must enforce the alignment precondition. Use [`align_up`] for
 /// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -372,7 +372,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 /// `2147483648`). Other alignments, including `0`, give meaningless results.
-/// The caller must enforce the alignment precondition. Use `align_up` for
+/// The caller must enforce the alignment precondition. Use [`align_up`] for
 /// alignments that are not powers of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -393,7 +393,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// returned unchanged.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_down_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_down_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// @family align_down
 /// @variant type=u32
@@ -410,7 +410,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_down_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_down_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// @family align_down
 /// @variant type=vec2u
@@ -427,7 +427,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_down_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_down_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// @family align_down
 /// @variant type=vec3u
@@ -444,7 +444,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_down_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_down_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// @family align_down
 /// @variant type=vec4u
@@ -459,7 +459,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// unchanged.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_up_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_up_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result wraps modulo
 /// 2^32, giving a small value less than `alignment`. This happens only for values
@@ -485,7 +485,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_up_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_up_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result wraps modulo
 /// 2^32, giving a small value less than `alignment`. This happens only for values
@@ -511,7 +511,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_up_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_up_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result wraps modulo
 /// 2^32, giving a small value less than `alignment`. This happens only for values
@@ -537,7 +537,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 /// Rounds each component to the matching component of `alignment`.
 ///
 /// Requires every component of `alignment` to be nonzero. Uses integer
-/// division; `align_up_pow2` is cheaper when the alignment is a power of two.
+/// division; [`align_up_pow2`] is cheaper when the alignment is a power of two.
 ///
 /// When the rounded value would exceed `4294967295`, the result wraps modulo
 /// 2^32, giving a small value less than `alignment`. This happens only for values

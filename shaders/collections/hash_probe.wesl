@@ -5,15 +5,17 @@
 //! An open-addressing table is an array of `capacity` entries, where
 //! `capacity` is a power of two. Each entry takes `words_per_entry` consecutive
 //! `u32` words, and its first word holds the key. A key's search starts at
-//! `probe_first(hash, capacity)` and moves one entry forward with
-//! `probe_next`, wrapping from the last entry to entry `0` ([linear probing](https://en.wikipedia.org/wiki/Linear_probing)).
+//! [`probe_first(hash, capacity)`](nibe_gpu::collections::hash_probe::probe_first)
+//! and moves one entry forward with
+//! [`probe_next`], wrapping from the last entry to entry `0` ([linear probing](https://en.wikipedia.org/wiki/Linear_probing)).
 //! You declare the buffer and do every load, store and atomic yourself.
 //!
-//! Hash keys with `lowbias32_u32` from `nibe_gpu::hash::integer` unless you have
-//! a reason to choose another hash. Only the hash's low bits pick the first
-//! entry. Every search and insert on one table must use the same hash.
+//! Hash keys with [`lowbias32_u32`](nibe_gpu::hash::integer::lowbias32_u32)
+//! from `nibe_gpu::hash::integer` unless you have a reason to choose another
+//! hash. Only the hash's low bits pick the first entry. Every search and
+//! insert on one table must use the same hash.
 //!
-//! Fill a new table's key words with `probe_empty_key`. Keys must not equal
+//! Fill a new table's key words with [`probe_empty_key`]. Keys must not equal
 //! either sentinel.
 //!
 //! This example stores two-word entries: a key, then its value. `find` stops
@@ -84,8 +86,10 @@
 //! ### Double hashing
 //!
 //! A search can move by a per-key stride: start at
-//! `probe_first(hash, capacity)`, then step with
-//! `probe_next_stride(slot, probe_stride(key), capacity)` ([double hashing](https://en.wikipedia.org/wiki/Double_hashing)).
+//! [`probe_first(hash, capacity)`](nibe_gpu::collections::hash_probe::probe_first),
+//! then step with
+//! [`probe_next_stride(slot, probe_stride(key), capacity)`](nibe_gpu::collections::hash_probe::probe_next_stride)
+//! ([double hashing](https://en.wikipedia.org/wiki/Double_hashing)).
 //! Keys that start at the same entry then follow different paths, so crowded
 //! tables need fewer probes. The stride is odd, so a search still visits every
 //! entry of a power-of-two table once within `capacity` steps. Every search and
@@ -115,7 +119,7 @@ public const probe_erased_key: u32 = 0xfffffffeu;
 /// Returns the entry after `slot`: `slot + 1`, or `0` after the last entry.
 ///
 /// Requires `capacity` to be a power of two from `1` to `2147483648`, and
-/// `slot < capacity`. Starting from `probe_first`, `capacity - 1` calls visit
+/// `slot < capacity`. Starting from [`probe_first`], `capacity - 1` calls visit
 /// every other entry once.
 @must_use public fn probe_next(slot: u32, capacity: u32) -> u32 {
     return (slot + 1u) & (capacity - 1u);
@@ -136,7 +140,9 @@ public const probe_stride_seed: u32 = 0x27d4eb2fu;
 /// `(slot + stride) % capacity`.
 ///
 /// Requires `capacity` to be a power of two from `1` to `2147483648`. With an
-/// odd `stride`, such as `probe_stride(key)`, `capacity - 1` calls starting
+/// odd `stride`, such as
+/// [`probe_stride(key)`](nibe_gpu::collections::hash_probe::probe_stride),
+/// `capacity - 1` calls starting
 /// from any entry visit every other entry once. Any `slot` and `stride` are
 /// accepted; the sum may wrap round `u32` without changing the result.
 @must_use public fn probe_next_stride(slot: u32, stride: u32, capacity: u32) -> u32 {

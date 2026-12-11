@@ -5,7 +5,7 @@
 //! light. Use them for lighting and blending. sRGB encoding gives dark colours
 //! more storage precision and is commonly used for images and display output.
 //!
-//! Use `srgb_decode` before working with sRGB colours and `srgb_encode` to
+//! Use [`srgb_decode`] before working with sRGB colours and [`srgb_encode`] to
 //! convert the result back. These functions use the standard sRGB curves
 //! (IEC 61966-2-1). Negative inputs follow the same curves with a negative
 //! result, as extended sRGB (IEC 61966-2-2) and CSS Color 4 define. This lets
@@ -18,19 +18,19 @@
 //! return alpha unchanged.
 //!
 //! To store a colour in a single `u32`, such as an element of a storage buffer,
-//! use `pack_srgb_rgba8_vec4f`. It encodes red, green, and blue as sRGB, keeps
-//! alpha linear, and packs each channel as an 8-bit code in the byte order of
-//! `rgba8unorm`. `unpack_srgb_rgba8_vec4f` returns the linear-light colour.
-//! For `bgra8unorm`, a common surface format, use `pack_srgb_bgra8_vec4f` and
-//! `unpack_srgb_bgra8_vec4f`, which store blue in the low byte and red in the
-//! third.
+//! use [`pack_srgb_rgba8_vec4f`]. It encodes red, green, and blue as sRGB,
+//! keeps alpha linear, and packs each channel as an 8-bit code in the byte
+//! order of `rgba8unorm`. [`unpack_srgb_rgba8_vec4f`] returns the
+//! linear-light colour. For `bgra8unorm`, a common surface format, use
+//! [`pack_srgb_bgra8_vec4f`] and [`unpack_srgb_bgra8_vec4f`], which store
+//! blue in the low byte and red in the third.
 //!
 //! The packed functions are for colours stored as words in a buffer, such as
 //! data moved with `copyBufferToTexture` or `copyTextureToBuffer`. Texture
 //! access already uses red-first order: `textureLoad` and `textureStore` on a
 //! `bgra8unorm` texture return and take red first. So unpacking a texture load
-//! with `unpack_srgb_bgra8_vec4f` swaps red and blue. To encode a texture
-//! value, use `srgb_encode_vec4f`, or an `-srgb` view as described above.
+//! with [`unpack_srgb_bgra8_vec4f`] swaps red and blue. To encode a texture
+//! value, use [`srgb_encode_vec4f`], or an `-srgb` view as described above.
 //!
 //! This example halves a pixel's light intensity and preserves its alpha.
 //! Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -60,7 +60,7 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_decode` to convert back to linear light.
+/// [`srgb_decode`] to convert back to linear light.
 /// The result is not limited to [0, 1]. Apply `saturate` to the input first
 /// if you need an encoded value in that range.
 ///
@@ -94,7 +94,7 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_decode` to convert back to linear light.
+/// [`srgb_decode`] to convert back to linear light.
 /// The result is not limited to [0, 1]. Apply `saturate` to the input first
 /// if you need an encoded value in that range.
 ///
@@ -131,7 +131,7 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_decode` to convert back to linear light.
+/// [`srgb_decode`] to convert back to linear light.
 /// The result is not limited to [0, 1]. Apply `saturate` to the input first
 /// if you need an encoded value in that range.
 ///
@@ -158,7 +158,8 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_encode` to convert back to sRGB. The result is not limited to [0, 1].
+/// [`srgb_encode`] to convert back to sRGB. The result is not limited to
+/// [0, 1].
 ///
 /// Keep the input magnitude at or below `1e16`. Above about `1.2e16`, the
 /// decoded value is too large for `f32` and overflows.
@@ -194,7 +195,8 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_encode` to convert back to sRGB. The result is not limited to [0, 1].
+/// [`srgb_encode`] to convert back to sRGB. The result is not limited to
+/// [0, 1].
 ///
 /// Keep the input magnitude at or below `1e16`. Above about `1.2e16`, the
 /// decoded value is too large for `f32` and overflows.
@@ -233,7 +235,8 @@
 ///
 /// Negative inputs mirror the positive curve: convert the magnitude, then
 /// negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-/// `srgb_encode` to convert back to sRGB. The result is not limited to [0, 1].
+/// [`srgb_encode`] to convert back to sRGB. The result is not limited to
+/// [0, 1].
 ///
 /// Keep the input magnitude at or below `1e16`. Above about `1.2e16`, the
 /// decoded value is too large for `f32` and overflows.
@@ -253,14 +256,14 @@
 ///
 /// Red occupies bits 0 to 7, green bits 8 to 15, blue bits 16 to 23, and alpha
 /// bits 24 to 31. This is the byte order of an `rgba8unorm` texel, so the word
-/// can be copied to or from such a texture. Use `unpack_srgb_rgba8_vec4f` to
+/// can be copied to or from such a texture. Use [`unpack_srgb_rgba8_vec4f`] to
 /// convert it back.
 ///
 /// Every channel is clamped to [0, 1] before it is stored: negative values
 /// give code `0` and values above `1` give code `255`. Packing restricts
 /// colours to the usual display range.
 ///
-/// Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
+/// Red, green, and blue are encoded as [`srgb_encode`] does and stored as 8-bit
 /// codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
 /// the channel, clamped to [0, 1]. So it is the nearest code, except that an
 /// encoding within `0.003` of a code from halfway between two codes may round
@@ -279,12 +282,12 @@
 /// Returns the linear-light colour stored in the sRGB-encoded RGBA8 word
 /// `packed`, with alpha stored linearly.
 ///
-/// Reads the layout that `pack_srgb_rgba8_vec4f` writes: red in bits 0 to 7,
+/// Reads the layout that [`pack_srgb_rgba8_vec4f`] writes: red in bits 0 to 7,
 /// green in bits 8 to 15, blue in bits 16 to 23, and alpha in bits 24 to 31.
 ///
 /// Each 8-bit code is divided by 255. Red, green, and blue are then decoded
-/// as `srgb_decode` does, within its error bounds; alpha is returned as it is.
-/// Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
+/// as [`srgb_decode`] does, within its error bounds; alpha is returned as it
+/// is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 ///
 /// @family unpack_srgb_rgba8
 /// @variant type=vec4f
@@ -298,14 +301,14 @@
 /// Blue occupies bits 0 to 7, green bits 8 to 15, red bits 16 to 23, and alpha
 /// bits 24 to 31. This is the byte order of a `bgra8unorm` texel, so the word
 /// can be copied to or from such a texture. `value` is still given in the
-/// usual red, green, blue, alpha order. Use `unpack_srgb_bgra8_vec4f` to
-/// convert the word back, and `pack_srgb_rgba8_vec4f` for `rgba8unorm`.
+/// usual red, green, blue, alpha order. Use [`unpack_srgb_bgra8_vec4f`] to
+/// convert the word back, and [`pack_srgb_rgba8_vec4f`] for `rgba8unorm`.
 ///
 /// Every channel is clamped to [0, 1] before it is stored: negative values
 /// give code `0` and values above `1` give code `255`. Packing restricts
 /// colours to the usual display range.
 ///
-/// Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
+/// Red, green, and blue are encoded as [`srgb_encode`] does and stored as 8-bit
 /// codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
 /// the channel, clamped to [0, 1]. So it is the nearest code, except that an
 /// encoding within `0.003` of a code from halfway between two codes may round
@@ -324,13 +327,13 @@
 /// Returns the linear-light colour stored in the sRGB-encoded BGRA8 word
 /// `packed`, with alpha stored linearly.
 ///
-/// Reads the layout that `pack_srgb_bgra8_vec4f` writes: blue in bits 0 to 7,
+/// Reads the layout that [`pack_srgb_bgra8_vec4f`] writes: blue in bits 0 to 7,
 /// green in bits 8 to 15, red in bits 16 to 23, and alpha in bits 24 to 31.
 /// The result is in the usual red, green, blue, alpha order.
 ///
 /// Each 8-bit code is divided by 255. Red, green, and blue are then decoded
-/// as `srgb_decode` does, within its error bounds; alpha is returned as it is.
-/// Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
+/// as [`srgb_decode`] does, within its error bounds; alpha is returned as it
+/// is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 ///
 /// @family unpack_srgb_bgra8
 /// @variant type=vec4f

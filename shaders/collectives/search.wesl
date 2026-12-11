@@ -3,13 +3,17 @@
 //! value: every invocation (lane) of a workgroup loads a different key in each
 //! round, and all lanes receive the same insertion position.
 //!
-//! The functions continue a `SortedSearch` from `nibe_gpu::collections::search`.
-//! Start it with `sorted_search_begin(start, end)`, loop until
-//! `sorted_search_done` returns `true`, and read the index with
-//! `sorted_search_result`, exactly as for a search by one lane. In each round,
-//! get this lane's index with `workgroup_search_probe`, load its key, and pass
-//! the key to a workgroup step function. Always save the state that the step
-//! returns.
+//! The functions continue a
+//! [`SortedSearch`](nibe_gpu::collections::search::SortedSearch) from
+//! `nibe_gpu::collections::search`. Start it with
+//! [`sorted_search_begin(start, end)`](nibe_gpu::collections::search::sorted_search_begin),
+//! loop until
+//! [`sorted_search_done`](nibe_gpu::collections::search::sorted_search_done)
+//! returns `true`, and read the index with
+//! [`sorted_search_result`](nibe_gpu::collections::search::sorted_search_result),
+//! exactly as for a search by one lane. In each round, get this lane's index
+//! with [`workgroup_search_probe`], load its key, and pass the key to a
+//! workgroup step function. Always save the state that the step returns.
 //!
 //! This example finds where `value` belongs in a sorted segment of a storage
 //! buffer and writes the position once:
@@ -54,7 +58,7 @@
 //!
 //! ### Results and probes
 //!
-//! The lower and upper bounds, the custom comparison of `workgroup_search_step`,
+//! The lower and upper bounds, the custom comparison of [`workgroup_search_step`],
 //! and the result range all follow `nibe_gpu::collections::search`. The result
 //! is in `[start, end]`, and `end` means no key qualifies. Every probe is in
 //! `[start, end)`, so every lane can load its key without a bounds check. Lanes
@@ -93,11 +97,12 @@
 //!
 //! - Every lane must call each function, in workgroup-uniform control flow and in
 //!   the same order, passing its entry point's `ctx`.
-//! - Pass `start` and `end` to `sorted_search_begin` as values that are
-//!   workgroup-uniform as the compiler sees them: constants, overrides,
-//!   uniform-buffer values or `workgroupUniformLoad` results. Shader creation
-//!   fails for values WGSL can't prove uniform. Naga does not check this, but
-//!   other compilers such as Tint do.
+//! - Pass `start` and `end` to
+//!   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+//!   as values that are workgroup-uniform as the compiler sees them: constants,
+//!   overrides, uniform-buffer values or `workgroupUniformLoad` results. Shader
+//!   creation fails for values WGSL can't prove uniform. Naga does not check
+//!   this, but other compilers such as Tint do.
 //! - Use only the workgroup step functions on the search state, with the same
 //!   `value` on every lane throughout the search.
 //! - Make every key in the range readable to every lane before starting, and
@@ -139,7 +144,9 @@ fn round_layout(search: SortedSearch) -> RoundLayout {
 /// the original `end`.
 /// Invocation-local; compute stage only.
 ///
-/// Requires `sorted_search_done(search)` to be `false`. Pass the same `search`
+/// Requires
+/// [`sorted_search_done(search)`](nibe_gpu::collections::search::sorted_search_done)
+/// to be `false`. Pass the same `search`
 /// on every lane and the entry point's `WorkgroupContext` as `ctx`.
 ///
 /// Let $`n`$ be the number of keys left in the range. The first
@@ -163,9 +170,10 @@ fn round_layout(search: SortedSearch) -> RoundLayout {
 }
 
 /// Returns the next state of a workgroup search after every lane compares the
-/// key at its `workgroup_search_probe(search, ctx)`. Pass `before = true` to
-/// place the boundary after that key, or `false` to place it at or before that
-/// key.
+/// key at its
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe).
+/// Pass `before = true` to place the boundary after that key, or `false` to
+/// place it at or before that key.
 /// Workgroup collective; compute stage only.
 ///
 /// Use this for custom comparisons, such as descending order or keys with
@@ -181,8 +189,8 @@ fn round_layout(search: SortedSearch) -> RoundLayout {
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// The result is workgroup-uniform, so it can control a branch or loop that
 /// contains more collectives. Each call narrows the range, so a search loop
@@ -211,7 +219,8 @@ public fn workgroup_search_step(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// or equal to `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)`
+/// or equal to `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
 /// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
@@ -224,8 +233,8 @@ public fn workgroup_search_step(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// The result is workgroup-uniform, so it can control a branch or loop that
 /// contains more collectives. Each call narrows the range, so a search loop
@@ -249,8 +258,9 @@ public fn workgroup_search_lower_step_u32(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)` as
-/// `key`. The completed search returns `end` if no key qualifies.
+/// `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
+/// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
 /// Requires keys sorted from smallest to largest, with duplicates allowed, and
@@ -262,8 +272,8 @@ public fn workgroup_search_lower_step_u32(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// The result is workgroup-uniform, so it can control a branch or loop that
 /// contains more collectives. Each call narrows the range, so a search loop
@@ -287,7 +297,8 @@ public fn workgroup_search_upper_step_u32(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// or equal to `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)`
+/// or equal to `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
 /// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
@@ -300,8 +311,8 @@ public fn workgroup_search_upper_step_u32(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// The result is workgroup-uniform, so it can control a branch or loop that
 /// contains more collectives. Each call narrows the range, so a search loop
@@ -325,8 +336,9 @@ public fn workgroup_search_lower_step_i32(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)` as
-/// `key`. The completed search returns `end` if no key qualifies.
+/// `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
+/// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
 /// Requires keys sorted from smallest to largest, with duplicates allowed, and
@@ -338,8 +350,8 @@ public fn workgroup_search_lower_step_i32(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// The result is workgroup-uniform, so it can control a branch or loop that
 /// contains more collectives. Each call narrows the range, so a search loop
@@ -363,7 +375,8 @@ public fn workgroup_search_upper_step_i32(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// or equal to `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)`
+/// or equal to `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
 /// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
@@ -376,8 +389,8 @@ public fn workgroup_search_upper_step_i32(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// Positive and negative zero compare equal. Very small (subnormal) keys
 /// or search values may be treated as zero in comparisons.
@@ -408,8 +421,9 @@ public fn workgroup_search_lower_step_f32(
 }
 
 /// Returns the next state of a workgroup search for the first key greater than
-/// `value`. Pass the key loaded at `workgroup_search_probe(search, ctx)` as
-/// `key`. The completed search returns `end` if no key qualifies.
+/// `value`. Pass the key loaded at
+/// [`workgroup_search_probe(search, ctx)`](nibe_gpu::collectives::search::workgroup_search_probe)
+/// as `key`. The completed search returns `end` if no key qualifies.
 /// Workgroup collective; compute stage only.
 ///
 /// Requires keys sorted from smallest to largest, with duplicates allowed, and
@@ -421,8 +435,8 @@ public fn workgroup_search_lower_step_f32(
 /// - call from every lane, in workgroup-uniform control flow and in the same order;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass the same, workgroup-uniform `search` on every lane, started by
-///   `sorted_search_begin` and continued only by workgroup step functions, and
-///   not yet finished.
+///   [`sorted_search_begin`](nibe_gpu::collections::search::sorted_search_begin)
+///   and continued only by workgroup step functions, and not yet finished.
 ///
 /// Positive and negative zero compare equal. Very small (subnormal) keys
 /// or search values may be treated as zero in comparisons.

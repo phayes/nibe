@@ -8,25 +8,25 @@
 
 Easing curves that control animation progress.
 
-- `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
-  animation progress to a power: the higher the power, the slower the start,
-  the end, or both.
-- `ease_in_quadratic`, `ease_in_cubic`, `ease_in_quartic` and
-  `ease_in_quintic`, with their `ease_out_` and `ease_in_out_` forms, are the
-  same curves for a fixed power, computed by multiplication and exact at the
-  ends.
-- `ease_in_back`, `ease_out_back` and `ease_in_out_back` are easing curves
-  that overshoot: they pull back below `0` before starting, run past `1`
-  before settling, or both.
-- `ease_in_exponential`, `ease_out_exponential` and
-  `ease_in_out_exponential` are exponential easing curves, which change
+- [`ease_in`](animation.md#animation-easing--fn-family-ease_in), [`ease_out`](animation.md#animation-easing--fn-family-ease_out) and [`ease_in_out`](animation.md#animation-easing--fn-family-ease_in_out) are easing curves that raise
+  the animation progress to a power: the higher the power, the slower the
+  start, the end, or both.
+- [`ease_in_quadratic`](animation.md#animation-easing--fn-family-ease_in_quadratic), [`ease_in_cubic`](animation.md#animation-easing--fn-family-ease_in_cubic), [`ease_in_quartic`](animation.md#animation-easing--fn-family-ease_in_quartic) and
+  [`ease_in_quintic`](animation.md#animation-easing--fn-family-ease_in_quintic), with their `ease_out_` and `ease_in_out_` forms, are
+  the same curves for a fixed power, computed by multiplication and exact at
+  the ends.
+- [`ease_in_back`](animation.md#animation-easing--fn-family-ease_in_back), [`ease_out_back`](animation.md#animation-easing--fn-family-ease_out_back) and [`ease_in_out_back`](animation.md#animation-easing--fn-family-ease_in_out_back) are easing
+  curves that overshoot: they pull back below `0` before starting, run past
+  `1` before settling, or both.
+- [`ease_in_exponential`](animation.md#animation-easing--fn-family-ease_in_exponential), [`ease_out_exponential`](animation.md#animation-easing--fn-family-ease_out_exponential) and
+  [`ease_in_out_exponential`](animation.md#animation-easing--fn-family-ease_in_out_exponential) are exponential easing curves, which change
   speed more sharply than the power curves.
-- `ease_in_elastic`, `ease_out_elastic` and `ease_in_out_elastic` are easing
-  curves that swing back and forth like a spring, around `0` before
+- [`ease_in_elastic`](animation.md#animation-easing--fn-family-ease_in_elastic), [`ease_out_elastic`](animation.md#animation-easing--fn-family-ease_out_elastic) and [`ease_in_out_elastic`](animation.md#animation-easing--fn-family-ease_in_out_elastic) are
+  easing curves that swing back and forth like a spring, around `0` before
   starting or around `1` before settling.
-- `ease_in_bounce`, `ease_out_bounce` and `ease_in_out_bounce` are easing
-  curves that bounce like a dropped ball, off `0` before starting or off `1`
-  before settling.
+- [`ease_in_bounce`](animation.md#animation-easing--fn-family-ease_in_bounce), [`ease_out_bounce`](animation.md#animation-easing--fn-family-ease_out_bounce) and [`ease_in_out_bounce`](animation.md#animation-easing--fn-family-ease_in_out_bounce) are
+  easing curves that bounce like a dropped ball, off `0` before starting or
+  off `1` before settling.
 
 The easing curves map progress `t` from 0 to 1 onto a value that also runs
 from 0 to 1, apart from the overshoot of the back and elastic curves.
@@ -77,7 +77,7 @@ public fn ease_in_f32(t: f32, power: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L152" title="View ease_in_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L153" title="View ease_in_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -92,7 +92,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_in_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L256" title="View ease_in_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L258" title="View ease_in_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -107,7 +107,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_in_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L360" title="View ease_in_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L363" title="View ease_in_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -124,7 +124,7 @@ Works on each component separately, with the matching component of `power`.
 
 ### ease_in_back
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1567" title="View the first implementation of ease_in_back on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1571" title="View the first implementation of ease_in_back on GitHub">Source</a></p>
 
 Returns an easing curve that first pulls back below `0`, then accelerates
 to `1`: `t^2 * ((overshoot + 1) * t - overshoot)`.
@@ -146,7 +146,7 @@ largest term.
 
 #### `nibe_gpu::animation::easing::ease_in_back_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1567" title="View ease_in_back_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1571" title="View ease_in_back_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -159,7 +159,7 @@ public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_back_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1645" title="View ease_in_back_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1650" title="View ease_in_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -175,7 +175,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_in_back_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1729" title="View ease_in_back_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1735" title="View ease_in_back_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -191,7 +191,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_in_back_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1813" title="View ease_in_back_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1820" title="View ease_in_back_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -209,10 +209,10 @@ Works on each component separately, with the matching component of
 
 ### ease_in_bounce
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2376" title="View the first implementation of ease_in_bounce on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2384" title="View the first implementation of ease_in_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that bounces off `0` three times, each bounce higher
-than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+than the last, then rises to `1`: [`ease_out_bounce`](animation.md#animation-easing--fn-family-ease_out_bounce) turned upside down and
 reversed in time, `1 - ease_out_bounce(1 - t)`.
 
 The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
@@ -233,7 +233,7 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_bounce_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2376" title="View ease_in_bounce_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2384" title="View ease_in_bounce_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -246,7 +246,7 @@ public fn ease_in_bounce_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_bounce_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2475" title="View ease_in_bounce_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2483" title="View ease_in_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -261,7 +261,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_bounce_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2576" title="View ease_in_bounce_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2584" title="View ease_in_bounce_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -276,7 +276,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_bounce_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2677" title="View ease_in_bounce_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2685" title="View ease_in_bounce_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -293,12 +293,12 @@ Works on each component separately.
 
 ### ease_in_cubic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L731" title="View the first implementation of ease_in_cubic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L735" title="View the first implementation of ease_in_cubic on GitHub">Source</a></p>
 
 Returns `t^3`, the cube of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
-Follows the same curve as `ease_in` with power `3`, computed by
+Follows the same curve as [`ease_in`](animation.md#animation-easing--fn-family-ease_in) with power `3`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -313,7 +313,7 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::animation::easing::ease_in_cubic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L731" title="View ease_in_cubic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L735" title="View ease_in_cubic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -326,7 +326,7 @@ public fn ease_in_cubic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_cubic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L798" title="View ease_in_cubic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L802" title="View ease_in_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -341,7 +341,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_cubic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L869" title="View ease_in_cubic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L873" title="View ease_in_cubic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -356,7 +356,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_cubic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L940" title="View ease_in_cubic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L944" title="View ease_in_cubic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -373,7 +373,7 @@ Works on each component separately.
 
 ### ease_in_elastic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1900" title="View the first implementation of ease_in_elastic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1908" title="View the first implementation of ease_in_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that swings around `0` with growing amplitude, then
 rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
@@ -401,7 +401,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::animation::easing::ease_in_elastic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1900" title="View ease_in_elastic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1908" title="View ease_in_elastic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -414,7 +414,7 @@ public fn ease_in_elastic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_elastic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2009" title="View ease_in_elastic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2017" title="View ease_in_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -429,7 +429,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_elastic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2122" title="View ease_in_elastic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2130" title="View ease_in_elastic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -444,7 +444,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_elastic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2235" title="View ease_in_elastic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2243" title="View ease_in_elastic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -461,7 +461,7 @@ Works on each component separately.
 
 ### ease_in_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2730" title="View the first implementation of ease_in_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2738" title="View the first implementation of ease_in_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that starts very slowly and rises ever faster to
 `1`: `(2^(10t) - 1) / (2^10 - 1)`.
@@ -487,7 +487,7 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::animation::easing::ease_in_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2730" title="View ease_in_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2738" title="View ease_in_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -500,7 +500,7 @@ public fn ease_in_exponential_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2827" title="View ease_in_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2835" title="View ease_in_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -515,7 +515,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2928" title="View ease_in_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2936" title="View ease_in_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -530,7 +530,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3029" title="View ease_in_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3037" title="View ease_in_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -547,11 +547,11 @@ Works on each component separately.
 
 ### ease_in_out
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L117" title="View the first implementation of ease_in_out on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L118" title="View the first implementation of ease_in_out on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-and `ease_out` over the second half.
+slows down again: [`ease_in`](animation.md#animation-easing--fn-family-ease_in) over the first half, compressed to end at
+`0.5`, and [`ease_out`](animation.md#animation-easing--fn-family-ease_out) over the second half.
 
 The curve is `0.5 * (2t)^power` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^power` above, so it passes through `0.5` at `t = 0.5`
@@ -583,7 +583,7 @@ confirmed on Metal only.
 
 #### `nibe_gpu::animation::easing::ease_in_out_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L117" title="View ease_in_out_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L118" title="View ease_in_out_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -596,7 +596,7 @@ public fn ease_in_out_f32(t: f32, power: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L221" title="View ease_in_out_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L223" title="View ease_in_out_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -611,7 +611,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L325" title="View ease_in_out_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L328" title="View ease_in_out_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -626,7 +626,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L429" title="View ease_in_out_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L433" title="View ease_in_out_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -643,11 +643,12 @@ Works on each component separately, with the matching component of `power`.
 
 ### ease_in_out_back
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1620" title="View the first implementation of ease_in_out_back on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1625" title="View the first implementation of ease_in_out_back on GitHub">Source</a></p>
 
 Returns an easing curve that pulls back below `0`, accelerates through the
-middle, runs past `1` and settles back to it: `ease_in_back` over the first
-half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+middle, runs past `1` and settles back to it: [`ease_in_back`](animation.md#animation-easing--fn-family-ease_in_back) over the
+first half, compressed to end at `0.5`, and [`ease_out_back`](animation.md#animation-easing--fn-family-ease_out_back) over the
+second half.
 
 The curve is `0.5 * ease_in_back(2t, overshoot)` for `t <= 0.5` and
 `1 - 0.5 * ease_in_back(2 - 2t, overshoot)` above, so it passes through
@@ -674,7 +675,7 @@ polynomial's largest term.
 
 #### `nibe_gpu::animation::easing::ease_in_out_back_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1620" title="View ease_in_out_back_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1625" title="View ease_in_out_back_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -687,7 +688,7 @@ public fn ease_in_out_back_f32(t: f32, overshoot: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_back_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1704" title="View ease_in_out_back_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1710" title="View ease_in_out_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -703,7 +704,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_in_out_back_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1788" title="View ease_in_out_back_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1795" title="View ease_in_out_back_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -719,7 +720,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_in_out_back_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1872" title="View ease_in_out_back_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1880" title="View ease_in_out_back_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -737,11 +738,11 @@ Works on each component separately, with the matching component of
 
 ### ease_in_out_bounce
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2399" title="View the first implementation of ease_in_out_bounce on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2407" title="View the first implementation of ease_in_out_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that bounces off `0`, crosses the middle, then
-bounces off `1` as it settles: `ease_in_bounce` over the first half,
-compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+bounces off `1` as it settles: [`ease_in_bounce`](animation.md#animation-easing--fn-family-ease_in_bounce) over the first half,
+compressed to end at `0.5`, and [`ease_out_bounce`](animation.md#animation-easing--fn-family-ease_out_bounce) over the second half.
 
 The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
 `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
@@ -762,7 +763,7 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_bounce_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2399" title="View ease_in_out_bounce_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2407" title="View ease_in_out_bounce_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -775,7 +776,7 @@ public fn ease_in_out_bounce_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_bounce_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2500" title="View ease_in_out_bounce_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2508" title="View ease_in_out_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -790,7 +791,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_bounce_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2601" title="View ease_in_out_bounce_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2609" title="View ease_in_out_bounce_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -805,7 +806,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_bounce_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2702" title="View ease_in_out_bounce_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2710" title="View ease_in_out_bounce_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -822,16 +823,16 @@ Works on each component separately.
 
 ### ease_in_out_cubic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L775" title="View the first implementation of ease_in_out_cubic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L779" title="View the first implementation of ease_in_out_cubic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_cubic` over the first half, compressed to
-end at `0.5`, and `ease_out_cubic` over the second half.
+slows down again: [`ease_in_cubic`](animation.md#animation-easing--fn-family-ease_in_cubic) over the first half, compressed
+to end at `0.5`, and [`ease_out_cubic`](animation.md#animation-easing--fn-family-ease_out_cubic) over the second half.
 
 The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `3`, computed by multiplication.
+[`ease_in_out`](animation.md#animation-easing--fn-family-ease_in_out) with power `3`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `3`, but the
 curvature jumps there from `12` to its negative.
@@ -848,7 +849,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_cubic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L775" title="View ease_in_out_cubic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L779" title="View ease_in_out_cubic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -861,7 +862,7 @@ public fn ease_in_out_cubic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_cubic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L846" title="View ease_in_out_cubic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L850" title="View ease_in_out_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -876,7 +877,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_cubic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L917" title="View ease_in_out_cubic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L921" title="View ease_in_out_cubic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -891,7 +892,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_cubic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L988" title="View ease_in_out_cubic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L992" title="View ease_in_out_cubic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -908,11 +909,11 @@ Works on each component separately.
 
 ### ease_in_out_elastic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1977" title="View the first implementation of ease_in_out_elastic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1985" title="View the first implementation of ease_in_out_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that swings around `0`, crosses the middle, then
-swings around `1` as it settles: `ease_in_elastic` over the first half,
-compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+swings around `1` as it settles: [`ease_in_elastic`](animation.md#animation-easing--fn-family-ease_in_elastic) over the first half,
+compressed to end at `0.5`, and [`ease_out_elastic`](animation.md#animation-easing--fn-family-ease_out_elastic) over the second half.
 
 The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
 `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
@@ -942,7 +943,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::animation::easing::ease_in_out_elastic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1977" title="View ease_in_out_elastic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1985" title="View ease_in_out_elastic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -955,7 +956,7 @@ public fn ease_in_out_elastic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_elastic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2090" title="View ease_in_out_elastic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2098" title="View ease_in_out_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -970,7 +971,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_elastic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2203" title="View ease_in_out_elastic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2211" title="View ease_in_out_elastic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -985,7 +986,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_elastic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2316" title="View ease_in_out_elastic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2324" title="View ease_in_out_elastic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1002,12 +1003,12 @@ Works on each component separately.
 
 ### ease_in_out_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2797" title="View the first implementation of ease_in_out_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2805" title="View the first implementation of ease_in_out_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that starts very slowly, rises steeply through the
-middle and settles slowly at `1`: `ease_in_exponential` over the first
-half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-half.
+middle and settles slowly at `1`: [`ease_in_exponential`](animation.md#animation-easing--fn-family-ease_in_exponential) over the first
+half, compressed to end at `0.5`, and [`ease_out_exponential`](animation.md#animation-easing--fn-family-ease_out_exponential) over the
+second half.
 
 The curve is `0.5 * ease_in_exponential(2t)` for `t <= 0.5` and
 `1 - 0.5 * ease_in_exponential(2 - 2t)` above, so it passes through exactly
@@ -1033,7 +1034,7 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2797" title="View ease_in_out_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2805" title="View ease_in_out_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1046,7 +1047,7 @@ public fn ease_in_out_exponential_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2898" title="View ease_in_out_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2906" title="View ease_in_out_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1061,7 +1062,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2999" title="View ease_in_out_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3007" title="View ease_in_out_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1076,7 +1077,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3100" title="View ease_in_out_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3108" title="View ease_in_out_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1093,16 +1094,16 @@ Works on each component separately.
 
 ### ease_in_out_quadratic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L497" title="View the first implementation of ease_in_out_quadratic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L501" title="View the first implementation of ease_in_out_quadratic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quadratic` over the first half, compressed to
-end at `0.5`, and `ease_out_quadratic` over the second half.
+slows down again: [`ease_in_quadratic`](animation.md#animation-easing--fn-family-ease_in_quadratic) over the first half, compressed
+to end at `0.5`, and [`ease_out_quadratic`](animation.md#animation-easing--fn-family-ease_out_quadratic) over the second half.
 
 The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `2`, computed by multiplication.
+[`ease_in_out`](animation.md#animation-easing--fn-family-ease_in_out) with power `2`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `2`, but the
 curvature jumps there from `4` to its negative.
@@ -1119,7 +1120,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quadratic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L497" title="View ease_in_out_quadratic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L501" title="View ease_in_out_quadratic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1132,7 +1133,7 @@ public fn ease_in_out_quadratic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_quadratic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L568" title="View ease_in_out_quadratic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L572" title="View ease_in_out_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1147,7 +1148,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quadratic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L639" title="View ease_in_out_quadratic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L643" title="View ease_in_out_quadratic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1162,7 +1163,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quadratic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L710" title="View ease_in_out_quadratic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L714" title="View ease_in_out_quadratic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1179,16 +1180,16 @@ Works on each component separately.
 
 ### ease_in_out_quartic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1053" title="View the first implementation of ease_in_out_quartic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1057" title="View the first implementation of ease_in_out_quartic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quartic` over the first half, compressed to
-end at `0.5`, and `ease_out_quartic` over the second half.
+slows down again: [`ease_in_quartic`](animation.md#animation-easing--fn-family-ease_in_quartic) over the first half, compressed
+to end at `0.5`, and [`ease_out_quartic`](animation.md#animation-easing--fn-family-ease_out_quartic) over the second half.
 
 The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `4`, computed by multiplication.
+[`ease_in_out`](animation.md#animation-easing--fn-family-ease_in_out) with power `4`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `4`, but the
 curvature jumps there from `24` to its negative.
@@ -1205,7 +1206,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quartic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1053" title="View ease_in_out_quartic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1057" title="View ease_in_out_quartic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1218,7 +1219,7 @@ public fn ease_in_out_quartic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_quartic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1124" title="View ease_in_out_quartic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1128" title="View ease_in_out_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1233,7 +1234,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quartic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1195" title="View ease_in_out_quartic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1199" title="View ease_in_out_quartic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1248,7 +1249,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quartic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1266" title="View ease_in_out_quartic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1270" title="View ease_in_out_quartic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1265,16 +1266,16 @@ Works on each component separately.
 
 ### ease_in_out_quintic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1331" title="View the first implementation of ease_in_out_quintic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1335" title="View the first implementation of ease_in_out_quintic on GitHub">Source</a></p>
 
 Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quintic` over the first half, compressed to
-end at `0.5`, and `ease_out_quintic` over the second half.
+slows down again: [`ease_in_quintic`](animation.md#animation-easing--fn-family-ease_in_quintic) over the first half, compressed
+to end at `0.5`, and [`ease_out_quintic`](animation.md#animation-easing--fn-family-ease_out_quintic) over the second half.
 
 The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 `t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `5`, computed by multiplication.
+[`ease_in_out`](animation.md#animation-easing--fn-family-ease_in_out) with power `5`, computed by multiplication.
 
 The two halves meet at `t = 0.5` with the same slope, `5`, but the
 curvature jumps there from `40` to its negative.
@@ -1291,7 +1292,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quintic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1331" title="View ease_in_out_quintic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1335" title="View ease_in_out_quintic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1304,7 +1305,7 @@ public fn ease_in_out_quintic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_out_quintic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1402" title="View ease_in_out_quintic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1406" title="View ease_in_out_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1319,7 +1320,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quintic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1473" title="View ease_in_out_quintic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1477" title="View ease_in_out_quintic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1334,7 +1335,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_out_quintic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1544" title="View ease_in_out_quintic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1548" title="View ease_in_out_quintic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1351,12 +1352,12 @@ Works on each component separately.
 
 ### ease_in_quadratic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L453" title="View the first implementation of ease_in_quadratic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L457" title="View the first implementation of ease_in_quadratic on GitHub">Source</a></p>
 
 Returns `t^2`, the square of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
-Follows the same curve as `ease_in` with power `2`, computed by
+Follows the same curve as [`ease_in`](animation.md#animation-easing--fn-family-ease_in) with power `2`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1371,7 +1372,7 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::animation::easing::ease_in_quadratic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L453" title="View ease_in_quadratic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L457" title="View ease_in_quadratic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1384,7 +1385,7 @@ public fn ease_in_quadratic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_quadratic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L520" title="View ease_in_quadratic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L524" title="View ease_in_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1399,7 +1400,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quadratic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L591" title="View ease_in_quadratic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L595" title="View ease_in_quadratic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1414,7 +1415,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quadratic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L662" title="View ease_in_quadratic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L666" title="View ease_in_quadratic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1431,12 +1432,12 @@ Works on each component separately.
 
 ### ease_in_quartic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1009" title="View the first implementation of ease_in_quartic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1013" title="View the first implementation of ease_in_quartic on GitHub">Source</a></p>
 
 Returns `t^4`, the fourth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
-Follows the same curve as `ease_in` with power `4`, computed by
+Follows the same curve as [`ease_in`](animation.md#animation-easing--fn-family-ease_in) with power `4`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1451,7 +1452,7 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::animation::easing::ease_in_quartic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1009" title="View ease_in_quartic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1013" title="View ease_in_quartic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1464,7 +1465,7 @@ public fn ease_in_quartic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_quartic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1076" title="View ease_in_quartic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1080" title="View ease_in_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1479,7 +1480,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quartic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1147" title="View ease_in_quartic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1151" title="View ease_in_quartic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1494,7 +1495,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quartic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1218" title="View ease_in_quartic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1222" title="View ease_in_quartic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1511,12 +1512,12 @@ Works on each component separately.
 
 ### ease_in_quintic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1287" title="View the first implementation of ease_in_quintic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1291" title="View the first implementation of ease_in_quintic on GitHub">Source</a></p>
 
 Returns `t^5`, the fifth power of `t`: an easing curve that
 starts slowly and speeds up towards `1`.
 
-Follows the same curve as `ease_in` with power `5`, computed by
+Follows the same curve as [`ease_in`](animation.md#animation-easing--fn-family-ease_in) with power `5`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1531,7 +1532,7 @@ few ULP of rounding error relative to the result.
 
 #### `nibe_gpu::animation::easing::ease_in_quintic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1287" title="View ease_in_quintic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1291" title="View ease_in_quintic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1544,7 +1545,7 @@ public fn ease_in_quintic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_in_quintic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1354" title="View ease_in_quintic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1358" title="View ease_in_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1559,7 +1560,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quintic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1425" title="View ease_in_quintic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1429" title="View ease_in_quintic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1574,7 +1575,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_in_quintic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1496" title="View ease_in_quintic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1500" title="View ease_in_quintic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1591,10 +1592,11 @@ Works on each component separately.
 
 ### ease_out
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L81" title="View the first implementation of ease_out on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L82" title="View the first implementation of ease_out on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+as it reaches `1`. It is [`ease_in`](animation.md#animation-easing--fn-family-ease_in) turned upside down and reversed in
+time.
 
 `power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
 cubic. Powers between `0` and `1` start slowly and speed up instead, with an
@@ -1620,7 +1622,7 @@ confirmed on Metal only.
 
 #### `nibe_gpu::animation::easing::ease_out_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L81" title="View ease_out_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L82" title="View ease_out_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1633,7 +1635,7 @@ public fn ease_out_f32(t: f32, power: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L183" title="View ease_out_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L185" title="View ease_out_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1648,7 +1650,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_out_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L287" title="View ease_out_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L290" title="View ease_out_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1663,7 +1665,7 @@ Works on each component separately, with the matching component of `power`.
 
 #### `nibe_gpu::animation::easing::ease_out_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L391" title="View ease_out_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L395" title="View ease_out_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1680,10 +1682,10 @@ Works on each component separately, with the matching component of `power`.
 
 ### ease_out_back
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1589" title="View the first implementation of ease_out_back on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1593" title="View the first implementation of ease_out_back on GitHub">Source</a></p>
 
 Returns an easing curve that runs past `1`, then settles back to it:
-`ease_in_back` turned upside down and reversed in time,
+[`ease_in_back`](animation.md#animation-easing--fn-family-ease_in_back) turned upside down and reversed in time,
 `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 
 `overshoot` sets how far the curve runs past `1`. `0` gives the plain cubic
@@ -1703,7 +1705,7 @@ largest term.
 
 #### `nibe_gpu::animation::easing::ease_out_back_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1589" title="View ease_out_back_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1593" title="View ease_out_back_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1716,7 +1718,7 @@ public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_back_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1670" title="View ease_out_back_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1675" title="View ease_out_back_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1732,7 +1734,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_out_back_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1754" title="View ease_out_back_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1760" title="View ease_out_back_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1748,7 +1750,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::animation::easing::ease_out_back_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1838" title="View ease_out_back_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1845" title="View ease_out_back_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1766,7 +1768,7 @@ Works on each component separately, with the matching component of
 
 ### ease_out_bounce
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2348" title="View the first implementation of ease_out_bounce on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2356" title="View the first implementation of ease_out_bounce on GitHub">Source</a></p>
 
 Returns an easing curve that rises to `1` like a falling ball, then bounces
 off it three times, each bounce lower than the last.
@@ -1796,7 +1798,7 @@ absolute error of a few times `1e-7`.
 
 #### `nibe_gpu::animation::easing::ease_out_bounce_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2348" title="View ease_out_bounce_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2356" title="View ease_out_bounce_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1809,7 +1811,7 @@ public fn ease_out_bounce_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_bounce_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2433" title="View ease_out_bounce_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2441" title="View ease_out_bounce_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1824,7 +1826,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_bounce_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2534" title="View ease_out_bounce_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2542" title="View ease_out_bounce_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1839,7 +1841,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_bounce_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2635" title="View ease_out_bounce_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2643" title="View ease_out_bounce_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1856,13 +1858,13 @@ Works on each component separately.
 
 ### ease_out_cubic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L750" title="View the first implementation of ease_out_cubic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L754" title="View the first implementation of ease_out_cubic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_cubic` turned upside down and
+down as it reaches `1`. It is [`ease_in_cubic`](animation.md#animation-easing--fn-family-ease_in_cubic) turned upside down and
 reversed in time.
 
-Follows the same curve as `ease_out` with power `3`, computed by
+Follows the same curve as [`ease_out`](animation.md#animation-easing--fn-family-ease_out) with power `3`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1877,7 +1879,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::animation::easing::ease_out_cubic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L750" title="View ease_out_cubic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L754" title="View ease_out_cubic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1890,7 +1892,7 @@ public fn ease_out_cubic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_cubic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L819" title="View ease_out_cubic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L823" title="View ease_out_cubic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1905,7 +1907,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_cubic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L890" title="View ease_out_cubic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L894" title="View ease_out_cubic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1920,7 +1922,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_cubic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L961" title="View ease_out_cubic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L965" title="View ease_out_cubic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1937,11 +1939,11 @@ Works on each component separately.
 
 ### ease_out_elastic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1936" title="View the first implementation of ease_out_elastic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1944" title="View the first implementation of ease_out_elastic on GitHub">Source</a></p>
 
 Returns an easing curve that runs past `1`, then swings around it with
-shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+shrinking amplitude as it settles: [`ease_in_elastic`](animation.md#animation-easing--fn-family-ease_in_elastic) turned upside down
+and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 
 The curve makes three and a quarter oscillations. Its largest swing, to about
 `1.36` near `t = 0.14`, comes first.
@@ -1966,7 +1968,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 #### `nibe_gpu::animation::easing::ease_out_elastic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1936" title="View ease_out_elastic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1944" title="View ease_out_elastic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1979,7 +1981,7 @@ public fn ease_out_elastic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_elastic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2047" title="View ease_out_elastic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2055" title="View ease_out_elastic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1994,7 +1996,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_elastic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2160" title="View ease_out_elastic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2168" title="View ease_out_elastic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2009,7 +2011,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_elastic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2273" title="View ease_out_elastic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2281" title="View ease_out_elastic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2026,10 +2028,10 @@ Works on each component separately.
 
 ### ease_out_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2763" title="View the first implementation of ease_out_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2771" title="View the first implementation of ease_out_exponential on GitHub">Source</a></p>
 
 Returns an easing curve that rises very fast, then slows ever more as it
-settles at `1`: `ease_in_exponential` turned upside down and reversed in
+settles at `1`: [`ease_in_exponential`](animation.md#animation-easing--fn-family-ease_in_exponential) turned upside down and reversed in
 time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 
 The distance left to `1` halves with every tenth of progress: the curve
@@ -2053,7 +2055,7 @@ at most about `1.5e-6`.
 
 #### `nibe_gpu::animation::easing::ease_out_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2763" title="View ease_out_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2771" title="View ease_out_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2066,7 +2068,7 @@ public fn ease_out_exponential_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2862" title="View ease_out_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2870" title="View ease_out_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2081,7 +2083,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2963" title="View ease_out_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L2971" title="View ease_out_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2096,7 +2098,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3064" title="View ease_out_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L3072" title="View ease_out_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2113,13 +2115,13 @@ Works on each component separately.
 
 ### ease_out_quadratic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L472" title="View the first implementation of ease_out_quadratic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L476" title="View the first implementation of ease_out_quadratic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
+down as it reaches `1`. It is [`ease_in_quadratic`](animation.md#animation-easing--fn-family-ease_in_quadratic) turned upside down and
 reversed in time.
 
-Follows the same curve as `ease_out` with power `2`, computed by
+Follows the same curve as [`ease_out`](animation.md#animation-easing--fn-family-ease_out) with power `2`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -2134,7 +2136,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::animation::easing::ease_out_quadratic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L472" title="View ease_out_quadratic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L476" title="View ease_out_quadratic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2147,7 +2149,7 @@ public fn ease_out_quadratic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_quadratic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L541" title="View ease_out_quadratic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L545" title="View ease_out_quadratic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2162,7 +2164,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quadratic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L612" title="View ease_out_quadratic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L616" title="View ease_out_quadratic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2177,7 +2179,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quadratic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L683" title="View ease_out_quadratic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L687" title="View ease_out_quadratic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2194,13 +2196,13 @@ Works on each component separately.
 
 ### ease_out_quartic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1028" title="View the first implementation of ease_out_quartic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1032" title="View the first implementation of ease_out_quartic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quartic` turned upside down and
+down as it reaches `1`. It is [`ease_in_quartic`](animation.md#animation-easing--fn-family-ease_in_quartic) turned upside down and
 reversed in time.
 
-Follows the same curve as `ease_out` with power `4`, computed by
+Follows the same curve as [`ease_out`](animation.md#animation-easing--fn-family-ease_out) with power `4`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -2215,7 +2217,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::animation::easing::ease_out_quartic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1028" title="View ease_out_quartic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1032" title="View ease_out_quartic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2228,7 +2230,7 @@ public fn ease_out_quartic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_quartic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1097" title="View ease_out_quartic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1101" title="View ease_out_quartic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2243,7 +2245,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quartic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1168" title="View ease_out_quartic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1172" title="View ease_out_quartic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2258,7 +2260,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quartic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1239" title="View ease_out_quartic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1243" title="View ease_out_quartic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2275,13 +2277,13 @@ Works on each component separately.
 
 ### ease_out_quintic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1306" title="View the first implementation of ease_out_quintic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1310" title="View the first implementation of ease_out_quintic on GitHub">Source</a></p>
 
 Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quintic` turned upside down and
+down as it reaches `1`. It is [`ease_in_quintic`](animation.md#animation-easing--fn-family-ease_in_quintic) turned upside down and
 reversed in time.
 
-Follows the same curve as `ease_out` with power `5`, computed by
+Follows the same curve as [`ease_out`](animation.md#animation-easing--fn-family-ease_out) with power `5`, computed by
 multiplication.
 
 Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -2296,7 +2298,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 #### `nibe_gpu::animation::easing::ease_out_quintic_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1306" title="View ease_out_quintic_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1310" title="View ease_out_quintic_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2309,7 +2311,7 @@ public fn ease_out_quintic_f32(t: f32) -> f32
 
 #### `nibe_gpu::animation::easing::ease_out_quintic_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1375" title="View ease_out_quintic_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1379" title="View ease_out_quintic_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2324,7 +2326,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quintic_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1446" title="View ease_out_quintic_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1450" title="View ease_out_quintic_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2339,7 +2341,7 @@ Works on each component separately.
 
 #### `nibe_gpu::animation::easing::ease_out_quintic_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1517" title="View ease_out_quintic_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl#L1521" title="View ease_out_quintic_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

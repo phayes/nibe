@@ -35,9 +35,9 @@
 //! }
 //! ```
 //!
-//! To change only the hue of an RGB colour, use `rotate_hue`, which needs no
-//! round trip. To blend hues, use `mix_hue`, or `mix_hsl` and `mix_hsv` for
-//! whole colours: these go the shorter way around the colour wheel.
+//! To change only the hue of an RGB colour, use [`rotate_hue`], which needs no
+//! round trip. To blend hues, use [`mix_hue`], or [`mix_hsl`] and [`mix_hsv`]
+//! for whole colours: these go the shorter way around the colour wheel.
 
 // The RGB-to-hue conversions divide by at least this amount, so greys,
 // black, and white give `0 / min_divisor = 0`. Every
@@ -50,8 +50,8 @@ const min_divisor = 1e-30;
 ///
 /// Hue is in turns and may be any value: `0` is red, `1/3` is green, `2/3` is
 /// blue, and adding whole turns gives the same colour. Each component is in
-/// [0, 1]. This is the colour `hsv_to_rgb` gives at saturation and value `1`,
-/// and `hsl_to_rgb` at saturation `1` and lightness `0.5`.
+/// [0, 1]. This is the colour [`hsv_to_rgb`] gives at saturation and value `1`,
+/// and [`hsl_to_rgb`] at saturation `1` and lightness `0.5`.
 ///
 /// Each component of the result is within `2e-6` of the exact colour for the
 /// hue as passed. A hue of large magnitude holds fewer bits of its fraction
@@ -442,7 +442,7 @@ fn mix_hue_colour(
 /// hue the shorter way around the colour wheel.
 ///
 /// Saturation and lightness blend linearly, like `mix`. Hue blends as
-/// `mix_hue` does, and is in [0, 1).
+/// [`mix_hue`] does, and is in [0, 1).
 ///
 /// Components that show nowhere in a colour's RGB value take their value
 /// from the other colour, so they don't pull the blend toward an arbitrary
@@ -472,7 +472,7 @@ fn mix_hue_colour(
 /// Returns the HSV colour a fraction `t` of the way from `a` to `b`, blending
 /// hue the shorter way around the colour wheel.
 ///
-/// Saturation and value blend linearly, like `mix`. Hue blends as `mix_hue`
+/// Saturation and value blend linearly, like `mix`. Hue blends as [`mix_hue`]
 /// does, and is in [0, 1).
 ///
 /// Components that show nowhere in a colour's RGB value take their value

@@ -5,7 +5,7 @@
 //!
 //! ### Keeping the longest vector
 //!
-//! `pack_magnitude_ordered` stores a vector's length in the high field of the word
+//! [`pack_magnitude_ordered`] stores a vector's length in the high field of the word
 //! and its direction in the fields below, so a word with a longer stored length is
 //! always the larger integer. Many invocations can then write vectors to one
 //! `atomic<u32>` with `atomicMax`, and the location ends up holding a vector with
@@ -42,7 +42,7 @@
 //!
 //! ### Storing a value with its earlier value
 //!
-//! `pack_delta_pair_unorm` and `pack_delta_pair_snorm` store a normalized value
+//! [`pack_delta_pair_unorm`] and [`pack_delta_pair_snorm`] store a normalized value
 //! and a second, nearby value, such as the same quantity one frame earlier for
 //! motion vectors. The second value is stored as a small signed number of
 //! `step`s away from the first, which takes fewer bits than storing it in full.
@@ -58,8 +58,10 @@
 //! }
 //! ```
 //!
-//! To store two independent values in one word, use `pack_unorm_vec2f` or
-//! `pack_snorm_vec2f` from `nibe_gpu::encoding::quantize`.
+//! To store two independent values in one word, use
+//! [`pack_unorm_vec2f`](nibe_gpu::encoding::quantize::pack_unorm_vec2f) or
+//! [`pack_snorm_vec2f`](nibe_gpu::encoding::quantize::pack_snorm_vec2f) from
+//! `nibe_gpu::encoding::quantize`.
 
 import nibe_gpu::encoding::quantize::{dequantize_unorm_f32, quantize_unorm_f32};
 import nibe_gpu::encoding::quantize::{dequantize_snorm_f32, quantize_snorm_f32};
@@ -94,9 +96,10 @@ fn diamond_direction(code: u32, direction_bits: u32) -> vec2f {
 /// - `magnitude_bits` is the width of the length field, in `1..=16`.
 /// - `direction_bits` is the width of the direction field, in `2..=16`.
 /// - Other widths give unspecified results. Pass the same widths to
-///   `unpack_magnitude_ordered_vec2f`.
+///   [`unpack_magnitude_ordered_vec2f`].
 ///
-/// The length is clamped to `1.0` and stored as `quantize_unorm` does, with ties
+/// The length is clamped to `1.0` and stored as
+/// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm) does, with ties
 /// rounding up. If one vector's stored length is greater than another's, its word
 /// is greater too, so `atomicMax` keeps a vector with the greatest stored length.
 /// Vectors with equal stored lengths differ only in the direction field, so the
@@ -128,14 +131,16 @@ public fn pack_magnitude_ordered_vec2f(
     return insertBits(direction, magnitude, direction_bits, magnitude_bits);
 }
 
-/// Returns the vector stored in `packed` by `pack_magnitude_ordered_vec2f`.
+/// Returns the vector stored in `packed` by [`pack_magnitude_ordered_vec2f`].
 ///
 /// Pass the same `magnitude_bits` and `direction_bits` as when packing; other
 /// widths give unspecified results. Bits above the two fields are ignored.
 ///
-/// The length is decoded as `dequantize_unorm` does. A length code of `0`,
-/// including the word `0u`, gives exactly `vec2f(0.0)`. Otherwise the result has
-/// the stored length, up to rounding, in the stored direction.
+/// The length is decoded as
+/// [`dequantize_unorm`](nibe_gpu::encoding::quantize::dequantize_unorm) does. A
+/// length code of `0`, including the word `0u`, gives exactly `vec2f(0.0)`.
+/// Otherwise the result has the stored length, up to rounding, in the stored
+/// direction.
 ///
 /// @family unpack_magnitude_ordered
 /// @variant type=vec2f
@@ -160,9 +165,10 @@ public fn unpack_magnitude_ordered_vec2f(
 /// - `direction_bits` is the width of each of the two direction fields, in
 ///   `2..=16`, with `magnitude_bits + 2 * direction_bits` at most `32`.
 /// - Other widths give unspecified results. Pass the same widths to
-///   `unpack_magnitude_ordered_vec3f`.
+///   [`unpack_magnitude_ordered_vec3f`].
 ///
-/// The length is clamped to `1.0` and stored as `quantize_unorm` does, with ties
+/// The length is clamped to `1.0` and stored as
+/// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm) does, with ties
 /// rounding up. If one vector's stored length is greater than another's, its word
 /// is greater too, so `atomicMax` keeps a vector with the greatest stored length.
 /// Vectors with equal stored lengths differ only in the direction field, so the
@@ -171,7 +177,8 @@ public fn unpack_magnitude_ordered_vec2f(
 ///
 /// Vectors whose length rounds to code `0`, including the zero vector, give `0u`.
 ///
-/// The direction is stored as `nibe_gpu::encoding::octahedral::octahedral_pack`
+/// The direction is stored as
+/// [`nibe_gpu::encoding::octahedral::octahedral_pack`](nibe_gpu::encoding::octahedral::octahedral_pack)
 /// stores it, in bits `0` to `2 * direction_bits - 1`, with its accuracy. The
 /// length field sits directly above, and higher bits are zero. For example,
 /// `vec3f(0.0, 0.0, 1.0)` with 8 and 12 bits gives `0xFF000000u`.
@@ -196,15 +203,18 @@ public fn pack_magnitude_ordered_vec3f(
     return insertBits(direction, magnitude, 2u * direction_bits, magnitude_bits);
 }
 
-/// Returns the vector stored in `packed` by `pack_magnitude_ordered_vec3f`.
+/// Returns the vector stored in `packed` by [`pack_magnitude_ordered_vec3f`].
 ///
 /// Pass the same `magnitude_bits` and `direction_bits` as when packing; other
 /// widths give unspecified results. Bits above the three fields are ignored.
 ///
-/// The length is decoded as `dequantize_unorm` does, and the direction as
-/// `octahedral_unpack` does. A length code of `0`, including the word `0u`, gives
-/// exactly `vec3f(0.0)`. Otherwise the result has the stored length, up to
-/// rounding, in the stored direction.
+/// The length is decoded as
+/// [`dequantize_unorm`](nibe_gpu::encoding::quantize::dequantize_unorm) does, and
+/// the direction as
+/// [`octahedral_unpack`](nibe_gpu::encoding::octahedral::octahedral_unpack) does.
+/// A length code of `0`, including the word `0u`, gives exactly `vec3f(0.0)`.
+/// Otherwise the result has the stored length, up to rounding, in the stored
+/// direction.
 ///
 /// @family unpack_magnitude_ordered
 /// @variant type=vec3f
@@ -229,10 +239,11 @@ public fn unpack_magnitude_ordered_vec3f(
 /// - `step` is the size of one step, in the same units as `value`; it must be
 ///   positive.
 /// - Other widths give unspecified results. Pass the same widths and `step` to
-///   `unpack_delta_pair_unorm_f32`.
+///   [`unpack_delta_pair_unorm_f32`].
 ///
-/// `value` is stored as `quantize_unorm` stores it, including clamping to
-/// [0, 1].
+/// `value` is stored as
+/// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm)
+/// stores it, including clamping to [0, 1].
 ///
 /// `previous` is clamped to [0, 1] and stored as the nearest whole number of
 /// `step`s from the decoded value, so its error doesn't
@@ -270,15 +281,16 @@ public fn pack_delta_pair_unorm_f32(
 }
 
 /// Returns `vec2f(value, previous)` from a word packed by
-/// `pack_delta_pair_unorm_f32`.
+/// [`pack_delta_pair_unorm_f32`].
 ///
 /// Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 /// arguments give unspecified results. Bits above the two fields are ignored.
 ///
-/// `value` is decoded as `dequantize_unorm` does. `previous` is the decoded
-/// value plus the stored number of steps, clamped to [0, 1]. Unless the
-/// step count saturated, it is within about half a step of the `previous` that
-/// was packed, after clamping.
+/// `value` is decoded as
+/// [`dequantize_unorm`](nibe_gpu::encoding::quantize::dequantize_unorm)
+/// does. `previous` is the decoded value plus the stored number of steps, clamped
+/// to [0, 1]. Unless the step count saturated, it is within about half a
+/// step of the `previous` that was packed, after clamping.
 ///
 /// The value's code occupies bits `0` to `value_bits - 1`; the step count sits
 /// directly above it as a `delta_bits`-bit two's complement field, and higher
@@ -309,10 +321,11 @@ public fn unpack_delta_pair_unorm_f32(
 /// - `step` is the size of one step, in the same units as `value`; it must be
 ///   positive.
 /// - Other widths give unspecified results. Pass the same widths and `step` to
-///   `unpack_delta_pair_snorm_f32`.
+///   [`unpack_delta_pair_snorm_f32`].
 ///
-/// `value` is stored as `quantize_snorm` stores it, including clamping to
-/// [-1, 1].
+/// `value` is stored as
+/// [`quantize_snorm`](nibe_gpu::encoding::quantize::quantize_snorm)
+/// stores it, including clamping to [-1, 1].
 ///
 /// `previous` is clamped to [-1, 1] and stored as the nearest whole number of
 /// `step`s from the decoded value, so its error doesn't
@@ -350,15 +363,16 @@ public fn pack_delta_pair_snorm_f32(
 }
 
 /// Returns `vec2f(value, previous)` from a word packed by
-/// `pack_delta_pair_snorm_f32`.
+/// [`pack_delta_pair_snorm_f32`].
 ///
 /// Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 /// arguments give unspecified results. Bits above the two fields are ignored.
 ///
-/// `value` is decoded as `dequantize_snorm` does. `previous` is the decoded
-/// value plus the stored number of steps, clamped to [-1, 1]. Unless the
-/// step count saturated, it is within about half a step of the `previous` that
-/// was packed, after clamping.
+/// `value` is decoded as
+/// [`dequantize_snorm`](nibe_gpu::encoding::quantize::dequantize_snorm)
+/// does. `previous` is the decoded value plus the stored number of steps, clamped
+/// to [-1, 1]. Unless the step count saturated, it is within about half a
+/// step of the `previous` that was packed, after clamping.
 ///
 /// The value's code occupies bits `0` to `value_bits - 1`; the step count sits
 /// directly above it as a `delta_bits`-bit two's complement field, and higher

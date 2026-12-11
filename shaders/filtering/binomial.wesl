@@ -14,7 +14,8 @@
 //! to use: bit `k` selects tap `k`. Taps left out of the mask are dropped and
 //! the remaining weights are scaled up to sum to one. This keeps the edges of a
 //! row from darkening or brightening, and can also skip missing samples.
-//! `binomial7_range_mask` builds the mask for a centre near the ends of a row.
+//! [`binomial7_range_mask`] builds the mask for a centre near the ends of a
+//! row.
 //!
 //! ```wesl
 //! import nibe_gpu::filtering::binomial::{binomial7_f32, binomial7_range_mask};
@@ -81,7 +82,7 @@
 /// of the taps selected by `valid`.
 ///
 /// Bit `k` of `valid` selects tap `k`; bits above 6 are ignored. A full mask
-/// gives 64. Together with `binomial7_sum_u32`, this gives integer callers
+/// gives 64. Together with [`binomial7_sum_u32`], this gives integer callers
 /// the exact numerator and denominator of the renormalized filter.
 ///
 @must_use public fn binomial7_weight_total(valid: u32) -> u32 {
@@ -98,8 +99,10 @@
 /// `samples[k]`; bits above 6 are ignored, and unselected samples have no
 /// effect, whatever they hold.
 ///
-/// Divide by `binomial7_weight_total(valid)` to get the filtered value. Integer
-/// division rounds down; `(sum + total / 2u) / total` rounds to nearest.
+/// Divide by
+/// [`binomial7_weight_total(valid)`](nibe_gpu::filtering::binomial::binomial7_weight_total)
+/// to get the filtered value. Integer division rounds down;
+/// `(sum + total / 2u) / total` rounds to nearest.
 ///
 /// The sum must fit in `u32`, which every sample up to `67108863` (`2^26 - 1`)
 /// guarantees. A larger sum wraps modulo 2^32.
@@ -133,7 +136,7 @@
 ///
 /// Bit `k` of `valid` selects `samples[k]`; bits above 6 are ignored, and
 /// unselected samples have no effect, whatever they hold. At least one of
-/// bits 0 to 6 must be set. Use `binomial7_range_mask` to drop the taps past
+/// bits 0 to 6 must be set. Use [`binomial7_range_mask`] to drop the taps past
 /// the ends of a row.
 ///
 /// The rounding error is at most a few ULP of the largest selected sample
@@ -164,7 +167,7 @@
 ///
 /// Bit `k` of `valid` selects `samples[k]`; bits above 6 are ignored, and
 /// unselected samples have no effect, whatever they hold. At least one of
-/// bits 0 to 6 must be set. Use `binomial7_range_mask` to drop the taps past
+/// bits 0 to 6 must be set. Use [`binomial7_range_mask`] to drop the taps past
 /// the ends of a row.
 ///
 /// Filters each component independently.
@@ -197,7 +200,7 @@
 ///
 /// Bit `k` of `valid` selects `samples[k]`; bits above 6 are ignored, and
 /// unselected samples have no effect, whatever they hold. At least one of
-/// bits 0 to 6 must be set. Use `binomial7_range_mask` to drop the taps past
+/// bits 0 to 6 must be set. Use [`binomial7_range_mask`] to drop the taps past
 /// the ends of a row.
 ///
 /// Filters each component independently.
@@ -230,7 +233,7 @@
 ///
 /// Bit `k` of `valid` selects `samples[k]`; bits above 6 are ignored, and
 /// unselected samples have no effect, whatever they hold. At least one of
-/// bits 0 to 6 must be set. Use `binomial7_range_mask` to drop the taps past
+/// bits 0 to 6 must be set. Use [`binomial7_range_mask`] to drop the taps past
 /// the ends of a row.
 ///
 /// Filters each component independently.

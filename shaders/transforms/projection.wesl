@@ -60,8 +60,8 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// to the clipping planes, in front of the camera.
 ///
 /// Standard depth loses precision quickly with distance. Prefer
-/// `perspective_matrix_reversed` or `perspective_matrix_infinite_reversed` when
-/// the depth buffer is `f32`, and always for large `far / near` ratios.
+/// [`perspective_matrix_reversed`] or [`perspective_matrix_infinite_reversed`]
+/// when the depth buffer is `f32`, and always for large `far / near` ratios.
 ///
 /// Requires `fov_y` from 2^-8 to π - 2^-8 radians, about 0.22° to 179.78°, so
 /// that `sin` and `cos` of half of it stay above their WGSL error bound and
@@ -80,7 +80,7 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 ///
 /// Also requires `far / near` no larger than 2^16, about 65536. The depth
 /// scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
-/// `near / far` after rounding: `linear_depth` near the far plane loses
+/// `near / far` after rounding: [`linear_depth`] near the far plane loses
 /// accuracy as the ratio grows, and at about 2^24 it divides by zero. Within
 /// the limit, `linear_depth` at the far plane has a relative error of up to
 /// about `far / near` times 2^-23, about 0.8% at the limit.
@@ -217,7 +217,7 @@ public fn orthographic_matrix_reversed(
 ///
 /// Requires a `clip_from_view` built by one of this module's constructors,
 /// within its documented ranges, and a `depth` from 0 to 1. For
-/// `perspective_matrix_infinite_reversed`, depth 0 is infinitely far, so the
+/// [`perspective_matrix_infinite_reversed`], depth 0 is infinitely far, so the
 /// depth must be above 0: at least `near` divided by the largest distance
 /// wanted. The result is not specified elsewhere. For
 /// standard perspective depth, depths near 1 lose most of their precision, so
@@ -259,7 +259,7 @@ public fn world_units_per_pixel(clip_from_view: mat4x4f, clip_w: f32, viewport_w
 
 /// Returns the screen-space motion of a point from its clip position
 /// `previous_clip` in the last frame to `clip` in this one, as a UV
-/// displacement: the difference of `clip_to_uv` of the two, with y down.
+/// displacement: the difference of [`clip_to_uv`] of the two, with y down.
 ///
 /// Use unjittered clip positions from each frame's own view and projection, so
 /// that camera jitter for temporal antialiasing does not count as motion.

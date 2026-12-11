@@ -4,7 +4,8 @@
 //! normalized gradient is the surface normal, so carrying it along avoids
 //! sampling the distance several more times to estimate a normal. For
 //! distances without a gradient function here, estimate one from samples
-//! with `central_gradient_3d` in `nibe_gpu::diff::stencil`.
+//! with [`central_gradient_3d`](nibe_gpu::diff::stencil::central_gradient_3d)
+//! in `nibe_gpu::diff::stencil`.
 //!
 //! Every function here returns a packed vector: the signed distance in `x`,
 //! followed by its gradient. A 2D result is `vec3f(distance, d/dx, d/dy)`
@@ -54,13 +55,15 @@ import nibe_gpu::sdf::primitives::{
 /// `radius`, centred on the origin, with its gradient:
 /// `(distance, d/dx, d/dy)`.
 ///
-/// The distance is the same as `sdf_circle` gives. The gradient is the
-/// unit vector pointing from the centre towards `point`, within a few ULP
-/// of length 1.
+/// The distance is the same as
+/// [`sdf_circle`](nibe_gpu::sdf::primitives::sdf_circle) gives. The
+/// gradient is the unit vector pointing from the centre towards `point`,
+/// within a few ULP of length 1.
 ///
 /// At the centre the gradient is undefined, and the result's gradient is
 /// zero. This also happens for points closer to the centre than about
-/// 4.4e-16, the threshold of `normalize_or_zero`.
+/// 4.4e-16, the threshold of
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
 ///
 /// @family sdf_circle_grad
 /// @variant type=vec2f
@@ -72,7 +75,8 @@ import nibe_gpu::sdf::primitives::{
 /// with its gradient: `(distance, d/dx, d/dy)`. The box is centred
 /// on the origin and aligned with the coordinate axes.
 ///
-/// `half_extents` and `radius` are as in `sdf_rounded_box`, and the
+/// `half_extents` and `radius` are as in
+/// [`sdf_rounded_box`](nibe_gpu::sdf::primitives::sdf_rounded_box), and the
 /// distance is the same as it gives. Zero radius gives a box with sharp
 /// corners. `radius` must be nonnegative and no greater than the smallest
 /// component of `half_extents`.
@@ -90,8 +94,8 @@ import nibe_gpu::sdf::primitives::{
 /// Within the rounding, the gradient points away from the nearest point of
 /// the box with half extents `half_extents - radius`. When `point` lies
 /// outside that box by less than about 4.4e-16, the threshold of
-/// `normalize_or`, the result uses the normal of the nearest face instead,
-/// as it does inside. With zero radius, this happens within about 4.4e-16
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or), the result uses
+/// the normal of the nearest face instead, as it does inside. With zero radius, this happens within about 4.4e-16
 /// of the surface.
 ///
 /// @family sdf_rounded_box_grad
@@ -117,13 +121,15 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
 /// `radius`, centred on the origin, with its gradient:
 /// `(distance, d/dx, d/dy, d/dz)`.
 ///
-/// The distance is the same as `sdf_sphere` gives. The gradient is the
-/// unit vector pointing from the centre towards `point`, within a few ULP
-/// of length 1.
+/// The distance is the same as
+/// [`sdf_sphere`](nibe_gpu::sdf::primitives::sdf_sphere) gives. The
+/// gradient is the unit vector pointing from the centre towards `point`,
+/// within a few ULP of length 1.
 ///
 /// At the centre the gradient is undefined, and the result's gradient is
 /// zero. This also happens for points closer to the centre than about
-/// 4.4e-16, the threshold of `normalize_or_zero`.
+/// 4.4e-16, the threshold of
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
 ///
 /// @family sdf_sphere_grad
 /// @variant type=vec3f
@@ -135,7 +141,8 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
 /// with its gradient: `(distance, d/dx, d/dy, d/dz)`. The box is centred
 /// on the origin and aligned with the coordinate axes.
 ///
-/// `half_extents` and `radius` are as in `sdf_rounded_box`, and the
+/// `half_extents` and `radius` are as in
+/// [`sdf_rounded_box`](nibe_gpu::sdf::primitives::sdf_rounded_box), and the
 /// distance is the same as it gives. Zero radius gives a box with sharp
 /// corners. `radius` must be nonnegative and no greater than the smallest
 /// component of `half_extents`.
@@ -153,8 +160,8 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
 /// Within the rounding, the gradient points away from the nearest point of
 /// the box with half extents `half_extents - radius`. When `point` lies
 /// outside that box by less than about 4.4e-16, the threshold of
-/// `normalize_or`, the result uses the normal of the nearest face instead,
-/// as it does inside. With zero radius, this happens within about 4.4e-16
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or), the result uses
+/// the normal of the nearest face instead, as it does inside. With zero radius, this happens within about 4.4e-16
 /// of the surface.
 ///
 /// @family sdf_rounded_box_grad
@@ -178,8 +185,9 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
-/// its gradient. The distance is the same as `sdf_smooth_union_f32` gives
-/// for `a.x` and `b.x`.
+/// its gradient. The distance is the same as
+/// [`sdf_smooth_union_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
 /// `yz`, measured at the same point, as the shape functions in this module
@@ -192,12 +200,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, b.yz, blend)`, where `blend` is the factor
-/// that `sdf_smooth_union_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_union_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_union_grad
@@ -210,7 +220,9 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 
 /// Returns a distance bound for the region shared by two shapes, with a
 /// smooth blend along their join, and its gradient. The distance is the
-/// same as `sdf_smooth_intersection_f32` gives for `a.x` and `b.x`.
+/// same as
+/// [`sdf_smooth_intersection_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
 /// `yz`, measured at the same point, as the shape functions in this module
@@ -223,12 +235,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, b.yz, blend)`, where `blend` is the factor
-/// that `sdf_smooth_intersection_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_intersection_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_intersection_grad
@@ -242,7 +256,8 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// Returns a distance bound for a shape with another shape cut out of it,
 /// with a smooth blend along the cut, and its gradient. `a` is the shape to
 /// keep and `b` the shape to remove. The distance is the same as
-/// `sdf_smooth_subtraction_f32` gives for `a.x` and `b.x`.
+/// [`sdf_smooth_subtraction_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
 /// `yz`, measured at the same point, as the shape functions in this module
@@ -256,12 +271,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, -b.yz, blend)`, where `blend` is the factor
-/// that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_subtraction_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_subtraction_grad
@@ -273,8 +290,9 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
-/// its gradient. The distance is the same as `sdf_smooth_union_f32` gives
-/// for `a.x` and `b.x`.
+/// its gradient. The distance is the same as
+/// [`sdf_smooth_union_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
 /// `yzw`, measured at the same point, as the shape functions in this module
@@ -287,12 +305,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, b.yzw, blend)`, where `blend` is the factor
-/// that `sdf_smooth_union_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_union_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_union_grad
@@ -305,7 +325,9 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 
 /// Returns a distance bound for the region shared by two shapes, with a
 /// smooth blend along their join, and its gradient. The distance is the
-/// same as `sdf_smooth_intersection_f32` gives for `a.x` and `b.x`.
+/// same as
+/// [`sdf_smooth_intersection_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
 /// `yzw`, measured at the same point, as the shape functions in this module
@@ -318,12 +340,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, b.yzw, blend)`, where `blend` is the factor
-/// that `sdf_smooth_intersection_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_intersection_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_intersection_grad
@@ -337,7 +361,8 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// Returns a distance bound for a shape with another shape cut out of it,
 /// with a smooth blend along the cut, and its gradient. `a` is the shape to
 /// keep and `b` the shape to remove. The distance is the same as
-/// `sdf_smooth_subtraction_f32` gives for `a.x` and `b.x`.
+/// [`sdf_smooth_subtraction_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_f32)
+/// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
 /// `yzw`, measured at the same point, as the shape functions in this module
@@ -351,12 +376,14 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, -b.yzw, blend)`, where `blend` is the factor
-/// that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
-/// `width`. A material mixed with that factor follows the same weights.
+/// that [`sdf_smooth_subtraction_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend_f32) gives for the
+/// same distances and `width`. A material mixed with that factor follows the
+/// same weights.
 ///
 /// Within the blend the gradient is no longer than the longer input
 /// gradient. It can be shorter, or even zero, for example midway between
-/// two equal shapes with opposite gradients. Use `normalize_or_zero` to get
+/// two equal shapes with opposite gradients. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_subtraction_grad

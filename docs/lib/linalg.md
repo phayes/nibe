@@ -81,7 +81,7 @@ negated when `i + j` is odd.
 
 For an invertible `m` this equals `determinant(m) * transpose(inverse(m))`,
 but it is defined for every `m`, including singular ones. Its transpose is
-the adjugate; see `adjugate`.
+the adjugate; see [`adjugate`](linalg.md#linalg-matrix--fn-family-adjugate).
 
 <div class="nibe-variants" data-family="cofactor" data-axes="type">
 

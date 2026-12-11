@@ -1,7 +1,7 @@
 // Generated from src/shaders/math/consts.wesl.j2. Do not edit.
 //! Mathematical constants.
 //!
-//! Each constant except `below_pi_f32`, which is an `f32`, is an untyped (abstract) float written to more digits than
+//! Each constant except [`below_pi_f32`], which is an `f32`, is an untyped (abstract) float written to more digits than
 //! `f32` holds. It takes the type of the expression it is used in, so `2.0 * pi`
 //! is evaluated at full precision when the shader is compiled, and `pi * x`
 //! with an `f32` `x` uses the `f32` nearest to π. Write `f32(pi)` to name that `f32`

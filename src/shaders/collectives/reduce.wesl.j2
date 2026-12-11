@@ -5,12 +5,12 @@
 //! to control branches or loops that call more collectives, which require all
 //! lanes to participate together.
 //!
-//! `reduce_argmin` and `reduce_argmax` take an index with each value, such as the
-//! position of the lane's element in the caller's data, and return the winning
-//! value with the lowest index passed alongside it, as a `ValueIndex`.
+//! [`reduce_argmin`] and [`reduce_argmax`] take an index with each value, such as
+//! the position of the lane's element in the caller's data, and return the
+//! winning value with the lowest index passed alongside it, as a [`ValueIndex`].
 //!
-//! `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
-//! one pass over the workgroup, in place of two separate calls.
+//! [`reduce_min_max`] and [`reduce_sum_count`] combine two values from each lane
+//! in one pass over the workgroup, in place of two separate calls.
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
@@ -354,7 +354,7 @@ public fn reduce_{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, ctx: WorkgroupContex
 {% for t in types(lanes=1) %}
 
 /// A workgroup's minimum or maximum `value` and the index passed with it, from
-/// `reduce_argmin` or `reduce_argmax`.
+/// [`reduce_argmin`] or [`reduce_argmax`].
 {{ variant("ValueIndex", type=t) }}
 public struct ValueIndex_{{ t.name }} {
     /// The minimum or maximum of all lanes' `value` contributions.
@@ -551,7 +551,7 @@ fn arg{{ op }}_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the {{ extreme }}. When you only need the value, `reduce_{{ op }}` is cheaper.
+/// lane holding the {{ extreme }}. When you only need the value, [`reduce_{{ op }}`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -624,7 +624,7 @@ public fn reduce_arg{{ op }}_{{ t.name }}(value: {{ t.wgsl }}, index: u32, ctx: 
 {% endfor %}
 {% for t in types() %}
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 {{ variant("MinMax", type=t) }}
 public struct MinMax_{{ t.name }} {
     /// The minimum of all lanes' `low` contributions.
@@ -641,7 +641,7 @@ public struct MinMax_{{ t.name }} {
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 {% if t.lanes > 1 -%}
 ///
@@ -741,7 +741,7 @@ public fn reduce_min_max_{{ t.name }}(low: {{ t.wgsl }}, high: {{ t.wgsl }}, ctx
 {% endfor %}
 {% for t in types(lanes=1) %}
 
-/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// A workgroup's sum beside the sum of its lanes' counts, from [`reduce_sum_count`].
 {{ variant("SumCount", type=t) }}
 public struct SumCount_{{ t.name }} {
     /// The sum of all lanes' `value` contributions.
@@ -757,7 +757,7 @@ public struct SumCount_{{ t.name }} {
 /// `count` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// One call replaces two [`reduce_sum`] calls, one for `value` and one for `count`,
 /// with a single pass over the workgroup. Use it to total the lanes that hold
 /// data and count them together, as an average needs.
 ///

@@ -1,6 +1,6 @@
 // Generated from src/shaders/bits/power_of_two.wesl.j2. Do not edit.
-//! [Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: `is_power_of_two`, `next_power_of_two`,
-//! `floor_log2`, and `ceil_log2`.
+//! [Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: [`is_power_of_two`],
+//! [`next_power_of_two`], [`floor_log2`], and [`ceil_log2`].
 //!
 //! Use these to size buffers and textures, pick [mip](https://en.wikipedia.org/wiki/Mipmap) or tree levels, or check
 //! that a configured size meets a power-of-two requirement. Vector variants
@@ -8,7 +8,7 @@
 //!
 //! How each function treats the edge cases for `u32`:
 //!
-//! | `value` | `is_power_of_two` | `next_power_of_two` | `floor_log2` | `ceil_log2` |
+//! | `value` | [`is_power_of_two`] | [`next_power_of_two`] | [`floor_log2`] | [`ceil_log2`] |
 //! |---|---|---|---|---|
 //! | `0` | `false` | `1` | precondition | precondition |
 //! | `1` | `true` | `1` | `0` | `0` |
@@ -16,7 +16,7 @@
 //! | above 2^31 | `false` | `0` (doesn't fit) | `31` | `32` |
 //!
 //! Negative values and zero are never powers of two, and their next power of
-//! two is `1`. Because 2^31 doesn't fit in `i32`, `next_power_of_two` returns
+//! two is `1`. Because 2^31 doesn't fit in `i32`, [`next_power_of_two`] returns
 //! `0` for values above 2^30. The logarithms require a positive value.
 
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive

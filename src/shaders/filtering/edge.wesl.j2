@@ -2,13 +2,13 @@
 //! as an image's brightness or a volume's density, from the 3×3 or 3×3×3
 //! block of samples around a point that you have already loaded.
 //!
-//! - `sobel_gradient_2d` and `sobel_gradient_3d` use the Sobel kernel.
-//! - `scharr_gradient_2d` uses the Scharr kernel, which usually estimates the
-//!   gradient's direction more accurately for edges that aren't aligned with
-//!   the grid axes.
-//! - `scharr_gradient_3d` uses the separable 3D extension of the 3×3 Scharr
+//! - [`sobel_gradient_2d`] and [`sobel_gradient_3d`] use the Sobel kernel.
+//! - [`scharr_gradient_2d`] uses the Scharr kernel, which usually estimates
+//!   the gradient's direction more accurately for edges that aren't aligned
+//!   with the grid axes.
+//! - [`scharr_gradient_3d`] uses the separable 3D extension of the 3×3 Scharr
 //!   kernel.
-//! - `prewitt_gradient_2d` uses the Prewitt kernel, which weights the
+//! - [`prewitt_gradient_2d`] uses the Prewitt kernel, which weights the
 //!   neighbouring rows the same as the centre row.
 //!
 //! Each kernel differences the samples on either side of the centre along one
@@ -49,19 +49,22 @@
 //! with the index modes in `memory::stride`. They give different results at
 //! the border:
 //!
-//! - `clamp_index` repeats the edge sample. A missing column then takes the
-//!   centre column's values, so each row difference spans one step, and the x
-//!   component becomes half the weighted one-sided difference
-//!   `(z - y) / spacing.x`, or `(y - x) / spacing.x` at the other border. A
-//!   missing row or slice does the same to the y or z component.
-//! - `reflect_index` mirrors the grid without repeating the edge sample, so
-//!   the missing column takes the values of the column on the other side. The
-//!   x component is then zero at that border, and a missing row or slice makes
-//!   the y or z component zero.
+//! - [`clamp_index`](nibe_gpu::memory::stride::clamp_index) repeats the edge
+//!   sample. A missing column then takes the centre column's values, so each
+//!   row difference spans one step, and the x component becomes half the
+//!   weighted one-sided difference `(z - y) / spacing.x`, or
+//!   `(y - x) / spacing.x` at the other border. A missing row or slice does
+//!   the same to the y or z component.
+//! - [`reflect_index`](nibe_gpu::memory::stride::reflect_index) mirrors the
+//!   grid without repeating the edge sample, so the missing column takes the
+//!   values of the column on the other side. The x component is then zero at
+//!   that border, and a missing row or slice makes the y or z component zero.
 //!
-//! These blocks reach only one sample past the edge, where `mirror_index`
-//! picks the same sample as `clamp_index`. So `mirror_index`, which matches
-//! SciPy's default `reflect` border, gives the `clamp_index` results above.
+//! These blocks reach only one sample past the edge, where
+//! [`mirror_index`](nibe_gpu::memory::stride::mirror_index) picks the same
+//! sample as [`clamp_index`](nibe_gpu::memory::stride::clamp_index). So
+//! `mirror_index`, which matches SciPy's default `reflect` border, gives the
+//! `clamp_index` results above.
 //!
 //! ### Accuracy
 //!
@@ -107,7 +110,7 @@
 //!
 //! For a volume, load the three rows at each of `z - 1`, `z` and `z + 1` the
 //! same way, and pass each group as a slice such as
-//! `array(row_minus, row_centre, row_plus)` to `sobel_gradient_3d`.
+//! `array(row_minus, row_centre, row_plus)` to [`sobel_gradient_3d`].
 
 // Provenance: original Nibe code.
 

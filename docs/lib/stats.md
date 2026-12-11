@@ -39,7 +39,7 @@ fn summarize() -> vec2f {
 Notes:
 
 - Vector components are separate statistics sharing one `count`.
-- For the mean and variance, convert with `online_moments_to_stats` and use the functions in
+- For the mean and variance, convert with [`online_moments_to_stats`](stats.md#stats-moments--fn-family-online_moments_to_stats) and use the functions in
   `nibe_gpu::stats::online`.
 - Accuracy drops when the mean is large compared with the spread; see the accuracy guide in
   `nibe_gpu::stats::online`. Skewness and kurtosis can lose accuracy sooner than the variance.
@@ -56,8 +56,8 @@ Notes:
 
 Running mean, variance, skewness and kurtosis of a stream of samples.
 
-Create one with `online_moments_init`, or build one from your own summary values: the fields
-are public and can be read or set directly.
+Create one with [`online_moments_init`](stats.md#stats-moments--fn-family-online_moments_init), or build one from your own summary values: the
+fields are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineMoments" data-axes="type">
 
@@ -106,7 +106,7 @@ Fields:
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L239" title="View OnlineMoments_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L242" title="View OnlineMoments_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct OnlineMoments_vec2f {
@@ -149,7 +149,7 @@ Fields:
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L432" title="View OnlineMoments_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L438" title="View OnlineMoments_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct OnlineMoments_vec3f {
@@ -192,7 +192,7 @@ Fields:
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L625" title="View OnlineMoments_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L634" title="View OnlineMoments_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public struct OnlineMoments_vec4f {
@@ -237,7 +237,7 @@ Fields:
 
 ### online_moments_excess_kurtosis
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L211" title="View the first implementation of online_moments_excess_kurtosis on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L213" title="View the first implementation of online_moments_excess_kurtosis on GitHub">Source</a></p>
 
 Returns the population excess kurtosis, `count * m4 / m2^2 - 3`. It is near zero for samples
 from a normal distribution; positive values mean heavier tails.
@@ -250,7 +250,7 @@ Returns exactly zero for fewer than two samples or where `m2` is zero.
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L211" title="View online_moments_excess_kurtosis_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L213" title="View online_moments_excess_kurtosis_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -263,7 +263,7 @@ public fn online_moments_excess_kurtosis_f32(moments: OnlineMoments_f32) -> f32
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L403" title="View online_moments_excess_kurtosis_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L408" title="View online_moments_excess_kurtosis_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -278,7 +278,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L596" title="View online_moments_excess_kurtosis_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L604" title="View online_moments_excess_kurtosis_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -293,7 +293,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L789" title="View online_moments_excess_kurtosis_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L800" title="View online_moments_excess_kurtosis_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -333,7 +333,7 @@ public fn online_moments_init_f32() -> OnlineMoments_f32
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L261" title="View online_moments_init_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L264" title="View online_moments_init_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -346,7 +346,7 @@ public fn online_moments_init_vec2f() -> OnlineMoments_vec2f
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L454" title="View online_moments_init_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L460" title="View online_moments_init_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -359,7 +359,7 @@ public fn online_moments_init_vec3f() -> OnlineMoments_vec3f
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L647" title="View online_moments_init_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L656" title="View online_moments_init_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -374,7 +374,7 @@ public fn online_moments_init_vec4f() -> OnlineMoments_vec4f
 
 ### online_moments_merge
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L150" title="View the first implementation of online_moments_merge on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L152" title="View the first implementation of online_moments_merge on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of both `a` and `b`.
 
@@ -382,7 +382,8 @@ Requires:
 
 - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
   every intermediate finite for any `count`. The limit is far tighter than for
-  `OnlineStats` because `m4` grows with the fourth power of the spread.
+  [`OnlineStats`](stats.md#stats-online--struct-family-onlinestats) because `m4` grows with the fourth
+  power of the spread.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -400,7 +401,7 @@ into one accumulator, up to rounding.
 
 #### `nibe_gpu::stats::moments::online_moments_merge_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L150" title="View online_moments_merge_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L152" title="View online_moments_merge_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -413,7 +414,7 @@ public fn online_moments_merge_f32(a: OnlineMoments_f32, b: OnlineMoments_f32) -
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L338" title="View online_moments_merge_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L343" title="View online_moments_merge_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -428,7 +429,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L531" title="View online_moments_merge_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L539" title="View online_moments_merge_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -443,7 +444,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L724" title="View online_moments_merge_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L735" title="View online_moments_merge_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -460,7 +461,7 @@ Vector components are separate statistics that share one `count`.
 
 ### online_moments_push
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L104" title="View the first implementation of online_moments_push on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L105" title="View the first implementation of online_moments_push on GitHub">Source</a></p>
 
 Returns `moments` with `value` added.
 
@@ -468,7 +469,8 @@ Requires:
 
 - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
   every intermediate finite for any `count`. The limit is far tighter than for
-  `OnlineStats` because `m4` grows with the fourth power of the spread.
+  [`OnlineStats`](stats.md#stats-online--struct-family-onlinestats) because `m4` grows with the fourth
+  power of the spread.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -486,7 +488,7 @@ For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2`,
 
 #### `nibe_gpu::stats::moments::online_moments_push_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L104" title="View online_moments_push_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L105" title="View online_moments_push_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -499,7 +501,7 @@ public fn online_moments_push_f32(moments: OnlineMoments_f32, value: f32) -> Onl
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L287" title="View online_moments_push_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L291" title="View online_moments_push_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -514,7 +516,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L480" title="View online_moments_push_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L487" title="View online_moments_push_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -529,7 +531,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L673" title="View online_moments_push_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L683" title="View online_moments_push_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -546,7 +548,7 @@ Vector components are separate statistics that share one `count`.
 
 ### online_moments_skewness
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L194" title="View the first implementation of online_moments_skewness on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L196" title="View the first implementation of online_moments_skewness on GitHub">Source</a></p>
 
 Returns the population skewness, `sqrt(count) * m3 / m2^1.5`. Positive values mean a longer
 tail above the mean; negative values, below it.
@@ -559,7 +561,7 @@ Returns exactly zero for fewer than two samples or where `m2` is zero.
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L194" title="View online_moments_skewness_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L196" title="View online_moments_skewness_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -572,7 +574,7 @@ public fn online_moments_skewness_f32(moments: OnlineMoments_f32) -> f32
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L384" title="View online_moments_skewness_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L389" title="View online_moments_skewness_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -587,7 +589,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L577" title="View online_moments_skewness_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L585" title="View online_moments_skewness_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -602,7 +604,7 @@ Vector components are separate statistics that share one `count`.
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L770" title="View online_moments_skewness_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L781" title="View online_moments_skewness_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -619,10 +621,11 @@ Vector components are separate statistics that share one `count`.
 
 ### online_moments_to_stats
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L226" title="View the first implementation of online_moments_to_stats on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L229" title="View the first implementation of online_moments_to_stats on GitHub">Source</a></p>
 
-Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-`nibe_gpu::stats::online`, for use with its variance functions.
+Returns the `count`, `mean` and `m2` of `moments` as an
+[`OnlineStats`](stats.md#stats-online--struct-family-onlinestats) from `nibe_gpu::stats::online`, for
+use with its variance functions.
 
 <div class="nibe-variants" data-family="online_moments_to_stats" data-axes="type">
 
@@ -630,7 +633,7 @@ Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L226" title="View online_moments_to_stats_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L229" title="View online_moments_to_stats_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -643,7 +646,7 @@ public fn online_moments_to_stats_f32(moments: OnlineMoments_f32) -> OnlineStats
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L418" title="View online_moments_to_stats_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L424" title="View online_moments_to_stats_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -656,7 +659,7 @@ public fn online_moments_to_stats_vec2f(moments: OnlineMoments_vec2f) -> OnlineS
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L611" title="View online_moments_to_stats_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L620" title="View online_moments_to_stats_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -669,7 +672,7 @@ public fn online_moments_to_stats_vec3f(moments: OnlineMoments_vec3f) -> OnlineS
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L804" title="View online_moments_to_stats_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L816" title="View online_moments_to_stats_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -730,8 +733,8 @@ Notes:
   from every sample before pushing it.
 - Different push and merge orders can round differently.
 - To combine one accumulator per invocation across a workgroup, use
-  `nibe_gpu::stats::workgroup`. For a plain sum or mean, use `reduce_sum` in
-  `nibe_gpu::collectives::reduce`.
+  `nibe_gpu::stats::workgroup`. For a plain sum or mean, use
+  [`reduce_sum`](collectives.md#collectives-reduce--fn-family-reduce_sum) in `nibe_gpu::collectives::reduce`.
 - Credits: Welford, [Note on a method for calculating corrected sums of squares and products](https://doi.org/10.1080/00401706.1962.10490022)
   (Technometrics, 1962) for pushes; Chan, Golub and LeVeque,
   [Updating formulae and a pairwise algorithm for computing sample variances](https://doi.org/10.1007/978-3-642-51461-6_3)
@@ -745,7 +748,7 @@ Notes:
 
 Running covariance of a stream of paired samples `x` and `y`.
 
-Create one with `online_covariance_init`, or build one from your own summary values: the
+Create one with [`online_covariance_init`](stats.md#stats-online--fn-family-online_covariance_init), or build one from your own summary values: the
 fields are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineCovariance" data-axes="type">
@@ -910,8 +913,8 @@ Fields:
 
 Running mean and variance of a stream of samples.
 
-Create one with `online_stats_init`, or build one from your own summary values: the fields
-are public and can be read or set directly.
+Create one with [`online_stats_init`](stats.md#stats-online--fn-family-online_stats_init), or build one from your own summary values: the
+fields are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineStats" data-axes="type">
 
@@ -1834,17 +1837,18 @@ Notes:
 - A lane with no samples passes an empty accumulator, with `count` zero.
 - Every result is workgroup-uniform, so it can control a branch or loop that
   calls more collectives.
-- `reduce_online_stats_fast` and `reduce_online_covariance_fast` are cheaper, but
-  lose accuracy for data whose spread is small next to its distance from zero. Use
-  them when the samples are centered near zero.
-- For a plain sum or mean of one value per lane, `reduce_sum` in
+- [`reduce_online_stats_fast`](stats.md#stats-workgroup--fn-family-reduce_online_stats_fast) and [`reduce_online_covariance_fast`](stats.md#stats-workgroup--fn-family-reduce_online_covariance_fast) are
+  cheaper, but lose accuracy for data whose spread is small next to its distance
+  from zero. Use them when the samples are centered near zero.
+- For a plain sum or mean of one value per lane,
+  [`reduce_sum`](collectives.md#collectives-reduce--fn-family-reduce_sum) in
   `nibe_gpu::collectives::reduce` is cheaper.
 
 <div id="stats-workgroup--fn-family-reduce_online_covariance"></div>
 
 ### reduce_online_covariance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L273" title="View the first implementation of reduce_online_covariance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L277" title="View the first implementation of reduce_online_covariance on GitHub">Source</a></p>
 
 Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
 Workgroup collective; compute stage only.
@@ -1867,7 +1871,8 @@ Requires:
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 below 2^-23.
 
-Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+Matches merging every lane's accumulator with
+[`online_covariance_merge`](stats.md#stats-online--fn-family-online_covariance_merge), up to rounding.
 Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 only the rounding. When every lane's `count` is zero, returns an empty
 accumulator with every field zero.
@@ -1881,7 +1886,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L273" title="View reduce_online_covariance_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L277" title="View reduce_online_covariance_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_f32(cov: OnlineCovariance_f32, ctx: WorkgroupContext) -> OnlineCovariance_f32
@@ -1902,7 +1907,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L670" title="View reduce_online_covariance_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L680" title="View reduce_online_covariance_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec2f(cov: OnlineCovariance_vec2f, ctx: WorkgroupContext) -> OnlineCovariance_vec2f
@@ -1925,7 +1930,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1074" title="View reduce_online_covariance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1090" title="View reduce_online_covariance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec3f(cov: OnlineCovariance_vec3f, ctx: WorkgroupContext) -> OnlineCovariance_vec3f
@@ -1948,7 +1953,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1478" title="View reduce_online_covariance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1500" title="View reduce_online_covariance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec4f(cov: OnlineCovariance_vec4f, ctx: WorkgroupContext) -> OnlineCovariance_vec4f
@@ -1973,10 +1978,10 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_covariance_fast
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L353" title="View the first implementation of reduce_online_covariance_fast on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L358" title="View the first implementation of reduce_online_covariance_fast on GitHub">Source</a></p>
 
 Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-faster but less accurately than `reduce_online_covariance` for data far from zero.
+faster but less accurately than [`reduce_online_covariance`](stats.md#stats-workgroup--fn-family-reduce_online_covariance) for data far from zero.
 Workgroup collective; compute stage only.
 
 Matches `reduce_online_covariance` closely while the means divided by the spread stays below
@@ -2002,7 +2007,8 @@ Requires:
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 below 2^-23.
 
-Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+Matches merging every lane's accumulator with
+[`online_covariance_merge`](stats.md#stats-online--fn-family-online_covariance_merge), up to rounding.
 Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 only the rounding. When every lane's `count` is zero, returns an empty
 accumulator with every field zero.
@@ -2016,7 +2022,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L353" title="View reduce_online_covariance_fast_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L358" title="View reduce_online_covariance_fast_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_f32(cov: OnlineCovariance_f32, ctx: WorkgroupContext) -> OnlineCovariance_f32
@@ -2037,7 +2043,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L752" title="View reduce_online_covariance_fast_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L763" title="View reduce_online_covariance_fast_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec2f(cov: OnlineCovariance_vec2f, ctx: WorkgroupContext) -> OnlineCovariance_vec2f
@@ -2060,7 +2066,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1156" title="View reduce_online_covariance_fast_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1173" title="View reduce_online_covariance_fast_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec3f(cov: OnlineCovariance_vec3f, ctx: WorkgroupContext) -> OnlineCovariance_vec3f
@@ -2083,7 +2089,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1560" title="View reduce_online_covariance_fast_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1583" title="View reduce_online_covariance_fast_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec4f(cov: OnlineCovariance_vec4f, ctx: WorkgroupContext) -> OnlineCovariance_vec4f
@@ -2108,7 +2114,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_moments
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L419" title="View the first implementation of reduce_online_moments on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L426" title="View the first implementation of reduce_online_moments on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `moments`, to every lane.
 Workgroup collective; compute stage only.
@@ -2125,13 +2131,15 @@ The caller must:
 Requires:
 
 - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-  every intermediate sum finite for any `count`, as for `online_moments_merge`.
+  every intermediate sum finite for any `count`, as for
+  [`online_moments_merge`](stats.md#stats-moments--fn-family-online_moments_merge).
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 below 2^-23.
 
-Matches merging every lane's accumulator with `online_moments_merge`, up to rounding.
+Matches merging every lane's accumulator with
+[`online_moments_merge`](stats.md#stats-moments--fn-family-online_moments_merge), up to rounding.
 Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 only the rounding. When every lane's `count` is zero, returns an empty
 accumulator with every field zero.
@@ -2145,7 +2153,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L419" title="View reduce_online_moments_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L426" title="View reduce_online_moments_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_f32(moments: OnlineMoments_f32, ctx: WorkgroupContext) -> OnlineMoments_f32
@@ -2166,7 +2174,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L820" title="View reduce_online_moments_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L833" title="View reduce_online_moments_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec2f(moments: OnlineMoments_vec2f, ctx: WorkgroupContext) -> OnlineMoments_vec2f
@@ -2189,7 +2197,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1224" title="View reduce_online_moments_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1243" title="View reduce_online_moments_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec3f(moments: OnlineMoments_vec3f, ctx: WorkgroupContext) -> OnlineMoments_vec3f
@@ -2212,7 +2220,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1628" title="View reduce_online_moments_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1653" title="View reduce_online_moments_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec4f(moments: OnlineMoments_vec4f, ctx: WorkgroupContext) -> OnlineMoments_vec4f
@@ -2237,7 +2245,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_stats
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L136" title="View the first implementation of reduce_online_stats on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L138" title="View the first implementation of reduce_online_stats on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `stats`, to every lane.
 Workgroup collective; compute stage only.
@@ -2260,7 +2268,8 @@ Requires:
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 below 2^-23.
 
-Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+Matches merging every lane's accumulator with
+[`online_stats_merge`](stats.md#stats-online--fn-family-online_stats_merge), up to rounding.
 Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 only the rounding. When every lane's `count` is zero, returns an empty
 accumulator with every field zero.
@@ -2274,7 +2283,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L136" title="View reduce_online_stats_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L138" title="View reduce_online_stats_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_f32(stats: OnlineStats_f32, ctx: WorkgroupContext) -> OnlineStats_f32
@@ -2295,7 +2304,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L529" title="View reduce_online_stats_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L537" title="View reduce_online_stats_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec2f(stats: OnlineStats_vec2f, ctx: WorkgroupContext) -> OnlineStats_vec2f
@@ -2318,7 +2327,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L933" title="View reduce_online_stats_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L947" title="View reduce_online_stats_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec3f(stats: OnlineStats_vec3f, ctx: WorkgroupContext) -> OnlineStats_vec3f
@@ -2341,7 +2350,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1337" title="View reduce_online_stats_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1357" title="View reduce_online_stats_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec4f(stats: OnlineStats_vec4f, ctx: WorkgroupContext) -> OnlineStats_vec4f
@@ -2366,10 +2375,10 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_stats_fast
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L211" title="View the first implementation of reduce_online_stats_fast on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L214" title="View the first implementation of reduce_online_stats_fast on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-faster but less accurately than `reduce_online_stats` for data far from zero.
+faster but less accurately than [`reduce_online_stats`](stats.md#stats-workgroup--fn-family-reduce_online_stats) for data far from zero.
 Workgroup collective; compute stage only.
 
 Matches `reduce_online_stats` closely while the mean divided by the spread stays below
@@ -2395,7 +2404,8 @@ Requires:
 Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 below 2^-23.
 
-Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+Matches merging every lane's accumulator with
+[`online_stats_merge`](stats.md#stats-online--fn-family-online_stats_merge), up to rounding.
 Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 only the rounding. When every lane's `count` is zero, returns an empty
 accumulator with every field zero.
@@ -2409,7 +2419,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L211" title="View reduce_online_stats_fast_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L214" title="View reduce_online_stats_fast_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_f32(stats: OnlineStats_f32, ctx: WorkgroupContext) -> OnlineStats_f32
@@ -2430,7 +2440,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L606" title="View reduce_online_stats_fast_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L615" title="View reduce_online_stats_fast_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec2f(stats: OnlineStats_vec2f, ctx: WorkgroupContext) -> OnlineStats_vec2f
@@ -2453,7 +2463,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1010" title="View reduce_online_stats_fast_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1025" title="View reduce_online_stats_fast_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec3f(stats: OnlineStats_vec3f, ctx: WorkgroupContext) -> OnlineStats_vec3f
@@ -2476,7 +2486,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1414" title="View reduce_online_stats_fast_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1435" title="View reduce_online_stats_fast_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec4f(stats: OnlineStats_vec4f, ctx: WorkgroupContext) -> OnlineStats_vec4f

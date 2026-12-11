@@ -1,10 +1,10 @@
 //! Smooth ramps and steps for noise, transitions and drawing.
 //!
-//! - `fade_cubic` and `fade_quintic` are unclamped smooth ramps, with their
+//! - [`fade_cubic`] and [`fade_quintic`] are unclamped smooth ramps, with their
 //!   first and second derivatives.
-//! - `smootherstep` is a clamped `fade_quintic` between two edges, smoother
+//! - [`smootherstep`] is a clamped `fade_quintic` between two edges, smoother
 //!   than WGSL's `smoothstep` at the edges.
-//! - `smoothstep_or_step` follows WGSL's `smoothstep` curve between two edges,
+//! - [`smoothstep_or_step`] follows WGSL's `smoothstep` curve between two edges,
 //!   and becomes a hard step when the two edges are equal.
 //!
 //! Both step functions accept reversed ranges, where the first edge is the
@@ -46,7 +46,7 @@ public fn fade_cubic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
     return t * t * (3.0 - 2.0 * t);
 }
 
-/// Returns the first derivative of `fade_cubic` at `t`: `6t(1 - t)`.
+/// Returns the first derivative of [`fade_cubic`] at `t`: `6t(1 - t)`.
 {{- per_component(t) }}
 ///
 {{ fade_domain() }}
@@ -59,7 +59,7 @@ public fn fade_cubic_derivative_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
     return 6.0 * t * (1.0 - t);
 }
 
-/// Returns the second derivative of `fade_cubic` at `t`: `6 - 12t`.
+/// Returns the second derivative of [`fade_cubic`] at `t`: `6 - 12t`.
 /// It is `6` at `0` and `-6` at `1`, so `fade_cubic` is not smooth to the second
 /// derivative where it joins constant values.
 {{- per_component(t) }}
@@ -78,7 +78,7 @@ public fn fade_cubic_second_derivative_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgs
 /// `1`, with zero first and second derivatives at both ends.
 {{- per_component(t) }}
 ///
-/// For a clamped version between two edges, use `smootherstep`.
+/// For a clamped version between two edges, use [`smootherstep`].
 ///
 {{ fade_domain() }}
 ///
@@ -90,7 +90,7 @@ public fn fade_quintic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 
-/// Returns the first derivative of `fade_quintic` at `t`: `30t^2(t - 1)^2`.
+/// Returns the first derivative of [`fade_quintic`] at `t`: `30t^2(t - 1)^2`.
 {{- per_component(t) }}
 ///
 {{ fade_domain() }}
@@ -103,7 +103,7 @@ public fn fade_quintic_derivative_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} 
     return 30.0 * t * t * (t * (t - 2.0) + 1.0);
 }
 
-/// Returns the second derivative of `fade_quintic` at `t`:
+/// Returns the second derivative of [`fade_quintic`] at `t`:
 /// `60t(t - 1)(2t - 1)`. It is `0` at `0` and at `1`.
 {{- per_component(t) }}
 ///
@@ -120,7 +120,7 @@ public fn fade_quintic_second_derivative_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.w
 {% for t in types(kind="float") %}
 
 /// Returns a smooth step from `0` at `edge0` to `1` at `edge1`, following
-/// `fade_quintic`. Values at or beyond either edge give exactly `0` or `1`.
+/// [`fade_quintic`]. Values at or beyond either edge give exactly `0` or `1`.
 {{- per_component(t) }}
 ///
 /// Like WGSL's `smoothstep`, but its first and second derivatives are zero at

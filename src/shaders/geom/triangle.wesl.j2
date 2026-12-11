@@ -1,17 +1,19 @@
 //! [Centroid](https://en.wikipedia.org/wiki/Centroid), area, [normal](https://en.wikipedia.org/wiki/Normal_%28geometry%29), and corner angles of a triangle given by its three
 //! corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.
 //!
-//! `triangle_segment_intersection` is the segment version of the ray test.
-//! `triangle_segment_crossing_grid_i32` decides exactly, on integer grid
+//! [`triangle_segment_intersection`] is the segment version of the ray test.
+//! [`triangle_segment_crossing_grid_i32`] decides exactly, on integer grid
 //! coordinates, whether a segment crosses a triangle, only touches it, or
 //! misses it, so triangles that share an edge or corner always agree.
 //!
-//! `triangle_ray_intersection` finds ray hits; `triangle_closest_point` finds
-//! nearest points. For a hit or nearest point, they return [barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system):
+//! [`triangle_ray_intersection`] finds ray hits; [`triangle_closest_point`]
+//! finds nearest points. For a hit or nearest point, they return [barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system):
 //! weights `(wa, wb, wc)` for corners `a`, `b`, and `c`. The weights sum to 1
 //! up to rounding and describe the point `wa * a + wb * b + wc * c`.
-//! Use `barycentric_interpolate` from `nibe_gpu::geom::barycentric` to blend
-//! corner values, such as normals or texture coordinates, at that point:
+//! Use
+//! [`barycentric_interpolate`](nibe_gpu::geom::barycentric::barycentric_interpolate)
+//! from `nibe_gpu::geom::barycentric` to blend corner values, such as normals
+//! or texture coordinates, at that point:
 //!
 //! ```wesl
 //! import nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f;
@@ -28,9 +30,9 @@
 //! }
 //! ```
 //!
-//! Sum `triangle_area_vector` over the faces around a vertex for
-//! an area-weighted vertex normal. Sum `triangle_signed_area` over a fan of
-//! triangles for the signed [area of a polygon](https://en.wikipedia.org/wiki/Shoelace_formula). `triangle_corner_cotangent` gives
+//! Sum [`triangle_area_vector`] over the faces around a vertex for
+//! an area-weighted vertex normal. Sum [`triangle_signed_area`] over a fan of
+//! triangles for the signed [area of a polygon](https://en.wikipedia.org/wiki/Shoelace_formula). [`triangle_corner_cotangent`] gives
 //! the weights of the [cotangent Laplacian](https://en.wikipedia.org/wiki/Discrete_Laplace_operator#Mesh_Laplacians) without trigonometric functions.
 //!
 //! Corner order sets the orientation: the area vector and the normal point toward
@@ -206,8 +208,8 @@ public fn triangle_corner_cotangent_{{ k.name }}(corner: {{ k.wgsl }}, p: {{ k.w
 /// from 1 to `n - 2`. The polygon need not be convex.
 ///
 /// For nearly collinear corners, rounding can give the wrong sign or zero; use
-/// `orient2d_grid_i32` from `nibe_gpu::geom::predicates` when the sign must be
-/// exact.
+/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// `nibe_gpu::geom::predicates` when the sign must be exact.
 ///
 {{ variant("triangle_signed_area", type=v2) }}
 @must_use
@@ -333,7 +335,7 @@ fn edge_function(p: vec2f, q: vec2f) -> f32 {
     return select(area, -area, swapped);
 }
 
-/// The hit or miss result from `triangle_ray_intersection_vec3f`, including
+/// The hit or miss result from [`triangle_ray_intersection_vec3f`], including
 /// the hit location and which face was hit.
 {{ variant("TriangleRayHit", type="vec3f") }}
 public struct TriangleRayHit_vec3f {
@@ -366,8 +368,9 @@ public struct TriangleRayHit_vec3f {
 /// - On a miss, `hit` and `front` are `false`, and `t` and all weights are zero.
 ///   Intersections outside the range miss. If `t_min > t_max`, every ray misses.
 ///
-/// For the hit point, `barycentric_interpolate_vec3f(weights, a, b, c)` from
-/// `nibe_gpu::geom::barycentric` is more accurate than `origin + t * direction`.
+/// For the hit point,
+/// [`barycentric_interpolate_vec3f(weights, a, b, c)`](nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f)
+/// from `nibe_gpu::geom::barycentric` is more accurate than `origin + t * direction`.
 ///
 /// The test is watertight, meaning rounding leaves no gaps between triangles that
 /// share an edge with identical corner values, in either order. A ray through
@@ -471,7 +474,8 @@ public fn triangle_ray_intersection_vec3f(
 
 /// Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
 ///
-/// The result is that of `triangle_ray_intersection_vec3f(a, b, c, p0, p1 - p0, 0.0, 1.0)`:
+/// The result is that of
+/// [`triangle_ray_intersection_vec3f(a, b, c, p0, p1 - p0, 0.0, 1.0)`](nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f):
 ///
 /// - `t` runs from 0 at `p0` to 1 at `p1`, and `p0 + t * (p1 - p0)` locates
 ///   the hit. Both endpoints are included.
@@ -492,7 +496,7 @@ public fn triangle_ray_intersection_vec3f(
 ///   Rounding can still give a segment lying exactly in the plane a nonzero
 ///   projected area, so it can hit, with an arbitrary `t`. A segment nearly
 ///   parallel to the plane can also hit, with errors in `t` and `weights` that
-///   grow as it turns edge-on. Use `triangle_segment_crossing_grid_i32` for
+///   grow as it turns edge-on. Use [`triangle_segment_crossing_grid_i32`] for
 ///   exact handling of segments in the triangle's plane.
 /// - **Zero-length segment**: `p0 == p1` always misses, even when the point
 ///   lies on the triangle.
@@ -664,7 +668,7 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 }
 {% for v in types(kind="float") if v.lanes in [2, 3] %}
 
-/// The result of `triangle_closest_point_{{ v.name }}`: corner weights locating
+/// The result of [`triangle_closest_point_{{ v.name }}`]: corner weights locating
 /// the nearest point on the triangle, and its squared distance from the query.
 {{ variant("TriangleClosestPoint", type=v) }}
 public struct TriangleClosestPoint_{{ v.name }} {

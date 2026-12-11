@@ -21,7 +21,8 @@ to three after it, so tap `3` is the centre. A `valid` mask says which taps
 to use: bit `k` selects tap `k`. Taps left out of the mask are dropped and
 the remaining weights are scaled up to sum to one. This keeps the edges of a
 row from darkening or brightening, and can also skip missing samples.
-`binomial7_range_mask` builds the mask for a centre near the ends of a row.
+[`binomial7_range_mask`](filtering.md#filtering-binomial--fn-binomial7_range_mask) builds the mask for a centre near the ends of a
+row.
 
 ```wesl
 import nibe_gpu::filtering::binomial::{binomial7_f32, binomial7_range_mask};
@@ -67,7 +68,7 @@ reflecting at the edges, remap the tap coordinates with
 
 ### binomial7
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View the first implementation of binomial7 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L147" title="View the first implementation of binomial7 on GitHub">Source</a></p>
 
 Returns the 7-tap binomial filter of `samples`, using only the taps
 selected by `valid` and renormalizing their weights to sum to one.
@@ -78,7 +79,7 @@ weights of the selected taps.
 
 Bit `k` of `valid` selects `samples[k]`; bits above 6 are ignored, and
 unselected samples have no effect, whatever they hold. At least one of
-bits 0 to 6 must be set. Use `binomial7_range_mask` to drop the taps past
+bits 0 to 6 must be set. Use [`binomial7_range_mask`](filtering.md#filtering-binomial--fn-binomial7_range_mask) to drop the taps past
 the ends of a row.
 
 The rounding error is at most a few ULP of the largest selected sample
@@ -90,7 +91,7 @@ magnitude, so it can be large relative to a result near zero.
 
 #### `nibe_gpu::filtering::binomial::binomial7_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View binomial7_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L147" title="View binomial7_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -103,7 +104,7 @@ public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L177" title="View binomial7_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L180" title="View binomial7_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -118,7 +119,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L210" title="View binomial7_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L213" title="View binomial7_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -133,7 +134,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L243" title="View binomial7_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L246" title="View binomial7_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -150,7 +151,7 @@ Filters each component independently.
 
 ### binomial7_range_mask
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L66" title="View the first implementation of binomial7_range_mask on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L67" title="View the first implementation of binomial7_range_mask on GitHub">Source</a></p>
 
 Returns the mask of the taps of a 7-tap filter centred on `centre` that
 fall inside a row of `count` elements.
@@ -169,7 +170,7 @@ A zero mask is not a valid input to the filter functions.
 
 #### `nibe_gpu::filtering::binomial::binomial7_range_mask`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L66" title="View binomial7_range_mask on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L67" title="View binomial7_range_mask on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -184,7 +185,7 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32
 
 ### binomial7_sum
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L118" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
 
 Returns the binomial-weighted sum of the samples selected by `valid`,
 without dividing by the weights.
@@ -194,8 +195,10 @@ Each selected sample is multiplied by its integer weight, 1, 6, 15, 20,
 `samples[k]`; bits above 6 are ignored, and unselected samples have no
 effect, whatever they hold.
 
-Divide by `binomial7_weight_total(valid)` to get the filtered value. Integer
-division rounds down; `(sum + total / 2u) / total` rounds to nearest.
+Divide by
+[`binomial7_weight_total(valid)`](filtering.md#filtering-binomial--fn-binomial7_weight_total)
+to get the filtered value. Integer division rounds down;
+`(sum + total / 2u) / total` rounds to nearest.
 
 The sum must fit in `u32`, which every sample up to `67108863` (`2^26 - 1`)
 guarantees. A larger sum wraps modulo 2^32.
@@ -212,7 +215,7 @@ to keep the scale of a full filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_sum_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View binomial7_sum_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L118" title="View binomial7_sum_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -227,13 +230,13 @@ public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32
 
 ### binomial7_weight_total
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L87" title="View the first implementation of binomial7_weight_total on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L88" title="View the first implementation of binomial7_weight_total on GitHub">Source</a></p>
 
 Returns the sum of the integer binomial weights, 1, 6, 15, 20, 15, 6 and 1,
 of the taps selected by `valid`.
 
 Bit `k` of `valid` selects tap `k`; bits above 6 are ignored. A full mask
-gives 64. Together with `binomial7_sum_u32`, this gives integer callers
+gives 64. Together with [`binomial7_sum_u32`](filtering.md#filtering-binomial--fn-binomial7_sum_u32), this gives integer callers
 the exact numerator and denominator of the renormalized filter.
 
 <div class="nibe-variants" data-family="binomial7_weight_total" data-axes="">
@@ -242,7 +245,7 @@ the exact numerator and denominator of the renormalized filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_weight_total`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L87" title="View binomial7_weight_total on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L88" title="View binomial7_weight_total on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -262,8 +265,8 @@ visible banding or hard cut-offs for a fine, regular pattern.
 
 A Bayer matrix of size `n` × `n`, where `n` is a power of two, orders its
 `n * n` cells so that each prefix of the order spreads as evenly as possible
-over the matrix. `bayer_rank` returns a pixel's place in that order, and
-`bayer_threshold` returns it as a fraction in (0, 1), at the centre of the
+over the matrix. [`bayer_rank`](filtering.md#filtering-dither--fn-bayer_rank) returns a pixel's place in that order, and
+[`bayer_threshold`](filtering.md#filtering-dither--fn-bayer_threshold) returns it as a fraction in (0, 1), at the centre of the
 rank's share of that range. The matrix repeats across the screen, so only
 the low bits of each pixel coordinate matter.
 
@@ -277,7 +280,7 @@ and 4×4 ranks, with each line one row from `y = 0`, are:
             15  7 13  5
 ```
 
-`dither` uses a threshold to round a value up or down to one of a few
+[`dither`](filtering.md#filtering-dither--fn-family-dither) uses a threshold to round a value up or down to one of a few
 output levels. Over one tile of the matrix, the dithered values average to
 the original value rounded to the nearest of many finer steps, so a
 gradient stored with few levels, such as in an 8-bit render target, shows
@@ -313,7 +316,7 @@ it is not, so each pixel shows exactly one of them.
 <h3 id="filtering-dither-input-range-and-encoding">Input range and encoding</h3>
 
 
-`dither` accepts values in [0, 1]. Clamp brighter or negative values, such
+[`dither`](filtering.md#filtering-dither--fn-family-dither) accepts values in [0, 1]. Clamp brighter or negative values, such
 as HDR colours, with `saturate` first.
 
 Dither the value as it will be stored. For an
@@ -353,7 +356,7 @@ unspecified results. `pixel.x` is the column and `pixel.y` the row. Only the
 low `log2(size)` bits of each component are used, so the matrix repeats
 every `size` pixels in both directions.
 
-Use `bayer_threshold` for the rank as a fraction in (0, 1).
+Use [`bayer_threshold`](filtering.md#filtering-dither--fn-bayer_threshold) for the rank as a fraction in (0, 1).
 
 <div class="nibe-variants" data-family="bayer_rank" data-axes="">
 
@@ -386,7 +389,7 @@ The result is exact, an odd multiple of `1 / (2 * size * size)` from
 `0.0` and below `1.0`, and the thresholds of one tile average `0.5`.
 
 `size` must be a power of two from `2` to `2048`; other sizes give
-unspecified results. `pixel` is used as in `bayer_rank`.
+unspecified results. `pixel` is used as in [`bayer_rank`](filtering.md#filtering-dither--fn-bayer_rank).
 
 <div class="nibe-variants" data-family="bayer_threshold" data-axes="">
 
@@ -418,7 +421,7 @@ least `1 - threshold`.
 `levels` counts the output values: `levels = 3` gives `0.0`, `0.5` and
 `1.0`, and `256` matches an 8-bit unorm channel. It must be from `2` to
 `65536`. `value` must be in [0, 1] and `threshold` in [0, 1), such as a
-`bayer_threshold`.
+[`bayer_threshold`](filtering.md#filtering-dither--fn-bayer_threshold).
 
 A value whose `value * (levels - 1)` is a whole number, such as `0.0`,
 `0.5` or `1.0` at 3 levels, returns its own level. Only a threshold within
@@ -513,13 +516,13 @@ Edge-detection kernels: gradient estimates of a 2D or 3D scalar field, such
 as an image's brightness or a volume's density, from the 3×3 or 3×3×3
 block of samples around a point that you have already loaded.
 
-- `sobel_gradient_2d` and `sobel_gradient_3d` use the Sobel kernel.
-- `scharr_gradient_2d` uses the Scharr kernel, which usually estimates the
-  gradient's direction more accurately for edges that aren't aligned with
-  the grid axes.
-- `scharr_gradient_3d` uses the separable 3D extension of the 3×3 Scharr
+- [`sobel_gradient_2d`](filtering.md#filtering-edge--fn-sobel_gradient_2d) and [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d) use the Sobel kernel.
+- [`scharr_gradient_2d`](filtering.md#filtering-edge--fn-scharr_gradient_2d) uses the Scharr kernel, which usually estimates
+  the gradient's direction more accurately for edges that aren't aligned
+  with the grid axes.
+- [`scharr_gradient_3d`](filtering.md#filtering-edge--fn-scharr_gradient_3d) uses the separable 3D extension of the 3×3 Scharr
   kernel.
-- `prewitt_gradient_2d` uses the Prewitt kernel, which weights the
+- [`prewitt_gradient_2d`](filtering.md#filtering-edge--fn-prewitt_gradient_2d) uses the Prewitt kernel, which weights the
   neighbouring rows the same as the centre row.
 
 Each kernel differences the samples on either side of the centre along one
@@ -564,19 +567,22 @@ At the edge of a grid, choose the samples to pass yourself, for example
 with the index modes in `memory::stride`. They give different results at
 the border:
 
-- `clamp_index` repeats the edge sample. A missing column then takes the
-  centre column's values, so each row difference spans one step, and the x
-  component becomes half the weighted one-sided difference
-  `(z - y) / spacing.x`, or `(y - x) / spacing.x` at the other border. A
-  missing row or slice does the same to the y or z component.
-- `reflect_index` mirrors the grid without repeating the edge sample, so
-  the missing column takes the values of the column on the other side. The
-  x component is then zero at that border, and a missing row or slice makes
-  the y or z component zero.
+- [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) repeats the edge
+  sample. A missing column then takes the centre column's values, so each
+  row difference spans one step, and the x component becomes half the
+  weighted one-sided difference `(z - y) / spacing.x`, or
+  `(y - x) / spacing.x` at the other border. A missing row or slice does
+  the same to the y or z component.
+- [`reflect_index`](memory.md#memory-stride--fn-family-reflect_index) mirrors the
+  grid without repeating the edge sample, so the missing column takes the
+  values of the column on the other side. The x component is then zero at
+  that border, and a missing row or slice makes the y or z component zero.
 
-These blocks reach only one sample past the edge, where `mirror_index`
-picks the same sample as `clamp_index`. So `mirror_index`, which matches
-SciPy's default `reflect` border, gives the `clamp_index` results above.
+These blocks reach only one sample past the edge, where
+[`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) picks the same
+sample as [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index). So
+`mirror_index`, which matches SciPy's default `reflect` border, gives the
+`clamp_index` results above.
 
 
 <h3 id="filtering-edge-accuracy">Accuracy</h3>
@@ -626,13 +632,13 @@ fn edge_strength(p: vec2i, dims: vec2u) -> f32 {
 
 For a volume, load the three rows at each of `z - 1`, `z` and `z + 1` the
 same way, and pass each group as a slice such as
-`array(row_minus, row_centre, row_plus)` to `sobel_gradient_3d`.
+`array(row_minus, row_centre, row_plus)` to [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d).
 
 <div id="filtering-edge--fn-family-prewitt_gradient"></div>
 
 ### prewitt_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View the first implementation of prewitt_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L217" title="View the first implementation of prewitt_gradient on GitHub">Source</a></p>
 
 Returns the Prewitt estimate of the gradient of a 2D scalar field at the
 centre of a 3×3 block of samples.
@@ -659,7 +665,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::prewitt_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View prewitt_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L217" title="View prewitt_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -674,7 +680,7 @@ public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec
 
 ### scharr_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L175" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L178" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -684,7 +690,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L175" title="View scharr_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L178" title="View scharr_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -714,7 +720,7 @@ Divide a threshold for that response by `32 * spacing` to use it here.
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L341" title="View scharr_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L344" title="View scharr_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -750,7 +756,7 @@ Divide a threshold for that response by `512 * spacing` to use it here.
 
 ### sobel_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L136" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L139" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -760,7 +766,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L136" title="View sobel_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L139" title="View sobel_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -790,7 +796,7 @@ Divide a threshold for that response by `8 * spacing` to use it here.
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L305" title="View sobel_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L308" title="View sobel_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

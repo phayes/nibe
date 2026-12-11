@@ -1,10 +1,10 @@
 // Generated from src/shaders/memory/index.wesl.j2. Do not edit.
 //! Convert grid coordinates to array indices and back.
 //!
-//! `flatten_2d`, `flatten_3d`, and `flatten_4d` find an element's index in a
-//! one-dimensional array that stores a grid without gaps. `dims` gives the size
-//! of each axis. `unflatten_2d`, `unflatten_3d`, and `unflatten_4d` recover the
-//! coordinates from an array index.
+//! [`flatten_2d`], [`flatten_3d`], and [`flatten_4d`] find an element's index
+//! in a one-dimensional array that stores a grid without gaps. `dims` gives the
+//! size of each axis. [`unflatten_2d`], [`unflatten_3d`], and [`unflatten_4d`]
+//! recover the coordinates from an array index.
 //!
 //! Elements are stored with `x` changing fastest, then `y`, then `z`, then `w`.
 //! For example, a grid with `dims = vec2u(4u, 3u)` stores `(0, 0)` through
@@ -51,7 +51,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 }
 
 /// Returns the coordinate of linear `index` in a grid of size `dims`, with `x`
-/// varying fastest. This is the inverse of `flatten_2d`.
+/// varying fastest. This is the inverse of [`flatten_2d`].
 ///
 /// Requires every component of `dims` to be positive and `index` to be less than
 /// the product of all components of `dims`. That product may exceed the `u32`
@@ -67,7 +67,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 }
 
 /// Returns the coordinate of linear `index` in a grid of size `dims`, with `x`
-/// varying fastest. This is the inverse of `flatten_3d`.
+/// varying fastest. This is the inverse of [`flatten_3d`].
 ///
 /// Requires every component of `dims` to be positive and `index` to be less than
 /// the product of all components of `dims`. That product may exceed the `u32`
@@ -105,7 +105,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 }
 
 /// Returns the four-dimensional coordinate at array position `index` in a grid
-/// of size `dims`. Uses the same storage order as `flatten_4d`: `x` changes
+/// of size `dims`. Uses the same storage order as [`flatten_4d`]: `x` changes
 /// fastest, followed by `y`, `z`, and `w`.
 ///
 /// Every component of `dims` must be positive. `index` must be less than the

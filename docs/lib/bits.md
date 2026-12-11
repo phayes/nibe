@@ -12,7 +12,7 @@ remove the lowest set bit in unsigned integers.
 The lowest bit is the rightmost bit in
 binary notation, also called the [least significant bit](https://en.wikipedia.org/wiki/Bit_numbering).
 
-Vectors operate component by component; `reverse_low_bits` uses the
+Vectors operate component by component; [`reverse_low_bits`](bits.md#bits-field--fn-family-reverse_low_bits) uses the
 matching bit count for each component.
 
 <div id="bits-field--fn-family-clear_lowest_set"></div>
@@ -391,7 +391,7 @@ Works on each component separately.
 
 Classification of `f32` values by their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit pattern.
 
-`is_nan_bits`, `is_inf_bits`, `is_finite_bits`, and `is_subnormal_bits` report
+[`is_nan_bits`](bits.md#bits-float-classify--fn-family-is_nan_bits), [`is_inf_bits`](bits.md#bits-float-classify--fn-family-is_inf_bits), [`is_finite_bits`](bits.md#bits-float-classify--fn-family-is_finite_bits), and [`is_subnormal_bits`](bits.md#bits-float-classify--fn-family-is_subnormal_bits) report
 whether an `f32` encoding is a [NaN](https://en.wikipedia.org/wiki/NaN), an infinity, a finite value, or a
 [subnormal](https://en.wikipedia.org/wiki/Subnormal_number). They inspect
 the sign, exponent, and mantissa bits with integer operations, because WGSL
@@ -1152,7 +1152,7 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 Comparison of `f32` values stored as their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit patterns.
 
-`same_value_bits` tells whether two `f32` encodings hold the same value, using
+[`same_value_bits`](bits.md#bits-float-compare--fn-family-same_value_bits) tells whether two `f32` encodings hold the same value, using
 integer operations only. Use it on bits loaded from storage, such as a buffer
 declared as `array<u32>`, when the answer must not depend on how a device
 treats [subnormals](https://en.wikipedia.org/wiki/Subnormal_number) or the [sign of zero](https://en.wikipedia.org/wiki/Signed_zero). For `f32` values already in registers,
@@ -1255,13 +1255,14 @@ are equal.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ordered.wesl.j2" title="View the template src/shaders/bits/float/ordered.wesl.j2 on GitHub">Source</a></p>
 
-Order-preserving integer encoding of `f32` values: `encode_ordered` and `decode_ordered`.
+Order-preserving integer encoding of `f32` values: [`encode_ordered`](bits.md#bits-float-ordered--fn-family-encode_ordered) and
+[`decode_ordered`](bits.md#bits-float-ordered--fn-family-decode_ordered).
 
-`encode_ordered` turns a float into a `u32` key whose unsigned integer order follows the
-float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
+[`encode_ordered`](bits.md#bits-float-ordered--fn-family-encode_ordered) turns a float into a `u32` key whose unsigned integer order follows
+the float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
 implies `encode(a) < encode(b)`. Keys like this let
 integer-only tools work on floats: `atomicMin` and `atomicMax` on `u32` storage, or a radix
-sort over the key's bits. `decode_ordered` turns a key back into the original float.
+sort over the key's bits. [`decode_ordered`](bits.md#bits-float-ordered--fn-family-decode_ordered) turns a key back into the original float.
 
 The key transform itself is exact: it rearranges bit patterns and does no arithmetic.
 Passing values through `f32` is not always exact, though. WGSL lets an implementation
@@ -1272,9 +1273,9 @@ a zero. Normal values always keep their bits; subnormals and zeros may not.
 
 ### decode_ordered
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L169" title="View the first implementation of decode_ordered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L170" title="View the first implementation of decode_ordered on GitHub">Source</a></p>
 
-Decodes a key from `encode_ordered` back into its float value.
+Decodes a key from [`encode_ordered`](bits.md#bits-float-ordered--fn-family-encode_ordered) back into its float value.
 
 For a normal value, `decode_ordered(encode_ordered(value))` returns the exact bits of
 `value`. Keys of negative normal values lie below `0x80000000` and keys of positive normal
@@ -1294,7 +1295,7 @@ guarantee that such an `f32` result keeps its bits.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L169" title="View decode_ordered_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L170" title="View decode_ordered_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1307,7 +1308,7 @@ public fn decode_ordered_f32(key: u32) -> f32
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L194" title="View decode_ordered_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L195" title="View decode_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1322,7 +1323,7 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L219" title="View decode_ordered_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L220" title="View decode_ordered_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1337,7 +1338,7 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::decode_ordered_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L244" title="View decode_ordered_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L245" title="View decode_ordered_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1354,7 +1355,7 @@ Works on each component separately.
 
 ### encode_ordered
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L39" title="View the first implementation of encode_ordered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L40" title="View the first implementation of encode_ordered on GitHub">Source</a></p>
 
 Encodes `value` as an unsigned key whose integer order follows numeric order.
 
@@ -1384,7 +1385,7 @@ sentinels: `0x00000000` sorts below every finite key and `0xffffffff` above.
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L39" title="View encode_ordered_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L40" title="View encode_ordered_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1397,7 +1398,7 @@ public fn encode_ordered_f32(value: f32) -> u32
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L74" title="View encode_ordered_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L75" title="View encode_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1412,7 +1413,7 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L109" title="View encode_ordered_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L110" title="View encode_ordered_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1427,7 +1428,7 @@ Works on each component separately.
 
 #### `nibe_gpu::bits::float::ordered::encode_ordered_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L144" title="View encode_ordered_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl#L145" title="View encode_ordered_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1444,7 +1445,8 @@ Works on each component separately.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ulp.wesl.j2" title="View the template src/shaders/bits/float/ulp.wesl.j2 on GitHub">Source</a></p>
 
-Move floating-point values up or down in small, exact steps with `ulp_step`.
+Move floating-point values up or down in small, exact steps with
+[`ulp_step`](bits.md#bits-float-ulp--fn-family-ulp_step).
 
 A ULP (unit in the last place) is the gap between neighbouring `f32`
 values. These steps can widen a rounded bound without requiring a fixed
@@ -1459,7 +1461,7 @@ when fast math is enabled. A zero result may have either sign.
 
 ### ulp_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L40" title="View the first implementation of ulp_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L41" title="View the first implementation of ulp_step on GitHub">Source</a></p>
 
 Returns `value` moved up by `steps` when positive, or down by its absolute
 count when negative. Zero steps leave a normal value unchanged and turn
@@ -1490,7 +1492,7 @@ largest finite `f32` (bit pattern `0x7f7fffff`) or below its negation.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L40" title="View ulp_step_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L41" title="View ulp_step_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1503,7 +1505,7 @@ public fn ulp_step_f32(value: f32, steps: i32) -> f32
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L85" title="View ulp_step_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L86" title="View ulp_step_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1518,7 +1520,7 @@ Moves each component by the matching component of `steps`.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L134" title="View ulp_step_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L135" title="View ulp_step_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1533,7 +1535,7 @@ Moves each component by the matching component of `steps`.
 
 #### `nibe_gpu::bits::float::ulp::ulp_step_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L183" title="View ulp_step_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl#L184" title="View ulp_step_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1555,25 +1557,31 @@ separate a combined value back into its components.
 
 Starting at bit `0` (the least significant bit), the combined value takes
 one bit from `x`, then `y`, then `z` for three components, and repeats.
-`interleave_2d` packs 16 bits per component into a `u32`; `interleave_3d`
-packs 10. The matching `deinterleave` functions recover those bits.
+[`interleave_2d`](bits.md#bits-interleave--fn-interleave_2d) packs 16 bits per component into a `u32`;
+[`interleave_3d`](bits.md#bits-interleave--fn-interleave_3d) packs 10. The matching [`deinterleave`](bits.md#bits-interleave--fn-family-deinterleave) functions recover
+those bits.
 Higher input bits are ignored.
 The `spread_bits` and `compact_bits` helpers handle one component at a time.
 
 **64-bit values**
 
-Use `interleave_2d_64` to keep all 32 bits of each component, or
-`interleave_3d_64` to keep 21 bits per component. Their matching
-`deinterleave` functions recover the retained bits.
+Use [`interleave_2d_64`](bits.md#bits-interleave--fn-interleave_2d_64) to keep all 32 bits of each component, or
+[`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64) to keep 21 bits per component. Their matching
+[`deinterleave`](bits.md#bits-interleave--fn-family-deinterleave_64) functions
+recover the retained bits.
 
-WGSL has no 64-bit integer type. These functions use `U64` from
+WGSL has no 64-bit integer type. These functions use
+[`U64`](math.md#math-integer-wide--struct-u64) from
 `math::integer::wide`, which holds a 64-bit value in a `vec2u` of two
 32-bit words, `words`: `words.x` holds bits `0` to `31`, and `words.y`
 holds bits `32` to `63`. These two words store the combined value.
 
-Compare these values with `math::integer::wide::cmp_u64`, which checks
-the high word first. `cmp_lexicographic_vec2u` on `words` checks the low
-word first and can give the wrong numerical order.
+Compare these values with
+[`math::integer::wide::cmp_u64`](math.md#math-integer-wide--fn-cmp_u64),
+which checks the high word first.
+[`cmp_lexicographic_vec2u`](math.md#math-integer-order--fn-cmp_lexicographic_vec2u)
+on `words` checks the low word first and can give the wrong numerical
+order.
 For sorting in two 32-bit passes, sort by the low word first, then by the
 high word. The second sort must be stable: it must preserve the order of
 values whose high words are equal.
@@ -1582,7 +1590,7 @@ values whose high words are equal.
 
 ### compact_bits_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L62" title="View the first implementation of compact_bits_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L68" title="View the first implementation of compact_bits_2d on GitHub">Source</a></p>
 
 Returns the even bits of `value` packed into the low 16 bits.
 Bit `2 * i` moves to bit `i`: for example, `0x5` becomes `0x3`.
@@ -1592,7 +1600,7 @@ Only output bits `0` to `15` can be set.
 These are component `x`'s bits in a two-component value, where `x` owns the
 least significant bit and `y` owns the next bit.
 
-Compacting a value returned by `spread_bits_2d` recovers the original low
+Compacting a value returned by [`spread_bits_2d`](bits.md#bits-interleave--fn-spread_bits_2d) recovers the original low
 16 bits. Spreading a compacted value preserves only the original even bits.
 
 <div class="nibe-variants" data-family="compact_bits_2d" data-axes="">
@@ -1601,7 +1609,7 @@ Compacting a value returned by `spread_bits_2d` recovers the original low
 
 #### `nibe_gpu::bits::interleave::compact_bits_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L62" title="View compact_bits_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L68" title="View compact_bits_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1616,15 +1624,17 @@ public fn compact_bits_2d(value: u32) -> u32
 
 ### compact_bits_2d_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L210" title="View the first implementation of compact_bits_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L219" title="View the first implementation of compact_bits_2d_64 on GitHub">Source</a></p>
 
 Returns the even bits of a 64-bit `value` packed into a `u32`.
 Input bits `0`, `2`, ..., `62` become output bits `0` to `31`, in order.
-Odd input bits are ignored. For example, `U64(vec2u(0x5u, 0u))` becomes
+Odd input bits are ignored. For example,
+[`U64(vec2u(0x5u, 0u))`](math.md#math-integer-wide--struct-u64) becomes
 `0x3`.
 
-This extracts the `x` component of an `interleave_2d_64` result.
-It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
+This extracts the `x` component of an [`interleave_2d_64`](bits.md#bits-interleave--fn-interleave_2d_64) result.
+It also reverses [`spread_bits_2d_64`](bits.md#bits-interleave--fn-spread_bits_2d_64), recovering all 32 original
+bits.
 
 <div class="nibe-variants" data-family="compact_bits_2d_64" data-axes="">
 
@@ -1632,7 +1642,7 @@ It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
 
 #### `nibe_gpu::bits::interleave::compact_bits_2d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L210" title="View compact_bits_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L219" title="View compact_bits_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1647,7 +1657,7 @@ public fn compact_bits_2d_64(value: U64) -> u32
 
 ### compact_bits_3d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L100" title="View the first implementation of compact_bits_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L106" title="View the first implementation of compact_bits_3d on GitHub">Source</a></p>
 
 Returns bits `0`, `3`, ..., `27` of `value` packed into the low 10 bits.
 Bit `3 * i` moves to bit `i`: for example, `0x9` becomes `0x3`.
@@ -1657,7 +1667,7 @@ are ignored. Only output bits `0` to `9` can be set.
 These are component `x`'s bits in a three-component value, where `x` owns the
 least significant bit, followed by `y`, then `z`.
 
-Compacting a value returned by `spread_bits_3d` recovers the original low
+Compacting a value returned by [`spread_bits_3d`](bits.md#bits-interleave--fn-spread_bits_3d) recovers the original low
 10 bits. Spreading a compacted value preserves only the original bits
 `0`, `3`, ..., `27`.
 
@@ -1667,7 +1677,7 @@ Compacting a value returned by `spread_bits_3d` recovers the original low
 
 #### `nibe_gpu::bits::interleave::compact_bits_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L100" title="View compact_bits_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L106" title="View compact_bits_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1682,15 +1692,18 @@ public fn compact_bits_3d(value: u32) -> u32
 
 ### compact_bits_3d_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L257" title="View the first implementation of compact_bits_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L270" title="View the first implementation of compact_bits_3d_64 on GitHub">Source</a></p>
 
 Returns bits `0`, `3`, ..., `60` of a 64-bit `value` packed into a `u32`.
 The selected bits become output bits `0` to `20`, in order; higher output
 bits are zero. All other input bits, including bits `61` to `63`, are
-ignored. For example, `U64(vec2u(0x9u, 0u))` becomes `0x3`.
+ignored. For example,
+[`U64(vec2u(0x9u, 0u))`](math.md#math-integer-wide--struct-u64) becomes
+`0x3`.
 
-This extracts the `x` component of an `interleave_3d_64` result.
-It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
+This extracts the `x` component of an [`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64) result.
+It also reverses [`spread_bits_3d_64`](bits.md#bits-interleave--fn-spread_bits_3d_64), recovering the original low
+21 bits.
 
 <div class="nibe-variants" data-family="compact_bits_3d_64" data-axes="">
 
@@ -1698,7 +1711,7 @@ It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
 
 #### `nibe_gpu::bits::interleave::compact_bits_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L257" title="View compact_bits_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L270" title="View compact_bits_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1713,7 +1726,7 @@ public fn compact_bits_3d_64(value: U64) -> u32
 
 ### deinterleave
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L154" title="View the first implementation of deinterleave on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L160" title="View the first implementation of deinterleave on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="deinterleave" data-axes="type">
 
@@ -1721,7 +1734,7 @@ public fn compact_bits_3d_64(value: U64) -> u32
 
 #### `nibe_gpu::bits::interleave::deinterleave_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L154" title="View deinterleave_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L160" title="View deinterleave_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1736,9 +1749,9 @@ of `y`. For example, `0x27` becomes `vec2u(3u, 5u)`.
 Uses all 32 input bits.
 Only bits `0` to `15` of each output component can be set.
 
-Deinterleaving a value returned by `interleave_2d` recovers the low 16 bits
-of each original component. Interleaving this function's result recovers
-`value` unchanged.
+Deinterleaving a value returned by [`interleave_2d`](bits.md#bits-interleave--fn-interleave_2d) recovers the low 16
+bits of each original component. Interleaving this function's result
+recovers `value` unchanged.
 
 </div>
 
@@ -1746,7 +1759,7 @@ of each original component. Interleaving this function's result recovers
 
 #### `nibe_gpu::bits::interleave::deinterleave_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L172" title="View deinterleave_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L178" title="View deinterleave_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1761,9 +1774,9 @@ and `z`, respectively. For example, `0x1AB` becomes `vec3u(3u, 5u, 6u)`.
 Uses input bits `0` to `29`; bits `30` and `31` are ignored.
 Only bits `0` to `9` of each output component can be set.
 
-Deinterleaving a value returned by `interleave_3d` recovers the low 10 bits
-of each original component. Interleaving this function's result recovers
-only bits `0` to `29` of `value`.
+Deinterleaving a value returned by [`interleave_3d`](bits.md#bits-interleave--fn-interleave_3d) recovers the low 10
+bits of each original component. Interleaving this function's result
+recovers only bits `0` to `29` of `value`.
 
 </div>
 
@@ -1773,7 +1786,7 @@ only bits `0` to `29` of `value`.
 
 ### deinterleave_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L304" title="View the first implementation of deinterleave_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L321" title="View the first implementation of deinterleave_64 on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="deinterleave_64" data-axes="type">
 
@@ -1781,7 +1794,7 @@ only bits `0` to `29` of `value`.
 
 #### `nibe_gpu::bits::interleave::deinterleave_2d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L304" title="View deinterleave_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L321" title="View deinterleave_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1791,9 +1804,12 @@ public fn deinterleave_2d_64(value: U64) -> vec2u
 Returns two 32-bit components by separating the alternating bits of a
 64-bit `value`. Input bit `2 * i` becomes bit `i` of `x`, and input bit
 `2 * i + 1` becomes bit `i` of `y`. All 64 input bits are used.
-For example, `U64(vec2u(0x27u, 0u))` becomes `vec2u(3u, 5u)`.
+For example,
+[`U64(vec2u(0x27u, 0u))`](math.md#math-integer-wide--struct-u64) becomes
+`vec2u(3u, 5u)`.
 
-This reverses `interleave_2d_64`, recovering both original components.
+This reverses [`interleave_2d_64`](bits.md#bits-interleave--fn-interleave_2d_64), recovering both original
+components.
 Calling `interleave_2d_64` on this result recovers `value` unchanged.
 
 </div>
@@ -1802,7 +1818,7 @@ Calling `interleave_2d_64` on this result recovers `value` unchanged.
 
 #### `nibe_gpu::bits::interleave::deinterleave_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L321" title="View deinterleave_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L340" title="View deinterleave_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1813,9 +1829,11 @@ Returns three 21-bit components by separating the alternating bits of a
 64-bit `value`. Input bits `3 * i`, `3 * i + 1`, and `3 * i + 2` become bit
 `i` of `x`, `y`, and `z`, respectively. Input bit `63` is ignored, and bits
 `21` to `31` of each output component are zero.
-For example, `U64(vec2u(0x1ABu, 0u))` becomes `vec3u(3u, 5u, 6u)`.
+For example,
+[`U64(vec2u(0x1ABu, 0u))`](math.md#math-integer-wide--struct-u64) becomes
+`vec3u(3u, 5u, 6u)`.
 
-This reverses `interleave_3d_64`, recovering the low 21 bits of each
+This reverses [`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64), recovering the low 21 bits of each
 original component. Calling `interleave_3d_64` on this result recovers
 bits `0` to `62` of `value`, with bit `63` cleared.
 
@@ -1827,7 +1845,7 @@ bits `0` to `62` of `value`, with bit `63` cleared.
 
 ### interleave
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L120" title="View the first implementation of interleave on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L126" title="View the first implementation of interleave on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="interleave" data-axes="type">
 
@@ -1835,7 +1853,7 @@ bits `0` to `62` of `value`, with bit `63` cleared.
 
 #### `nibe_gpu::bits::interleave::interleave_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L120" title="View interleave_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L126" title="View interleave_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1856,7 +1874,7 @@ Any of the 32 output bits can be set.
 
 #### `nibe_gpu::bits::interleave::interleave_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L135" title="View interleave_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L141" title="View interleave_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1880,7 +1898,7 @@ are always zero.
 
 ### interleave_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L271" title="View the first implementation of interleave_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L284" title="View the first implementation of interleave_64 on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="interleave_64" data-axes="type">
 
@@ -1888,7 +1906,7 @@ are always zero.
 
 #### `nibe_gpu::bits::interleave::interleave_2d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L271" title="View interleave_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L284" title="View interleave_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1900,8 +1918,8 @@ Returns a 64-bit value containing alternating bits from `value.x` and
 bit `2 * i`, and bit `i` of `y` becomes bit `2 * i + 1`.
 
 Any of the result's 64 bits can be set. For example, `vec2u(3u, 5u)`
-becomes `U64(vec2u(0x27u, 0u))`.
-Use `deinterleave_2d_64` to recover both original components.
+becomes [`U64(vec2u(0x27u, 0u))`](math.md#math-integer-wide--struct-u64).
+Use [`deinterleave_2d_64`](bits.md#bits-interleave--fn-deinterleave_2d_64) to recover both original components.
 
 </div>
 
@@ -1909,7 +1927,7 @@ Use `deinterleave_2d_64` to recover both original components.
 
 #### `nibe_gpu::bits::interleave::interleave_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L287" title="View interleave_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L301" title="View interleave_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1922,8 +1940,9 @@ Returns a 64-bit value containing alternating bits from `value.x`,
 
 Only the low 21 bits of each component are kept; bits `21` to `31` are
 ignored. Bits `0` to `62` of the result can be set, and bit `63` is always
-zero. For example, `vec3u(3u, 5u, 6u)` becomes `U64(vec2u(0x1ABu, 0u))`.
-Use `deinterleave_3d_64` to recover the low 21 bits of each component.
+zero. For example, `vec3u(3u, 5u, 6u)` becomes
+[`U64(vec2u(0x1ABu, 0u))`](math.md#math-integer-wide--struct-u64).
+Use [`deinterleave_3d_64`](bits.md#bits-interleave--fn-deinterleave_3d_64) to recover the low 21 bits of each component.
 
 </div>
 
@@ -1933,7 +1952,7 @@ Use `deinterleave_3d_64` to recover the low 21 bits of each component.
 
 ### spread_bits_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L42" title="View the first implementation of spread_bits_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L48" title="View the first implementation of spread_bits_2d on GitHub">Source</a></p>
 
 Returns the low 16 bits of `value` with a zero between each pair of bits.
 Bit `i` moves to bit `2 * i`: for example, `0x3` becomes `0x5`.
@@ -1949,7 +1968,7 @@ where `x` owns the least significant bit and `y` owns the next bit.
 
 #### `nibe_gpu::bits::interleave::spread_bits_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L42" title="View spread_bits_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L48" title="View spread_bits_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1964,14 +1983,15 @@ public fn spread_bits_2d(value: u32) -> u32
 
 ### spread_bits_2d_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L198" title="View the first implementation of spread_bits_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L205" title="View the first implementation of spread_bits_2d_64 on GitHub">Source</a></p>
 
 Returns a 64-bit value with one zero between each of the 32 bits of `value`.
 Bit `i` moves to bit `2 * i`, leaving the odd bits zero. For example,
-`0x3` becomes `U64(vec2u(0x5u, 0u))`.
+`0x3` becomes
+[`U64(vec2u(0x5u, 0u))`](math.md#math-integer-wide--struct-u64).
 
 Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
-`x` by `interleave_2d_64`. Use `compact_bits_2d_64` to recover `value`.
+`x` by [`interleave_2d_64`](bits.md#bits-interleave--fn-interleave_2d_64). Use [`compact_bits_2d_64`](bits.md#bits-interleave--fn-compact_bits_2d_64) to recover `value`.
 
 <div class="nibe-variants" data-family="spread_bits_2d_64" data-axes="">
 
@@ -1979,7 +1999,7 @@ Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
 
 #### `nibe_gpu::bits::interleave::spread_bits_2d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L198" title="View spread_bits_2d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L205" title="View spread_bits_2d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1994,7 +2014,7 @@ public fn spread_bits_2d_64(value: u32) -> U64
 
 ### spread_bits_3d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L79" title="View the first implementation of spread_bits_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L85" title="View the first implementation of spread_bits_3d on GitHub">Source</a></p>
 
 Returns the low 10 bits of `value` with two zeros between each pair of bits.
 Bit `i` moves to bit `3 * i`: for example, `0x3` becomes `0x9`.
@@ -2010,7 +2030,7 @@ where `x` owns the least significant bit, followed by `y`, then `z`.
 
 #### `nibe_gpu::bits::interleave::spread_bits_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L79" title="View spread_bits_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L85" title="View spread_bits_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2025,16 +2045,17 @@ public fn spread_bits_3d(value: u32) -> u32
 
 ### spread_bits_3d_64
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L246" title="View the first implementation of spread_bits_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L256" title="View the first implementation of spread_bits_3d_64 on GitHub">Source</a></p>
 
 Returns a 64-bit value with two zeros between each of the low 21 bits
 of `value`. Bit `i` moves to bit `3 * i`; all other output bits are zero.
-For example, `0x3` becomes `U64(vec2u(0x9u, 0u))`.
+For example, `0x3` becomes
+[`U64(vec2u(0x9u, 0u))`](math.md#math-integer-wide--struct-u64).
 
 Input bits `21` to `31` are ignored. Only bits `0`, `3`, ..., `60` of the
 result are used. These are the positions used for `x` by
-`interleave_3d_64`. Use `compact_bits_3d_64` to recover the original low
-21 bits.
+[`interleave_3d_64`](bits.md#bits-interleave--fn-interleave_3d_64). Use [`compact_bits_3d_64`](bits.md#bits-interleave--fn-compact_bits_3d_64) to recover the original
+low 21 bits.
 
 <div class="nibe-variants" data-family="spread_bits_3d_64" data-axes="">
 
@@ -2042,7 +2063,7 @@ result are used. These are the positions used for `x` by
 
 #### `nibe_gpu::bits::interleave::spread_bits_3d_64`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L246" title="View spread_bits_3d_64 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl#L256" title="View spread_bits_3d_64 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2059,10 +2080,10 @@ public fn spread_bits_3d_64(value: u32) -> U64
 
 [Bit masks](https://en.wikipedia.org/wiki/Mask_%28computing%29), [rotation](https://en.wikipedia.org/wiki/Circular_shift), and [alignment](https://en.wikipedia.org/wiki/Data_structure_alignment) for unsigned integers.
 
-`low_mask` builds a mask of the lowest `n` bits. `rotate_left` and `rotate_right`
+[`low_mask`](bits.md#bits-mask--fn-family-low_mask) builds a mask of the lowest `n` bits. [`rotate_left`](bits.md#bits-mask--fn-family-rotate_left) and [`rotate_right`](bits.md#bits-mask--fn-family-rotate_right)
 rotate bits, moving the bits shifted out of one end back in at the other.
-`align_down` and `align_up` round a value to a multiple of any nonzero
-alignment; `align_down_pow2` and `align_up_pow2` do the same faster when the
+[`align_down`](bits.md#bits-mask--fn-family-align_down) and [`align_up`](bits.md#bits-mask--fn-family-align_up) round a value to a multiple of any nonzero
+alignment; [`align_down_pow2`](bits.md#bits-mask--fn-family-align_down_pow2) and [`align_up_pow2`](bits.md#bits-mask--fn-family-align_up_pow2) do the same faster when the
 alignment is a [power of two](https://en.wikipedia.org/wiki/Power_of_two).
 
 Vectors operate component by component, so each component can use a
@@ -2079,7 +2100,7 @@ Rounds `value` down to the nearest multiple of `alignment`. For example, `value`
 returned unchanged.
 
 Requires every component of `alignment` to be nonzero. Uses integer
-division; `align_down_pow2` is cheaper when the alignment is a power of two.
+division; [`align_down_pow2`](bits.md#bits-mask--fn-family-align_down_pow2) is cheaper when the alignment is a power of two.
 
 <div class="nibe-variants" data-family="align_down" data-axes="type">
 
@@ -2155,7 +2176,7 @@ Values that are already multiples are returned unchanged.
 
 Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 `2147483648`). Other alignments, including `0`, give meaningless results.
-The caller must enforce the alignment precondition. Use `align_down` for
+The caller must enforce the alignment precondition. Use [`align_down`](bits.md#bits-mask--fn-family-align_down) for
 alignments that are not powers of two.
 
 <div class="nibe-variants" data-family="align_down_pow2" data-axes="type">
@@ -2231,7 +2252,7 @@ with `alignment` `5` returns `15`. Values that are already multiples are returne
 unchanged.
 
 Requires every component of `alignment` to be nonzero. Uses integer
-division; `align_up_pow2` is cheaper when the alignment is a power of two.
+division; [`align_up_pow2`](bits.md#bits-mask--fn-family-align_up_pow2) is cheaper when the alignment is a power of two.
 
 When the rounded value would exceed `4294967295`, the result wraps modulo
 2^32, giving a small value less than `alignment`. This happens only for values
@@ -2312,7 +2333,7 @@ Values that are already multiples are returned unchanged.
 
 Requires every component of `alignment` to be a power of two (`1`, `2`, `4`, up to
 `2147483648`). Other alignments, including `0`, give meaningless results.
-The caller must enforce the alignment precondition. Use `align_up` for
+The caller must enforce the alignment precondition. Use [`align_up`](bits.md#bits-mask--fn-family-align_up) for
 alignments that are not powers of two.
 
 When the rounded value would exceed `4294967295`, the result [wraps around](https://en.wikipedia.org/wiki/Integer_overflow) to
@@ -2608,8 +2629,8 @@ Rotates each component using the matching component of `amount`.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/power_of_two.wesl.j2" title="View the template src/shaders/bits/power_of_two.wesl.j2 on GitHub">Source</a></p>
 
-[Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: `is_power_of_two`, `next_power_of_two`,
-`floor_log2`, and `ceil_log2`.
+[Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: [`is_power_of_two`](bits.md#bits-power_of_two--fn-family-is_power_of_two),
+[`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two), [`floor_log2`](bits.md#bits-power_of_two--fn-family-floor_log2), and [`ceil_log2`](bits.md#bits-power_of_two--fn-family-ceil_log2).
 
 Use these to size buffers and textures, pick [mip](https://en.wikipedia.org/wiki/Mipmap) or tree levels, or check
 that a configured size meets a power-of-two requirement. Vector variants
@@ -2617,7 +2638,7 @@ work on each component separately.
 
 How each function treats the edge cases for `u32`:
 
-| `value` | `is_power_of_two` | `next_power_of_two` | `floor_log2` | `ceil_log2` |
+| `value` | [`is_power_of_two`](bits.md#bits-power_of_two--fn-family-is_power_of_two) | [`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two) | [`floor_log2`](bits.md#bits-power_of_two--fn-family-floor_log2) | [`ceil_log2`](bits.md#bits-power_of_two--fn-family-ceil_log2) |
 |---|---|---|---|---|
 | `0` | `false` | `1` | precondition | precondition |
 | `1` | `true` | `1` | `0` | `0` |
@@ -2625,7 +2646,7 @@ How each function treats the edge cases for `u32`:
 | above 2^31 | `false` | `0` (doesn't fit) | `31` | `32` |
 
 Negative values and zero are never powers of two, and their next power of
-two is `1`. Because 2^31 doesn't fit in `i32`, `next_power_of_two` returns
+two is `1`. Because 2^31 doesn't fit in `i32`, [`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two) returns
 `0` for values above 2^30. The logarithms require a positive value.
 
 <div id="bits-power_of_two--fn-family-ceil_log2"></div>

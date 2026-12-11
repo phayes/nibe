@@ -5,10 +5,10 @@
 //! vectors, so `m * v` takes a vector from frame coordinates to the space of
 //! the inputs, and `transpose(m) * v` goes the other way. The frames are
 //! [right-handed](https://en.wikipedia.org/wiki/Right-hand_rule) rotations, with `cross(m[0], m[1])` equal to `m[2]`, except a
-//! `tangent_frame` with negative handedness, which is mirrored.
+//! [`tangent_frame`] with negative handedness, which is mirrored.
 //!
 //! When the second direction is parallel to the first, or shorter than 2^-51
-//! (about 4.4e-16), the frame functions fall back to `orthonormal_basis`, so
+//! (about 4.4e-16), the frame functions fall back to [`orthonormal_basis`], so
 //! the result is always a valid frame. The fallback is not continuous: frames on either side of it can
 //! differ by any turn about the first direction.
 
@@ -73,15 +73,17 @@ fn perpendicular_toward(axis: vec3f, reference: vec3f) -> vec3f {
 /// When `reference` is shorter than 2^-51, about 4.4e-16, or within about
 /// 0.056° of `tangent` or `-tangent` (an angle whose sine is below 2^-10), the
 /// second and third columns are the first two columns of
-/// `orthonormal_basis(tangent)` instead. Near either bound, rounding decides
-/// which result is returned.
+/// [`orthonormal_basis(tangent)`](nibe_gpu::transforms::frame::orthonormal_basis)
+/// instead. Near either bound, rounding decides which result is returned.
 ///
 /// Requires a unit-length `tangent`, accurate to a few ULP. The columns are
 /// then unit length and perpendicular to within a few ULP. Outside the fallback
 /// range, the second column is within about 2^-13 radians of the exact direction.
 ///
 /// For frames along a curve that should not twist from one sample to the next,
-/// see `rotation_minimizing_step` in `nibe_gpu::curve::frame`.
+/// see
+/// [`rotation_minimizing_step`](nibe_gpu::curve::frame::rotation_minimizing_step)
+/// in `nibe_gpu::curve::frame`.
 @must_use
 public fn frame_from_tangent(tangent: vec3f, reference: vec3f) -> mat3x3f {
     let toward = perpendicular_toward(tangent, reference);
@@ -101,7 +103,9 @@ public fn frame_from_tangent(tangent: vec3f, reference: vec3f) -> mat3x3f {
 ///
 /// When `tangent.xyz` is shorter than 2^-51, about 4.4e-16, or within about
 /// 0.056° of `normal` or `-normal` (an angle whose sine is below 2^-10), the
-/// tangent is the first column of `orthonormal_basis(normal)` instead.
+/// tangent is the first column of
+/// [`orthonormal_basis(normal)`](nibe_gpu::transforms::frame::orthonormal_basis)
+/// instead.
 ///
 /// Requires a unit-length `normal`, accurate to a few ULP. The columns are unit
 /// length and perpendicular to within a few ULP. With a negative `w` the frame
@@ -126,7 +130,7 @@ public fn tangent_frame(normal: vec3f, tangent: vec4f) -> mat3x3f {
 ///
 /// When `up` is shorter than 2^-51, about 4.4e-16, or within about 0.056° of
 /// `forward` or `-forward` (an angle whose sine is below 2^-10), the up and
-/// right columns are the first two columns of `orthonormal_basis` of the
+/// right columns are the first two columns of [`orthonormal_basis`] of the
 /// forward direction instead.
 ///
 /// Requires a `forward` with length of at least 2^-51, about 4.4e-16. The

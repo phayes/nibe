@@ -10,12 +10,14 @@
 //!
 //! ### Search an array
 //!
-//! Start with `sorted_search_begin(start, end)`, where `start` is the first
+//! Start with
+//! [`sorted_search_begin(start, end)`](nibe_gpu::collections::search::sorted_search_begin),
+//! where `start` is the first
 //! index to search and `end` is one past the last. Keep the returned state in
-//! a local variable. Until `sorted_search_done` returns `true`, get the next
-//! index with `sorted_search_probe`, load its key, and pass that key to a step
-//! function. Always save the state returned by the step. Once the search is
-//! finished, `sorted_search_result` gives the result index.
+//! a local variable. Until [`sorted_search_done`] returns `true`, get the next
+//! index with [`sorted_search_probe`], load its key, and pass that key to a
+//! step function. Always save the state returned by the step. Once the search
+//! is finished, [`sorted_search_result`] gives the result index.
 //!
 //! This example checks whether a sorted buffer contains a value. It uses a
 //! lower-bound search to find the first key greater than or equal to `value`,
@@ -64,9 +66,10 @@
 //! For keys sorted from smallest to largest, choose the step function according
 //! to where you want equal keys to fall:
 //!
-//! - `sorted_search_lower_step_u32` finds the first key greater than or equal
-//!   to the value. Its result is the insertion position before any equal keys.
-//! - `sorted_search_upper_step_u32` finds the first key greater than the value.
+//! - [`sorted_search_lower_step_u32`] finds the first key greater than or
+//!   equal to the value. Its result is the insertion position before any equal
+//!   keys.
+//! - [`sorted_search_upper_step_u32`] finds the first key greater than the value.
 //!   Its result is the insertion position after any equal keys.
 //!
 //! Use the same search value and the same kind of step throughout a search.
@@ -141,7 +144,9 @@
 //!
 //! ### Supply a custom comparison
 //!
-//! Use `sorted_search_step(search, before)` for descending keys, keys with
+//! Use
+//! [`sorted_search_step(search, before)`](nibe_gpu::collections::search::sorted_search_step)
+//! for descending keys, keys with
 //! multiple fields, or another ordering. Set `before` to `true` when the
 //! probed key belongs before the boundary you want. Across the searched range,
 //! this comparison must be `true` for an initial portion and `false` for the
@@ -149,7 +154,7 @@
 //! index, or `end` if every comparison is `true`.
 //!
 //! For keys sorted from largest to smallest, replace the lower-bound step in
-//! the first example with the following, and import `sorted_search_step`:
+//! the first example with the following, and import [`sorted_search_step`]:
 //!
 //! ```wesl
 //! search = sorted_search_step(search, keys[at] > value);
@@ -166,7 +171,8 @@
 //! ### Plan repeated searches
 //!
 //! The number of probes depends only on the range length.
-//! `sorted_search_probe_count(end - start)` gives the exact
+//! [`sorted_search_probe_count(end - start)`](nibe_gpu::collections::search::sorted_search_probe_count)
+//! gives the exact
 //! count: zero for an empty range, otherwise
 //! $`\lceil \log_2(end - start) \rceil + 1`$, up to a maximum of `33`.
 //! For example, searching eight keys always takes four probes. You can replace
@@ -182,9 +188,9 @@
 // Provenance: original Nibe implementation of binary search.
 
 /// State for a search over a range of key indices.
-/// Create it with `sorted_search_begin`, save the state returned by each step,
-/// and read the completed result with `sorted_search_result`. Access the state
-/// through these functions.
+/// Create it with [`sorted_search_begin`], save the state returned by each
+/// step, and read the completed result with [`sorted_search_result`]. Access
+/// the state through these functions.
 public struct SortedSearch {
     // Start of the remaining search window; the result when finished.
     base: u32,
@@ -204,11 +210,11 @@ public struct SortedSearch {
 }
 
 /// Returns the exact number of probes needed to search `count` keys.
-/// Pass `end - start` for a range created with `sorted_search_begin`.
+/// Pass `end - start` for a range created with [`sorted_search_begin`].
 /// The count is `0` for an empty range, otherwise
 /// $`\lceil \log_2 \text{count} \rceil + 1`$, and never exceeds `33`.
 ///
-/// After this many steps, `sorted_search_done` is `true`, regardless of the
+/// After this many steps, [`sorted_search_done`] is `true`, regardless of the
 /// keys or comparison results.
 ///
 @must_use public fn sorted_search_probe_count(count: u32) -> u32 {
@@ -224,14 +230,17 @@ public struct SortedSearch {
 /// Returns the index of the key to load for the next step. The index is at
 /// least the original `start` and less than the original `end`.
 ///
-/// Requires `sorted_search_done(search)` to be `false`.
+/// Requires
+/// [`sorted_search_done(search)`](nibe_gpu::collections::search::sorted_search_done)
+/// to be `false`.
 ///
 @must_use public fn sorted_search_probe(search: SortedSearch) -> u32 {
     return search.base + search.size / 2u;
 }
 
 /// Returns the next search state after comparing the key at
-/// `sorted_search_probe(search)`. Pass `before = true` to place the boundary
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe).
+/// Pass `before = true` to place the boundary
 /// after that key, or `false` to place it at or before that key.
 ///
 /// Use this for custom comparisons, such as descending order or keys with
@@ -239,7 +248,9 @@ public struct SortedSearch {
 /// range and `false` for the rest. The completed result is the first `false`
 /// index, or `end` if every comparison is `true`.
 ///
-/// Requires `sorted_search_done(search)` to be `false`.
+/// Requires
+/// [`sorted_search_done(search)`](nibe_gpu::collections::search::sorted_search_done)
+/// to be `false`.
 ///
 @must_use public fn sorted_search_step(search: SortedSearch, before: bool) -> SortedSearch {
     let half = search.size / 2u;
@@ -260,14 +271,18 @@ public struct SortedSearch {
 /// search. If its result is greater than `start`, subtract one to get that
 /// key's index. Otherwise, no such key exists in the range.
 ///
-/// Requires `sorted_search_done(search)` to be `true`.
+/// Requires
+/// [`sorted_search_done(search)`](nibe_gpu::collections::search::sorted_search_done)
+/// to be `true`.
 ///
 @must_use public fn sorted_search_result(search: SortedSearch) -> u32 {
     return search.base;
 }
 
 /// Returns the next state of a search for the first key greater than or equal
-/// to `value`. Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// to `value`. Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,
@@ -281,7 +296,9 @@ public fn sorted_search_lower_step_u32(search: SortedSearch, key: u32, value: u3
 }
 
 /// Returns the next state of a search for the first key greater than `value`.
-/// Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,
@@ -295,7 +312,9 @@ public fn sorted_search_upper_step_u32(search: SortedSearch, key: u32, value: u3
 }
 
 /// Returns the next state of a search for the first key greater than or equal
-/// to `value`. Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// to `value`. Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,
@@ -309,7 +328,9 @@ public fn sorted_search_lower_step_i32(search: SortedSearch, key: i32, value: i3
 }
 
 /// Returns the next state of a search for the first key greater than `value`.
-/// Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,
@@ -323,7 +344,9 @@ public fn sorted_search_upper_step_i32(search: SortedSearch, key: i32, value: i3
 }
 
 /// Returns the next state of a search for the first key greater than or equal
-/// to `value`. Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// to `value`. Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,
@@ -344,7 +367,9 @@ public fn sorted_search_lower_step_f32(search: SortedSearch, key: f32, value: f3
 }
 
 /// Returns the next state of a search for the first key greater than `value`.
-/// Pass the key loaded at `sorted_search_probe(search)` as `key`.
+/// Pass the key loaded at
+/// [`sorted_search_probe(search)`](nibe_gpu::collections::search::sorted_search_probe)
+/// as `key`.
 /// The completed search returns `end` if no key qualifies.
 ///
 /// Requires an unfinished search and keys sorted from smallest to largest,

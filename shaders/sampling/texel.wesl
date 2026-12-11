@@ -13,17 +13,17 @@
 //! in texels. Texel `i` covers the texel coordinates from `i` to `i + 1`, so its
 //! centre is at `i + 0.5`. These are the conventions WebGPU samplers use.
 //!
-//! - `uv_to_texel` and `texel_to_uv` convert between the two.
-//! - `texel_centre_uv` gives the UV of a texel's centre, where sampling
+//! - [`uv_to_texel`] and [`texel_to_uv`] convert between the two.
+//! - [`texel_centre_uv`] gives the UV of a texel's centre, where sampling
 //!   returns that texel without blending in its neighbours.
-//! - `nearest_texel` gives the index of the texel that contains a UV, the one
+//! - [`nearest_texel`] gives the index of the texel that contains a UV, the one
 //!   nearest filtering picks.
 //!
 //! ### Mip levels
 //!
 //! Each mip level halves the size of the previous one, rounding down, until
-//! every axis is one texel. `mip_level_dims` gives the size of one level, and
-//! `mip_count` gives the number of levels in a full mip chain.
+//! every axis is one texel. [`mip_level_dims`] gives the size of one level,
+//! and [`mip_count`] gives the number of levels in a full mip chain.
 //!
 //! - The `_3d` forms are for 3D textures, whose depth halves with the other
 //!   axes.
@@ -37,20 +37,21 @@
 //! These functions apply the same rule to the UV itself, so you can choose the
 //! rule per call. On each axis:
 //!
-//! - `repeat_uv` tiles the texture, connecting each edge to the opposite edge.
-//! - `mirror_repeat_uv` tiles the texture with every other copy flipped.
-//! - `clamp_to_edge_uv` keeps the UV within half a texel of the edges, so
+//! - [`repeat_uv`] tiles the texture, connecting each edge to the opposite
+//!   edge.
+//! - [`mirror_repeat_uv`] tiles the texture with every other copy flipped.
+//! - [`clamp_to_edge_uv`] keeps the UV within half a texel of the edges, so
 //!   linear filtering reads only the edge texel there.
 //!
 //! The results stay inside the texture, but filtering can reach beyond them:
 //!
 //! - Nearest filtering reads the adjusted UV the same way regardless of the
 //!   sampler's address mode.
-//! - Linear filtering at the mip level sized by `dims` reads `clamp_to_edge_uv`
-//!   results the same way for any sampler: they stop at edge texel centres.
-//!   Wrapped UVs can still blend across an edge using the sampler's address
-//!   mode. For example, `repeat_uv` with a clamp-to-edge sampler does not
-//!   blend across the seam as a repeat sampler does.
+//! - Linear filtering at the mip level sized by `dims` reads
+//!   [`clamp_to_edge_uv`] results the same way for any sampler: they stop at
+//!   edge texel centres. Wrapped UVs can still blend across an edge using the
+//!   sampler's address mode. For example, [`repeat_uv`] with a clamp-to-edge
+//!   sampler does not blend across the seam as a repeat sampler does.
 //! - Coarser mip levels, anisotropic filtering, and blending between mip
 //!   levels can reach past an edge even after `clamp_to_edge_uv`. The sampler's
 //!   address mode still applies there.
@@ -60,15 +61,19 @@
 //! `textureSampleGrad` with these results instead.
 //!
 //! To offset a UV, for example by a whole texel to read a neighbour, add the
-//! offset before calling `repeat_uv` or `mirror_repeat_uv`, never to the
+//! offset before calling [`repeat_uv`] or [`mirror_repeat_uv`], never to the
 //! wrapped result. An offset added afterwards can leave the texture, and in a
 //! flipped copy it moves the wrong way.
 //!
 //! These functions adjust one UV. For filtering by hand, apply the address
-//! mode to each integer texel index instead, with `wrap_index`,
-//! `mirror_index` or `clamp_index` from `nibe_gpu::memory::stride`, so that
-//! each tap at an edge reads the right texel. That module also has
-//! `reflect_index` and `mirror_clamp_index`.
+//! mode to each integer texel index instead, with
+//! [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+//! [`mirror_index`](nibe_gpu::memory::stride::mirror_index) or
+//! [`clamp_index`](nibe_gpu::memory::stride::clamp_index) from
+//! `nibe_gpu::memory::stride`, so that each tap at an edge reads the right
+//! texel. That module also has
+//! [`reflect_index`](nibe_gpu::memory::stride::reflect_index) and
+//! [`mirror_clamp_index`](nibe_gpu::memory::stride::mirror_clamp_index).
 //!
 //! This example repeats one tile of a texture atlas across a surface. Clamping
 //! inside the tile keeps linear filtering from blending in texels of the
@@ -112,7 +117,7 @@ const below_one = 0.99999994;
 }
 
 /// Returns the UV of the continuous texel coordinate `texel` in a texture of
-/// `dims` texels: `texel / dims`. This reverses `uv_to_texel_1d`.
+/// `dims` texels: `texel / dims`. This reverses [`uv_to_texel_1d`].
 ///
 /// Every component of `dims` must be positive. It is converted to `f32` first,
 /// which is exact up to 2^24.
@@ -130,7 +135,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive. An `index` at or beyond `dims`
 /// gives the UV of that texel's centre outside the texture, above `1`. For
 /// indices below `dims`, with up to 2^20 texels on each axis,
-/// `nearest_texel_1d` maps the result back to `index`.
+/// [`nearest_texel_1d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
 /// @variant type=f32
@@ -142,8 +147,11 @@ const below_one = 0.99999994;
 /// texels, the texel that nearest filtering reads: `floor(uv * dims)`.
 ///
 /// A UV outside the range `0` to `1` gives an index outside the texture, which
-/// can be negative. Pass it to `wrap_index`, `mirror_index` or `clamp_index`
-/// in `nibe_gpu::memory::stride` to apply an address mode.
+/// can be negative. Pass it to
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+/// [`mirror_index`](nibe_gpu::memory::stride::mirror_index) or
+/// [`clamp_index`](nibe_gpu::memory::stride::clamp_index) in
+/// `nibe_gpu::memory::stride` to apply an address mode.
 ///
 /// `uv * dims` must be at least -2^31 and less than 2^31 in every component.
 /// It is rounded to `f32`, so a UV within rounding of the edge between two
@@ -164,10 +172,11 @@ const below_one = 0.99999994;
 /// gives `0`. A `uv` just below a whole number can give the largest `f32`
 /// below `1`, `0.99999994`.
 ///
-/// With up to 2^20 texels on each axis, `nearest_texel_1d` of the
+/// With up to 2^20 texels on each axis, [`nearest_texel_1d`] of the
 /// result is inside the texture when multiplication rounds to nearest. WGSL
 /// also allows rounding up, which can give `dims` for a size that isn't a power
-/// of two. For an index that is always inside, apply `wrap_index` from
+/// of two. For an index that is always inside, apply
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index) from
 /// `nibe_gpu::memory::stride` to the integer texel from
 /// `nearest_texel_1d` instead.
 ///
@@ -187,13 +196,14 @@ const below_one = 0.99999994;
 /// An odd whole number, where the result would be `1`, gives the largest `f32`
 /// below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 /// and its nearest texel stays inside the texture under the same conditions,
-/// as for `repeat_uv_1d`.
+/// as for [`repeat_uv_1d`].
 ///
 /// A UV exactly on the edge between two texels in a flipped copy maps to the
-/// edge between their mirror images. `nearest_texel_1d` of the
+/// edge between their mirror images. [`nearest_texel_1d`] of the
 /// result then picks the texel after that edge, one more than integer
 /// mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-/// but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+/// but [`mirror_index`](nibe_gpu::memory::stride::mirror_index) of texel `5`
+/// gives `2`. For exact nearest addressing,
 /// apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 /// from `nearest_texel_1d` instead.
 ///
@@ -216,7 +226,7 @@ const below_one = 0.99999994;
 /// outside the texture. An axis of one texel always gives `0.5`.
 ///
 /// Every component of `dims` must be positive. With up to 2^20 texels on each
-/// axis, `nearest_texel_1d` of the result is inside the texture.
+/// axis, [`nearest_texel_1d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
 /// @variant type=f32
@@ -230,8 +240,8 @@ const below_one = 0.99999994;
 /// rounding down, and stops at one texel.
 ///
 /// Every component of `dims` must be positive, and `level` must be less than
-/// `32`. Levels past the last level of a full chain, as `mip_count_1d`
-/// counts it, give one texel on every axis.
+/// `32`. Levels past the last level of a full chain, as
+/// [`mip_count_1d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
 /// @variant type=u32
@@ -266,7 +276,7 @@ const below_one = 0.99999994;
 }
 
 /// Returns the UV of the continuous texel coordinate `texel` in a texture of
-/// `dims` texels: `texel / dims`. This reverses `uv_to_texel_2d`.
+/// `dims` texels: `texel / dims`. This reverses [`uv_to_texel_2d`].
 ///
 /// Every component of `dims` must be positive. It is converted to `f32` first,
 /// which is exact up to 2^24.
@@ -284,7 +294,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive. An `index` at or beyond `dims`
 /// gives the UV of that texel's centre outside the texture, above `1`. For
 /// indices below `dims`, with up to 2^20 texels on each axis,
-/// `nearest_texel_2d` maps the result back to `index`.
+/// [`nearest_texel_2d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
 /// @variant type=vec2f
@@ -296,8 +306,11 @@ const below_one = 0.99999994;
 /// texels, the texel that nearest filtering reads: `floor(uv * dims)`.
 ///
 /// A UV outside the range `0` to `1` gives an index outside the texture, which
-/// can be negative. Pass it to `wrap_index`, `mirror_index` or `clamp_index`
-/// in `nibe_gpu::memory::stride` to apply an address mode.
+/// can be negative. Pass it to
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+/// [`mirror_index`](nibe_gpu::memory::stride::mirror_index) or
+/// [`clamp_index`](nibe_gpu::memory::stride::clamp_index) in
+/// `nibe_gpu::memory::stride` to apply an address mode.
 ///
 /// `uv * dims` must be at least -2^31 and less than 2^31 in every component.
 /// It is rounded to `f32`, so a UV within rounding of the edge between two
@@ -318,10 +331,11 @@ const below_one = 0.99999994;
 /// gives `0`. A `uv` just below a whole number can give the largest `f32`
 /// below `1`, `0.99999994`.
 ///
-/// With up to 2^20 texels on each axis, `nearest_texel_2d` of the
+/// With up to 2^20 texels on each axis, [`nearest_texel_2d`] of the
 /// result is inside the texture when multiplication rounds to nearest. WGSL
 /// also allows rounding up, which can give `dims` for a size that isn't a power
-/// of two. For an index that is always inside, apply `wrap_index` from
+/// of two. For an index that is always inside, apply
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index) from
 /// `nibe_gpu::memory::stride` to the integer texel from
 /// `nearest_texel_2d` instead.
 ///
@@ -341,13 +355,14 @@ const below_one = 0.99999994;
 /// An odd whole number, where the result would be `1`, gives the largest `f32`
 /// below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 /// and its nearest texel stays inside the texture under the same conditions,
-/// as for `repeat_uv_2d`.
+/// as for [`repeat_uv_2d`].
 ///
 /// A UV exactly on the edge between two texels in a flipped copy maps to the
-/// edge between their mirror images. `nearest_texel_2d` of the
+/// edge between their mirror images. [`nearest_texel_2d`] of the
 /// result then picks the texel after that edge, one more than integer
 /// mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-/// but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+/// but [`mirror_index`](nibe_gpu::memory::stride::mirror_index) of texel `5`
+/// gives `2`. For exact nearest addressing,
 /// apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 /// from `nearest_texel_2d` instead.
 ///
@@ -370,7 +385,7 @@ const below_one = 0.99999994;
 /// outside the texture. An axis of one texel always gives `0.5`.
 ///
 /// Every component of `dims` must be positive. With up to 2^20 texels on each
-/// axis, `nearest_texel_2d` of the result is inside the texture.
+/// axis, [`nearest_texel_2d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
 /// @variant type=vec2f
@@ -384,8 +399,8 @@ const below_one = 0.99999994;
 /// rounding down, and stops at one texel.
 ///
 /// Every component of `dims` must be positive, and `level` must be less than
-/// `32`. Levels past the last level of a full chain, as `mip_count_2d`
-/// counts it, give one texel on every axis.
+/// `32`. Levels past the last level of a full chain, as
+/// [`mip_count_2d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
 /// @variant type=vec2u
@@ -420,7 +435,7 @@ const below_one = 0.99999994;
 }
 
 /// Returns the UV of the continuous texel coordinate `texel` in a texture of
-/// `dims` texels: `texel / dims`. This reverses `uv_to_texel_3d`.
+/// `dims` texels: `texel / dims`. This reverses [`uv_to_texel_3d`].
 ///
 /// Every component of `dims` must be positive. It is converted to `f32` first,
 /// which is exact up to 2^24.
@@ -438,7 +453,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive. An `index` at or beyond `dims`
 /// gives the UV of that texel's centre outside the texture, above `1`. For
 /// indices below `dims`, with up to 2^20 texels on each axis,
-/// `nearest_texel_3d` maps the result back to `index`.
+/// [`nearest_texel_3d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
 /// @variant type=vec3f
@@ -450,8 +465,11 @@ const below_one = 0.99999994;
 /// texels, the texel that nearest filtering reads: `floor(uv * dims)`.
 ///
 /// A UV outside the range `0` to `1` gives an index outside the texture, which
-/// can be negative. Pass it to `wrap_index`, `mirror_index` or `clamp_index`
-/// in `nibe_gpu::memory::stride` to apply an address mode.
+/// can be negative. Pass it to
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+/// [`mirror_index`](nibe_gpu::memory::stride::mirror_index) or
+/// [`clamp_index`](nibe_gpu::memory::stride::clamp_index) in
+/// `nibe_gpu::memory::stride` to apply an address mode.
 ///
 /// `uv * dims` must be at least -2^31 and less than 2^31 in every component.
 /// It is rounded to `f32`, so a UV within rounding of the edge between two
@@ -472,10 +490,11 @@ const below_one = 0.99999994;
 /// gives `0`. A `uv` just below a whole number can give the largest `f32`
 /// below `1`, `0.99999994`.
 ///
-/// With up to 2^20 texels on each axis, `nearest_texel_3d` of the
+/// With up to 2^20 texels on each axis, [`nearest_texel_3d`] of the
 /// result is inside the texture when multiplication rounds to nearest. WGSL
 /// also allows rounding up, which can give `dims` for a size that isn't a power
-/// of two. For an index that is always inside, apply `wrap_index` from
+/// of two. For an index that is always inside, apply
+/// [`wrap_index`](nibe_gpu::memory::stride::wrap_index) from
 /// `nibe_gpu::memory::stride` to the integer texel from
 /// `nearest_texel_3d` instead.
 ///
@@ -495,13 +514,14 @@ const below_one = 0.99999994;
 /// An odd whole number, where the result would be `1`, gives the largest `f32`
 /// below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 /// and its nearest texel stays inside the texture under the same conditions,
-/// as for `repeat_uv_3d`.
+/// as for [`repeat_uv_3d`].
 ///
 /// A UV exactly on the edge between two texels in a flipped copy maps to the
-/// edge between their mirror images. `nearest_texel_3d` of the
+/// edge between their mirror images. [`nearest_texel_3d`] of the
 /// result then picks the texel after that edge, one more than integer
 /// mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-/// but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+/// but [`mirror_index`](nibe_gpu::memory::stride::mirror_index) of texel `5`
+/// gives `2`. For exact nearest addressing,
 /// apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 /// from `nearest_texel_3d` instead.
 ///
@@ -524,7 +544,7 @@ const below_one = 0.99999994;
 /// outside the texture. An axis of one texel always gives `0.5`.
 ///
 /// Every component of `dims` must be positive. With up to 2^20 texels on each
-/// axis, `nearest_texel_3d` of the result is inside the texture.
+/// axis, [`nearest_texel_3d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
 /// @variant type=vec3f
@@ -538,8 +558,8 @@ const below_one = 0.99999994;
 /// rounding down, and stops at one texel.
 ///
 /// Every component of `dims` must be positive, and `level` must be less than
-/// `32`. Levels past the last level of a full chain, as `mip_count_3d`
-/// counts it, give one texel on every axis.
+/// `32`. Levels past the last level of a full chain, as
+/// [`mip_count_3d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
 /// @variant type=vec3u

@@ -2,19 +2,23 @@
 //! imaginary part, so `vec2f(3.0, 4.0)` is 3 + 4i.
 //!
 //! A `mat2x2f`, `mat3x2f` or `mat4x2f` holds two, three or four complex numbers,
-//! one per column, so `m[i]` is the number at index `i`. The `conj`, `mul`, `div`
-//! and `abs` families work on each column separately, `complex_scale`
-//! multiplies every column by one complex number, and `complex_dot` is the
+//! one per column, so `m[i]` is the number at index `i`. The
+//! [`conj`](nibe_gpu::math::complex::complex_conj),
+//! [`mul`](nibe_gpu::math::complex::complex_mul),
+//! [`div`](nibe_gpu::math::complex::complex_div)
+//! and [`abs`](nibe_gpu::math::complex::complex_abs) families work on each
+//! column separately, [`complex_scale`]
+//! multiplies every column by one complex number, and [`complex_dot`] is the
 //! [Hermitian inner product](https://en.wikipedia.org/wiki/Sesquilinear_form) of two such matrices.
 //!
 //!  Beware that `a * b` on two `vec2f` values multiplies component by component, and on two matrices is a
-//! real matrix product; use `complex_mul` for complex products. `dot(z, z)` is |z|².
+//! real matrix product; use [`complex_mul`] for complex products. `dot(z, z)` is |z|².
 //!
-//! Angles are in [radians](https://en.wikipedia.org/wiki/Radian). `complex_arg` returns an angle from -π to π, and
-//! `complex_log`, `complex_sqrt` and `complex_pow` return [principal values](https://en.wikipedia.org/wiki/Principal_value), with
+//! Angles are in [radians](https://en.wikipedia.org/wiki/Radian). [`complex_arg`] returns an angle from -π to π, and
+//! [`complex_log`], [`complex_sqrt`] and [`complex_pow`] return [principal values](https://en.wikipedia.org/wiki/Principal_value), with
 //! the [branch cut](https://en.wikipedia.org/wiki/Branch_point#Branch_cuts) along the negative real axis.
 //!
-//! `complex_root_of_unity` gives the [twiddle factors](https://en.wikipedia.org/wiki/Twiddle_factor) of a [Fourier transform](https://en.wikipedia.org/wiki/Discrete_Fourier_transform).
+//! [`complex_root_of_unity`] gives the [twiddle factors](https://en.wikipedia.org/wiki/Twiddle_factor) of a [Fourier transform](https://en.wikipedia.org/wiki/Discrete_Fourier_transform).
 //!
 //! ```wesl
 //! import nibe_gpu::math::complex::{complex_conj_vec2f, complex_mul_vec2f, complex_root_of_unity};
@@ -153,8 +157,9 @@ public fn complex_div_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ t.wgs
 {%- endif %}
 ///
 /// Avoids overflow and underflow from squaring very large or
-/// very small components. This is `hypot` from `nibe_gpu::math::float::stable`
-/// applied to the real and imaginary parts; its requirements, accuracy and
+/// very small components. This is
+/// [`hypot`](nibe_gpu::math::float::stable::hypot) from
+/// `nibe_gpu::math::float::stable` applied to the real and imaginary parts; its requirements, accuracy and
 /// known issue apply.
 ///
 {{ variant("complex_abs", type=t) }}
@@ -181,7 +186,8 @@ public fn complex_scale_{{ t.name }}(m: {{ t.wgsl }}, w: vec2f) -> {{ t.wgsl }} 
 {% for t in complex_types if t.name != "vec2f" %}
 
 /// Returns the Hermitian inner product of `a` and `b`: the sum over columns of
-/// `complex_conj_vec2f(a[i])` times `b[i]`.
+/// [`complex_conj_vec2f(a[i])`](nibe_gpu::math::complex::complex_conj_vec2f)
+/// times `b[i]`.
 ///
 /// `complex_dot` of a matrix with itself is, mathematically, the sum of the
 /// squared magnitudes of its columns, with a zero imaginary part. The computed
@@ -246,7 +252,7 @@ public fn complex_arg(z: vec2f) -> f32 {
 ///
 /// WGSL bounds the error of `sin` and `cos` to 2^-11 (about 4.9e-4) for angles
 /// from -π to π, and gives no bound outside that range.
-/// For the angles of a Fourier transform, `complex_root_of_unity`
+/// For the angles of a Fourier transform, [`complex_root_of_unity`]
 /// stays inside the bounded range for every input.
 @must_use
 public fn complex_from_angle(angle: f32) -> vec2f {
@@ -269,16 +275,19 @@ public fn complex_from_polar(r: f32, angle: f32) -> vec2f {
 /// Returns `z` as a 2×2 real matrix, with columns `(z.x, z.y)` and
 /// `(-z.y, z.x)`.
 ///
-/// Multiplying the matrix by a `vec2f` gives `complex_mul_vec2f(z, v)`, and
-/// multiplying it by a matrix of complex numbers gives `complex_scale(m, z)`.
-/// For a unit `z` it is the rotation matrix for the angle `complex_arg(z)`.
+/// Multiplying the matrix by a `vec2f` gives
+/// [`complex_mul_vec2f(z, v)`](nibe_gpu::math::complex::complex_mul_vec2f), and
+/// multiplying it by a matrix of complex numbers gives
+/// [`complex_scale(m, z)`](nibe_gpu::math::complex::complex_scale).
+/// For a unit `z` it is the rotation matrix for the angle
+/// [`complex_arg(z)`](nibe_gpu::math::complex::complex_arg).
 @must_use
 public fn complex_to_real_matrix(z: vec2f) -> mat2x2f {
     return mat2x2f(z, vec2f(-z.y, z.x));
 }
 
-/// Returns `e` raised to the complex power `z`: `exp(z.x)` times the unit
-/// complex number at `z.y` radians.
+/// Returns [`e`](nibe_gpu::math::consts::e) raised to the complex power `z`:
+/// `exp(z.x)` times the unit complex number at `z.y` radians.
 ///
 /// Requires `z.x` no larger than 88, so that `exp(z.x)` stays finite. For
 /// `z.x` from -87 to 88 and `z.y` from -π to π, each component is within about
@@ -290,13 +299,14 @@ public fn complex_exp(z: vec2f) -> vec2f {
 }
 
 /// Returns the principal natural logarithm of `z`: `log(|z|)` as the real part
-/// and `complex_arg(z)` as the imaginary part.
+/// and [`complex_arg(z)`](nibe_gpu::math::complex::complex_arg) as the
+/// imaginary part.
 ///
 /// Requires a nonzero `z`.
 ///
 /// Accuracy:
 ///
-/// - The imaginary part has the accuracy of `complex_arg`, under the same
+/// - The imaginary part has the accuracy of [`complex_arg`], under the same
 ///   conditions.
 /// - For |z| from 0.5 to 2, the real part's absolute error is at most about
 ///   2^-20.
@@ -353,10 +363,10 @@ public fn complex_sqrt(z: vec2f) -> vec2f {
 }
 
 /// Returns the principal value of `z` raised to the real power `p`,
-/// `complex_exp(p * complex_log(z))`.
+/// [`complex_exp(p * complex_log(z))`](nibe_gpu::math::complex::complex_exp).
 ///
 /// Returns zero for zero `z` with positive `p`. Otherwise requires the input
-/// domain of `complex_log`, and both components of `p * complex_log(z)` to be
+/// domain of [`complex_log`], and both components of `p * complex_log(z)` to be
 /// finite, with the real part no larger than 88.
 ///
 /// The error grows with |p|: relative to |z|^p, each component is within about
@@ -378,7 +388,7 @@ public fn complex_pow(z: vec2f, p: f32) -> vec2f {
 /// number at angle 2π·k/n radians.
 ///
 /// A forward Fourier transform multiplies by the conjugate,
-/// `complex_conj_vec2f(complex_root_of_unity(k, n))`.
+/// [`complex_conj_vec2f(complex_root_of_unity(k, n))`](nibe_gpu::math::complex::complex_conj_vec2f).
 ///
 /// Requires `n` from 1 to 2^29. Any `k` is accepted and is taken modulo `n`.
 ///

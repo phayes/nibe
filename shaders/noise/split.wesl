@@ -9,11 +9,11 @@
 //! `nibe_gpu::noise::cellular` and `nibe_gpu::noise::fractal` accept split
 //! coordinates directly.
 //!
-//! - Build one from a small position with `split_from`, or from a cell you
-//!   already know plus a local offset with `split_from_parts`.
-//! - Move it with `split_translate`, mirror it with `split_negate`, and double
-//!   it exactly with `split_double`, as for each octave of a [fractal sum](https://en.wikipedia.org/wiki/Fractional_Brownian_motion).
-//! - Convert back with `split_to`, which rounds to `f32`.
+//! - Build one from a small position with [`split_from`], or from a cell you
+//!   already know plus a local offset with [`split_from_parts`].
+//! - Move it with [`split_translate`], mirror it with [`split_negate`], and
+//!   double it exactly with [`split_double`], as for each octave of a [fractal sum](https://en.wikipedia.org/wiki/Fractional_Brownian_motion).
+//! - Convert back with [`split_to`], which rounds to `f32`.
 //!
 //! ```wesl
 //! import nibe_gpu::noise::split::{Split_vec2f, split_double_vec2f, split_from_parts_vec2f, split_translate_vec2f};
@@ -80,7 +80,7 @@ public struct Split_vec2f {
 ///
 /// Requires `position` whose floor is in the `i32` range and below the
 /// `i32` maximum in every component. The position `cell + fraction` is within
-/// 2^-23 of `position`, as `split_from_parts` describes.
+/// 2^-23 of `position`, as [`split_from_parts`] describes.
 ///
 /// Positions far from the origin have already lost detail as `f32` values.
 /// To keep it, build the coordinate from a cell and a local offset with
@@ -204,7 +204,7 @@ public struct Split_vec3f {
 ///
 /// Requires `position` whose floor is in the `i32` range and below the
 /// `i32` maximum in every component. The position `cell + fraction` is within
-/// 2^-23 of `position`, as `split_from_parts` describes.
+/// 2^-23 of `position`, as [`split_from_parts`] describes.
 ///
 /// Positions far from the origin have already lost detail as `f32` values.
 /// To keep it, build the coordinate from a cell and a local offset with

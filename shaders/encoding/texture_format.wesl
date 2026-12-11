@@ -43,7 +43,8 @@
 //! }
 //! ```
 //!
-//! For other unorm layouts, use `pack_unorm_vec4f` from
+//! For other unorm layouts, use
+//! [`pack_unorm_vec4f`](nibe_gpu::encoding::quantize::pack_unorm_vec4f) from
 //! `nibe_gpu::encoding::quantize`, or WGSL's `pack4x8unorm` for `rgba8unorm`.
 
 import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
@@ -58,8 +59,9 @@ import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
 /// Each channel is first clamped to [0, 65408], the format's largest value.
 /// The exponent is the smallest one at which the largest channel fits, and every
 /// channel is rounded to the nearest multiple of $`2^{e - 24}`$, with ties
-/// rounding up, as `quantize_unorm` does. Rounding is exact and doesn't depend on
-/// the GPU or compiler settings.
+/// rounding up, as
+/// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm) does.
+/// Rounding is exact and doesn't depend on the GPU or compiler settings.
 ///
 /// The channels share one step size, so a channel much smaller than the largest
 /// keeps few significant bits. Each stored channel is within
@@ -68,8 +70,8 @@ import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
 /// gives `0`, and one exactly half a step gives `1`.
 ///
 /// For example, `vec3f(1.0)` gives `0x84020100u`. Use
-/// `unpack_rgb9e5ufloat_vec3f` to convert the word back; for channels whose
-/// sizes differ widely, `pack_rg11b10ufloat_vec3f` keeps more precision.
+/// [`unpack_rgb9e5ufloat_vec3f`] to convert the word back; for channels whose
+/// sizes differ widely, [`pack_rg11b10ufloat_vec3f`] keeps more precision.
 ///
 /// @family pack_rgb9e5ufloat
 /// @variant type=vec3f
@@ -96,7 +98,7 @@ import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
 
 /// Returns the colour stored in the `rgb9e5ufloat` word `packed`.
 ///
-/// Reads the layout that `pack_rgb9e5ufloat_vec3f` writes: red in bits 0 to 8,
+/// Reads the layout that [`pack_rgb9e5ufloat_vec3f`] writes: red in bits 0 to 8,
 /// green in bits 9 to 17, blue in bits 18 to 26, and the shared exponent `e` in
 /// bits 27 to 31. Each channel is its mantissa times $`2^{e - 24}`$.
 ///
@@ -165,8 +167,8 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 ///   `0`.
 ///
 /// For example, `vec3f(1.0)` gives `0x781E03C0u`. Use
-/// `unpack_rg11b10ufloat_vec3f` to convert the word back, and
-/// `pack_rgb9e5ufloat_vec3f` for more precision when the channels have similar
+/// [`unpack_rg11b10ufloat_vec3f`] to convert the word back, and
+/// [`pack_rgb9e5ufloat_vec3f`] for more precision when the channels have similar
 /// sizes.
 ///
 /// @family pack_rg11b10ufloat
@@ -179,7 +181,7 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 
 /// Returns the colour stored in the `rg11b10ufloat` word `packed`.
 ///
-/// Reads the layout that `pack_rg11b10ufloat_vec3f` writes: red in bits 0 to 10,
+/// Reads the layout that [`pack_rg11b10ufloat_vec3f`] writes: red in bits 0 to 10,
 /// green in bits 11 to 21, and blue in bits 22 to 31, each a 5-bit exponent with
 /// bias 15 above its 6, 6 or 5 mantissa bits.
 ///
@@ -202,13 +204,15 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 /// Red occupies bits 0 to 9, green bits 10 to 19, blue bits 20 to 29, and alpha
 /// bits 30 and 31.
 ///
-/// Each channel is clamped to [0, 1] and stored as `quantize_unorm` stores it,
+/// Each channel is clamped to [0, 1] and stored as
+/// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm) stores it,
 /// with ties rounding up: red, green and blue in steps of `1 / 1023`, and alpha
-/// in steps of `1 / 3`. This is `pack_unorm_vec4f(value, vec4u(10u, 10u, 10u, 2u))`
+/// in steps of `1 / 3`. This is
+/// [`pack_unorm_vec4f(value, vec4u(10u, 10u, 10u, 2u))`](nibe_gpu::encoding::quantize::pack_unorm_vec4f)
 /// from `nibe_gpu::encoding::quantize`.
 ///
 /// For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
-/// `unpack_rgb10a2unorm_vec4f` to convert the word back.
+/// [`unpack_rgb10a2unorm_vec4f`] to convert the word back.
 ///
 /// @family pack_rgb10a2unorm
 /// @variant type=vec4f
@@ -218,12 +222,13 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 
 /// Returns the colour stored in the `rgb10a2unorm` word `packed`.
 ///
-/// Reads the layout that `pack_rgb10a2unorm_vec4f` writes: red in bits 0 to 9,
+/// Reads the layout that [`pack_rgb10a2unorm_vec4f`] writes: red in bits 0 to 9,
 /// green in bits 10 to 19, blue in bits 20 to 29, and alpha in bits 30 and 31.
 ///
 /// Red, green and blue codes are divided by 1023 and the alpha code by 3, as
-/// `dequantize_unorm` does: code `0` gives exactly `0.0`, the largest code gives
-/// exactly `1.0`, and other codes are within 2.5 ULP of the exact quotient.
+/// [`dequantize_unorm`](nibe_gpu::encoding::quantize::dequantize_unorm) does:
+/// code `0` gives exactly `0.0`, the largest code gives exactly `1.0`, and other
+/// codes are within 2.5 ULP of the exact quotient.
 /// Packing the result returns `packed`.
 ///
 /// @family unpack_rgb10a2unorm

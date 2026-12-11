@@ -1,6 +1,6 @@
 // Generated from src/shaders/math/integer/order.wesl.j2. Do not edit.
-//! Exact orderings of integer values: `cmp_ratio_u32` compares two fractions,
-//! and `cmp_lexicographic` compares integer vectors component by component.
+//! Exact orderings of integer values: [`cmp_ratio_u32`] compares two fractions,
+//! and [`cmp_lexicographic`] compares integer vectors component by component.
 //!
 //! Interpreting return values:
 //!

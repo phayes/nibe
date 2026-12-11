@@ -98,14 +98,14 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 ///
 /// `width` sets the blend size in distance units and must be positive.
 /// The cut blends `a` with `-b`, the distance to the outside of the removed
-/// shape, as in `sdf_smooth_intersection_f32`. When `a` and `-b` differ by
+/// shape, as in [`sdf_smooth_intersection_f32`]. When `a` and `-b` differ by
 /// at least `width`, the result is `max(a, -b)`.
 ///
 @must_use public fn sdf_smooth_subtraction_f32(a: f32, b: f32, width: f32) -> f32 {
     return sdf_smooth_intersection_f32(a, -b, width);
 }
 
-/// Returns a material blend factor for `sdf_smooth_union_f32`: 0 selects
+/// Returns a material blend factor for [`sdf_smooth_union_f32`]: 0 selects
 /// shape `a`, 1 selects shape `b`, and values between them mix the two.
 /// For example, use `mix(colour_a, colour_b, blend)` to blend their colours.
 ///
@@ -120,7 +120,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return clamp(0.5 + (a - b) / (2.0 * width), 0.0, 1.0);
 }
 
-/// Returns a material blend factor for `sdf_smooth_intersection_f32`:
+/// Returns a material blend factor for [`sdf_smooth_intersection_f32`]:
 /// 0 selects shape `a`, 1 selects shape `b`, and values between them mix
 /// the two. For example, use `mix(colour_a, colour_b, blend)`.
 ///
@@ -135,7 +135,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return clamp(0.5 + (b - a) / (2.0 * width), 0.0, 1.0);
 }
 
-/// Returns a material blend factor for `sdf_smooth_subtraction_f32`:
+/// Returns a material blend factor for [`sdf_smooth_subtraction_f32`]:
 /// 0 selects the surface of shape `a`, and 1 selects the cut made by
 /// shape `b`. Values between them mix the two. For example, use
 /// `mix(colour_a, colour_cut, blend)` to give the cut its own colour.
@@ -162,7 +162,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact outside the joined shape and a bound inside.
 /// At other angles, its magnitude can exceed the true distance by up to a
-/// factor of √2. Multiply the result by `frac_1_sqrt_2` (√½, from
+/// factor of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2) (√½, from
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
@@ -184,7 +185,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is a bound.
 /// At other angles, its magnitude can exceed the true distance by up to a
-/// factor of √2. Multiply the result by `frac_1_sqrt_2` (√½, from
+/// factor of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2) (√½, from
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
@@ -204,12 +206,13 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// line of intersection.
 ///
 /// The cut joins `a` with `-b`, the distance to the outside of the removed
-/// shape, as in `sdf_chamfer_intersection_f32`.
+/// shape, as in [`sdf_chamfer_intersection_f32`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is a bound.
 /// At other angles, its magnitude can exceed the true distance by up to a
-/// factor of √2. Multiply the result by `frac_1_sqrt_2` (√½, from
+/// factor of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2) (√½, from
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
@@ -228,14 +231,15 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 ///
 /// When either distance is at least `radius`, the result is `min(a, b)`.
 /// Otherwise the result is below `min(a, b)`, adding material near the
-/// corner. For a blend with no corner at all, use `sdf_smooth_union_f32`.
+/// corner. For a blend with no corner at all, use [`sdf_smooth_union_f32`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the joined shape.
 /// For flat surfaces crossing at other angles, the result is a bound when
 /// the gap between the shapes, where the fillet sits, is narrower than a
 /// right angle. When the gap is wider, its magnitude can exceed the true
-/// distance by up to a factor of √2. Multiply the result by `frac_1_sqrt_2`
+/// distance by up to a factor of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2)
 /// (√½, from `math::consts`) when a bound is needed, for example when
 /// choosing a ray-marching step.
 ///
@@ -262,16 +266,18 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 ///
 /// When either distance is at most `-radius`, the result is `max(a, b)`.
 /// Otherwise the result is above `max(a, b)`, removing material near the
-/// edge. For a blend with no edge at all, use `sdf_smooth_intersection_f32`.
+/// edge. For a blend with no edge at all, use
+/// [`sdf_smooth_intersection_f32`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the shared region.
 /// For flat surfaces crossing at other angles, the result is a bound when
 /// the edge being rounded is sharper than a right angle. When the edge is
 /// blunter, its magnitude can exceed the true distance by up to a factor
-/// of √2. Multiply the result by `frac_1_sqrt_2` (√½, from `math::consts`)
-/// when a bound is needed, for example when choosing a ray-marching step,
-/// at the cost of shorter steps.
+/// of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2) (√½, from
+/// `math::consts`) when a bound is needed, for example when choosing a
+/// ray-marching step, at the cost of shorter steps.
 ///
 /// When the edge is nearly flat, with the surfaces almost continuing each
 /// other, `sdf_smooth_intersection_f32` stays closer to a distance bound.
@@ -296,14 +302,15 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// surface `radius` from their line of intersection.
 ///
 /// The cut joins `a` with `-b`, the distance to the outside of the removed
-/// shape, as in `sdf_fillet_intersection_f32`.
+/// shape, as in [`sdf_fillet_intersection_f32`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the remaining shape.
 /// For flat surfaces crossing at other angles, the result is a bound when
 /// the remaining shape's edge along the cut is sharper than a right angle.
 /// When that edge is blunter, its magnitude can exceed the true distance by
-/// up to a factor of √2. Multiply the result by `frac_1_sqrt_2` (√½, from
+/// up to a factor of √2. Multiply the result by
+/// [`frac_1_sqrt_2`](nibe_gpu::math::consts::frac_1_sqrt_2) (√½, from
 /// `math::consts`) when a bound is needed, at the cost of shorter
 /// ray-marching steps.
 ///
@@ -318,7 +325,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// `radius` must be nonnegative. The expanded shape includes every point
 /// within `radius` of the original and extends `radius` farther in each
 /// direction. To round a shape without enlarging it, shrink it by `radius`
-/// first, as `sdf_rounded_box` does.
+/// first, as [`sdf_rounded_box`](nibe_gpu::sdf::primitives::sdf_rounded_box)
+/// does.
 ///
 /// With an exact input distance, the result is exact outside the expanded
 /// shape and a bound inside.
@@ -342,8 +350,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return abs(distance) - half_thickness;
 }
 
-/// The result from `sdf_repeat`, `sdf_repeat_limited`,
-/// `sdf_repeat_mirrored` or `sdf_repeat_limited_mirrored`, identifying the
+/// The result from [`sdf_repeat`], [`sdf_repeat_limited`],
+/// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant type=vec2f
@@ -407,7 +415,7 @@ public struct SdfRepeatCell_vec2f {
 /// distance at the returned `local` coordinates to repeat the shape across
 /// the grid, with each copy the mirror image of its neighbours.
 ///
-/// Cells are selected and numbered as by `sdf_repeat`, so cell `index` is
+/// Cells are selected and numbered as by [`sdf_repeat`], so cell `index` is
 /// centred at `index * cell`. Along each axis where the cell index is odd,
 /// the `local` coordinate has its sign changed, mirroring that copy along
 /// the axis. The cell at the origin is not mirrored.
@@ -525,7 +533,7 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
 /// times along each axis, with each copy the mirror image of its
 /// neighbours. Points beyond the grid select the nearest edge cell.
 ///
-/// Cells are selected and numbered as by `sdf_repeat_limited`: along each
+/// Cells are selected and numbered as by [`sdf_repeat_limited`]: along each
 /// axis, indices run from 0 to `count - 1`, and cell `index` is centred at
 /// `(index - (count - 1) / 2) * cell`. Each component of `count` must be
 /// from 1 to $`2^{24}`$, inclusive.
@@ -590,7 +598,8 @@ public fn sdf_repeat_limited_mirrored_vec2f(
 /// from that side onto the other side.
 ///
 /// `normal` must have length 1. The line is defined by
-/// `dot(normal, point) + offset = 0`, matching `sdf_line`.
+/// `dot(normal, point) + offset = 0`, matching
+/// [`sdf_line`](nibe_gpu::sdf::primitives::sdf_line).
 /// `offset` is in distance units; zero places the line through the
 /// origin. For example, a normal pointing along positive x and an offset
 /// of `-2` place the line at `x = 2` and keep the side `x >= 2`.
@@ -613,8 +622,8 @@ public fn sdf_repeat_limited_mirrored_vec2f(
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 
-/// The result from `sdf_repeat`, `sdf_repeat_limited`,
-/// `sdf_repeat_mirrored` or `sdf_repeat_limited_mirrored`, identifying the
+/// The result from [`sdf_repeat`], [`sdf_repeat_limited`],
+/// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant type=vec3f
@@ -678,7 +687,7 @@ public struct SdfRepeatCell_vec3f {
 /// distance at the returned `local` coordinates to repeat the shape across
 /// the grid, with each copy the mirror image of its neighbours.
 ///
-/// Cells are selected and numbered as by `sdf_repeat`, so cell `index` is
+/// Cells are selected and numbered as by [`sdf_repeat`], so cell `index` is
 /// centred at `index * cell`. Along each axis where the cell index is odd,
 /// the `local` coordinate has its sign changed, mirroring that copy along
 /// the axis. The cell at the origin is not mirrored.
@@ -796,7 +805,7 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
 /// times along each axis, with each copy the mirror image of its
 /// neighbours. Points beyond the grid select the nearest edge cell.
 ///
-/// Cells are selected and numbered as by `sdf_repeat_limited`: along each
+/// Cells are selected and numbered as by [`sdf_repeat_limited`]: along each
 /// axis, indices run from 0 to `count - 1`, and cell `index` is centred at
 /// `(index - (count - 1) / 2) * cell`. Each component of `count` must be
 /// from 1 to $`2^{24}`$, inclusive.
@@ -861,7 +870,8 @@ public fn sdf_repeat_limited_mirrored_vec3f(
 /// from that side onto the other side.
 ///
 /// `normal` must have length 1. The plane is defined by
-/// `dot(normal, point) + offset = 0`, matching `sdf_plane`.
+/// `dot(normal, point) + offset = 0`, matching
+/// [`sdf_plane`](nibe_gpu::sdf::primitives::sdf_plane).
 /// `offset` is in distance units; zero places the plane through the
 /// origin. For example, a normal pointing along positive x and an offset
 /// of `-2` place the plane at `x = 2` and keep the side `x >= 2`.
@@ -884,7 +894,7 @@ public fn sdf_repeat_limited_mirrored_vec3f(
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 
-/// The result from `sdf_repeat_polar_vec2f`, identifying the selected
+/// The result from [`sdf_repeat_polar_vec2f`], identifying the selected
 /// sector and locating the point within it.
 /// @family SdfRepeatPolarCell
 /// @variant type=vec2f
@@ -920,8 +930,9 @@ public struct SdfRepeatPolarCell_vec2f {
 /// each component is within about $`2^{-10}`$ times the length of `point`
 /// of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
 ///
-/// The sector is chosen from `point`'s angle as computed by `complex_arg`
-/// from `math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
+/// The sector is chosen from `point`'s angle as computed by
+/// [`complex_arg`](nibe_gpu::math::complex::complex_arg) from
+/// `math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
 /// A point that close to a sector boundary may be assigned to a neighbouring
 /// sector, or, when sectors are narrower than that angle, to one several
 /// sectors away. Its `local` coordinates are then outside sector 0 by up to

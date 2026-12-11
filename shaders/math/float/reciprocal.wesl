@@ -1,7 +1,7 @@
 // Generated from src/shaders/math/float/reciprocal.wesl.j2. Do not edit.
 //! Reciprocals and division with a fallback for zero or very small divisors.
 //!
-//! `recip_or` computes `1 / value`, and `div_or` computes
+//! [`recip_or`] computes `1 / value`, and [`div_or`] computes
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
 //! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 //! This includes zero of either sign and all subnormals. A magnitude of exactly

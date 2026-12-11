@@ -10,10 +10,13 @@
 //! across a whole dispatch, use `nibe_gpu::collections::device::id_counter`,
 //! which has the same operations and explains them in more detail. To give
 //! each lane a range in one collective call, without a counter that persists
-//! between calls, use `allocate_ranges` in `nibe_gpu::collectives::allocate`.
+//! between calls, use
+//! [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges) in
+//! `nibe_gpu::collectives::allocate`.
 //!
-//! Grant types and `id_counter_none` are declared in
-//! `nibe_gpu::collections::workgroup::id_counter`.
+//! Grant types and
+//! [`id_counter_none`](nibe_gpu::collections::workgroup::id_counter::id_counter_none)
+//! are declared in `nibe_gpu::collections::workgroup::id_counter`.
 //!
 //! ### Set up a counter
 //!
@@ -24,7 +27,8 @@
 //! from `workgroup::scratch`: usually `atomic_scratch` itself, or
 //! your own array of exactly that type.
 //!
-//! `RawWorkgroupIdCounter(next_word, refused_word, capacity)` names two distinct words of
+//! [`RawWorkgroupIdCounter(next_word, refused_word, capacity)`](nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounter)
+//! names two distinct words of
 //! that array and the number of IDs:
 //!
 //! - `next_word` holds the next ID to hand out. Initialize it to `0`, or to the
@@ -39,11 +43,11 @@
 //!
 //! ### Take IDs from several counters at once
 //!
-//! `RawWorkgroupIdCounterSet_vec2u`, `_vec3u` and `_vec4u` describe two to four counters
+//! [`RawWorkgroupIdCounterSet_vec2u`], `_vec3u` and `_vec4u` describe two to four counters
 //! that hand out IDs together, for example one vertex and two edge IDs per
-//! unit. Each counter uses three words: the two of a `RawWorkgroupIdCounter`, and a
+//! unit. Each counter uses three words: the two of a [`RawWorkgroupIdCounter`], and a
 //! `reserved_words` word initialized to the same value as its next word. The
-//! `id_counter_set_take` functions take the same number of units from every
+//! [`id_counter_set_take`] functions take the same number of units from every
 //! counter, or none. While calls are in progress, take from these counters only
 //! through those functions.
 //!
@@ -60,7 +64,8 @@
 //! next word too.
 //!
 //! The counter never advances past `capacity` and never wraps;
-//! `id_counter_none` is never a valid ID. The refused word saturates at
+//! [`id_counter_none`](nibe_gpu::collections::workgroup::id_counter::id_counter_none)
+//! is never a valid ID. The refused word saturates at
 //! `0xffffffff`. Which invocation gets lower IDs is unspecified. Concurrent
 //! requests retry atomic compare-exchanges, so retries have no fixed bound;
 //! no function waits on another invocation.

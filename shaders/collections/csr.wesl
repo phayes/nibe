@@ -5,7 +5,7 @@
 //! neighbours, back to back in one entry array. A second array of row offsets
 //! says where each row starts: row `i` covers entries `offsets[i]` up to, but
 //! not including, `offsets[i + 1]`. You declare both buffers and do the loads;
-//! a `CsrRow` holds one row's range of entry indices.
+//! a [`CsrRow`] holds one row's range of entry indices.
 //!
 //! This example sums one row's entries:
 //!

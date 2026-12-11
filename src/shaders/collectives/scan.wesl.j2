@@ -2,8 +2,8 @@
 //! [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 //! Each invocation (lane) receives the running value at its own position.
 //!
-//! Vectors scan each component separately. `inclusive_scan_sum_total_u32` also
-//! returns the workgroup's total. An inclusive scan includes the lane's
+//! Vectors scan each component separately. [`inclusive_scan_sum_total_u32`]
+//! also returns the workgroup's total. An inclusive scan includes the lane's
 //! own value; an exclusive scan stops just before it. For inputs `3`, `1`, `4`, `1`,
 //! the inclusive sums are `3`, `4`, `8`, `9` and the exclusive sums are `0`, `3`,
 //! `4`, `8`.
@@ -45,15 +45,16 @@
 //!   least as long as `counts`.
 //! - For a single total, use the reductions
 //!   in `nibe_gpu::collectives::reduce`.
-//! - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
-//!   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
+//! - For `u32` offsets and their total from one call, use
+//!   [`allocate_ranges_ordered`](nibe_gpu::collectives::allocate::allocate_ranges_ordered)
+//!   in `nibe_gpu::collectives::allocate`, or [`inclusive_scan_sum_total_u32`].
 
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import workgroup::arena::{Allocation, allocation_ok};
 
-/// One lane's result from `inclusive_scan_sum_total_u32`.
+/// One lane's result from [`inclusive_scan_sum_total_u32`].
 public struct ScanTotal {
     /// The sum over this lane and every lane before it in `ctx.index` order,
     /// modulo 2^32.
@@ -332,12 +333,13 @@ fn {{ kind }}_scan_{{ op }}_{{ t.name }}_scratch(value: {{ t.wgsl }}, ctx: Workg
 ///
 /// Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the
 /// same on every lane. To establish workgroup uniformity, publish it with
-/// `broadcast_u32` from
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) from
 /// `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///
-/// To get each lane's range of slots, use `allocate_ranges_ordered` in
-/// `nibe_gpu::collectives::allocate`, which returns `through - value` as the
+/// To get each lane's range of slots, use
+/// [`allocate_ranges_ordered`](nibe_gpu::collectives::allocate::allocate_ranges_ordered)
+/// in `nibe_gpu::collectives::allocate`, which returns `through - value` as the
 /// offset.
 ///
 /// With `subgroups`, also uses one 4-byte workgroup variable per entry point,

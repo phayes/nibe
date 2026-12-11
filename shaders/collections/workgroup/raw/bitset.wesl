@@ -6,8 +6,9 @@
 //! This is the raw layer: each function takes a pointer to an atomic workgroup
 //! array and the bitset's first word in it. For a bitset that Nibe places in
 //! its own scratch memory, use `nibe_gpu::collections::workgroup::bitset`. The
-//! layout and the value-level helpers, such as `bitset_word_index`, are in
-//! `nibe_gpu::collections::bitset`; the storage-buffer form is
+//! layout and the value-level helpers, such as
+//! [`bitset_word_index`](nibe_gpu::collections::bitset::bitset_word_index), are
+//! in `nibe_gpu::collections::bitset`; the storage-buffer form is
 //! `nibe_gpu::collections::device::bitset`, with the same operations.
 //!
 //! ### Before you start
@@ -20,7 +21,8 @@
 //! compute shaders only.
 //!
 //! To use a region of `atomic_scratch`, collectively acquire
-//! `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
+//! [`bitset_word_count(bits)`](nibe_gpu::collections::bitset::bitset_word_count)
+//! words with `atomic_scratch_acquire` or
 //! `atomic_scratch_pool_acquire`, check the result with `allocation_ok`, and
 //! pass the allocation's `first` as `first_word`. Release the allocation with
 //! `atomic_scratch_release` after every invocation has finished accessing it.
@@ -29,8 +31,8 @@
 //!
 //! ### Operations
 //!
-//! `bitset_try_set`, `bitset_try_clear`, `bitset_claim`, `bitset_claim_in_word`
-//! and `bitset_count` behave as in `nibe_gpu::collections::device::bitset`,
+//! [`bitset_try_set`], [`bitset_try_clear`], [`bitset_claim`],
+//! [`bitset_claim_in_word`] and [`bitset_count`] behave as in `nibe_gpu::collections::device::bitset`,
 //! including its slot ownership rules, for the invocations of one workgroup.
 //!
 //! ### Initialize and synchronize shared data
@@ -64,8 +66,10 @@ import workgroup::scratch::ATOMIC_SCRATCH_SIZE;
 /// module's ownership protocol. Invocation-local; doesn't check `bit` against
 /// the bitset's length.
 ///
-/// Requires `bitset_word_index(first_word, bit)` to fit in `u32` and to be
-/// less than the length of the array `words` points to.
+/// Requires
+/// [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index)
+/// to fit in `u32` and to be less than the length of the array `words` points
+/// to.
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
@@ -91,8 +95,10 @@ public fn bitset_try_set(
 /// protocol only the owner clears a bit, so the owner always gets true.
 /// Invocation-local; doesn't check `bit` against the bitset's length.
 ///
-/// Requires `bitset_word_index(first_word, bit)` to fit in `u32` and to be
-/// less than the length of the array `words` points to.
+/// Requires
+/// [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index)
+/// to fit in `u32` and to be less than the length of the array `words` points
+/// to.
 ///
 /// `words` is a workgroup array of `ATOMIC_SCRATCH_SIZE` atomic words, normally
 /// `atomic_scratch`. Any invocations of the workgroup may update the same words
@@ -121,7 +127,8 @@ public fn bitset_try_clear(
 /// invocation may have cleared one since.
 ///
 /// Use `candidates` to keep the claim inside the bitset (see
-/// `bitset_valid_mask`) or to bits another bitset allows. A successful claim
+/// [`bitset_valid_mask`](nibe_gpu::collections::bitset::bitset_valid_mask)) or
+/// to bits another bitset allows. A successful claim
 /// makes this invocation the bit's owner. Invocation-local.
 ///
 /// Requires `at` to be less than the length of the array `words` points to,
@@ -159,8 +166,8 @@ public fn bitset_claim_in_word(
 }
 
 /// Sets one clear bit of a bitset of `bits` bits, whose first word is
-/// `(*words)[first_word]`, and returns its index, or `bitset_none` if it set
-/// none.
+/// `(*words)[first_word]`, and returns its index, or
+/// [`bitset_none`](nibe_gpu::collections::bitset::bitset_none) if it set none.
 ///
 /// It searches upward from bit `start`, wrapping round to bit 0 once, and
 /// takes the first bit it finds clear. It never sets the unused bits past the
@@ -174,7 +181,7 @@ public fn bitset_claim_in_word(
 ///   should not get neighbouring starts, which share a word; hash the
 ///   invocation index instead (see the module example).
 /// - A successful claim makes this invocation the bit's owner, as for
-///   `bitset_try_set`.
+///   [`bitset_try_set`].
 /// - `bitset_none` means it found no clear bit when it looked at each word:
 ///   another invocation may have cleared a bit
 ///   since.

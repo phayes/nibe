@@ -13,10 +13,11 @@ of its radius, so the illuminance it delivers falls as one over the squared
 distance. That never reaches zero, so a renderer that gives each light a
 limited range of influence also fades it out smoothly before that range.
 
-- `inverse_square_attenuation` gives the physical falloff, limited near the
-  light so it stays finite.
-- `range_falloff_window` fades from 1 at the light to 0 at a chosen range.
-- `windowed_inverse_square_attenuation` multiplies the two, the usual
+- [`inverse_square_attenuation`](light.md#light-attenuation--fn-family-inverse_square_attenuation) gives the physical falloff, limited near
+  the light so it stays finite.
+- [`range_falloff_window`](light.md#light-attenuation--fn-family-range_falloff_window) fades from 1 at the light to 0 at a chosen
+  range.
+- [`windowed_inverse_square_attenuation`](light.md#light-attenuation--fn-family-windowed_inverse_square_attenuation) multiplies the two, the usual
   falloff for point and spot lights.
 
 Each function takes the squared distance, which is `dot(offset, offset)`
@@ -38,7 +39,7 @@ fn point_light_illuminance(light_position: vec3f, intensity: f32, range: f32, po
 
 ### inverse_square_attenuation
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L51" title="View the first implementation of inverse_square_attenuation on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L53" title="View the first implementation of inverse_square_attenuation on GitHub">Source</a></p>
 
 Returns one over `distance_squared`, the inverse-square falloff of light
 with distance, limited to the value at `min_distance`.
@@ -56,8 +57,9 @@ The result is
   for the scale of your scene, such as a centimetre (`0.01` in a scene
   measured in metres) or the radius of the light's bulb.
 
-The falloff never reaches zero. Use `windowed_inverse_square_attenuation`
-to fade a light out at a limited range.
+The falloff never reaches zero. Use
+[`windowed_inverse_square_attenuation`](light.md#light-attenuation--fn-family-windowed_inverse_square_attenuation) to fade a light out at a limited
+range.
 
 <div class="nibe-variants" data-family="inverse_square_attenuation" data-axes="type">
 
@@ -65,7 +67,7 @@ to fade a light out at a limited range.
 
 #### `nibe_gpu::light::attenuation::inverse_square_attenuation_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L51" title="View inverse_square_attenuation_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L53" title="View inverse_square_attenuation_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -80,7 +82,7 @@ public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f3
 
 ### range_falloff_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L78" title="View the first implementation of range_falloff_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L80" title="View the first implementation of range_falloff_window on GitHub">Source</a></p>
 
 Returns a smooth factor that falls from 1 at the light to 0 at distance
 `range`, and stays 0 beyond it.
@@ -108,7 +110,7 @@ cull it from tiles or clusters beyond its range.
 
 #### `nibe_gpu::light::attenuation::range_falloff_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L78" title="View range_falloff_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L80" title="View range_falloff_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -123,13 +125,15 @@ public fn range_falloff_window_f32(distance_squared: f32, range: f32) -> f32
 
 ### windowed_inverse_square_attenuation
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L102" title="View the first implementation of windowed_inverse_square_attenuation on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L106" title="View the first implementation of windowed_inverse_square_attenuation on GitHub">Source</a></p>
 
 Returns the inverse-square falloff of light with distance, faded to 0 at
 distance `range`.
 
-The result is `inverse_square_attenuation(distance_squared, min_distance)`
-multiplied by `range_falloff_window(distance_squared, range)`.
+The result is
+[`inverse_square_attenuation(distance_squared, min_distance)`](light.md#light-attenuation--fn-family-inverse_square_attenuation)
+multiplied by
+[`range_falloff_window(distance_squared, range)`](light.md#light-attenuation--fn-family-range_falloff_window).
 
 - `distance_squared` is the squared distance from the light. It must not
   be negative.
@@ -144,7 +148,7 @@ multiplied by `range_falloff_window(distance_squared, range)`.
 
 #### `nibe_gpu::light::attenuation::windowed_inverse_square_attenuation_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L102" title="View windowed_inverse_square_attenuation_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L106" title="View windowed_inverse_square_attenuation_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -176,17 +180,17 @@ normal-mapped normal, with `saturate`.
 
 The functions describe a surface in one of three ways:
 
-- `fresnel_schlick` approximates any material from `f0`, its reflectance
+- [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) approximates any material from `f0`, its reflectance
   at normal incidence. It is cheap and is the usual choice for real-time
   shading.
-- `fresnel_dielectric` is exact for a transparent material such as glass or
+- [`fresnel_dielectric`](light.md#light-fresnel--fn-family-fresnel_dielectric) is exact for a transparent material such as glass or
   water, from the ratio of the two indices of refraction. It includes total
   internal reflection.
-- `fresnel_conductor` is exact for a metal, from its complex index of
+- [`fresnel_conductor`](light.md#light-fresnel--fn-family-fresnel_conductor) is exact for a metal, from its complex index of
   refraction.
 
-`f0_from_ior` and `ior_from_f0` convert between a dielectric's index of
-refraction and the `f0` that `fresnel_schlick` takes.
+[`f0_from_ior`](light.md#light-fresnel--fn-family-f0_from_ior) and [`ior_from_f0`](light.md#light-fresnel--fn-family-ior_from_f0) convert between a dielectric's index of
+refraction and the `f0` that [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) takes.
 
 This example shades a glass highlight with Schlick's approximation.
 
@@ -219,7 +223,7 @@ For a material in air, pass its index of refraction: `1.5` for glass gives
 `0.04`, and `1.33` for water gives about `0.02`. Swapping the two media
 gives the same result, so `ior` and `1 / ior` agree.
 
-`ior` must be positive. Use `ior_from_f0` to convert back.
+`ior` must be positive. Use [`ior_from_f0`](light.md#light-fresnel--fn-family-ior_from_f0) to convert back.
 
 <div class="nibe-variants" data-family="f0_from_ior" data-axes="type">
 
@@ -280,7 +284,7 @@ At normal incidence the result is
 ```
 
 It rises to 1 at grazing incidence, when `cos_theta` is 0. For a
-transparent material, with no extinction, use `fresnel_dielectric`.
+transparent material, with no extinction, use [`fresnel_dielectric`](light.md#light-fresnel--fn-family-fresnel_dielectric).
 
 <div class="nibe-variants" data-family="fresnel_conductor" data-axes="type">
 
@@ -348,9 +352,9 @@ Here $`\theta_t`$ is the angle of the refracted ray, from Snell's law.
 - Returns 0 when `eta` is 1 and `cos_theta` is positive, since there is no
   boundary to reflect from.
 
-The transmitted fraction is 1 minus the result. `fresnel_schlick` with
-`f0_from_ior(eta)` is a cheaper approximation for light entering the
-denser medium.
+The transmitted fraction is 1 minus the result. [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) with
+[`f0_from_ior(eta)`](light.md#light-fresnel--fn-family-f0_from_ior) is a cheaper
+approximation for light entering the denser medium.
 
 <div class="nibe-variants" data-family="fresnel_dielectric" data-axes="type">
 
@@ -390,13 +394,13 @@ when `cos_theta` is 0.
 
 - `cos_theta` must lie in [0, 1].
 - `f0` is a reflectance in [0, 1]. Use about `0.04` for common dielectrics
-  such as plastic and glass, `f0_from_ior` for a known index of
+  such as plastic and glass, [`f0_from_ior`](light.md#light-fresnel--fn-family-f0_from_ior) for a known index of
   refraction, and the specular colour for a metal.
 
 The approximation is good for `f0` up to about `0.5`. It ignores total
 internal reflection, so it does not suit light leaving a denser medium; use
-`fresnel_dielectric` there. To set the grazing reflectance yourself, use
-`fresnel_schlick_f90`.
+[`fresnel_dielectric`](light.md#light-fresnel--fn-family-fresnel_dielectric) there. To set the grazing reflectance yourself, use
+[`fresnel_schlick_f90`](light.md#light-fresnel--fn-family-fresnel_schlick_f90).
 
 <div class="nibe-variants" data-family="fresnel_schlick" data-axes="type">
 
@@ -447,7 +451,7 @@ F_0 + (F_{90} - F_0)(1 - \cos\theta)^5
 ```
 
 It equals `f0` when `cos_theta` is 1 and `f90` when `cos_theta` is 0. With
-`f90` equal to 1 this is `fresnel_schlick`. A smaller `f90` dims the
+`f90` equal to 1 this is [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick). A smaller `f90` dims the
 grazing highlight, for example to account for occluded specular light.
 
 - `cos_theta` must lie in [0, 1].
@@ -506,7 +510,7 @@ one of at least 1, for a material denser than its surroundings, such as
 glass in air. `0.04` gives `1.5`, and `0` gives `1`.
 
 `f0` must lie in [0, 1): a reflectance of 1 has no finite index. The
-result grows without bound as `f0` approaches 1. Use `f0_from_ior` to
+result grows without bound as `f0` approaches 1. Use [`f0_from_ior`](light.md#light-fresnel--fn-family-f0_from_ior) to
 convert back.
 
 <div class="nibe-variants" data-family="ior_from_f0" data-axes="type">

@@ -6,11 +6,11 @@
 //!
 //! A camera's [view frustum](https://en.wikipedia.org/wiki/Viewing_frustum)
 //! is the region it can see. Six boundary planes enclose this region, each
-//! represented by a `Plane_vec3f` from `nibe_gpu::geom::plane` with its normal
-//! pointing into the frustum. A point is inside the frustum when all six
-//! signed distances are zero or more. Build the frustum from a matrix that
-//! maps your points to clip space, then skip objects rejected by the frustum
-//! tests.
+//! represented by a [`Plane_vec3f`](nibe_gpu::geom::plane::Plane_vec3f) from
+//! `nibe_gpu::geom::plane` with its normal pointing into the frustum. A point
+//! is inside the frustum when all six signed distances are zero or more.
+//! Build the frustum from a matrix that maps your points to clip space, then
+//! skip objects rejected by the frustum tests.
 //!
 //! ```wesl
 //! import nibe_gpu::geom::frustum::{frustum_all_planes, frustum_from_matrix_vec3f, frustum_overlaps_sphere_vec3f};
@@ -28,13 +28,14 @@
 //! corners can pass even when they share no point with the frustum.
 //!
 //! A large box beside a corner of the frustum often passes every plane test.
-//! To reject it too, compute `frustum_bounds_vec3f` once per frustum and also
+//! To reject it too, compute [`frustum_bounds_vec3f`] once per frustum and also
 //! require the box to overlap those bounds. For a rotated or otherwise
-//! transformed box, `frustum_overlaps_oriented_box_vec3f` tests the box in its
-//! own orientation, which rejects more than testing its axis-aligned bounds.
+//! transformed box, [`frustum_overlaps_oriented_box_vec3f`] tests the box in
+//! its own orientation, which rejects more than testing its axis-aligned
+//! bounds.
 //!
 //! The bounds test can only reject boxes that cross a frustum plane, so run
-//! it only when `frustum_classify_box_vec3f` returns a nonzero mask. It pays
+//! it only when [`frustum_classify_box_vec3f`] returns a nonzero mask. It pays
 //! off mostly for boxes that are large compared with the frustum, or for thin
 //! frustums such as the depth slices of clustered lighting.
 //!
@@ -50,12 +51,12 @@
 //! ```
 //!
 //! A plane mask chooses which boundaries to test. Bit `i` selects `planes[i]`;
-//! `frustum_all_planes` selects all six, and `frustum_all_planes & ~0x20u`
+//! [`frustum_all_planes`] selects all six, and `frustum_all_planes & ~0x20u`
 //! skips the far plane of a standard-depth projection. For nested objects,
 //! such as a [bounding volume hierarchy](https://en.wikipedia.org/wiki/Bounding_volume_hierarchy),
-//! classify the parent first with `frustum_classify_sphere_vec3f` or
-//! `frustum_classify_box_vec3f`. Reject its children if the result is
-//! `frustum_outside`; otherwise, reuse the returned mask for them. Boundaries
+//! classify the parent first with [`frustum_classify_sphere_vec3f`] or
+//! [`frustum_classify_box_vec3f`]. Reject its children if the result is
+//! [`frustum_outside`]; otherwise, reuse the returned mask for them. Boundaries
 //! that the parent does not cross need no further tests for its children.
 //!
 //! ```wesl
@@ -92,7 +93,7 @@ import nibe_gpu::geom::plane::{
 /// into the region. A point is inside the frustum when all six signed
 /// distances are zero or more; this includes points on its boundary.
 ///
-/// `frustum_from_matrix_vec3f` returns the planes in this order:
+/// [`frustum_from_matrix_vec3f`] returns the planes in this order:
 ///
 /// - `planes[0]`: left boundary, at clip-space `x = -w`.
 /// - `planes[1]`: right boundary, at `x = w`.
@@ -114,13 +115,13 @@ public struct Frustum_vec3f {
 /// Selects every frustum plane: the six lowest bits are set (`0x3fu`).
 public const frustum_all_planes = 0x3fu;
 
-/// Rejection result from `frustum_classify_sphere_vec3f` and
-/// `frustum_classify_box_vec3f`: `0xffffffffu`. This is distinct from every
+/// Rejection result from [`frustum_classify_sphere_vec3f`] and
+/// [`frustum_classify_box_vec3f`]: `0xffffffffu`. This is distinct from every
 /// mask of crossed planes; check for it before reusing a result as a mask.
 public const frustum_outside = 0xffffffffu;
 
 /// Returns the six inward-facing boundary planes of a camera's visible
-/// region. See `Frustum_vec3f` for the plane order.
+/// region. See [`Frustum_vec3f`] for the plane order.
 ///
 /// `clip_from_world` transforms a point with
 /// `clip_from_world * vec4f(point, 1.0)`. The returned planes use the input
@@ -132,10 +133,13 @@ public const frustum_outside = 0xffffffffu;
 /// `nibe_gpu::transforms::projection`; OpenGL's -1 to 1 depth is not supported.
 /// Reversed depth swaps the near and far roles of `planes[4]` and `planes[5]`.
 ///
-/// Planes are normalized with `plane_normalize_vec3f`, which leaves normals
-/// below its length threshold unscaled. The matrix rows must produce normals
-/// long enough to normalize, except for a boundary at infinity.
-/// For `perspective_matrix_infinite_reversed`, that boundary is `planes[4]`:
+/// Planes are normalized with
+/// [`plane_normalize_vec3f`](nibe_gpu::geom::plane::plane_normalize_vec3f),
+/// which leaves normals below its length threshold unscaled. The matrix rows
+/// must produce normals long enough to normalize, except for a boundary at
+/// infinity. For
+/// [`perspective_matrix_infinite_reversed`](nibe_gpu::transforms::projection::perspective_matrix_infinite_reversed),
+/// that boundary is `planes[4]`:
 /// its normal is zero and its offset is the near distance, placing every
 /// point inside it.
 ///
@@ -176,8 +180,9 @@ fn plane_from_vec4(v: vec4f) -> Plane_vec3f {
 /// The sphere is rejected only if a selected plane's signed distance at
 /// `centre` is less than `-radius`.
 ///
-/// Bit `i` of `mask` selects `frustum.planes[i]`. Use `frustum_all_planes` for
-/// all six planes. Bits above 5 are ignored; selecting no planes returns `true`.
+/// Bit `i` of `mask` selects `frustum.planes[i]`. Use [`frustum_all_planes`]
+/// for all six planes. Bits above 5 are ignored; selecting no planes returns
+/// `true`.
 ///
 /// Touching a plane from outside counts as overlap. This is a conservative
 /// visibility test: near an edge or corner, it can keep a sphere that shares
@@ -185,9 +190,10 @@ fn plane_from_vec4(v: vec4f) -> Plane_vec3f {
 /// be reported either way.
 ///
 /// `radius` must be nonnegative. Selected planes must have unit normals, as
-/// returned by `frustum_from_matrix_vec3f`. The one exception is a plane with
+/// returned by [`frustum_from_matrix_vec3f`]. The one exception is a plane with
 /// a zero normal and a positive offset, such as the plane at infinity from
-/// `perspective_matrix_infinite_reversed`, which never rejects a sphere.
+/// [`perspective_matrix_infinite_reversed`](nibe_gpu::transforms::projection::perspective_matrix_infinite_reversed),
+/// which never rejects a sphere.
 ///
 /// @family frustum_overlaps_sphere
 /// @variant type=vec3f
@@ -210,8 +216,8 @@ public fn frustum_overlaps_sphere_vec3f(
 /// Returns whether `box` may overlap the selected part of `frustum`.
 /// Returns `false` for an empty box or a box wholly outside any selected plane.
 ///
-/// Bit `i` of `mask` selects `frustum.planes[i]`. Use `frustum_all_planes` for
-/// all six planes. Bits above 5 are ignored; selecting no planes returns
+/// Bit `i` of `mask` selects `frustum.planes[i]`. Use [`frustum_all_planes`]
+/// for all six planes. Bits above 5 are ignored; selecting no planes returns
 /// `true` for every nonempty box.
 ///
 /// Touching a plane from outside counts as overlap. This is a conservative
@@ -239,11 +245,11 @@ public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
     return true;
 }
 
-/// Returns a mask of planes crossed by the sphere, or `frustum_outside`
+/// Returns a mask of planes crossed by the sphere, or [`frustum_outside`]
 /// if a selected plane rejects it.
 ///
 /// Bit `i` of `mask` selects `frustum.planes[i]`; bits above 5 are ignored.
-/// Use `frustum_all_planes` to test all six. For each selected plane, let `d`
+/// Use [`frustum_all_planes`] to test all six. For each selected plane, let `d`
 /// be its signed distance at `centre`:
 ///
 /// - `d < -radius` rejects the sphere and returns `frustum_outside`.
@@ -256,7 +262,7 @@ public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 /// planes always returns `0`. After checking for `frustum_outside`, pass the
 /// result as the mask for objects contained in this sphere.
 ///
-/// As with `frustum_overlaps_sphere_vec3f`, this conservative test can keep
+/// As with [`frustum_overlaps_sphere_vec3f`], this conservative test can keep
 /// spheres outside the frustum near its edges and corners, and a sphere within
 /// rounding of touching a plane may be classified either way. `radius` must be
 /// nonnegative, and selected planes must have unit normals. As for
@@ -290,11 +296,11 @@ public fn frustum_classify_sphere_vec3f(
     return crossed;
 }
 
-/// Returns a mask of planes crossed by `box`, or `frustum_outside` if the
+/// Returns a mask of planes crossed by `box`, or [`frustum_outside`] if the
 /// box is empty or wholly outside a selected plane.
 ///
 /// Bit `i` of `mask` selects `frustum.planes[i]`; bits above 5 are ignored.
-/// Use `frustum_all_planes` to test all six. A result bit is set when the box
+/// Use [`frustum_all_planes`] to test all six. A result bit is set when the box
 /// has points on both sides of that plane, or touches it from outside. A box
 /// wholly inside a plane, even if touching it, leaves that bit clear.
 ///
@@ -302,7 +308,7 @@ public fn frustum_classify_sphere_vec3f(
 /// planes returns `0` for a nonempty box. After checking for `frustum_outside`,
 /// pass the result as the mask for objects contained in this box.
 ///
-/// As with `frustum_overlaps_box_vec3f`, touching a plane from outside counts
+/// As with [`frustum_overlaps_box_vec3f`], touching a plane from outside counts
 /// as crossing it, and this conservative test can keep boxes outside the
 /// frustum near its edges and corners. A box within rounding of touching a
 /// plane may be classified either way. Plane normals need not have unit length.
@@ -345,14 +351,14 @@ public fn frustum_classify_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 /// - Bit 1 chooses `planes[3]` (top) when set, or `planes[2]` (bottom).
 /// - Bit 2 chooses `planes[5]` (depth 1) when set, or `planes[4]` (depth 0).
 ///
-/// For a standard-depth frustum from `frustum_from_matrix_vec3f`, corner 0 is
+/// For a standard-depth frustum from [`frustum_from_matrix_vec3f`], corner 0 is
 /// the near bottom-left corner and corner 7 the far top-right corner.
 ///
 /// Each corner must be a single finite point: the normals of the three planes
 /// meeting there must not lie in a common plane. A zero normal breaks this, so
 /// a frustum with a boundary at infinity, such as one built from
-/// `perspective_matrix_infinite_reversed`, has no corners. Plane normals need
-/// not have unit length.
+/// [`perspective_matrix_infinite_reversed`](nibe_gpu::transforms::projection::perspective_matrix_infinite_reversed),
+/// has no corners. Plane normals need not have unit length.
 ///
 /// Corners lose accuracy as the three normals meeting there approach a common
 /// plane, as at the corners of a frustum with a very narrow field of view.
@@ -400,8 +406,9 @@ fn planes_meet(plane_a: Plane_vec3f, plane_b: Plane_vec3f, plane_c: Plane_vec3f)
 ///
 /// Use it for an extra test that rejects boxes the plane tests keep. A large
 /// box can reach inside every plane yet miss the frustum, as when it lies
-/// beside a corner. `box_overlaps_vec3f(bounds, box)` from
-/// `nibe_gpu::geom::box` rejects such a box when all eight frustum corners lie
+/// beside a corner.
+/// [`box_overlaps_vec3f(bounds, box)`](nibe_gpu::geom::box::box_overlaps_vec3f)
+/// from `nibe_gpu::geom::box` rejects such a box when all eight frustum corners lie
 /// beyond one of its faces. Compute the bounds once per frustum; see the
 /// module introduction for an example. A box near an edge of the frustum can
 /// still pass both tests while missing it.
@@ -410,10 +417,11 @@ fn planes_meet(plane_a: Plane_vec3f, plane_b: Plane_vec3f, plane_c: Plane_vec3f)
 /// box beyond a plane that the mask leaves out, such as the far plane, can
 /// therefore still be rejected by the bounds test.
 ///
-/// Requires corners as described for `frustum_corners_vec3f`. Rounding can
+/// Requires corners as described for [`frustum_corners_vec3f`]. Rounding can
 /// place a computed corner slightly inside the true frustum, so a box within
 /// rounding of touching the frustum near a corner may be rejected. To keep
-/// such boxes, widen the result with `box_pad_vec3f`.
+/// such boxes, widen the result with
+/// [`box_pad_vec3f`](nibe_gpu::geom::box::box_pad_vec3f).
 ///
 /// @family frustum_bounds
 /// @variant type=vec3f
@@ -433,19 +441,22 @@ fn planes_meet(plane_a: Plane_vec3f, plane_b: Plane_vec3f, plane_c: Plane_vec3f)
 /// selected plane.
 ///
 /// The oriented box holds the points `linear * p + translation` for the
-/// points `p` of `box`, as with `box_transform_vec3f` in
+/// points `p` of `box`, as with
+/// [`box_transform_vec3f`](nibe_gpu::geom::box::box_transform_vec3f) in
 /// `nibe_gpu::geom::box`. `linear` rotates, scales, shears or mirrors the box,
 /// and `translation` then moves it. For a box with centre `c`, half extents
 /// `h` along its own axes, and those axes as the columns of a rotation matrix
-/// `r`, pass `box_from_centre_half_extents_vec3f(vec3f(0.0), h)`, `r` and `c`.
+/// `r`, pass
+/// [`box_from_centre_half_extents_vec3f(vec3f(0.0), h)`](nibe_gpu::geom::box::box_from_centre_half_extents_vec3f),
+/// `r` and `c`.
 /// `linear` need not be invertible; a singular matrix flattens the box.
 ///
 /// This rejects more boxes than testing the axis-aligned bounds from
 /// `box_transform_vec3f`: a tilted box can lie beyond a plane that its bounds
 /// cross.
 ///
-/// Bit `i` of `mask` selects `frustum.planes[i]`. Use `frustum_all_planes` for
-/// all six planes. Bits above 5 are ignored; selecting no planes returns
+/// Bit `i` of `mask` selects `frustum.planes[i]`. Use [`frustum_all_planes`]
+/// for all six planes. Bits above 5 are ignored; selecting no planes returns
 /// `true` for every nonempty box.
 ///
 /// Touching a plane from outside counts as overlap. This is a conservative
@@ -487,14 +498,14 @@ public fn frustum_overlaps_oriented_box_vec3f(
     return true;
 }
 
-/// Returns a mask of planes crossed by an oriented box, or `frustum_outside`
+/// Returns a mask of planes crossed by an oriented box, or [`frustum_outside`]
 /// if `box` is empty or the oriented box is wholly outside a selected plane.
 ///
 /// The oriented box holds the points `linear * p + translation` for the
-/// points `p` of `box`; see `frustum_overlaps_oriented_box_vec3f`.
+/// points `p` of `box`; see [`frustum_overlaps_oriented_box_vec3f`].
 ///
 /// Bit `i` of `mask` selects `frustum.planes[i]`; bits above 5 are ignored.
-/// Use `frustum_all_planes` to test all six. A result bit is set when the box
+/// Use [`frustum_all_planes`] to test all six. A result bit is set when the box
 /// has points on both sides of that plane, or touches it from outside. A box
 /// wholly inside a plane, even if touching it, leaves that bit clear.
 ///

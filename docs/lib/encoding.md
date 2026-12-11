@@ -36,7 +36,7 @@ fn packed_normal_round_trip(normal: vec3f) -> vec3f {
 For the example input, both functions recover approximately
 `vec3f(0.0, 0.6, -0.8)`; storing and recovering a direction can add rounding error.
 
-To store an encoded point without `octahedral_pack`, use `pack2x16snorm` or
+To store an encoded point without [`octahedral_pack`](encoding.md#encoding-octahedral--fn-octahedral_pack), use `pack2x16snorm` or
 `nibe_gpu::encoding::quantize`.
 
 
@@ -47,9 +47,9 @@ When only directions around `+z` matter, such as the views of an
 [impostor](https://en.wikipedia.org/wiki/Impostor_%28computer_graphics%29), the
 square can hold a smaller part of the sphere at higher resolution:
 
-- `hemi_octahedral_encode` and `hemi_octahedral_decode` map the upper
+- [`hemi_octahedral_encode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_encode) and [`hemi_octahedral_decode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_decode) map the upper
   hemisphere (`z >= 0`) onto the whole square.
-- `spherical_cap_encode` and `spherical_cap_decode` map a
+- [`spherical_cap_encode`](encoding.md#encoding-octahedral--fn-spherical_cap_encode) and [`spherical_cap_decode`](encoding.md#encoding-octahedral--fn-spherical_cap_decode) map a
   [spherical cap](https://en.wikipedia.org/wiki/Spherical_cap), all
   directions within a chosen angle of `+z`, onto the whole square. The cap
   may be smaller or larger than a hemisphere.
@@ -78,14 +78,14 @@ Octahedral mapping: [Meyer et al. (2010)](https://doi.org/10.1111/j.1467-8659.20
 
 ### hemi_octahedral_decode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L236" title="View the first implementation of hemi_octahedral_decode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L238" title="View the first implementation of hemi_octahedral_decode on GitHub">Source</a></p>
 
 Returns the unit-length direction represented by the hemi-octahedral `point`.
 
 Clamps to [-1, 1], so every finite input gives a direction with `z >= 0`.
 `(0, 0)` maps to `(0, 0, 1)`; the square's edge maps to the `z = 0` plane,
 with each edge point giving a different direction. See
-`hemi_octahedral_encode` for the corners.
+[`hemi_octahedral_encode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_encode) for the corners.
 
 Length is within a few ULP of `1.0`. Components exactly zero before
 normalization stay exactly zero, including `x` and `y` at the pole and `z`
@@ -97,7 +97,7 @@ on the edge.
 
 #### `nibe_gpu::encoding::octahedral::hemi_octahedral_decode`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L236" title="View hemi_octahedral_decode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L238" title="View hemi_octahedral_decode on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -112,7 +112,7 @@ public fn hemi_octahedral_decode(point: vec2f) -> vec3f
 
 ### hemi_octahedral_encode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L218" title="View the first implementation of hemi_octahedral_encode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L220" title="View the first implementation of hemi_octahedral_encode on GitHub">Source</a></p>
 
 Returns a point in [-1, 1]^2 representing the orientation of `direction`,
 using the whole square for the upper hemisphere (`z >= 0`).
@@ -121,9 +121,9 @@ Unit length is not required. The zero vector gives an unspecified result.
 The sign of `z` is ignored, so a direction below the equator gives the point
 of its mirror image `(x, y, -z)`. To move such directions onto the equator
 instead, as when looking up an impostor view from below, use
-`spherical_cap_encode` with a `cap_angle` of `π / 2`.
+[`spherical_cap_encode`](encoding.md#encoding-octahedral--fn-spherical_cap_encode) with a `cap_angle` of `π / 2`.
 
-The square is the inner diamond of `octahedral_encode`, turned 45 degrees
+The square is the inner diamond of [`octahedral_encode`](encoding.md#encoding-octahedral--fn-octahedral_encode), turned 45 degrees
 counterclockwise and scaled to fill the square:
 
 - `(0, 0, 1)` maps exactly to `(0, 0)`.
@@ -136,7 +136,7 @@ counterclockwise and scaled to fill the square:
 Coordinates stay in [-1, 1] after rounding.
 
 Observed on an Apple M1 Max through Metal: decoding with
-`hemi_octahedral_decode` recovered the direction within 2^-20 radians (about
+[`hemi_octahedral_decode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_decode) recovered the direction within 2^-20 radians (about
 9.5e-7). This is not a guarantee for every input or device.
 
 <div class="nibe-variants" data-family="hemi_octahedral_encode" data-axes="">
@@ -145,7 +145,7 @@ Observed on an Apple M1 Max through Metal: decoding with
 
 #### `nibe_gpu::encoding::octahedral::hemi_octahedral_encode`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L218" title="View hemi_octahedral_encode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L220" title="View hemi_octahedral_encode on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -207,7 +207,7 @@ The poles map exactly: `(0, 0, 1)` to `(0, 0)`, and `(0, 0, -1)` to `(1, 1)`.
 Directions in the `z = 0` plane lie on the inner diamond's edge; `(1, 0, 0)`
 maps to `(1, 0)`, up to rounding in the first coordinate.
 
-Observed on an Apple M1 Max through Metal: decoding with `octahedral_decode`
+Observed on an Apple M1 Max through Metal: decoding with [`octahedral_decode`](encoding.md#encoding-octahedral--fn-octahedral_decode)
 recovered the direction within 2^-20 radians (about 9.5e-7). This is not a
 guarantee for every input or device.
 
@@ -237,18 +237,18 @@ public fn octahedral_encode(direction: vec3f) -> vec2f
 Returns one `u32` storing the orientation of `direction` as two coordinates.
 
 - `bits` is the width of each coordinate, in `2..=16`; other counts give
-  unspecified results. Pass the same `bits` to `octahedral_unpack`.
+  unspecified results. Pass the same `bits` to [`octahedral_unpack`](encoding.md#encoding-octahedral--fn-octahedral_unpack).
 - Only orientation is stored; length is ignored. The zero vector gives an
   unspecified result.
 
-Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement) snorm codes for [-1, 1], as in `quantize_snorm`.
+Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement) snorm codes for [-1, 1], as in [`quantize_snorm`](encoding.md#encoding-quantize--fn-family-quantize_snorm).
 The first occupies bits `0` to `bits - 1`, the second sits directly above it,
 and higher bits are zero. With `bits = 16`, `(0, 0, 1)` gives `0x00000000` and
 `(0, 0, -1)` gives `0x7FFF7FFF`.
 
 It stores the nearby code that decodes closest to `direction`, so the recovered
 direction can be more accurate than when quantizing the result of
-`octahedral_encode` directly.
+[`octahedral_encode`](encoding.md#encoding-octahedral--fn-octahedral_encode) directly.
 
 Observed on an Apple M1 Max through Metal: unpacking recovered the direction
 within `1.5 / (2^(bits - 1) - 1)` radians for every `bits` in `2..=16`. That is
@@ -280,16 +280,18 @@ public fn octahedral_pack(direction: vec3f, bits: u32) -> u32
 
 ### octahedral_unpack
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L190" title="View the first implementation of octahedral_unpack on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L192" title="View the first implementation of octahedral_unpack on GitHub">Source</a></p>
 
 Returns the unit-length direction stored in `packed`.
 
-Pass `bits` in `2..=16`, matching the width used by `octahedral_pack`; other
+Pass `bits` in `2..=16`, matching the width used by [`octahedral_pack`](encoding.md#encoding-octahedral--fn-octahedral_pack); other
 counts give unspecified results.
 
 The first coordinate occupies bits `0` to `bits - 1`, the second sits directly
 above it, and higher bits are ignored. Fields use two's complement snorm codes,
-converted to [-1, 1] by `dequantize_snorm`, then decoded by `octahedral_decode`.
+converted to [-1, 1] by
+[`dequantize_snorm`](encoding.md#encoding-quantize--fn-family-dequantize_snorm), then
+decoded by [`octahedral_decode`](encoding.md#encoding-octahedral--fn-octahedral_decode).
 Code `-2^(bits - 1)` reads as `-1.0`, though `octahedral_pack` never writes it.
 
 <div class="nibe-variants" data-family="octahedral_unpack" data-axes="">
@@ -298,7 +300,7 @@ Code `-2^(bits - 1)` reads as `-1.0`, though `octahedral_pack` never writes it.
 
 #### `nibe_gpu::encoding::octahedral::octahedral_unpack`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L190" title="View octahedral_unpack on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L192" title="View octahedral_unpack on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -313,13 +315,13 @@ public fn octahedral_unpack(packed: u32, bits: u32) -> vec3f
 
 ### spherical_cap_decode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L321" title="View the first implementation of spherical_cap_decode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L323" title="View the first implementation of spherical_cap_decode on GitHub">Source</a></p>
 
 Returns the unit-length direction represented by `point` in the spherical cap
 of directions within `cap_angle` of `+z`.
 
 `cap_angle` is the cap's half-angle in radians, in (0, π], and must match the
-value passed to `spherical_cap_encode`. Other values give unspecified
+value passed to [`spherical_cap_encode`](encoding.md#encoding-octahedral--fn-spherical_cap_encode). Other values give unspecified
 results.
 
 Clamps to [-1, 1], so every finite input gives a direction within the cap,
@@ -335,7 +337,7 @@ Length is within a few ULP of `1.0`.
 
 #### `nibe_gpu::encoding::octahedral::spherical_cap_decode`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L321" title="View spherical_cap_decode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L323" title="View spherical_cap_decode on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -350,7 +352,7 @@ public fn spherical_cap_decode(point: vec2f, cap_angle: f32) -> vec3f
 
 ### spherical_cap_encode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L295" title="View the first implementation of spherical_cap_encode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L297" title="View the first implementation of spherical_cap_encode on GitHub">Source</a></p>
 
 Returns a point in [-1, 1]^2 representing `direction`, using the whole square
 for the spherical cap of directions within `cap_angle` of `+z`.
@@ -358,12 +360,12 @@ for the spherical cap of directions within `cap_angle` of `+z`.
 - `cap_angle` is the cap's half-angle in radians, the largest angle from
   `+z` it covers, in (0, π]. Use `π / 2` for a hemisphere; larger angles
   include directions below the equator. Other values give unspecified
-  results. Pass the same `cap_angle` to `spherical_cap_decode`.
+  results. Pass the same `cap_angle` to [`spherical_cap_decode`](encoding.md#encoding-octahedral--fn-spherical_cap_decode).
 - Unit length is not required. The zero vector gives an unspecified result.
 
 The cap is stretched or squeezed onto the hemisphere by scaling each
 direction's angle from `+z` by `(π / 2) / cap_angle`, keeping its azimuth,
-and then encoded as by `hemi_octahedral_encode`:
+and then encoded as by [`hemi_octahedral_encode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_encode):
 
 - `(0, 0, 1)` maps to `(0, 0)`.
 - Directions at `cap_angle` from `+z` map to the square's edge. Directions
@@ -393,7 +395,7 @@ guarantee for every input or device.
 
 #### `nibe_gpu::encoding::octahedral::spherical_cap_encode`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L295" title="View spherical_cap_encode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/octahedral.wesl#L297" title="View spherical_cap_encode on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -416,7 +418,7 @@ value of the same quantity.
 <h3 id="encoding-pack-keeping-the-longest-vector">Keeping the longest vector</h3>
 
 
-`pack_magnitude_ordered` stores a vector's length in the high field of the word
+[`pack_magnitude_ordered`](encoding.md#encoding-pack--fn-family-pack_magnitude_ordered) stores a vector's length in the high field of the word
 and its direction in the fields below, so a word with a longer stored length is
 always the larger integer. Many invocations can then write vectors to one
 `atomic<u32>` with `atomicMax`, and the location ends up holding a vector with
@@ -455,7 +457,7 @@ fn strongest_push(cell: u32) -> vec2f {
 <h3 id="encoding-pack-storing-a-value-with-its-earlier-value">Storing a value with its earlier value</h3>
 
 
-`pack_delta_pair_unorm` and `pack_delta_pair_snorm` store a normalized value
+[`pack_delta_pair_unorm`](encoding.md#encoding-pack--fn-family-pack_delta_pair_unorm) and [`pack_delta_pair_snorm`](encoding.md#encoding-pack--fn-family-pack_delta_pair_snorm) store a normalized value
 and a second, nearby value, such as the same quantity one frame earlier for
 motion vectors. The second value is stored as a small signed number of
 `step`s away from the first, which takes fewer bits than storing it in full.
@@ -471,14 +473,16 @@ fn bend_round_trip(bend: f32, previous_bend: f32) -> vec2f {
 }
 ```
 
-To store two independent values in one word, use `pack_unorm_vec2f` or
-`pack_snorm_vec2f` from `nibe_gpu::encoding::quantize`.
+To store two independent values in one word, use
+[`pack_unorm_vec2f`](encoding.md#encoding-quantize--fn-pack_unorm_vec2f) or
+[`pack_snorm_vec2f`](encoding.md#encoding-quantize--fn-pack_snorm_vec2f) from
+`nibe_gpu::encoding::quantize`.
 
 <div id="encoding-pack--fn-family-pack_delta_pair_snorm"></div>
 
 ### pack_delta_pair_snorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L329" title="View the first implementation of pack_delta_pair_snorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L342" title="View the first implementation of pack_delta_pair_snorm on GitHub">Source</a></p>
 
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
@@ -488,10 +492,11 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 - `step` is the size of one step, in the same units as `value`; it must be
   positive.
 - Other widths give unspecified results. Pass the same widths and `step` to
-  `unpack_delta_pair_snorm_f32`.
+  [`unpack_delta_pair_snorm_f32`](encoding.md#encoding-pack--fn-unpack_delta_pair_snorm_f32).
 
-`value` is stored as `quantize_snorm` stores it, including clamping to
-[-1, 1].
+`value` is stored as
+[`quantize_snorm`](encoding.md#encoding-quantize--fn-family-quantize_snorm)
+stores it, including clamping to [-1, 1].
 
 `previous` is clamped to [-1, 1] and stored as the nearest whole number of
 `step`s from the decoded value, so its error doesn't
@@ -509,7 +514,7 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L329" title="View pack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L342" title="View pack_delta_pair_snorm_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -524,7 +529,7 @@ public fn pack_delta_pair_snorm_f32(value: f32, previous: f32, value_bits: u32, 
 
 ### pack_delta_pair_unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L249" title="View the first implementation of pack_delta_pair_unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L260" title="View the first implementation of pack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
@@ -534,10 +539,11 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 - `step` is the size of one step, in the same units as `value`; it must be
   positive.
 - Other widths give unspecified results. Pass the same widths and `step` to
-  `unpack_delta_pair_unorm_f32`.
+  [`unpack_delta_pair_unorm_f32`](encoding.md#encoding-pack--fn-unpack_delta_pair_unorm_f32).
 
-`value` is stored as `quantize_unorm` stores it, including clamping to
-[0, 1].
+`value` is stored as
+[`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm)
+stores it, including clamping to [0, 1].
 
 `previous` is clamped to [0, 1] and stored as the nearest whole number of
 `step`s from the decoded value, so its error doesn't
@@ -555,7 +561,7 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L249" title="View pack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L260" title="View pack_delta_pair_unorm_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -570,12 +576,13 @@ public fn pack_delta_pair_unorm_f32(value: f32, previous: f32, value_bits: u32, 
 
 ### pack_magnitude_ordered
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L117" title="View the first implementation of pack_magnitude_ordered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L120" title="View the first implementation of pack_magnitude_ordered on GitHub">Source</a></p>
 
 Returns a `u32` word holding `value`, whose unsigned integer order follows
 the stored length of `value`.
 
-The length is clamped to `1.0` and stored as `quantize_unorm` does, with ties
+The length is clamped to `1.0` and stored as
+[`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm) does, with ties
 rounding up. If one vector's stored length is greater than another's, its word
 is greater too, so `atomicMax` keeps a vector with the greatest stored length.
 Vectors with equal stored lengths differ only in the direction field, so the
@@ -590,7 +597,7 @@ Vectors whose length rounds to code `0`, including the zero vector, give `0u`.
 
 #### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L117" title="View pack_magnitude_ordered_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L120" title="View pack_magnitude_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -600,7 +607,7 @@ public fn pack_magnitude_ordered_vec2f(value: vec2f, magnitude_bits: u32, direct
 - `magnitude_bits` is the width of the length field, in `1..=16`.
 - `direction_bits` is the width of the direction field, in `2..=16`.
 - Other widths give unspecified results. Pass the same widths to
-  `unpack_magnitude_ordered_vec2f`.
+  [`unpack_magnitude_ordered_vec2f`](encoding.md#encoding-pack--fn-unpack_magnitude_ordered_vec2f).
 
 The direction is stored at even steps around the diamond `|x| + |y| = 1`; it
 is recovered within about `4 / 2^direction_bits` radians, 6.1e-5 at
@@ -615,7 +622,7 @@ are zero. For example, `vec2f(1.0, 0.0)` with 8 and 16 bits gives
 
 #### `nibe_gpu::encoding::pack::pack_magnitude_ordered_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L185" title="View pack_magnitude_ordered_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L192" title="View pack_magnitude_ordered_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -626,9 +633,10 @@ public fn pack_magnitude_ordered_vec3f(value: vec3f, magnitude_bits: u32, direct
 - `direction_bits` is the width of each of the two direction fields, in
   `2..=16`, with `magnitude_bits + 2 * direction_bits` at most `32`.
 - Other widths give unspecified results. Pass the same widths to
-  `unpack_magnitude_ordered_vec3f`.
+  [`unpack_magnitude_ordered_vec3f`](encoding.md#encoding-pack--fn-unpack_magnitude_ordered_vec3f).
 
-The direction is stored as `nibe_gpu::encoding::octahedral::octahedral_pack`
+The direction is stored as
+[`nibe_gpu::encoding::octahedral::octahedral_pack`](encoding.md#encoding-octahedral--fn-octahedral_pack)
 stores it, in bits `0` to `2 * direction_bits - 1`, with its accuracy. The
 length field sits directly above, and higher bits are zero. For example,
 `vec3f(0.0, 0.0, 1.0)` with 8 and 12 bits gives `0xFF000000u`.
@@ -645,18 +653,19 @@ when two candidate codes decode to nearly equally accurate directions. See
 
 ### unpack_delta_pair_snorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L370" title="View the first implementation of unpack_delta_pair_snorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L384" title="View the first implementation of unpack_delta_pair_snorm on GitHub">Source</a></p>
 
 Returns `vec2f(value, previous)` from a word packed by
-`pack_delta_pair_snorm_f32`.
+[`pack_delta_pair_snorm_f32`](encoding.md#encoding-pack--fn-pack_delta_pair_snorm_f32).
 
 Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 arguments give unspecified results. Bits above the two fields are ignored.
 
-`value` is decoded as `dequantize_snorm` does. `previous` is the decoded
-value plus the stored number of steps, clamped to [-1, 1]. Unless the
-step count saturated, it is within about half a step of the `previous` that
-was packed, after clamping.
+`value` is decoded as
+[`dequantize_snorm`](encoding.md#encoding-quantize--fn-family-dequantize_snorm)
+does. `previous` is the decoded value plus the stored number of steps, clamped
+to [-1, 1]. Unless the step count saturated, it is within about half a
+step of the `previous` that was packed, after clamping.
 
 The value's code occupies bits `0` to `value_bits - 1`; the step count sits
 directly above it as a `delta_bits`-bit two's complement field, and higher
@@ -669,7 +678,7 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L370" title="View unpack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L384" title="View unpack_delta_pair_snorm_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -684,18 +693,19 @@ public fn unpack_delta_pair_snorm_f32(packed: u32, value_bits: u32, delta_bits: 
 
 ### unpack_delta_pair_unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L290" title="View the first implementation of unpack_delta_pair_unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L302" title="View the first implementation of unpack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `vec2f(value, previous)` from a word packed by
-`pack_delta_pair_unorm_f32`.
+[`pack_delta_pair_unorm_f32`](encoding.md#encoding-pack--fn-pack_delta_pair_unorm_f32).
 
 Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 arguments give unspecified results. Bits above the two fields are ignored.
 
-`value` is decoded as `dequantize_unorm` does. `previous` is the decoded
-value plus the stored number of steps, clamped to [0, 1]. Unless the
-step count saturated, it is within about half a step of the `previous` that
-was packed, after clamping.
+`value` is decoded as
+[`dequantize_unorm`](encoding.md#encoding-quantize--fn-family-dequantize_unorm)
+does. `previous` is the decoded value plus the stored number of steps, clamped
+to [0, 1]. Unless the step count saturated, it is within about half a
+step of the `previous` that was packed, after clamping.
 
 The value's code occupies bits `0` to `value_bits - 1`; the step count sits
 directly above it as a `delta_bits`-bit two's complement field, and higher
@@ -708,7 +718,7 @@ bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 
 #### `nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L290" title="View unpack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L302" title="View unpack_delta_pair_unorm_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -723,7 +733,7 @@ public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: 
 
 ### unpack_magnitude_ordered
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L142" title="View the first implementation of unpack_magnitude_ordered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L147" title="View the first implementation of unpack_magnitude_ordered on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="unpack_magnitude_ordered" data-axes="type">
 
@@ -731,21 +741,23 @@ public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: 
 
 #### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L142" title="View unpack_magnitude_ordered_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L147" title="View unpack_magnitude_ordered_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn unpack_magnitude_ordered_vec2f(packed: u32, magnitude_bits: u32, direction_bits: u32) -> vec2f
 ```
 
-Returns the vector stored in `packed` by `pack_magnitude_ordered_vec2f`.
+Returns the vector stored in `packed` by [`pack_magnitude_ordered_vec2f`](encoding.md#encoding-pack--fn-pack_magnitude_ordered_vec2f).
 
 Pass the same `magnitude_bits` and `direction_bits` as when packing; other
 widths give unspecified results. Bits above the two fields are ignored.
 
-The length is decoded as `dequantize_unorm` does. A length code of `0`,
-including the word `0u`, gives exactly `vec2f(0.0)`. Otherwise the result has
-the stored length, up to rounding, in the stored direction.
+The length is decoded as
+[`dequantize_unorm`](encoding.md#encoding-quantize--fn-family-dequantize_unorm) does. A
+length code of `0`, including the word `0u`, gives exactly `vec2f(0.0)`.
+Otherwise the result has the stored length, up to rounding, in the stored
+direction.
 
 </div>
 
@@ -753,22 +765,25 @@ the stored length, up to rounding, in the stored direction.
 
 #### `nibe_gpu::encoding::pack::unpack_magnitude_ordered_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L211" title="View unpack_magnitude_ordered_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L221" title="View unpack_magnitude_ordered_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direction_bits: u32) -> vec3f
 ```
 
-Returns the vector stored in `packed` by `pack_magnitude_ordered_vec3f`.
+Returns the vector stored in `packed` by [`pack_magnitude_ordered_vec3f`](encoding.md#encoding-pack--fn-pack_magnitude_ordered_vec3f).
 
 Pass the same `magnitude_bits` and `direction_bits` as when packing; other
 widths give unspecified results. Bits above the three fields are ignored.
 
-The length is decoded as `dequantize_unorm` does, and the direction as
-`octahedral_unpack` does. A length code of `0`, including the word `0u`, gives
-exactly `vec3f(0.0)`. Otherwise the result has the stored length, up to
-rounding, in the stored direction.
+The length is decoded as
+[`dequantize_unorm`](encoding.md#encoding-quantize--fn-family-dequantize_unorm) does, and
+the direction as
+[`octahedral_unpack`](encoding.md#encoding-octahedral--fn-octahedral_unpack) does.
+A length code of `0`, including the word `0u`, gives exactly `vec3f(0.0)`.
+Otherwise the result has the stored length, up to rounding, in the stored
+direction.
 
 </div>
 
@@ -834,7 +849,7 @@ in Direct3D and Vulkan.
 Other codes return `code` divided by the largest code, within 2.5 ULP of the
 exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 
-With the same `bits`, `quantize_snorm` recovers every code from
+With the same `bits`, [`quantize_snorm`](encoding.md#encoding-quantize--fn-family-quantize_snorm) recovers every code from
 `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 comes back as `-(2^(bits - 1) - 1)`.
 
@@ -917,7 +932,7 @@ Code `0` returns exactly `0.0`; `2^bits - 1` and larger codes return exactly
 Other codes return `code` divided by the largest code, within 2.5 ULP of the
 exact quotient under WGSL's `f32` division rules (ULP is floating-point spacing).
 
-With the same `bits`, `quantize_unorm` recovers every code from `0` to
+With the same `bits`, [`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm) recovers every code from `0` to
 `2^bits - 1`.
 
 <div class="nibe-variants" data-family="dequantize_unorm" data-axes="type">
@@ -993,7 +1008,7 @@ Returns one `u32` containing signed normalized codes for `value`.
 Each component of `bits` must be in `2..=16`, with a sum at most `32`; other
 widths give unspecified results.
 
-Each component uses `quantize_snorm` with its matching component of `bits`,
+Each component uses [`quantize_snorm`](encoding.md#encoding-quantize--fn-family-quantize_snorm) with its matching component of `bits`,
 including its clamping and exact rounding rules.
 Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement).
 
@@ -1067,7 +1082,7 @@ Returns one `u32` containing unsigned normalized codes for `value`.
 Each component of `bits` must be in `1..=16`, with a sum at most `32`; other
 widths give unspecified results.
 
-Each component uses `quantize_unorm` with its matching component of `bits`,
+Each component uses [`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm) with its matching component of `bits`,
 including its clamping and exact rounding rules.
 
 The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -1304,9 +1319,9 @@ Returns the floating-point values of the signed normalized codes in `packed`.
 
 - Each component of `bits` must be in `2..=16`, with a sum at most `32`;
   other widths give unspecified results.
-- Use the same `bits` as in `pack_snorm` to read back the stored values.
+- Use the same `bits` as in [`pack_snorm`](encoding.md#encoding-quantize--fn-family-pack_snorm) to read back the stored values.
 
-Each field uses `dequantize_snorm` with its matching component of `bits`,
+Each field uses [`dequantize_snorm`](encoding.md#encoding-quantize--fn-family-dequantize_snorm) with its matching component of `bits`,
 including its exact zero and endpoint results and 2.5 ULP bound for other codes.
 Fields use two's complement; `-2^(bits - 1)` returns `-1.0`, although
 `pack_snorm` never writes that code.
@@ -1380,9 +1395,9 @@ Returns the floating-point values of the unsigned normalized codes in `packed`.
 
 - Each component of `bits` must be in `1..=16`, with a sum at most `32`;
   other widths give unspecified results.
-- Use the same `bits` as in `pack_unorm` to read back the stored values.
+- Use the same `bits` as in [`pack_unorm`](encoding.md#encoding-quantize--fn-family-pack_unorm) to read back the stored values.
 
-Each field uses `dequantize_unorm` with its matching component of `bits`,
+Each field uses [`dequantize_unorm`](encoding.md#encoding-quantize--fn-family-dequantize_unorm) with its matching component of `bits`,
 including its exact zero and endpoint results and 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) bound for other codes.
 
 The first component uses the lowest `bits.x` bits, starting at bit `0`; each
@@ -1492,14 +1507,15 @@ fn load_radiance(index: u32) -> vec3f {
 }
 ```
 
-For other unorm layouts, use `pack_unorm_vec4f` from
+For other unorm layouts, use
+[`pack_unorm_vec4f`](encoding.md#encoding-quantize--fn-pack_unorm_vec4f) from
 `nibe_gpu::encoding::quantize`, or WGSL's `pack4x8unorm` for `rgba8unorm`.
 
 <div id="encoding-texture_format--fn-family-pack_rg11b10ufloat"></div>
 
 ### pack_rg11b10ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L174" title="View the first implementation of pack_rg11b10ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L176" title="View the first implementation of pack_rg11b10ufloat on GitHub">Source</a></p>
 
 Returns the non-negative `value` as an `rg11b10ufloat` word: three unsigned
 floats, each with its own 5-bit exponent.
@@ -1520,8 +1536,8 @@ to even. Rounding is exact and doesn't depend on the GPU or compiler settings.
   `0`.
 
 For example, `vec3f(1.0)` gives `0x781E03C0u`. Use
-`unpack_rg11b10ufloat_vec3f` to convert the word back, and
-`pack_rgb9e5ufloat_vec3f` for more precision when the channels have similar
+[`unpack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-unpack_rg11b10ufloat_vec3f) to convert the word back, and
+[`pack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat_vec3f) for more precision when the channels have similar
 sizes.
 
 <div class="nibe-variants" data-family="pack_rg11b10ufloat" data-axes="type">
@@ -1530,7 +1546,7 @@ sizes.
 
 #### `nibe_gpu::encoding::texture_format::pack_rg11b10ufloat_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L174" title="View pack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L176" title="View pack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1545,7 +1561,7 @@ public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32
 
 ### pack_rgb10a2unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L215" title="View the first implementation of pack_rgb10a2unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L219" title="View the first implementation of pack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns `value` as an `rgb10a2unorm` word: 10-bit red, green and blue codes
 and a 2-bit alpha code.
@@ -1553,13 +1569,15 @@ and a 2-bit alpha code.
 Red occupies bits 0 to 9, green bits 10 to 19, blue bits 20 to 29, and alpha
 bits 30 and 31.
 
-Each channel is clamped to [0, 1] and stored as `quantize_unorm` stores it,
+Each channel is clamped to [0, 1] and stored as
+[`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm) stores it,
 with ties rounding up: red, green and blue in steps of `1 / 1023`, and alpha
-in steps of `1 / 3`. This is `pack_unorm_vec4f(value, vec4u(10u, 10u, 10u, 2u))`
+in steps of `1 / 3`. This is
+[`pack_unorm_vec4f(value, vec4u(10u, 10u, 10u, 2u))`](encoding.md#encoding-quantize--fn-pack_unorm_vec4f)
 from `nibe_gpu::encoding::quantize`.
 
 For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
-`unpack_rgb10a2unorm_vec4f` to convert the word back.
+[`unpack_rgb10a2unorm_vec4f`](encoding.md#encoding-texture_format--fn-unpack_rgb10a2unorm_vec4f) to convert the word back.
 
 <div class="nibe-variants" data-family="pack_rgb10a2unorm" data-axes="type">
 
@@ -1567,7 +1585,7 @@ For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
 
 #### `nibe_gpu::encoding::texture_format::pack_rgb10a2unorm_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L215" title="View pack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L219" title="View pack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1582,7 +1600,7 @@ public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32
 
 ### pack_rgb9e5ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L76" title="View the first implementation of pack_rgb9e5ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L78" title="View the first implementation of pack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the non-negative `value` as an `rgb9e5ufloat` word: three 9-bit
 mantissas that share one 5-bit exponent.
@@ -1594,8 +1612,9 @@ stands for $`m \cdot 2^{e - 24}`$.
 Each channel is first clamped to [0, 65408], the format's largest value.
 The exponent is the smallest one at which the largest channel fits, and every
 channel is rounded to the nearest multiple of $`2^{e - 24}`$, with ties
-rounding up, as `quantize_unorm` does. Rounding is exact and doesn't depend on
-the GPU or compiler settings.
+rounding up, as
+[`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm) does.
+Rounding is exact and doesn't depend on the GPU or compiler settings.
 
 The channels share one step size, so a channel much smaller than the largest
 keeps few significant bits. Each stored channel is within
@@ -1604,8 +1623,8 @@ largest clamped channel. A channel below half the shared step, $`2^{e - 25}`$,
 gives `0`, and one exactly half a step gives `1`.
 
 For example, `vec3f(1.0)` gives `0x84020100u`. Use
-`unpack_rgb9e5ufloat_vec3f` to convert the word back; for channels whose
-sizes differ widely, `pack_rg11b10ufloat_vec3f` keeps more precision.
+[`unpack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-unpack_rgb9e5ufloat_vec3f) to convert the word back; for channels whose
+sizes differ widely, [`pack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat_vec3f) keeps more precision.
 
 <div class="nibe-variants" data-family="pack_rgb9e5ufloat" data-axes="type">
 
@@ -1613,7 +1632,7 @@ sizes differ widely, `pack_rg11b10ufloat_vec3f` keeps more precision.
 
 #### `nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L76" title="View pack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L78" title="View pack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1628,11 +1647,11 @@ public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32
 
 ### unpack_rg11b10ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L194" title="View the first implementation of unpack_rg11b10ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L196" title="View the first implementation of unpack_rg11b10ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rg11b10ufloat` word `packed`.
 
-Reads the layout that `pack_rg11b10ufloat_vec3f` writes: red in bits 0 to 10,
+Reads the layout that [`pack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat_vec3f) writes: red in bits 0 to 10,
 green in bits 11 to 21, and blue in bits 22 to 31, each a 5-bit exponent with
 bias 15 above its 6, 6 or 5 mantissa bits.
 
@@ -1648,7 +1667,7 @@ other word returns that word.
 
 #### `nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L194" title="View unpack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L196" title="View unpack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1663,16 +1682,17 @@ public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f
 
 ### unpack_rgb10a2unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L231" title="View the first implementation of unpack_rgb10a2unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L236" title="View the first implementation of unpack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb10a2unorm` word `packed`.
 
-Reads the layout that `pack_rgb10a2unorm_vec4f` writes: red in bits 0 to 9,
+Reads the layout that [`pack_rgb10a2unorm_vec4f`](encoding.md#encoding-texture_format--fn-pack_rgb10a2unorm_vec4f) writes: red in bits 0 to 9,
 green in bits 10 to 19, blue in bits 20 to 29, and alpha in bits 30 and 31.
 
 Red, green and blue codes are divided by 1023 and the alpha code by 3, as
-`dequantize_unorm` does: code `0` gives exactly `0.0`, the largest code gives
-exactly `1.0`, and other codes are within 2.5 ULP of the exact quotient.
+[`dequantize_unorm`](encoding.md#encoding-quantize--fn-family-dequantize_unorm) does:
+code `0` gives exactly `0.0`, the largest code gives exactly `1.0`, and other
+codes are within 2.5 ULP of the exact quotient.
 Packing the result returns `packed`.
 
 <div class="nibe-variants" data-family="unpack_rgb10a2unorm" data-axes="type">
@@ -1681,7 +1701,7 @@ Packing the result returns `packed`.
 
 #### `nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L231" title="View unpack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L236" title="View unpack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1696,11 +1716,11 @@ public fn unpack_rgb10a2unorm_vec4f(packed: u32) -> vec4f
 
 ### unpack_rgb9e5ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L108" title="View the first implementation of unpack_rgb9e5ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L110" title="View the first implementation of unpack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb9e5ufloat` word `packed`.
 
-Reads the layout that `pack_rgb9e5ufloat_vec3f` writes: red in bits 0 to 8,
+Reads the layout that [`pack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat_vec3f) writes: red in bits 0 to 8,
 green in bits 9 to 17, blue in bits 18 to 26, and the shared exponent `e` in
 bits 27 to 31. Each channel is its mantissa times $`2^{e - 24}`$.
 
@@ -1713,7 +1733,7 @@ the smallest nonzero channel $`2^{-24}`$.
 
 #### `nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L108" title="View unpack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L110" title="View unpack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

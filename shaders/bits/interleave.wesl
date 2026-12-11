@@ -4,25 +4,31 @@
 //!
 //! Starting at bit `0` (the least significant bit), the combined value takes
 //! one bit from `x`, then `y`, then `z` for three components, and repeats.
-//! `interleave_2d` packs 16 bits per component into a `u32`; `interleave_3d`
-//! packs 10. The matching `deinterleave` functions recover those bits.
+//! [`interleave_2d`] packs 16 bits per component into a `u32`;
+//! [`interleave_3d`] packs 10. The matching [`deinterleave`] functions recover
+//! those bits.
 //! Higher input bits are ignored.
 //! The `spread_bits` and `compact_bits` helpers handle one component at a time.
 //!
 //! **64-bit values**
 //!
-//! Use `interleave_2d_64` to keep all 32 bits of each component, or
-//! `interleave_3d_64` to keep 21 bits per component. Their matching
-//! `deinterleave` functions recover the retained bits.
+//! Use [`interleave_2d_64`] to keep all 32 bits of each component, or
+//! [`interleave_3d_64`] to keep 21 bits per component. Their matching
+//! [`deinterleave`](nibe_gpu::bits::interleave::deinterleave_64) functions
+//! recover the retained bits.
 //!
-//! WGSL has no 64-bit integer type. These functions use `U64` from
+//! WGSL has no 64-bit integer type. These functions use
+//! [`U64`](nibe_gpu::math::integer::wide::U64) from
 //! `math::integer::wide`, which holds a 64-bit value in a `vec2u` of two
 //! 32-bit words, `words`: `words.x` holds bits `0` to `31`, and `words.y`
 //! holds bits `32` to `63`. These two words store the combined value.
 //!
-//! Compare these values with `math::integer::wide::cmp_u64`, which checks
-//! the high word first. `cmp_lexicographic_vec2u` on `words` checks the low
-//! word first and can give the wrong numerical order.
+//! Compare these values with
+//! [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64),
+//! which checks the high word first.
+//! [`cmp_lexicographic_vec2u`](nibe_gpu::math::integer::order::cmp_lexicographic_vec2u)
+//! on `words` checks the low word first and can give the wrong numerical
+//! order.
 //! For sorting in two 32-bit passes, sort by the low word first, then by the
 //! high word. The second sort must be stable: it must preserve the order of
 //! values whose high words are equal.
@@ -57,7 +63,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// These are component `x`'s bits in a two-component value, where `x` owns the
 /// least significant bit and `y` owns the next bit.
 ///
-/// Compacting a value returned by `spread_bits_2d` recovers the original low
+/// Compacting a value returned by [`spread_bits_2d`] recovers the original low
 /// 16 bits. Spreading a compacted value preserves only the original even bits.
 @must_use public fn compact_bits_2d(value: u32) -> u32 {
     // Keep the even input bits, then shift and mask to bring them together.
@@ -94,7 +100,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// These are component `x`'s bits in a three-component value, where `x` owns the
 /// least significant bit, followed by `y`, then `z`.
 ///
-/// Compacting a value returned by `spread_bits_3d` recovers the original low
+/// Compacting a value returned by [`spread_bits_3d`] recovers the original low
 /// 10 bits. Spreading a compacted value preserves only the original bits
 /// `0`, `3`, ..., `27`.
 @must_use public fn compact_bits_3d(value: u32) -> u32 {
@@ -145,9 +151,9 @@ import nibe_gpu::math::integer::wide::U64;
 /// Uses all 32 input bits.
 /// Only bits `0` to `15` of each output component can be set.
 ///
-/// Deinterleaving a value returned by `interleave_2d` recovers the low 16 bits
-/// of each original component. Interleaving this function's result recovers
-/// `value` unchanged.
+/// Deinterleaving a value returned by [`interleave_2d`] recovers the low 16
+/// bits of each original component. Interleaving this function's result
+/// recovers `value` unchanged.
 ///
 /// @family deinterleave
 /// @variant type=vec2u
@@ -163,9 +169,9 @@ import nibe_gpu::math::integer::wide::U64;
 /// Uses input bits `0` to `29`; bits `30` and `31` are ignored.
 /// Only bits `0` to `9` of each output component can be set.
 ///
-/// Deinterleaving a value returned by `interleave_3d` recovers the low 10 bits
-/// of each original component. Interleaving this function's result recovers
-/// only bits `0` to `29` of `value`.
+/// Deinterleaving a value returned by [`interleave_3d`] recovers the low 10
+/// bits of each original component. Interleaving this function's result
+/// recovers only bits `0` to `29` of `value`.
 ///
 /// @family deinterleave
 /// @variant type=vec3u
@@ -191,10 +197,11 @@ fn shift_right_64(value: vec2u, amount: u32) -> vec2u {
 
 /// Returns a 64-bit value with one zero between each of the 32 bits of `value`.
 /// Bit `i` moves to bit `2 * i`, leaving the odd bits zero. For example,
-/// `0x3` becomes `U64(vec2u(0x5u, 0u))`.
+/// `0x3` becomes
+/// [`U64(vec2u(0x5u, 0u))`](nibe_gpu::math::integer::wide::U64).
 ///
 /// Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
-/// `x` by `interleave_2d_64`. Use `compact_bits_2d_64` to recover `value`.
+/// `x` by [`interleave_2d_64`]. Use [`compact_bits_2d_64`] to recover `value`.
 @must_use public fn spread_bits_2d_64(value: u32) -> U64 {
     // Spread each 16-bit half into its own 32-bit word.
     return U64(vec2u(spread_bits_2d(value), spread_bits_2d(value >> 16u)));
@@ -202,11 +209,13 @@ fn shift_right_64(value: vec2u, amount: u32) -> vec2u {
 
 /// Returns the even bits of a 64-bit `value` packed into a `u32`.
 /// Input bits `0`, `2`, ..., `62` become output bits `0` to `31`, in order.
-/// Odd input bits are ignored. For example, `U64(vec2u(0x5u, 0u))` becomes
+/// Odd input bits are ignored. For example,
+/// [`U64(vec2u(0x5u, 0u))`](nibe_gpu::math::integer::wide::U64) becomes
 /// `0x3`.
 ///
-/// This extracts the `x` component of an `interleave_2d_64` result.
-/// It also reverses `spread_bits_2d_64`, recovering all 32 original bits.
+/// This extracts the `x` component of an [`interleave_2d_64`] result.
+/// It also reverses [`spread_bits_2d_64`], recovering all 32 original
+/// bits.
 @must_use public fn compact_bits_2d_64(value: U64) -> u32 {
     // Pack 16 even bits from each word, then join the two halves.
     return compact_bits_2d(value.words.x) | (compact_bits_2d(value.words.y) << 16u);
@@ -237,12 +246,13 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 
 /// Returns a 64-bit value with two zeros between each of the low 21 bits
 /// of `value`. Bit `i` moves to bit `3 * i`; all other output bits are zero.
-/// For example, `0x3` becomes `U64(vec2u(0x9u, 0u))`.
+/// For example, `0x3` becomes
+/// [`U64(vec2u(0x9u, 0u))`](nibe_gpu::math::integer::wide::U64).
 ///
 /// Input bits `21` to `31` are ignored. Only bits `0`, `3`, ..., `60` of the
 /// result are used. These are the positions used for `x` by
-/// `interleave_3d_64`. Use `compact_bits_3d_64` to recover the original low
-/// 21 bits.
+/// [`interleave_3d_64`]. Use [`compact_bits_3d_64`] to recover the original
+/// low 21 bits.
 @must_use public fn spread_bits_3d_64(value: u32) -> U64 {
     return U64(spread_bits_3d_words(value));
 }
@@ -250,10 +260,13 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// Returns bits `0`, `3`, ..., `60` of a 64-bit `value` packed into a `u32`.
 /// The selected bits become output bits `0` to `20`, in order; higher output
 /// bits are zero. All other input bits, including bits `61` to `63`, are
-/// ignored. For example, `U64(vec2u(0x9u, 0u))` becomes `0x3`.
+/// ignored. For example,
+/// [`U64(vec2u(0x9u, 0u))`](nibe_gpu::math::integer::wide::U64) becomes
+/// `0x3`.
 ///
-/// This extracts the `x` component of an `interleave_3d_64` result.
-/// It also reverses `spread_bits_3d_64`, recovering the original low 21 bits.
+/// This extracts the `x` component of an [`interleave_3d_64`] result.
+/// It also reverses [`spread_bits_3d_64`], recovering the original low
+/// 21 bits.
 @must_use public fn compact_bits_3d_64(value: U64) -> u32 {
     return compact_bits_3d_words(value.words);
 }
@@ -263,8 +276,8 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// bit `2 * i`, and bit `i` of `y` becomes bit `2 * i + 1`.
 ///
 /// Any of the result's 64 bits can be set. For example, `vec2u(3u, 5u)`
-/// becomes `U64(vec2u(0x27u, 0u))`.
-/// Use `deinterleave_2d_64` to recover both original components.
+/// becomes [`U64(vec2u(0x27u, 0u))`](nibe_gpu::math::integer::wide::U64).
+/// Use [`deinterleave_2d_64`] to recover both original components.
 ///
 /// @family interleave_64
 /// @variant type=vec2u
@@ -279,8 +292,9 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 ///
 /// Only the low 21 bits of each component are kept; bits `21` to `31` are
 /// ignored. Bits `0` to `62` of the result can be set, and bit `63` is always
-/// zero. For example, `vec3u(3u, 5u, 6u)` becomes `U64(vec2u(0x1ABu, 0u))`.
-/// Use `deinterleave_3d_64` to recover the low 21 bits of each component.
+/// zero. For example, `vec3u(3u, 5u, 6u)` becomes
+/// [`U64(vec2u(0x1ABu, 0u))`](nibe_gpu::math::integer::wide::U64).
+/// Use [`deinterleave_3d_64`] to recover the low 21 bits of each component.
 ///
 /// @family interleave_64
 /// @variant type=vec3u
@@ -294,9 +308,12 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// Returns two 32-bit components by separating the alternating bits of a
 /// 64-bit `value`. Input bit `2 * i` becomes bit `i` of `x`, and input bit
 /// `2 * i + 1` becomes bit `i` of `y`. All 64 input bits are used.
-/// For example, `U64(vec2u(0x27u, 0u))` becomes `vec2u(3u, 5u)`.
+/// For example,
+/// [`U64(vec2u(0x27u, 0u))`](nibe_gpu::math::integer::wide::U64) becomes
+/// `vec2u(3u, 5u)`.
 ///
-/// This reverses `interleave_2d_64`, recovering both original components.
+/// This reverses [`interleave_2d_64`], recovering both original
+/// components.
 /// Calling `interleave_2d_64` on this result recovers `value` unchanged.
 ///
 /// @family deinterleave_64
@@ -310,9 +327,11 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// 64-bit `value`. Input bits `3 * i`, `3 * i + 1`, and `3 * i + 2` become bit
 /// `i` of `x`, `y`, and `z`, respectively. Input bit `63` is ignored, and bits
 /// `21` to `31` of each output component are zero.
-/// For example, `U64(vec2u(0x1ABu, 0u))` becomes `vec3u(3u, 5u, 6u)`.
+/// For example,
+/// [`U64(vec2u(0x1ABu, 0u))`](nibe_gpu::math::integer::wide::U64) becomes
+/// `vec3u(3u, 5u, 6u)`.
 ///
-/// This reverses `interleave_3d_64`, recovering the low 21 bits of each
+/// This reverses [`interleave_3d_64`], recovering the low 21 bits of each
 /// original component. Calling `interleave_3d_64` on this result recovers
 /// bits `0` to `62` of `value`, with bit `63` cleared.
 ///

@@ -1,22 +1,22 @@
 //! Fractal sums of noise ([fBm](https://en.wikipedia.org/wiki/Fractional_Brownian_motion)): several octaves of noise at doubling
 //! frequencies and shrinking amplitudes, for detail at many scales.
 //!
-//! - `fbm_gradient_split` sums 2D or 3D [gradient noise](https://en.wikipedia.org/wiki/Gradient_noise) from
+//! - [`fbm_gradient_split`] sums 2D or 3D [gradient noise](https://en.wikipedia.org/wiki/Gradient_noise) from
 //!   `nibe_gpu::noise::gradient` at a split coordinate, doubling the frequency
 //!   exactly each octave, so detail doesn't fade far from the origin.
-//! - `fbm_gradient` sums 2D or 3D gradient noise at an `f32` position, with any
-//!   [lacunarity](https://en.wikipedia.org/wiki/Lacunarity) (frequency ratio) and a rotation between octaves.
-//! - `ridged_gradient_split` turns each octave's zero crossings into sharp
-//!   crests, for mountain ridges; `turbulence_gradient_split` sums each
+//! - [`fbm_gradient`] sums 2D or 3D gradient noise at an `f32` position, with
+//!   any [lacunarity](https://en.wikipedia.org/wiki/Lacunarity) (frequency ratio) and a rotation between octaves.
+//! - [`ridged_gradient_split`] turns each octave's zero crossings into sharp
+//!   crests, for mountain ridges; [`turbulence_gradient_split`] sums each
 //!   octave's magnitude, for billowing clouds and fire.
-//! - `eroded_gradient_split` damps each octave where the octaves below it are
-//!   steep, for terrain with smooth slopes and detailed valleys and crests.
-//!   It is 2D only.
-//! - `warp_gradient_split` samples fBm at a position moved by more fBm, for
+//! - [`eroded_gradient_split`] damps each octave where the octaves below it
+//!   are steep, for terrain with smooth slopes and detailed valleys and
+//!   crests. It is 2D only.
+//! - [`warp_gradient_split`] samples fBm at a position moved by more fBm, for
 //!   swirling, folded patterns.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
-//! - `fractal_octave_seed` and `fractal_octave_offset` give each octave its
-//!   own seed and a shift of up to one cell, so octaves don't line up. Use
+//! - [`fractal_octave_seed`] and [`fractal_octave_offset`] give each octave
+//!   its own seed and a shift of up to one cell, so octaves don't line up. Use
 //!   them to sum any other noise the same way:
 //!
 //! ```wesl
@@ -185,8 +185,12 @@ fn fbm_split_sum_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, ga
 
 /// Returns fractal {{ d.n }}D gradient noise at split coordinate `p` for `seed`.
 ///
-/// Octave `i`, from `0`, samples `gradient_noise_split` at `2^i p` shifted by
-/// `fractal_octave_offset(seed, i)`, with seed `fractal_octave_seed(seed, i)`,
+/// Octave `i`, from `0`, samples
+/// [`gradient_noise_split`](nibe_gpu::noise::gradient::gradient_noise_split)
+/// at `2^i p` shifted by
+/// [`fractal_octave_offset(seed, i)`](nibe_gpu::noise::fractal::fractal_octave_offset),
+/// with seed
+/// [`fractal_octave_seed(seed, i)`](nibe_gpu::noise::fractal::fractal_octave_seed),
 /// and amplitude `gain^i`. Doubling is exact, so every octave keeps full detail
 /// at any distance from the origin.
 ///
@@ -221,7 +225,7 @@ public fn fbm_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octa
 /// Returns fractal {{ d.n }}D gradient noise at split coordinate `p` for `seed`, with
 /// its gradient: `(value, {{ d.grad_list }})`.
 ///
-/// The value is the same as `fbm_gradient_split` gives, up to rounding. The
+/// The value is the same as [`fbm_gradient_split`] gives, up to rounding. The
 /// gradient is the rate of change per cell of `p`, along each axis.
 ///
 {{ sum_contract(d) }}
@@ -251,11 +255,12 @@ public fn fbm_gradient_split_grad_{{ t.name }}(p: Split_{{ t.name }}, seed: u32,
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
 /// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
-///   every octave's position is within `gradient_noise`'s domain.
+///   every octave's position is within
+///   [`gradient_noise`](nibe_gpu::noise::gradient::gradient_noise)'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
 /// position of 2^16 is already rounded to 2^-7 of a cell. Use
-/// `fbm_gradient_split` there.
+/// [`fbm_gradient_split`] there.
 {%- endmacro %}
 {% for t in [named_types.vec2f, named_types.vec3f] %}
 {% set d = dims[t.name] %}
@@ -287,9 +292,12 @@ fn fbm_sum_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunar
 
 /// Returns fractal {{ d.n }}D gradient noise at `position` for `seed`.
 ///
-/// Octave `i`, from `0`, samples `gradient_noise` at
+/// Octave `i`, from `0`, samples
+/// [`gradient_noise`](nibe_gpu::noise::gradient::gradient_noise) at
 /// `(lacunarity * rotation)^i * position` shifted by
-/// `fractal_octave_offset(seed, i)`, with seed `fractal_octave_seed(seed, i)`,
+/// [`fractal_octave_offset(seed, i)`](nibe_gpu::noise::fractal::fractal_octave_offset),
+/// with seed
+/// [`fractal_octave_seed(seed, i)`](nibe_gpu::noise::fractal::fractal_octave_seed),
 /// and amplitude `gain^i`.
 ///
 {{ sum_contract(d) }}
@@ -320,8 +328,8 @@ public fn fbm_gradient_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: 
 /// Returns fractal {{ d.n }}D gradient noise at `position` for `seed`, with its
 /// gradient: `(value, {{ d.grad_list }})`.
 ///
-/// The value is the same as `fbm_gradient` gives, up to rounding. The gradient
-/// is the rate of change per unit of `position`, along each axis.
+/// The value is the same as [`fbm_gradient`] gives, up to rounding. The
+/// gradient is the rate of change per unit of `position`, along each axis.
 ///
 {{ sum_contract(d) }}
 ///
@@ -368,7 +376,7 @@ public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octa
 /// `seed`{% if grad %}, with its gradient: `(value, {{ d.grad_list }})`{% endif %}.
 ///
 {%- if d.n == 2 %}
-/// Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
+/// Each octave `n`, sampled as in [`fbm_gradient_split`], becomes the crest
 /// `r = max(1 - sqrt(2) |n|, 0)^2`: `1` where `n` crosses zero, falling to `0`
 /// at the noise's largest magnitude. Each crest is weighted by the one below
 /// it, `w = (1 - feedback) + feedback * r_previous`, with `w = 1` for the first
@@ -376,7 +384,7 @@ public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octa
 /// result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 /// `0` to `1`, up to rounding.
 {%- else %}
-/// Each octave `n`, sampled as in `fbm_gradient_split`, becomes the crest
+/// Each octave `n`, sampled as in [`fbm_gradient_split`], becomes the crest
 /// `r = max(1 - sqrt(2) |n|, 0)^2`, the same as in 2D: `1` where `n` crosses
 /// zero, falling to `0` where `|n|` reaches `sqrt(2) / 2`, about `0.7071`, and
 /// `0` beyond. Each crest is weighted by the one below it,
@@ -387,8 +395,8 @@ public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octa
 {%- endif %}
 ///
 {%- if grad %}
-/// The value is the same as `ridged_gradient_split` gives, up to rounding. The
-/// gradient is the rate of change per cell of `p`. On a crest, where an
+/// The value is the same as [`ridged_gradient_split`] gives, up to rounding.
+/// The gradient is the rate of change per cell of `p`. On a crest, where an
 /// octave's noise is exactly `0`, the result has no gradient; there the
 /// function leaves out that octave's slope.
 ///
@@ -449,16 +457,16 @@ public fn ridged_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name }}, 
 /// Returns turbulence from {{ d.n }}D gradient noise at split coordinate `p` for
 /// `seed`{% if grad %}, with its gradient: `(value, {{ d.grad_list }})`{% endif %}.
 ///
-/// Each octave is sampled as in `fbm_gradient_split`, and its magnitude `|n|`
-/// is summed with amplitude `gain^i`. The sum is divided by the total
+/// Each octave is sampled as in [`fbm_gradient_split`], and its magnitude
+/// `|n|` is summed with amplitude `gain^i`. The sum is divided by the total
 /// amplitude, so the result is from `0` to {{ d.bound }}, up to
 /// rounding.
 ///
 {%- if grad %}
-/// The value is the same as `turbulence_gradient_split` gives, up to rounding.
-/// The gradient is the rate of change per cell of `p`. Where an octave's noise
-/// is exactly `0`, the result has no gradient; there the function leaves out
-/// that octave's slope.
+/// The value is the same as [`turbulence_gradient_split`] gives, up to
+/// rounding. The gradient is the rate of change per cell of `p`. Where an
+/// octave's noise is exactly `0`, the result has no gradient; there the
+/// function leaves out that octave's slope.
 ///
 {%- endif %}
 {{ sum_contract_counts() }}
@@ -502,7 +510,7 @@ public fn turbulence_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name 
 /// Returns derivative-damped ("eroded") fractal 2D gradient noise at split
 /// coordinate `p` for `seed`{% if grad %}, with its gradient: `(value, d/dx, d/dy)`{% endif %}.
 ///
-/// Each octave is sampled as in `fbm_gradient_split`, and damped where the
+/// Each octave is sampled as in [`fbm_gradient_split`], and damped where the
 /// octaves up to it are steep: octave `i` adds `gain^i * n / (1 + erosion * |S|^2)`,
 /// where `S` sums `gain^k` times each octave's own gradient, in that octave's
 /// cells, for octaves `k` up to `i`. Slopes stay smooth while valleys and
@@ -512,9 +520,9 @@ public fn turbulence_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name 
 /// of `0` gives the same noise as `fbm_gradient_split`, up to rounding.
 ///
 {%- if grad %}
-/// The value is the same as `eroded_gradient_split` gives, up to rounding. The
-/// gradient is the full analytic derivative, per cell of `p`: it includes the
-/// damping's own rate of change, from each octave's second derivatives.
+/// The value is the same as [`eroded_gradient_split`] gives, up to rounding.
+/// The gradient is the full analytic derivative, per cell of `p`: it includes
+/// the damping's own rate of change, from each octave's second derivatives.
 ///
 {%- endif %}
 {{ sum_contract_counts() }}
@@ -580,16 +588,17 @@ public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, oct
 {% if d.n == 2 -%}
 /// The position is first moved by `strength` times two fBm samples: one at `p`
 /// shifted by `offset_x`, for the x displacement, and one at `p` shifted by
-/// `offset_y`, for the y displacement. The result is `fbm_gradient_split` at
-/// the moved position. All three samples use `seed`, `octaves` and `gain`; pick
-/// offsets several cells apart, such as `(5.2, 1.3)` and `(-17.7, 9.2)`, so the
-/// samples are unrelated. `strength` is in cells: each displacement is at most
-/// `0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about `0.7071`,
-/// in magnitude, up to rounding.
+/// `offset_y`, for the y displacement. The result is [`fbm_gradient_split`]
+/// at the moved position. All three samples use `seed`, `octaves` and `gain`;
+/// pick offsets several cells apart, such as `(5.2, 1.3)` and `(-17.7, 9.2)`,
+/// so the samples are unrelated. `strength` is in cells: each displacement is
+/// at most `0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about
+/// `0.7071`, in magnitude, up to rounding.
 {%- else -%}
 /// The position is first moved by `strength` times three fBm samples: at `p`
 /// shifted by `offset_x`, `offset_y` and `offset_z`, for the x, y and z
-/// displacements. The result is `fbm_gradient_split` at the moved position.
+/// displacements. The result is [`fbm_gradient_split`] at the moved
+/// position.
 /// All four samples use `seed`, `octaves` and `gain`; pick offsets several
 /// cells apart, such as `(5.2, 1.3, 2.8)`, `(-17.7, 9.2, 4.1)` and
 /// `(8.3, -2.8, -11.4)`, so the samples are unrelated. `strength` is in cells:
@@ -640,7 +649,7 @@ public fn warp_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, oct
 /// Returns domain-warped fractal {{ d.n }}D gradient noise at split coordinate `p` for
 /// `seed`, with its gradient: `(value, {{ d.grad_list }})`.
 ///
-/// The value is the same as `warp_gradient_split` gives, up to rounding. The
+/// The value is the same as [`warp_gradient_split`] gives, up to rounding. The
 /// gradient is the full analytic derivative per cell of `p`, by the chain
 /// rule: it includes how the displacement changes with `p`.
 ///

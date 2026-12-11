@@ -22,24 +22,25 @@
 //!   overlap blocks.
 //!
 //! In 2D or 3D, multiply the windows of each axis, such as
-//! `hann_window_vec2f(uv)` with its two components multiplied together.
+//! [`hann_window_vec2f(uv)`](nibe_gpu::signal::window::hann_window_vec2f)
+//! with its two components multiplied together.
 //!
 //! ### Choosing a window
 //!
-//! - `hann_window` is a good default: it reaches zero at both ends.
-//! - `hamming_window` stops at `0.08` at its ends, which lowers its nearest
+//! - [`hann_window`] is a good default: it reaches zero at both ends.
+//! - [`hamming_window`] stops at `0.08` at its ends, which lowers its nearest
 //!   side lobes, at the cost of slower falling distant ones.
-//! - `blackman_window`, `blackman_harris_window`, `nuttall_window` and
-//!   `blackman_nuttall_window` suppress leakage further, roughly in that
+//! - [`blackman_window`], [`blackman_harris_window`], [`nuttall_window`] and
+//!   [`blackman_nuttall_window`] suppress leakage further, roughly in that
 //!   order, at the cost of a wider peak in the spectrum. Each window's
 //!   documentation gives its peak side lobe.
-//! - `flat_top_window` measures the amplitude of a sinusoid accurately
+//! - [`flat_top_window`] measures the amplitude of a sinusoid accurately
 //!   wherever it falls between frequency bins, but blurs nearby frequencies
 //!   together. It dips below zero near its ends.
-//! - `tukey_window` keeps the middle flat and tapers only the ends, so it
+//! - [`tukey_window`] keeps the middle flat and tapers only the ends, so it
 //!   changes less of the signal.
-//! - `sine_window`, `triangular_window`, `welch_window`, `gaussian_window`
-//!   and `lanczos_window` are other common shapes.
+//! - [`sine_window`], [`triangular_window`], [`welch_window`],
+//!   [`gaussian_window`] and [`lanczos_window`] are other common shapes.
 //!
 //! This example applies a periodic Hann window to a block of samples in a
 //! storage buffer before a transform:
@@ -151,7 +152,7 @@ const lanczos_b7 = lanczos_b6
 /// Returns the sine window at `position`: $`\sin(\pi p)`$ for a `position`
 /// of $`p`$. It is `0` at both ends and `1` at the centre.
 ///
-/// Also called the cosine window. Its square is `hann_window`.
+/// Also called the cosine window. Its square is [`hann_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -289,8 +290,8 @@ const lanczos_b7 = lanczos_b6
 ///
 /// This is the four-term window with a continuous first derivative of
 /// Nuttall (1981), equation 34. Its highest side lobe is at -93.3 dB, and
-/// its side lobes fall off faster than those of `blackman_harris_window` and
-/// `blackman_nuttall_window`. SciPy's `nuttall` and MATLAB's `nuttallwin` are
+/// its side lobes fall off faster than those of [`blackman_harris_window`]
+/// and [`blackman_nuttall_window`]. SciPy's `nuttall` and MATLAB's `nuttallwin` are
 /// a different window, `blackman_nuttall_window`.
 ///
 /// Requires `position` from `0` to `1`.
@@ -324,7 +325,7 @@ const lanczos_b7 = lanczos_b6
 /// This is the minimum four-term window of Nuttall (1981), equation 37, as in
 /// SciPy's `nuttall` and MATLAB's `nuttallwin`. Its highest side lobe is at
 /// -98.2 dB, the lowest of the four-term windows here, but its distant side
-/// lobes fall off more slowly than those of `nuttall_window`.
+/// lobes fall off more slowly than those of [`nuttall_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -510,7 +511,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Works on each component separately.
 ///
-/// Also called the cosine window. Its square is `hann_window`.
+/// Also called the cosine window. Its square is [`hann_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -658,8 +659,8 @@ const lanczos_b7 = lanczos_b6
 ///
 /// This is the four-term window with a continuous first derivative of
 /// Nuttall (1981), equation 34. Its highest side lobe is at -93.3 dB, and
-/// its side lobes fall off faster than those of `blackman_harris_window` and
-/// `blackman_nuttall_window`. SciPy's `nuttall` and MATLAB's `nuttallwin` are
+/// its side lobes fall off faster than those of [`blackman_harris_window`]
+/// and [`blackman_nuttall_window`]. SciPy's `nuttall` and MATLAB's `nuttallwin` are
 /// a different window, `blackman_nuttall_window`.
 ///
 /// Requires `position` from `0` to `1`.
@@ -695,7 +696,7 @@ const lanczos_b7 = lanczos_b6
 /// This is the minimum four-term window of Nuttall (1981), equation 37, as in
 /// SciPy's `nuttall` and MATLAB's `nuttallwin`. Its highest side lobe is at
 /// -98.2 dB, the lowest of the four-term windows here, but its distant side
-/// lobes fall off more slowly than those of `nuttall_window`.
+/// lobes fall off more slowly than those of [`nuttall_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -895,7 +896,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Works on each component separately.
 ///
-/// Also called the cosine window. Its square is `hann_window`.
+/// Also called the cosine window. Its square is [`hann_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -1043,8 +1044,8 @@ const lanczos_b7 = lanczos_b6
 ///
 /// This is the four-term window with a continuous first derivative of
 /// Nuttall (1981), equation 34. Its highest side lobe is at -93.3 dB, and
-/// its side lobes fall off faster than those of `blackman_harris_window` and
-/// `blackman_nuttall_window`. SciPy's `nuttall` and MATLAB's `nuttallwin` are
+/// its side lobes fall off faster than those of [`blackman_harris_window`]
+/// and [`blackman_nuttall_window`]. SciPy's `nuttall` and MATLAB's `nuttallwin` are
 /// a different window, `blackman_nuttall_window`.
 ///
 /// Requires `position` from `0` to `1`.
@@ -1080,7 +1081,7 @@ const lanczos_b7 = lanczos_b6
 /// This is the minimum four-term window of Nuttall (1981), equation 37, as in
 /// SciPy's `nuttall` and MATLAB's `nuttallwin`. Its highest side lobe is at
 /// -98.2 dB, the lowest of the four-term windows here, but its distant side
-/// lobes fall off more slowly than those of `nuttall_window`.
+/// lobes fall off more slowly than those of [`nuttall_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -1280,7 +1281,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Works on each component separately.
 ///
-/// Also called the cosine window. Its square is `hann_window`.
+/// Also called the cosine window. Its square is [`hann_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///
@@ -1428,8 +1429,8 @@ const lanczos_b7 = lanczos_b6
 ///
 /// This is the four-term window with a continuous first derivative of
 /// Nuttall (1981), equation 34. Its highest side lobe is at -93.3 dB, and
-/// its side lobes fall off faster than those of `blackman_harris_window` and
-/// `blackman_nuttall_window`. SciPy's `nuttall` and MATLAB's `nuttallwin` are
+/// its side lobes fall off faster than those of [`blackman_harris_window`]
+/// and [`blackman_nuttall_window`]. SciPy's `nuttall` and MATLAB's `nuttallwin` are
 /// a different window, `blackman_nuttall_window`.
 ///
 /// Requires `position` from `0` to `1`.
@@ -1465,7 +1466,7 @@ const lanczos_b7 = lanczos_b6
 /// This is the minimum four-term window of Nuttall (1981), equation 37, as in
 /// SciPy's `nuttall` and MATLAB's `nuttallwin`. Its highest side lobe is at
 /// -98.2 dB, the lowest of the four-term windows here, but its distant side
-/// lobes fall off more slowly than those of `nuttall_window`.
+/// lobes fall off more slowly than those of [`nuttall_window`].
 ///
 /// Requires `position` from `0` to `1`.
 ///

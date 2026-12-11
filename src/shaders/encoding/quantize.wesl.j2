@@ -139,7 +139,7 @@ public fn quantize_snorm_{{ t.name }}(value: {{ t.wgsl }}, bits: {{ u.wgsl }}) -
 ///
 {{ dequantize_accuracy() }}
 ///
-/// With the same `bits`, `quantize_unorm` recovers every code from `0` to
+/// With the same `bits`, [`quantize_unorm`] recovers every code from `0` to
 /// `2^bits - 1`.
 ///
 {{ variant("dequantize_unorm", type=t) }}
@@ -171,7 +171,7 @@ public fn dequantize_unorm_{{ t.name }}(code: {{ u.wgsl }}, bits: {{ u.wgsl }}) 
 ///
 {{ dequantize_accuracy() }}
 ///
-/// With the same `bits`, `quantize_snorm` recovers every code from
+/// With the same `bits`, [`quantize_snorm`] recovers every code from
 /// `-(2^(bits - 1) - 1)` to `2^(bits - 1) - 1`. The extra code `-2^(bits - 1)`
 /// comes back as `-(2^(bits - 1) - 1)`.
 ///
@@ -215,7 +215,7 @@ public fn dequantize_snorm_{{ t.name }}(code: {{ i.wgsl }}, bits: {{ u.wgsl }}) 
 /// Each component of `bits` must be in `1..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_unorm` with its matching component of `bits`,
+/// Each component uses [`quantize_unorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 ///
 {{ layout(t) }}
@@ -237,7 +237,7 @@ public fn pack_unorm_{{ t.name }}(value: {{ t.wgsl }}, bits: {{ u.wgsl }}) -> u3
 /// Each component of `bits` must be in `2..=16`, with a sum at most `32`; other
 /// widths give unspecified results.
 ///
-/// Each component uses `quantize_snorm` with its matching component of `bits`,
+/// Each component uses [`quantize_snorm`] with its matching component of `bits`,
 /// including its clamping and exact rounding rules.
 /// Fields use [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement).
 ///
@@ -259,9 +259,9 @@ public fn pack_snorm_{{ t.name }}(value: {{ t.wgsl }}, bits: {{ u.wgsl }}) -> u3
 ///
 /// - Each component of `bits` must be in `1..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_unorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_unorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_unorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_unorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) bound for other codes.
 ///
 {{ layout(t) }}
@@ -286,9 +286,9 @@ public fn unpack_unorm_{{ t.name }}(packed: u32, bits: {{ u.wgsl }}) -> {{ t.wgs
 ///
 /// - Each component of `bits` must be in `2..=16`, with a sum at most `32`;
 ///   other widths give unspecified results.
-/// - Use the same `bits` as in `pack_snorm` to read back the stored values.
+/// - Use the same `bits` as in [`pack_snorm`] to read back the stored values.
 ///
-/// Each field uses `dequantize_snorm` with its matching component of `bits`,
+/// Each field uses [`dequantize_snorm`] with its matching component of `bits`,
 /// including its exact zero and endpoint results and 2.5 ULP bound for other codes.
 /// Fields use two's complement; `-2^(bits - 1)` returns `-1.0`, although
 /// `pack_snorm` never writes that code.

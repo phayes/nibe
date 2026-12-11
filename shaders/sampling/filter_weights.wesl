@@ -7,26 +7,33 @@
 //! Filter by hand when the hardware can't: for formats that aren't filterable,
 //! such as `r32float` and integer formats, for storage textures and buffers, and
 //! for volumes that need a smoother filter than linear. These functions take a
-//! continuous texel coordinate, such as one from `uv_to_texel` in
+//! continuous texel coordinate, such as one from
+//! [`uv_to_texel`](nibe_gpu::sampling::texel::uv_to_texel) in
 //! `nibe_gpu::sampling::texel`, where texel `i` has its centre at `i + 0.5`.
 //!
 //! ### Choosing the texels
 //!
-//! `filter_taps` returns `base`, the texel whose centre is at or just below the
-//! coordinate on each axis, and `fraction`, how far the coordinate lies past
-//! that centre towards the next one, from `0` to `1`.
+//! [`filter_taps`] returns `base`, the texel whose centre is at or just below
+//! the coordinate on each axis, and `fraction`, how far the coordinate lies
+//! past that centre towards the next one, from `0` to `1`.
 //!
 //! - Linear filtering reads texels `base` and `base + 1` on each axis. Pass
-//!   them with `fraction` to `bilinear` or `trilinear` in
+//!   them with `fraction` to
+//!   [`bilinear`](nibe_gpu::math::interpolation::bilinear) or
+//!   [`trilinear`](nibe_gpu::math::interpolation::trilinear) in
 //!   `nibe_gpu::math::interpolation`.
 //! - Cubic filtering reads texels `base - 1` to `base + 2` on each axis: 16
-//!   texels in 2D and 64 in 3D. Weigh them with `cubic_bspline_weights`,
-//!   `catmull_rom_weights` or `mitchell_netravali_weights` of each axis's
+//!   texels in 2D and 64 in 3D. Weigh them with [`cubic_bspline_weights`],
+//!   [`catmull_rom_weights`] or [`mitchell_netravali_weights`] of each axis's
 //!   `fraction`, multiplying the weights of the axes together.
 //!
 //! Some of these texels lie outside the texture near its edges, and their
-//! indices can be negative. In 2D and 3D, pass each one to `wrap_index`,
-//! `clamp_index`, `mirror_index`, `reflect_index` or `mirror_clamp_index` in
+//! indices can be negative. In 2D and 3D, pass each one to
+//! [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+//! [`clamp_index`](nibe_gpu::memory::stride::clamp_index),
+//! [`mirror_index`](nibe_gpu::memory::stride::mirror_index),
+//! [`reflect_index`](nibe_gpu::memory::stride::reflect_index) or
+//! [`mirror_clamp_index`](nibe_gpu::memory::stride::mirror_clamp_index) in
 //! `nibe_gpu::memory::stride` to apply an address mode.
 //!
 //! ### Choosing a cubic filter
@@ -38,7 +45,7 @@
 //! - Catmull–Rom keeps detail: the result at a texel centre is that texel's
 //!   value. Its outer weights are negative, so the result can overshoot the
 //!   texels read near sharp edges. Clamp it if that matters.
-//! - `mitchell_netravali_weights` covers both and the filters between them,
+//! - [`mitchell_netravali_weights`] covers both and the filters between them,
 //!   chosen by two parameters `b` and `c`. Mitchell and Netravali recommend
 //!   `b` and `c` of `1/3`, which blurs less than the B-spline and overshoots
 //!   less than Catmull–Rom.
@@ -87,12 +94,12 @@
 //!
 //! ### Slopes of a filtered value
 //!
-//! `cubic_bspline_derivative_weights`, `catmull_rom_derivative_weights` and
-//! `mitchell_netravali_derivative_weights` weigh the same texels to give how
-//! fast the filtered value changes along an axis, per texel. For the gradient
-//! in 2D or 3D, use the derivative weights on the axis of each component and
-//! the ordinary weights on the other axes. Multiply by the texture's size to
-//! get the slope per unit of UV.
+//! [`cubic_bspline_derivative_weights`], [`catmull_rom_derivative_weights`]
+//! and [`mitchell_netravali_derivative_weights`] weigh the same texels to give
+//! how fast the filtered value changes along an axis, per texel. For the
+//! gradient in 2D or 3D, use the derivative weights on the axis of each
+//! component and the ordinary weights on the other axes. Multiply by the
+//! texture's size to get the slope per unit of UV.
 //!
 //! This example finds the slope of a height field smoothed with the cubic
 //! B-spline, whose slope changes smoothly, such as for lighting the surface.
@@ -124,7 +131,7 @@
 //! }
 //! ```
 //!
-//! `cubic_bspline_second_derivative_weights` goes one step further, to the
+//! [`cubic_bspline_second_derivative_weights`] goes one step further, to the
 //! curvature of the B-spline filtered value, for Hessians. Multiply by the
 //! square of the texture's size for the curvature per unit of UV squared.
 //!
@@ -135,17 +142,18 @@
 //! one linear sample can stand for a pair of cubic taps whose weights have the
 //! same sign, scaled by their sum.
 //!
-//! - `cubic_bspline_linear_taps` gives the cubic B-spline filter from 2 linear
-//!   samples on each axis: 4 in 2D and 8 in 3D. Sample at every combination of
-//!   the `low` and `high` coordinates on
-//!   each axis, then blend the samples with `bilinear` or `trilinear` at
-//!   `fraction`.
-//! - `catmull_rom_linear_taps` gives the Catmull–Rom filter from 3 samples on
+//! - [`cubic_bspline_linear_taps`] gives the cubic B-spline filter from 2
+//!   linear samples on each axis: 4 in 2D and 8 in 3D. Sample at every
+//!   combination of the `low` and `high` coordinates on
+//!   each axis, then blend the samples with
+//!   [`bilinear`](nibe_gpu::math::interpolation::bilinear) or
+//!   [`trilinear`](nibe_gpu::math::interpolation::trilinear) at `fraction`.
+//! - [`catmull_rom_linear_taps`] gives the Catmull–Rom filter from 3 samples on
 //!   each axis: 9 in 2D and 27 in 3D. Only its middle pair of taps can share a
 //!   sample, because its outer weights are negative. Sample at every
 //!   combination of the `low`, `middle` and `high` coordinates on each axis,
 //!   and weigh each sample by the product of its axes' weights.
-//! - `cubic_bspline_derivative_linear_taps` gives the slope of the cubic
+//! - [`cubic_bspline_derivative_linear_taps`] gives the slope of the cubic
 //!   B-spline filtered value along each axis from 2 samples on that axis. The
 //!   two taps below the coordinate have negative slope weights and the two
 //!   above it positive ones, so each pair shares a sample, and the slope is
@@ -161,7 +169,9 @@
 //!   and blend the results by the fractional level.
 //! - Near an edge, the sampler's address mode decides which texels are read:
 //!   a repeat, mirror-repeat or clamp-to-edge sampler matches filtering by hand
-//!   with `wrap_index`, `mirror_index` or `clamp_index`.
+//!   with [`wrap_index`](nibe_gpu::memory::stride::wrap_index),
+//!   [`mirror_index`](nibe_gpu::memory::stride::mirror_index) or
+//!   [`clamp_index`](nibe_gpu::memory::stride::clamp_index).
 //! - The hardware rounds the position of each sample within a texel. WebGPU
 //!   doesn't say how finely; Vulkan requires steps of at least 1/16 of a texel
 //!   (`subTexelPrecisionBits` of 4), and steps of 1/256 in its 2022 roadmap
@@ -405,7 +415,7 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 }
 
 /// Returns the cubic B-spline weights of the four texels `base - 1` to
-/// `base + 2` along one axis, for the `fraction` from `filter_taps`.
+/// `base + 2` along one axis, for the `fraction` from [`filter_taps`].
 ///
 /// The weights are never negative and sum to `1` within rounding. At a texel
 /// centre, a `fraction` of `0`, they are `(1/6, 2/3, 1/6, 0)`; halfway between
@@ -423,7 +433,7 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 }
 
 /// Returns the Catmull–Rom weights of the four texels `base - 1` to
-/// `base + 2` along one axis, for the `fraction` from `filter_taps`.
+/// `base + 2` along one axis, for the `fraction` from [`filter_taps`].
 ///
 /// The weights sum to `1` within rounding. The outer two are negative or zero,
 /// within rounding.
@@ -431,7 +441,8 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 /// `(0, 0, 1, 0)`, so the result at a texel centre is that texel's value.
 /// Halfway between centres they are `(-1/16, 9/16, 9/16, -1/16)`.
 ///
-/// To filter one row of four values, `catmull_rom_point` in
+/// To filter one row of four values,
+/// [`catmull_rom_point`](nibe_gpu::curve::hermite::catmull_rom_point) in
 /// `nibe_gpu::curve::hermite` gives the same result directly.
 ///
 /// Requires `fraction` from `0` to `1`.
@@ -449,12 +460,12 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 
 /// Returns how fast the cubic B-spline weights of the four texels `base - 1`
 /// to `base + 2` change as the texel coordinate moves along one axis, for the
-/// `fraction` from `filter_taps`.
+/// `fraction` from [`filter_taps`].
 ///
 /// Weighing the texels with these gives the slope of the B-spline filtered
 /// value along that axis, per texel. Multiply it by the texture's size along
 /// the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
-/// weights on one axis and `cubic_bspline_weights` on the others.
+/// weights on one axis and [`cubic_bspline_weights`] on the others.
 ///
 /// The weights sum to `0` within rounding. At a texel centre, a `fraction` of
 /// `0`, they are `(-1/2, 0, 1/2, 0)`; halfway between centres they are
@@ -477,10 +488,10 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
         );
 }
 
-/// Returns how fast the slopes given by `cubic_bspline_derivative_weights`
+/// Returns how fast the slopes given by [`cubic_bspline_derivative_weights`]
 /// change as the texel coordinate moves along one axis: the second derivative
 /// of the cubic B-spline weights of the four texels `base - 1` to `base + 2`,
-/// for the `fraction` from `filter_taps`.
+/// for the `fraction` from [`filter_taps`].
 ///
 /// Weighing the texels with these gives the curvature of the B-spline filtered
 /// value along that axis, per texel squared. Multiply it by the square of the
@@ -489,7 +500,7 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 /// For a Hessian in 2D or 3D:
 ///
 /// - Each diagonal entry, such as the second derivative along `x`, uses these
-///   weights on its axis and `cubic_bspline_weights` on the others.
+///   weights on its axis and [`cubic_bspline_weights`] on the others.
 /// - Each mixed entry, such as the derivative along `y` of the slope along
 ///   `x`, uses `cubic_bspline_derivative_weights` on both of its axes and
 ///   `cubic_bspline_weights` on the third axis in 3D.
@@ -510,7 +521,8 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 /// texel coordinate.
 ///
 /// - In 2D and 3D, shift only the coordinate on the curvature's axis. Filter
-///   the other axes with `cubic_bspline_linear_taps`, blending at its `fraction`.
+///   the other axes with [`cubic_bspline_linear_taps`], blending at its
+///   `fraction`.
 /// - Each diagonal Hessian entry takes 3 samples in 1D, 6 in 2D, or 12 in 3D.
 ///
 /// The caveats of linear samples in the module introduction apply.
@@ -529,12 +541,12 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 
 /// Returns how fast the Catmull–Rom weights of the four texels `base - 1` to
 /// `base + 2` change as the texel coordinate moves along one axis, for the
-/// `fraction` from `filter_taps`.
+/// `fraction` from [`filter_taps`].
 ///
 /// Weighing the texels with these gives the slope of the Catmull–Rom filtered
 /// value along that axis, per texel. Multiply it by the texture's size along
 /// the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
-/// weights on one axis and `catmull_rom_weights` on the others.
+/// weights on one axis and [`catmull_rom_weights`] on the others.
 ///
 /// The weights sum to `0` within rounding. At a texel centre, a `fraction` of
 /// `0`, they are `(-1/2, 0, 1/2, 0)`, the central difference of the texels
@@ -545,8 +557,9 @@ fn bspline_inner_weight_vec3f(x: vec3f) -> vec3f {
 /// The slope is continuous across texel centres, so a `fraction` of `1` gives
 /// the same slope as the next `base` with a `fraction` of `0`.
 ///
-/// To find the slope along one row of four values, `catmull_rom_derivative` in
-/// `nibe_gpu::curve::hermite` gives the same result directly.
+/// To find the slope along one row of four values,
+/// [`catmull_rom_derivative`](nibe_gpu::curve::hermite::catmull_rom_derivative)
+/// in `nibe_gpu::curve::hermite` gives the same result directly.
 ///
 /// Requires `fraction` from `0` to `1`.
 @must_use public fn catmull_rom_derivative_weights(fraction: f32) -> vec4f {
@@ -587,12 +600,12 @@ fn mitchell_netravali_outer_slope(x: f32, b: f32, c: f32) -> f32 {
 
 /// Returns the weights of the four texels `base - 1` to `base + 2` along one
 /// axis for the Mitchell–Netravali cubic filter with parameters `b` and `c`,
-/// for the `fraction` from `filter_taps`.
+/// for the `fraction` from [`filter_taps`].
 ///
 /// `b` and `c` trade blur against sharpness and ringing:
 ///
-/// - `(1, 0)` is the cubic B-spline of `cubic_bspline_weights`.
-/// - `(0, 1/2)` is the Catmull–Rom filter of `catmull_rom_weights`.
+/// - `(1, 0)` is the cubic B-spline of [`cubic_bspline_weights`].
+/// - `(0, 1/2)` is the Catmull–Rom filter of [`catmull_rom_weights`].
 /// - `(1/3, 1/3)` is the filter Mitchell and Netravali recommend, a little
 ///   blur and a little ringing.
 /// - `(0, 0)` is the Hermite filter, which blends only the two nearest texels.
@@ -626,12 +639,12 @@ fn mitchell_netravali_outer_slope(x: f32, b: f32, c: f32) -> f32 {
 
 /// Returns how fast the Mitchell–Netravali weights of the four texels
 /// `base - 1` to `base + 2`, with parameters `b` and `c`, change as the texel
-/// coordinate moves along one axis, for the `fraction` from `filter_taps`.
+/// coordinate moves along one axis, for the `fraction` from [`filter_taps`].
 ///
 /// Weighing the texels with these gives the slope of the filtered value along
 /// that axis, per texel. Multiply it by the texture's size along the axis for
 /// the slope per unit of UV. For a gradient in 2D or 3D, use these weights on
-/// one axis and `mitchell_netravali_weights` with the same `b` and `c` on the
+/// one axis and [`mitchell_netravali_weights`] with the same `b` and `c` on the
 /// others. `mitchell_netravali_weights` describes the choice of `b` and `c`.
 ///
 /// The weights sum to `0` for any `b` and `c`, within about
@@ -678,7 +691,7 @@ public struct CubicBsplineLinearTaps_f32 {
 
 /// Returns the positions and blend weights of linear samples that give the
 /// cubic B-spline filter at the continuous texel coordinate `texel`, with
-/// `base` as `filter_taps_1d` gives it.
+/// `base` as [`filter_taps_1d`] gives it.
 ///
 /// Sample with a linear sampler at every combination of `low` and `high` on
 /// each axis, then blend the samples, giving `high` the weight `fraction` on
@@ -738,13 +751,14 @@ public struct CubicBsplineLinearTaps_vec2f {
 
 /// Returns the positions and blend weights of linear samples that give the
 /// cubic B-spline filter at the continuous texel coordinate `texel`, with
-/// `base` as `filter_taps_2d` gives it.
+/// `base` as [`filter_taps_2d`] gives it.
 ///
 /// Sample with a linear sampler at every combination of `low` and `high` on
 /// each axis, then blend the samples, giving `high` the weight `fraction` on
 /// each axis.
-/// `bilinear` from `nibe_gpu::math::interpolation` does this when you pass it
-/// the samples at `(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
+/// [`bilinear`](nibe_gpu::math::interpolation::bilinear) from
+/// `nibe_gpu::math::interpolation` does this when you pass it the samples at
+/// `(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
 /// `(high.x, high.y)`, in that order.
 ///
 /// For example, `2.5`, the centre of texel `2`, gives `low` `2.3`, between
@@ -800,14 +814,15 @@ public struct CubicBsplineLinearTaps_vec3f {
 
 /// Returns the positions and blend weights of linear samples that give the
 /// cubic B-spline filter at the continuous texel coordinate `texel`, with
-/// `base` as `filter_taps_3d` gives it.
+/// `base` as [`filter_taps_3d`] gives it.
 ///
 /// Sample with a linear sampler at every combination of `low` and `high` on
 /// each axis, then blend the samples, giving `high` the weight `fraction` on
 /// each axis.
-/// `trilinear` from `nibe_gpu::math::interpolation` does this when you pass it
-/// the eight samples in the order of its corners: `x` changes fastest, then
-/// `y`, then `z`.
+/// [`trilinear`](nibe_gpu::math::interpolation::trilinear) from
+/// `nibe_gpu::math::interpolation` does this when you pass it the eight
+/// samples in the order of its corners: `x` changes fastest, then `y`, then
+/// `z`.
 ///
 /// For example, `2.5`, the centre of texel `2`, gives `low` `2.3`, between
 /// texels `1` and `2`; `high` `3.5`, the centre of texel `3`; and `fraction`
@@ -866,11 +881,11 @@ public struct CubicBsplineDerivativeLinearTaps_f32 {
 /// Returns the positions of linear samples, and the weight of their
 /// difference, that give the slope of the cubic B-spline filtered value at the
 /// continuous texel coordinate `texel`, along each axis, with `base` as
-/// `filter_taps_1d` gives it.
+/// [`filter_taps_1d`] gives it.
 ///
 /// Sample with a linear sampler at `low` and `high`. The slope per texel is
 /// `weight * (high_sample - low_sample)`, the same as weighing the four texels
-/// with `cubic_bspline_derivative_weights`.
+/// with [`cubic_bspline_derivative_weights`].
 ///
 /// For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
 /// `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
@@ -944,10 +959,10 @@ public struct CubicBsplineDerivativeLinearTaps_vec2f {
 /// Returns the positions of linear samples, and the weight of their
 /// difference, that give the slope of the cubic B-spline filtered value at the
 /// continuous texel coordinate `texel`, along each axis, with `base` as
-/// `filter_taps_2d` gives it.
+/// [`filter_taps_2d`] gives it.
 ///
 /// The slope along one axis needs the cubic B-spline filter on the other
-/// axes, so pair these taps with `cubic_bspline_linear_taps_2d` of
+/// axes, so pair these taps with [`cubic_bspline_linear_taps_2d`] of
 /// the same `texel`. For the slope along `x`:
 ///
 /// - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
@@ -961,8 +976,8 @@ public struct CubicBsplineDerivativeLinearTaps_vec2f {
 ///
 /// The other axes work the same way, so the gradient takes 8 samples
 /// in all, none of them shared with the filtered value. The result is the
-/// same as weighing the texels with `cubic_bspline_derivative_weights` on
-/// one axis and `cubic_bspline_weights` on the others.
+/// same as weighing the texels with [`cubic_bspline_derivative_weights`] on
+/// one axis and [`cubic_bspline_weights`] on the others.
 ///
 ///
 /// The same taps give the mixed entry of a Hessian, the derivative along `y`
@@ -1044,10 +1059,10 @@ public struct CubicBsplineDerivativeLinearTaps_vec3f {
 /// Returns the positions of linear samples, and the weight of their
 /// difference, that give the slope of the cubic B-spline filtered value at the
 /// continuous texel coordinate `texel`, along each axis, with `base` as
-/// `filter_taps_3d` gives it.
+/// [`filter_taps_3d`] gives it.
 ///
 /// The slope along one axis needs the cubic B-spline filter on the other
-/// axes, so pair these taps with `cubic_bspline_linear_taps_3d` of
+/// axes, so pair these taps with [`cubic_bspline_linear_taps_3d`] of
 /// the same `texel`. For the slope along `x`:
 ///
 /// - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
@@ -1061,8 +1076,8 @@ public struct CubicBsplineDerivativeLinearTaps_vec3f {
 ///
 /// The other axes work the same way, so the gradient takes 24 samples
 /// in all, none of them shared with the filtered value. The result is the
-/// same as weighing the texels with `cubic_bspline_derivative_weights` on
-/// one axis and `cubic_bspline_weights` on the others.
+/// same as weighing the texels with [`cubic_bspline_derivative_weights`] on
+/// one axis and [`cubic_bspline_weights`] on the others.
 ///
 ///
 /// To compute a mixed Hessian entry, such as the derivative along `y` of the
@@ -1153,7 +1168,7 @@ public struct CatmullRomLinearTaps_f32 {
 
 /// Returns the positions and weights of linear samples that give the
 /// Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-/// as `filter_taps_1d` gives it.
+/// as [`filter_taps_1d`] gives it.
 ///
 /// Sample with a linear sampler at `low`, `middle` and `high`, then add the
 /// samples multiplied by `low_weight`, `middle_weight` and `high_weight`.
@@ -1234,7 +1249,7 @@ public struct CatmullRomLinearTaps_vec2f {
 
 /// Returns the positions and weights of linear samples that give the
 /// Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-/// as `filter_taps_2d` gives it.
+/// as [`filter_taps_2d`] gives it.
 ///
 /// Sample with a linear sampler at every combination of `low`, `middle` and
 /// `high` on each axis, then add the samples, each multiplied by the product
@@ -1320,7 +1335,7 @@ public struct CatmullRomLinearTaps_vec3f {
 
 /// Returns the positions and weights of linear samples that give the
 /// Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-/// as `filter_taps_3d` gives it.
+/// as [`filter_taps_3d`] gives it.
 ///
 /// Sample with a linear sampler at every combination of `low`, `middle` and
 /// `high` on each axis, then add the samples, each multiplied by the product

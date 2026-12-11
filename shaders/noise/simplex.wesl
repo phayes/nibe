@@ -247,8 +247,8 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// Returns 2D simplex noise at `position` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy)`.
 ///
-/// The value is the same as `simplex_noise` gives, up to rounding. The gradient
-/// is the rate of change per unit of `position`, along each axis.
+/// The value is the same as [`simplex_noise`] gives, up to rounding. The
+/// gradient is the rate of change per unit of `position`, along each axis.
 ///
 /// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
@@ -279,8 +279,8 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// Returns 3D simplex noise at `position` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The value is the same as `simplex_noise` gives, up to rounding. The gradient
-/// is the rate of change per unit of `position`, along each axis.
+/// The value is the same as [`simplex_noise`] gives, up to rounding. The
+/// gradient is the rate of change per unit of `position`, along each axis.
 ///
 /// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
@@ -296,7 +296,7 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// @family SimplexGrad
 /// @variant type=vec4f
 public struct SimplexGrad_vec4f {
-    /// The noise value, as `simplex_noise_vec4f` gives, up to rounding.
+    /// The noise value, as [`simplex_noise_vec4f`] gives, up to rounding.
     value: f32,
 
     /// The rate of change of `value` per unit of the position, along each axis.
@@ -376,7 +376,7 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
 
 /// Returns 4D simplex noise at `position` for `seed`, with its gradient.
 ///
-/// The value is the same as `simplex_noise` gives, up to rounding.
+/// The value is the same as [`simplex_noise`] gives, up to rounding.
 ///
 /// Requires `position` with every component at most 2^20 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the

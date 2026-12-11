@@ -3,8 +3,8 @@
 //! of parametric surfaces.
 //!
 //! A patch maps a parameter `uv` in the unit square to a point. `uv.x` is `u`
-//! and `uv.y` is `v`; each runs from 0 to 1. `BilinearPatch` has four corner
-//! points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
+//! and `uv.y` is `v`; each runs from 0 to 1. [`BilinearPatch`] has four corner
+//! points, and [`BicubicBezierPatch`] is four cubic Bézier rows of four control
 //! points each. Partial derivatives are with respect to `u` and `v`, and
 //! 3D patches also have a unit normal. The second partial derivatives, in `u`
 //! twice, `v` twice, and
@@ -103,7 +103,8 @@ public struct BicubicBezierPatch_f32 {
 /// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest
 /// matching corner component.
 ///
-/// This is the blend `bilinear` in `nibe_gpu::math::interpolation` computes,
+/// This is the blend [`bilinear`](nibe_gpu::math::interpolation::bilinear) in
+/// `nibe_gpu::math::interpolation` computes,
 /// with exact corners and edges.
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
@@ -373,7 +374,8 @@ public struct BicubicBezierPatch_vec2f {
 /// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest
 /// matching corner component.
 ///
-/// This is the blend `bilinear` in `nibe_gpu::math::interpolation` computes,
+/// This is the blend [`bilinear`](nibe_gpu::math::interpolation::bilinear) in
+/// `nibe_gpu::math::interpolation` computes,
 /// with exact corners and edges.
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
@@ -652,7 +654,8 @@ public struct BicubicBezierPatch_vec3f {
 /// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest
 /// matching corner component.
 ///
-/// This is the blend `bilinear` in `nibe_gpu::math::interpolation` computes,
+/// This is the blend [`bilinear`](nibe_gpu::math::interpolation::bilinear) in
+/// `nibe_gpu::math::interpolation` computes,
 /// with exact corners and edges.
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
@@ -931,7 +934,8 @@ public struct BicubicBezierPatch_vec4f {
 /// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest
 /// matching corner component.
 ///
-/// This is the blend `bilinear` in `nibe_gpu::math::interpolation` computes,
+/// This is the blend [`bilinear`](nibe_gpu::math::interpolation::bilinear) in
+/// `nibe_gpu::math::interpolation` computes,
 /// with exact corners and edges.
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
@@ -1211,7 +1215,8 @@ fn surface_normal(
 /// derivatives in `u` and `v`. For example, a patch on the ground with `u`
 /// running along +x and `v` along −z has the normal +y.
 ///
-/// A partial derivative vanishes when it is too short for `normalize_or_zero`
+/// A partial derivative vanishes when it is too short for
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero)
 /// in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
 /// vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 /// far half of the patch: for `du` where `v` > 0.5, and for `dv` where
@@ -1259,7 +1264,8 @@ fn surface_normal(
 /// derivatives in `u` and `v`. For example, a patch on the ground with `u`
 /// running along +x and `v` along −z has the normal +y.
 ///
-/// A partial derivative vanishes when it is too short for `normalize_or_zero`
+/// A partial derivative vanishes when it is too short for
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero)
 /// in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
 /// vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 /// far half of the patch: for `du` where `v` > 0.5, and for `dv` where

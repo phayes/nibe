@@ -16,11 +16,12 @@ import nibe_gpu::transforms::quaternion::{quat_from_to, quat_to_mat3};
 
 /// Returns `v` rotated counter-clockwise by `angle` radians.
 ///
-/// A quarter turn, `angle` = π/2, matches `perp_vec2f` from
+/// A quarter turn, `angle` = π/2, matches
+/// [`perp_vec2f`](nibe_gpu::math::vector::perp_vec2f) from
 /// `nibe_gpu::math::vector` up to rounding of `sin` and `cos`. Treating `v` as a
 /// complex number, this matches
-/// `complex_mul_vec2f(complex_from_angle(angle), v)` from
-/// `nibe_gpu::math::complex`.
+/// [`complex_mul_vec2f(complex_from_angle(angle), v)`](nibe_gpu::math::complex::complex_mul_vec2f)
+/// from `nibe_gpu::math::complex`.
 ///
 /// Requires an `angle` from -π to π for the accuracy bound above. Each
 /// component of the result is within about 2^-10 times the length of `v` of
@@ -79,10 +80,12 @@ import nibe_gpu::transforms::quaternion::{quat_from_to, quat_to_mat3};
 /// Returns the matrix of the shortest rotation that takes the unit vector
 /// `from_dir` to the unit vector `to_dir`.
 ///
-/// This is the matrix of `quat_from_to` from `nibe_gpu::transforms::quaternion`, whose
-/// contract applies, including the half turn used when `to_dir` is `-from_dir`. It uses
-/// no `sin` or `cos`, so the bound above does not apply: entries are within a
-/// few ULP of 1 of the exact rotation.
+/// This is the matrix of
+/// [`quat_from_to`](nibe_gpu::transforms::quaternion::quat_from_to) from
+/// `nibe_gpu::transforms::quaternion`, whose contract applies, including the
+/// half turn used when `to_dir` is `-from_dir`. It uses no `sin` or `cos`, so
+/// the bound above does not apply: entries are within a few ULP of 1 of the
+/// exact rotation.
 @must_use public fn rotation_matrix_from_to(from_dir: vec3f, to_dir: vec3f) -> mat3x3f {
     return quat_to_mat3(quat_from_to(from_dir, to_dir));
 }

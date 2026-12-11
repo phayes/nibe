@@ -10,7 +10,7 @@
 //! about 1.1e-19. It is the single point at its start, with parameter 0. Every
 //! function applies this rule before anything else.
 //!
-//! `segments_intersect_grid_i32` decides exactly whether two
+//! [`segments_intersect_grid_i32`] decides exactly whether two
 //! segments on integer grid coordinates meet; see `nibe_gpu::geom::predicates`
 //! for the grid contract.
 
@@ -103,7 +103,7 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// the pair may not be the closest.
 ///
 /// Crossing segments give the parameters of their intersection, up to
-/// rounding. Use `segment_intersection_vec2f` to test whether they cross.
+/// rounding. Use [`segment_intersection_vec2f`] to test whether they cross.
 ///
 /// Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
 /// `q1` to be from 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so
@@ -269,7 +269,7 @@ public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: 
 }
 
 /// Intersection status and segment parameters returned by
-/// `segment_intersection_vec2f`.
+/// [`segment_intersection_vec2f`].
 ///
 /// When `hit` is true, `t` and `u` lie in `[0, 1]` and locate the shared point
 /// along each segment. Reconstruct it as `p0 + t * (p1 - p0)`. For overlapping
@@ -309,7 +309,7 @@ public struct SegmentIntersection_vec2f {
 /// as collinear only when the computed cross products that measure their
 /// offset are exactly zero. Rounding can also change the result for nearly
 /// parallel segments and for crossings within a few ULP of an endpoint. Use
-/// `segments_intersect_grid_i32` when the decision must be exact.
+/// [`segments_intersect_grid_i32`] when the decision must be exact.
 ///
 /// Known issue: on Metal through wgpu, fast math can change `hit` for nearly
 /// parallel segments and for crossings near an endpoint, so two backends may

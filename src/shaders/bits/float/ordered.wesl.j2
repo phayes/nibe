@@ -1,10 +1,11 @@
-//! Order-preserving integer encoding of `f32` values: `encode_ordered` and `decode_ordered`.
+//! Order-preserving integer encoding of `f32` values: [`encode_ordered`] and
+//! [`decode_ordered`].
 //!
-//! `encode_ordered` turns a float into a `u32` key whose unsigned integer order follows the
-//! float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
+//! [`encode_ordered`] turns a float into a `u32` key whose unsigned integer order follows
+//! the float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
 //! implies `encode(a) < encode(b)`. Keys like this let
 //! integer-only tools work on floats: `atomicMin` and `atomicMax` on `u32` storage, or a radix
-//! sort over the key's bits. `decode_ordered` turns a key back into the original float.
+//! sort over the key's bits. [`decode_ordered`] turns a key back into the original float.
 //!
 //! The key transform itself is exact: it rearranges bit patterns and does no arithmetic.
 //! Passing values through `f32` is not always exact, though. WGSL lets an implementation
@@ -53,7 +54,7 @@ public fn encode_ordered_{{ t.name }}(value: {{ t.wgsl }}) -> {{ u.wgsl }} {
 
 {% for t in types(kind="float") %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
-/// Decodes a key from `encode_ordered` back into its float value.
+/// Decodes a key from [`encode_ordered`] back into its float value.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.

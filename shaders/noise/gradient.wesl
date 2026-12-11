@@ -8,9 +8,9 @@
 //! choose their size. Values stay below about `0.71` in magnitude in 2D, and
 //! `0.87` in 3D.
 //!
-//! - `gradient_noise` takes an `f32` position. It's convenient near the
+//! - [`gradient_noise`] takes an `f32` position. It's convenient near the
 //!   origin, but loses detail as the position grows.
-//! - `gradient_noise_split` takes a split coordinate from
+//! - [`gradient_noise_split`] takes a split coordinate from
 //!   `nibe_gpu::noise::split`, and keeps full detail at any distance from the
 //!   origin.
 //! - The `_periodic` versions repeat every whole number of cells you choose
@@ -193,8 +193,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// Returns 2D gradient noise at split coordinate `p` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy)`.
 ///
-/// The value is the same as `gradient_noise_split` gives, up to rounding. The
-/// gradient is the rate of change per cell, along each axis.
+/// The value is the same as [`gradient_noise_split`] gives, up to rounding.
+/// The gradient is the rate of change per cell, along each axis.
 ///
 /// Requires every `p.cell` component below the `i32` maximum, so the cell's
 /// far corner can be addressed.
@@ -208,7 +208,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// Returns the second derivatives of 2D gradient noise at split coordinate `p`
 /// for `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
 ///
-/// They are the [Hessian](https://en.wikipedia.org/wiki/Hessian_matrix) of `gradient_noise_split`, for example for curvature.
+/// They are the [Hessian](https://en.wikipedia.org/wiki/Hessian_matrix) of [`gradient_noise_split`], for example for curvature.
 ///
 /// Requires every `p.cell` component below the `i32` maximum, so the cell's
 /// far corner can be addressed.
@@ -234,7 +234,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 
 /// Returns 2D gradient noise at `position` for `seed`.
 ///
-/// The same as `gradient_noise_split` at `split_from(position)`.
+/// The same as [`gradient_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -250,7 +251,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// Returns 2D gradient noise at `position` for `seed`, with its gradient:
 /// `(value, d/dx, d/dy)`.
 ///
-/// The same as `gradient_noise_split_grad` at `split_from(position)`.
+/// The same as [`gradient_noise_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -266,7 +268,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// Returns the second derivatives of 2D gradient noise at `position` for
 /// `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`.
 ///
-/// The same as `gradient_noise_split_hessian` at `split_from(position)`.
+/// The same as [`gradient_noise_split_hessian`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -429,8 +432,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// Returns 3D gradient noise at split coordinate `p` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The value is the same as `gradient_noise_split` gives, up to rounding. The
-/// gradient is the rate of change per cell, along each axis.
+/// The value is the same as [`gradient_noise_split`] gives, up to rounding.
+/// The gradient is the rate of change per cell, along each axis.
 ///
 /// Requires every `p.cell` component below the `i32` maximum, so the cell's
 /// far corners can be addressed.
@@ -443,7 +446,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 
 /// Returns 3D gradient noise at `position` for `seed`.
 ///
-/// The same as `gradient_noise_split` at `split_from(position)`.
+/// The same as [`gradient_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -459,7 +463,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// Returns 3D gradient noise at `position` for `seed`, with its gradient:
 /// `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The same as `gradient_noise_split_grad` at `split_from(position)`.
+/// The same as [`gradient_noise_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -478,7 +483,7 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value at `p` and at `p` moved by any whole number of periods, so it tiles
 /// seamlessly. Within one period it's the same kind of noise as
-/// `gradient_noise_split`, and equal to it where the whole cell, far corner
+/// [`gradient_noise_split`], and equal to it where the whole cell, far corner
 /// included, lies from `0` to `period - 1`.
 ///
 /// Requires every `period` component to be at least `1`. Every `i32` cell is
@@ -494,13 +499,13 @@ public fn gradient_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, see
 /// Returns 2D gradient noise at split coordinate `p` for `seed`,
 /// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 ///
-/// The value is the same as `gradient_noise_periodic_split` gives, up to
+/// The value is the same as [`gradient_noise_periodic_split`] gives, up to
 /// rounding. The gradient is the rate of change per cell, along each axis.
 ///
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value at `p` and at `p` moved by any whole number of periods, so it tiles
 /// seamlessly. Within one period it's the same kind of noise as
-/// `gradient_noise_split`, and equal to it where the whole cell, far corner
+/// [`gradient_noise_split`], and equal to it where the whole cell, far corner
 /// included, lies from `0` to `period - 1`.
 ///
 /// Requires every `period` component to be at least `1`. Every `i32` cell is
@@ -520,7 +525,8 @@ public fn gradient_noise_periodic_split_grad_vec2f(
 /// Returns 2D gradient noise at `position` for `seed`, repeating
 /// every `period` units along each axis.
 ///
-/// The same as `gradient_noise_periodic_split` at `split_from(position)`.
+/// The same as [`gradient_noise_periodic_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -538,7 +544,8 @@ public fn gradient_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u3
 /// Returns 2D gradient noise at `position` for `seed`, repeating
 /// every `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
 ///
-/// The same as `gradient_noise_periodic_split_grad` at `split_from(position)`.
+/// The same as [`gradient_noise_periodic_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -559,7 +566,7 @@ public fn gradient_noise_periodic_grad_vec2f(position: vec2f, period: vec2i, see
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value at `p` and at `p` moved by any whole number of periods, so it tiles
 /// seamlessly. Within one period it's the same kind of noise as
-/// `gradient_noise_split`, and equal to it where the whole cell, far corner
+/// [`gradient_noise_split`], and equal to it where the whole cell, far corner
 /// included, lies from `0` to `period - 1`.
 ///
 /// Requires every `period` component to be at least `1`. Every `i32` cell is
@@ -575,13 +582,13 @@ public fn gradient_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, see
 /// Returns 3D gradient noise at split coordinate `p` for `seed`,
 /// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The value is the same as `gradient_noise_periodic_split` gives, up to
+/// The value is the same as [`gradient_noise_periodic_split`] gives, up to
 /// rounding. The gradient is the rate of change per cell, along each axis.
 ///
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value at `p` and at `p` moved by any whole number of periods, so it tiles
 /// seamlessly. Within one period it's the same kind of noise as
-/// `gradient_noise_split`, and equal to it where the whole cell, far corner
+/// [`gradient_noise_split`], and equal to it where the whole cell, far corner
 /// included, lies from `0` to `period - 1`.
 ///
 /// Requires every `period` component to be at least `1`. Every `i32` cell is
@@ -601,7 +608,8 @@ public fn gradient_noise_periodic_split_grad_vec3f(
 /// Returns 3D gradient noise at `position` for `seed`, repeating
 /// every `period` units along each axis.
 ///
-/// The same as `gradient_noise_periodic_split` at `split_from(position)`.
+/// The same as [`gradient_noise_periodic_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -619,7 +627,8 @@ public fn gradient_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u3
 /// Returns 3D gradient noise at `position` for `seed`, repeating
 /// every `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The same as `gradient_noise_periodic_split_grad` at `split_from(position)`.
+/// The same as [`gradient_noise_periodic_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and

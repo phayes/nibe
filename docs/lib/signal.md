@@ -31,26 +31,27 @@ samples, choose one of two common conventions:
   overlap blocks.
 
 In 2D or 3D, multiply the windows of each axis, such as
-`hann_window_vec2f(uv)` with its two components multiplied together.
+[`hann_window_vec2f(uv)`](signal.md#signal-window--fn-hann_window_vec2f)
+with its two components multiplied together.
 
 
 <h3 id="signal-window-choosing-a-window">Choosing a window</h3>
 
 
-- `hann_window` is a good default: it reaches zero at both ends.
-- `hamming_window` stops at `0.08` at its ends, which lowers its nearest
+- [`hann_window`](signal.md#signal-window--fn-family-hann_window) is a good default: it reaches zero at both ends.
+- [`hamming_window`](signal.md#signal-window--fn-family-hamming_window) stops at `0.08` at its ends, which lowers its nearest
   side lobes, at the cost of slower falling distant ones.
-- `blackman_window`, `blackman_harris_window`, `nuttall_window` and
-  `blackman_nuttall_window` suppress leakage further, roughly in that
+- [`blackman_window`](signal.md#signal-window--fn-family-blackman_window), [`blackman_harris_window`](signal.md#signal-window--fn-family-blackman_harris_window), [`nuttall_window`](signal.md#signal-window--fn-family-nuttall_window) and
+  [`blackman_nuttall_window`](signal.md#signal-window--fn-family-blackman_nuttall_window) suppress leakage further, roughly in that
   order, at the cost of a wider peak in the spectrum. Each window's
   documentation gives its peak side lobe.
-- `flat_top_window` measures the amplitude of a sinusoid accurately
+- [`flat_top_window`](signal.md#signal-window--fn-family-flat_top_window) measures the amplitude of a sinusoid accurately
   wherever it falls between frequency bins, but blurs nearby frequencies
   together. It dips below zero near its ends.
-- `tukey_window` keeps the middle flat and tapers only the ends, so it
+- [`tukey_window`](signal.md#signal-window--fn-family-tukey_window) keeps the middle flat and tapers only the ends, so it
   changes less of the signal.
-- `sine_window`, `triangular_window`, `welch_window`, `gaussian_window`
-  and `lanczos_window` are other common shapes.
+- [`sine_window`](signal.md#signal-window--fn-family-sine_window), [`triangular_window`](signal.md#signal-window--fn-family-triangular_window), [`welch_window`](signal.md#signal-window--fn-family-welch_window),
+  [`gaussian_window`](signal.md#signal-window--fn-family-gaussian_window) and [`lanczos_window`](signal.md#signal-window--fn-family-lanczos_window) are other common shapes.
 
 This example applies a periodic Hann window to a block of samples in a
 storage buffer before a transform:
@@ -70,7 +71,7 @@ fn apply_window(i: u32) {
 
 ### blackman_harris_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L269" title="View the first implementation of blackman_harris_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L270" title="View the first implementation of blackman_harris_window on GitHub">Source</a></p>
 
 Returns the four-term Blackman–Harris window at `position`, for a
 `position` of $`p`$:
@@ -99,7 +100,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_harris_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L269" title="View blackman_harris_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L270" title="View blackman_harris_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -112,7 +113,7 @@ public fn blackman_harris_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L636" title="View blackman_harris_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L637" title="View blackman_harris_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -127,7 +128,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1021" title="View blackman_harris_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1022" title="View blackman_harris_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -142,7 +143,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1406" title="View blackman_harris_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1407" title="View blackman_harris_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -159,7 +160,7 @@ Works on each component separately.
 
 ### blackman_nuttall_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L337" title="View the first implementation of blackman_nuttall_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L338" title="View the first implementation of blackman_nuttall_window on GitHub">Source</a></p>
 
 Returns the four-term Blackman–Nuttall window at `position`, for a
 `position` of $`p`$:
@@ -176,7 +177,7 @@ length add up to `1.4543276`.
 This is the minimum four-term window of Nuttall (1981), equation 37, as in
 SciPy's `nuttall` and MATLAB's `nuttallwin`. Its highest side lobe is at
 -98.2 dB, the lowest of the four-term windows here, but its distant side
-lobes fall off more slowly than those of `nuttall_window`.
+lobes fall off more slowly than those of [`nuttall_window`](signal.md#signal-window--fn-family-nuttall_window).
 
 Requires `position` from `0` to `1`.
 
@@ -190,7 +191,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L337" title="View blackman_nuttall_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L338" title="View blackman_nuttall_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -203,7 +204,7 @@ public fn blackman_nuttall_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L708" title="View blackman_nuttall_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L709" title="View blackman_nuttall_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -218,7 +219,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1093" title="View blackman_nuttall_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1094" title="View blackman_nuttall_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -233,7 +234,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1478" title="View blackman_nuttall_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1479" title="View blackman_nuttall_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -250,7 +251,7 @@ Works on each component separately.
 
 ### blackman_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L238" title="View the first implementation of blackman_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L239" title="View the first implementation of blackman_window on GitHub">Source</a></p>
 
 Returns the Blackman window at `position`:
 $`0.42 - 0.5\cos(2\pi p) + 0.08\cos(4\pi p)`$ for a `position` of
@@ -274,7 +275,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L238" title="View blackman_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L239" title="View blackman_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -287,7 +288,7 @@ public fn blackman_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L603" title="View blackman_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L604" title="View blackman_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -302,7 +303,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L988" title="View blackman_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L989" title="View blackman_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -317,7 +318,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1373" title="View blackman_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1374" title="View blackman_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -334,7 +335,7 @@ Works on each component separately.
 
 ### flat_top_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L372" title="View the first implementation of flat_top_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L373" title="View the first implementation of flat_top_window on GitHub">Source</a></p>
 
 Returns the five-term flat top window of D'Antona and Ferrero (2006), as in
 MATLAB's `flattopwin` and SciPy's `flattop`, at `position`, for a
@@ -366,7 +367,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::flat_top_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L372" title="View flat_top_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L373" title="View flat_top_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -379,7 +380,7 @@ public fn flat_top_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::flat_top_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L745" title="View flat_top_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L746" title="View flat_top_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -394,7 +395,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::flat_top_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1130" title="View flat_top_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1131" title="View flat_top_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -409,7 +410,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::flat_top_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1515" title="View flat_top_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1516" title="View flat_top_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -426,7 +427,7 @@ Works on each component separately.
 
 ### gaussian_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L461" title="View the first implementation of gaussian_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L462" title="View the first implementation of gaussian_window on GitHub">Source</a></p>
 
 Returns the Gaussian window at `position`, for a `position` of $`p`$ and
 a width `sigma` of $`\sigma`$:
@@ -453,7 +454,7 @@ Requires `position` from `0` to `1`, and `sigma` greater than `0`.
 
 #### `nibe_gpu::signal::window::gaussian_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L461" title="View gaussian_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L462" title="View gaussian_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -466,7 +467,7 @@ public fn gaussian_window_f32(position: f32, sigma: f32) -> f32
 
 #### `nibe_gpu::signal::window::gaussian_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L844" title="View gaussian_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L845" title="View gaussian_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -482,7 +483,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::gaussian_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1229" title="View gaussian_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1230" title="View gaussian_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -498,7 +499,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::gaussian_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1614" title="View gaussian_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1615" title="View gaussian_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -516,7 +517,7 @@ Works on each component separately, with the matching component of
 
 ### hamming_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L212" title="View the first implementation of hamming_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L213" title="View the first implementation of hamming_window on GitHub">Source</a></p>
 
 Returns the Hamming window at `position`: $`0.54 - 0.46\cos(2\pi p)`$ for
 a `position` of $`p`$. It is `0.08` at both ends and `1` at the centre.
@@ -538,7 +539,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::hamming_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L212" title="View hamming_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L213" title="View hamming_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -551,7 +552,7 @@ public fn hamming_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::hamming_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L575" title="View hamming_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L576" title="View hamming_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -566,7 +567,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hamming_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L960" title="View hamming_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L961" title="View hamming_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -581,7 +582,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hamming_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1345" title="View hamming_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1346" title="View hamming_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -598,7 +599,7 @@ Works on each component separately.
 
 ### hann_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L188" title="View the first implementation of hann_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L189" title="View the first implementation of hann_window on GitHub">Source</a></p>
 
 Returns the Hann window at `position`:
 $`\frac{1}{2} - \frac{1}{2}\cos(2\pi p) = \sin^2(\pi p)`$ for a `position`
@@ -621,7 +622,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::hann_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L188" title="View hann_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L189" title="View hann_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -634,7 +635,7 @@ public fn hann_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::hann_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L549" title="View hann_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L550" title="View hann_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -649,7 +650,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hann_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L934" title="View hann_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L935" title="View hann_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -664,7 +665,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hann_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1319" title="View hann_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1320" title="View hann_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -681,7 +682,7 @@ Works on each component separately.
 
 ### lanczos_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L487" title="View the first implementation of lanczos_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L488" title="View the first implementation of lanczos_window on GitHub">Source</a></p>
 
 Returns the Lanczos window at `position`, the central lobe of the
 normalized sinc function, for a `position` of $`p`$:
@@ -708,7 +709,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::lanczos_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L487" title="View lanczos_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L488" title="View lanczos_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -721,7 +722,7 @@ public fn lanczos_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::lanczos_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L872" title="View lanczos_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L873" title="View lanczos_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -736,7 +737,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::lanczos_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1257" title="View lanczos_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1258" title="View lanczos_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -751,7 +752,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::lanczos_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1642" title="View lanczos_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1643" title="View lanczos_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -768,7 +769,7 @@ Works on each component separately.
 
 ### nuttall_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L304" title="View the first implementation of nuttall_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L305" title="View the first implementation of nuttall_window on GitHub">Source</a></p>
 
 Returns the four-term Nuttall window at `position`, for a `position` of
 $`p`$:
@@ -784,8 +785,8 @@ three quarters of their length add up to `1.423072`.
 
 This is the four-term window with a continuous first derivative of
 Nuttall (1981), equation 34. Its highest side lobe is at -93.3 dB, and
-its side lobes fall off faster than those of `blackman_harris_window` and
-`blackman_nuttall_window`. SciPy's `nuttall` and MATLAB's `nuttallwin` are
+its side lobes fall off faster than those of [`blackman_harris_window`](signal.md#signal-window--fn-family-blackman_harris_window)
+and [`blackman_nuttall_window`](signal.md#signal-window--fn-family-blackman_nuttall_window). SciPy's `nuttall` and MATLAB's `nuttallwin` are
 a different window, `blackman_nuttall_window`.
 
 Requires `position` from `0` to `1`.
@@ -800,7 +801,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::nuttall_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L304" title="View nuttall_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L305" title="View nuttall_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -813,7 +814,7 @@ public fn nuttall_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::nuttall_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L673" title="View nuttall_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L674" title="View nuttall_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -828,7 +829,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::nuttall_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1058" title="View nuttall_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1059" title="View nuttall_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -843,7 +844,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::nuttall_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1443" title="View nuttall_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1444" title="View nuttall_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -860,12 +861,12 @@ Works on each component separately.
 
 ### sine_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L164" title="View the first implementation of sine_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L165" title="View the first implementation of sine_window on GitHub">Source</a></p>
 
 Returns the sine window at `position`: $`\sin(\pi p)`$ for a `position`
 of $`p`$. It is `0` at both ends and `1` at the centre.
 
-Also called the cosine window. Its square is `hann_window`.
+Also called the cosine window. Its square is [`hann_window`](signal.md#signal-window--fn-family-hann_window).
 
 Requires `position` from `0` to `1`.
 
@@ -879,7 +880,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::sine_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L164" title="View sine_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L165" title="View sine_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -892,7 +893,7 @@ public fn sine_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::sine_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L523" title="View sine_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L524" title="View sine_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -907,7 +908,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::sine_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L908" title="View sine_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L909" title="View sine_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -922,7 +923,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::sine_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1293" title="View sine_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1294" title="View sine_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -939,7 +940,7 @@ Works on each component separately.
 
 ### triangular_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L420" title="View the first implementation of triangular_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L421" title="View the first implementation of triangular_window on GitHub">Source</a></p>
 
 Returns the triangular window at `position`: $`1 - |2p - 1|`$ for a
 `position` of $`p`$. It rises in a straight line from `0` at both ends to
@@ -956,7 +957,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::triangular_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L420" title="View triangular_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L421" title="View triangular_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -969,7 +970,7 @@ public fn triangular_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::triangular_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L798" title="View triangular_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L799" title="View triangular_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -984,7 +985,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::triangular_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1183" title="View triangular_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1184" title="View triangular_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -999,7 +1000,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::triangular_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1568" title="View triangular_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1569" title="View triangular_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1016,7 +1017,7 @@ Works on each component separately.
 
 ### tukey_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L400" title="View the first implementation of tukey_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L401" title="View the first implementation of tukey_window on GitHub">Source</a></p>
 
 Returns the Tukey window at `position`: `1` across the middle, with a
 Hann taper on each end.
@@ -1041,7 +1042,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::tukey_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L400" title="View tukey_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L401" title="View tukey_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1054,7 +1055,7 @@ public fn tukey_window_f32(position: f32, taper: f32) -> f32
 
 #### `nibe_gpu::signal::window::tukey_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L776" title="View tukey_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L777" title="View tukey_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1070,7 +1071,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::tukey_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1161" title="View tukey_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1162" title="View tukey_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1086,7 +1087,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::tukey_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1546" title="View tukey_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1547" title="View tukey_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1104,7 +1105,7 @@ Works on each component separately, with the matching component of
 
 ### welch_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L434" title="View the first implementation of welch_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L435" title="View the first implementation of welch_window on GitHub">Source</a></p>
 
 Returns the Welch window at `position`: $`1 - (2p - 1)^2 = 4p(1 - p)`$
 for a `position` of $`p`$. It is a parabola, `0` at both ends and `1` at
@@ -1120,7 +1121,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::welch_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L434" title="View welch_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L435" title="View welch_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1133,7 +1134,7 @@ public fn welch_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::welch_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L814" title="View welch_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L815" title="View welch_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1148,7 +1149,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::welch_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1199" title="View welch_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1200" title="View welch_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1163,7 +1164,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::welch_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1584" title="View welch_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1585" title="View welch_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

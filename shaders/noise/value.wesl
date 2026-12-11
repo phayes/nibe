@@ -8,11 +8,11 @@
 //! more visibly with the lattice. Features are about one cell across, so scale
 //! the position to choose their size.
 //!
-//! - `value_noise` takes an `f32` position. It's convenient near the origin,
-//!   but loses detail as the position grows.
-//! - `value_noise_split` takes a split coordinate from `nibe_gpu::noise::split`,
-//!   and keeps full detail at any distance from the origin. It's available in
-//!   2D and 3D only.
+//! - [`value_noise`] takes an `f32` position. It's convenient near the
+//!   origin, but loses detail as the position grows.
+//! - [`value_noise_split`] takes a split coordinate from
+//!   `nibe_gpu::noise::split`, and keeps full detail at any distance from the
+//!   origin. It's available in 2D and 3D only.
 //! - The `_periodic` versions repeat every whole number of cells you choose
 //!   along each axis, for textures that tile seamlessly.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
@@ -182,7 +182,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 1D value noise at `position` for `seed`, with its derivative:
 /// `(value, d/dx)`.
 ///
-/// The value is the same as `value_noise` gives, up to rounding. The
+/// The value is the same as [`value_noise`] gives, up to rounding. The
 /// derivative is the rate of change per cell, and is zero at lattice points.
 /// For noise sampled at `position * k`, multiply the derivative by `k`.
 ///
@@ -214,7 +214,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 2D value noise at split coordinate `p` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy)`.
 ///
-/// The value is the same as `value_noise_split` gives, up to rounding. The
+/// The value is the same as [`value_noise_split`] gives, up to rounding. The
 /// gradient is the rate of change per cell, along each axis, and is zero at
 /// lattice points.
 ///
@@ -229,7 +229,8 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 
 /// Returns 2D value noise at `position` for `seed`.
 ///
-/// The same as `value_noise_split` at `split_from(position)`.
+/// The same as [`value_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -245,7 +246,8 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 2D value noise at `position` for `seed`, with its gradient:
 /// `(value, d/dx, d/dy)`.
 ///
-/// The same as `value_noise_split_grad` at `split_from(position)`.
+/// The same as [`value_noise_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -275,7 +277,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 3D value noise at split coordinate `p` for `seed`, with its
 /// gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The value is the same as `value_noise_split` gives, up to rounding. The
+/// The value is the same as [`value_noise_split`] gives, up to rounding. The
 /// gradient is the rate of change per cell, along each axis, and is zero at
 /// lattice points.
 ///
@@ -290,7 +292,8 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 
 /// Returns 3D value noise at `position` for `seed`.
 ///
-/// The same as `value_noise_split` at `split_from(position)`.
+/// The same as [`value_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -306,7 +309,8 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 3D value noise at `position` for `seed`, with its gradient:
 /// `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The same as `value_noise_split_grad` at `split_from(position)`.
+/// The same as [`value_noise_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 /// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
@@ -325,7 +329,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// The noise takes the same value and derivative at `position` and at
 /// `position` moved by any whole number of periods, so it tiles seamlessly, and
 /// its derivative stays continuous across the seam. Within one period it's the
-/// same kind of noise as `value_noise`, and equal to it from `0` to
+/// same kind of noise as [`value_noise`], and equal to it from `0` to
 /// `period - 1`. With a period of `1` the noise is constant.
 ///
 /// The result is from `-1` to below `1`, up to rounding, and equals the lattice
@@ -347,7 +351,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// Returns 1D value noise at `position` for `seed`, repeating every `period`
 /// units, with its derivative: `(value, d/dx)`.
 ///
-/// The value is the same as `value_noise_periodic` gives, up to rounding. The
+/// The value is the same as [`value_noise_periodic`] gives, up to rounding. The
 /// derivative is the rate of change per cell, and is zero at lattice points.
 /// For noise sampled at `position * k`, multiply the derivative by `k`.
 ///
@@ -383,7 +387,7 @@ fn coefficients_periodic_vec2f(cell: vec2i, period: vec2i, seed: u32) -> vec4f {
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value and gradient at `p` and at `p` moved by any whole number of periods,
 /// so it tiles seamlessly, and its gradient stays continuous across the seam.
-/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// Within one period it's the same kind of noise as [`value_noise_split`], and
 /// equal to it where the whole cell, far corner included, lies from `0` to
 /// `period - 1`. Along an axis with a period of `1` the noise is constant.
 ///
@@ -400,14 +404,14 @@ public fn value_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, seed: 
 /// Returns 2D value noise at split coordinate `p` for `seed`,
 /// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 ///
-/// The value is the same as `value_noise_periodic_split` gives, up to rounding.
-/// The gradient is the rate of change per cell, along each axis, and is zero at
-/// lattice points.
+/// The value is the same as [`value_noise_periodic_split`] gives, up to
+/// rounding. The gradient is the rate of change per cell, along each axis, and
+/// is zero at lattice points.
 ///
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value and gradient at `p` and at `p` moved by any whole number of periods,
 /// so it tiles seamlessly, and its gradient stays continuous across the seam.
-/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// Within one period it's the same kind of noise as [`value_noise_split`], and
 /// equal to it where the whole cell, far corner included, lies from `0` to
 /// `period - 1`. Along an axis with a period of `1` the noise is constant.
 ///
@@ -424,7 +428,8 @@ public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, s
 /// Returns 2D value noise at `position` for `seed`, repeating every
 /// `period` units along each axis.
 ///
-/// The same as `value_noise_periodic_split` at `split_from(position)`.
+/// The same as [`value_noise_periodic_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -441,7 +446,8 @@ public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, s
 /// Returns 2D value noise at `position` for `seed`, repeating every
 /// `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
 ///
-/// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+/// The same as [`value_noise_periodic_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -475,7 +481,7 @@ fn coefficients_periodic_vec3f(cell: vec3i, period: vec3i, seed: u32) -> mat2x4f
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value and gradient at `p` and at `p` moved by any whole number of periods,
 /// so it tiles seamlessly, and its gradient stays continuous across the seam.
-/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// Within one period it's the same kind of noise as [`value_noise_split`], and
 /// equal to it where the whole cell, far corner included, lies from `0` to
 /// `period - 1`. Along an axis with a period of `1` the noise is constant.
 ///
@@ -492,14 +498,14 @@ public fn value_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, seed: 
 /// Returns 3D value noise at split coordinate `p` for `seed`,
 /// repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The value is the same as `value_noise_periodic_split` gives, up to rounding.
-/// The gradient is the rate of change per cell, along each axis, and is zero at
-/// lattice points.
+/// The value is the same as [`value_noise_periodic_split`] gives, up to
+/// rounding. The gradient is the rate of change per cell, along each axis, and
+/// is zero at lattice points.
 ///
 /// The noise repeats every `period` cells along each axis: it takes the same
 /// value and gradient at `p` and at `p` moved by any whole number of periods,
 /// so it tiles seamlessly, and its gradient stays continuous across the seam.
-/// Within one period it's the same kind of noise as `value_noise_split`, and
+/// Within one period it's the same kind of noise as [`value_noise_split`], and
 /// equal to it where the whole cell, far corner included, lies from `0` to
 /// `period - 1`. Along an axis with a period of `1` the noise is constant.
 ///
@@ -516,7 +522,8 @@ public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, s
 /// Returns 3D value noise at `position` for `seed`, repeating every
 /// `period` units along each axis.
 ///
-/// The same as `value_noise_periodic_split` at `split_from(position)`.
+/// The same as [`value_noise_periodic_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and
@@ -533,7 +540,8 @@ public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, s
 /// Returns 3D value noise at `position` for `seed`, repeating every
 /// `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 ///
-/// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
+/// The same as [`value_noise_periodic_split_grad`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 /// Requires every `period` component to be at least `1`.
 ///
 /// Requires `position` with every component above the `i32` minimum and

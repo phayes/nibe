@@ -6,13 +6,13 @@
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/hash/float.wesl.j2" title="View the template src/shaders/hash/float.wesl.j2 on GitHub">Source</a></p>
 
-Convert integer hashes to [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) values with `hash_to_unit` and
-`hash_to_signed_unit`.
+Convert integer hashes to [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) values with [`hash_to_unit`](hash.md#hash-float--fn-family-hash_to_unit) and
+[`hash_to_signed_unit`](hash.md#hash-float--fn-family-hash_to_signed_unit).
 
-- `hash_to_unit` returns a value at least `0.0` and always below `1.0`, a
+- [`hash_to_unit`](hash.md#hash-float--fn-family-hash_to_unit) returns a value at least `0.0` and always below `1.0`, a
   useful range for [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) positions, small sampling offsets, or
   probability thresholds.
-- `hash_to_signed_unit` returns a value at least `-1.0` and always below
+- [`hash_to_signed_unit`](hash.md#hash-float--fn-family-hash_to_signed_unit) returns a value at least `-1.0` and always below
   `1.0`, for offsets, jitter or noise values centred on zero.
 
 Vector inputs are converted one component at a time.
@@ -191,24 +191,24 @@ buffer. They are deterministic and have no state, so the same input always
 gives the same result on every device. They are not [cryptographic](https://en.wikipedia.org/wiki/Cryptographic_hash_function): don't use
 them where an adversary could exploit predictable output.
 
-`pcg` and `lowbias32` each map distinct inputs to distinct results, so they
-never create [collisions](https://en.wikipedia.org/wiki/Hash_collision) on their own. `hash_combine` folds several words into
-one hash. `pcg3d` and `pcg4d` hash three or four words at once, returning as
+[`pcg`](hash.md#hash-integer--fn-family-pcg) and [`lowbias32`](hash.md#hash-integer--fn-family-lowbias32) each map distinct inputs to distinct results, so they
+never create [collisions](https://en.wikipedia.org/wiki/Hash_collision) on their own. [`hash_combine`](hash.md#hash-integer--fn-family-hash_combine) folds several words into
+one hash. [`pcg3d`](hash.md#hash-integer--fn-family-pcg3d) and [`pcg4d`](hash.md#hash-integer--fn-family-pcg4d) hash three or four words at once, returning as
 many words.
 
-- `hash_combine` and `hash_combine_xor` combine several integers into one
+- [`hash_combine`](hash.md#hash-integer--fn-family-hash_combine) and [`hash_combine_xor`](hash.md#hash-integer--fn-family-hash_combine_xor) combine several integers into one
   hash by mixing each integer in turn into a running hash. They use different
   mixing rules and generally produce different results.
-- `counter_stream` lets you read any position in a repeatable random sequence
+- [`counter_stream`](hash.md#hash-integer--fn-family-counter_stream) lets you read any position in a repeatable random sequence
   without storing or advancing a generator.
-- `rendezvous_slot` spreads keys across numbered slots while keeping
+- [`rendezvous_slot`](hash.md#hash-integer--fn-family-rendezvous_slot) spreads keys across numbered slots while keeping
   assignments stable when slots are added or removed from the end.
-  Use `rendezvous_score` to choose among your own set of slot numbers,
+  Use [`rendezvous_score`](hash.md#hash-integer--fn-family-rendezvous_score) to choose among your own set of slot numbers,
   including sets with gaps.
-- `weighted_rendezvous_score` does the same for slots with different
+- [`weighted_rendezvous_score`](hash.md#hash-integer--fn-family-weighted_rendezvous_score) does the same for slots with different
   weights, so each slot receives a share of keys proportional to its
   weight. It uses floating point, so its result can differ slightly between devices.
-- `jump_slot` spreads keys across any number of numbered slots with about
+- [`jump_slot`](hash.md#hash-integer--fn-family-jump_slot) spreads keys across any number of numbered slots with about
   three hashes on average, keeping
   assignments stable when slots are added or removed from the end.
 
@@ -243,7 +243,7 @@ fn choose_allowed_slot(key: u32, first: u32, count: u32) -> u32 {
 
 ### counter_stream
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L242" title="View the first implementation of counter_stream on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L245" title="View the first implementation of counter_stream on GitHub">Source</a></p>
 
 Returns a repeatable pseudorandom integer at position `counter` in the
 sequence selected by `seed` and `stream`.
@@ -257,15 +257,17 @@ sequence selected by `seed` and `stream`.
 The same arguments always return the same value, so shader invocations
 can read the sequence without coordinating. Changing an argument scrambles
 the result, but different inputs can still return the same value.
-The result equals `pcg3d_vec3u(vec3u(counter, seed, stream)).x`.
-Convert it to a value in $`[0, 1)`$ with `hash_to_unit_f32` from
+The result equals
+[`pcg3d_vec3u(vec3u(counter, seed, stream)).x`](hash.md#hash-integer--fn-pcg3d_vec3u).
+Convert it to a value in $`[0, 1)`$ with
+[`hash_to_unit_f32`](hash.md#hash-float--fn-hash_to_unit_f32) from
 `nibe_gpu::hash::float`.
 
 To get three values at each position, call
 `pcg3d_vec3u(vec3u(counter, seed, stream))` and use all three components.
 
 For a generator that stores its position and draws values in order, use
-`Pcg32` from `nibe_gpu::rand::pcg`. It produces a different sequence.
+[`Pcg32`](rand.md#rand-pcg--struct-pcg32) from `nibe_gpu::rand::pcg`. It produces a different sequence.
 
 <div class="nibe-variants" data-family="counter_stream" data-axes="type">
 
@@ -273,7 +275,7 @@ For a generator that stores its position and draws values in order, use
 
 #### `nibe_gpu::hash::integer::counter_stream_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L242" title="View counter_stream_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L245" title="View counter_stream_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -296,7 +298,7 @@ To hash several words, start from any seed, such as `0`, and fold each word
 in turn: `hash_combine_u32(hash_combine_u32(seed, a), b)`. The result depends
 on the order of the words. For a fixed seed, distinct values give distinct
 results, and for a fixed value, distinct seeds do too. The result equals
-`pcg_u32(seed + pcg_u32(value))`.
+[`pcg_u32(seed + pcg_u32(value))`](hash.md#hash-integer--fn-pcg_u32).
 
 <div class="nibe-variants" data-family="hash_combine" data-axes="type">
 
@@ -319,7 +321,7 @@ public fn hash_combine_u32(seed: u32, value: u32) -> u32
 
 ### hash_combine_xor
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L214" title="View the first implementation of hash_combine_xor on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L215" title="View the first implementation of hash_combine_xor on GitHub">Source</a></p>
 
 Returns a new hash by mixing `value` into the running hash `seed` using
 bitwise exclusive OR (XOR).
@@ -328,9 +330,10 @@ To hash several integers, start with a seed such as `0`, then pass each
 result as the seed for the next integer. The order of the integers matters.
 With a fixed seed, different values produce different results. With a
 fixed value, different seeds also produce different results.
-The result equals `pcg_u32(seed ^ pcg_u32(value))`.
+The result equals
+[`pcg_u32(seed ^ pcg_u32(value))`](hash.md#hash-integer--fn-pcg_u32).
 
-`hash_combine_u32` uses addition. The two return the same
+[`hash_combine_u32`](hash.md#hash-integer--fn-hash_combine_u32) uses addition. The two return the same
 result when `seed` and `pcg_u32(value)` have no bit positions where both
 are `1`, including when `seed` is `0`. Do not use them as independent
 hashes of the same inputs.
@@ -341,7 +344,7 @@ hashes of the same inputs.
 
 #### `nibe_gpu::hash::integer::hash_combine_xor_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L214" title="View hash_combine_xor_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L215" title="View hash_combine_xor_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -356,13 +359,13 @@ public fn hash_combine_xor_u32(seed: u32, value: u32) -> u32
 
 ### jump_slot
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L404" title="View the first implementation of jump_slot on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L410" title="View the first implementation of jump_slot on GitHub">Source</a></p>
 
 Returns the slot chosen for `key` from `0` through `slot_count - 1`, using
 a jump consistent hash. A `slot_count` of `0` or `1` returns `0`. Every
 `u32` value of `slot_count` is supported.
 
-Use this, like `rendezvous_slot_u32`, to spread keys evenly among slots
+Use this, like [`rendezvous_slot_u32`](hash.md#hash-integer--fn-rendezvous_slot_u32), to spread keys evenly among slots
 while changing the number of slots preserves assignments wherever
 possible:
 
@@ -384,7 +387,8 @@ uneven by chance. Hash wider keys into a `u32` first.
 
 The algorithm is JumpBackHash, Algorithm 5 of Otmar Ertl,
 [arXiv:2403.18682](https://arxiv.org/abs/2403.18682), with 32-bit random
-values. It takes those values in order from `hash_combine_u32(key, i)`,
+values. It takes those values in order from
+[`hash_combine_u32(key, i)`](hash.md#hash-integer--fn-hash_combine_u32),
 for `i = 0, 1, 2, ...`, so a CPU port that follows the paper with these
 values returns the same slots.
 
@@ -394,7 +398,7 @@ values returns the same slots.
 
 #### `nibe_gpu::hash::integer::jump_slot_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L404" title="View jump_slot_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L410" title="View jump_slot_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -524,7 +528,7 @@ public fn pcg4d_vec4u(value: vec4u) -> vec4u
 
 ### rendezvous_score
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L266" title="View the first implementation of rendezvous_score on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L270" title="View the first implementation of rendezvous_score on GitHub">Source</a></p>
 
 Returns a repeatable score for assigning `key` to `slot`. To choose among
 your own slot numbers, score each slot and choose the one with the highest
@@ -541,8 +545,9 @@ To place `k` copies of a key on distinct slots, take the `k` slots with
 the highest scores.
 
 See the module example for choosing from slot numbers in a buffer.
-For consecutive slots numbered `0` to `n - 1`, use `rendezvous_slot_u32`.
-The score equals `hash_combine_xor_u32(key, slot)`.
+For consecutive slots numbered `0` to `n - 1`, use [`rendezvous_slot_u32`](hash.md#hash-integer--fn-rendezvous_slot_u32).
+The score equals
+[`hash_combine_xor_u32(key, slot)`](hash.md#hash-integer--fn-hash_combine_xor_u32).
 
 <div class="nibe-variants" data-family="rendezvous_score" data-axes="type">
 
@@ -550,7 +555,7 @@ The score equals `hash_combine_xor_u32(key, slot)`.
 
 #### `nibe_gpu::hash::integer::rendezvous_score_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L266" title="View rendezvous_score_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L270" title="View rendezvous_score_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -565,7 +570,7 @@ public fn rendezvous_score_u32(key: u32, slot: u32) -> u32
 
 ### rendezvous_slot
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L293" title="View the first implementation of rendezvous_slot on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L298" title="View the first implementation of rendezvous_slot on GitHub">Source</a></p>
 
 Returns the slot chosen for `key` from `0` through `slot_count - 1`.
 A `slot_count` of `0` returns `0`.
@@ -578,8 +583,9 @@ assignments wherever possible:
 - Removing slots from the end moves only keys assigned to those slots.
   All other keys keep their assignments.
 
-The chosen slot has the highest `rendezvous_score_u32(key, slot)`.
-Use `rendezvous_score_u32` directly to choose among your own slot numbers,
+The chosen slot has the highest
+[`rendezvous_score_u32(key, slot)`](hash.md#hash-integer--fn-rendezvous_score_u32).
+Use [`rendezvous_score_u32`](hash.md#hash-integer--fn-rendezvous_score_u32) directly to choose among your own slot numbers,
 including sets with gaps.
 
 Selection costs one hash per slot and suits counts up to a few thousand.
@@ -594,7 +600,7 @@ fit because it needs far fewer steps.
 
 #### `nibe_gpu::hash::integer::rendezvous_slot_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L293" title="View rendezvous_slot_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L298" title="View rendezvous_slot_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -609,7 +615,7 @@ public fn rendezvous_slot_u32(key: u32, slot_count: u32) -> u32
 
 ### weighted_rendezvous_score
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L368" title="View the first implementation of weighted_rendezvous_score on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L373" title="View the first implementation of weighted_rendezvous_score on GitHub">Source</a></p>
 
 Returns a repeatable score for assigning `key` to `slot` when slots have
 different weights. Score each slot and choose the one with the highest
@@ -619,7 +625,7 @@ score. Across many keys, each slot is chosen with probability
 `weight` must be at least `0`. A slot of weight `0` scores `0`, so it is
 never chosen over a slot of positive weight.
 
-Like `rendezvous_score_u32`, choices stay consistent as the set changes:
+Like [`rendezvous_score_u32`](hash.md#hash-integer--fn-rendezvous_score_u32), choices stay consistent as the set changes:
 
 - Removing a slot moves only the keys that chose it. Adding a slot moves
   keys only to the new slot.
@@ -652,7 +658,7 @@ example, comparing these scores and breaking ties as above. Use
 
 #### `nibe_gpu::hash::integer::weighted_rendezvous_score_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L368" title="View weighted_rendezvous_score_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L373" title="View weighted_rendezvous_score_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -667,17 +673,17 @@ public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/hash/vector.wesl.j2" title="View the template src/shaders/hash/vector.wesl.j2 on GitHub">Source</a></p>
 
-Hash coordinates into integer values with `pcg2d`, `hash`, `xxhash32` and
-`hash_cell`, or scramble a single integer with `fmix32`.
+Hash coordinates into integer values with [`pcg2d`](hash.md#hash-vector--fn-family-pcg2d), [`hash`](hash.md#hash-vector--fn-family-hash), [`xxhash32`](hash.md#hash-vector--fn-family-xxhash32)
+and [`hash_cell`](hash.md#hash-vector--fn-family-hash_cell), or scramble a single integer with [`fmix32`](hash.md#hash-vector--fn-family-fmix32).
 
-- Use `pcg2d` when a 2D coordinate should produce two [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values.
-- Use `hash` to combine a vector into one hash, for example one value per
+- Use [`pcg2d`](hash.md#hash-vector--fn-family-pcg2d) when a 2D coordinate should produce two [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values.
+- Use [`hash`](hash.md#hash-vector--fn-family-hash) to combine a vector into one hash, for example one value per
   grid cell.
-- Use `xxhash32` to combine words into one hash with a GPU
+- Use [`xxhash32`](hash.md#hash-vector--fn-family-xxhash32) to combine words into one hash with a GPU
   form of [xxHash32](https://github.com/Cyan4973/xxHash).
-- Use `hash_cell` for signed lattice cells and a seed, as in noise: one call
+- Use [`hash_cell`](hash.md#hash-vector--fn-family-hash_cell) for signed lattice cells and a seed, as in noise: one call
   gives several independent words for the cell.
-- `fmix32` is the final mixing step from [MurmurHash3](https://en.wikipedia.org/wiki/MurmurHash), available here to
+- [`fmix32`](hash.md#hash-vector--fn-family-fmix32) is the final mixing step from [MurmurHash3](https://en.wikipedia.org/wiki/MurmurHash), available here to
   hash a single integer.
 
 These functions are deterministic and have no state: the same input always
@@ -689,7 +695,7 @@ Different vectors can produce the same hash; hashes are not unique identifiers.
 
 ### fmix32
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L314" title="View the first implementation of fmix32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L316" title="View the first implementation of fmix32 on GitHub">Source</a></p>
 
 Returns a scrambled integer using `fmix32`, MurmurHash3's final mixing step.
 Use it to hash one integer or to finish mixing an existing hash value.
@@ -703,7 +709,7 @@ combine a nonzero constant first if a zero input must give a nonzero result.
 
 #### `nibe_gpu::hash::vector::fmix32_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L314" title="View fmix32_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L316" title="View fmix32_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -718,7 +724,7 @@ public fn fmix32_u32(value: u32) -> u32
 
 ### hash
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L135" title="View the first implementation of hash on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L136" title="View the first implementation of hash on GitHub">Source</a></p>
 
 Component order matters. Changing just one component always changes the
 result.
@@ -729,7 +735,7 @@ result.
 
 #### `nibe_gpu::hash::vector::hash_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L135" title="View hash_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L136" title="View hash_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -738,7 +744,8 @@ public fn hash_vec2u(value: vec2u) -> u32
 
 Returns a hash combining both components of `value`.
 
-This is the same as `hash_combine_u32(value.x, value.y)` from
+This is the same as
+[`hash_combine_u32(value.x, value.y)`](hash.md#hash-integer--fn-hash_combine_u32) from
 `nibe_gpu::hash::integer`.
 
 </div>
@@ -747,7 +754,7 @@ This is the same as `hash_combine_u32(value.x, value.y)` from
 
 #### `nibe_gpu::hash::vector::hash_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L146" title="View hash_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L147" title="View hash_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -762,7 +769,7 @@ Returns a hash combining all three components of `value`.
 
 #### `nibe_gpu::hash::vector::hash_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L157" title="View hash_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L158" title="View hash_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -779,7 +786,7 @@ Returns a hash combining all four components of `value`.
 
 ### hash_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L269" title="View the first implementation of hash_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L271" title="View the first implementation of hash_cell on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="hash_cell" data-axes="type">
 
@@ -787,7 +794,7 @@ Returns a hash combining all four components of `value`.
 
 #### `nibe_gpu::hash::vector::hash_cell_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L269" title="View hash_cell_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L271" title="View hash_cell_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -809,7 +816,7 @@ Distinct `(cell, seed)` pairs always give distinct results.
 
 #### `nibe_gpu::hash::vector::hash_cell_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L284" title="View hash_cell_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L286" title="View hash_cell_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -831,7 +838,7 @@ Distinct `(cell, seed)` pairs always give distinct results.
 
 #### `nibe_gpu::hash::vector::hash_cell_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L300" title="View hash_cell_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L302" title="View hash_cell_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -885,7 +892,7 @@ public fn pcg2d_vec2u(value: vec2u) -> vec2u
 
 ### xxhash32
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L193" title="View the first implementation of xxhash32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L194" title="View the first implementation of xxhash32 on GitHub">Source</a></p>
 
 Returns the xxHash32 hash of `value`, in the GPU form given by
 Jarzynski and Olano in
@@ -901,7 +908,7 @@ a host `XXH32` call.
 
 #### `nibe_gpu::hash::vector::xxhash32_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L193" title="View xxhash32_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L194" title="View xxhash32_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -916,7 +923,7 @@ Distinct values always give distinct results.
 
 #### `nibe_gpu::hash::vector::xxhash32_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L212" title="View xxhash32_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L214" title="View xxhash32_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -926,7 +933,8 @@ public fn xxhash32_vec2u(value: vec2u) -> u32
 Component order matters. Changing just one component always changes the
 result.
 
-When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
+When `value.x` is `0`, the result equals
+[`xxhash32_u32(value.y)`](hash.md#hash-vector--fn-xxhash32_u32).
 
 </div>
 
@@ -934,7 +942,7 @@ When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
 
 #### `nibe_gpu::hash::vector::xxhash32_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L230" title="View xxhash32_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L232" title="View xxhash32_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -950,7 +958,7 @@ result.
 
 #### `nibe_gpu::hash::vector::xxhash32_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L250" title="View xxhash32_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L252" title="View xxhash32_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

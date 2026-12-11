@@ -1,7 +1,7 @@
 // Generated from src/shaders/math/integer/numeric.wesl.j2. Do not edit.
-//! [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) (`gcd`, `lcm`), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
-//! (`isqrt`), whole-number powers (`ipow`), and decimal logarithms rounded down
-//! (`ilog10`) for integers.
+//! [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) ([`gcd`], [`lcm`]), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
+//! ([`isqrt`]), whole-number powers ([`ipow`]), and decimal logarithms rounded down
+//! ([`ilog10`]) for integers.
 //!
 //! These functions use integer arithmetic, avoiding the loss of precision from
 //! converting large integers to floating point.

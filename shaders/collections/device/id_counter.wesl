@@ -8,15 +8,16 @@
 //! ### Choose the right kind of ID
 //!
 //! For kernel-wide uniqueness (across all workgroups in a dispatch), use one
-//! `RawDeviceIdCounter` backed by the same storage-buffer words for every caller. All
+//! [`RawDeviceIdCounter`] backed by the same storage-buffer words for every caller. All
 //! three `RawDeviceIdCounter` functions in this module draw from that counter, including
-//! `id_counter_take_batch`. Separate counters can issue the same numeric IDs.
+//! [`id_counter_take_batch`]. Separate counters can issue the same numeric IDs.
 //! To take IDs from several counters together, such as a vertex, an edge and a
 //! face counter, see "Take IDs from several counters at once".
 //!
-//! For workgroup-wide allocation, use `allocate_ranges` or
-//! `allocate_ranges_ordered` in `nibe_gpu::collectives::allocate`. They give each
-//! lane a separate range within one collective call. Offsets start at zero again
+//! For workgroup-wide allocation, use
+//! [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges) or
+//! [`allocate_ranges_ordered`](nibe_gpu::collectives::allocate::allocate_ranges_ordered)
+//! in `nibe_gpu::collectives::allocate`. They give each lane a separate range within one collective call. Offsets start at zero again
 //! on every call and in every workgroup. The ordered variant assigns ranges in
 //! `ctx.index` order. Use these for packing a workgroup's results into a local
 //! array or into a region of an output buffer already assigned to that workgroup.
@@ -24,7 +25,8 @@
 //! If you only need to identify an invocation, use its existing index. Within a
 //! workgroup, that is `local_invocation_index` or `WorkgroupContext.index` from
 //! `workgroup::context`. Across a dispatch, use
-//! `linear_invocation_index` in `nibe_gpu::dispatch`, within its `u32`
+//! [`linear_invocation_index`](nibe_gpu::dispatch::linear_invocation_index) in
+//! `nibe_gpu::dispatch`, within its `u32`
 //! index limits. These indices suit one output per invocation; no counter is
 //! needed. The dispatch module also explains processing a list or a 2D/3D grid.
 //!
@@ -39,7 +41,8 @@
 //!   `workgroup::arena`, or `scratch_acquire` in
 //!   `workgroup::scratch` for the shared scratch buffers. These reserve a region
 //!   for the whole workgroup; every lane receives the same region.
-//! - Slots grouped by category: `histogram_claim` in
+//! - Slots grouped by category:
+//!   [`histogram_claim`](nibe_gpu::collectives::histogram::histogram_claim) in
 //!   `nibe_gpu::collectives::histogram`. After counting items in each bin, it
 //!   assigns slots within those bins' workgroup-local ranges. Keep the number of
 //!   claims within the counts established for each bin.
@@ -49,12 +52,12 @@
 //! Use a compiler that supports WGSL's `unrestricted_pointer_parameters`
 //! language feature. The allocation functions are for compute shaders.
 //!
-//! You provide a storage buffer of `atomic<u32>` words. `RawDeviceIdCounter` is a
+//! You provide a storage buffer of `atomic<u32>` words. [`RawDeviceIdCounter`] is a
 //! descriptor identifying two words in that buffer and the capacity of the ID
 //! space. The caller allocates storage and initializes the counter.
 //!
 //! For a dedicated counter, allocate two words (8 bytes) and use
-//! `RawDeviceIdCounter(0u, 1u, capacity)`:
+//! [`RawDeviceIdCounter(0u, 1u, capacity)`](nibe_gpu::collections::device::id_counter::RawDeviceIdCounter):
 //!
 //! - Word 0, `next_word`, is the next ID to allocate. Initialize it to `0` for
 //!   an empty output, or to the number of existing items when appending.
@@ -71,8 +74,8 @@
 //!
 //! ### Allocate from individual invocations
 //!
-//! Use `id_counter_take` when one invocation needs a complete range. A request
-//! for `count` IDs returns the first ID of that range, or `id_counter_none` if
+//! Use [`id_counter_take`] when one invocation needs a complete range. A request
+//! for `count` IDs returns the first ID of that range, or [`id_counter_none`] if
 //! the whole request does not fit. Check for failure before indexing an output
 //! buffer. A zero-length request also returns `id_counter_none`.
 //!
@@ -117,13 +120,15 @@
 //!
 //! ### Accept a partial allocation
 //!
-//! Use `id_counter_take_up_to` when you can use fewer IDs than requested. It
-//! returns an `IdCounterGrant` with `first` and `count`. Process only the granted
-//! count; when it is zero, `first` is `id_counter_none`.
+//! Use [`id_counter_take_up_to`] when you can use fewer IDs than requested. It
+//! returns an [`IdCounterGrant`] with `first` and `count`. Process only the granted
+//! count; when it is zero, `first` is [`id_counter_none`].
 //!
-//! With the next ID at 18 and capacity 20, `id_counter_take(..., 5u)` fails and
-//! leaves the next ID at 18. Instead, `id_counter_take_up_to(..., 5u)` grants
-//! IDs 18 and 19, advances the next ID to 20, and records 3 refused IDs.
+//! With the next ID at 18 and capacity 20,
+//! [`id_counter_take(..., 5u)`](nibe_gpu::collections::device::id_counter::id_counter_take)
+//! fails and leaves the next ID at 18. Instead,
+//! [`id_counter_take_up_to(..., 5u)`](nibe_gpu::collections::device::id_counter::id_counter_take_up_to)
+//! grants IDs 18 and 19, advances the next ID to 20, and records 3 refused IDs.
 //!
 //! This helper uses the preceding example's `counter` and `output` bindings to
 //! append as many copies of a value as will fit. It returns the number written.
@@ -143,7 +148,7 @@
 //!
 //! ### Combine a workgroup's requests
 //!
-//! Use `id_counter_take_batch` when all lanes can reach the allocation together.
+//! Use [`id_counter_take_batch`] when all lanes can reach the allocation together.
 //! It combines their counts into one request to the shared counter, then gives
 //! each lane its own range. The IDs remain unique across every workgroup using
 //! that counter. This reduces contention on the storage counter, at the cost of
@@ -151,7 +156,7 @@
 //!
 //! Every lane must call it in workgroup-uniform control flow, passing the same
 //! buffer and counter descriptor. Lanes needing no IDs pass zero and receive
-//! `id_counter_none`. The sum of the workgroup's counts must be below 2^32.
+//! [`id_counter_none`]. The sum of the workgroup's counts must be below 2^32.
 //! The whole batch succeeds or fails: if there is room for only some of the
 //! lanes' requests, no lane receives IDs.
 //!
@@ -197,13 +202,13 @@
 //! mesh edge, for example, might need 1 new vertex, 3 new edges and 2 new
 //! faces, each numbered by its own counter. Taking from each counter in turn
 //! can fail partway, leaving the IDs already taken unused. The
-//! `id_counter_set_take` functions avoid this: they decide how much every
+//! [`id_counter_set_take`] functions avoid this: they decide how much every
 //! counter can hand out before any counter hands out IDs.
 //!
-//! Describe the counters with `RawDeviceIdCounterSet_vec2u`, `RawDeviceIdCounterSet_vec3u` or
-//! `RawDeviceIdCounterSet_vec4u`, for 2, 3 or 4 counters. Component `k` of each field
-//! belongs to counter `k`. Each counter needs a third word besides the two of
-//! a `RawDeviceIdCounter`:
+//! Describe the counters with [`RawDeviceIdCounterSet_vec2u`],
+//! [`RawDeviceIdCounterSet_vec3u`] or [`RawDeviceIdCounterSet_vec4u`], for 2, 3
+//! or 4 counters. Component `k` of each field belongs to counter `k`. Each
+//! counter needs a third word besides the two of a [`RawDeviceIdCounter`]:
 //!
 //! - The next word and refused word work as for `RawDeviceIdCounter`.
 //! - The reserved word counts the IDs handed out plus room held for calls in
@@ -212,10 +217,10 @@
 //!
 //! A request is a number of units, each of `per_unit[k]` consecutive IDs from
 //! counter `k`. A grant gives the number of units granted and each counter's
-//! first ID. Use `id_counter_set_take` for all or nothing, and
-//! `id_counter_set_take_up_to` to accept as many units as fit in every counter.
-//! The batch forms combine a workgroup's requests, as `id_counter_take_batch`
-//! does.
+//! first ID. Use [`id_counter_set_take`] for all or nothing, and
+//! [`id_counter_set_take_up_to`] to accept as many units as fit in every
+//! counter. The batch forms combine a workgroup's requests, as
+//! [`id_counter_take_batch`] does.
 //!
 //! This helper takes IDs for as many edge splits as fit. Its nine-word
 //! `counters` buffer holds the next words in words 0 to 2, the reserved words
@@ -257,17 +262,17 @@
 //! another's not yet, or a reserved word above its next word. Read the words
 //! after the producing dispatch has finished.
 //!
-//! Refusals are counted in IDs for each counter, as for `RawDeviceIdCounter`. To retry
+//! Refusals are counted in IDs for each counter, as for [`RawDeviceIdCounter`]. To retry
 //! the refused work after a dispatch, give each counter a capacity of at least
 //! its next value plus its refused count, computed on the host in 64 bits,
 //! and clear the refused words. The "Handle exhaustion and ordering" section
 //! describes the rest of the retry.
 //!
 //! While any call is in progress, take from these counters only through the
-//! `id_counter_set_take` functions. A counter may belong to several sets at
+//! [`id_counter_set_take`] functions. A counter may belong to several sets at
 //! once, such as a vertex counter shared by two sets, as long as every set uses
 //! the same three words and capacity for it. Between dispatches, you can also
-//! use a counter's next and refused words as a `RawDeviceIdCounter`. Afterwards, set
+//! use a counter's next and refused words as a [`RawDeviceIdCounter`]. Afterwards, set
 //! its reserved word to its next word before using the set functions again.
 //!
 //! ### Read results and reuse the counter
@@ -293,7 +298,7 @@
 //! 2. Set the next ID to zero to start over, or to the end of the retained
 //!    items to append.
 //! 3. Clear the refused count for the next attempt.
-//! 4. For a counter in a `RawDeviceIdCounterSet`, set its reserved word to the new
+//! 4. For a counter in a [`RawDeviceIdCounterSet`], set its reserved word to the new
 //!    next ID too.
 //!
 //! Resetting can issue old IDs again, so callers must no longer rely on their
@@ -301,15 +306,15 @@
 //!
 //! The counter never releases individual IDs. A successful reservation stays
 //! allocated even if its caller later abandons the item. If an operation takes
-//! IDs from two counters with `id_counter_take` and the second take fails, the
+//! IDs from two counters with [`id_counter_take`] and the second take fails, the
 //! first remains allocated. Such cases can leave unwritten slots below the next
-//! ID. Take from both with the `id_counter_set_take` functions instead, or track
+//! ID. Take from both with the [`id_counter_set_take`] functions instead, or track
 //! the unused IDs in your application.
 //!
 //! ### Handle exhaustion and ordering
 //!
 //! The counter never advances beyond capacity and never wraps. Valid IDs are
-//! below `capacity`, whose maximum is `0xffffffff`; `id_counter_none` has that
+//! below `capacity`, whose maximum is `0xffffffff`; [`id_counter_none`] has that
 //! value and is never a valid ID.
 //!
 //! The refused word counts IDs. A failed exact request adds its whole
@@ -334,8 +339,9 @@
 //!
 //! Allocation order depends on which invocations reach the counter first.
 //! Neither individual calls nor batches guarantee input order or reproducible
-//! assignment of IDs. `allocate_ranges_ordered` in
-//! `nibe_gpu::collectives::allocate` orders lanes within one workgroup. For
+//! assignment of IDs.
+//! [`allocate_ranges_ordered`](nibe_gpu::collectives::allocate::allocate_ranges_ordered)
+//! in `nibe_gpu::collectives::allocate` orders lanes within one workgroup. For
 //! stable output across
 //! workgroups, compute output offsets from input order in a separate pass.
 //!
@@ -352,10 +358,10 @@ import nibe_gpu::collectives::broadcast::{
     broadcast_vec4u
 };
 
-/// IDs granted by `id_counter_take_up_to`.
+/// IDs granted by [`id_counter_take_up_to`].
 public struct IdCounterGrant {
     /// The first ID. The grant is `first` up to, but not including,
-    /// `first + count`. `id_counter_none` when `count` is `0`.
+    /// `first + count`. [`id_counter_none`] when `count` is `0`.
     first: u32,
 
     /// Number of IDs granted, from `0` up to the number asked for.
@@ -366,12 +372,12 @@ public struct IdCounterGrant {
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 public const id_counter_none: u32 = 0xffffffffu;
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec2u
 public struct IdCounterSetGrant_vec2u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec2u,
@@ -380,12 +386,12 @@ public struct IdCounterSetGrant_vec2u {
     units: u32,
 }
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec3u
 public struct IdCounterSetGrant_vec3u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec3u,
@@ -394,12 +400,12 @@ public struct IdCounterSetGrant_vec3u {
     units: u32,
 }
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec4u
 public struct IdCounterSetGrant_vec4u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec4u,
@@ -433,8 +439,9 @@ public struct RawDeviceIdCounter {
 /// Takes `count` consecutive IDs from the counter `counter` in `buffer`, all
 /// or none, and returns the first.
 ///
-/// Returns `id_counter_none` and leaves `next_word` unchanged when fewer than
-/// `count` IDs are left; it then adds `count` to `refused_word`. Asking for `0`
+/// Returns
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none)
+/// and leaves `next_word` unchanged when fewer than `count` IDs are left; it then adds `count` to `refused_word`. Asking for `0`
 /// IDs returns `id_counter_none` and changes nothing.
 ///
 /// Any invocation may call this independently, in any control flow. Requires
@@ -526,7 +533,8 @@ public fn id_counter_take_up_to(
 /// The workgroup's IDs are consecutive, and each lane's are consecutive
 /// within them, but which lane gets the lower IDs is unspecified. When fewer
 /// IDs are left than the lanes ask for in total, every lane gets
-/// `id_counter_none`, `next_word` is unchanged, and the total is added to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none),
+/// `next_word` is unchanged, and the total is added to
 /// `refused_word`. Lanes that ask for `0` IDs get `id_counter_none`. If the
 /// sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
 ///
@@ -535,8 +543,10 @@ public fn id_counter_take_up_to(
 /// See "Read results and reuse the counter" for when the allocated items
 /// can be read.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges` and
-/// `broadcast_u32` from `nibe_gpu::collectives`, shared with other calls to
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges) and
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) from
+/// `nibe_gpu::collectives`, shared with other calls to
 /// them: a 4-byte one (16 bytes toward the device's workgroup storage limit)
 /// and a 16-byte one.
 public fn id_counter_take_batch(
@@ -562,7 +572,7 @@ public fn id_counter_take_batch(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
+/// Each counter uses three distinct words: the two words of a [`RawDeviceIdCounter`]
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
@@ -570,7 +580,7 @@ public fn id_counter_take_batch(
 /// @variant type=vec2u
 public struct RawDeviceIdCounterSet_vec2u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `RawDeviceIdCounter`.
+    /// handed out, as in [`RawDeviceIdCounter`].
     next_words: vec2u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -579,7 +589,7 @@ public struct RawDeviceIdCounterSet_vec2u {
     reserved_words: vec2u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+    /// saturating at `0xffffffff`, as in [`RawDeviceIdCounter`].
     refused_words: vec2u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
@@ -597,7 +607,8 @@ public struct RawDeviceIdCounterSet_vec2u {
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
@@ -629,14 +640,15 @@ public fn id_counter_set_take_vec2u(
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
 ///
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
-/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// [`id_counter_set_take`] functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
@@ -676,14 +688,17 @@ public fn id_counter_set_take_up_to_vec2u(
 /// word.
 ///
 /// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
-/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// is as for [`id_counter_set_take`]. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec2u`](nibe_gpu::collectives::broadcast::broadcast_vec2u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
@@ -714,7 +729,7 @@ public fn id_counter_set_take_batch_vec2u(
 /// - keep the sum `total` of all lanes' `units` below 2^32, and
 ///   `total * per_unit[k]` at most `0xffffffff` for every counter.
 ///
-/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// The workgroup is granted as for [`id_counter_set_take_up_to`] with `total`
 /// units, and refused units are recorded the same way. The granted units are
 /// shared out among the asking lanes: some lanes get all of their units, at
 /// most one lane gets only part of them, and the other lanes get `0`. Which
@@ -727,12 +742,15 @@ public fn id_counter_set_take_batch_vec2u(
 ///
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
-/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// the [`id_counter_set_take`] functions. Requires the setup described in "Take
 /// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec2u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec2u`](nibe_gpu::collectives::broadcast::broadcast_vec2u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch
@@ -887,7 +905,7 @@ fn take_set_batch_vec2u(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
+/// Each counter uses three distinct words: the two words of a [`RawDeviceIdCounter`]
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
@@ -895,7 +913,7 @@ fn take_set_batch_vec2u(
 /// @variant type=vec3u
 public struct RawDeviceIdCounterSet_vec3u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `RawDeviceIdCounter`.
+    /// handed out, as in [`RawDeviceIdCounter`].
     next_words: vec3u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -904,7 +922,7 @@ public struct RawDeviceIdCounterSet_vec3u {
     reserved_words: vec3u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+    /// saturating at `0xffffffff`, as in [`RawDeviceIdCounter`].
     refused_words: vec3u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
@@ -922,7 +940,8 @@ public struct RawDeviceIdCounterSet_vec3u {
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
@@ -954,14 +973,15 @@ public fn id_counter_set_take_vec3u(
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
 ///
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
-/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// [`id_counter_set_take`] functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
@@ -1001,14 +1021,17 @@ public fn id_counter_set_take_up_to_vec3u(
 /// word.
 ///
 /// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
-/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// is as for [`id_counter_set_take`]. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec3u`](nibe_gpu::collectives::broadcast::broadcast_vec3u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
@@ -1039,7 +1062,7 @@ public fn id_counter_set_take_batch_vec3u(
 /// - keep the sum `total` of all lanes' `units` below 2^32, and
 ///   `total * per_unit[k]` at most `0xffffffff` for every counter.
 ///
-/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// The workgroup is granted as for [`id_counter_set_take_up_to`] with `total`
 /// units, and refused units are recorded the same way. The granted units are
 /// shared out among the asking lanes: some lanes get all of their units, at
 /// most one lane gets only part of them, and the other lanes get `0`. Which
@@ -1052,12 +1075,15 @@ public fn id_counter_set_take_batch_vec3u(
 ///
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
-/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// the [`id_counter_set_take`] functions. Requires the setup described in "Take
 /// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec3u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec3u`](nibe_gpu::collectives::broadcast::broadcast_vec3u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch
@@ -1212,7 +1238,7 @@ fn take_set_batch_vec3u(
 /// together, and their ID capacities. Component `k` of each field belongs to
 /// counter `k`.
 ///
-/// Each counter uses three distinct words: the two words of a `RawDeviceIdCounter`
+/// Each counter uses three distinct words: the two words of a [`RawDeviceIdCounter`]
 /// and a `reserved_words` word. All the words of all the counters must be
 /// different words inside the buffer. See the module's "Take IDs from several
 /// counters at once" section.
@@ -1220,7 +1246,7 @@ fn take_set_batch_vec3u(
 /// @variant type=vec4u
 public struct RawDeviceIdCounterSet_vec4u {
     /// Buffer index of each counter's word holding the lowest ID not yet
-    /// handed out, as in `RawDeviceIdCounter`.
+    /// handed out, as in [`RawDeviceIdCounter`].
     next_words: vec4u,
 
     /// Buffer index of each counter's word holding the IDs handed out plus
@@ -1229,7 +1255,7 @@ public struct RawDeviceIdCounterSet_vec4u {
     reserved_words: vec4u,
 
     /// Buffer index of each counter's word that adds up refused IDs,
-    /// saturating at `0xffffffff`, as in `RawDeviceIdCounter`.
+    /// saturating at `0xffffffff`, as in [`RawDeviceIdCounter`].
     refused_words: vec4u,
 
     /// Each counter's number of IDs: every ID it hands out is below it. At
@@ -1247,7 +1273,8 @@ public struct RawDeviceIdCounterSet_vec4u {
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
@@ -1279,14 +1306,15 @@ public fn id_counter_set_take_vec4u(
 ///
 /// Counters whose `per_unit` is `0` are not accessed. Asking for `0` units
 /// grants none and changes nothing. If every `per_unit` is `0`, every unit is
-/// granted, with every `first` set to `id_counter_none`.
+/// granted, with every `first` set to
+/// [`id_counter_none`](nibe_gpu::collections::device::id_counter::id_counter_none).
 ///
 /// Requires `units * per_unit[k]` to be at most `0xffffffff` for every
 /// counter.
 ///
 /// Any invocation may call this independently, in any control flow. While
 /// calls are in progress, take from these counters only through the
-/// `id_counter_set_take` functions. Requires the setup described in "Take IDs
+/// [`id_counter_set_take`] functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 /// @family id_counter_set_take_up_to
@@ -1326,14 +1354,17 @@ public fn id_counter_set_take_up_to_vec4u(
 /// word.
 ///
 /// Lanes that ask for `0` units get `0` units. Otherwise each lane's result
-/// is as for `id_counter_set_take`. The result may differ between lanes.
+/// is as for [`id_counter_set_take`]. The result may differ between lanes.
 /// While calls are in progress, take from these counters only through the
 /// `id_counter_set_take` functions. Requires the setup described in "Take IDs
 /// from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec4u`](nibe_gpu::collectives::broadcast::broadcast_vec4u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_batch
@@ -1364,7 +1395,7 @@ public fn id_counter_set_take_batch_vec4u(
 /// - keep the sum `total` of all lanes' `units` below 2^32, and
 ///   `total * per_unit[k]` at most `0xffffffff` for every counter.
 ///
-/// The workgroup is granted as for `id_counter_set_take_up_to` with `total`
+/// The workgroup is granted as for [`id_counter_set_take_up_to`] with `total`
 /// units, and refused units are recorded the same way. The granted units are
 /// shared out among the asking lanes: some lanes get all of their units, at
 /// most one lane gets only part of them, and the other lanes get `0`. Which
@@ -1377,12 +1408,15 @@ public fn id_counter_set_take_batch_vec4u(
 ///
 /// Lanes that ask for `0` units get `0` units. The result may differ between
 /// lanes. While calls are in progress, take from these counters only through
-/// the `id_counter_set_take` functions. Requires the setup described in "Take
+/// the [`id_counter_set_take`] functions. Requires the setup described in "Take
 /// IDs from several counters at once". That section also states what is
 /// guaranteed when calls run at the same time.
 ///
-/// Needs no scratch. Uses the workgroup variables of `allocate_ranges`,
-/// `broadcast_u32` and `broadcast_vec4u` from `nibe_gpu::collectives`, shared
+/// Needs no scratch. Uses the workgroup variables of
+/// [`allocate_ranges`](nibe_gpu::collectives::allocate::allocate_ranges),
+/// [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) and
+/// [`broadcast_vec4u`](nibe_gpu::collectives::broadcast::broadcast_vec4u)
+/// from `nibe_gpu::collectives`, shared
 /// with other calls to them: a 4-byte one (16 bytes toward the device's
 /// workgroup storage limit) and a 16-byte one used by both broadcasts.
 /// @family id_counter_set_take_up_to_batch

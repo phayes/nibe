@@ -6,21 +6,26 @@
 //!
 //! The counter's words live at the pool end of `atomic_scratch` (see
 //! `workgroup::scratch`), so counters may be destroyed in any order
-//! and stay live across other collectives. The handles are `WorkgroupIdCounter`
-//! and `WorkgroupIdCounterSet_*`, which record the counters' allocation. To place
+//! and stay live across other collectives. The handles are
+//! [`WorkgroupIdCounter`] and
+//! [`WorkgroupIdCounterSet_*`](nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet),
+//! which record the counters' allocation. To place
 //! a counter in your own array, use
 //! `nibe_gpu::collections::workgroup::raw::id_counter`, which explains the
 //! rules that apply here.
 //!
 //! A counter uses two atomic words, and a set of `n` counters `3 * n`, each
 //! rounded up to whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words.
-//! Check `id_counter_ok` or `id_counter_set_ok_*` before using one: creation
+//! Check [`id_counter_ok`] or
+//! [`id_counter_set_ok_*`](nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok)
+//! before using one: creation
 //! fails when the buffer lacks room, and records the shortfall that
 //! `atomic_scratch_max_missing` reports.
 //!
 //! Separate writes of the data you associate with IDs from reads with
 //! `workgroupBarrier()`, which every invocation reaches. Read a counter's
-//! words with `id_counter_next` and `id_counter_refused` after such a barrier.
+//! words with [`id_counter_next`] and [`id_counter_refused`] after such a
+//! barrier.
 //!
 {{ unstable("Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).", "//!") }}
 
@@ -45,7 +50,7 @@ import workgroup::scratch::{atomic_scratch, atomic_scratch_pool_acquire, atomic_
 
 {{ id_counter_results() }}
 
-/// A counter in `atomic_scratch`. Create one with `id_counter_create`.
+/// A counter in `atomic_scratch`. Create one with [`id_counter_create`].
 public struct WorkgroupIdCounter {
     /// The `atomic_scratch` words holding the next ID, then the refused count.
     /// A failed allocation for a counter that could not be created.
@@ -65,7 +70,7 @@ fn words(counter: WorkgroupIdCounter) -> RawWorkgroupIdCounter {
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` and
 /// `capacity <= 0xffffffff`. The result is workgroup-uniform. Check it with
-/// `id_counter_ok`; on failure nothing stays allocated and the shortfall is
+/// [`id_counter_ok`]; on failure nothing stays allocated and the shortfall is
 /// recorded. Uses three workgroup barriers.
 public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) -> WorkgroupIdCounter {
     let counter = WorkgroupIdCounter(atomic_scratch_pool_acquire(2u, ctx), capacity);
@@ -81,7 +86,8 @@ public fn id_counter_create(start: u32, capacity: u32, ctx: WorkgroupContext) ->
     return counter;
 }
 
-/// Returns true if `counter` is a counter `id_counter_create` succeeded in creating.
+/// Returns true if `counter` is a counter [`id_counter_create`] succeeded in
+/// creating.
 @must_use
 public fn id_counter_ok(counter: WorkgroupIdCounter) -> bool {
     return allocation_ok(counter.region);
@@ -92,7 +98,7 @@ public fn id_counter_ok(counter: WorkgroupIdCounter) -> bool {
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same `counter`,
-/// a successful result of `id_counter_create` not yet destroyed, passing the
+/// a successful result of [`id_counter_create`] not yet destroyed, passing the
 /// entry point's `ctx` unchanged, after finishing with it. Never pass a failed
 /// handle. Uses two workgroup barriers. The result is workgroup-uniform.
 public fn id_counter_destroy(counter: WorkgroupIdCounter, ctx: WorkgroupContext) -> bool {
@@ -115,19 +121,24 @@ public fn id_counter_refused(counter: WorkgroupIdCounter) -> u32 {
 }
 
 /// Takes `count` consecutive IDs, all or none, and returns the first or
-/// `id_counter_none`; as the raw module's `id_counter_take`. Invocation-local.
+/// [`id_counter_none`]; as the raw module's
+/// [`id_counter_take`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take).
+/// Invocation-local.
 public fn id_counter_take(counter: WorkgroupIdCounter, count: u32) -> u32 {
     return raw_take(&atomic_scratch, words(counter), count);
 }
 
 /// Takes as many as `count` consecutive IDs as are left; as the raw module's
-/// `id_counter_take_up_to`. Invocation-local.
+/// [`id_counter_take_up_to`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_up_to).
+/// Invocation-local.
 public fn id_counter_take_up_to(counter: WorkgroupIdCounter, count: u32) -> IdCounterGrant {
     return raw_take_up_to(&atomic_scratch, words(counter), count);
 }
 
 /// Every lane takes `count` IDs in one request for the whole workgroup; as the
-/// raw module's `id_counter_take_batch`, including its caller requirements.
+/// raw module's
+/// [`id_counter_take_batch`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_batch),
+/// including its caller requirements.
 /// Workgroup collective; compute stage only.
 public fn id_counter_take_batch(counter: WorkgroupIdCounter, count: u32, ctx: WorkgroupContext) -> u32 {
     return raw_take_batch(&atomic_scratch, words(counter), count, ctx);
@@ -160,7 +171,7 @@ fn set_words_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.name }}) -> RawWo
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` in
 /// every component. The result is workgroup-uniform. Check it with
-/// `id_counter_set_ok_{{ t.name }}`; on failure nothing stays allocated and the
+/// [`id_counter_set_ok_{{ t.name }}`]; on failure nothing stays allocated and the
 /// shortfall is recorded. Uses three workgroup barriers.
 {{ variant("id_counter_set_create", type=t) }}
 public fn id_counter_set_create_{{ t.name }}(start: {{ t.wgsl }}, capacity: {{ t.wgsl }}, ctx: WorkgroupContext) -> WorkgroupIdCounterSet_{{ t.name }} {
@@ -181,7 +192,7 @@ public fn id_counter_set_create_{{ t.name }}(start: {{ t.wgsl }}, capacity: {{ t
     return counters;
 }
 
-/// Returns true if `counters` is a set `id_counter_set_create_{{ t.name }}`
+/// Returns true if `counters` is a set [`id_counter_set_create_{{ t.name }}`]
 /// succeeded in creating.
 {{ variant("id_counter_set_ok", type=t) }}
 @must_use
@@ -194,7 +205,7 @@ public fn id_counter_set_ok_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.na
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same
-/// `counters`, a successful result of `id_counter_set_create_{{ t.name }}` not yet
+/// `counters`, a successful result of [`id_counter_set_create_{{ t.name }}`] not yet
 /// destroyed, passing the entry point's `ctx` unchanged, after finishing with
 /// them. Never pass a failed handle. Uses two workgroup barriers. The result
 /// is workgroup-uniform.
@@ -204,29 +215,33 @@ public fn id_counter_set_destroy_{{ t.name }}(counters: WorkgroupIdCounterSet_{{
 }
 
 /// Takes `units` units from every counter, all or none; as the raw module's
-/// `id_counter_set_take_{{ t.name }}`. Invocation-local.
+/// [`id_counter_set_take_{{ t.name }}`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_{{ t.name }}).
+/// Invocation-local.
 {{ variant("id_counter_set_take", type=t) }}
 public fn id_counter_set_take_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
     return raw_set_take_{{ t.name }}(&atomic_scratch, set_words_{{ t.name }}(counters), per_unit, units);
 }
 
 /// Takes as many as `units` units as fit in every counter; as the raw module's
-/// `id_counter_set_take_up_to_{{ t.name }}`. Invocation-local.
+/// [`id_counter_set_take_up_to_{{ t.name }}`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_{{ t.name }}).
+/// Invocation-local.
 {{ variant("id_counter_set_take_up_to", type=t) }}
 public fn id_counter_set_take_up_to_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32) -> IdCounterSetGrant_{{ t.name }} {
     return raw_set_take_up_to_{{ t.name }}(&atomic_scratch, set_words_{{ t.name }}(counters), per_unit, units);
 }
 
 /// Every lane takes `units` units in one request for the whole workgroup, all
-/// or none; as the raw module's `id_counter_set_take_batch_{{ t.name }}`, including
-/// its caller requirements. Workgroup collective; compute stage only.
+/// or none; as the raw module's
+/// [`id_counter_set_take_batch_{{ t.name }}`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_{{ t.name }}),
+/// including its caller requirements. Workgroup collective; compute stage only.
 {{ variant("id_counter_set_take_batch", type=t) }}
 public fn id_counter_set_take_batch_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {
     return raw_set_take_batch_{{ t.name }}(&atomic_scratch, set_words_{{ t.name }}(counters), per_unit, units, ctx);
 }
 
 /// Every lane takes up to `units` units in one request for the whole
-/// workgroup; as the raw module's `id_counter_set_take_up_to_batch_{{ t.name }}`,
+/// workgroup; as the raw module's
+/// [`id_counter_set_take_up_to_batch_{{ t.name }}`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_{{ t.name }}),
 /// including its caller requirements. Workgroup collective; compute stage only.
 {{ variant("id_counter_set_take_up_to_batch", type=t) }}
 public fn id_counter_set_take_up_to_batch_{{ t.name }}(counters: WorkgroupIdCounterSet_{{ t.name }}, per_unit: {{ t.wgsl }}, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_{{ t.name }} {

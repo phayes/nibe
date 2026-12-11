@@ -31,7 +31,7 @@
 //! Notes:
 //!
 //! - Vector components are separate statistics sharing one `count`.
-//! - For the mean and variance, convert with `online_moments_to_stats` and use the functions in
+//! - For the mean and variance, convert with [`online_moments_to_stats`] and use the functions in
 //!   `nibe_gpu::stats::online`.
 //! - Accuracy drops when the mean is large compared with the spread; see the accuracy guide in
 //!   `nibe_gpu::stats::online`. Skewness and kurtosis can lose accuracy sooner than the variance.
@@ -48,7 +48,8 @@ import nibe_gpu::stats::online::{OnlineStats_f32, OnlineStats_vec2f, OnlineStats
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 {{ count_limits() }}
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -58,8 +59,8 @@ import nibe_gpu::stats::online::{OnlineStats_f32, OnlineStats_vec2f, OnlineStats
 
 /// Running mean, variance, skewness and kurtosis of a stream of samples.
 ///
-/// Create one with `online_moments_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_moments_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 {% if t.lanes > 1 -%}
 {{ component_note() }}
@@ -210,8 +211,9 @@ public fn online_moments_excess_kurtosis_{{ t.name }}(moments: OnlineMoments_{{ 
     return select(kurtosis, {{ t.zero }}, undefined);
 }
 
-/// Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-/// `nibe_gpu::stats::online`, for use with its variance functions.
+/// Returns the `count`, `mean` and `m2` of `moments` as an
+/// [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) from `nibe_gpu::stats::online`, for
+/// use with its variance functions.
 ///
 {{ variant("online_moments_to_stats", type=t) }}
 @must_use

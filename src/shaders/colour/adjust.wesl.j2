@@ -3,10 +3,12 @@
 //!
 //! Every function here works on linear-light colours, where doubling a value
 //! doubles the light. If your colours are sRGB-encoded, convert them first
-//! with `srgb_decode` from `colour::transfer`, and convert the result back
-//! with `srgb_encode`.
+//! with [`srgb_decode`](nibe_gpu::colour::transfer::srgb_decode) from
+//! `colour::transfer`, and convert the result back with
+//! [`srgb_encode`](nibe_gpu::colour::transfer::srgb_encode).
 //!
-//! Brightness here means relative luminance, as `luminance` from
+//! Brightness here means relative luminance, as
+//! [`luminance`](nibe_gpu::colour::luminance::luminance) from
 //! `colour::luminance` measures it. Results are not clamped: they can exceed
 //! `1`. Apply `saturate` or your own limit when you need one.
 
@@ -64,8 +66,9 @@ public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f 
 /// tinting a mid-grey of luminance `0.5` toward pure blue gives a blue
 /// component of about `6.9`.
 ///
-/// Requires `luminance(tint)` to be positive, and a result within the finite
-/// `f32` range. `rgb` may be black, which returns black.
+/// Requires [`luminance(tint)`](nibe_gpu::colour::luminance::luminance) to be
+/// positive, and a result within the finite `f32` range. `rgb` may be black,
+/// which returns black.
 ///
 /// For colours with nonnegative components and `amount` in [0, 1], each
 /// component of the result whose magnitude is at least 2^-126 (a normal
@@ -122,11 +125,11 @@ public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f {
 /// level halfway between two bands rounds up, though one within rounding
 /// error of a halfway point may round either way.
 ///
-/// Requires `luminance(base)` to be positive, nonnegative components in
-/// `lit`, and a positive `steps`. `steps` need not be a whole number. The
-/// light level times `steps`, and the result, must be within the finite `f32`
-/// range. A bright `lit` on a very dark `base` with a large `steps` can break
-/// that.
+/// Requires [`luminance(base)`](nibe_gpu::colour::luminance::luminance) to be
+/// positive, nonnegative components in `lit`, and a positive `steps`. `steps`
+/// need not be a whole number. The light level times `steps`, and the result,
+/// must be within the finite `f32` range. A bright `lit` on a very dark
+/// `base` with a large `steps` can break that.
 ///
 /// Apart from the choice of level, each component of the result whose
 /// magnitude is at least 2^-126 (a normal `f32`) has a relative error of at

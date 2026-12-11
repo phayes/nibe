@@ -1,24 +1,24 @@
 //! Easing curves that control animation progress.
 //!
-//! - `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
-//!   animation progress to a power: the higher the power, the slower the start,
-//!   the end, or both.
-//! - `ease_in_quadratic`, `ease_in_cubic`, `ease_in_quartic` and
-//!   `ease_in_quintic`, with their `ease_out_` and `ease_in_out_` forms, are the
-//!   same curves for a fixed power, computed by multiplication and exact at the
-//!   ends.
-//! - `ease_in_back`, `ease_out_back` and `ease_in_out_back` are easing curves
-//!   that overshoot: they pull back below `0` before starting, run past `1`
-//!   before settling, or both.
-//! - `ease_in_exponential`, `ease_out_exponential` and
-//!   `ease_in_out_exponential` are exponential easing curves, which change
+//! - [`ease_in`], [`ease_out`] and [`ease_in_out`] are easing curves that raise
+//!   the animation progress to a power: the higher the power, the slower the
+//!   start, the end, or both.
+//! - [`ease_in_quadratic`], [`ease_in_cubic`], [`ease_in_quartic`] and
+//!   [`ease_in_quintic`], with their `ease_out_` and `ease_in_out_` forms, are
+//!   the same curves for a fixed power, computed by multiplication and exact at
+//!   the ends.
+//! - [`ease_in_back`], [`ease_out_back`] and [`ease_in_out_back`] are easing
+//!   curves that overshoot: they pull back below `0` before starting, run past
+//!   `1` before settling, or both.
+//! - [`ease_in_exponential`], [`ease_out_exponential`] and
+//!   [`ease_in_out_exponential`] are exponential easing curves, which change
 //!   speed more sharply than the power curves.
-//! - `ease_in_elastic`, `ease_out_elastic` and `ease_in_out_elastic` are easing
-//!   curves that swing back and forth like a spring, around `0` before
+//! - [`ease_in_elastic`], [`ease_out_elastic`] and [`ease_in_out_elastic`] are
+//!   easing curves that swing back and forth like a spring, around `0` before
 //!   starting or around `1` before settling.
-//! - `ease_in_bounce`, `ease_out_bounce` and `ease_in_out_bounce` are easing
-//!   curves that bounce like a dropped ball, off `0` before starting or off `1`
-//!   before settling.
+//! - [`ease_in_bounce`], [`ease_out_bounce`] and [`ease_in_out_bounce`] are
+//!   easing curves that bounce like a dropped ball, off `0` before starting or
+//!   off `1` before settling.
 //!
 //! The easing curves map progress `t` from 0 to 1 onto a value that also runs
 //! from 0 to 1, apart from the overshoot of the back and elastic curves.
@@ -76,7 +76,8 @@ public fn ease_in_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t.wgs
 }
 
 /// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+/// as it reaches `1`. It is [`ease_in`] turned upside down and reversed in
+/// time.
 {{- per_component_power(t) }}
 ///
 /// `power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
@@ -96,8 +97,8 @@ public fn ease_out_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t.wg
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-/// and `ease_out` over the second half.
+/// slows down again: [`ease_in`] over the first half, compressed to end at
+/// `0.5`, and [`ease_out`] over the second half.
 {{- per_component_power(t) }}
 ///
 /// The curve is `0.5 * (2t)^power` for `t <= 0.5` and
@@ -154,7 +155,7 @@ public fn ease_in_out_{{ t.name }}(t: {{ t.wgsl }}, power: {{ t.wgsl }}) -> {{ t
 /// starts slowly and speeds up towards `1`.
 {{- per_component(t) }}
 ///
-/// Follows the same curve as `ease_in` with power `{{ p.power }}`, computed by
+/// Follows the same curve as [`ease_in`] with power `{{ p.power }}`, computed by
 /// multiplication.
 ///
 {{ fixed_power_domain() }}
@@ -169,11 +170,11 @@ public fn ease_in_{{ p.name }}_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns `1 - (1 - t)^{{ p.power }}`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_{{ p.name }}` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_{{ p.name }}`] turned upside down and
 /// reversed in time.
 {{- per_component(t) }}
 ///
-/// Follows the same curve as `ease_out` with power `{{ p.power }}`, computed by
+/// Follows the same curve as [`ease_out`] with power `{{ p.power }}`, computed by
 /// multiplication.
 ///
 {{ fixed_power_domain() }}
@@ -189,14 +190,14 @@ public fn ease_out_{{ p.name }}_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_{{ p.name }}` over the first half, compressed to
-/// end at `0.5`, and `ease_out_{{ p.name }}` over the second half.
+/// slows down again: [`ease_in_{{ p.name }}`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_{{ p.name }}`] over the second half.
 {{- per_component(t) }}
 ///
 /// The curve is `0.5 * (2t)^{{ p.power }}` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^{{ p.power }}` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `{{ p.power }}`, computed by multiplication.
+/// [`ease_in_out`] with power `{{ p.power }}`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `{{ p.power }}`, but the
 /// curvature jumps there from `{{ 2 * p.power * (p.power - 1) }}` to its negative.
@@ -254,7 +255,7 @@ public fn ease_in_back_{{ t.name }}(t: {{ t.wgsl }}, overshoot: {{ t.wgsl }}) ->
 }
 
 /// Returns an easing curve that runs past `1`, then settles back to it:
-/// `ease_in_back` turned upside down and reversed in time,
+/// [`ease_in_back`] turned upside down and reversed in time,
 /// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 {{- per_component_overshoot(t) }}
 ///
@@ -275,8 +276,9 @@ public fn ease_out_back_{{ t.name }}(t: {{ t.wgsl }}, overshoot: {{ t.wgsl }}) -
 }
 
 /// Returns an easing curve that pulls back below `0`, accelerates through the
-/// middle, runs past `1` and settles back to it: `ease_in_back` over the first
-/// half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+/// middle, runs past `1` and settles back to it: [`ease_in_back`] over the
+/// first half, compressed to end at `0.5`, and [`ease_out_back`] over the
+/// second half.
 {{- per_component_overshoot(t) }}
 ///
 /// The curve is `0.5 * ease_in_back(2t, overshoot)` for `t <= 0.5` and
@@ -362,8 +364,8 @@ public fn ease_in_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that runs past `1`, then swings around it with
-/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+/// shrinking amplitude as it settles: [`ease_in_elastic`] turned upside down
+/// and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 {{- per_component(t) }}
 ///
 /// The curve makes three and a quarter oscillations. Its largest swing, to about
@@ -391,8 +393,8 @@ public fn ease_out_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that swings around `0`, crosses the middle, then
-/// swings around `1` as it settles: `ease_in_elastic` over the first half,
-/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+/// swings around `1` as it settles: [`ease_in_elastic`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_elastic`] over the second half.
 {{- per_component(t) }}
 ///
 /// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
@@ -454,7 +456,7 @@ public fn ease_out_bounce_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that bounces off `0` three times, each bounce higher
-/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// than the last, then rises to `1`: [`ease_out_bounce`] turned upside down and
 /// reversed in time, `1 - ease_out_bounce(1 - t)`.
 {{- per_component(t) }}
 ///
@@ -474,8 +476,8 @@ public fn ease_in_bounce_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that bounces off `0`, crosses the middle, then
-/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
-/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+/// bounces off `1` as it settles: [`ease_in_bounce`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_bounce`] over the second half.
 {{- per_component(t) }}
 ///
 /// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
@@ -539,7 +541,7 @@ public fn ease_in_exponential_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that rises very fast, then slows ever more as it
-/// settles at `1`: `ease_in_exponential` turned upside down and reversed in
+/// settles at `1`: [`ease_in_exponential`] turned upside down and reversed in
 /// time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 {{- per_component(t) }}
 ///
@@ -564,9 +566,9 @@ public fn ease_out_exponential_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
 }
 
 /// Returns an easing curve that starts very slowly, rises steeply through the
-/// middle and settles slowly at `1`: `ease_in_exponential` over the first
-/// half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-/// half.
+/// middle and settles slowly at `1`: [`ease_in_exponential`] over the first
+/// half, compressed to end at `0.5`, and [`ease_out_exponential`] over the
+/// second half.
 {{- per_component(t) }}
 ///
 /// The curve is `0.5 * ease_in_exponential(2t)` for `t <= 0.5` and

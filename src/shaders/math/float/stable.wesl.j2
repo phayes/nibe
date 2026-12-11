@@ -1,13 +1,13 @@
 //! Accurate alternatives to common floating-point formulas.
 //!
-//! - `hypot` computes `sqrt(x * x + y * y)`, the length of a right triangle's
+//! - [`hypot`] computes `sqrt(x * x + y * y)`, the length of a right triangle's
 //!   [hypotenuse](https://en.wikipedia.org/wiki/Hypotenuse), even when squaring the inputs directly would overflow or lose
 //!   tiny values.
-//! - `log1p` computes `log(1 + x)` and `expm1` computes `exp(x) - 1`. Both
+//! - [`log1p`] computes `log(1 + x)` and [`expm1`] computes `exp(x) - 1`. Both
 //!   preserve accuracy near zero, where the direct formulas can lose most or all
 //!   [meaningful digits](https://en.wikipedia.org/wiki/Catastrophic_cancellation).
-//! - `sigmoid` computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
-//!   `sigmoid_derivative` its slope, without overflowing `exp` for inputs of
+//! - [`sigmoid`] computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
+//!   [`sigmoid_derivative`] its slope, without overflowing `exp` for inputs of
 //!   any size.
 
 // `hypot` scales large inputs down and small inputs up before squaring them.
@@ -101,7 +101,7 @@ public fn hypot_{{ t.name }}(x: {{ t.wgsl }}, y: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {% endfor %}
 {% for t in types(kind="float") %}
 
-/// Returns the natural logarithm (base `e`) of `1 + x`.
+/// Returns the natural logarithm (base [`e`](nibe_gpu::math::consts::e)) of `1 + x`.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
@@ -250,7 +250,7 @@ public fn sigmoid_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {% endfor %}
 {% for t in types(kind="float") %}
 
-/// Returns the slope of `sigmoid` at `x`, equal to
+/// Returns the slope of [`sigmoid`] at `x`, equal to
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 {%- if t.lanes > 1 %}

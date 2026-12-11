@@ -9,11 +9,11 @@
 Finite-difference stencils on a regular grid, computed from neighbour
 samples that you have already loaded or evaluated.
 
-- `central_gradient` estimates the gradient of a scalar field.
-- `central_laplacian` estimates the Laplacian of a scalar field, with the
+- [`central_gradient`](diff.md#diff-stencil--fn-family-central_gradient) estimates the gradient of a scalar field.
+- [`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) estimates the Laplacian of a scalar field, with the
   5-point stencil in 2D and the 7-point stencil in 3D.
-- `central_divergence` and `central_curl` estimate the divergence and curl
-  of a vector field.
+- [`central_divergence`](diff.md#diff-stencil--fn-family-central_divergence) and [`central_curl`](diff.md#diff-stencil--fn-family-central_curl) estimate the divergence and
+  curl of a vector field.
 
 
 <h3 id="diff-stencil-samples-and-spacing">Samples and spacing</h3>
@@ -22,8 +22,8 @@ samples that you have already loaded or evaluated.
 Every function takes the field's values at the neighbours of a point `p`,
 one step away along each axis. `x_minus` is the sample at `p` minus
 `spacing.x` along x, and `x_plus` the sample at `p` plus `spacing.x`; the
-`y` and `z` samples follow the same pattern. `central_laplacian` also takes
-`centre`, the sample at `p` itself.
+`y` and `z` samples follow the same pattern. [`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) also
+takes `centre`, the sample at `p` itself.
 
 `spacing` is the distance between neighbouring samples on each axis, in the
 units you want the derivatives in. Use `1` on each axis for derivatives per
@@ -48,10 +48,10 @@ the centre sample halves the difference on that axis: the result becomes
 
 
 Central differences are exact for fields that are quadratic in the
-position: `central_gradient`, `central_divergence` and `central_curl` then
-return the true derivatives, up to `f32` rounding. `central_laplacian` is
-exact for cubic fields. For other fields the error shrinks with the square
-of `spacing`.
+position: [`central_gradient`](diff.md#diff-stencil--fn-family-central_gradient), [`central_divergence`](diff.md#diff-stencil--fn-family-central_divergence) and [`central_curl`](diff.md#diff-stencil--fn-family-central_curl)
+then return the true derivatives, up to `f32` rounding.
+[`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) is exact for cubic fields. For other fields the error
+shrinks with the square of `spacing`.
 
 Each difference subtracts nearby samples, so its rounding error is relative
 to the samples. When the samples are large and nearly

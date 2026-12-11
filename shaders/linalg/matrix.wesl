@@ -11,7 +11,7 @@
 ///
 /// For an invertible `m` this equals `determinant(m) * transpose(inverse(m))`,
 /// but it is defined for every `m`, including singular ones. Its transpose is
-/// the adjugate; see `adjugate`.
+/// the adjugate; see [`adjugate`].
 ///
 /// @family cofactor
 /// @variant type=mat2x2f
@@ -28,7 +28,7 @@
 ///
 /// For an invertible `m` this equals `determinant(m) * transpose(inverse(m))`,
 /// but it is defined for every `m`, including singular ones. Its transpose is
-/// the adjugate; see `adjugate`.
+/// the adjugate; see [`adjugate`].
 ///
 /// For a linear map `m`, `cofactor(m) * cross(a, b)` equals
 /// `cross(m * a, m * b)`, so it maps surface normals consistently with the
@@ -52,7 +52,7 @@
 ///
 /// For an invertible `m` this equals `determinant(m) * transpose(inverse(m))`,
 /// but it is defined for every `m`, including singular ones. Its transpose is
-/// the adjugate; see `adjugate`.
+/// the adjugate; see [`adjugate`].
 ///
 /// Requires entries no larger than about 3.8e12 in magnitude, so that
 /// every product of 3 entries and its sums stay finite.

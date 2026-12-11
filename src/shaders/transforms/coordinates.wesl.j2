@@ -11,8 +11,9 @@
 //! - In both, `azimuth` is the angle about +y, from -π to π. It is 0 toward
 //!   +x and increases counter-clockwise when viewed from above, so π/2 is
 //!   toward -z. The horizontal direction at azimuth `a` is +x rotated by `a`
-//!   about +y, as `rotate_axis_angle` in `nibe_gpu::transforms::rotation`
-//!   turns it.
+//!   about +y, as
+//!   [`rotate_axis_angle`](nibe_gpu::transforms::rotation::rotate_axis_angle)
+//!   in `nibe_gpu::transforms::rotation` turns it.
 //!
 //! Some libraries, such as three.js and GLM, put azimuth 0 at +z and increase
 //! it toward +x. Subtract π/2 from such an azimuth, and wrap the result into
@@ -20,12 +21,16 @@
 //!
 //! Angles are in [radians](https://en.wikipedia.org/wiki/Radian). The spherical azimuth equals the cylindrical one for
 //! the same point. Conventions with the pole on +z, such as the textbook
-//! formulas or `sphere_direction_vec3f` in `nibe_gpu::rand::sample`, need their
+//! formulas or
+//! [`sphere_direction_vec3f`](nibe_gpu::rand::sample::sphere_direction_vec3f)
+//! in `nibe_gpu::rand::sample`, need their
 //! points rotated first, as the [geometry conventions](../contributing/writing_shaders.md#follow-the-geometry-conventions)
 //! describe.
 //!
-//! For 2D polar coordinates, use the builtin `length` with `complex_arg` and
-//! `complex_from_polar` from `nibe_gpu::math::complex`.
+//! For 2D polar coordinates, use the builtin `length` with
+//! [`complex_arg`](nibe_gpu::math::complex::complex_arg) and
+//! [`complex_from_polar`](nibe_gpu::math::complex::complex_from_polar) from
+//! `nibe_gpu::math::complex`.
 //!
 //! ```wesl
 //! import nibe_gpu::math::consts::pi;
@@ -50,8 +55,9 @@ import nibe_gpu::math::complex::complex_arg;
 /// That is at most about 2.5e-4 radians.
 ///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled, so the accuracy bound of `complex_arg`, which computes the angles,
-/// is not guaranteed. See
+/// enabled, so the accuracy bound of
+/// [`complex_arg`](nibe_gpu::math::complex::complex_arg), which computes the
+/// angles, is not guaranteed. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 {%- endmacro %}
 {% macro azimuth_edges() -%}
@@ -96,8 +102,8 @@ public fn cartesian_to_spherical(p: vec3f) -> vec3f {
 /// `sin` and `cos`. Outside that range WGSL
 /// gives no bound.
 ///
-/// An angle of π from `cartesian_to_spherical` is the `f32` nearest π, which
-/// lies just above that range.
+/// An angle of π from [`cartesian_to_spherical`] is the `f32` nearest π,
+/// which lies just above that range.
 @must_use
 public fn spherical_to_cartesian(s: vec3f) -> vec3f {
     let ring = s.x * sin(s.y);
@@ -132,8 +138,8 @@ public fn cartesian_to_cylindrical(p: vec3f) -> vec3f {
 /// times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`.
 /// Outside that range WGSL gives no bound.
 ///
-/// An azimuth of π from `cartesian_to_cylindrical` is the `f32` nearest π,
-/// which lies just above that range.
+/// An azimuth of π from [`cartesian_to_cylindrical`] is the `f32` nearest
+/// π, which lies just above that range.
 @must_use
 public fn cylindrical_to_cartesian(c: vec3f) -> vec3f {
     return vec3f(c.x * cos(c.y), c.z, -c.x * sin(c.y));

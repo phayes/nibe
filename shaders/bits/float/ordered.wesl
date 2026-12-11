@@ -1,11 +1,12 @@
 // Generated from src/shaders/bits/float/ordered.wesl.j2. Do not edit.
-//! Order-preserving integer encoding of `f32` values: `encode_ordered` and `decode_ordered`.
+//! Order-preserving integer encoding of `f32` values: [`encode_ordered`] and
+//! [`decode_ordered`].
 //!
-//! `encode_ordered` turns a float into a `u32` key whose unsigned integer order follows the
-//! float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
+//! [`encode_ordered`] turns a float into a `u32` key whose unsigned integer order follows
+//! the float's numeric order: for normal values, or any inputs that keep their bits, `a < b`
 //! implies `encode(a) < encode(b)`. Keys like this let
 //! integer-only tools work on floats: `atomicMin` and `atomicMax` on `u32` storage, or a radix
-//! sort over the key's bits. `decode_ordered` turns a key back into the original float.
+//! sort over the key's bits. [`decode_ordered`] turns a key back into the original float.
 //!
 //! The key transform itself is exact: it rearranges bit patterns and does no arithmetic.
 //! Passing values through `f32` is not always exact, though. WGSL lets an implementation
@@ -150,7 +151,7 @@
     return select(bits | vec4u(2147483648u), ~bits, negative);
 }
 
-/// Decodes a key from `encode_ordered` back into its float value.
+/// Decodes a key from [`encode_ordered`] back into its float value.
 ///
 /// For a normal value, `decode_ordered(encode_ordered(value))` returns the exact bits of
 /// `value`. Keys of negative normal values lie below `0x80000000` and keys of positive normal
@@ -173,7 +174,7 @@
     return bitcast<f32>(select(~key, key & 2147483647u, nonnegative));
 }
 
-/// Decodes a key from `encode_ordered` back into its float value.
+/// Decodes a key from [`encode_ordered`] back into its float value.
 ///
 /// Works on each component separately.
 ///
@@ -198,7 +199,7 @@
     return bitcast<vec2f>(select(~key, key & vec2u(2147483647u), nonnegative));
 }
 
-/// Decodes a key from `encode_ordered` back into its float value.
+/// Decodes a key from [`encode_ordered`] back into its float value.
 ///
 /// Works on each component separately.
 ///
@@ -223,7 +224,7 @@
     return bitcast<vec3f>(select(~key, key & vec3u(2147483647u), nonnegative));
 }
 
-/// Decodes a key from `encode_ordered` back into its float value.
+/// Decodes a key from [`encode_ordered`] back into its float value.
 ///
 /// Works on each component separately.
 ///

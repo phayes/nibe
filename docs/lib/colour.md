@@ -11,10 +11,12 @@ round their brightness into flat bands for toon-style shading.
 
 Every function here works on linear-light colours, where doubling a value
 doubles the light. If your colours are sRGB-encoded, convert them first
-with `srgb_decode` from `colour::transfer`, and convert the result back
-with `srgb_encode`.
+with [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) from
+`colour::transfer`, and convert the result back with
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode).
 
-Brightness here means relative luminance, as `luminance` from
+Brightness here means relative luminance, as
+[`luminance`](colour.md#colour-luminance--fn-family-luminance) from
 `colour::luminance` measures it. Results are not clamped: they can exceed
 `1`. Apply `saturate` or your own limit when you need one.
 
@@ -22,7 +24,7 @@ Brightness here means relative luminance, as `luminance` from
 
 ### band_lighting
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L138" title="View the first implementation of band_lighting on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L141" title="View the first implementation of band_lighting on GitHub">Source</a></p>
 
 Returns `base` scaled by the light level of `lit`, rounded to the nearest
 multiple of `1 / steps`, for flat toon shading.
@@ -36,11 +38,11 @@ and so on above `1`. It rounds to the nearest band. A
 level halfway between two bands rounds up, though one within rounding
 error of a halfway point may round either way.
 
-Requires `luminance(base)` to be positive, nonnegative components in
-`lit`, and a positive `steps`. `steps` need not be a whole number. The
-light level times `steps`, and the result, must be within the finite `f32`
-range. A bright `lit` on a very dark `base` with a large `steps` can break
-that.
+Requires [`luminance(base)`](colour.md#colour-luminance--fn-family-luminance) to be
+positive, nonnegative components in `lit`, and a positive `steps`. `steps`
+need not be a whole number. The light level times `steps`, and the result,
+must be within the finite `f32` range. A bright `lit` on a very dark
+`base` with a large `steps` can break that.
 
 Apart from the choice of level, each component of the result whose
 magnitude is at least 2^-126 (a normal `f32`) has a relative error of at
@@ -52,7 +54,7 @@ most `1e-6`.
 
 #### `nibe_gpu::colour::adjust::band_lighting_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L138" title="View band_lighting_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L141" title="View band_lighting_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -67,7 +69,7 @@ public fn band_lighting_vec3f(lit: vec3f, base: vec3f, steps: f32) -> vec3f
 
 ### band_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L103" title="View the first implementation of band_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L106" title="View the first implementation of band_luminance on GitHub">Source</a></p>
 
 Returns `rgb` scaled so that its luminance is rounded to the nearest
 multiple of `1 / steps`, keeping its hue and saturation.
@@ -92,7 +94,7 @@ relative error of at most `2e-6`.
 
 #### `nibe_gpu::colour::adjust::band_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L103" title="View band_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L106" title="View band_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -107,7 +109,7 @@ public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f
 
 ### retint
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L50" title="View the first implementation of retint on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L52" title="View the first implementation of retint on GitHub">Source</a></p>
 
 Returns `rgb` recoloured so that an image whose average colour is
 `average` gets the average colour `new_average` instead.
@@ -138,7 +140,7 @@ zero.
 
 #### `nibe_gpu::colour::adjust::retint_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L50" title="View retint_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L52" title="View retint_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -153,7 +155,7 @@ public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f
 
 ### tint_preserve_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L77" title="View the first implementation of tint_preserve_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L80" title="View the first implementation of tint_preserve_luminance on GitHub">Source</a></p>
 
 Returns `rgb` tinted toward the colour of `tint` by `amount`, with its
 luminance unchanged.
@@ -169,8 +171,9 @@ to luminance can grow far above `1`. Blue has the smallest weight: fully
 tinting a mid-grey of luminance `0.5` toward pure blue gives a blue
 component of about `6.9`.
 
-Requires `luminance(tint)` to be positive, and a result within the finite
-`f32` range. `rgb` may be black, which returns black.
+Requires [`luminance(tint)`](colour.md#colour-luminance--fn-family-luminance) to be
+positive, and a result within the finite `f32` range. `rgb` may be black,
+which returns black.
 
 For colours with nonnegative components and `amount` in [0, 1], each
 component of the result whose magnitude is at least 2^-126 (a normal
@@ -182,7 +185,7 @@ component of the result whose magnitude is at least 2^-126 (a normal
 
 #### `nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L77" title="View tint_preserve_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L80" title="View tint_preserve_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -233,9 +236,9 @@ fn desaturate_half(rgb: vec3f) -> vec3f {
 }
 ```
 
-To change only the hue of an RGB colour, use `rotate_hue`, which needs no
-round trip. To blend hues, use `mix_hue`, or `mix_hsl` and `mix_hsv` for
-whole colours: these go the shorter way around the colour wheel.
+To change only the hue of an RGB colour, use [`rotate_hue`](colour.md#colour-hsl_hsv--fn-family-rotate_hue), which needs no
+round trip. To blend hues, use [`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue), or [`mix_hsl`](colour.md#colour-hsl_hsv--fn-family-mix_hsl) and [`mix_hsv`](colour.md#colour-hsl_hsv--fn-family-mix_hsv)
+for whole colours: these go the shorter way around the colour wheel.
 
 <div id="colour-hsl_hsv--fn-family-hsl_to_rgb"></div>
 
@@ -362,8 +365,8 @@ hue, with its largest component `1` and its smallest `0`.
 
 Hue is in turns and may be any value: `0` is red, `1/3` is green, `2/3` is
 blue, and adding whole turns gives the same colour. Each component is in
-[0, 1]. This is the colour `hsv_to_rgb` gives at saturation and value `1`,
-and `hsl_to_rgb` at saturation `1` and lightness `0.5`.
+[0, 1]. This is the colour [`hsv_to_rgb`](colour.md#colour-hsl_hsv--fn-family-hsv_to_rgb) gives at saturation and value `1`,
+and [`hsl_to_rgb`](colour.md#colour-hsl_hsv--fn-family-hsl_to_rgb) at saturation `1` and lightness `0.5`.
 
 Each component of the result is within `2e-6` of the exact colour for the
 hue as passed. A hue of large magnitude holds fewer bits of its fraction
@@ -398,7 +401,7 @@ Returns the HSL colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
 
 Saturation and lightness blend linearly, like `mix`. Hue blends as
-`mix_hue` does, and is in [0, 1).
+[`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue) does, and is in [0, 1).
 
 Components that show nowhere in a colour's RGB value take their value
 from the other colour, so they don't pull the blend toward an arbitrary
@@ -443,7 +446,7 @@ public fn mix_hsl_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f
 Returns the HSV colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
 
-Saturation and value blend linearly, like `mix`. Hue blends as `mix_hue`
+Saturation and value blend linearly, like `mix`. Hue blends as [`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue)
 does, and is in [0, 1).
 
 Components that show nowhere in a colour's RGB value take their value
@@ -712,7 +715,7 @@ different sensitivity to red, green, and blue.
 
 ### luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L21" title="View the first implementation of luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L22" title="View the first implementation of luminance on GitHub">Source</a></p>
 
 Returns the relative luminance of `rgb`, a linear-light Rec. 709 or sRGB colour.
 
@@ -724,8 +727,9 @@ rounding error. The ITU-R BT.709 weights are:
 0.2126 r + 0.7152 g + 0.0722 b
 ```
 
-If `rgb` is sRGB-encoded, first convert it to linear light with `srgb_decode`
-from `colour::transfer`. Applying these weights directly to encoded values
+If `rgb` is sRGB-encoded, first convert it to linear light with
+[`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) from
+`colour::transfer`. Applying these weights directly to encoded values
 gives luma, a brightness measure based on encoded colour components.
 
 <div class="nibe-variants" data-family="luminance" data-axes="type">
@@ -734,7 +738,7 @@ gives luma, a brightness measure based on encoded colour components.
 
 #### `nibe_gpu::colour::luminance::luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L21" title="View luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L22" title="View luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -818,29 +822,30 @@ values that can be far above `1` into a curve that approaches or reaches `1`.
 
 Every function takes linear-light colours with nonnegative components,
 such as the result of lighting. Scale the colour by the exposure you want
-first, tone map it, then encode the result with `srgb_encode` from
+first, tone map it, then encode the result with
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode) from
 `colour::transfer` for display.
 
 The operators differ in shape:
 
-- `tone_map_reinhard` approaches `1` without reaching it.
-  `tone_map_reinhard_extended` takes a white point that maps to `1`.
-- `tone_map_reinhard_luminance` and `tone_map_reinhard_extended_luminance`
-  apply the same curves to the luminance and scale the colour by the
-  change, keeping its hue and saturation. A saturated colour can then keep
-  components above `1`.
-- `tone_map_aces_narkowicz` is a fitted filmic curve with a toe and a
+- [`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard) approaches `1` without reaching it.
+  [`tone_map_reinhard_extended`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_extended) takes a white point that maps to `1`.
+- [`tone_map_reinhard_luminance`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_luminance) and
+  [`tone_map_reinhard_extended_luminance`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_extended_luminance) apply the same curves to the
+  luminance and scale the colour by the change, keeping its hue and
+  saturation. A saturated colour can then keep components above `1`.
+- [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz) is a fitted filmic curve with a toe and a
   shoulder that reaches `1` at a finite input.
-- `tone_map_hable` is John Hable's filmic curve, scaled so that a white
+- [`tone_map_hable`](colour.md#colour-tone_map--fn-family-tone_map_hable) is John Hable's filmic curve, scaled so that a white
   point maps to `1`.
-- `tone_map_exponential` returns $`1 - e^{-x}`$, which approaches `1`
+- [`tone_map_exponential`](colour.md#colour-tone_map--fn-family-tone_map_exponential) returns $`1 - e^{-x}`$, which approaches `1`
   faster than Reinhard.
 
 The per-channel operators map red, green, and blue separately, so bright
 saturated colours shift toward white. The `vec4f` variants return alpha
 unchanged.
 
-Only `tone_map_aces_narkowicz` clamps its result. The operators with a
+Only [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz) clamps its result. The operators with a
 white point, and the luminance forms, can return components above `1`.
 Apply `saturate` to the result when you need it in [0, 1].
 
@@ -860,7 +865,7 @@ fn display_colour(hdr: vec4f, exposure: f32) -> vec4f {
 
 ### tone_map_aces_narkowicz
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L361" title="View the first implementation of tone_map_aces_narkowicz on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L366" title="View the first implementation of tone_map_aces_narkowicz on GitHub">Source</a></p>
 
 Returns `value` tone mapped with Krzysztof Narkowicz's rational fit of the
 ACES filmic curve.
@@ -893,7 +898,7 @@ a relative error of at most `2e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L361" title="View tone_map_aces_narkowicz_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L366" title="View tone_map_aces_narkowicz_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -906,7 +911,7 @@ public fn tone_map_aces_narkowicz_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L396" title="View tone_map_aces_narkowicz_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L401" title="View tone_map_aces_narkowicz_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -921,7 +926,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L434" title="View tone_map_aces_narkowicz_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L439" title="View tone_map_aces_narkowicz_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -941,13 +946,13 @@ bound below apply to red, green, and blue.
 
 ### tone_map_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L546" title="View the first implementation of tone_map_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L551" title="View the first implementation of tone_map_exponential on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the exponential curve, $`1 - e^{-x}`$.
 
 `0` maps to `0`, `1` to about `0.632`, and larger values approach `1`,
 which inputs above about `17.3` reach after rounding. It starts with slope
-`1`, like `tone_map_reinhard`, but compresses highlights sooner.
+`1`, like [`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard), but compresses highlights sooner.
 
 Requires nonnegative inputs.
 
@@ -961,7 +966,7 @@ relative error.
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L546" title="View tone_map_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L551" title="View tone_map_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -974,7 +979,7 @@ public fn tone_map_exponential_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L566" title="View tone_map_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L571" title="View tone_map_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -989,7 +994,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L589" title="View tone_map_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L594" title="View tone_map_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1009,7 +1014,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_hable
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L463" title="View the first implementation of tone_map_hable on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L468" title="View the first implementation of tone_map_hable on GitHub">Source</a></p>
 
 Returns `value` tone mapped with John Hable's filmic curve, scaled so
 that `white` maps to `1`.
@@ -1040,7 +1045,7 @@ a relative error of at most `4e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L463" title="View tone_map_hable_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L468" title="View tone_map_hable_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1053,7 +1058,7 @@ public fn tone_map_hable_f32(value: f32, white: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L494" title="View tone_map_hable_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L499" title="View tone_map_hable_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1068,7 +1073,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L528" title="View tone_map_hable_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L533" title="View tone_map_hable_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1088,13 +1093,13 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L91" title="View the first implementation of tone_map_reinhard on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L92" title="View the first implementation of tone_map_reinhard on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the Reinhard operator, $`x / (1 + x)`$.
 
 `0` maps to `0`, `1` to `0.5`, and larger values approach `1` without
 reaching it, up to rounding. To make a chosen value map to `1`, use
-`tone_map_reinhard_extended`.
+[`tone_map_reinhard_extended`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_extended).
 
 Requires nonnegative inputs.
 
@@ -1107,7 +1112,7 @@ a relative error of at most `1e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L91" title="View tone_map_reinhard_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L92" title="View tone_map_reinhard_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1120,7 +1125,7 @@ public fn tone_map_reinhard_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L110" title="View tone_map_reinhard_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L111" title="View tone_map_reinhard_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1135,7 +1140,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L132" title="View tone_map_reinhard_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L133" title="View tone_map_reinhard_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1155,7 +1160,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_extended
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L159" title="View the first implementation of tone_map_reinhard_extended on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L160" title="View the first implementation of tone_map_reinhard_extended on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the extended Reinhard operator, which
 maps `white` to `1`.
@@ -1169,7 +1174,7 @@ The curve is
 `0` maps to `0` and `white` maps to `1`. The result is not clamped: values
 above `white` map above `1`. Set `white` to the brightest value you want
 shown as full brightness. As `white` grows, the curve approaches
-`tone_map_reinhard`.
+[`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard).
 
 Requires nonnegative inputs and a positive `white`. Each input divided by
 `white * white` must be within the finite `f32` range. Any `white` of at
@@ -1184,7 +1189,7 @@ a relative error of at most `2e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L159" title="View tone_map_reinhard_extended_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L160" title="View tone_map_reinhard_extended_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1197,7 +1202,7 @@ public fn tone_map_reinhard_extended_f32(value: f32, white: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L190" title="View tone_map_reinhard_extended_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L191" title="View tone_map_reinhard_extended_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1212,7 +1217,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L224" title="View tone_map_reinhard_extended_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L225" title="View tone_map_reinhard_extended_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1232,7 +1237,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_extended_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L296" title="View the first implementation of tone_map_reinhard_extended_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L300" title="View the first implementation of tone_map_reinhard_extended_luminance on GitHub">Source</a></p>
 
 Returns `value` scaled so that its luminance is tone mapped with the
 extended Reinhard operator, keeping its hue and saturation.
@@ -1243,7 +1248,8 @@ The colour is multiplied by
 \frac{1 + L / white^2}{1 + L}
 ```
 
-where $`L`$ is its relative luminance, as `luminance` from
+where $`L`$ is its relative luminance, as
+[`luminance`](colour.md#colour-luminance--fn-family-luminance) from
 `colour::luminance` measures it. A colour whose luminance is `white` gets
 luminance `1`; a grey of `white` maps to `1` in every component. The
 result is not clamped: brighter colours, and saturated colours below
@@ -1263,7 +1269,7 @@ Each component of the result whose magnitude is at least 2^-126 (a normal
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L296" title="View tone_map_reinhard_extended_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L300" title="View tone_map_reinhard_extended_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1276,7 +1282,7 @@ public fn tone_map_reinhard_extended_luminance_vec3f(value: vec3f, white: f32) -
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L330" title="View tone_map_reinhard_extended_luminance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L335" title="View tone_map_reinhard_extended_luminance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1294,14 +1300,15 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L244" title="View the first implementation of tone_map_reinhard_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L246" title="View the first implementation of tone_map_reinhard_luminance on GitHub">Source</a></p>
 
 Returns `value` scaled so that its luminance is tone mapped with the
 Reinhard operator, keeping its hue and saturation.
 
 The colour is divided by $`1 + L`$, where $`L`$ is its relative luminance,
-as `luminance` from `colour::luminance` measures it. The luminance of the
-result is $`L / (1 + L)`$. A grey maps like `tone_map_reinhard`; a
+as [`luminance`](colour.md#colour-luminance--fn-family-luminance) from
+`colour::luminance` measures it. The luminance of the result is
+$`L / (1 + L)`$. A grey maps like [`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard); a
 saturated colour can keep components above `1`. A pure blue of `10` gives
 a blue component of about `5.8`. Black maps to black.
 
@@ -1316,7 +1323,7 @@ Each component of the result whose magnitude is at least 2^-126 (a normal
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L244" title="View tone_map_reinhard_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L246" title="View tone_map_reinhard_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1329,7 +1336,7 @@ public fn tone_map_reinhard_luminance_vec3f(value: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L267" title="View tone_map_reinhard_luminance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L270" title="View tone_map_reinhard_luminance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1353,7 +1360,7 @@ Linear-light values measure light intensity: doubling a value doubles the
 light. Use them for lighting and blending. sRGB encoding gives dark colours
 more storage precision and is commonly used for images and display output.
 
-Use `srgb_decode` before working with sRGB colours and `srgb_encode` to
+Use [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) before working with sRGB colours and [`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode) to
 convert the result back. These functions use the standard sRGB curves
 (IEC 61966-2-1). Negative inputs follow the same curves with a negative
 result, as extended sRGB (IEC 61966-2-2) and CSS Color 4 define. This lets
@@ -1366,19 +1373,19 @@ The `vec4f` variants do this for you: they convert red, green, and blue and
 return alpha unchanged.
 
 To store a colour in a single `u32`, such as an element of a storage buffer,
-use `pack_srgb_rgba8_vec4f`. It encodes red, green, and blue as sRGB, keeps
-alpha linear, and packs each channel as an 8-bit code in the byte order of
-`rgba8unorm`. `unpack_srgb_rgba8_vec4f` returns the linear-light colour.
-For `bgra8unorm`, a common surface format, use `pack_srgb_bgra8_vec4f` and
-`unpack_srgb_bgra8_vec4f`, which store blue in the low byte and red in the
-third.
+use [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f). It encodes red, green, and blue as sRGB,
+keeps alpha linear, and packs each channel as an 8-bit code in the byte
+order of `rgba8unorm`. [`unpack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_rgba8_vec4f) returns the
+linear-light colour. For `bgra8unorm`, a common surface format, use
+[`pack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_bgra8_vec4f) and [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f), which store
+blue in the low byte and red in the third.
 
 The packed functions are for colours stored as words in a buffer, such as
 data moved with `copyBufferToTexture` or `copyTextureToBuffer`. Texture
 access already uses red-first order: `textureLoad` and `textureStore` on a
 `bgra8unorm` texture return and take red first. So unpacking a texture load
-with `unpack_srgb_bgra8_vec4f` swaps red and blue. To encode a texture
-value, use `srgb_encode_vec4f`, or an `-srgb` view as described above.
+with [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f) swaps red and blue. To encode a texture
+value, use [`srgb_encode_vec4f`](colour.md#colour-transfer--fn-srgb_encode_vec4f), or an `-srgb` view as described above.
 
 This example halves a pixel's light intensity and preserves its alpha.
 Both textures store sRGB colours in `rgba8unorm`, a format with no automatic
@@ -1402,7 +1409,7 @@ fn darken(pixel: vec2u) {
 
 ### pack_srgb_bgra8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L319" title="View the first implementation of pack_srgb_bgra8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L322" title="View the first implementation of pack_srgb_bgra8 on GitHub">Source</a></p>
 
 Returns the linear-light `value` as an sRGB-encoded BGRA8 word, with alpha
 stored linearly.
@@ -1410,14 +1417,14 @@ stored linearly.
 Blue occupies bits 0 to 7, green bits 8 to 15, red bits 16 to 23, and alpha
 bits 24 to 31. This is the byte order of a `bgra8unorm` texel, so the word
 can be copied to or from such a texture. `value` is still given in the
-usual red, green, blue, alpha order. Use `unpack_srgb_bgra8_vec4f` to
-convert the word back, and `pack_srgb_rgba8_vec4f` for `rgba8unorm`.
+usual red, green, blue, alpha order. Use [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f) to
+convert the word back, and [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f) for `rgba8unorm`.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
 give code `0` and values above `1` give code `255`. Packing restricts
 colours to the usual display range.
 
-Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
+Red, green, and blue are encoded as [`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode) does and stored as 8-bit
 codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
 the channel, clamped to [0, 1]. So it is the nearest code, except that an
 encoding within `0.003` of a code from halfway between two codes may round
@@ -1432,7 +1439,7 @@ Packing the result of `unpack_srgb_bgra8_vec4f` returns the original word.
 
 #### `nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L319" title="View pack_srgb_bgra8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L322" title="View pack_srgb_bgra8_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1447,21 +1454,21 @@ public fn pack_srgb_bgra8_vec4f(value: vec4f) -> u32
 
 ### pack_srgb_rgba8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L274" title="View the first implementation of pack_srgb_rgba8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L277" title="View the first implementation of pack_srgb_rgba8 on GitHub">Source</a></p>
 
 Returns the linear-light `value` as an sRGB-encoded RGBA8 word, with alpha
 stored linearly.
 
 Red occupies bits 0 to 7, green bits 8 to 15, blue bits 16 to 23, and alpha
 bits 24 to 31. This is the byte order of an `rgba8unorm` texel, so the word
-can be copied to or from such a texture. Use `unpack_srgb_rgba8_vec4f` to
+can be copied to or from such a texture. Use [`unpack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_rgba8_vec4f) to
 convert it back.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
 give code `0` and values above `1` give code `255`. Packing restricts
 colours to the usual display range.
 
-Red, green, and blue are encoded as `srgb_encode` does and stored as 8-bit
+Red, green, and blue are encoded as [`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode) does and stored as 8-bit
 codes. Each code is within `0.503` of 255 times the exact sRGB encoding of
 the channel, clamped to [0, 1]. So it is the nearest code, except that an
 encoding within `0.003` of a code from halfway between two codes may round
@@ -1476,7 +1483,7 @@ Packing the result of `unpack_srgb_rgba8_vec4f` returns the original word.
 
 #### `nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L274" title="View pack_srgb_rgba8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L277" title="View pack_srgb_rgba8_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1491,7 +1498,7 @@ public fn pack_srgb_rgba8_vec4f(value: vec4f) -> u32
 
 ### srgb_decode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L171" title="View the first implementation of srgb_decode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L172" title="View the first implementation of srgb_decode on GitHub">Source</a></p>
 
 Returns the linear-light value of the sRGB-encoded `value`, ready for
 lighting or blending.
@@ -1504,7 +1511,8 @@ For nonnegative inputs, the curve has two parts:
 
 Negative inputs mirror the positive curve: convert the magnitude, then
 negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-`srgb_encode` to convert back to sRGB. The result is not limited to [0, 1].
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode) to convert back to sRGB. The result is not limited to
+[0, 1].
 
 Keep the input magnitude at or below `1e16`. Above about `1.2e16`, the
 decoded value is too large for `f32` and overflows.
@@ -1518,7 +1526,7 @@ The relative error from the exact curve is at most `1e-5` for inputs in
 
 #### `nibe_gpu::colour::transfer::srgb_decode_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L171" title="View srgb_decode_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L172" title="View srgb_decode_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1531,7 +1539,7 @@ public fn srgb_decode_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::transfer::srgb_decode_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L207" title="View srgb_decode_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L209" title="View srgb_decode_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1546,7 +1554,7 @@ Applies the conversion separately to red, green, and blue.
 
 #### `nibe_gpu::colour::transfer::srgb_decode_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L246" title="View srgb_decode_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L249" title="View srgb_decode_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1578,7 +1586,7 @@ For nonnegative inputs, the curve has two parts:
 
 Negative inputs mirror the positive curve: convert the magnitude, then
 negate the result. This follows extended sRGB (IEC 61966-2-2). Use
-`srgb_decode` to convert back to linear light.
+[`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) to convert back to linear light.
 The result is not limited to [0, 1]. Apply `saturate` to the input first
 if you need an encoded value in that range.
 
@@ -1641,18 +1649,18 @@ to red, green, and blue.
 
 ### unpack_srgb_bgra8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L337" title="View the first implementation of unpack_srgb_bgra8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L340" title="View the first implementation of unpack_srgb_bgra8 on GitHub">Source</a></p>
 
 Returns the linear-light colour stored in the sRGB-encoded BGRA8 word
 `packed`, with alpha stored linearly.
 
-Reads the layout that `pack_srgb_bgra8_vec4f` writes: blue in bits 0 to 7,
+Reads the layout that [`pack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_bgra8_vec4f) writes: blue in bits 0 to 7,
 green in bits 8 to 15, red in bits 16 to 23, and alpha in bits 24 to 31.
 The result is in the usual red, green, blue, alpha order.
 
 Each 8-bit code is divided by 255. Red, green, and blue are then decoded
-as `srgb_decode` does, within its error bounds; alpha is returned as it is.
-Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
+as [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) does, within its error bounds; alpha is returned as it
+is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 <div class="nibe-variants" data-family="unpack_srgb_bgra8" data-axes="type">
 
@@ -1660,7 +1668,7 @@ Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 #### `nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L337" title="View unpack_srgb_bgra8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L340" title="View unpack_srgb_bgra8_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1675,17 +1683,17 @@ public fn unpack_srgb_bgra8_vec4f(packed: u32) -> vec4f
 
 ### unpack_srgb_rgba8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L291" title="View the first implementation of unpack_srgb_rgba8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L294" title="View the first implementation of unpack_srgb_rgba8 on GitHub">Source</a></p>
 
 Returns the linear-light colour stored in the sRGB-encoded RGBA8 word
 `packed`, with alpha stored linearly.
 
-Reads the layout that `pack_srgb_rgba8_vec4f` writes: red in bits 0 to 7,
+Reads the layout that [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f) writes: red in bits 0 to 7,
 green in bits 8 to 15, blue in bits 16 to 23, and alpha in bits 24 to 31.
 
 Each 8-bit code is divided by 255. Red, green, and blue are then decoded
-as `srgb_decode` does, within its error bounds; alpha is returned as it is.
-Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
+as [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) does, within its error bounds; alpha is returned as it
+is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 <div class="nibe-variants" data-family="unpack_srgb_rgba8" data-axes="type">
 
@@ -1693,7 +1701,7 @@ Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 #### `nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L291" title="View unpack_srgb_rgba8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L294" title="View unpack_srgb_rgba8_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

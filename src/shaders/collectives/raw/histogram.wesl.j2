@@ -5,11 +5,12 @@
 //!
 //! You assign each item a `u32` bin number. Choose the interface to match your input:
 //!
-//! - Use `histogram` when each invocation contributes at most one item.
-//! - Use `histogram_begin`, `histogram_add`, and `histogram_finish` when invocations
-//!   contribute several items or different numbers of items.
-//! - After counting, use `histogram_read` to query bins. Add `histogram_claim_start`
-//!   and `histogram_claim` when you also need to place items in an output array.
+//! - Use [`histogram`] when each invocation contributes at most one item.
+//! - Use [`histogram_begin`], [`histogram_add`], and [`histogram_finish`] when
+//!   invocations contribute several items or different numbers of items.
+//! - After counting, use [`histogram_read`] to query bins. Add
+//!   [`histogram_claim_start`] and [`histogram_claim`] when you also need to place
+//!   items in an output array.
 //!   This is useful for building a list of items for each bin - for example, the
 //!   neighbours of each vertex or the particles in each spatial cell.
 //!
@@ -27,7 +28,8 @@
 //! you decide how to map input values to them. For example, `key & 15u` maps
 //! an integer's low four bits to one of 16 bins.
 //!
-//! A query returns a `BinRange`, declared in `nibe_gpu::collectives::histogram`.
+//! A query returns a [`BinRange`](nibe_gpu::collectives::histogram::BinRange),
+//! declared in `nibe_gpu::collectives::histogram`.
 //! Its `count` is the number of items in that bin;
 //! its `start` is the number in all smaller bins. For input bins `2, 0, 2, 1, 2`,
 //! the counts are `1, 1, 3` and the starts are `0, 1, 2`. If you group those five
@@ -48,9 +50,10 @@
 //! `unrestricted_pointer_parameters` language feature.
 //!
 //! - Storage: pass a workgroup `array<atomic<u32>, ATOMIC_SCRATCH_SIZE>` as the pool.
-//! - Region: `RawWorkgroupHistogram(first, bins)` selects the starting word and number of
-//!   bins. Each bin needs one count word; `RawWorkgroupHistogram(0u, 16u)` selects words
-//!   0 through 15.
+//! - Region:
+//!   [`RawWorkgroupHistogram(first, bins)`](nibe_gpu::collectives::raw::histogram::RawWorkgroupHistogram)
+//!   selects the starting word and number of bins. Each bin needs one count
+//!   word; `RawWorkgroupHistogram(0u, 16u)` selects words 0 through 15.
 //! - Allocation: choose a region yourself or use `arena_acquire` and the
 //!   returned allocation's `first`. For `workgroup::scratch::atomic_scratch`,
 //!   use `atomic_scratch_acquire` and `atomic_scratch_release` from
@@ -73,9 +76,10 @@
 //!
 //! ### Count one item per invocation
 //!
-//! `histogram(pool, h, bin, query, ctx)` counts each invocation's `bin` and returns
-//! the range for its `query`. The two bin numbers can differ. Each call starts a
-//! fresh count, and the completed histogram remains available to `histogram_read`.
+//! [`histogram(pool, h, bin, query, ctx)`](nibe_gpu::collectives::raw::histogram::histogram)
+//! counts each invocation's `bin` and returns the range for its `query`. The
+//! two bin numbers can differ. Each call starts a fresh count, and the
+//! completed histogram remains available to [`histogram_read`].
 //!
 //! This entry point counts the low four bits of up to `WORKGROUP_SIZE` keys and
 //! writes all 16 counts. Dispatch exactly one workgroup and set
@@ -115,7 +119,7 @@
 //! }
 //! ```
 //!
-//! Every invocation calls `histogram`, including those that have no key. The
+//! Every invocation calls [`histogram`], including those that have no key. The
 //! returned `own_bin` describes the invocation's digit; this example only needs
 //! the later reads. Those reads can run independently, without recounting the
 //! input or requiring every invocation to read the same number of bins.
@@ -124,10 +128,10 @@
 //!
 //! For an input larger than the workgroup, split counting into three phases:
 //!
-//! 1. Call `histogram_begin` from every invocation to clear the bins.
-//! 2. Call `histogram_add` once per item. Each invocation may add any number of
+//! 1. Call [`histogram_begin`] from every invocation to clear the bins.
+//! 2. Call [`histogram_add`] once per item. Each invocation may add any number of
 //!    items, including none, in its own branches and loops.
-//! 3. Call `histogram_finish` from every invocation, once all its adds are done.
+//! 3. Call [`histogram_finish`] from every invocation, once all its adds are done.
 //!    The histogram is now ready for reads and claims; do not add more items.
 //!
 //! This entry point counts the low four bits of every key in the buffer and
@@ -176,9 +180,9 @@
 //!
 //! ### Build lists with claims
 //!
-//! Once counting is complete, `histogram_claim_start` initializes a separate set
+//! Once counting is complete, [`histogram_claim_start`] initializes a separate set
 //! of cursors, one per bin. Call it once from every invocation, then call
-//! `histogram_claim` for each item you want to write. A claim returns a unique
+//! [`histogram_claim`] for each item you want to write. A claim returns a unique
 //! index within that item's bin range, provided you claim no more items than you
 //! counted for the bin. Claims do not change the ranges returned by reads.
 //!
@@ -258,23 +262,25 @@
 //!
 //! ### Participation and storage reuse
 //!
-//! `histogram`, `histogram_begin`, `histogram_finish`, and `histogram_claim_start`
-//! are workgroup collectives. Every invocation must reach them in the same order,
-//! in workgroup-uniform control flow, passing the entry point's `WorkgroupContext`
-//! unchanged. Do not return early from an invocation that has no input.
+//! [`histogram`], [`histogram_begin`], [`histogram_finish`], and
+//! [`histogram_claim_start`] are workgroup collectives. Every invocation must
+//! reach them in the same order, in workgroup-uniform control flow, passing the
+//! entry point's `WorkgroupContext` unchanged. Do not return early from an
+//! invocation that has no input.
 //!
-//! All steps of a count must use the same pool and `RawWorkgroupHistogram`. For collective
-//! calls, the descriptor and cursor offset must also be workgroup-uniform as the
-//! compiler sees it. Constants, uniform-buffer values, and `workgroupUniformLoad`
-//! results qualify; ordinary workgroup loads and read-write storage-buffer loads
-//! do not. Query results are not guaranteed to be workgroup-uniform and should
-//! not control branches or loops containing collectives.
+//! All steps of a count must use the same pool and [`RawWorkgroupHistogram`]. For
+//! collective calls, the descriptor and cursor offset must also be
+//! workgroup-uniform as the compiler sees it. Constants, uniform-buffer values,
+//! and `workgroupUniformLoad` results qualify; ordinary workgroup loads and
+//! read-write storage-buffer loads do not. Query results are not guaranteed to
+//! be workgroup-uniform and should not control branches or loops containing
+//! collectives.
 //!
-//! `histogram_add`, `histogram_read`, and `histogram_claim` can run independently
-//! in each invocation. The collective calls supply the barriers between phases;
-//! you do not need a barrier between individual adds, reads, or claims.
-//! Claims reserve indices only: if invocations subsequently read each other's
-//! output writes, synchronize those writes for the output's address space.
+//! [`histogram_add`], [`histogram_read`], and [`histogram_claim`] can run
+//! independently in each invocation. The collective calls supply the barriers
+//! between phases; you do not need a barrier between individual adds, reads, or
+//! claims. Claims reserve indices only: if invocations subsequently read each
+//! other's output writes, synchronize those writes for the output's address space.
 //!
 //! The pool may hold several histograms, and other data, at once. For each
 //! descriptor, require
@@ -286,9 +292,9 @@
 //!
 //! Reuse the words only after all invocations have finished reading or claiming:
 //!
-//! - Starting a new count with `histogram_begin`, including through `histogram`,
-//!   supplies the barrier before overwriting the previous contents.
-//! - Preparing cursors with `histogram_claim_start` also supplies that barrier.
+//! - Starting a new count with [`histogram_begin`], including through
+//!   [`histogram`], supplies the barrier before overwriting the previous contents.
+//! - Preparing cursors with [`histogram_claim_start`] also supplies that barrier.
 //! - Releasing words acquired with `arena_acquire` through `arena_release`
 //!   supplies the barrier.
 //! - Before overwriting the words directly, every invocation must pass a
@@ -328,7 +334,7 @@ var<workgroup> histogram_chunk: u32;
 ///   unchanged as `ctx`;
 /// - give `h` at least one bin, lying entirely within the pool.
 ///
-/// When it returns, any lane may call `histogram_add` with `h`, and earlier
+/// When it returns, any lane may call [`histogram_add`] with `h`, and earlier
 /// counts in `h`'s words can no longer be read.
 public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, ctx: WorkgroupContext) {
     require_workgroup_config();
@@ -344,11 +350,11 @@ public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 }
 
 /// Adds one to `bin` of the count in histogram `h` of `pool` started by
-/// `histogram_begin`.
+/// [`histogram_begin`].
 /// Invocation-local; compute stage only.
 ///
 /// - Any lane may call it any number of times, in any control flow, until the
-///   workgroup calls `histogram_finish`.
+///   workgroup calls [`histogram_finish`].
 /// - A `bin` of `h.bins` or more is ignored.
 /// - Adds are atomic; adds from different lanes need no ordering.
 public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, bin: u32) {
@@ -359,13 +365,13 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 }
 
 /// Ends the adds of the count in histogram `h` of `pool`, so that
-/// `histogram_read` can return each bin's range.
+/// [`histogram_read`] can return each bin's range.
 /// Workgroup collective; compute stage only.
 ///
 /// The caller must:
 ///
 /// - call from every lane, in workgroup-uniform control flow, with the same
-///   workgroup-uniform `h` as `histogram_begin`, passing the entry point's
+///   workgroup-uniform `h` as [`histogram_begin`], passing the entry point's
 ///   `WorkgroupContext` unchanged as `ctx`;
 /// - call it once per count, after `histogram_begin`.
 ///
@@ -422,7 +428,7 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
 }
 
 /// Returns the range of bin `query` in the count in histogram `h` of `pool`
-/// ended by `histogram_finish`.
+/// ended by [`histogram_finish`].
 /// Invocation-local; compute stage only.
 ///
 /// Any lane may call it any number of times, in any control flow, until `h`'s
@@ -449,15 +455,16 @@ public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 }
 
 /// Prepares to hand out the slots of each bin's range in histogram `h` of `pool`
-/// with `histogram_claim`, with no slot claimed yet. The claim cursors are the
+/// with [`histogram_claim`], with no slot claimed yet. The claim cursors are the
 /// `h.bins` pool words starting at word `cursors`.
 /// Workgroup collective; compute stage only.
 ///
 /// The caller must:
 ///
 /// - call from every lane, in workgroup-uniform control flow, with the same
-///   workgroup-uniform `h` as `histogram_finish` and the same workgroup-uniform
-///   `cursors`, passing the entry point's `WorkgroupContext` unchanged as `ctx`;
+///   workgroup-uniform `h` as [`histogram_finish`] and the same
+///   workgroup-uniform `cursors`, passing the entry point's `WorkgroupContext`
+///   unchanged as `ctx`;
 /// - call it at most once per count, after `histogram_finish`;
 /// - place the cursors entirely within the pool, sharing no words with `h` or
 ///   with any other count in use.
@@ -480,12 +487,12 @@ public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 /// `h` of `pool`: `start` for the first claim, then `start + 1`, and so on.
 /// Invocation-local; compute stage only.
 ///
-/// - Call it only after the workgroup's `histogram_claim_start` for this count,
-///   with the same `h` and `cursors`.
+/// - Call it only after the workgroup's [`histogram_claim_start`] for this
+///   count, with the same `h` and `cursors`.
 /// - Any lane may call it any number of times, in any control flow, until `h`'s
 ///   or the cursors' words are used again. Claims are atomic and come in no
 ///   particular order between lanes.
-/// - Claiming leaves `histogram_read`'s results unchanged.
+/// - Claiming leaves [`histogram_read`]'s results unchanged.
 /// - The first `count` claims of a bin return each slot from `start` up to
 ///   `start + count - 1` exactly once. Further claims keep counting up, into the
 ///   next bins' ranges and past the total, wrapping modulo 2^32.
@@ -523,16 +530,17 @@ public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 /// - `h.bins` or more: `count` is `0` and `start` is the number of counted lanes.
 ///
 /// Counts never exceed `WORKGROUP_SIZE`. Each call counts afresh; earlier calls
-/// don't contribute. To count several values per lane, use `histogram_begin`
+/// don't contribute. To count several values per lane, use [`histogram_begin`]
 /// and the steps after it. To read every bin when `WORKGROUP_SIZE` is below
-/// `h.bins`, use `histogram_read` after counting, as the first module example does.
+/// `h.bins`, use [`histogram_read`] after counting, as the first module example
+/// does.
 ///
 /// Results may differ between lanes and are not workgroup-uniform. The count
 /// stays in `h`'s words: before writing them other than with `histogram_begin`
-/// or `histogram_claim_start`, every lane must pass a `workgroupBarrier()`.
+/// or [`histogram_claim_start`], every lane must pass a `workgroupBarrier()`.
 ///
 /// With `subgroups`, also uses the 4-byte workgroup variable of
-/// `histogram_finish`, which counts as 16 bytes.
+/// [`histogram_finish`], which counts as 16 bytes.
 public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, bin: u32, query: u32, ctx: WorkgroupContext) -> BinRange {
     require_workgroup_config();
     histogram_begin(pool, h, ctx);

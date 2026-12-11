@@ -2,7 +2,7 @@
 //! [scale–rotation–translation transform](https://en.wikipedia.org/wiki/Similarity_%28geometry%29), packed 3×4 rows, inverses of 4×4
 //! affine matrices, and the normal transform.
 //!
-//! A `Similarity` scales uniformly, then rotates by a [quaternion](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation) (XYZW, as in
+//! A [`Similarity`] scales uniformly, then rotates by a [quaternion](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation) (XYZW, as in
 //! `nibe_gpu::transforms::quaternion`), then translates. Composing two gives another
 //! `Similarity`, and so does inverting one, so instance data can stay in this
 //! 32-byte form all the way to the vertex shader.
@@ -62,7 +62,8 @@ public fn similarity_point(s: Similarity, p: vec3f) -> vec3f {
 }
 
 /// Returns the direction or offset `v` transformed by `s`, without the
-/// translation: `quat_rotate(s.rotation, v * s.scale)`.
+/// translation:
+/// [`quat_rotate(s.rotation, v * s.scale)`](nibe_gpu::transforms::quaternion::quat_rotate).
 ///
 /// For a unit normal, rotate by `s.rotation` alone: a uniform scale does not
 /// change normal directions. A negative scale reverses directions, so negate
@@ -76,13 +77,16 @@ public fn similarity_vector(s: Similarity, v: vec3f) -> vec3f {
 
 /// Returns the transform that applies `b` first and then `a`.
 ///
-/// `similarity_point(similarity_compose(a, b), p)` equals
-/// `similarity_point(a, similarity_point(b, p))` up to rounding, matching the
-/// order of `quat_mul` and of matrix products.
+/// [`similarity_point(similarity_compose(a, b), p)`](nibe_gpu::transforms::affine::similarity_point)
+/// equals `similarity_point(a, similarity_point(b, p))` up to rounding,
+/// matching the order of
+/// [`quat_mul`](nibe_gpu::transforms::quaternion::quat_mul) and of matrix
+/// products.
 ///
 /// Requires unit-length rotations, accurate to a few ULP. The rotation of the
 /// result drifts from unit length by a few ULP per composition; renormalize it
-/// with `quat_normalize` after long chains.
+/// with [`quat_normalize`](nibe_gpu::transforms::quaternion::quat_normalize)
+/// after long chains.
 @must_use
 public fn similarity_compose(a: Similarity, b: Similarity) -> Similarity {
     return Similarity(
@@ -152,8 +156,8 @@ public fn affine_rows_point(rows: mat3x4f, p: vec3f) -> vec3f {
 /// Returns the direction or offset `v` transformed by the packed affine `rows`,
 /// without the translation.
 ///
-/// For normals under a transform that is not a rotation, use `transform_normal`
-/// with the linear part instead.
+/// For normals under a transform that is not a rotation, use
+/// [`transform_normal`] with the linear part instead.
 @must_use
 public fn affine_rows_vector(rows: mat3x4f, v: vec3f) -> vec3f {
     return vec4f(v, 0.0) * rows;
@@ -179,7 +183,7 @@ public fn affine_rows_compose(a: mat3x4f, b: mat3x4f) -> mat3x4f {
 ///
 /// Requires an affine `m` whose top-left 3×3 block is a rotation: orthonormal
 /// columns, accurate to a few ULP. For any other `m`, such as one with scaling,
-/// the result is not its inverse; use `affine_inverse` instead.
+/// the result is not its inverse; use [`affine_inverse`] instead.
 @must_use
 public fn rigid_inverse(m: mat4x4f) -> mat4x4f {
     let rotation = transpose(mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz));
@@ -193,7 +197,8 @@ public fn rigid_inverse(m: mat4x4f) -> mat4x4f {
 
 /// Returns the inverse of the affine matrix `m`.
 ///
-/// Inverts only the top-left 3×3 block, with `inverse_mat3x3f` from
+/// Inverts only the top-left 3×3 block, with
+/// [`inverse_mat3x3f`](nibe_gpu::linalg::matrix::inverse_mat3x3f) from
 /// `nibe_gpu::linalg::matrix`, whose contract applies to that block, and then
 /// the translation. The bottom row of `m` is taken as `(0, 0, 0, 1)`.
 ///
@@ -202,7 +207,7 @@ public fn rigid_inverse(m: mat4x4f) -> mat4x4f {
 /// singular block has large inverse entries that can push it past the `f32`
 /// range.
 ///
-/// For a rotation and translation, `rigid_inverse` is cheaper and more
+/// For a rotation and translation, [`rigid_inverse`] is cheaper and more
 /// accurate.
 @must_use
 public fn affine_inverse(m: mat4x4f) -> mat4x4f {

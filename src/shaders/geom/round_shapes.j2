@@ -25,19 +25,21 @@
 {%- endif %}
 //!
 //! A {{ one }} here is the filled shape, given by its `centre` and `radius`.
-//! `{{ one }}_contains_point` and `{{ many }}_overlap` exclude the edge: a point on
-//! the edge is not contained, and {{ many }} that only touch do not overlap. A
-//! {{ one }} with radius `0` contains nothing. To work with {{ other }}s in
-//! {{ 5 - n }}D, use the functions in `nibe_gpu::geom::{{ other }}`.
+//! [`{{ one }}_contains_point`] and [`{{ many }}_overlap`] exclude the edge: a
+//! point on the edge is not contained, and {{ many }} that only touch do not
+//! overlap. A {{ one }} with radius `0` contains nothing. To work with
+//! {{ other }}s in {{ 5 - n }}D, use the functions in
+//! `nibe_gpu::geom::{{ other }}`.
 //!
 //! - **Integer geometry:** coordinates and radii use the same grid units.
 //!   Results are exact for every input.
-//!   `{{ one }}_point_side` and `{{ many }}_gap_sign` also tell touching apart from
-//!   overlap or separation; they are `i32` only, because rounding makes that
+//!   [`{{ one }}_point_side`] and [`{{ many }}_gap_sign`] also tell touching
+//!   apart from overlap or separation; they are `i32` only, because rounding
+//!   makes that
 //!   distinction unreliable for floats.
 //! - **Floating-point geometry:** the radius must not be negative.
 //!   Results near the edge can go either way, and may differ between
-//!   invocations. `{{ one }}_ray_interval` is `f32` only.
+//!   invocations. [`{{ one }}_ray_interval`] is `f32` only.
 //!
 //! **Placing objects without overlap.** When parallel invocations must agree
 //! on which objects overlap, use the `i32` versions. All callers making shared
@@ -51,13 +53,16 @@
 //! Unresolved ties can cause overlapping candidates to both be kept or both be
 //! rejected.
 //!
-//! For example, compare `rank / weight` with `cmp_ratio_u32` from
+//! For example, compare `rank / weight` with
+//! [`cmp_ratio_u32`](nibe_gpu::math::integer::order::cmp_ratio_u32) from
 //! `nibe_gpu::math::integer::order`, giving the smaller ratio priority. When
-//! ratios are equal, use `cmp_lexicographic_{{ v }}` from the same module to
-//! order candidates by their cell coordinates. It checks `x` first, then each
-//! remaining coordinate in order. The first difference decides the order.
-//! Cells resolve every tie if each holds at most one candidate. Otherwise,
-//! also compare a unique value such as the candidate’s index within its cell.
+//! ratios are equal, use
+//! [`cmp_lexicographic_{{ v }}`](nibe_gpu::math::integer::order::cmp_lexicographic_{{ v }})
+//! from the same module to order candidates by their cell coordinates. It
+//! checks `x` first, then each remaining coordinate in order. The first
+//! difference decides the order. Cells resolve every tie if each holds at
+//! most one candidate. Otherwise, also compare a unique value such as the
+//! candidate’s index within its cell.
 //!
 //! This example assumes at most one candidate per cell. It checks whether
 //! `b` has priority over `a` and overlaps it; the caller still tracks which
@@ -126,7 +131,7 @@ fn distance_squared_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> U128 {
 /// The gap is the distance between `centre_a` and `centre_b`, minus
 /// `radius_a + radius_b`; only its sign is returned. Use
 /// `{{ many }}_gap_sign_{{ t.name }}(...) <= 0i` to count touching as overlap, or
-/// `{{ many }}_overlap_{{ t.name }}` to exclude it. Two {{ many }} of radius `0` at the
+/// [`{{ many }}_overlap_{{ t.name }}`] to exclude it. Two {{ many }} of radius `0` at the
 /// same centre touch.
 ///
 /// The result is exact for every input, including centres at opposite ends of
@@ -146,7 +151,7 @@ public fn {{ many }}_gap_sign_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: u32
 /// `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
 ///
 /// Use `{{ one }}_point_side_{{ t.name }}(...) <= 0i` to count the edge as inside,
-/// or `{{ one }}_contains_point_{{ t.name }}` to exclude it. With a radius of `0`,
+/// or [`{{ one }}_contains_point_{{ t.name }}`] to exclude it. With a radius of `0`,
 /// the centre is on the edge and every other point is outside.
 ///
 /// The result is exact for every input.
@@ -163,7 +168,7 @@ public fn {{ one }}_point_side_{{ t.name }}(centre: {{ t.wgsl }}, radius: u32, p
 /// only touch do not overlap, so two {{ many }} of radius `0` never do.
 ///
 {% if integer -%}
-/// The result is exact for every input. Use `{{ many }}_gap_sign_{{ t.name }}` to tell
+/// The result is exact for every input. Use [`{{ many }}_gap_sign_{{ t.name }}`] to tell
 /// touching {{ many }} from separated ones.
 {%- else -%}
 /// Requires radii that are not negative. {{ Many }} that touch, or nearly touch,
@@ -187,7 +192,7 @@ public fn {{ many }}_overlap_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: {{ r
 /// of `0` contains no point.
 ///
 {% if integer -%}
-/// The result is exact for every input. Use `{{ one }}_point_side_{{ t.name }}` to tell
+/// The result is exact for every input. Use [`{{ one }}_point_side_{{ t.name }}`] to tell
 /// points on the edge from points outside.
 {%- else -%}
 /// Requires a radius that is not negative. Points on or near the edge may be
@@ -251,8 +256,10 @@ public fn {{ one }}_overlaps_box_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r
 {%- endif %}
 {%- if not integer %}
 ///
-/// Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
-/// `nibe_gpu::spatial::grid` to find the grid cells the {{ one }} touches.
+/// Pass the corners to
+/// [`grid_cell_range`](nibe_gpu::spatial::grid::grid_cell_range) or
+/// [`unbounded_grid_cell_range`](nibe_gpu::spatial::grid::unbounded_grid_cell_range)
+/// in `nibe_gpu::spatial::grid` to find the grid cells the {{ one }} touches.
 {%- endif %}
 ///
 {{ variant(one ~ "_bounds", type=t) }}
@@ -279,7 +286,7 @@ public fn {{ one }}_bounds_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}) -
 /// and `radius`, limited to `t_min` to `t_max`.
 ///
 /// The ray hits when `t_enter <= t_exit`. This counts the edge as inside,
-/// matching `box_ray_interval` in
+/// matching [`box_ray_interval`](nibe_gpu::geom::box::box_ray_interval) in
 /// `nibe_gpu::geom::box`:
 ///
 /// - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.

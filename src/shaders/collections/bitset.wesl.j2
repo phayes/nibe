@@ -14,21 +14,25 @@
 //! ### Lay out a bitset
 //!
 //! Number the bits from `0` to `bits - 1`. Each `u32` word holds 32 bits,
-//! starting with its least significant bit. Allocate `bitset_word_count(bits)`
+//! starting with its least significant bit. Allocate
+//! [`bitset_word_count(bits)`](nibe_gpu::collections::bitset::bitset_word_count)
 //! words, or four times that many bytes. For example, 70 bits need three words
 //! (12 bytes): two full words and the low six bits of the third word.
 //!
 //! A bitset can occupy part of a larger array. Pass its starting word index as
 //! `first_word`; bit indices remain relative to the bitset. For example, bit 37
 //! of a bitset starting at word 10 is in array element 11, at bit position 5.
-//! `bitset_word_index(10u, 37u)` returns `11u`, and `bitset_mask(37u)` returns
+//! [`bitset_word_index(10u, 37u)`](nibe_gpu::collections::bitset::bitset_word_index)
+//! returns `11u`, and
+//! [`bitset_mask(37u)`](nibe_gpu::collections::bitset::bitset_mask) returns
 //! `0x20u`.
 //!
 //! Use `u32` words when one invocation owns the data or when all accesses are
 //! reads. Use `atomic<u32>` words for concurrent updates, even if invocations
 //! change different bits: two bits can share the same word. Initialize the
 //! words to zero for an empty set. For an initially full set, use
-//! `bitset_valid_mask(bits, w)` for each word `w`, counted from the bitset's
+//! [`bitset_valid_mask(bits, w)`](nibe_gpu::collections::bitset::bitset_valid_mask)
+//! for each word `w`, counted from the bitset's
 //! first word.
 //!
 //! Keep bit indices below `bits`, and ensure the whole word range fits in the
@@ -37,8 +41,10 @@
 //!
 //! ### Read and change individual bits
 //!
-//! Load the word at `bitset_word_index(first_word, bit)`, then use
-//! `bitset_test(word, bit)` to read the flag. Set it with `| bitset_mask(bit)`
+//! Load the word at
+//! [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index),
+//! then use [`bitset_test(word, bit)`](nibe_gpu::collections::bitset::bitset_test)
+//! to read the flag. Set it with `| bitset_mask(bit)`
 //! and clear it with `& ~bitset_mask(bit)`.
 //!
 //! This local bitset starts empty, adds item 37, checks it, then removes it:
@@ -61,7 +67,8 @@
 //!
 //! To update shared flags with your own buffer accesses, use the word helpers
 //! with WGSL's atomic builtins. This is equivalent to
-//! `bitset_try_set` in `nibe_gpu::collections::device::bitset`:
+//! [`bitset_try_set`](nibe_gpu::collections::device::bitset::bitset_try_set) in
+//! `nibe_gpu::collections::device::bitset`:
 //!
 //! ```wesl
 //! import nibe_gpu::collections::bitset::{
@@ -83,15 +90,18 @@
 //!
 //! ### Search within a word
 //!
-//! `bitset_first_clear(word)` finds the lowest clear bit in a loaded word.
+//! [`bitset_first_clear(word)`](nibe_gpu::collections::bitset::bitset_first_clear)
+//! finds the lowest clear bit in a loaded word.
 //! Its result is a position from 0 to 31, or `32u` if the word is full. To
-//! restrict the search, use `bitset_first_clear_in(word, candidates)`, where
+//! restrict the search, use
+//! [`bitset_first_clear_in(word, candidates)`](nibe_gpu::collections::bitset::bitset_first_clear_in), where
 //! each set bit of `candidates` marks a permitted position. These helpers
 //! inspect a value and leave allocation to the caller.
 //!
 //! For example, the last word of a 70-bit set has only six valid positions.
 //! If it contains `0x0fu`, then
-//! `bitset_first_clear_in(0x0fu, bitset_valid_mask(70u, 2u))` returns `4u`.
+//! [`bitset_first_clear_in(0x0fu, bitset_valid_mask(70u, 2u))`](nibe_gpu::collections::bitset::bitset_first_clear_in)
+//! returns `4u`.
 //! That is bit `2u * 32u + 4u`, or 68, in the bitset. Masking the candidates
 //! prevents a search from selecting one of the word's unused high bits.
 //!
@@ -123,7 +133,7 @@ public fn bitset_mask(bit: u32) -> u32 {
 }
 
 /// Returns whether bit `bit` is set in `word`, the word you loaded from
-/// `bitset_word_index(first_word, bit)`.
+/// [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index).
 ///
 /// Only `bit % 32` is used to pick the bit; the bitset's length is not checked.
 @must_use
@@ -137,8 +147,9 @@ public fn bitset_test(word: u32, bit: u32) -> bool {
 /// To turn a position in word `w` of the bitset (counting from its first word)
 /// into a bit index, use `w * 32 + position`; check it against the bitset's
 /// length, since the last word can have unused bits, or use
-/// `bitset_first_clear_in` with `bitset_valid_mask`. To claim the bit, call
-/// `atomicOr` with `bitset_mask(position)` and keep it only if the returned
+/// [`bitset_first_clear_in`] with [`bitset_valid_mask`]. To claim the bit, call
+/// `atomicOr` with
+/// [`bitset_mask(position)`](nibe_gpu::collections::bitset::bitset_mask) and keep it only if the returned
 /// word had that bit clear.
 @must_use
 public fn bitset_first_clear(word: u32) -> u32 {
@@ -149,7 +160,7 @@ public fn bitset_first_clear(word: u32) -> u32 {
 /// `word` and set in `candidates`, or `32` when there is none.
 ///
 /// Use `candidates` to limit the search, for example to the bits
-/// `bitset_valid_mask` returns, or to bits another bitset marks as allowed.
+/// [`bitset_valid_mask`] returns, or to bits another bitset marks as allowed.
 @must_use
 public fn bitset_first_clear_in(word: u32, candidates: u32) -> u32 {
     return countTrailingZeros(~word & candidates);

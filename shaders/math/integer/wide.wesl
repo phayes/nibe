@@ -8,9 +8,9 @@
 //!
 //! ### Word-level helpers
 //!
-//! - `mul_hi` returns only the high 32 bits of a 32-bit product. Vectors are supported here;
+//! - [`mul_hi`] returns only the high 32 bits of a 32-bit product. Vectors are supported here;
 //!   combine it with WGSL's own `a * b`, which already gives the low word.
-//! - `add_carry` and `sub_borrow` add or subtract with a [carry or borrow](https://en.wikipedia.org/wiki/Carry_%28arithmetic%29) word, so multi-word
+//! - [`add_carry`] and [`sub_borrow`] add or subtract with a [carry or borrow](https://en.wikipedia.org/wiki/Carry_%28arithmetic%29) word, so multi-word
 //!   numbers can be processed one 32-bit word at a time, least significant word first. Their
 //!   result is `vec2u(word, carry)`, where `y` is the carry or borrow count to pass to the
 //!   next word.
@@ -19,17 +19,18 @@
 //!
 //! WGSL has no integer type wider than 32 bits, so this module defines its own:
 //!
-//! - `U64` and `I64` hold unsigned and signed 64-bit numbers in a `vec2u`.
-//! - `U128` and `I128` hold unsigned and signed 128-bit numbers in a `vec4u`.
-//! - `I192` holds a signed 192-bit number, the product of an `I128` and an `I64`.
+//! - [`U64`] and [`I64`] hold unsigned and signed 64-bit numbers in a `vec2u`.
+//! - [`U128`] and [`I128`] hold unsigned and signed 128-bit numbers in a `vec4u`.
+//! - [`I192`] holds a signed 192-bit number, the product of an `I128` and an `I64`.
 //!
 //! Words are stored least significant first: `words.x` holds bits 0 to 31. Signed numbers use
 //! [two's complement](https://en.wikipedia.org/wiki/Two%27s_complement), so the sign is the top bit of the last word.
 //!
 //! The types keep signed and unsigned numbers apart, and keep wide numbers apart from other
 //! `vec2u` and `vec4u` values. Build one from its words with a constructor, such as
-//! `U64(vec2u(low, high))`, and read the words back with `.words`. Building a signed type from an
-//! unsigned one's words, such as `I64(value.words)`, reinterprets the same bits.
+//! [`U64(vec2u(low, high))`](nibe_gpu::math::integer::wide::U64), and read the words back with
+//! `.words`. Building a signed type from an unsigned one's words, such as
+//! [`I64(value.words)`](nibe_gpu::math::integer::wide::I64), reinterprets the same bits.
 //!
 //! WGSL operators, `select`, and `==` don't work on these types. Use the functions below, or
 //! apply WGSL operations to `.words`, for example `all(a.words == b.words)` to test equality.
@@ -37,13 +38,13 @@
 //!
 //! ### Wide integer arithmetic
 //!
-//! - `mul_wide` returns the full product of two 32-bit or two 64-bit numbers, in a type twice as
-//!   wide. `add_wide_u32` returns the full sum of two `u32` values.
+//! - [`mul_wide`] returns the full product of two 32-bit or two 64-bit numbers, in a type twice as
+//!   wide. [`add_wide_u32`] returns the full sum of two `u32` values.
 //! - `add`, `sub`, `neg`, and the 64-bit `mul` wrap around, as WGSL's 32-bit operators do.
 //! - `cmp` and `sign` return `-1`, `0`, or `1`.
-//! - `count_leading_zeros_u64` counts zeros before the first `1` in a 64-bit number's
+//! - [`count_leading_zeros_u64`] counts zeros before the first `1` in a 64-bit number's
 //!   binary representation, starting at the most significant bit.
-//! - `u64_from_u32`, `i64_from_i32`, `u128_from_u64`, and `i128_from_i64` widen a number
+//! - [`u64_from_u32`], [`i64_from_i32`], [`u128_from_u64`], and [`i128_from_i64`] widen a number
 //!   to the next size, keeping its value.
 //!
 //! For example, this returns the sign of `a * b - c * d` exactly for every `i32` input. The
@@ -250,7 +251,7 @@
 ///
 /// To add multi-word numbers, call this once per word, least significant first, passing
 /// each call's `carry_out` as the next call's `carry_in`, and `0` for the first word.
-/// Use `add_wide_u32` for the full sum of two `u32` values as a `U64`.
+/// Use [`add_wide_u32`] for the full sum of two `u32` values as a [`U64`].
 ///
 /// `carry_out` is `0` or `1` when `carry_in` is `0` or `1`, and at most `2` for larger
 /// `carry_in` values.
@@ -317,7 +318,7 @@ public struct I128 {
     words: vec4u,
 }
 
-/// A signed 192-bit integer, wide enough for the product of an `I128` and an `I64`.
+/// A signed 192-bit integer, wide enough for the product of an [`I128`] and an [`I64`].
 ///
 /// Negative numbers use two's complement.
 public struct I192 {
@@ -417,7 +418,7 @@ fn cmp_below_128(top: i32, a: vec4u, b: vec4u) -> i32 {
     return select(y, cmp_word_u32(a.x, b.x), y == 0i);
 }
 
-/// Returns the full product `a * b` as a `U64`.
+/// Returns the full product `a * b` as a [`U64`].
 ///
 /// The low word equals WGSL's `a * b`.
 ///
@@ -427,10 +428,10 @@ fn cmp_below_128(top: i32, a: vec4u, b: vec4u) -> i32 {
     return U64(mul_wide_words_32(a, b));
 }
 
-/// Returns the full product `a * b` as an `I64`.
+/// Returns the full product `a * b` as an [`I64`].
 ///
 /// The words hold raw bits: the low word has the same bits as WGSL's `a * b`, and
-/// `bitcast<i32>(result.words.y)` is negative exactly when the product is. Use `sign_i64` to
+/// `bitcast<i32>(result.words.y)` is negative exactly when the product is. Use [`sign_i64`] to
 /// read the sign directly. For example, `-1 * 1` returns `I64(vec2u(0xFFFFFFFFu, 0xFFFFFFFFu))`,
 /// the 64-bit pattern of `-1`.
 ///
@@ -442,31 +443,31 @@ fn cmp_below_128(top: i32, a: vec4u, b: vec4u) -> i32 {
     return I64(vec2u(lo, bitcast<u32>(mul_hi_i32(a, b))));
 }
 
-/// Returns the full sum `a + b` as a `U64`. The high word is `0` or `1`.
+/// Returns the full sum `a + b` as a [`U64`]. The high word is `0` or `1`.
 ///
 @must_use public fn add_wide_u32(a: u32, b: u32) -> U64 {
     return U64(add_carry_u32(a, b, 0u));
 }
 
-/// Returns `value` as a `U64`.
+/// Returns `value` as a [`U64`].
 ///
 @must_use public fn u64_from_u32(value: u32) -> U64 {
     return U64(vec2u(value, 0u));
 }
 
-/// Returns `value` as an `I64`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
+/// Returns `value` as an [`I64`], [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 ///
 @must_use public fn i64_from_i32(value: i32) -> I64 {
     return I64(vec2u(bitcast<u32>(value), select(0u, 0xFFFFFFFFu, value < 0i)));
 }
 
-/// Returns `value` as a `U128`.
+/// Returns `value` as a [`U128`].
 ///
 @must_use public fn u128_from_u64(value: U64) -> U128 {
     return U128(vec4u(value.words, 0u, 0u));
 }
 
-/// Returns `value` as an `I128`, [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
+/// Returns `value` as an [`I128`], [sign-extended](https://en.wikipedia.org/wiki/Sign_extension).
 ///
 @must_use public fn i128_from_i64(value: I64) -> I128 {
     let extension = select(0u, 0xFFFFFFFFu, bitcast<i32>(value.words.y) < 0i);
@@ -491,7 +492,7 @@ fn cmp_below_128(top: i32, a: vec4u, b: vec4u) -> i32 {
 
 /// Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
 ///
-/// Use `mul_wide_u64` for the full 128-bit product.
+/// Use [`mul_wide_u64`] for the full 128-bit product.
 ///
 @must_use public fn mul_u64(a: U64, b: U64) -> U64 {
     // Two's-complement multiplication keeps the same low bits as unsigned multiplication.
@@ -544,7 +545,7 @@ fn cmp_below_128(top: i32, a: vec4u, b: vec4u) -> i32 {
 
 /// Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
 ///
-/// Use `mul_wide_i64` for the full 128-bit product.
+/// Use [`mul_wide_i64`] for the full 128-bit product.
 ///
 @must_use public fn mul_i64(a: I64, b: I64) -> I64 {
     // Two's-complement multiplication keeps the same low bits as unsigned multiplication.

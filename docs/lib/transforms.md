@@ -10,7 +10,7 @@
 [scale–rotation–translation transform](https://en.wikipedia.org/wiki/Similarity_%28geometry%29), packed 3×4 rows, inverses of 4×4
 affine matrices, and the normal transform.
 
-A `Similarity` scales uniformly, then rotates by a [quaternion](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation) (XYZW, as in
+A [`Similarity`](transforms.md#transforms-affine--struct-similarity) scales uniformly, then rotates by a [quaternion](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation) (XYZW, as in
 `nibe_gpu::transforms::quaternion`), then translates. Composing two gives another
 `Similarity`, and so does inverting one, so instance data can stay in this
 32-byte form all the way to the vertex shader.
@@ -90,11 +90,12 @@ Fields:
 
 ### affine_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L212" title="View the first implementation of affine_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L217" title="View the first implementation of affine_inverse on GitHub">Source</a></p>
 
 Returns the inverse of the affine matrix `m`.
 
-Inverts only the top-left 3×3 block, with `inverse_mat3x3f` from
+Inverts only the top-left 3×3 block, with
+[`inverse_mat3x3f`](linalg.md#linalg-matrix--fn-inverse_mat3x3f) from
 `nibe_gpu::linalg::matrix`, whose contract applies to that block, and then
 the translation. The bottom row of `m` is taken as `(0, 0, 0, 1)`.
 
@@ -103,7 +104,7 @@ translation, to be finite, including each product and partial sum. A nearly
 singular block has large inverse entries that can push it past the `f32`
 range.
 
-For a rotation and translation, `rigid_inverse` is cheaper and more
+For a rotation and translation, [`rigid_inverse`](transforms.md#transforms-affine--fn-rigid_inverse) is cheaper and more
 accurate.
 
 <div class="nibe-variants" data-family="affine_inverse" data-axes="">
@@ -112,7 +113,7 @@ accurate.
 
 #### `nibe_gpu::transforms::affine::affine_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L212" title="View affine_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L217" title="View affine_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -127,7 +128,7 @@ public fn affine_inverse(m: mat4x4f) -> mat4x4f
 
 ### affine_rows_compose
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L168" title="View the first implementation of affine_rows_compose on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L172" title="View the first implementation of affine_rows_compose on GitHub">Source</a></p>
 
 Returns the packed rows of the transform that applies `b` first and then
 `a`, both given as packed rows.
@@ -141,7 +142,7 @@ up to rounding.
 
 #### `nibe_gpu::transforms::affine::affine_rows_compose`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L168" title="View affine_rows_compose on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L172" title="View affine_rows_compose on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -156,7 +157,7 @@ public fn affine_rows_compose(a: mat3x4f, b: mat3x4f) -> mat3x4f
 
 ### affine_rows_from_mat4
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L126" title="View the first implementation of affine_rows_from_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L130" title="View the first implementation of affine_rows_from_mat4 on GitHub">Source</a></p>
 
 Returns the packed rows of the affine matrix `m`: its top three rows, as the
 columns of a `mat3x4f`.
@@ -169,7 +170,7 @@ The bottom row of `m` is ignored.
 
 #### `nibe_gpu::transforms::affine::affine_rows_from_mat4`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L126" title="View affine_rows_from_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L130" title="View affine_rows_from_mat4 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -184,7 +185,7 @@ public fn affine_rows_from_mat4(m: mat4x4f) -> mat3x4f
 
 ### affine_rows_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L150" title="View the first implementation of affine_rows_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L154" title="View the first implementation of affine_rows_point on GitHub">Source</a></p>
 
 Returns the point `p` transformed by the packed affine `rows`, including the
 translation.
@@ -197,7 +198,7 @@ Equals `(affine_rows_to_mat4(rows) * vec4f(p, 1.0)).xyz` up to rounding.
 
 #### `nibe_gpu::transforms::affine::affine_rows_point`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L150" title="View affine_rows_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L154" title="View affine_rows_point on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -212,7 +213,7 @@ public fn affine_rows_point(rows: mat3x4f, p: vec3f) -> vec3f
 
 ### affine_rows_to_mat4
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L136" title="View the first implementation of affine_rows_to_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L140" title="View the first implementation of affine_rows_to_mat4 on GitHub">Source</a></p>
 
 Returns the 4×4 affine matrix whose top three rows are the packed `rows`,
 with `(0, 0, 0, 1)` as its bottom row.
@@ -223,7 +224,7 @@ with `(0, 0, 0, 1)` as its bottom row.
 
 #### `nibe_gpu::transforms::affine::affine_rows_to_mat4`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L136" title="View affine_rows_to_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L140" title="View affine_rows_to_mat4 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -238,13 +239,13 @@ public fn affine_rows_to_mat4(rows: mat3x4f) -> mat4x4f
 
 ### affine_rows_vector
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L159" title="View the first implementation of affine_rows_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L163" title="View the first implementation of affine_rows_vector on GitHub">Source</a></p>
 
 Returns the direction or offset `v` transformed by the packed affine `rows`,
 without the translation.
 
-For normals under a transform that is not a rotation, use `transform_normal`
-with the linear part instead.
+For normals under a transform that is not a rotation, use
+[`transform_normal`](transforms.md#transforms-affine--fn-transform_normal) with the linear part instead.
 
 <div class="nibe-variants" data-family="affine_rows_vector" data-axes="">
 
@@ -252,7 +253,7 @@ with the linear part instead.
 
 #### `nibe_gpu::transforms::affine::affine_rows_vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L159" title="View affine_rows_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L163" title="View affine_rows_vector on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -267,7 +268,7 @@ public fn affine_rows_vector(rows: mat3x4f, v: vec3f) -> vec3f
 
 ### rigid_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L183" title="View the first implementation of rigid_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L187" title="View the first implementation of rigid_inverse on GitHub">Source</a></p>
 
 Returns the inverse of the rigid transform `m`: a rotation followed by a
 translation.
@@ -277,7 +278,7 @@ view matrix.
 
 Requires an affine `m` whose top-left 3×3 block is a rotation: orthonormal
 columns, accurate to a few ULP. For any other `m`, such as one with scaling,
-the result is not its inverse; use `affine_inverse` instead.
+the result is not its inverse; use [`affine_inverse`](transforms.md#transforms-affine--fn-affine_inverse) instead.
 
 <div class="nibe-variants" data-family="rigid_inverse" data-axes="">
 
@@ -285,7 +286,7 @@ the result is not its inverse; use `affine_inverse` instead.
 
 #### `nibe_gpu::transforms::affine::rigid_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L183" title="View rigid_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L187" title="View rigid_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -300,17 +301,20 @@ public fn rigid_inverse(m: mat4x4f) -> mat4x4f
 
 ### similarity_compose
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L85" title="View the first implementation of similarity_compose on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L89" title="View the first implementation of similarity_compose on GitHub">Source</a></p>
 
 Returns the transform that applies `b` first and then `a`.
 
-`similarity_point(similarity_compose(a, b), p)` equals
-`similarity_point(a, similarity_point(b, p))` up to rounding, matching the
-order of `quat_mul` and of matrix products.
+[`similarity_point(similarity_compose(a, b), p)`](transforms.md#transforms-affine--fn-similarity_point)
+equals `similarity_point(a, similarity_point(b, p))` up to rounding,
+matching the order of
+[`quat_mul`](transforms.md#transforms-quaternion--fn-quat_mul) and of matrix
+products.
 
 Requires unit-length rotations, accurate to a few ULP. The rotation of the
 result drifts from unit length by a few ULP per composition; renormalize it
-with `quat_normalize` after long chains.
+with [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize)
+after long chains.
 
 <div class="nibe-variants" data-family="similarity_compose" data-axes="">
 
@@ -318,7 +322,7 @@ with `quat_normalize` after long chains.
 
 #### `nibe_gpu::transforms::affine::similarity_compose`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L85" title="View similarity_compose on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L89" title="View similarity_compose on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -333,7 +337,7 @@ public fn similarity_compose(a: Similarity, b: Similarity) -> Similarity
 
 ### similarity_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L98" title="View the first implementation of similarity_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L102" title="View the first implementation of similarity_inverse on GitHub">Source</a></p>
 
 Returns the inverse of `s`, so that composing the two in either order gives
 the identity transform.
@@ -347,7 +351,7 @@ scale.
 
 #### `nibe_gpu::transforms::affine::similarity_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L98" title="View similarity_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L102" title="View similarity_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -390,7 +394,7 @@ public fn similarity_point(s: Similarity, p: vec3f) -> vec3f
 
 ### similarity_to_mat4
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L112" title="View the first implementation of similarity_to_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L116" title="View the first implementation of similarity_to_mat4 on GitHub">Source</a></p>
 
 Returns the 4×4 affine matrix of `s`: `m * vec4f(p, 1.0)` equals
 `vec4f(similarity_point(s, p), 1.0)` up to rounding.
@@ -403,7 +407,7 @@ Requires a unit-length `s.rotation`, accurate to a few ULP.
 
 #### `nibe_gpu::transforms::affine::similarity_to_mat4`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L112" title="View similarity_to_mat4 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L116" title="View similarity_to_mat4 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -418,10 +422,11 @@ public fn similarity_to_mat4(s: Similarity) -> mat4x4f
 
 ### similarity_vector
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L72" title="View the first implementation of similarity_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L73" title="View the first implementation of similarity_vector on GitHub">Source</a></p>
 
 Returns the direction or offset `v` transformed by `s`, without the
-translation: `quat_rotate(s.rotation, v * s.scale)`.
+translation:
+[`quat_rotate(s.rotation, v * s.scale)`](transforms.md#transforms-quaternion--fn-quat_rotate).
 
 For a unit normal, rotate by `s.rotation` alone: a uniform scale does not
 change normal directions. A negative scale reverses directions, so negate
@@ -435,7 +440,7 @@ Requires a unit-length `s.rotation`, accurate to a few ULP.
 
 #### `nibe_gpu::transforms::affine::similarity_vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L72" title="View similarity_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L73" title="View similarity_vector on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -450,7 +455,7 @@ public fn similarity_vector(s: Similarity, v: vec3f) -> vec3f
 
 ### transform_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L258" title="View the first implementation of transform_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L263" title="View the first implementation of transform_normal on GitHub">Source</a></p>
 
 Returns the unit normal of a surface after the linear transform `m`, given
 its normal `n` before it.
@@ -489,7 +494,7 @@ so the opposite normal comes back. See
 
 #### `nibe_gpu::transforms::affine::transform_normal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L258" title="View transform_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L263" title="View transform_normal on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -517,8 +522,9 @@ Both systems follow the library's +y-up convention:
 - In both, `azimuth` is the angle about +y, from -π to π. It is 0 toward
   +x and increases counter-clockwise when viewed from above, so π/2 is
   toward -z. The horizontal direction at azimuth `a` is +x rotated by `a`
-  about +y, as `rotate_axis_angle` in `nibe_gpu::transforms::rotation`
-  turns it.
+  about +y, as
+  [`rotate_axis_angle`](transforms.md#transforms-rotation--fn-rotate_axis_angle)
+  in `nibe_gpu::transforms::rotation` turns it.
 
 Some libraries, such as three.js and GLM, put azimuth 0 at +z and increase
 it toward +x. Subtract π/2 from such an azimuth, and wrap the result into
@@ -526,12 +532,16 @@ it toward +x. Subtract π/2 from such an azimuth, and wrap the result into
 
 Angles are in [radians](https://en.wikipedia.org/wiki/Radian). The spherical azimuth equals the cylindrical one for
 the same point. Conventions with the pole on +z, such as the textbook
-formulas or `sphere_direction_vec3f` in `nibe_gpu::rand::sample`, need their
+formulas or
+[`sphere_direction_vec3f`](rand.md#rand-sample--fn-sphere_direction_vec3f)
+in `nibe_gpu::rand::sample`, need their
 points rotated first, as the [geometry conventions](../contributing/writing_shaders.md#follow-the-geometry-conventions)
 describe.
 
-For 2D polar coordinates, use the builtin `length` with `complex_arg` and
-`complex_from_polar` from `nibe_gpu::math::complex`.
+For 2D polar coordinates, use the builtin `length` with
+[`complex_arg`](math.md#math-complex--fn-complex_arg) and
+[`complex_from_polar`](math.md#math-complex--fn-complex_from_polar) from
+`nibe_gpu::math::complex`.
 
 ```wesl
 import nibe_gpu::math::consts::pi;
@@ -551,7 +561,7 @@ fn keep_off_poles(p: vec3f, margin: f32) -> vec3f {
 
 ### cartesian_to_cylindrical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L120" title="View the first implementation of cartesian_to_cylindrical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L127" title="View the first implementation of cartesian_to_cylindrical on GitHub">Source</a></p>
 
 Returns the cylindrical coordinates `vec3f(radius, azimuth, height)` of the
 point `p`.
@@ -571,8 +581,9 @@ of 2^-24 radians.
 That is at most about 2.5e-4 radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled, so the accuracy bound of `complex_arg`, which computes the angles,
-is not guaranteed. See
+enabled, so the accuracy bound of
+[`complex_arg`](math.md#math-complex--fn-complex_arg), which computes the
+angles, is not guaranteed. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="cartesian_to_cylindrical" data-axes="">
@@ -581,7 +592,7 @@ is not guaranteed. See
 
 #### `nibe_gpu::transforms::coordinates::cartesian_to_cylindrical`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L120" title="View cartesian_to_cylindrical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L127" title="View cartesian_to_cylindrical on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -596,7 +607,7 @@ public fn cartesian_to_cylindrical(p: vec3f) -> vec3f
 
 ### cartesian_to_spherical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L71" title="View the first implementation of cartesian_to_spherical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L77" title="View the first implementation of cartesian_to_spherical on GitHub">Source</a></p>
 
 Returns the spherical coordinates `vec3f(radius, polar, azimuth)` of the
 point `p`.
@@ -619,8 +630,9 @@ of 2^-24 radians.
 That is at most about 2.5e-4 radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
-enabled, so the accuracy bound of `complex_arg`, which computes the angles,
-is not guaranteed. See
+enabled, so the accuracy bound of
+[`complex_arg`](math.md#math-complex--fn-complex_arg), which computes the
+angles, is not guaranteed. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="cartesian_to_spherical" data-axes="">
@@ -629,7 +641,7 @@ is not guaranteed. See
 
 #### `nibe_gpu::transforms::coordinates::cartesian_to_spherical`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L71" title="View cartesian_to_spherical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L77" title="View cartesian_to_spherical on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -644,7 +656,7 @@ public fn cartesian_to_spherical(p: vec3f) -> vec3f
 
 ### cylindrical_to_cartesian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L138" title="View the first implementation of cylindrical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L145" title="View the first implementation of cylindrical_to_cartesian on GitHub">Source</a></p>
 
 Returns the Cartesian point at the cylindrical coordinates
 `c = vec3f(radius, azimuth, height)`: `vec3f(radius * cos(azimuth), height,
@@ -658,8 +670,8 @@ azimuth from -π to π. There, the x and z components are within about 2^-11
 times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`.
 Outside that range WGSL gives no bound.
 
-An azimuth of π from `cartesian_to_cylindrical` is the `f32` nearest π,
-which lies just above that range.
+An azimuth of π from [`cartesian_to_cylindrical`](transforms.md#transforms-coordinates--fn-cartesian_to_cylindrical) is the `f32` nearest
+π, which lies just above that range.
 
 <div class="nibe-variants" data-family="cylindrical_to_cartesian" data-axes="">
 
@@ -667,7 +679,7 @@ which lies just above that range.
 
 #### `nibe_gpu::transforms::coordinates::cylindrical_to_cartesian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L138" title="View cylindrical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L145" title="View cylindrical_to_cartesian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -682,7 +694,7 @@ public fn cylindrical_to_cartesian(c: vec3f) -> vec3f
 
 ### spherical_to_cartesian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L94" title="View the first implementation of spherical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L100" title="View the first implementation of spherical_to_cartesian on GitHub">Source</a></p>
 
 Returns the Cartesian point at the spherical coordinates
 `s = vec3f(radius, polar, azimuth)`: `radius * vec3f(sin(polar) *
@@ -696,8 +708,8 @@ Any finite angles are accepted, but the accuracy bound holds only for
 `sin` and `cos`. Outside that range WGSL
 gives no bound.
 
-An angle of π from `cartesian_to_spherical` is the `f32` nearest π, which
-lies just above that range.
+An angle of π from [`cartesian_to_spherical`](transforms.md#transforms-coordinates--fn-cartesian_to_spherical) is the `f32` nearest π,
+which lies just above that range.
 
 <div class="nibe-variants" data-family="spherical_to_cartesian" data-axes="">
 
@@ -705,7 +717,7 @@ lies just above that range.
 
 #### `nibe_gpu::transforms::coordinates::spherical_to_cartesian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L94" title="View spherical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L100" title="View spherical_to_cartesian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -727,10 +739,10 @@ Every function returns a `mat3x3f` whose columns are perpendicular unit
 vectors, so `m * v` takes a vector from frame coordinates to the space of
 the inputs, and `transpose(m) * v` goes the other way. The frames are
 [right-handed](https://en.wikipedia.org/wiki/Right-hand_rule) rotations, with `cross(m[0], m[1])` equal to `m[2]`, except a
-`tangent_frame` with negative handedness, which is mirrored.
+[`tangent_frame`](transforms.md#transforms-frame--fn-tangent_frame) with negative handedness, which is mirrored.
 
 When the second direction is parallel to the first, or shorter than 2^-51
-(about 4.4e-16), the frame functions fall back to `orthonormal_basis`, so
+(about 4.4e-16), the frame functions fall back to [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis), so
 the result is always a valid frame. The fallback is not continuous: frames on either side of it can
 differ by any turn about the first direction.
 
@@ -738,7 +750,7 @@ differ by any turn about the first direction.
 
 ### frame_from_tangent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L93" title="View the first implementation of frame_from_tangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L95" title="View the first implementation of frame_from_tangent on GitHub">Source</a></p>
 
 Returns a right-handed orthonormal frame whose first column is the unit
 vector `tangent` and whose second column points toward `reference`.
@@ -751,15 +763,17 @@ to `tangent`.
 When `reference` is shorter than 2^-51, about 4.4e-16, or within about
 0.056° of `tangent` or `-tangent` (an angle whose sine is below 2^-10), the
 second and third columns are the first two columns of
-`orthonormal_basis(tangent)` instead. Near either bound, rounding decides
-which result is returned.
+[`orthonormal_basis(tangent)`](transforms.md#transforms-frame--fn-orthonormal_basis)
+instead. Near either bound, rounding decides which result is returned.
 
 Requires a unit-length `tangent`, accurate to a few ULP. The columns are
 then unit length and perpendicular to within a few ULP. Outside the fallback
 range, the second column is within about 2^-13 radians of the exact direction.
 
 For frames along a curve that should not twist from one sample to the next,
-see `rotation_minimizing_step` in `nibe_gpu::curve::frame`.
+see
+[`rotation_minimizing_step`](curve.md#curve-frame--fn-rotation_minimizing_step)
+in `nibe_gpu::curve::frame`.
 
 <div class="nibe-variants" data-family="frame_from_tangent" data-axes="">
 
@@ -767,7 +781,7 @@ see `rotation_minimizing_step` in `nibe_gpu::curve::frame`.
 
 #### `nibe_gpu::transforms::frame::frame_from_tangent`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L93" title="View frame_from_tangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L95" title="View frame_from_tangent on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -782,7 +796,7 @@ public fn frame_from_tangent(tangent: vec3f, reference: vec3f) -> mat3x3f
 
 ### look_at_basis
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L148" title="View the first implementation of look_at_basis on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L152" title="View the first implementation of look_at_basis on GitHub">Source</a></p>
 
 Returns the frame of a viewer looking along `forward` with `up` as the
 approximate up direction: columns right, up, and back.
@@ -797,7 +811,7 @@ The up column is the unit vector perpendicular to `forward` in the plane of
 
 When `up` is shorter than 2^-51, about 4.4e-16, or within about 0.056° of
 `forward` or `-forward` (an angle whose sine is below 2^-10), the up and
-right columns are the first two columns of `orthonormal_basis` of the
+right columns are the first two columns of [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis) of the
 forward direction instead.
 
 Requires a `forward` with length of at least 2^-51, about 4.4e-16. The
@@ -809,7 +823,7 @@ columns are unit length and perpendicular to within a few ULP.
 
 #### `nibe_gpu::transforms::frame::look_at_basis`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L148" title="View look_at_basis on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L152" title="View look_at_basis on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -861,7 +875,7 @@ public fn orthonormal_basis(n: vec3f) -> mat3x3f
 
 ### tangent_frame
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L120" title="View the first implementation of tangent_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L124" title="View the first implementation of tangent_frame on GitHub">Source</a></p>
 
 Returns the tangent-space (TBN) frame for a unit `normal` and a glTF-style
 `tangent`: columns tangent, bitangent, and normal.
@@ -876,7 +890,9 @@ the result gives it in the space of `normal`.
 
 When `tangent.xyz` is shorter than 2^-51, about 4.4e-16, or within about
 0.056° of `normal` or `-normal` (an angle whose sine is below 2^-10), the
-tangent is the first column of `orthonormal_basis(normal)` instead.
+tangent is the first column of
+[`orthonormal_basis(normal)`](transforms.md#transforms-frame--fn-orthonormal_basis)
+instead.
 
 Requires a unit-length `normal`, accurate to a few ULP. The columns are unit
 length and perpendicular to within a few ULP. With a negative `w` the frame
@@ -888,7 +904,7 @@ is left-handed.
 
 #### `nibe_gpu::transforms::frame::tangent_frame`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L120" title="View tangent_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L124" title="View tangent_frame on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -982,7 +998,7 @@ perspective or orthographic.
 
 Requires a `clip_from_view` built by one of this module's constructors,
 within its documented ranges, and a `depth` from 0 to 1. For
-`perspective_matrix_infinite_reversed`, depth 0 is infinitely far, so the
+[`perspective_matrix_infinite_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_infinite_reversed), depth 0 is infinitely far, so the
 depth must be above 0: at least `near` divided by the largest distance
 wanted. The result is not specified elsewhere. For
 standard perspective depth, depths near 1 lose most of their precision, so
@@ -1013,7 +1029,7 @@ public fn linear_depth(clip_from_view: mat4x4f, depth: f32) -> f32
 
 Returns the screen-space motion of a point from its clip position
 `previous_clip` in the last frame to `clip` in this one, as a UV
-displacement: the difference of `clip_to_uv` of the two, with y down.
+displacement: the difference of [`clip_to_uv`](transforms.md#transforms-projection--fn-clip_to_uv) of the two, with y down.
 
 Use unjittered clip positions from each frame's own view and projection, so
 that camera jitter for temporal antialiasing does not count as motion.
@@ -1114,8 +1130,8 @@ viewport's width divided by its height. `near` and `far` are the distances
 to the clipping planes, in front of the camera.
 
 Standard depth loses precision quickly with distance. Prefer
-`perspective_matrix_reversed` or `perspective_matrix_infinite_reversed` when
-the depth buffer is `f32`, and always for large `far / near` ratios.
+[`perspective_matrix_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_reversed) or [`perspective_matrix_infinite_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_infinite_reversed)
+when the depth buffer is `f32`, and always for large `far / near` ratios.
 
 Requires `fov_y` from 2^-8 to π - 2^-8 radians, about 0.22° to 179.78°, so
 that `sin` and `cos` of half of it stay above their WGSL error bound and
@@ -1134,7 +1150,7 @@ For exact scales, build the matrix on the host.
 
 Also requires `far / near` no larger than 2^16, about 65536. The depth
 scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
-`near / far` after rounding: `linear_depth` near the far plane loses
+`near / far` after rounding: [`linear_depth`](transforms.md#transforms-projection--fn-linear_depth) near the far plane loses
 accuracy as the ratio grows, and at about 2^24 it divides by zero. Within
 the limit, `linear_depth` at the far plane has a relative error of up to
 about `far / near` times 2^-23, about 0.8% at the limit.
@@ -1291,13 +1307,14 @@ positive angle turns counter-clockwise when viewed from the tip of `axis`
 looking toward the origin. For example, a quarter turn about +z takes +x
 to +y. `q` and `-q` describe the same rotation.
 
-`quat_mul(a, b)` is the [Hamilton product](https://en.wikipedia.org/wiki/Quaternion#Hamilton_product): rotating by it rotates by `b`
-first, then by `a`, matching matrix order (`quat_to_mat3(quat_mul(a, b))`
+[`quat_mul(a, b)`](transforms.md#transforms-quaternion--fn-quat_mul) is the [Hamilton product](https://en.wikipedia.org/wiki/Quaternion#Hamilton_product): rotating by it rotates by `b`
+first, then by `a`, matching matrix order
+([`quat_to_mat3(quat_mul(a, b))`](transforms.md#transforms-quaternion--fn-quat_to_mat3)
 equals `quat_to_mat3(a) * quat_to_mat3(b)`).
 
 Functions that rotate or convert expect unit quaternions, accurate to a few
 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Products and interpolations of unit quaternions drift from unit length
-as rounding accumulates; `quat_normalize` restores it.
+as rounding accumulates; [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize) restores it.
 
 ```wesl
 import nibe_gpu::transforms::quaternion::{quat_from_axis_angle, quat_mul, quat_rotate};
@@ -1330,7 +1347,7 @@ The identity rotation, `vec4f(0.0, 0.0, 0.0, 1.0)`.
 
 ### AxisAngle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L39" title="View the first implementation of AxisAngle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L40" title="View the first implementation of AxisAngle on GitHub">Source</a></p>
 
 A rotation given as a unit axis and an angle in radians.
 
@@ -1340,7 +1357,7 @@ A rotation given as a unit axis and an angle in radians.
 
 #### `nibe_gpu::transforms::quaternion::AxisAngle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L39" title="View AxisAngle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L40" title="View AxisAngle on GitHub">Source</a></p>
 
 ```wgsl
 public struct AxisAngle {
@@ -1367,7 +1384,7 @@ Fields:
 
 ### quat_conjugate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L92" title="View the first implementation of quat_conjugate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L95" title="View the first implementation of quat_conjugate on GitHub">Source</a></p>
 
 Returns the conjugate of `q`, `vec4f(-q.xyz, q.w)`.
 
@@ -1379,7 +1396,7 @@ For a unit `q` this is the inverse rotation.
 
 #### `nibe_gpu::transforms::quaternion::quat_conjugate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L92" title="View quat_conjugate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L95" title="View quat_conjugate on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1394,7 +1411,7 @@ public fn quat_conjugate(q: vec4f) -> vec4f
 
 ### quat_from_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L54" title="View the first implementation of quat_from_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L55" title="View the first implementation of quat_from_axis_angle on GitHub">Source</a></p>
 
 Returns the unit quaternion that rotates by `angle` radians about the unit
 vector `axis`.
@@ -1410,7 +1427,7 @@ bound for `sin` and `cos`.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L54" title="View quat_from_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L55" title="View quat_from_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1425,7 +1442,7 @@ public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f
 
 ### quat_from_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L164" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L169" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
 
 Returns the unit quaternion of the rotation matrix `m`, with `w` at least 0.
 
@@ -1443,7 +1460,7 @@ value.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L164" title="View quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L169" title="View quat_from_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1458,7 +1475,7 @@ public fn quat_from_mat3(m: mat3x3f) -> vec4f
 
 ### quat_from_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L289" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
 
 Returns the unit quaternion of the shortest rotation that takes the unit
 vector `from_dir` to the unit vector `to_dir`.
@@ -1467,7 +1484,8 @@ The rotation axis is perpendicular to both vectors and the angle is the
 angle between them, up to rounding, including for nearly opposite vectors.
 
 When the vectors are opposite, every half turn about a perpendicular axis is
-shortest. The axis used is the second column of `orthonormal_basis(from_dir)`
+shortest. The axis used is the second column of
+[`orthonormal_basis(from_dir)`](transforms.md#transforms-frame--fn-orthonormal_basis)
 from `nibe_gpu::transforms::frame`. This happens when `dot(from_dir, to_dir)` is
 negative and the computed length of `cross(from_dir, from_dir + to_dir)` is
 below 2^-51, about 4.4e-16: that is, when the vectors are within about 2^-51
@@ -1484,7 +1502,7 @@ every angle between them.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L289" title="View quat_from_to on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1499,12 +1517,14 @@ public fn quat_from_to(from_dir: vec3f, to_dir: vec3f) -> vec4f
 
 ### quat_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L102" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L107" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
 
 Returns the inverse of `q`, its conjugate divided by its squared length, so
-that `quat_mul(q, quat_inverse(q))` is the identity.
+that
+[`quat_mul(q, quat_inverse(q))`](transforms.md#transforms-quaternion--fn-quat_mul)
+is the identity.
 
-For a unit `q`, `quat_conjugate` gives the same rotation more cheaply.
+For a unit `q`, [`quat_conjugate`](transforms.md#transforms-quaternion--fn-quat_conjugate) gives the same rotation more cheaply.
 
 Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 
@@ -1514,7 +1534,7 @@ Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 
 #### `nibe_gpu::transforms::quaternion::quat_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L102" title="View quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L107" title="View quat_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1529,7 +1549,7 @@ public fn quat_inverse(q: vec4f) -> vec4f
 
 ### quat_mul
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L85" title="View the first implementation of quat_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L88" title="View the first implementation of quat_mul on GitHub">Source</a></p>
 
 Returns the Hamilton product `a * b`: the rotation by `b` followed by the
 rotation by `a`.
@@ -1543,7 +1563,7 @@ length to within a few ULP.
 
 #### `nibe_gpu::transforms::quaternion::quat_mul`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L85" title="View quat_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L88" title="View quat_mul on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1558,7 +1578,7 @@ public fn quat_mul(a: vec4f, b: vec4f) -> vec4f
 
 ### quat_nlerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L228" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L233" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
 
 Returns the normalized linear interpolation from `a` (at `t` = 0) to `b`
 (at `t` = 1).
@@ -1566,10 +1586,10 @@ Returns the normalized linear interpolation from `a` (at `t` = 0) to `b`
 Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
 `-b`. The rotation angle changes at a varying rate in `t`. It follows the
-same path as `quat_slerp` at lower cost.
+same path as [`quat_slerp`](transforms.md#transforms-quaternion--fn-quat_slerp) at lower cost.
 
 Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
-The result is unit length, as for `quat_normalize`.
+The result is unit length, as for [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize).
 
 <div class="nibe-variants" data-family="quat_nlerp" data-axes="">
 
@@ -1577,7 +1597,7 @@ The result is unit length, as for `quat_normalize`.
 
 #### `nibe_gpu::transforms::quaternion::quat_nlerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L228" title="View quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L233" title="View quat_nlerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1592,14 +1612,14 @@ public fn quat_nlerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 ### quat_normalize
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L112" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L117" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
 
 Returns `q` scaled to unit length, or the identity when `q` is too short to
 normalize reliably.
 
 The identity is returned when the computed squared length of `q` is below
-2^-102, as in `normalize_or` from `nibe_gpu::math::vector`, whose requirements
-and accuracy apply.
+2^-102, as in [`normalize_or`](math.md#math-vector--fn-family-normalize_or) from
+`nibe_gpu::math::vector`, whose requirements and accuracy apply.
 
 <div class="nibe-variants" data-family="quat_normalize" data-axes="">
 
@@ -1607,7 +1627,7 @@ and accuracy apply.
 
 #### `nibe_gpu::transforms::quaternion::quat_normalize`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L112" title="View quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L117" title="View quat_normalize on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1622,7 +1642,7 @@ public fn quat_normalize(q: vec4f) -> vec4f
 
 ### quat_rotate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L123" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L128" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
 
 Returns `v` rotated by the unit quaternion `q`.
 
@@ -1638,7 +1658,7 @@ component is a few ULP of the length of `v`.
 
 #### `nibe_gpu::transforms::quaternion::quat_rotate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L123" title="View quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L128" title="View quat_rotate on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1653,7 +1673,7 @@ public fn quat_rotate(q: vec4f, v: vec3f) -> vec3f
 
 ### quat_slerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L253" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L258" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
 
 Returns the [spherical linear interpolation](https://en.wikipedia.org/wiki/Spherical_linear_interpolation) from `a` (at `t` = 0) to `b`
 (at `t` = 1): the rotation a fraction `t` of the way along the shortest
@@ -1662,7 +1682,7 @@ path, turning at a constant rate.
 Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
 `-b`. When `a` and `b` are within an angle whose sine is 2^-12 of each other,
-uses `quat_nlerp`, which is then equal to within rounding.
+uses [`quat_nlerp`](transforms.md#transforms-quaternion--fn-quat_nlerp), which is then equal to within rounding.
 
 Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 
@@ -1678,7 +1698,7 @@ more predictable error.
 
 #### `nibe_gpu::transforms::quaternion::quat_slerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L253" title="View quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L258" title="View quat_slerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1693,7 +1713,7 @@ public fn quat_slerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 ### quat_to_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L72" title="View the first implementation of quat_to_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L75" title="View the first implementation of quat_to_axis_angle on GitHub">Source</a></p>
 
 Returns the axis and angle of the rotation `q`, with the angle from 0 to π.
 
@@ -1706,8 +1726,10 @@ Requires a unit-length `q`, accurate to a few ULP.
 The axis is +x when the computed length of `q.xyz` is below 2^-51, about
 4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
 
-The angle is twice an angle from `angle_between` in `nibe_gpu::math::vector`,
-and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound.
+The angle is twice an angle from
+[`angle_between`](math.md#math-vector--fn-family-angle_between) in
+`nibe_gpu::math::vector`, and has twice its error: at most about 5e-4
+radians by WGSL's `atan` bound.
 
 <div class="nibe-variants" data-family="quat_to_axis_angle" data-axes="">
 
@@ -1715,7 +1737,7 @@ and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound.
 
 #### `nibe_gpu::transforms::quaternion::quat_to_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L72" title="View quat_to_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L75" title="View quat_to_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1730,12 +1752,12 @@ public fn quat_to_axis_angle(q: vec4f) -> AxisAngle
 
 ### quat_to_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L135" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L140" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
 
 Returns the rotation matrix of the unit quaternion `q`.
 
-The matrix times a vector rotates it as `quat_rotate` does. Its columns are
-the images of +x, +y, and +z.
+The matrix times a vector rotates it as [`quat_rotate`](transforms.md#transforms-quaternion--fn-quat_rotate) does. Its columns
+are the images of +x, +y, and +z.
 
 Requires a unit-length `q`, accurate to a few ULP. The entries are within a
 few ULP of 1 of the exact rotation.
@@ -1746,7 +1768,7 @@ few ULP of 1 of the exact rotation.
 
 #### `nibe_gpu::transforms::quaternion::quat_to_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L135" title="View quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L140" title="View quat_to_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1778,15 +1800,16 @@ WGSL's bound for angles from -π to π, and have no bound outside that range.
 
 ### rotate_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L28" title="View the first implementation of rotate_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L29" title="View the first implementation of rotate_2d on GitHub">Source</a></p>
 
 Returns `v` rotated counter-clockwise by `angle` radians.
 
-A quarter turn, `angle` = π/2, matches `perp_vec2f` from
+A quarter turn, `angle` = π/2, matches
+[`perp_vec2f`](math.md#math-vector--fn-perp_vec2f) from
 `nibe_gpu::math::vector` up to rounding of `sin` and `cos`. Treating `v` as a
 complex number, this matches
-`complex_mul_vec2f(complex_from_angle(angle), v)` from
-`nibe_gpu::math::complex`.
+[`complex_mul_vec2f(complex_from_angle(angle), v)`](math.md#math-complex--fn-complex_mul_vec2f)
+from `nibe_gpu::math::complex`.
 
 Requires an `angle` from -π to π for the accuracy bound above. Each
 component of the result is within about 2^-10 times the length of `v` of
@@ -1798,7 +1821,7 @@ the exact value.
 
 #### `nibe_gpu::transforms::rotation::rotate_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L28" title="View rotate_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L29" title="View rotate_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1813,7 +1836,7 @@ public fn rotate_2d(v: vec2f, angle: f32) -> vec2f
 
 ### rotate_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L55" title="View the first implementation of rotate_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L56" title="View the first implementation of rotate_axis_angle on GitHub">Source</a></p>
 
 Returns `v` rotated by `angle` radians about the unit vector `axis`, by
 [Rodrigues' formula](https://en.wikipedia.org/wiki/Rodrigues%27_rotation_formula).
@@ -1829,7 +1852,7 @@ within about 2^-9 times the length of `v` of the exact value. A non-unit
 
 #### `nibe_gpu::transforms::rotation::rotate_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L55" title="View rotate_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L56" title="View rotate_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1844,7 +1867,7 @@ public fn rotate_axis_angle(v: vec3f, axis: vec3f, angle: f32) -> vec3f
 
 ### rotation_matrix_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L39" title="View the first implementation of rotation_matrix_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L40" title="View the first implementation of rotation_matrix_2d on GitHub">Source</a></p>
 
 Returns the matrix that rotates 2D vectors counter-clockwise by `angle`
 radians: columns `(cos, sin)` and `(-sin, cos)`.
@@ -1858,7 +1881,7 @@ is within about 2^-11 of the exact value.
 
 #### `nibe_gpu::transforms::rotation::rotation_matrix_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L39" title="View rotation_matrix_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L40" title="View rotation_matrix_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1873,7 +1896,7 @@ public fn rotation_matrix_2d(angle: f32) -> mat2x2f
 
 ### rotation_matrix_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L67" title="View the first implementation of rotation_matrix_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L68" title="View the first implementation of rotation_matrix_axis_angle on GitHub">Source</a></p>
 
 Returns the matrix that rotates by `angle` radians about the unit vector
 `axis`.
@@ -1888,7 +1911,7 @@ exact value.
 
 #### `nibe_gpu::transforms::rotation::rotation_matrix_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L67" title="View rotation_matrix_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L68" title="View rotation_matrix_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1903,15 +1926,17 @@ public fn rotation_matrix_axis_angle(axis: vec3f, angle: f32) -> mat3x3f
 
 ### rotation_matrix_from_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L86" title="View the first implementation of rotation_matrix_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L89" title="View the first implementation of rotation_matrix_from_to on GitHub">Source</a></p>
 
 Returns the matrix of the shortest rotation that takes the unit vector
 `from_dir` to the unit vector `to_dir`.
 
-This is the matrix of `quat_from_to` from `nibe_gpu::transforms::quaternion`, whose
-contract applies, including the half turn used when `to_dir` is `-from_dir`. It uses
-no `sin` or `cos`, so the bound above does not apply: entries are within a
-few ULP of 1 of the exact rotation.
+This is the matrix of
+[`quat_from_to`](transforms.md#transforms-quaternion--fn-quat_from_to) from
+`nibe_gpu::transforms::quaternion`, whose contract applies, including the
+half turn used when `to_dir` is `-from_dir`. It uses no `sin` or `cos`, so
+the bound above does not apply: entries are within a few ULP of 1 of the
+exact rotation.
 
 <div class="nibe-variants" data-family="rotation_matrix_from_to" data-axes="">
 
@@ -1919,7 +1944,7 @@ few ULP of 1 of the exact rotation.
 
 #### `nibe_gpu::transforms::rotation::rotation_matrix_from_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L86" title="View rotation_matrix_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L89" title="View rotation_matrix_from_to on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

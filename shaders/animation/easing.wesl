@@ -1,25 +1,25 @@
 // Generated from src/shaders/animation/easing.wesl.j2. Do not edit.
 //! Easing curves that control animation progress.
 //!
-//! - `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
-//!   animation progress to a power: the higher the power, the slower the start,
-//!   the end, or both.
-//! - `ease_in_quadratic`, `ease_in_cubic`, `ease_in_quartic` and
-//!   `ease_in_quintic`, with their `ease_out_` and `ease_in_out_` forms, are the
-//!   same curves for a fixed power, computed by multiplication and exact at the
-//!   ends.
-//! - `ease_in_back`, `ease_out_back` and `ease_in_out_back` are easing curves
-//!   that overshoot: they pull back below `0` before starting, run past `1`
-//!   before settling, or both.
-//! - `ease_in_exponential`, `ease_out_exponential` and
-//!   `ease_in_out_exponential` are exponential easing curves, which change
+//! - [`ease_in`], [`ease_out`] and [`ease_in_out`] are easing curves that raise
+//!   the animation progress to a power: the higher the power, the slower the
+//!   start, the end, or both.
+//! - [`ease_in_quadratic`], [`ease_in_cubic`], [`ease_in_quartic`] and
+//!   [`ease_in_quintic`], with their `ease_out_` and `ease_in_out_` forms, are
+//!   the same curves for a fixed power, computed by multiplication and exact at
+//!   the ends.
+//! - [`ease_in_back`], [`ease_out_back`] and [`ease_in_out_back`] are easing
+//!   curves that overshoot: they pull back below `0` before starting, run past
+//!   `1` before settling, or both.
+//! - [`ease_in_exponential`], [`ease_out_exponential`] and
+//!   [`ease_in_out_exponential`] are exponential easing curves, which change
 //!   speed more sharply than the power curves.
-//! - `ease_in_elastic`, `ease_out_elastic` and `ease_in_out_elastic` are easing
-//!   curves that swing back and forth like a spring, around `0` before
+//! - [`ease_in_elastic`], [`ease_out_elastic`] and [`ease_in_out_elastic`] are
+//!   easing curves that swing back and forth like a spring, around `0` before
 //!   starting or around `1` before settling.
-//! - `ease_in_bounce`, `ease_out_bounce` and `ease_in_out_bounce` are easing
-//!   curves that bounce like a dropped ball, off `0` before starting or off `1`
-//!   before settling.
+//! - [`ease_in_bounce`], [`ease_out_bounce`] and [`ease_in_out_bounce`] are
+//!   easing curves that bounce like a dropped ball, off `0` before starting or
+//!   off `1` before settling.
 //!
 //! The easing curves map progress `t` from 0 to 1 onto a value that also runs
 //! from 0 to 1, apart from the overshoot of the back and elastic curves.
@@ -56,7 +56,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+/// as it reaches `1`. It is [`ease_in`] turned upside down and reversed in
+/// time.
 ///
 /// `power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
 /// cubic. Powers between `0` and `1` start slowly and speed up instead, with an
@@ -85,8 +86,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-/// and `ease_out` over the second half.
+/// slows down again: [`ease_in`] over the first half, compressed to end at
+/// `0.5`, and [`ease_out`] over the second half.
 ///
 /// The curve is `0.5 * (2t)^power` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^power` above, so it passes through `0.5` at `t = 0.5`
@@ -156,7 +157,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+/// as it reaches `1`. It is [`ease_in`] turned upside down and reversed in
+/// time.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -187,8 +189,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-/// and `ease_out` over the second half.
+/// slows down again: [`ease_in`] over the first half, compressed to end at
+/// `0.5`, and [`ease_out`] over the second half.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -260,7 +262,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+/// as it reaches `1`. It is [`ease_in`] turned upside down and reversed in
+/// time.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -291,8 +294,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-/// and `ease_out` over the second half.
+/// slows down again: [`ease_in`] over the first half, compressed to end at
+/// `0.5`, and [`ease_out`] over the second half.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -364,7 +367,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-/// as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
+/// as it reaches `1`. It is [`ease_in`] turned upside down and reversed in
+/// time.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -395,8 +399,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-/// and `ease_out` over the second half.
+/// slows down again: [`ease_in`] over the first half, compressed to end at
+/// `0.5`, and [`ease_out`] over the second half.
 ///
 /// Works on each component separately, with the matching component of `power`.
 ///
@@ -439,7 +443,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns `t^2`, the square of `t`: an easing curve that
 /// starts slowly and speeds up towards `1`.
 ///
-/// Follows the same curve as `ease_in` with power `2`, computed by
+/// Follows the same curve as [`ease_in`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -455,10 +459,10 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quadratic`] turned upside down and
 /// reversed in time.
 ///
-/// Follows the same curve as `ease_out` with power `2`, computed by
+/// Follows the same curve as [`ease_out`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -475,13 +479,13 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quadratic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quadratic` over the second half.
+/// slows down again: [`ease_in_quadratic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quadratic`] over the second half.
 ///
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication.
+/// [`ease_in_out`] with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -506,7 +510,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `2`, computed by
+/// Follows the same curve as [`ease_in`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -522,12 +526,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quadratic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `2`, computed by
+/// Follows the same curve as [`ease_out`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -544,15 +548,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quadratic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quadratic` over the second half.
+/// slows down again: [`ease_in_quadratic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quadratic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication.
+/// [`ease_in_out`] with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -577,7 +581,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `2`, computed by
+/// Follows the same curve as [`ease_in`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -593,12 +597,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quadratic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `2`, computed by
+/// Follows the same curve as [`ease_out`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -615,15 +619,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quadratic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quadratic` over the second half.
+/// slows down again: [`ease_in_quadratic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quadratic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication.
+/// [`ease_in_out`] with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -648,7 +652,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `2`, computed by
+/// Follows the same curve as [`ease_in`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -664,12 +668,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quadratic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `2`, computed by
+/// Follows the same curve as [`ease_out`] with power `2`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -686,15 +690,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quadratic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quadratic` over the second half.
+/// slows down again: [`ease_in_quadratic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quadratic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^2` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `2`, computed by multiplication.
+/// [`ease_in_out`] with power `2`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `2`, but the
 /// curvature jumps there from `4` to its negative.
@@ -717,7 +721,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns `t^3`, the cube of `t`: an easing curve that
 /// starts slowly and speeds up towards `1`.
 ///
-/// Follows the same curve as `ease_in` with power `3`, computed by
+/// Follows the same curve as [`ease_in`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -733,10 +737,10 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_cubic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_cubic`] turned upside down and
 /// reversed in time.
 ///
-/// Follows the same curve as `ease_out` with power `3`, computed by
+/// Follows the same curve as [`ease_out`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -753,13 +757,13 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_cubic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_cubic` over the second half.
+/// slows down again: [`ease_in_cubic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_cubic`] over the second half.
 ///
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication.
+/// [`ease_in_out`] with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -784,7 +788,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `3`, computed by
+/// Follows the same curve as [`ease_in`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -800,12 +804,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_cubic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_cubic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `3`, computed by
+/// Follows the same curve as [`ease_out`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -822,15 +826,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_cubic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_cubic` over the second half.
+/// slows down again: [`ease_in_cubic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_cubic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication.
+/// [`ease_in_out`] with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -855,7 +859,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `3`, computed by
+/// Follows the same curve as [`ease_in`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -871,12 +875,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_cubic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_cubic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `3`, computed by
+/// Follows the same curve as [`ease_out`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -893,15 +897,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_cubic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_cubic` over the second half.
+/// slows down again: [`ease_in_cubic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_cubic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication.
+/// [`ease_in_out`] with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -926,7 +930,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `3`, computed by
+/// Follows the same curve as [`ease_in`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -942,12 +946,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_cubic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_cubic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `3`, computed by
+/// Follows the same curve as [`ease_out`] with power `3`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -964,15 +968,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_cubic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_cubic` over the second half.
+/// slows down again: [`ease_in_cubic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_cubic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^3` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `3`, computed by multiplication.
+/// [`ease_in_out`] with power `3`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `3`, but the
 /// curvature jumps there from `12` to its negative.
@@ -995,7 +999,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns `t^4`, the fourth power of `t`: an easing curve that
 /// starts slowly and speeds up towards `1`.
 ///
-/// Follows the same curve as `ease_in` with power `4`, computed by
+/// Follows the same curve as [`ease_in`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1011,10 +1015,10 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quartic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quartic`] turned upside down and
 /// reversed in time.
 ///
-/// Follows the same curve as `ease_out` with power `4`, computed by
+/// Follows the same curve as [`ease_out`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1031,13 +1035,13 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quartic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quartic` over the second half.
+/// slows down again: [`ease_in_quartic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quartic`] over the second half.
 ///
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication.
+/// [`ease_in_out`] with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -1062,7 +1066,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `4`, computed by
+/// Follows the same curve as [`ease_in`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1078,12 +1082,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quartic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quartic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `4`, computed by
+/// Follows the same curve as [`ease_out`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1100,15 +1104,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quartic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quartic` over the second half.
+/// slows down again: [`ease_in_quartic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quartic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication.
+/// [`ease_in_out`] with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -1133,7 +1137,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `4`, computed by
+/// Follows the same curve as [`ease_in`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1149,12 +1153,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quartic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quartic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `4`, computed by
+/// Follows the same curve as [`ease_out`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1171,15 +1175,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quartic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quartic` over the second half.
+/// slows down again: [`ease_in_quartic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quartic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication.
+/// [`ease_in_out`] with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -1204,7 +1208,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `4`, computed by
+/// Follows the same curve as [`ease_in`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1220,12 +1224,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quartic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quartic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `4`, computed by
+/// Follows the same curve as [`ease_out`] with power `4`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1242,15 +1246,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quartic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quartic` over the second half.
+/// slows down again: [`ease_in_quartic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quartic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^4` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `4`, computed by multiplication.
+/// [`ease_in_out`] with power `4`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `4`, but the
 /// curvature jumps there from `24` to its negative.
@@ -1273,7 +1277,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns `t^5`, the fifth power of `t`: an easing curve that
 /// starts slowly and speeds up towards `1`.
 ///
-/// Follows the same curve as `ease_in` with power `5`, computed by
+/// Follows the same curve as [`ease_in`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1289,10 +1293,10 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quintic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quintic`] turned upside down and
 /// reversed in time.
 ///
-/// Follows the same curve as `ease_out` with power `5`, computed by
+/// Follows the same curve as [`ease_out`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1309,13 +1313,13 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quintic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quintic` over the second half.
+/// slows down again: [`ease_in_quintic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quintic`] over the second half.
 ///
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication.
+/// [`ease_in_out`] with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -1340,7 +1344,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `5`, computed by
+/// Follows the same curve as [`ease_in`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1356,12 +1360,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quintic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quintic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `5`, computed by
+/// Follows the same curve as [`ease_out`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1378,15 +1382,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quintic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quintic` over the second half.
+/// slows down again: [`ease_in_quintic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quintic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication.
+/// [`ease_in_out`] with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -1411,7 +1415,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `5`, computed by
+/// Follows the same curve as [`ease_in`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1427,12 +1431,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quintic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quintic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `5`, computed by
+/// Follows the same curve as [`ease_out`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1449,15 +1453,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quintic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quintic` over the second half.
+/// slows down again: [`ease_in_quintic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quintic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication.
+/// [`ease_in_out`] with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -1482,7 +1486,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_in` with power `5`, computed by
+/// Follows the same curve as [`ease_in`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1498,12 +1502,12 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-/// down as it reaches `1`. It is `ease_in_quintic` turned upside down and
+/// down as it reaches `1`. It is [`ease_in_quintic`] turned upside down and
 /// reversed in time.
 ///
 /// Works on each component separately.
 ///
-/// Follows the same curve as `ease_out` with power `5`, computed by
+/// Follows the same curve as [`ease_out`] with power `5`, computed by
 /// multiplication.
 ///
 /// Does not clamp: outside [0, 1] the polynomial continues. Requires
@@ -1520,15 +1524,15 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts slowly, speeds up through the middle and
-/// slows down again: `ease_in_quintic` over the first half, compressed to
-/// end at `0.5`, and `ease_out_quintic` over the second half.
+/// slows down again: [`ease_in_quintic`] over the first half, compressed
+/// to end at `0.5`, and [`ease_out_quintic`] over the second half.
 ///
 /// Works on each component separately.
 ///
 /// The curve is `0.5 * (2t)^5` for `t <= 0.5` and
 /// `1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
 /// `t = 0.5` and is symmetric about that point. It follows the same curve as
-/// `ease_in_out` with power `5`, computed by multiplication.
+/// [`ease_in_out`] with power `5`, computed by multiplication.
 ///
 /// The two halves meet at `t = 0.5` with the same slope, `5`, but the
 /// curvature jumps there from `40` to its negative.
@@ -1570,7 +1574,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then settles back to it:
-/// `ease_in_back` turned upside down and reversed in time,
+/// [`ease_in_back`] turned upside down and reversed in time,
 /// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 ///
 /// `overshoot` sets how far the curve runs past `1`. `0` gives the plain cubic
@@ -1593,8 +1597,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that pulls back below `0`, accelerates through the
-/// middle, runs past `1` and settles back to it: `ease_in_back` over the first
-/// half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+/// middle, runs past `1` and settles back to it: [`ease_in_back`] over the
+/// first half, compressed to end at `0.5`, and [`ease_out_back`] over the
+/// second half.
 ///
 /// The curve is `0.5 * ease_in_back(2t, overshoot)` for `t <= 0.5` and
 /// `1 - 0.5 * ease_in_back(2 - 2t, overshoot)` above, so it passes through
@@ -1648,7 +1653,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then settles back to it:
-/// `ease_in_back` turned upside down and reversed in time,
+/// [`ease_in_back`] turned upside down and reversed in time,
 /// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 ///
 /// Works on each component separately, with the matching component of
@@ -1674,8 +1679,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that pulls back below `0`, accelerates through the
-/// middle, runs past `1` and settles back to it: `ease_in_back` over the first
-/// half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+/// middle, runs past `1` and settles back to it: [`ease_in_back`] over the
+/// first half, compressed to end at `0.5`, and [`ease_out_back`] over the
+/// second half.
 ///
 /// Works on each component separately, with the matching component of
 /// `overshoot`.
@@ -1732,7 +1738,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then settles back to it:
-/// `ease_in_back` turned upside down and reversed in time,
+/// [`ease_in_back`] turned upside down and reversed in time,
 /// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 ///
 /// Works on each component separately, with the matching component of
@@ -1758,8 +1764,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that pulls back below `0`, accelerates through the
-/// middle, runs past `1` and settles back to it: `ease_in_back` over the first
-/// half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+/// middle, runs past `1` and settles back to it: [`ease_in_back`] over the
+/// first half, compressed to end at `0.5`, and [`ease_out_back`] over the
+/// second half.
 ///
 /// Works on each component separately, with the matching component of
 /// `overshoot`.
@@ -1816,7 +1823,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then settles back to it:
-/// `ease_in_back` turned upside down and reversed in time,
+/// [`ease_in_back`] turned upside down and reversed in time,
 /// `1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
 ///
 /// Works on each component separately, with the matching component of
@@ -1842,8 +1849,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that pulls back below `0`, accelerates through the
-/// middle, runs past `1` and settles back to it: `ease_in_back` over the first
-/// half, compressed to end at `0.5`, and `ease_out_back` over the second half.
+/// middle, runs past `1` and settles back to it: [`ease_in_back`] over the
+/// first half, compressed to end at `0.5`, and [`ease_out_back`] over the
+/// second half.
 ///
 /// Works on each component separately, with the matching component of
 /// `overshoot`.
@@ -1911,8 +1919,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then swings around it with
-/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+/// shrinking amplitude as it settles: [`ease_in_elastic`] turned upside down
+/// and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 ///
 /// The curve makes three and a quarter oscillations. Its largest swing, to about
 /// `1.36` near `t = 0.14`, comes first.
@@ -1947,8 +1955,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that swings around `0`, crosses the middle, then
-/// swings around `1` as it settles: `ease_in_elastic` over the first half,
-/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+/// swings around `1` as it settles: [`ease_in_elastic`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_elastic`] over the second half.
 ///
 /// The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
 /// `1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
@@ -2020,8 +2028,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then swings around it with
-/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+/// shrinking amplitude as it settles: [`ease_in_elastic`] turned upside down
+/// and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 ///
 /// Works on each component separately.
 ///
@@ -2058,8 +2066,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that swings around `0`, crosses the middle, then
-/// swings around `1` as it settles: `ease_in_elastic` over the first half,
-/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+/// swings around `1` as it settles: [`ease_in_elastic`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_elastic`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2133,8 +2141,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then swings around it with
-/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+/// shrinking amplitude as it settles: [`ease_in_elastic`] turned upside down
+/// and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 ///
 /// Works on each component separately.
 ///
@@ -2171,8 +2179,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that swings around `0`, crosses the middle, then
-/// swings around `1` as it settles: `ease_in_elastic` over the first half,
-/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+/// swings around `1` as it settles: [`ease_in_elastic`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_elastic`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2246,8 +2254,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that runs past `1`, then swings around it with
-/// shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-/// reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
+/// shrinking amplitude as it settles: [`ease_in_elastic`] turned upside down
+/// and reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
 ///
 /// Works on each component separately.
 ///
@@ -2284,8 +2292,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that swings around `0`, crosses the middle, then
-/// swings around `1` as it settles: `ease_in_elastic` over the first half,
-/// compressed to end at `0.5`, and `ease_out_elastic` over the second half.
+/// swings around `1` as it settles: [`ease_in_elastic`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_elastic`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2356,7 +2364,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0` three times, each bounce higher
-/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// than the last, then rises to `1`: [`ease_out_bounce`] turned upside down and
 /// reversed in time, `1 - ease_out_bounce(1 - t)`.
 ///
 /// The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
@@ -2378,8 +2386,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0`, crosses the middle, then
-/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
-/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+/// bounces off `1` as it settles: [`ease_in_bounce`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_bounce`] over the second half.
 ///
 /// The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
 /// `1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
@@ -2453,7 +2461,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0` three times, each bounce higher
-/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// than the last, then rises to `1`: [`ease_out_bounce`] turned upside down and
 /// reversed in time, `1 - ease_out_bounce(1 - t)`.
 ///
 /// Works on each component separately.
@@ -2477,8 +2485,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0`, crosses the middle, then
-/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
-/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+/// bounces off `1` as it settles: [`ease_in_bounce`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_bounce`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2554,7 +2562,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0` three times, each bounce higher
-/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// than the last, then rises to `1`: [`ease_out_bounce`] turned upside down and
 /// reversed in time, `1 - ease_out_bounce(1 - t)`.
 ///
 /// Works on each component separately.
@@ -2578,8 +2586,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0`, crosses the middle, then
-/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
-/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+/// bounces off `1` as it settles: [`ease_in_bounce`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_bounce`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2655,7 +2663,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0` three times, each bounce higher
-/// than the last, then rises to `1`: `ease_out_bounce` turned upside down and
+/// than the last, then rises to `1`: [`ease_out_bounce`] turned upside down and
 /// reversed in time, `1 - ease_out_bounce(1 - t)`.
 ///
 /// Works on each component separately.
@@ -2679,8 +2687,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that bounces off `0`, crosses the middle, then
-/// bounces off `1` as it settles: `ease_in_bounce` over the first half,
-/// compressed to end at `0.5`, and `ease_out_bounce` over the second half.
+/// bounces off `1` as it settles: [`ease_in_bounce`] over the first half,
+/// compressed to end at `0.5`, and [`ease_out_bounce`] over the second half.
 ///
 /// Works on each component separately.
 ///
@@ -2740,7 +2748,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that rises very fast, then slows ever more as it
-/// settles at `1`: `ease_in_exponential` turned upside down and reversed in
+/// settles at `1`: [`ease_in_exponential`] turned upside down and reversed in
 /// time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 ///
 /// The distance left to `1` halves with every tenth of progress: the curve
@@ -2770,9 +2778,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts very slowly, rises steeply through the
-/// middle and settles slowly at `1`: `ease_in_exponential` over the first
-/// half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-/// half.
+/// middle and settles slowly at `1`: [`ease_in_exponential`] over the first
+/// half, compressed to end at `0.5`, and [`ease_out_exponential`] over the
+/// second half.
 ///
 /// The curve is `0.5 * ease_in_exponential(2t)` for `t <= 0.5` and
 /// `1 - 0.5 * ease_in_exponential(2 - 2t)` above, so it passes through exactly
@@ -2837,7 +2845,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that rises very fast, then slows ever more as it
-/// settles at `1`: `ease_in_exponential` turned upside down and reversed in
+/// settles at `1`: [`ease_in_exponential`] turned upside down and reversed in
 /// time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 ///
 /// Works on each component separately.
@@ -2869,9 +2877,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts very slowly, rises steeply through the
-/// middle and settles slowly at `1`: `ease_in_exponential` over the first
-/// half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-/// half.
+/// middle and settles slowly at `1`: [`ease_in_exponential`] over the first
+/// half, compressed to end at `0.5`, and [`ease_out_exponential`] over the
+/// second half.
 ///
 /// Works on each component separately.
 ///
@@ -2938,7 +2946,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that rises very fast, then slows ever more as it
-/// settles at `1`: `ease_in_exponential` turned upside down and reversed in
+/// settles at `1`: [`ease_in_exponential`] turned upside down and reversed in
 /// time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 ///
 /// Works on each component separately.
@@ -2970,9 +2978,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts very slowly, rises steeply through the
-/// middle and settles slowly at `1`: `ease_in_exponential` over the first
-/// half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-/// half.
+/// middle and settles slowly at `1`: [`ease_in_exponential`] over the first
+/// half, compressed to end at `0.5`, and [`ease_out_exponential`] over the
+/// second half.
 ///
 /// Works on each component separately.
 ///
@@ -3039,7 +3047,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that rises very fast, then slows ever more as it
-/// settles at `1`: `ease_in_exponential` turned upside down and reversed in
+/// settles at `1`: [`ease_in_exponential`] turned upside down and reversed in
 /// time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
 ///
 /// Works on each component separately.
@@ -3071,9 +3079,9 @@ import nibe_gpu::math::consts::below_pi_f32;
 }
 
 /// Returns an easing curve that starts very slowly, rises steeply through the
-/// middle and settles slowly at `1`: `ease_in_exponential` over the first
-/// half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-/// half.
+/// middle and settles slowly at `1`: [`ease_in_exponential`] over the first
+/// half, compressed to end at `0.5`, and [`ease_out_exponential`] over the
+/// second half.
 ///
 /// Works on each component separately.
 ///

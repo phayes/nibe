@@ -1,10 +1,10 @@
 //! Edge-flip test for [Delaunay triangulations](https://en.wikipedia.org/wiki/Delaunay_triangulation) of [triangle meshes](https://en.wikipedia.org/wiki/Triangle_mesh).
 //!
 //! An edge shared by two triangles is locally Delaunay when the two angles
-//! opposite it sum to at most π. `delaunay_flip_needed` reports when that sum
-//! exceeds π by more than a tolerance, so replacing the edge with the other
-//! diagonal of the two triangles improves the mesh. It uses no trigonometric
-//! functions, and the two triangles need not lie in one plane.
+//! opposite it sum to at most π. [`delaunay_flip_needed`] reports when that
+//! sum exceeds π by more than a tolerance, so replacing the edge with the
+//! other diagonal of the two triangles improves the mesh. It uses no
+//! trigonometric functions, and the two triangles need not lie in one plane.
 {% set t = named_types.vec3f %}
 
 // The smallest normal `f32`, 2^-126. Corner parts below it count as zero.

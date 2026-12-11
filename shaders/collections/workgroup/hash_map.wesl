@@ -7,7 +7,7 @@
 //! The map's keys live at the pool end of `atomic_scratch` and its values at
 //! the pool end of `scratch` (see `workgroup::scratch`), so maps may
 //! be destroyed in any order and stay live across other collectives. The
-//! handle is a `WorkgroupHashMap`, which records both allocations. For a table
+//! handle is a [`WorkgroupHashMap`], which records both allocations. For a table
 //! in your own arrays, with several value words per key, entry slots, custom
 //! hashes and erased entries that inserts can reuse, use
 //! `nibe_gpu::collections::workgroup::raw::hash_map`.
@@ -22,12 +22,12 @@
 //! functions bring their own barriers. Within each phase, choose one kind of
 //! operation:
 //!
-//! - **Insert** keys with `hash_map_insert`, from any invocations at once.
-//! - **Get** values with `hash_map_get`. A value written in an insert phase is
-//!   visible only after the barrier that ends that phase.
-//! - **Remove** keys with `hash_map_remove`, from any invocations at once.
+//! - **Insert** keys with [`hash_map_insert`], from any invocations at once.
+//! - **Get** values with [`hash_map_get`]. A value written in an insert phase
+//!   is visible only after the barrier that ends that phase.
+//! - **Remove** keys with [`hash_map_remove`], from any invocations at once.
 //!
-//! Removing a key frees no room for later inserts. Only `hash_map_clear`
+//! Removing a key frees no room for later inserts. Only [`hash_map_clear`]
 //! recovers capacity.
 //!
 //! ### Size the scratch buffers
@@ -67,7 +67,7 @@
 //! }
 //! ```
 //!
-//! Check `hash_map_ok` before using a map: creation fails when either buffer
+//! Check [`hash_map_ok`] before using a map: creation fails when either buffer
 //! lacks room, and records the shortfall that `scratch_max_missing` and
 //! `atomic_scratch_max_missing` report.
 //!
@@ -95,7 +95,7 @@ import workgroup::scratch::{
     scratch_release
 };
 
-/// Insert status: this call added the key. With `hash_map_insert`, it also
+/// Insert status: this call added the key. With [`hash_map_insert`], it also
 /// stored the value. With a raw insert, its caller alone may write the entry's
 /// value words in this phase.
 public const hash_map_new: u32 = 0u;
@@ -108,7 +108,8 @@ public const hash_map_present: u32 = 1u;
 /// may use.
 public const hash_map_full: u32 = 2u;
 
-/// A map in the `workgroup::scratch` buffers. Create one with `hash_map_create`.
+/// A map in the `workgroup::scratch` buffers. Create one with
+/// [`hash_map_create`].
 public struct WorkgroupHashMap {
     /// The `atomic_scratch` words holding one key per entry. A failed
     /// allocation for a map that could not be created.
@@ -131,9 +132,9 @@ fn table(map: WorkgroupHashMap) -> RawWorkgroupHashMap {
 /// `capacity`, a power of two, passing the entry point's `ctx` unchanged. The
 /// result is workgroup-uniform.
 ///
-/// Check the result with `hash_map_ok`. On failure, nothing stays allocated,
+/// Check the result with [`hash_map_ok`]. On failure, nothing stays allocated,
 /// and the buffer that lacked room records the shortfall. Destroy a successful
-/// map with `hash_map_destroy`. Uses up to six workgroup barriers.
+/// map with [`hash_map_destroy`]. Uses up to six workgroup barriers.
 public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashMap {
     let none = Allocation(ARENA_EXHAUSTED, 0u);
 
@@ -155,7 +156,7 @@ public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHash
     return map;
 }
 
-/// Returns true if `map` is a map `hash_map_create` succeeded in creating.
+/// Returns true if `map` is a map [`hash_map_create`] succeeded in creating.
 @must_use public fn hash_map_ok(map: WorkgroupHashMap) -> bool {
     return allocation_ok(map.keys);
 }
@@ -166,7 +167,7 @@ public fn hash_map_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHash
 /// only.
 ///
 /// Every invocation must call in uniform control flow with the same `map`,
-/// a successful result of `hash_map_create` not yet destroyed, passing the
+/// a successful result of [`hash_map_create`] not yet destroyed, passing the
 /// entry point's `ctx` unchanged. Every invocation must have finished using
 /// the map. Never pass a failed handle. Uses up to four workgroup barriers.
 /// The result is workgroup-uniform.
@@ -190,12 +191,13 @@ public fn hash_map_clear(map: WorkgroupHashMap, ctx: WorkgroupContext) {
 /// Adds `key` with the value `value`, unless `key` is already in `map`.
 /// Invocation-local.
 ///
-/// Returns `hash_map_new` if this call added the key and stored `value`;
-/// `hash_map_present` if the key was already there, or another invocation
-/// added it during this call, leaving its value unchanged; or `hash_map_full`
-/// if the map has no room for the key. When several invocations insert the
-/// same key at once, exactly one gets `hash_map_new`, and its value is the
-/// one kept. Other invocations can read the value with `hash_map_get` only
+/// Returns [`hash_map_new`] if this call added the key and stored `value`;
+/// [`hash_map_present`] if the key was already there, or another invocation
+/// added it during this call, leaving its value unchanged; or
+/// [`hash_map_full`] if the map has no room for the key. When several
+/// invocations insert the same key at once, exactly one gets `hash_map_new`,
+/// and its value is the one kept. Other invocations can read the value with
+/// [`hash_map_get`] only
 /// after the next barrier.
 ///
 /// Call only in a phase of inserts; see the module's "Phases" section. `key`
@@ -227,7 +229,7 @@ public fn hash_map_insert(map: WorkgroupHashMap, key: u32, value: u32) -> u32 {
 ///
 /// When several invocations remove the same key at once, exactly one gets
 /// true. Removing a key frees no room for later inserts; only
-/// `hash_map_clear` does. Call only in a phase of removes; see the module's
+/// [`hash_map_clear`] does. Call only in a phase of removes; see the module's
 /// "Phases" section. `key` must be at most `0xfffffffdu`.
 public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool {
     return raw_erase_key(&atomic_scratch, table(map), key);

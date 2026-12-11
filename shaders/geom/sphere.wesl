@@ -2,19 +2,21 @@
 //! Spheres in 3D: test them against points, each other, boxes, and rays.
 //!
 //! A sphere here is the filled shape, given by its `centre` and `radius`.
-//! `sphere_contains_point` and `spheres_overlap` exclude the edge: a point on
-//! the edge is not contained, and spheres that only touch do not overlap. A
-//! sphere with radius `0` contains nothing. To work with circles in
-//! 2D, use the functions in `nibe_gpu::geom::circle`.
+//! [`sphere_contains_point`] and [`spheres_overlap`] exclude the edge: a
+//! point on the edge is not contained, and spheres that only touch do not
+//! overlap. A sphere with radius `0` contains nothing. To work with
+//! circles in 2D, use the functions in
+//! `nibe_gpu::geom::circle`.
 //!
 //! - **Integer geometry:** coordinates and radii use the same grid units.
 //!   Results are exact for every input.
-//!   `sphere_point_side` and `spheres_gap_sign` also tell touching apart from
-//!   overlap or separation; they are `i32` only, because rounding makes that
+//!   [`sphere_point_side`] and [`spheres_gap_sign`] also tell touching
+//!   apart from overlap or separation; they are `i32` only, because rounding
+//!   makes that
 //!   distinction unreliable for floats.
 //! - **Floating-point geometry:** the radius must not be negative.
 //!   Results near the edge can go either way, and may differ between
-//!   invocations. `sphere_ray_interval` is `f32` only.
+//!   invocations. [`sphere_ray_interval`] is `f32` only.
 //!
 //! **Placing objects without overlap.** When parallel invocations must agree
 //! on which objects overlap, use the `i32` versions. All callers making shared
@@ -28,13 +30,16 @@
 //! Unresolved ties can cause overlapping candidates to both be kept or both be
 //! rejected.
 //!
-//! For example, compare `rank / weight` with `cmp_ratio_u32` from
+//! For example, compare `rank / weight` with
+//! [`cmp_ratio_u32`](nibe_gpu::math::integer::order::cmp_ratio_u32) from
 //! `nibe_gpu::math::integer::order`, giving the smaller ratio priority. When
-//! ratios are equal, use `cmp_lexicographic_vec3i` from the same module to
-//! order candidates by their cell coordinates. It checks `x` first, then each
-//! remaining coordinate in order. The first difference decides the order.
-//! Cells resolve every tie if each holds at most one candidate. Otherwise,
-//! also compare a unique value such as the candidate’s index within its cell.
+//! ratios are equal, use
+//! [`cmp_lexicographic_vec3i`](nibe_gpu::math::integer::order::cmp_lexicographic_vec3i)
+//! from the same module to order candidates by their cell coordinates. It
+//! checks `x` first, then each remaining coordinate in order. The first
+//! difference decides the order. Cells resolve every tie if each holds at
+//! most one candidate. Otherwise, also compare a unique value such as the
+//! candidate’s index within its cell.
 //!
 //! This example assumes at most one candidate per cell. It checks whether
 //! `b` has priority over `a` and overlaps it; the caller still tracks which
@@ -149,8 +154,10 @@ public fn spheres_overlap_vec3f(
 /// Requires a radius that is not negative. The corners are rounded to the
 /// nearest `f32`, so a point on the edge may lie just outside the box.
 ///
-/// Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
-/// `nibe_gpu::spatial::grid` to find the grid cells the sphere touches.
+/// Pass the corners to
+/// [`grid_cell_range`](nibe_gpu::spatial::grid::grid_cell_range) or
+/// [`unbounded_grid_cell_range`](nibe_gpu::spatial::grid::unbounded_grid_cell_range)
+/// in `nibe_gpu::spatial::grid` to find the grid cells the sphere touches.
 ///
 /// @family sphere_bounds
 /// @variant type=vec3f
@@ -163,7 +170,7 @@ public fn spheres_overlap_vec3f(
 /// and `radius`, limited to `t_min` to `t_max`.
 ///
 /// The ray hits when `t_enter <= t_exit`. This counts the edge as inside,
-/// matching `box_ray_interval` in
+/// matching [`box_ray_interval`](nibe_gpu::geom::box::box_ray_interval) in
 /// `nibe_gpu::geom::box`:
 ///
 /// - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
@@ -257,7 +264,7 @@ fn distance_squared_vec3i(a: vec3i, b: vec3i) -> U128 {
 /// The gap is the distance between `centre_a` and `centre_b`, minus
 /// `radius_a + radius_b`; only its sign is returned. Use
 /// `spheres_gap_sign_vec3i(...) <= 0i` to count touching as overlap, or
-/// `spheres_overlap_vec3i` to exclude it. Two spheres of radius `0` at the
+/// [`spheres_overlap_vec3i`] to exclude it. Two spheres of radius `0` at the
 /// same centre touch.
 ///
 /// The result is exact for every input, including centres at opposite ends of
@@ -283,7 +290,7 @@ public fn spheres_gap_sign_vec3i(
 /// `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
 ///
 /// Use `sphere_point_side_vec3i(...) <= 0i` to count the edge as inside,
-/// or `sphere_contains_point_vec3i` to exclude it. With a radius of `0`,
+/// or [`sphere_contains_point_vec3i`] to exclude it. With a radius of `0`,
 /// the centre is on the edge and every other point is outside.
 ///
 /// The result is exact for every input.
@@ -298,7 +305,7 @@ public fn spheres_gap_sign_vec3i(
 /// `centre_a` and `centre_b` is less than `radius_a + radius_b`. Spheres that
 /// only touch do not overlap, so two spheres of radius `0` never do.
 ///
-/// The result is exact for every input. Use `spheres_gap_sign_vec3i` to tell
+/// The result is exact for every input. Use [`spheres_gap_sign_vec3i`] to tell
 /// touching spheres from separated ones.
 ///
 /// @family spheres_overlap
@@ -317,7 +324,7 @@ public fn spheres_overlap_vec3i(
 /// `centre` and `radius`. Points on the edge are not contained, and a radius
 /// of `0` contains no point.
 ///
-/// The result is exact for every input. Use `sphere_point_side_vec3i` to tell
+/// The result is exact for every input. Use [`sphere_point_side_vec3i`] to tell
 /// points on the edge from points outside.
 ///
 /// To check whether two points are closer than a distance `d`, pass one as

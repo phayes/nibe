@@ -4,8 +4,8 @@
 //!
 //! A Bayer matrix of size `n` × `n`, where `n` is a power of two, orders its
 //! `n * n` cells so that each prefix of the order spreads as evenly as possible
-//! over the matrix. `bayer_rank` returns a pixel's place in that order, and
-//! `bayer_threshold` returns it as a fraction in (0, 1), at the centre of the
+//! over the matrix. [`bayer_rank`] returns a pixel's place in that order, and
+//! [`bayer_threshold`] returns it as a fraction in (0, 1), at the centre of the
 //! rank's share of that range. The matrix repeats across the screen, so only
 //! the low bits of each pixel coordinate matter.
 //!
@@ -19,7 +19,7 @@
 //!             15  7 13  5
 //! ```
 //!
-//! `dither` uses a threshold to round a value up or down to one of a few
+//! [`dither`] uses a threshold to round a value up or down to one of a few
 //! output levels. Over one tile of the matrix, the dithered values average to
 //! the original value rounded to the nearest of many finer steps, so a
 //! gradient stored with few levels, such as in an 8-bit render target, shows
@@ -51,7 +51,7 @@
 //!
 //! ### Input range and encoding
 //!
-//! `dither` accepts values in [0, 1]. Clamp brighter or negative values, such
+//! [`dither`] accepts values in [0, 1]. Clamp brighter or negative values, such
 //! as HDR colours, with `saturate` first.
 //!
 //! Dither the value as it will be stored. For an
@@ -87,7 +87,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// low `log2(size)` bits of each component are used, so the matrix repeats
 /// every `size` pixels in both directions.
 ///
-/// Use `bayer_threshold` for the rank as a fraction in (0, 1).
+/// Use [`bayer_threshold`] for the rank as a fraction in (0, 1).
 @must_use public fn bayer_rank(pixel: vec2u, size: u32) -> u32 {
     // Each 2×2 digit is `2 * (x ^ y) + y` for one bit of the coordinates.
     // Interleave puts bit `k` of `x ^ y` at bit `2k` and bit `k` of `y` at
@@ -108,7 +108,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// `0.0` and below `1.0`, and the thresholds of one tile average `0.5`.
 ///
 /// `size` must be a power of two from `2` to `2048`; other sizes give
-/// unspecified results. `pixel` is used as in `bayer_rank`.
+/// unspecified results. `pixel` is used as in [`bayer_rank`].
 @must_use public fn bayer_threshold(pixel: vec2u, size: u32) -> f32 {
     // `2 * rank + 1` has at most 23 bits, so it converts exactly, and
     // scaling by a power of two keeps it exact.
@@ -124,7 +124,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// `levels` counts the output values: `levels = 3` gives `0.0`, `0.5` and
 /// `1.0`, and `256` matches an 8-bit unorm channel. It must be from `2` to
 /// `65536`. `value` must be in [0, 1] and `threshold` in [0, 1), such as a
-/// `bayer_threshold`.
+/// [`bayer_threshold`].
 ///
 /// A value whose `value * (levels - 1)` is a whole number, such as `0.0`,
 /// `0.5` or `1.0` at 3 levels, returns its own level. Only a threshold within
@@ -167,7 +167,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// `levels` counts the output values: `levels = 3` gives `0.0`, `0.5` and
 /// `1.0`, and `256` matches an 8-bit unorm channel. It must be from `2` to
 /// `65536`. `value` must be in [0, 1] and `threshold` in [0, 1), such as a
-/// `bayer_threshold`.
+/// [`bayer_threshold`].
 ///
 /// A value whose `value * (levels - 1)` is a whole number, such as `0.0`,
 /// `0.5` or `1.0` at 3 levels, returns its own level. Only a threshold within
@@ -210,7 +210,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// `levels` counts the output values: `levels = 3` gives `0.0`, `0.5` and
 /// `1.0`, and `256` matches an 8-bit unorm channel. It must be from `2` to
 /// `65536`. `value` must be in [0, 1] and `threshold` in [0, 1), such as a
-/// `bayer_threshold`.
+/// [`bayer_threshold`].
 ///
 /// A value whose `value * (levels - 1)` is a whole number, such as `0.0`,
 /// `0.5` or `1.0` at 3 levels, returns its own level. Only a threshold within
@@ -253,7 +253,7 @@ import nibe_gpu::bits::interleave::interleave_2d;
 /// `levels` counts the output values: `levels = 3` gives `0.0`, `0.5` and
 /// `1.0`, and `256` matches an 8-bit unorm channel. It must be from `2` to
 /// `65536`. `value` must be in [0, 1] and `threshold` in [0, 1), such as a
-/// `bayer_threshold`.
+/// [`bayer_threshold`].
 ///
 /// A value whose `value * (levels - 1)` is a whole number, such as `0.0`,
 /// `0.5` or `1.0` at 3 levels, returns its own level. Only a threshold within

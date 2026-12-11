@@ -6,9 +6,12 @@
 //! points next to each other, which is a common first step when building a
 //! [bounding volume hierarchy](https://en.wikipedia.org/wiki/Bounding_volume_hierarchy) or grouping work spatially.
 //!
-//! `morton_code_2d` and `morton_code_3d` find the point's cell in the finest
-//! grid that fits in a `u32` code, then interleave the cell's coordinates with
-//! `bits::interleave`. `deinterleave_2d` and `deinterleave_3d` recover the cell.
+//! [`morton_code_2d`] and [`morton_code_3d`] find the point's cell in the
+//! finest grid that fits in a `u32` code, then interleave the cell's
+//! coordinates with `bits::interleave`.
+//! [`deinterleave_2d`](nibe_gpu::bits::interleave::deinterleave_2d) and
+//! [`deinterleave_3d`](nibe_gpu::bits::interleave::deinterleave_3d) recover the
+//! cell.
 //!
 //! ```wesl
 //! import nibe_gpu::bits::interleave::deinterleave_3d;
@@ -23,11 +26,14 @@
 //!
 //! ### 64-bit codes
 //!
-//! Use `morton_code_3d_64` when the `1024` cells per axis of a 3D `u32`
+//! Use [`morton_code_3d_64`] when the `1024` cells per axis of a 3D `u32`
 //! code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
-//! per axis. Use `deinterleave_3d_64` to recover a point's cell coordinates.
+//! per axis. Use
+//! [`deinterleave_3d_64`](nibe_gpu::bits::interleave::deinterleave_3d_64) to
+//! recover a point's cell coordinates.
 //!
-//! WGSL has no 64-bit integer type, so each code is a `U64` from
+//! WGSL has no 64-bit integer type, so each code is a
+//! [`U64`](nibe_gpu::math::integer::wide::U64) from
 //! `math::integer::wide`, holding two `u32` words as
 //! `vec2u(low word, high word)`. To keep codes in a buffer, store `code.words`
 //! in an `array<vec2u>` and wrap each one on load with `U64(codes[i])`.
@@ -35,10 +41,11 @@
 //! - To sort codes, compare the high words first, then the low words. Treat
 //!   both as unsigned. For two 32-bit sorting passes, sort by the low word
 //!   first, then use a stable sort by the high word to preserve ties' order.
-//! - To compare codes, use `math::integer::wide::cmp_u64`. Comparing the low
-//!   words first does not give numeric order.
+//! - To compare codes, use
+//!   [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
+//!   Comparing the low words first does not give numeric order.
 //! - To build a tree over sorted codes, use `spatial::lbvh` with
-//!   `lbvh_common_prefix_64`.
+//!   [`lbvh_common_prefix_64`](nibe_gpu::spatial::lbvh::lbvh_common_prefix_64).
 //!
 //! The box-query helpers support only 32-bit codes.
 //!
@@ -62,13 +69,13 @@
 //! For 64-bit 3D codes, it is `21`. This nesting forms a quadtree in 2D
 //! or an octree in 3D.
 //!
-//! - `morton_common_level_2d`, `morton_common_level_3d`, and
-//!   `morton_common_level_3d_64` find the smallest cell shared by two codes
+//! - [`morton_common_level_2d`], [`morton_common_level_3d`], and
+//!   [`morton_common_level_3d_64`] find the smallest cell shared by two codes
 //!   and return its level.
-//! - `morton_cell_range_2d`, `morton_cell_range_3d`, and
-//!   `morton_cell_range_3d_64` return a cell's first and last codes, both
+//! - [`morton_cell_range_2d`], [`morton_cell_range_3d`], and
+//!   [`morton_cell_range_3d_64`] return a cell's first and last codes, both
 //!   included. Pass a code inside the cell and the level to search. The
-//!   64-bit version returns them in a `MortonCellRange64`.
+//!   64-bit version returns them in a [`MortonCellRange64`].
 //!
 //! All codes in a cell are consecutive, so its entries are together in a
 //! sorted array. To search a query box, find the smallest cell containing its
@@ -78,15 +85,20 @@
 //! positions against the query box. The lower bound of the first code starts
 //! the candidate range; the upper bound of the last code ends it.
 //!
-//! For 64-bit codes, use `collections::search::sorted_search_step` with
-//! `math::integer::wide::cmp_u64`. At each step, load `key` at the search
-//! probe index. Pass `cmp_u64(key, first) < 0` to find the first entry at
-//! least as large as `first`. Pass `cmp_u64(key, last) <= 0` to find the
-//! first entry greater than `last`. This includes duplicate endpoint codes.
+//! For 64-bit codes, use
+//! [`collections::search::sorted_search_step`](nibe_gpu::collections::search::sorted_search_step)
+//! with
+//! [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
+//! At each step, load `key` at the search probe index. Pass
+//! `cmp_u64(key, first) < 0` to find the first entry at least as large as
+//! `first`. Pass `cmp_u64(key, last) <= 0` to find the first entry greater
+//! than `last`. This includes duplicate endpoint codes.
 //!
-//! For a box query using 64-bit codes, call `grid_cell_range_3d` with
+//! For a box query using 64-bit codes, call
+//! [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d) with
 //! `2097152` cells per axis. Encode its `low` and `high` cell coordinates
-//! with `interleave_3d_64` to get the first and last codes to search.
+//! with [`interleave_3d_64`](nibe_gpu::bits::interleave::interleave_3d_64) to
+//! get the first and last codes to search.
 //!
 //! ### Box queries on codes
 //!
@@ -97,14 +109,15 @@
 //! them can also represent cells outside the box, especially when the box is
 //! long and thin.
 //!
-//! - `morton_in_box_2d` and `morton_in_box_3d` test whether a code's cell is in the box.
-//! - `morton_next_in_box_2d` and `morton_next_in_box_3d` find the smallest
-//!   code in the box strictly greater than a given code. `morton_prev_in_box_2d`
-//!   and `morton_prev_in_box_3d` find the largest code strictly less than it.
-//!   If no such code exists, they return the input code; the 3D variants
-//!   clear bits `30` and `31` in the result.
-//! - `morton_add_2d`, `morton_add_3d`, `morton_sub_2d`, and `morton_sub_3d`
-//!   move a cell by an offset along each axis. Pass the offset as a Morton code.
+//! - [`morton_in_box_2d`] and [`morton_in_box_3d`] test whether a code's cell is in the box.
+//! - [`morton_next_in_box_2d`] and [`morton_next_in_box_3d`] find the smallest
+//!   code in the box strictly greater than a given code.
+//!   [`morton_prev_in_box_2d`] and [`morton_prev_in_box_3d`] find the largest
+//!   code strictly less than it. If no such code exists, they return the input
+//!   code; the 3D variants clear bits `30` and `31` in the result.
+//! - [`morton_add_2d`], [`morton_add_3d`], [`morton_sub_2d`], and
+//!   [`morton_sub_3d`] move a cell by an offset along each axis. Pass the
+//!   offset as a Morton code.
 //!
 //! When scanning sorted codes, use the next code in the box to skip entries
 //! outside it. This example counts points in the grid cells covered by a 2D
@@ -169,15 +182,15 @@
 //! Even a small query box can cross a boundary between large cells, forcing
 //! a search to include many unwanted points. Keeping several sorted copies
 //! of the points with different grid offsets can give the query a smaller
-//! containing cell in one copy. `morton_code_shifted_2d`,
-//! `morton_code_shifted_3d`, and `morton_code_shifted_3d_64` encode a point
-//! for copy `shift` of `shift_count`:
+//! containing cell in one copy. [`morton_code_shifted_2d`],
+//! [`morton_code_shifted_3d`], and [`morton_code_shifted_3d_64`] encode a
+//! point for copy `shift` of `shift_count`:
 //!
-//! - First divide the box into `morton_shifted_cells_2d` (`32768`),
-//!   `morton_shifted_cells_3d` (`512`), or `morton_shifted_cells_3d_64`
+//! - First divide the box into [`morton_shifted_cells_2d`] (`32768`),
+//!   [`morton_shifted_cells_3d`] (`512`), or [`morton_shifted_cells_3d_64`]
 //!   (`1048576`) cells per axis, respectively. Each count is half that used
-//!   by the matching unshifted encoder: `morton_code_2d`, `morton_code_3d`,
-//!   or `morton_code_3d_64`.
+//!   by the matching unshifted encoder: [`morton_code_2d`], [`morton_code_3d`],
+//!   or [`morton_code_3d_64`].
 //! - Add the same offset to every cell coordinate: `shift` times the cell
 //!   count per axis, divided by `shift_count` and rounded down.
 //! - Encode the moved cell in a grid with twice as many cells per axis,
@@ -191,7 +204,9 @@
 //! from `1` to `65536` for 32-bit shifted codes.
 //!
 //! How small a cell some copy finds depends on the query's size. Take the
-//! query's cells from `grid_cell_range_2d` or `grid_cell_range_3d` with the
+//! query's cells from
+//! [`grid_cell_range_2d`](nibe_gpu::spatial::grid::grid_cell_range_2d) or
+//! [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d) with the
 //! matching `morton_shifted_cells_` constant as the cells per axis, and
 //! let `span` be the largest `high - low` over the axes. If:
 //!
@@ -281,32 +296,39 @@ import nibe_gpu::spatial::grid::{grid_cell_2d, grid_cell_3d};
 
 /// Number of cells per axis before applying a shift: `32768`.
 ///
-/// Pass this to `grid_cell_2d` or `grid_cell_range_2d` as `cells_per_axis`
-/// to obtain cells for `morton_code_shifted_cell_2d`. The point encoder
-/// `morton_code_shifted_2d` uses this count automatically.
+/// Pass this to [`grid_cell_2d`](nibe_gpu::spatial::grid::grid_cell_2d) or
+/// [`grid_cell_range_2d`](nibe_gpu::spatial::grid::grid_cell_range_2d) as
+/// `cells_per_axis` to obtain cells for [`morton_code_shifted_cell_2d`]. The
+/// point encoder [`morton_code_shifted_2d`] uses this count automatically.
 public const morton_shifted_cells_2d: u32 = 32768u;
 
 /// Number of cells per axis before applying a shift: `512`.
 ///
-/// Pass this to `grid_cell_3d` or `grid_cell_range_3d` as `cells_per_axis`
-/// to obtain cells for `morton_code_shifted_cell_3d`. The point encoder
-/// `morton_code_shifted_3d` uses this count automatically.
+/// Pass this to [`grid_cell_3d`](nibe_gpu::spatial::grid::grid_cell_3d) or
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d) as
+/// `cells_per_axis` to obtain cells for [`morton_code_shifted_cell_3d`]. The
+/// point encoder [`morton_code_shifted_3d`] uses this count automatically.
 public const morton_shifted_cells_3d: u32 = 512u;
 
 /// Grid resolution for 64-bit shifted codes: `1048576` ($`2^{20}`$) cells
 /// per axis before the offset is added.
 ///
-/// Pass this as `cells_per_axis` to `grid_cell_3d` or `grid_cell_range_3d`
-/// when preparing cells for `morton_code_shifted_cell_3d_64`.
-/// `morton_code_shifted_3d_64` uses this count automatically.
+/// Pass this as `cells_per_axis` to
+/// [`grid_cell_3d`](nibe_gpu::spatial::grid::grid_cell_3d) or
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d) when
+/// preparing cells for [`morton_code_shifted_cell_3d_64`].
+/// [`morton_code_shifted_3d_64`] uses this count automatically.
 public const morton_shifted_cells_3d_64: u32 = 1048576u;
 
 /// Returns the Morton code of `point` in the box from `low` to `high`.
 ///
 /// The box is divided into 65536 cells along each axis. The code
-/// interleaves the bits of the cell `grid_cell_2d(point, low, high, 65536u)`
-/// as `interleave_2d` does, with `x` in the least significant bit.
-/// It uses all 32 bits. Use `deinterleave_2d` to recover the cell.
+/// interleaves the bits of the cell
+/// [`grid_cell_2d(point, low, high, 65536u)`](nibe_gpu::spatial::grid::grid_cell_2d)
+/// as [`interleave_2d`](nibe_gpu::bits::interleave::interleave_2d)
+/// does, with `x` in the least significant bit. It uses all 32 bits. Use
+/// [`deinterleave_2d`](nibe_gpu::bits::interleave::deinterleave_2d)
+/// to recover the cell.
 ///
 /// The cell follows `grid_cell_2d`:
 ///
@@ -380,14 +402,17 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// Returns whether `code` represents a cell inside the box, including its boundary.
 /// The codes `low` and `high` identify the lowest and highest corner cells.
 ///
-/// Returns `true` when the cell `deinterleave_2d(code)` is at or
-/// above `deinterleave_2d(low)` and at or below
+/// Returns `true` when the cell
+/// [`deinterleave_2d(code)`](nibe_gpu::bits::interleave::deinterleave_2d)
+/// is at or above `deinterleave_2d(low)` and at or below
 /// `deinterleave_2d(high)` on every axis. Returns `false` if the
 /// low corner is above the high corner on any axis.
 ///
 /// Use the same grid for the box corners and `code`. To encode the corners,
-/// interleave the `low` and `high` cells from `grid_cell_range_2d`.
-/// For shifted codes, use `morton_code_shifted_cell_2d` with the same shift.
+/// interleave the `low` and `high` cells from
+/// [`grid_cell_range_2d`](nibe_gpu::spatial::grid::grid_cell_range_2d).
+/// For shifted codes, use [`morton_code_shifted_cell_2d`] with the
+/// same shift.
 ///
 /// @family morton_in_box
 /// @variant type=vec2u
@@ -411,7 +436,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// code exists in the box: exactly when `code >= high`.
 ///
 /// Requires the low corner's coordinates to be at or below the high corner's
-/// on every axis, as for a nonempty box in `morton_in_box_2d`.
+/// on every axis, as for a nonempty box in [`morton_in_box_2d`].
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_next_in_box
@@ -465,14 +490,14 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// a search from the other side: when a divide-and-conquer search over
 /// sorted codes reaches a code outside the box, only entries up to this
 /// result can match to its left, and only entries from
-/// `morton_next_in_box_2d` onwards to its right.
+/// [`morton_next_in_box_2d`] onwards to its right.
 /// The input `code` may be inside or outside the box.
 ///
 /// Returns `high` for any `code` above `high`. Returns `code` if no smaller
 /// code exists in the box: exactly when `code <= low`.
 ///
 /// Requires the low corner's coordinates to be at or below the high corner's
-/// on every axis, as for a nonempty box in `morton_in_box_2d`.
+/// on every axis, as for a nonempty box in [`morton_in_box_2d`].
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_prev_in_box
@@ -525,9 +550,10 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 ///
 /// Each coordinate wraps modulo 65536 independently: moving past the
 /// last cell wraps to the start without changing any other coordinate.
-/// To move in the negative direction, use `morton_sub_2d`.
+/// To move in the negative direction, use [`morton_sub_2d`].
 ///
-/// Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
+/// Pass `offset` as cell counts along each axis, encoded with
+/// [`interleave_2d`](nibe_gpu::bits::interleave::interleave_2d).
 /// For example, `interleave_2d(vec2u(1u, 0u))` moves one
 /// cell along `x`.
 ///
@@ -548,7 +574,8 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// Each coordinate wraps modulo 65536 independently: moving below
 /// zero wraps to the end without changing any other coordinate.
 ///
-/// Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
+/// Pass `offset` as cell counts along each axis, encoded with
+/// [`interleave_2d`](nibe_gpu::bits::interleave::interleave_2d).
 ///
 /// @family morton_sub
 /// @variant type=vec2u
@@ -561,16 +588,19 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 }
 
 /// Returns the Morton code of `cell` in shifted grid copy `shift`.
-/// Use `morton_code_shifted_2d` to encode a point directly.
+/// Use [`morton_code_shifted_2d`] to encode a point directly.
 ///
-/// Obtain `cell` from `grid_cell_2d` or `grid_cell_range_2d`
-/// using `morton_shifted_cells_2d` (`32768`) cells per
-/// axis. `shift_count` is the number of copies, and `shift` selects one.
+/// Obtain `cell` from
+/// [`grid_cell_2d`](nibe_gpu::spatial::grid::grid_cell_2d)
+/// or
+/// [`grid_cell_range_2d`](nibe_gpu::spatial::grid::grid_cell_range_2d)
+/// using [`morton_shifted_cells_2d`] (`32768`) cells
+/// per axis. `shift_count` is the number of copies, and `shift` selects one.
 /// The offset added to each coordinate is `shift * 32768 / shift_count`,
 /// rounded down. Shift `0` leaves the cell coordinates unchanged.
 ///
 /// The result uses all 32 bits. The input grid has half as many cells
-/// per axis as `morton_code_2d`, so even shift `0` is not a
+/// per axis as [`morton_code_2d`], so even shift `0` is not a
 /// substitute for that encoder.
 ///
 /// Requires:
@@ -592,17 +622,18 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 ///
 /// The box from `low` to `high` is divided into `32768` cells
 /// per axis. The point's cell is then offset and encoded by
-/// `morton_code_shifted_cell_2d`, using copy `shift` of `shift_count`.
-/// Use the same box, `shift`, and `shift_count` for codes that will be
-/// compared or searched together.
+/// [`morton_code_shifted_cell_2d`], using copy `shift` of
+/// `shift_count`. Use the same box, `shift`, and `shift_count` for codes that
+/// will be compared or searched together.
 ///
-/// Before the offset, cell selection follows `morton_code_2d` at
+/// Before the offset, cell selection follows [`morton_code_2d`] at
 /// this lower resolution: points at or outside the box bounds map to edge
 /// cells, and flat axes map to cell `0`. Rounding near a boundary can move a
 /// point into a neighbouring cell, but no further. To encode a query box's
-/// corner cells, use `grid_cell_range_2d` with
-/// `morton_shifted_cells_2d` cells per axis, then encode those cells
-/// with `morton_code_shifted_cell_2d`.
+/// corner cells, use
+/// [`grid_cell_range_2d`](nibe_gpu::spatial::grid::grid_cell_range_2d)
+/// with [`morton_shifted_cells_2d`] cells per axis, then encode
+/// those cells with `morton_code_shifted_cell_2d`.
 ///
 /// Requires:
 ///
@@ -633,9 +664,12 @@ public fn morton_code_shifted_2d(
 /// Returns the Morton code of `point` in the box from `low` to `high`.
 ///
 /// The box is divided into 1024 cells along each axis. The code
-/// interleaves the bits of the cell `grid_cell_3d(point, low, high, 1024u)`
-/// as `interleave_3d` does, with `x` in the least significant bit.
-/// It uses bits `0` to `29`; bits `30` and `31` are always zero. Use `deinterleave_3d` to recover the cell.
+/// interleaves the bits of the cell
+/// [`grid_cell_3d(point, low, high, 1024u)`](nibe_gpu::spatial::grid::grid_cell_3d)
+/// as [`interleave_3d`](nibe_gpu::bits::interleave::interleave_3d)
+/// does, with `x` in the least significant bit. It uses bits `0` to `29`; bits `30` and `31` are always zero. Use
+/// [`deinterleave_3d`](nibe_gpu::bits::interleave::deinterleave_3d)
+/// to recover the cell.
 ///
 /// The cell follows `grid_cell_3d`:
 ///
@@ -713,16 +747,19 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// Returns whether `code` represents a cell inside the box, including its boundary.
 /// The codes `low` and `high` identify the lowest and highest corner cells.
 ///
-/// Returns `true` when the cell `deinterleave_3d(code)` is at or
-/// above `deinterleave_3d(low)` and at or below
+/// Returns `true` when the cell
+/// [`deinterleave_3d(code)`](nibe_gpu::bits::interleave::deinterleave_3d)
+/// is at or above `deinterleave_3d(low)` and at or below
 /// `deinterleave_3d(high)` on every axis. Returns `false` if the
 /// low corner is above the high corner on any axis.
 ///
 /// Bits `30` and `31` of every input are ignored.
 ///
 /// Use the same grid for the box corners and `code`. To encode the corners,
-/// interleave the `low` and `high` cells from `grid_cell_range_3d`.
-/// For shifted codes, use `morton_code_shifted_cell_3d` with the same shift.
+/// interleave the `low` and `high` cells from
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d).
+/// For shifted codes, use [`morton_code_shifted_cell_3d`] with the
+/// same shift.
 ///
 /// @family morton_in_box
 /// @variant type=vec3u
@@ -749,7 +786,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// result, even when no matching code exists.
 ///
 /// Requires the low corner's coordinates to be at or below the high corner's
-/// on every axis, as for a nonempty box in `morton_in_box_3d`.
+/// on every axis, as for a nonempty box in [`morton_in_box_3d`].
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_next_in_box
@@ -804,7 +841,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// a search from the other side: when a divide-and-conquer search over
 /// sorted codes reaches a code outside the box, only entries up to this
 /// result can match to its left, and only entries from
-/// `morton_next_in_box_3d` onwards to its right.
+/// [`morton_next_in_box_3d`] onwards to its right.
 /// The input `code` may be inside or outside the box.
 ///
 /// Returns `high` for any `code` above `high`. Returns `code` if no smaller
@@ -814,7 +851,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// result, even when no matching code exists.
 ///
 /// Requires the low corner's coordinates to be at or below the high corner's
-/// on every axis, as for a nonempty box in `morton_in_box_3d`.
+/// on every axis, as for a nonempty box in [`morton_in_box_3d`].
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_prev_in_box
@@ -867,11 +904,12 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 ///
 /// Each coordinate wraps modulo 1024 independently: moving past the
 /// last cell wraps to the start without changing any other coordinate.
-/// To move in the negative direction, use `morton_sub_3d`.
+/// To move in the negative direction, use [`morton_sub_3d`].
 ///
 /// Bits `30` and `31` are ignored in both inputs and always zero in the result.
 ///
-/// Pass `offset` as cell counts along each axis, encoded with `interleave_3d`.
+/// Pass `offset` as cell counts along each axis, encoded with
+/// [`interleave_3d`](nibe_gpu::bits::interleave::interleave_3d).
 /// For example, `interleave_3d(vec3u(1u, 0u, 0u))` moves one
 /// cell along `x`.
 ///
@@ -894,7 +932,8 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 ///
 /// Bits `30` and `31` are ignored in both inputs and always zero in the result.
 ///
-/// Pass `offset` as cell counts along each axis, encoded with `interleave_3d`.
+/// Pass `offset` as cell counts along each axis, encoded with
+/// [`interleave_3d`](nibe_gpu::bits::interleave::interleave_3d).
 ///
 /// @family morton_sub
 /// @variant type=vec3u
@@ -907,16 +946,19 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 }
 
 /// Returns the Morton code of `cell` in shifted grid copy `shift`.
-/// Use `morton_code_shifted_3d` to encode a point directly.
+/// Use [`morton_code_shifted_3d`] to encode a point directly.
 ///
-/// Obtain `cell` from `grid_cell_3d` or `grid_cell_range_3d`
-/// using `morton_shifted_cells_3d` (`512`) cells per
-/// axis. `shift_count` is the number of copies, and `shift` selects one.
+/// Obtain `cell` from
+/// [`grid_cell_3d`](nibe_gpu::spatial::grid::grid_cell_3d)
+/// or
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d)
+/// using [`morton_shifted_cells_3d`] (`512`) cells
+/// per axis. `shift_count` is the number of copies, and `shift` selects one.
 /// The offset added to each coordinate is `shift * 512 / shift_count`,
 /// rounded down. Shift `0` leaves the cell coordinates unchanged.
 ///
 /// The result uses bits `0` to `29`; bits `30` and `31` are always zero. The input grid has half as many cells
-/// per axis as `morton_code_3d`, so even shift `0` is not a
+/// per axis as [`morton_code_3d`], so even shift `0` is not a
 /// substitute for that encoder.
 ///
 /// Requires:
@@ -938,17 +980,18 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 ///
 /// The box from `low` to `high` is divided into `512` cells
 /// per axis. The point's cell is then offset and encoded by
-/// `morton_code_shifted_cell_3d`, using copy `shift` of `shift_count`.
-/// Use the same box, `shift`, and `shift_count` for codes that will be
-/// compared or searched together.
+/// [`morton_code_shifted_cell_3d`], using copy `shift` of
+/// `shift_count`. Use the same box, `shift`, and `shift_count` for codes that
+/// will be compared or searched together.
 ///
-/// Before the offset, cell selection follows `morton_code_3d` at
+/// Before the offset, cell selection follows [`morton_code_3d`] at
 /// this lower resolution: points at or outside the box bounds map to edge
 /// cells, and flat axes map to cell `0`. Rounding near a boundary can move a
 /// point into a neighbouring cell, but no further. To encode a query box's
-/// corner cells, use `grid_cell_range_3d` with
-/// `morton_shifted_cells_3d` cells per axis, then encode those cells
-/// with `morton_code_shifted_cell_3d`.
+/// corner cells, use
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d)
+/// with [`morton_shifted_cells_3d`] cells per axis, then encode
+/// those cells with `morton_code_shifted_cell_3d`.
 ///
 /// Requires:
 ///
@@ -983,13 +1026,19 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 /// Returns a 64-bit Morton code for `point` in the box from `low` to `high`.
 ///
 /// Each axis has `2097152` ($`2^{21}`$) cells. The code interleaves the cell
-/// coordinates with `interleave_3d_64`, with `x` in the least significant bit.
-/// Use `deinterleave_3d_64` to recover the cell coordinates.
+/// coordinates with
+/// [`interleave_3d_64`](nibe_gpu::bits::interleave::interleave_3d_64), with
+/// `x` in the least significant bit. Use
+/// [`deinterleave_3d_64`](nibe_gpu::bits::interleave::deinterleave_3d_64) to
+/// recover the cell coordinates.
 ///
 /// The code is in bits `0` through `62`, and bit `63` is zero. Compare codes
-/// with `math::integer::wide::cmp_u64`.
+/// with
+/// [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
 ///
-/// Cell selection follows `grid_cell_3d` with `2097152` cells per axis;
+/// Cell selection follows
+/// [`grid_cell_3d`](nibe_gpu::spatial::grid::grid_cell_3d) with `2097152`
+/// cells per axis;
 /// see that function for rounding limits and handling of box boundaries
 /// and small boxes. Flat axes contribute zero bits.
 ///
@@ -1035,7 +1084,7 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 }
 
 /// The first and last 64-bit Morton codes in a cell, both included, as
-/// returned by `morton_cell_range_3d_64`.
+/// returned by [`morton_cell_range_3d_64`].
 public struct MortonCellRange64 {
     /// The smallest code in the cell.
     first: U64,
@@ -1053,8 +1102,9 @@ public struct MortonCellRange64 {
 ///
 /// To find all entries in a sorted array, search for the first entry at least
 /// as large as the first code and the first entry greater than the last code.
-/// Compare codes with `math::integer::wide::cmp_u64`. These bounds include
-/// all duplicates of either endpoint.
+/// Compare codes with
+/// [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
+/// These bounds include all duplicates of either endpoint.
 ///
 /// @family morton_cell_range_64
 /// @variant type=vec3u
@@ -1069,17 +1119,19 @@ public struct MortonCellRange64 {
 }
 
 /// Returns a 64-bit Morton code for `cell` in shifted grid copy `shift`.
-/// Use `morton_code_shifted_3d_64` to encode a point directly.
+/// Use [`morton_code_shifted_3d_64`] to encode a point directly.
 ///
-/// Prepare `cell` with `grid_cell_3d` or `grid_cell_range_3d`, using
-/// `morton_shifted_cells_3d_64` (`1048576`) cells per axis.
+/// Prepare `cell` with [`grid_cell_3d`](nibe_gpu::spatial::grid::grid_cell_3d)
+/// or [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d),
+/// using [`morton_shifted_cells_3d_64`] (`1048576`) cells per axis.
 /// `shift_count` is the number of copies; `shift` selects one, starting at `0`.
 /// Each coordinate gets the offset `shift * 1048576 / shift_count`, rounded
 /// down. Copy `0` leaves the cell coordinates unchanged.
 ///
 /// The result uses bits `0` to `62`.
 /// Bit `63` is always zero. The input grid has half the resolution of
-/// `morton_code_3d_64`, so copy `0` also uses a different grid from that encoder.
+/// [`morton_code_3d_64`], so copy `0` also uses a different grid from that
+/// encoder.
 ///
 /// Requires:
 ///
@@ -1102,19 +1154,21 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 ///
 /// The box from `low` to `high` has `1048576` cells per axis.
 /// `shift_count` is the number of copies; `shift` selects one, starting at `0`.
-/// The point's cell is offset and encoded by `morton_code_shifted_cell_3d_64`.
-/// Use the same box, `shift`, and `shift_count` for codes compared or searched
-/// together.
+/// The point's cell is offset and encoded by
+/// [`morton_code_shifted_cell_3d_64`]. Use the same box, `shift`, and
+/// `shift_count` for codes compared or searched together.
 ///
-/// Before the offset, the cell is `grid_cell_3d(point, low, high, 1048576u)`:
+/// Before the offset, the cell is
+/// [`grid_cell_3d(point, low, high, 1048576u)`](nibe_gpu::spatial::grid::grid_cell_3d):
 ///
 /// - Points at or outside the box bounds map to edge cells.
 /// - Flat axes map to cell `0`.
 /// - Rounding near a boundary can move a point into a neighbouring cell,
 ///   but no further.
 ///
-/// For a query box, find its corner cells with `grid_cell_range_3d`, using
-/// `morton_shifted_cells_3d_64` cells per axis. Encode those cells with
+/// For a query box, find its corner cells with
+/// [`grid_cell_range_3d`](nibe_gpu::spatial::grid::grid_cell_range_3d), using
+/// [`morton_shifted_cells_3d_64`] cells per axis. Encode those cells with
 /// `morton_code_shifted_cell_3d_64`.
 ///
 /// Requires:

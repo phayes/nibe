@@ -1,6 +1,6 @@
 // Generated from src/shaders/math/integer/arith.wesl.j2. Do not edit.
-//! Overflow-safe integer arithmetic: `midpoint`, `abs_diff`, `unsigned_abs`,
-//! `saturating_add`, `saturating_sub`, and `saturating_mul`.
+//! Overflow-safe integer arithmetic: [`midpoint`], [`abs_diff`], [`unsigned_abs`],
+//! [`saturating_add`], [`saturating_sub`], and [`saturating_mul`].
 //!
 //! WGSL's `+`, `-`, `*`, and `abs` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow) silently when a result doesn't fit in
 //! the integer type, so expressions such as `(a + b) / 2` or `abs(a - b)` give wrong

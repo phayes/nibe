@@ -45,8 +45,8 @@
 //!   from every sample before pushing it.
 //! - Different push and merge orders can round differently.
 //! - To combine one accumulator per invocation across a workgroup, use
-//!   `nibe_gpu::stats::workgroup`. For a plain sum or mean, use `reduce_sum` in
-//!   `nibe_gpu::collectives::reduce`.
+//!   `nibe_gpu::stats::workgroup`. For a plain sum or mean, use
+//!   [`reduce_sum`](nibe_gpu::collectives::reduce::reduce_sum) in `nibe_gpu::collectives::reduce`.
 //! - Credits: Welford, [Note on a method for calculating corrected sums of squares and products](https://doi.org/10.1080/00401706.1962.10490022)
 //!   (Technometrics, 1962) for pushes; Chan, Golub and LeVeque,
 //!   [Updating formulae and a pairwise algorithm for computing sample variances](https://doi.org/10.1007/978-3-642-51461-6_3)
@@ -54,8 +54,8 @@
 
 /// Running mean and variance of a stream of samples.
 ///
-/// Create one with `online_stats_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_stats_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// @family OnlineStats
 /// @variant type=f32
@@ -172,8 +172,8 @@ public fn online_stats_merge_f32(a: OnlineStats_f32, b: OnlineStats_f32) -> Onli
 
 /// Running mean and variance of a stream of samples.
 ///
-/// Create one with `online_stats_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_stats_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -304,8 +304,8 @@ public fn online_stats_merge_vec2f(
 
 /// Running mean and variance of a stream of samples.
 ///
-/// Create one with `online_stats_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_stats_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -436,8 +436,8 @@ public fn online_stats_merge_vec3f(
 
 /// Running mean and variance of a stream of samples.
 ///
-/// Create one with `online_stats_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_stats_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -568,7 +568,7 @@ public fn online_stats_merge_vec4f(
 
 /// Running covariance of a stream of paired samples `x` and `y`.
 ///
-/// Create one with `online_covariance_init`, or build one from your own summary values: the
+/// Create one with [`online_covariance_init`], or build one from your own summary values: the
 /// fields are public and can be read or set directly.
 ///
 /// @family OnlineCovariance
@@ -702,7 +702,7 @@ public fn online_covariance_merge_f32(
 
 /// Running covariance of a stream of paired samples `x` and `y`.
 ///
-/// Create one with `online_covariance_init`, or build one from your own summary values: the
+/// Create one with [`online_covariance_init`], or build one from your own summary values: the
 /// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
@@ -846,7 +846,7 @@ public fn online_covariance_merge_vec2f(
 
 /// Running covariance of a stream of paired samples `x` and `y`.
 ///
-/// Create one with `online_covariance_init`, or build one from your own summary values: the
+/// Create one with [`online_covariance_init`], or build one from your own summary values: the
 /// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
@@ -990,7 +990,7 @@ public fn online_covariance_merge_vec3f(
 
 /// Running covariance of a stream of paired samples `x` and `y`.
 ///
-/// Create one with `online_covariance_init`, or build one from your own summary values: the
+/// Create one with [`online_covariance_init`], or build one from your own summary values: the
 /// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.

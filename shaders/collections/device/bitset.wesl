@@ -5,7 +5,9 @@
 //! whole dispatch.
 //!
 //! The bitset's layout and the value-level helpers, such as
-//! `bitset_word_index` and `bitset_mask`, are in `nibe_gpu::collections::bitset`.
+//! [`bitset_word_index`](nibe_gpu::collections::bitset::bitset_word_index) and
+//! [`bitset_mask`](nibe_gpu::collections::bitset::bitset_mask), are in
+//! `nibe_gpu::collections::bitset`.
 //! For a bitset in workgroup memory, use `nibe_gpu::collections::workgroup::bitset`
 //! or `nibe_gpu::collections::workgroup::raw::bitset`.
 //!
@@ -22,33 +24,39 @@
 //!
 //! ### Set and clear bits
 //!
-//! - `bitset_try_set(&words, first_word, bit)` sets a bit and returns `true` if
-//!   this call changed it from clear to set.
-//! - `bitset_try_clear(&words, first_word, bit)` clears a bit and returns
-//!   `true` if this call changed it from set to clear.
+//! - [`bitset_try_set(&words, first_word, bit)`](nibe_gpu::collections::device::bitset::bitset_try_set)
+//!   sets a bit and returns `true` if this call changed it from clear to set.
+//! - [`bitset_try_clear(&words, first_word, bit)`](nibe_gpu::collections::device::bitset::bitset_try_clear)
+//!   clears a bit and returns `true` if this call changed it from set to
+//!   clear.
 //!
 //! These functions can be called from compute or fragment shaders. Invocations
 //! in any workgroup may update the same words. Each call acts independently and
 //! requires no collective participation. To read a shared flag, pass the
-//! result of `atomicLoad` to `bitset_test`.
+//! result of `atomicLoad` to
+//! [`bitset_test`](nibe_gpu::collections::bitset::bitset_test).
 //!
 //! ### Allocate and release slots
 //!
 //! To use a bitset as a slot pool, let a clear bit mean free and a set bit mean
-//! in use. `bitset_claim(&words, first_word, bits, start)` finds a free slot and
-//! sets its bit in one operation. It returns a bit index relative to the
-//! bitset, or `bitset_none` (`0xffffffffu`) if it found nothing to claim.
+//! in use.
+//! [`bitset_claim(&words, first_word, bits, start)`](nibe_gpu::collections::device::bitset::bitset_claim)
+//! finds a free slot and sets its bit in one operation. It returns a bit index relative to the
+//! bitset, or [`bitset_none`](nibe_gpu::collections::bitset::bitset_none)
+//! (`0xffffffffu`) if it found nothing to claim.
 //! Always check that result before using it as an index.
 //!
 //! The search runs upward from `start`, wrapping to bit 0 once. Pass
 //! `start < bits`; for an empty bitset, any start is accepted and the result
-//! is `bitset_none`. Unused bits in the last word are never claimed.
+//! is [`bitset_none`](nibe_gpu::collections::bitset::bitset_none). Unused bits in the last word are never claimed.
 //!
 //! This compute shader allocates one slot per invocation. Before dispatch,
 //! zero the 32 words in `used` (128 bytes) and allocate one `slots` element
 //! per dispatched invocation. Dispatch in one dimension. Each result is a
-//! slot from 0 to 999 or `bitset_none` when allocation fails. After all uses of
-//! the slots have finished, dispatch `release` with the same grid to free them.
+//! slot from 0 to 999 or
+//! [`bitset_none`](nibe_gpu::collections::bitset::bitset_none) when allocation
+//! fails. After all uses of the slots have finished, dispatch `release` with
+//! the same grid to free them.
 //!
 //! ```wesl
 //! import nibe_gpu::collections::bitset::bitset_none;
@@ -76,7 +84,7 @@
 //!
 //! Only the owner of an allocated slot should release it. While its bit stays
 //! set, no other claim can return that slot. The same rule applies when
-//! claiming a particular slot with `bitset_try_set`: proceed only if it
+//! claiming a particular slot with [`bitset_try_set`]: proceed only if it
 //! returns `true`. With no intervening clear, exactly one competing caller can
 //! change a given bit from clear to set.
 //!
@@ -84,20 +92,23 @@
 //! spread the atomic updates across words; hashing the invocation index, as
 //! above, avoids having neighbouring invocations all start in the same word.
 //! A failed search visits every word, so allocation gets more expensive as a
-//! large pool fills up. If slots are released during a search, `bitset_none`
-//! means no slot was found during that search; a slot may now be available.
+//! large pool fills up. If slots are released during a search,
+//! [`bitset_none`](nibe_gpu::collections::bitset::bitset_none) means no slot was found during that search; a slot may now be available.
 //!
 //! To reserve a candidate within one word, use
-//! `bitset_claim_in_word(&words, first_word + w, candidates)`. It returns a
+//! [`bitset_claim_in_word(&words, first_word + w, candidates)`](nibe_gpu::collections::device::bitset::bitset_claim_in_word).
+//! It returns a
 //! position within word `w`, using `32u` for failure. Check for that sentinel
 //! before converting to a bitset index with `w * 32u + position`. This function
-//! needs you to mask out unused positions,
-//! for example with `bitset_valid_mask`. It reads the word even when
-//! `candidates` is zero, so the word index must always be valid.
+//! needs you to mask out unused positions, for example with
+//! [`bitset_valid_mask`](nibe_gpu::collections::bitset::bitset_valid_mask).
+//! It reads the word even when `candidates` is zero, so the word index must
+//! always be valid.
 //!
 //! ### Count members
 //!
-//! `bitset_count(&words, first_word, bits)` counts the set bits, ignoring
+//! [`bitset_count(&words, first_word, bits)`](nibe_gpu::collections::device::bitset::bitset_count)
+//! counts the set bits, ignoring
 //! unused positions in the last word. It reads each word atomically, but the
 //! reads happen at different times. To obtain an exact total, finish updates
 //! and synchronize before counting. During concurrent updates, the total may
@@ -134,8 +145,10 @@ import nibe_gpu::collections::bitset::{
 /// module's ownership protocol. Invocation-local; doesn't check `bit` against
 /// the bitset's length.
 ///
-/// Requires `bitset_word_index(first_word, bit)` to fit in `u32` and to be
-/// less than the length of the array `words` points to.
+/// Requires
+/// [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index)
+/// to fit in `u32` and to be less than the length of the array `words` points
+/// to.
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
@@ -157,8 +170,10 @@ public fn bitset_try_set(
 /// protocol only the owner clears a bit, so the owner always gets true.
 /// Invocation-local; doesn't check `bit` against the bitset's length.
 ///
-/// Requires `bitset_word_index(first_word, bit)` to fit in `u32` and to be
-/// less than the length of the array `words` points to.
+/// Requires
+/// [`bitset_word_index(first_word, bit)`](nibe_gpu::collections::bitset::bitset_word_index)
+/// to fit in `u32` and to be less than the length of the array `words` points
+/// to.
 ///
 /// Any number of invocations, from any workgroups, may update the same words
 /// at once. Compute and fragment stages only; vertex shaders can't write
@@ -183,7 +198,8 @@ public fn bitset_try_clear(
 /// invocation may have cleared one since.
 ///
 /// Use `candidates` to keep the claim inside the bitset (see
-/// `bitset_valid_mask`) or to bits another bitset allows. A successful claim
+/// [`bitset_valid_mask`](nibe_gpu::collections::bitset::bitset_valid_mask)) or
+/// to bits another bitset allows. A successful claim
 /// makes this invocation the bit's owner. Invocation-local.
 ///
 /// Requires `at` to be less than the length of the array `words` points to,
@@ -217,8 +233,8 @@ public fn bitset_claim_in_word(
 }
 
 /// Sets one clear bit of a bitset of `bits` bits, whose first word is
-/// `(*words)[first_word]`, and returns its index, or `bitset_none` if it set
-/// none.
+/// `(*words)[first_word]`, and returns its index, or
+/// [`bitset_none`](nibe_gpu::collections::bitset::bitset_none) if it set none.
 ///
 /// It searches upward from bit `start`, wrapping round to bit 0 once, and
 /// takes the first bit it finds clear. It never sets the unused bits past the
@@ -232,7 +248,7 @@ public fn bitset_claim_in_word(
 ///   should not get neighbouring starts, which share a word; hash the
 ///   invocation index instead (see the module example).
 /// - A successful claim makes this invocation the bit's owner, as for
-///   `bitset_try_set`.
+///   [`bitset_try_set`].
 /// - `bitset_none` means it found no clear bit when it looked at each word:
 ///   another invocation may have cleared a bit
 ///   since.

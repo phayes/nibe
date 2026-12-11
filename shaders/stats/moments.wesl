@@ -32,7 +32,7 @@
 //! Notes:
 //!
 //! - Vector components are separate statistics sharing one `count`.
-//! - For the mean and variance, convert with `online_moments_to_stats` and use the functions in
+//! - For the mean and variance, convert with [`online_moments_to_stats`] and use the functions in
 //!   `nibe_gpu::stats::online`.
 //! - Accuracy drops when the mean is large compared with the spread; see the accuracy guide in
 //!   `nibe_gpu::stats::online`. Skewness and kurtosis can lose accuracy sooner than the variance.
@@ -50,8 +50,8 @@ import nibe_gpu::stats::online::{
 
 /// Running mean, variance, skewness and kurtosis of a stream of samples.
 ///
-/// Create one with `online_moments_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_moments_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// @family OnlineMoments
 /// @variant type=f32
@@ -87,7 +87,8 @@ public struct OnlineMoments_f32 {
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -133,7 +134,8 @@ public fn online_moments_push_f32(moments: OnlineMoments_f32, value: f32) -> Onl
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -218,8 +220,9 @@ public fn online_moments_merge_f32(
     return select(kurtosis, 0.0, undefined);
 }
 
-/// Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-/// `nibe_gpu::stats::online`, for use with its variance functions.
+/// Returns the `count`, `mean` and `m2` of `moments` as an
+/// [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) from `nibe_gpu::stats::online`, for
+/// use with its variance functions.
 ///
 /// @family online_moments_to_stats
 /// @variant type=f32
@@ -229,8 +232,8 @@ public fn online_moments_merge_f32(
 
 /// Running mean, variance, skewness and kurtosis of a stream of samples.
 ///
-/// Create one with `online_moments_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_moments_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -268,7 +271,8 @@ public struct OnlineMoments_vec2f {
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -319,7 +323,8 @@ public fn online_moments_push_vec2f(
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -410,8 +415,9 @@ public fn online_moments_merge_vec2f(
     return select(kurtosis, vec2f(0.0), undefined);
 }
 
-/// Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-/// `nibe_gpu::stats::online`, for use with its variance functions.
+/// Returns the `count`, `mean` and `m2` of `moments` as an
+/// [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) from `nibe_gpu::stats::online`, for
+/// use with its variance functions.
 ///
 /// @family online_moments_to_stats
 /// @variant type=vec2f
@@ -422,8 +428,8 @@ public fn online_moments_to_stats_vec2f(moments: OnlineMoments_vec2f) -> OnlineS
 
 /// Running mean, variance, skewness and kurtosis of a stream of samples.
 ///
-/// Create one with `online_moments_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_moments_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -461,7 +467,8 @@ public struct OnlineMoments_vec3f {
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -512,7 +519,8 @@ public fn online_moments_push_vec3f(
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -603,8 +611,9 @@ public fn online_moments_merge_vec3f(
     return select(kurtosis, vec3f(0.0), undefined);
 }
 
-/// Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-/// `nibe_gpu::stats::online`, for use with its variance functions.
+/// Returns the `count`, `mean` and `m2` of `moments` as an
+/// [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) from `nibe_gpu::stats::online`, for
+/// use with its variance functions.
 ///
 /// @family online_moments_to_stats
 /// @variant type=vec3f
@@ -615,8 +624,8 @@ public fn online_moments_to_stats_vec3f(moments: OnlineMoments_vec3f) -> OnlineS
 
 /// Running mean, variance, skewness and kurtosis of a stream of samples.
 ///
-/// Create one with `online_moments_init`, or build one from your own summary values: the fields
-/// are public and can be read or set directly.
+/// Create one with [`online_moments_init`], or build one from your own summary values: the
+/// fields are public and can be read or set directly.
 ///
 /// Vector components are separate statistics that share one `count`.
 ///
@@ -654,7 +663,8 @@ public struct OnlineMoments_vec4f {
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -705,7 +715,8 @@ public fn online_moments_push_vec4f(
 ///
 /// - Every sample within `2^20` of the mean of all samples. This keeps `m2`, `m3`, `m4` and
 ///   every intermediate finite for any `count`. The limit is far tighter than for
-///   `OnlineStats` because `m4` grows with the fourth power of the spread.
+///   [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) because `m4` grows with the fourth
+///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
@@ -796,8 +807,9 @@ public fn online_moments_merge_vec4f(
     return select(kurtosis, vec4f(0.0), undefined);
 }
 
-/// Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
-/// `nibe_gpu::stats::online`, for use with its variance functions.
+/// Returns the `count`, `mean` and `m2` of `moments` as an
+/// [`OnlineStats`](nibe_gpu::stats::online::OnlineStats) from `nibe_gpu::stats::online`, for
+/// use with its variance functions.
 ///
 /// @family online_moments_to_stats
 /// @variant type=vec4f

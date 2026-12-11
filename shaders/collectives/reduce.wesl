@@ -6,12 +6,12 @@
 //! to control branches or loops that call more collectives, which require all
 //! lanes to participate together.
 //!
-//! `reduce_argmin` and `reduce_argmax` take an index with each value, such as the
-//! position of the lane's element in the caller's data, and return the winning
-//! value with the lowest index passed alongside it, as a `ValueIndex`.
+//! [`reduce_argmin`] and [`reduce_argmax`] take an index with each value, such as
+//! the position of the lane's element in the caller's data, and return the
+//! winning value with the lowest index passed alongside it, as a [`ValueIndex`].
 //!
-//! `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
-//! one pass over the workgroup, in place of two separate calls.
+//! [`reduce_min_max`] and [`reduce_sum_count`] combine two values from each lane
+//! in one pass over the workgroup, in place of two separate calls.
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release, scratch_try_acquire};
@@ -8043,7 +8043,7 @@ fn reduce_xor_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation)
 }
 
 /// A workgroup's minimum or maximum `value` and the index passed with it, from
-/// `reduce_argmin` or `reduce_argmax`.
+/// [`reduce_argmin`] or [`reduce_argmax`].
 /// @family ValueIndex
 /// @variant type=f32
 public struct ValueIndex_f32 {
@@ -8054,7 +8054,7 @@ public struct ValueIndex_f32 {
 }
 
 /// A workgroup's minimum or maximum `value` and the index passed with it, from
-/// `reduce_argmin` or `reduce_argmax`.
+/// [`reduce_argmin`] or [`reduce_argmax`].
 /// @family ValueIndex
 /// @variant type=i32
 public struct ValueIndex_i32 {
@@ -8065,7 +8065,7 @@ public struct ValueIndex_i32 {
 }
 
 /// A workgroup's minimum or maximum `value` and the index passed with it, from
-/// `reduce_argmin` or `reduce_argmax`.
+/// [`reduce_argmin`] or [`reduce_argmax`].
 /// @family ValueIndex
 /// @variant type=u32
 public struct ValueIndex_u32 {
@@ -8443,7 +8443,7 @@ fn argmax_key(key: u32, index: u32, ctx: WorkgroupContext) -> ArgKey {
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the minimum. When you only need the value, `reduce_min` is cheaper.
+/// lane holding the minimum. When you only need the value, [`reduce_min`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8510,7 +8510,7 @@ public fn reduce_argmin_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the minimum. When you only need the value, `reduce_min` is cheaper.
+/// lane holding the minimum. When you only need the value, [`reduce_min`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8565,7 +8565,7 @@ public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the minimum. When you only need the value, `reduce_min` is cheaper.
+/// lane holding the minimum. When you only need the value, [`reduce_min`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8619,7 +8619,7 @@ public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the maximum. When you only need the value, `reduce_max` is cheaper.
+/// lane holding the maximum. When you only need the value, [`reduce_max`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8686,7 +8686,7 @@ public fn reduce_argmax_f32(value: f32, index: u32, ctx: WorkgroupContext) -> Va
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the maximum. When you only need the value, `reduce_max` is cheaper.
+/// lane holding the maximum. When you only need the value, [`reduce_max`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8741,7 +8741,7 @@ public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 ///
 /// `index` identifies the lane's `value` for the caller, such as the position of
 /// the lane's element in the caller's data. Pass `ctx.index` to get the lowest
-/// lane holding the maximum. When you only need the value, `reduce_max` is cheaper.
+/// lane holding the maximum. When you only need the value, [`reduce_max`] is cheaper.
 ///
 /// The caller must:
 ///
@@ -8789,7 +8789,7 @@ public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
     return ValueIndex_u32(best.key, best.index);
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=f32
 public struct MinMax_f32 {
@@ -8799,7 +8799,7 @@ public struct MinMax_f32 {
     max: f32,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=i32
 public struct MinMax_i32 {
@@ -8809,7 +8809,7 @@ public struct MinMax_i32 {
     max: i32,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=u32
 public struct MinMax_u32 {
@@ -8819,7 +8819,7 @@ public struct MinMax_u32 {
     max: u32,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec2f
 public struct MinMax_vec2f {
@@ -8829,7 +8829,7 @@ public struct MinMax_vec2f {
     max: vec2f,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec2i
 public struct MinMax_vec2i {
@@ -8839,7 +8839,7 @@ public struct MinMax_vec2i {
     max: vec2i,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec2u
 public struct MinMax_vec2u {
@@ -8849,7 +8849,7 @@ public struct MinMax_vec2u {
     max: vec2u,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec3f
 public struct MinMax_vec3f {
@@ -8859,7 +8859,7 @@ public struct MinMax_vec3f {
     max: vec3f,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec3i
 public struct MinMax_vec3i {
@@ -8869,7 +8869,7 @@ public struct MinMax_vec3i {
     max: vec3i,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec3u
 public struct MinMax_vec3u {
@@ -8879,7 +8879,7 @@ public struct MinMax_vec3u {
     max: vec3u,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec4f
 public struct MinMax_vec4f {
@@ -8889,7 +8889,7 @@ public struct MinMax_vec4f {
     max: vec4f,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec4i
 public struct MinMax_vec4i {
@@ -8899,7 +8899,7 @@ public struct MinMax_vec4i {
     max: vec4i,
 }
 
-/// A workgroup's minimum and maximum, from `reduce_min_max`.
+/// A workgroup's minimum and maximum, from [`reduce_min_max`].
 /// @family MinMax
 /// @variant type=vec4u
 public struct MinMax_vec4u {
@@ -8913,7 +8913,7 @@ public struct MinMax_vec4u {
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// The caller must:
@@ -9094,7 +9094,7 @@ fn reduce_min_max_f32_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// The caller must:
@@ -9276,7 +9276,7 @@ fn reduce_min_max_i32_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// The caller must:
@@ -9458,7 +9458,7 @@ fn reduce_min_max_u32_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -9702,7 +9702,7 @@ fn reduce_min_max_vec2f_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -9947,7 +9947,7 @@ fn reduce_min_max_vec2i_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -10192,7 +10192,7 @@ fn reduce_min_max_vec2u_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -10481,7 +10481,7 @@ fn reduce_min_max_vec3f_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -10771,7 +10771,7 @@ fn reduce_min_max_vec3i_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -11061,7 +11061,7 @@ fn reduce_min_max_vec3u_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -11366,7 +11366,7 @@ fn reduce_min_max_vec4f_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -11672,7 +11672,7 @@ fn reduce_min_max_vec4i_scratch(
 /// lanes' `high` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces a `reduce_min` call and a `reduce_max` call with a single
+/// One call replaces a [`reduce_min`] call and a [`reduce_max`] call with a single
 /// pass over the workgroup. When you need only one of the two, call that function.
 ///
 /// With `subgroups` in workgroups above 128 lanes, one call may be no faster
@@ -11974,7 +11974,7 @@ fn reduce_min_max_vec4u_scratch(
     return result;
 }
 
-/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// A workgroup's sum beside the sum of its lanes' counts, from [`reduce_sum_count`].
 /// @family SumCount
 /// @variant type=f32
 public struct SumCount_f32 {
@@ -11984,7 +11984,7 @@ public struct SumCount_f32 {
     count: u32,
 }
 
-/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// A workgroup's sum beside the sum of its lanes' counts, from [`reduce_sum_count`].
 /// @family SumCount
 /// @variant type=i32
 public struct SumCount_i32 {
@@ -11994,7 +11994,7 @@ public struct SumCount_i32 {
     count: u32,
 }
 
-/// A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
+/// A workgroup's sum beside the sum of its lanes' counts, from [`reduce_sum_count`].
 /// @family SumCount
 /// @variant type=u32
 public struct SumCount_u32 {
@@ -12008,7 +12008,7 @@ public struct SumCount_u32 {
 /// `count` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// One call replaces two [`reduce_sum`] calls, one for `value` and one for `count`,
 /// with a single pass over the workgroup. Use it to total the lanes that hold
 /// data and count them together, as an average needs.
 ///
@@ -12188,7 +12188,7 @@ fn reduce_sum_count_f32_scratch(
 /// `count` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// One call replaces two [`reduce_sum`] calls, one for `value` and one for `count`,
 /// with a single pass over the workgroup. Use it to total the lanes that hold
 /// data and count them together, as an average needs.
 ///
@@ -12363,7 +12363,7 @@ fn reduce_sum_count_i32_scratch(
 /// `count` contributions to every lane.
 /// Workgroup collective; compute stage only.
 ///
-/// One call replaces two `reduce_sum` calls, one for `value` and one for `count`,
+/// One call replaces two [`reduce_sum`] calls, one for `value` and one for `count`,
 /// with a single pass over the workgroup. Use it to total the lanes that hold
 /// data and count them together, as an average needs.
 ///

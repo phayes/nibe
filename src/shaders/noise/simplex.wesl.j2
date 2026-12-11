@@ -200,8 +200,8 @@ public fn simplex_noise_{{ t.name }}(position: {{ t.wgsl }}, seed: u32) -> f32 {
 /// Returns {{ t.lanes }}D simplex noise at `position` for `seed`, with its
 /// gradient: `(value, {% if t.lanes == 2 %}d/dx, d/dy{% else %}d/dx, d/dy, d/dz{% endif %})`.
 ///
-/// The value is the same as `simplex_noise` gives, up to rounding. The gradient
-/// is the rate of change per unit of `position`, along each axis.
+/// The value is the same as [`simplex_noise`] gives, up to rounding. The
+/// gradient is the rate of change per unit of `position`, along each axis.
 ///
 {{ domain() }}
 ///
@@ -215,7 +215,7 @@ public fn simplex_noise_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32) -> 
 /// 4D simplex noise at one position: its value and gradient.
 {{ variant("SimplexGrad", type=named_types.vec4f) }}
 public struct SimplexGrad_vec4f {
-    /// The noise value, as `simplex_noise_vec4f` gives, up to rounding.
+    /// The noise value, as [`simplex_noise_vec4f`] gives, up to rounding.
     value: f32,
 
     /// The rate of change of `value` per unit of the position, along each axis.
@@ -293,7 +293,7 @@ public fn simplex_noise_vec4f(position: vec4f, seed: u32) -> f32 {
 
 /// Returns 4D simplex noise at `position` for `seed`, with its gradient.
 ///
-/// The value is the same as `simplex_noise` gives, up to rounding.
+/// The value is the same as [`simplex_noise`] gives, up to rounding.
 ///
 {{ domain("2^20") }}
 ///

@@ -41,10 +41,11 @@
 //! - A lane with no samples passes an empty accumulator, with `count` zero.
 //! - Every result is workgroup-uniform, so it can control a branch or loop that
 //!   calls more collectives.
-//! - `reduce_online_stats_fast` and `reduce_online_covariance_fast` are cheaper, but
-//!   lose accuracy for data whose spread is small next to its distance from zero. Use
-//!   them when the samples are centered near zero.
-//! - For a plain sum or mean of one value per lane, `reduce_sum` in
+//! - [`reduce_online_stats_fast`] and [`reduce_online_covariance_fast`] are
+//!   cheaper, but lose accuracy for data whose spread is small next to its distance
+//!   from zero. Use them when the samples are centered near zero.
+//! - For a plain sum or mean of one value per lane,
+//!   [`reduce_sum`](nibe_gpu::collectives::reduce::reduce_sum) in
 //!   `nibe_gpu::collectives::reduce` is cheaper.
 
 import workgroup::context::WorkgroupContext;
@@ -115,7 +116,8 @@ fn mean_center_f32(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -164,7 +166,7 @@ public fn reduce_online_stats_f32(
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-/// faster but less accurately than `reduce_online_stats` for data far from zero.
+/// faster but less accurately than [`reduce_online_stats`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_stats` closely while the mean divided by the spread stays below
@@ -190,7 +192,8 @@ public fn reduce_online_stats_f32(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -252,7 +255,8 @@ public fn reduce_online_stats_fast_f32(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -306,7 +310,7 @@ public fn reduce_online_covariance_f32(
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-/// faster but less accurately than `reduce_online_covariance` for data far from zero.
+/// faster but less accurately than [`reduce_online_covariance`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_covariance` closely while the means divided by the spread stays below
@@ -332,7 +336,8 @@ public fn reduce_online_covariance_f32(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -392,13 +397,15 @@ public fn reduce_online_covariance_fast_f32(
 /// Requires:
 ///
 /// - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-///   every intermediate sum finite for any `count`, as for `online_moments_merge`.
+///   every intermediate sum finite for any `count`, as for
+///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_moments_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -506,7 +513,8 @@ fn mean_center_vec2f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -557,7 +565,7 @@ public fn reduce_online_stats_vec2f(
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-/// faster but less accurately than `reduce_online_stats` for data far from zero.
+/// faster but less accurately than [`reduce_online_stats`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_stats` closely while the mean divided by the spread stays below
@@ -583,7 +591,8 @@ public fn reduce_online_stats_vec2f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -647,7 +656,8 @@ public fn reduce_online_stats_fast_vec2f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -703,7 +713,7 @@ public fn reduce_online_covariance_vec2f(
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-/// faster but less accurately than `reduce_online_covariance` for data far from zero.
+/// faster but less accurately than [`reduce_online_covariance`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_covariance` closely while the means divided by the spread stays below
@@ -729,7 +739,8 @@ public fn reduce_online_covariance_vec2f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -791,13 +802,15 @@ public fn reduce_online_covariance_fast_vec2f(
 /// Requires:
 ///
 /// - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-///   every intermediate sum finite for any `count`, as for `online_moments_merge`.
+///   every intermediate sum finite for any `count`, as for
+///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_moments_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -910,7 +923,8 @@ fn mean_center_vec3f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -961,7 +975,7 @@ public fn reduce_online_stats_vec3f(
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-/// faster but less accurately than `reduce_online_stats` for data far from zero.
+/// faster but less accurately than [`reduce_online_stats`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_stats` closely while the mean divided by the spread stays below
@@ -987,7 +1001,8 @@ public fn reduce_online_stats_vec3f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1051,7 +1066,8 @@ public fn reduce_online_stats_fast_vec3f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1107,7 +1123,7 @@ public fn reduce_online_covariance_vec3f(
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-/// faster but less accurately than `reduce_online_covariance` for data far from zero.
+/// faster but less accurately than [`reduce_online_covariance`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_covariance` closely while the means divided by the spread stays below
@@ -1133,7 +1149,8 @@ public fn reduce_online_covariance_vec3f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1195,13 +1212,15 @@ public fn reduce_online_covariance_fast_vec3f(
 /// Requires:
 ///
 /// - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-///   every intermediate sum finite for any `count`, as for `online_moments_merge`.
+///   every intermediate sum finite for any `count`, as for
+///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_moments_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1314,7 +1333,8 @@ fn mean_center_vec4f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1365,7 +1385,7 @@ public fn reduce_online_stats_vec4f(
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-/// faster but less accurately than `reduce_online_stats` for data far from zero.
+/// faster but less accurately than [`reduce_online_stats`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_stats` closely while the mean divided by the spread stays below
@@ -1391,7 +1411,8 @@ public fn reduce_online_stats_vec4f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_stats_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_stats_merge`](nibe_gpu::stats::online::online_stats_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1455,7 +1476,8 @@ public fn reduce_online_stats_fast_vec4f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1511,7 +1533,7 @@ public fn reduce_online_covariance_vec4f(
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-/// faster but less accurately than `reduce_online_covariance` for data far from zero.
+/// faster but less accurately than [`reduce_online_covariance`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 /// Matches `reduce_online_covariance` closely while the means divided by the spread stays below
@@ -1537,7 +1559,8 @@ public fn reduce_online_covariance_vec4f(
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_covariance_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_covariance_merge`](nibe_gpu::stats::online::online_covariance_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -1599,13 +1622,15 @@ public fn reduce_online_covariance_fast_vec4f(
 /// Requires:
 ///
 /// - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-///   every intermediate sum finite for any `count`, as for `online_moments_merge`.
+///   every intermediate sum finite for any `count`, as for
+///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
 /// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
-/// Matches merging every lane's accumulator with `online_moments_merge`, up to rounding.
+/// Matches merging every lane's accumulator with
+/// [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.

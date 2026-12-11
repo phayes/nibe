@@ -7,13 +7,14 @@
 //! looking toward the origin. For example, a quarter turn about +z takes +x
 //! to +y. `q` and `-q` describe the same rotation.
 //!
-//! `quat_mul(a, b)` is the [Hamilton product](https://en.wikipedia.org/wiki/Quaternion#Hamilton_product): rotating by it rotates by `b`
-//! first, then by `a`, matching matrix order (`quat_to_mat3(quat_mul(a, b))`
+//! [`quat_mul(a, b)`](nibe_gpu::transforms::quaternion::quat_mul) is the [Hamilton product](https://en.wikipedia.org/wiki/Quaternion#Hamilton_product): rotating by it rotates by `b`
+//! first, then by `a`, matching matrix order
+//! ([`quat_to_mat3(quat_mul(a, b))`](nibe_gpu::transforms::quaternion::quat_to_mat3)
 //! equals `quat_to_mat3(a) * quat_to_mat3(b)`).
 //!
 //! Functions that rotate or convert expect unit quaternions, accurate to a few
 //! [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Products and interpolations of unit quaternions drift from unit length
-//! as rounding accumulates; `quat_normalize` restores it.
+//! as rounding accumulates; [`quat_normalize`] restores it.
 //!
 //! ```wesl
 //! import nibe_gpu::transforms::quaternion::{quat_from_axis_angle, quat_mul, quat_rotate};
@@ -67,8 +68,10 @@ public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f {
 /// The axis is +x when the computed length of `q.xyz` is below 2^-51, about
 /// 4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
 ///
-/// The angle is twice an angle from `angle_between` in `nibe_gpu::math::vector`,
-/// and has twice its error: at most about 5e-4 radians by WGSL's `atan` bound.
+/// The angle is twice an angle from
+/// [`angle_between`](nibe_gpu::math::vector::angle_between) in
+/// `nibe_gpu::math::vector`, and has twice its error: at most about 5e-4
+/// radians by WGSL's `atan` bound.
 @must_use
 public fn quat_to_axis_angle(q: vec4f) -> AxisAngle {
     // Use the representative with w >= 0, so the angle is at most π.
@@ -100,9 +103,11 @@ public fn quat_conjugate(q: vec4f) -> vec4f {
 }
 
 /// Returns the inverse of `q`, its conjugate divided by its squared length, so
-/// that `quat_mul(q, quat_inverse(q))` is the identity.
+/// that
+/// [`quat_mul(q, quat_inverse(q))`](nibe_gpu::transforms::quaternion::quat_mul)
+/// is the identity.
 ///
-/// For a unit `q`, `quat_conjugate` gives the same rotation more cheaply.
+/// For a unit `q`, [`quat_conjugate`] gives the same rotation more cheaply.
 ///
 /// Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 @must_use
@@ -114,8 +119,8 @@ public fn quat_inverse(q: vec4f) -> vec4f {
 /// normalize reliably.
 ///
 /// The identity is returned when the computed squared length of `q` is below
-/// 2^-102, as in `normalize_or` from `nibe_gpu::math::vector`, whose requirements
-/// and accuracy apply.
+/// 2^-102, as in [`normalize_or`](nibe_gpu::math::vector::normalize_or) from
+/// `nibe_gpu::math::vector`, whose requirements and accuracy apply.
 @must_use
 public fn quat_normalize(q: vec4f) -> vec4f {
     return normalize_or_vec4f(q, quat_identity);
@@ -136,8 +141,8 @@ public fn quat_rotate(q: vec4f, v: vec3f) -> vec3f {
 
 /// Returns the rotation matrix of the unit quaternion `q`.
 ///
-/// The matrix times a vector rotates it as `quat_rotate` does. Its columns are
-/// the images of +x, +y, and +z.
+/// The matrix times a vector rotates it as [`quat_rotate`] does. Its columns
+/// are the images of +x, +y, and +z.
 ///
 /// Requires a unit-length `q`, accurate to a few ULP. The entries are within a
 /// few ULP of 1 of the exact rotation.
@@ -212,10 +217,10 @@ fn same_hemisphere(a: vec4f, b: vec4f) -> vec4f {
 /// Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 /// `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
 /// `-b`. The rotation angle changes at a varying rate in `t`. It follows the
-/// same path as `quat_slerp` at lower cost.
+/// same path as [`quat_slerp`] at lower cost.
 ///
 /// Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
-/// The result is unit length, as for `quat_normalize`.
+/// The result is unit length, as for [`quat_normalize`].
 @must_use
 public fn quat_nlerp(a: vec4f, b: vec4f, t: f32) -> vec4f {
     return quat_normalize(mix(a, same_hemisphere(a, b), t));
@@ -233,7 +238,7 @@ const min_slerp_sine = 0.000244140625;
 /// Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 /// `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
 /// `-b`. When `a` and `b` are within an angle whose sine is 2^-12 of each other,
-/// uses `quat_nlerp`, which is then equal to within rounding.
+/// uses [`quat_nlerp`], which is then equal to within rounding.
 ///
 /// Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 ///
@@ -263,7 +268,8 @@ public fn quat_slerp(a: vec4f, b: vec4f, t: f32) -> vec4f {
 /// angle between them, up to rounding, including for nearly opposite vectors.
 ///
 /// When the vectors are opposite, every half turn about a perpendicular axis is
-/// shortest. The axis used is the second column of `orthonormal_basis(from_dir)`
+/// shortest. The axis used is the second column of
+/// [`orthonormal_basis(from_dir)`](nibe_gpu::transforms::frame::orthonormal_basis)
 /// from `nibe_gpu::transforms::frame`. This happens when `dot(from_dir, to_dir)` is
 /// negative and the computed length of `cross(from_dir, from_dir + to_dir)` is
 /// below 2^-51, about 4.4e-16: that is, when the vectors are within about 2^-51

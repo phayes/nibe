@@ -3,12 +3,15 @@
 //! hashing.
 //!
 //! A [spatial hash](https://en.wikipedia.org/wiki/Glossary_of_computer_graphics#spatial_hashing) stores data only for occupied cells of an unbounded grid:
-//! find a point's cell with `unbounded_grid_cell_2d` or `unbounded_grid_cell_3d`
+//! find a point's cell with
+//! [`unbounded_grid_cell_2d`](nibe_gpu::spatial::grid::unbounded_grid_cell_2d)
+//! or
+//! [`unbounded_grid_cell_3d`](nibe_gpu::spatial::grid::unbounded_grid_cell_3d)
 //! from `nibe_gpu::spatial::grid`, then hash the cell to find where its data lives.
 //!
-//! - `cell_hash_2d` and `cell_hash_3d` return a hash of a cell. Use it as
+//! - [`cell_hash_2d`] and [`cell_hash_3d`] return a hash of a cell. Use it as
 //!   the key and starting point in a `nibe_gpu::collections::hash_probe` table.
-//! - `cell_bucket_2d` and `cell_bucket_3d` return one of any number of
+//! - [`cell_bucket_2d`] and [`cell_bucket_3d`] return one of any number of
 //!   buckets, for example to sort points by bucket.
 //!
 //! Different cells can share a hash or a bucket. Treat what you find there as
@@ -17,7 +20,9 @@
 //! This example counts points by cell hash, in a `hash_probe` table of
 //! two-word entries: a hash, then its count. Cells that share a hash share a
 //! count, so a count is an upper bound for each of its cells. Fill the key
-//! words with `probe_empty_key` and the counts with `0` first.
+//! words with
+//! [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) and
+//! the counts with `0` first.
 //!
 //! ```wesl
 //! import nibe_gpu::collections::hash_probe::{
@@ -65,8 +70,9 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 
 /// Returns a hash of the grid cell `cell`.
 ///
-/// The result is `hash_vec2u` from `nibe_gpu::hash::vector` applied to the
-/// bits of `cell`, so negative coordinates hash like any others. Every
+/// The result is
+/// [`hash_vec2u`](nibe_gpu::hash::vector::hash_vec2u) from
+/// `nibe_gpu::hash::vector` applied to the bits of `cell`, so negative coordinates hash like any others. Every
 /// device gives the same result. Changing one coordinate always changes the
 /// hash, but distinct cells can still share a hash.
 ///
@@ -79,10 +85,12 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// Returns which of `bucket_count` buckets the grid cell `cell` falls in,
 /// from `0` to `bucket_count - 1`.
 ///
-/// Buckets come from the high bits of `cell_hash_2d(cell)`, so any
-/// `bucket_count` spreads cells evenly. A
+/// Buckets come from the high bits of
+/// [`cell_hash_2d(cell)`](nibe_gpu::spatial::hash::cell_hash_2d),
+/// so any `bucket_count` spreads cells evenly. A
 /// `hash_probe` table picks its first entry from the low bits instead, so
-/// don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
+/// don't mix the two: pass `cell_hash_2d(cell)` to
+/// [`probe_first`](nibe_gpu::collections::hash_probe::probe_first).
 ///
 /// Requires `bucket_count` of at least `1`.
 ///
@@ -95,8 +103,9 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 
 /// Returns a hash of the grid cell `cell`.
 ///
-/// The result is `hash_vec3u` from `nibe_gpu::hash::vector` applied to the
-/// bits of `cell`, so negative coordinates hash like any others. Every
+/// The result is
+/// [`hash_vec3u`](nibe_gpu::hash::vector::hash_vec3u) from
+/// `nibe_gpu::hash::vector` applied to the bits of `cell`, so negative coordinates hash like any others. Every
 /// device gives the same result. Changing one coordinate always changes the
 /// hash, but distinct cells can still share a hash.
 ///
@@ -109,10 +118,12 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// Returns which of `bucket_count` buckets the grid cell `cell` falls in,
 /// from `0` to `bucket_count - 1`.
 ///
-/// Buckets come from the high bits of `cell_hash_3d(cell)`, so any
-/// `bucket_count` spreads cells evenly. A
+/// Buckets come from the high bits of
+/// [`cell_hash_3d(cell)`](nibe_gpu::spatial::hash::cell_hash_3d),
+/// so any `bucket_count` spreads cells evenly. A
 /// `hash_probe` table picks its first entry from the low bits instead, so
-/// don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
+/// don't mix the two: pass `cell_hash_3d(cell)` to
+/// [`probe_first`](nibe_gpu::collections::hash_probe::probe_first).
 ///
 /// Requires `bucket_count` of at least `1`.
 ///

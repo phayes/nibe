@@ -5,25 +5,25 @@
 //!
 //! Radix functions sort one key bit per round:
 //!
-//! - `sort_rank_u32`: the lane's position when every lane's `u32` key is sorted.
-//! - `sort_rank_bits_u32`: the same, comparing only a key's low bits, for keys known
-//!   to be small.
-//! - `bucket_rank`: for keys below a bucket count, where the key's bucket starts
-//!   and the lane's rank among lanes with the same key, as a `BucketRank`. It
+//! - [`sort_rank_u32`]: the lane's position when every lane's `u32` key is sorted.
+//! - [`sort_rank_bits_u32`]: the same, comparing only a key's low bits, for keys
+//!   known to be small.
+//! - [`bucket_rank`]: for keys below a bucket count, where the key's bucket starts
+//!   and the lane's rank among lanes with the same key, as a [`BucketRank`]. It
 //!   counts the buckets in a histogram whose storage the caller provides (see
 //!   `nibe_gpu::collectives::raw::histogram`).
 //!
 //! Counting functions compare every pair of keys:
 //!
-//! - `count_sort_rank_u32`: the same position as `sort_rank_u32`.
-//! - `count_bucket_rank_u32`: a `BucketRank` for any `u32` key, with each distinct
-//!   key as its own bucket.
+//! - [`count_sort_rank_u32`]: the same position as [`sort_rank_u32`].
+//! - [`count_bucket_rank_u32`]: a [`BucketRank`] for any `u32` key, with each
+//!   distinct key as its own bucket.
 //!
-//! To sort more keys than the workgroup has lanes, `sort_segment_u32` sorts a
+//! To sort more keys than the workgroup has lanes, [`sort_segment_u32`] sorts a
 //! segment of a storage buffer into another buffer. It takes pointers to the
 //! caller's buffers.
 //!
-//! `BucketRank` holds a lane's bucket `start` and its `rank` within the bucket.
+//! [`BucketRank`] holds a lane's bucket `start` and its `rank` within the bucket.
 //! Ranks are stable: lanes with equal keys keep their `ctx.index` order.
 //!
 //! Counting compares every pair of keys, with quadratic work in the number of
@@ -204,8 +204,8 @@ fn exchange_scratch(
 /// Results may differ between lanes and are not workgroup-uniform.
 ///
 /// With `subgroups`, also uses the variables of the workgroup scans and of
-/// `histogram_finish`, which count as 16 bytes each toward the device's
-/// workgroup storage limit.
+/// [`histogram_finish`](nibe_gpu::collectives::raw::histogram::histogram_finish),
+/// which count as 16 bytes each toward the device's workgroup storage limit.
 ///
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
@@ -258,8 +258,8 @@ public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32 {
 
 /// Returns this lane's position when every lane's `key` is sorted in ascending
 /// order of its low `bits` bits, keeping lanes with equal low bits in `ctx.index`
-/// order. Use it in place of `sort_rank_u32` when keys are known to fit in fewer
-/// bits; its cost grows with `bits`.
+/// order. Use it in place of [`sort_rank_u32`] when keys are known to fit in
+/// fewer bits; its cost grows with `bits`.
 /// Workgroup collective; compute stage only.
 ///
 /// The caller must:
@@ -343,9 +343,9 @@ fn count_lanes_before_scratch(
 
 /// Returns this lane's position when every lane's `key` is sorted in ascending
 /// order, keeping lanes with equal keys in `ctx.index` order. Gives the same
-/// result as `sort_rank_u32`, at a cost that suits small workgroups. For large
-/// workgroups use `sort_rank_u32`, or `sort_rank_bits_u32` for keys that fit in a
-/// few bits; see the module introduction.
+/// result as [`sort_rank_u32`], at a cost that suits small workgroups. For large
+/// workgroups use `sort_rank_u32`, or [`sort_rank_bits_u32`] for keys that fit in
+/// a few bits; see the module introduction.
 /// Workgroup collective; compute stage only.
 ///
 /// The caller must:
@@ -393,11 +393,11 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 /// - `start` is the number of lanes with a smaller key.
 /// - `rank` is the number of lanes before this one in `ctx.index` order with an
 ///   equal key.
-/// - `start + rank` is the position `count_sort_rank_u32` returns with
+/// - `start + rank` is the position [`count_sort_rank_u32`] returns with
 ///   `distinct_keys` as `false`.
 ///
-/// Any `u32` key works. `bucket_rank` returns the same result for keys below its
-/// bucket count, but pools larger keys
+/// Any `u32` key works. [`bucket_rank`] returns the same result for keys below
+/// its bucket count, but pools larger keys
 /// into one overflow bucket ranked in lane order. Here those keys stay apart: keys
 /// `16` and `4294967295u` get different starts.
 ///
@@ -437,8 +437,8 @@ fn count_tile_before(
 
 /// Writes the `length` keys of `src` starting at `src_first` to `dst` starting at
 /// `dst_first`, sorted in ascending order. Use it for rows longer than the
-/// workgroup; for one key per lane, `sort_rank_u32` and `count_sort_rank_u32`
-/// return each lane's position instead.
+/// workgroup; for one key per lane, [`sort_rank_u32`] and
+/// [`count_sort_rank_u32`] return each lane's position instead.
 /// Workgroup collective; compute stage only.
 ///
 /// The caller must:
@@ -476,7 +476,8 @@ fn count_tile_before(
 /// - With one run, that write goes to `dst` and nothing more is read.
 /// - With several runs, each lane then places the keys at its index in each
 ///   run. For each key it reads the key once, plus
-///   `sorted_search_probe_count(m)` keys of every other run of `m` keys: that is
+///   [`sorted_search_probe_count(m)`](nibe_gpu::collections::search::sorted_search_probe_count)
+///   keys of every other run of `m` keys: that is
 ///   $`\lceil \log_2 m \rceil + 1`$. It then writes the key once to `dst`.
 /// - It uses $`2r + 4`$ workgroup barriers and $`r + 3`$ storage barriers.
 ///

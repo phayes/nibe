@@ -16,7 +16,8 @@ import nibe_gpu::math::vector::cross_vec2f;
 // it count as zero.
 const min_normal = 1.1754943508222875e-38;
 
-/// Intersection flags and line parameters returned by `line_intersection_vec2f`.
+/// Intersection flags and line parameters returned by
+/// [`line_intersection_vec2f`].
 ///
 /// When `crosses` is true, reconstruct the intersection as
 /// `p0 + t * (p1 - p0)` or `q0 + u * (q1 - q0)`. These parameters can lie
@@ -59,8 +60,9 @@ public struct LineIntersection_vec2f {
 /// spacings and the sine of the angle between the lines is that small. Near
 /// that bound, rounding decides. Parallel lines count as coincident only when
 /// the computed cross product of `q0 - p0` with the first direction is exactly
-/// zero. Use `orient2d_grid_i32` from `nibe_gpu::geom::predicates` for exact
-/// decisions on grid coordinates.
+/// zero. Use
+/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// `nibe_gpu::geom::predicates` for exact decisions on grid coordinates.
 ///
 /// Requires parameters within the finite `f32` range, which nearly parallel
 /// lines can exceed.
@@ -107,8 +109,8 @@ public fn line_intersection_vec2f(
 /// distance from `p` to `a`, which is never negative.
 ///
 /// For points very close to the line, rounding can give the wrong sign; use
-/// `orient2d_grid_i32` from `nibe_gpu::geom::predicates` when the side must be
-/// exact.
+/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// `nibe_gpu::geom::predicates` when the side must be exact.
 ///
 /// @family line_signed_distance
 /// @variant type=vec2f

@@ -2,32 +2,37 @@
 //! touches.
 //!
 //! The grid covers an [axis-aligned box](https://en.wikipedia.org/wiki/Minimum_bounding_box#Axis-aligned_minimum_bounding_box) from `low` to `high` and divides each
-//! axis into `cells_per_axis` equal cells. `grid_cell_2d` and `grid_cell_3d`
-//! return the cell's coordinates, from `0` at `low` to `cells_per_axis - 1` at
-//! `high`. Points outside the box map to the nearest cell on its edge.
+//! axis into `cells_per_axis` equal cells. [`grid_cell_2d`] and
+//! [`grid_cell_3d`] return the cell's coordinates, from `0` at `low` to
+//! `cells_per_axis - 1` at `high`. Points outside the box map to the nearest
+//! cell on its edge.
 //!
-//! `unbounded_grid_cell_2d` and `unbounded_grid_cell_3d` instead divide all of
-//! space into cells of a fixed size and return signed cell coordinates. Hash
+//! [`unbounded_grid_cell_2d`] and [`unbounded_grid_cell_3d`] instead divide all
+//! of space into cells of a fixed size and return signed cell coordinates. Hash
 //! those cells with `nibe_gpu::spatial::hash` to store data only for occupied
 //! cells.
 //!
-//! `grid_cell_range_2d`, `grid_cell_range_3d`, and their `unbounded_` versions
-//! return an integer box from `nibe_gpu::geom::box` containing the cells
-//! touched by a query box. Its `low` and `high` fields are cell coordinates:
+//! [`grid_cell_range_2d`], [`grid_cell_range_3d`], and their `unbounded_`
+//! versions return an integer box from `nibe_gpu::geom::box` containing the
+//! cells touched by a query box. Its `low` and `high` fields are cell coordinates:
 //! visit every coordinate between them on each axis, including both ends.
 //! Use this range to search for nearby points; see
 //! `nibe_gpu::spatial::neighbourhood` for an example.
 //!
-//! To store per-cell data in a flat array, pass the cell to `flatten_2d` or
-//! `flatten_3d` in `nibe_gpu::memory::index`. To turn a point into a single
-//! sortable key, use `morton_code_2d` or `morton_code_3d` in
+//! To store per-cell data in a flat array, pass the cell to
+//! [`flatten_2d`](nibe_gpu::memory::index::flatten_2d) or
+//! [`flatten_3d`](nibe_gpu::memory::index::flatten_3d) in
+//! `nibe_gpu::memory::index`. To turn a point into a single sortable key, use
+//! [`morton_code_2d`](nibe_gpu::spatial::morton::morton_code_2d) or
+//! [`morton_code_3d`](nibe_gpu::spatial::morton::morton_code_3d) in
 //! `nibe_gpu::spatial::morton`.
 //!
 //! To group points by cell within one workgroup, count each point's flattened
 //! cell with the accumulating steps of `nibe_gpu::collectives::histogram`,
-//! then fill each cell's list with `histogram_claim`; that module's example
-//! builds such lists. Each cell takes two words of the histogram's pool: one for
-//! its count and one for its claim cursor.
+//! then fill each cell's list with
+//! [`histogram_claim`](nibe_gpu::collectives::histogram::histogram_claim);
+//! that module's example builds such lists. Each cell takes two words of the
+//! histogram's pool: one for its count and one for its claim cursor.
 
 // Provenance: original Nibe code. The bounded mapping follows MOPMesh's
 // `morton_cell` (scale the offset from `low` by the extent, then by the cell
@@ -124,7 +129,7 @@ public fn grid_cell_{{ lanes }}d(point: {{ t.wgsl }}, low: {{ t.wgsl }}, high: {
     return select({{ u.zero }}, with_high, high - low > {{ t.zero }});
 }
 
-/// Returns the cells of the grid used by `grid_cell_{{ lanes }}d` that the
+/// Returns the cells of the grid used by [`grid_cell_{{ lanes }}d`] that the
 /// query box from `query_low` to `query_high` touches. The returned integer
 /// box contains every cell between its `low` and `high` fields on each axis,
 /// including both ends. It always contains at least one cell.
@@ -202,10 +207,11 @@ public fn unbounded_grid_cell_{{ lanes }}d(point: {{ t.wgsl }}, cell_size: {{ t.
     return {{ s.wgsl }}(floor(point / cell_size));
 }
 
-/// Returns the cells of the grid used by `unbounded_grid_cell_{{ lanes }}d`
-/// that the query box from `query_low` to `query_high` touches. The returned
-/// integer box contains every cell between its `low` and `high` fields on
-/// each axis, including both ends. It always contains at least one cell.
+/// Returns the cells of the grid used by
+/// [`unbounded_grid_cell_{{ lanes }}d`] that the query box from `query_low`
+/// to `query_high` touches. The returned integer box contains every cell
+/// between its `low` and `high` fields on each axis, including both ends. It
+/// always contains at least one cell.
 ///
 /// For every point in the closed query box, `unbounded_grid_cell_{{ lanes }}d`
 /// with the same `cell_size` returns a cell in the range. The range can have

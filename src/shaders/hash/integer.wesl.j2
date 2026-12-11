@@ -7,24 +7,24 @@
 //! gives the same result on every device. They are not [cryptographic](https://en.wikipedia.org/wiki/Cryptographic_hash_function): don't use
 //! them where an adversary could exploit predictable output.
 //!
-//! `pcg` and `lowbias32` each map distinct inputs to distinct results, so they
-//! never create [collisions](https://en.wikipedia.org/wiki/Hash_collision) on their own. `hash_combine` folds several words into
-//! one hash. `pcg3d` and `pcg4d` hash three or four words at once, returning as
+//! [`pcg`] and [`lowbias32`] each map distinct inputs to distinct results, so they
+//! never create [collisions](https://en.wikipedia.org/wiki/Hash_collision) on their own. [`hash_combine`] folds several words into
+//! one hash. [`pcg3d`] and [`pcg4d`] hash three or four words at once, returning as
 //! many words.
 //!
-//! - `hash_combine` and `hash_combine_xor` combine several integers into one
+//! - [`hash_combine`] and [`hash_combine_xor`] combine several integers into one
 //!   hash by mixing each integer in turn into a running hash. They use different
 //!   mixing rules and generally produce different results.
-//! - `counter_stream` lets you read any position in a repeatable random sequence
+//! - [`counter_stream`] lets you read any position in a repeatable random sequence
 //!   without storing or advancing a generator.
-//! - `rendezvous_slot` spreads keys across numbered slots while keeping
+//! - [`rendezvous_slot`] spreads keys across numbered slots while keeping
 //!   assignments stable when slots are added or removed from the end.
-//!   Use `rendezvous_score` to choose among your own set of slot numbers,
+//!   Use [`rendezvous_score`] to choose among your own set of slot numbers,
 //!   including sets with gaps.
-//! - `weighted_rendezvous_score` does the same for slots with different
+//! - [`weighted_rendezvous_score`] does the same for slots with different
 //!   weights, so each slot receives a share of keys proportional to its
 //!   weight. It uses floating point, so its result can differ slightly between devices.
-//! - `jump_slot` spreads keys across any number of numbered slots with about
+//! - [`jump_slot`] spreads keys across any number of numbered slots with about
 //!   three hashes on average, keeping
 //!   assignments stable when slots are added or removed from the end.
 //!
@@ -142,7 +142,7 @@ public fn lowbias32_u32(value: u32) -> u32 {
 /// in turn: `hash_combine_u32(hash_combine_u32(seed, a), b)`. The result depends
 /// on the order of the words. For a fixed seed, distinct values give distinct
 /// results, and for a fixed value, distinct seeds do too. The result equals
-/// `pcg_u32(seed + pcg_u32(value))`.
+/// [`pcg_u32(seed + pcg_u32(value))`](nibe_gpu::hash::integer::pcg_u32).
 ///
 {{ variant("hash_combine", type=named_types.u32) }}
 @must_use
@@ -201,9 +201,10 @@ public fn pcg4d_vec4u(value: vec4u) -> vec4u {
 /// result as the seed for the next integer. The order of the integers matters.
 /// With a fixed seed, different values produce different results. With a
 /// fixed value, different seeds also produce different results.
-/// The result equals `pcg_u32(seed ^ pcg_u32(value))`.
+/// The result equals
+/// [`pcg_u32(seed ^ pcg_u32(value))`](nibe_gpu::hash::integer::pcg_u32).
 ///
-/// `hash_combine_u32` uses addition. The two return the same
+/// [`hash_combine_u32`] uses addition. The two return the same
 /// result when `seed` and `pcg_u32(value)` have no bit positions where both
 /// are `1`, including when `seed` is `0`. Do not use them as independent
 /// hashes of the same inputs.
@@ -226,15 +227,17 @@ public fn hash_combine_xor_u32(seed: u32, value: u32) -> u32 {
 /// The same arguments always return the same value, so shader invocations
 /// can read the sequence without coordinating. Changing an argument scrambles
 /// the result, but different inputs can still return the same value.
-/// The result equals `pcg3d_vec3u(vec3u(counter, seed, stream)).x`.
-/// Convert it to a value in $`[0, 1)`$ with `hash_to_unit_f32` from
+/// The result equals
+/// [`pcg3d_vec3u(vec3u(counter, seed, stream)).x`](nibe_gpu::hash::integer::pcg3d_vec3u).
+/// Convert it to a value in $`[0, 1)`$ with
+/// [`hash_to_unit_f32`](nibe_gpu::hash::float::hash_to_unit_f32) from
 /// `nibe_gpu::hash::float`.
 ///
 /// To get three values at each position, call
 /// `pcg3d_vec3u(vec3u(counter, seed, stream))` and use all three components.
 ///
 /// For a generator that stores its position and draws values in order, use
-/// `Pcg32` from `nibe_gpu::rand::pcg`. It produces a different sequence.
+/// [`Pcg32`](nibe_gpu::rand::pcg::Pcg32) from `nibe_gpu::rand::pcg`. It produces a different sequence.
 ///
 {{ variant("counter_stream", type=named_types.u32) }}
 @must_use
@@ -257,8 +260,9 @@ public fn counter_stream_u32(counter: u32, seed: u32, stream: u32) -> u32 {
 /// the highest scores.
 ///
 /// See the module example for choosing from slot numbers in a buffer.
-/// For consecutive slots numbered `0` to `n - 1`, use `rendezvous_slot_u32`.
-/// The score equals `hash_combine_xor_u32(key, slot)`.
+/// For consecutive slots numbered `0` to `n - 1`, use [`rendezvous_slot_u32`].
+/// The score equals
+/// [`hash_combine_xor_u32(key, slot)`](nibe_gpu::hash::integer::hash_combine_xor_u32).
 ///
 {{ variant("rendezvous_score", type=named_types.u32) }}
 @must_use
@@ -277,8 +281,9 @@ public fn rendezvous_score_u32(key: u32, slot: u32) -> u32 {
 /// - Removing slots from the end moves only keys assigned to those slots.
 ///   All other keys keep their assignments.
 ///
-/// The chosen slot has the highest `rendezvous_score_u32(key, slot)`.
-/// Use `rendezvous_score_u32` directly to choose among your own slot numbers,
+/// The chosen slot has the highest
+/// [`rendezvous_score_u32(key, slot)`](nibe_gpu::hash::integer::rendezvous_score_u32).
+/// Use [`rendezvous_score_u32`] directly to choose among your own slot numbers,
 /// including sets with gaps.
 ///
 /// Selection costs one hash per slot and suits counts up to a few thousand.
@@ -333,7 +338,7 @@ fn neg_log_unit(bits: u32) -> f32 {
 /// `weight` must be at least `0`. A slot of weight `0` scores `0`, so it is
 /// never chosen over a slot of positive weight.
 ///
-/// Like `rendezvous_score_u32`, choices stay consistent as the set changes:
+/// Like [`rendezvous_score_u32`], choices stay consistent as the set changes:
 ///
 /// - Removing a slot moves only the keys that chose it. Adding a slot moves
 ///   keys only to the new slot.
@@ -370,7 +375,7 @@ public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32
 /// a jump consistent hash. A `slot_count` of `0` or `1` returns `0`. Every
 /// `u32` value of `slot_count` is supported.
 ///
-/// Use this, like `rendezvous_slot_u32`, to spread keys evenly among slots
+/// Use this, like [`rendezvous_slot_u32`], to spread keys evenly among slots
 /// while changing the number of slots preserves assignments wherever
 /// possible:
 ///
@@ -392,7 +397,8 @@ public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32
 ///
 /// The algorithm is JumpBackHash, Algorithm 5 of Otmar Ertl,
 /// [arXiv:2403.18682](https://arxiv.org/abs/2403.18682), with 32-bit random
-/// values. It takes those values in order from `hash_combine_u32(key, i)`,
+/// values. It takes those values in order from
+/// [`hash_combine_u32(key, i)`](nibe_gpu::hash::integer::hash_combine_u32),
 /// for `i = 0, 1, 2, ...`, so a CPU port that follows the paper with these
 /// values returns the same slots.
 ///

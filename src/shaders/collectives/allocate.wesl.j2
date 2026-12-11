@@ -3,18 +3,22 @@
 //! Use these functions to pack a workgroup's results into a local array or a
 //! region already assigned to that workgroup. Each collective call starts its
 //! ranges at zero: offsets can repeat across calls and across workgroups.
-//! `allocate_ranges_ordered` assigns ranges in lane order; `allocate_ranges`
+//! [`allocate_ranges_ordered`] assigns ranges in lane order; [`allocate_ranges`]
 //! leaves their order unspecified.
 //!
 //! For IDs unique across an entire compute dispatch, use a shared storage
-//! counter from `nibe_gpu::collections::device::id_counter`. Its `id_counter_take_batch`
+//! counter from `nibe_gpu::collections::device::id_counter`. Its
+//! [`id_counter_take_batch`](nibe_gpu::collections::device::id_counter::id_counter_take_batch)
 //! combines a workgroup's requests while reserving IDs unique across all
-//! workgroups using that counter. Use `id_counter_take` when invocations need
-//! to allocate independently, without collective participation.
+//! workgroups using that counter. Use
+//! [`id_counter_take`](nibe_gpu::collections::device::id_counter::id_counter_take)
+//! when invocations need to allocate independently, without collective
+//! participation.
 //!
 //! If every lane simply needs its own index, use `WorkgroupContext.index` from
 //! `workgroup::context`. For one index per invocation across a dispatch,
-//! see `linear_invocation_index` in `nibe_gpu::dispatch`.
+//! see [`linear_invocation_index`](nibe_gpu::dispatch::linear_invocation_index)
+//! in `nibe_gpu::dispatch`.
 //!
 //! This entry point packs the nonzero values of `input` into the start of `output`,
 //! in an unspecified order, and stores how many it kept:
@@ -48,12 +52,13 @@
 //!
 //! - Bind `output` with room for every kept value and dispatch one workgroup.
 //!   Only the first `WORKGROUP_SIZE` input values are processed.
-//! - Use `allocate_ranges` when each lane needs its own space and the order does
-//!   not matter. For output in lane order, call `allocate_ranges_ordered` the same
+//! - Use [`allocate_ranges`] when each lane needs its own space and the order does
+//!   not matter. For output in lane order, call [`allocate_ranges_ordered`] the same
 //!   way; it is slower.
 //! - `total` is the same on every lane. WGSL treats it as potentially
 //!   nonuniform. Before branching
-//!   on it around more collectives, publish it with `broadcast_u32` from
+//!   on it around more collectives, publish it with
+//!   [`broadcast_u32`](nibe_gpu::collectives::broadcast::broadcast_u32) from
 //!   `nibe_gpu::collectives::broadcast`:
 //!
 //! ```wesl
@@ -67,8 +72,8 @@ import nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32;
 // every call resets it before returning.
 var<workgroup> allocation_counter: atomic<u32>;
 
-/// One lane's share of an allocation made by `allocate_ranges` or
-/// `allocate_ranges_ordered`.
+/// One lane's share of an allocation made by [`allocate_ranges`] or
+/// [`allocate_ranges_ordered`].
 public struct RangeAllocation {
     /// This lane's first slot. Its range is `offset` up to, but not including,
     /// `offset + count`.
@@ -99,8 +104,8 @@ public struct RangeAllocation {
 ///
 /// `offset` may differ between lanes. `total` is the same on every lane. To
 /// establish workgroup uniformity, publish it with
-/// `broadcast_u32(result.total, 0u, ctx)` from
-/// `nibe_gpu::collectives::broadcast` before branching on it around more
+/// [`broadcast_u32(result.total, 0u, ctx)`](nibe_gpu::collectives::broadcast::broadcast_u32)
+/// from `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///
 /// Uses one 4-byte workgroup variable per entry point, which counts as 16 bytes
@@ -163,12 +168,13 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation 
 ///
 /// `offset` may differ between lanes. `total` is the same on every lane. To
 /// establish workgroup uniformity, publish it with
-/// `broadcast_u32(result.total, 0u, ctx)` from
-/// `nibe_gpu::collectives::broadcast` before branching on it around more
+/// [`broadcast_u32(result.total, 0u, ctx)`](nibe_gpu::collectives::broadcast::broadcast_u32)
+/// from `nibe_gpu::collectives::broadcast` before branching on it around more
 /// collectives.
 ///
 /// For the running sum through each lane, use
-/// `inclusive_scan_sum_total_u32` in `nibe_gpu::collectives::scan`.
+/// [`inclusive_scan_sum_total_u32`](nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32)
+/// in `nibe_gpu::collectives::scan`.
 ///
 /// Cost: that of `inclusive_scan_sum_total_u32`.
 ///

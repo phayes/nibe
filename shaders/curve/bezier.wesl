@@ -2,8 +2,8 @@
 //! Quadratic and cubic [Bézier curves](https://en.wikipedia.org/wiki/B%C3%A9zier_curve): points, derivatives, tangents,
 //! subdivision, and a quick length estimate.
 //!
-//! A curve is a struct of control points, `QuadraticBezier` (three) or
-//! `CubicBezier` (four). The parameter `t` runs from 0 at the first control
+//! A curve is a struct of control points, [`QuadraticBezier`] (three) or
+//! [`CubicBezier`] (four). The parameter `t` runs from 0 at the first control
 //! point to 1 at the last. Derivatives are with respect to `t`.
 //!
 //! For an accurate length, see `nibe_gpu::curve::arc_length`.
@@ -762,7 +762,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family quadratic_bezier_tangent
@@ -781,7 +782,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family cubic_bezier_tangent
@@ -806,7 +808,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
-/// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
+/// accurate length use
+/// [`quadratic_bezier_arc_length`](nibe_gpu::curve::arc_length::quadratic_bezier_arc_length)
+/// in `nibe_gpu::curve::arc_length`.
 ///
 /// @family quadratic_bezier_length_estimate
 /// @variant type=vec2f
@@ -825,7 +829,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family quadratic_bezier_tangent
@@ -844,7 +849,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family cubic_bezier_tangent
@@ -869,7 +875,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
-/// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
+/// accurate length use
+/// [`quadratic_bezier_arc_length`](nibe_gpu::curve::arc_length::quadratic_bezier_arc_length)
+/// in `nibe_gpu::curve::arc_length`.
 ///
 /// @family quadratic_bezier_length_estimate
 /// @variant type=vec3f
@@ -888,7 +896,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family quadratic_bezier_tangent
@@ -907,7 +916,8 @@ public fn cubic_bezier_split_vec4f(
 /// also shorter than about
 /// 2^-51, including when they coincide, the result is the zero vector.
 ///
-/// Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
+/// Requires `t` from 0 to 1. The result has the accuracy of
+/// [`normalize_or`](nibe_gpu::math::vector::normalize_or) in
 /// `nibe_gpu::math::vector`.
 ///
 /// @family cubic_bezier_tangent
@@ -932,7 +942,9 @@ public fn cubic_bezier_split_vec4f(
 ///
 /// These bounds come from measurements. Sharper turns, where the curve
 /// doubles back, can be off by a third. For an
-/// accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_length`.
+/// accurate length use
+/// [`quadratic_bezier_arc_length`](nibe_gpu::curve::arc_length::quadratic_bezier_arc_length)
+/// in `nibe_gpu::curve::arc_length`.
 ///
 /// @family quadratic_bezier_length_estimate
 /// @variant type=vec4f

@@ -5,7 +5,7 @@
 //! The lowest bit is the rightmost bit in
 //! binary notation, also called the [least significant bit](https://en.wikipedia.org/wiki/Bit_numbering).
 //!
-//! Vectors operate component by component; `reverse_low_bits` uses the
+//! Vectors operate component by component; [`reverse_low_bits`] uses the
 //! matching bit count for each component.
 
 import nibe_gpu::bits::mask::low_mask_u32;

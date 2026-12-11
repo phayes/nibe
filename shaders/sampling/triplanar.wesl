@@ -2,12 +2,12 @@
 //! Triplanar mapping textures a surface without mesh UVs by projecting an image
 //! along the x, y and z axes, then blending the three views.
 //!
-//! Use `triplanar_uvs` to get texture coordinates for each view, sample your
+//! Use [`triplanar_uvs`] to get texture coordinates for each view, sample your
 //! textures at those coordinates, then blend the samples with weights from
-//! `triplanar_height_weights` or `triplanar_weights`. With height weights,
+//! [`triplanar_height_weights`] or [`triplanar_weights`]. With height weights,
 //! higher values in a height texture can make raised details show through at
-//! the transitions. Use `triplanar_normal_whiteout` to add bumps from a normal
-//! map, or `triplanar_top_normal_whiteout` for the y view alone.
+//! the transitions. Use [`triplanar_normal_whiteout`] to add bumps from a
+//! normal map, or [`triplanar_top_normal_whiteout`] for the y view alone.
 //!
 //! Use the same coordinate space for positions and surface normals, such as
 //! world space or object space. The image orientation is fixed in that space:
@@ -123,8 +123,8 @@ public struct TriplanarUvs {
 /// clamped or wrapped to `[0, 1]`; use a repeating sampler for tiled textures.
 ///
 /// The coordinates use `u` increasing toward the image's right and `v` toward
-/// its bottom. Each is a component of `p` or its negation. See `TriplanarUvs`
-/// for the orientation of each view.
+/// its bottom. Each is a component of `p` or its negation. See
+/// [`TriplanarUvs`] for the orientation of each view.
 ///
 /// The UVs vary continuously with `p` and do not depend on the surface normal.
 /// Changes in blend weights therefore introduce no UV jumps. This helps
@@ -156,7 +156,8 @@ public struct TriplanarUvs {
 ///   then determine which views contribute.
 /// - `heights` holds the sampled heights for the x, y and z views, in order.
 ///   Use `vec3f(0.0)` to blend using direction alone. For direction-only
-///   blending with an exponent to control transitions, use `triplanar_weights`.
+///   blending with an exponent to control transitions, use
+///   [`triplanar_weights`].
 /// - `facing_scale` controls the influence of direction in height units.
 ///   With heights from `0` to `1`, try `3.0` to favour aligned views. Use `0.0`
 ///   to blend by height alone; negative values favour less aligned views.
@@ -256,14 +257,15 @@ fn whiteout_y(detail: vec3f, normal: vec3f) -> vec3f {
 /// coordinate space as `normal`.
 ///
 /// - `detail_x`, `detail_y` and `detail_z` are decoded normal-map samples
-///   taken at the matching coordinates from `triplanar_uvs`. Follow the
+///   taken at the matching coordinates from [`triplanar_uvs`]. Follow the
 ///   normal-map convention in the module introduction. Samples need not have
 ///   unit length. The sign of each sample's z component is ignored.
 /// - `normal` is the surface normal, with unit length to within a few units
 ///   in the last place (ULP). Use the same coordinate space as the position
 ///   passed to `triplanar_uvs`.
 /// - `weights` sets the x, y and z contributions. For texture blending, use
-///   nonnegative weights from `triplanar_height_weights` or `triplanar_weights`.
+///   nonnegative weights from [`triplanar_height_weights`] or
+///   [`triplanar_weights`].
 ///   The weights need not sum to `1`. Negative weights are also supported and
 ///   subtract the corresponding view's contribution.
 ///
@@ -303,14 +305,14 @@ public fn triplanar_normal_whiteout(
 /// Use this for textures projected from above when +y is up, such as ground
 /// textures. For z-up scenes, use the conversions in the module introduction.
 ///
-/// Sample `detail_y` at the `y` UV pair from `triplanar_uvs` and decode it
+/// Sample `detail_y` at the `y` UV pair from [`triplanar_uvs`] and decode it
 /// using the normal-map convention in the module introduction. The sample
 /// need not have unit length; its z component's sign is ignored.
 ///
 /// `normal` must have unit length to within a few units in the last place
 /// (ULP), in the same space as the position passed to `triplanar_uvs`.
 ///
-/// This blends like `triplanar_normal_whiteout` with weights
+/// This blends like [`triplanar_normal_whiteout`] with weights
 /// `vec3f(0.0, 1.0, 0.0)`, using only one sample. Flat detail
 /// (`vec3f(0.0, 0.0, 1.0)`) preserves `normal` up to rounding.
 ///

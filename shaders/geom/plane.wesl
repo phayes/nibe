@@ -8,7 +8,7 @@
 //! normal points to, and negative on the other side. With a unit normal, this
 //! value is the signed distance from the plane.
 //! With any other nonzero normal, the value is that distance multiplied by
-//! the normal's length; use `plane_normalize_vec3f` when you need true distances.
+//! the normal's length; use [`plane_normalize_vec3f`] when you need true distances.
 //!
 //! ```wesl
 //! import nibe_gpu::geom::plane::{plane_from_points_vec3f, plane_ray_interval_vec3f};
@@ -59,7 +59,7 @@ public struct Plane_vec3f {
 ///
 /// `normal` must be nonzero. The returned plane keeps its length, which
 /// scales signed-distance results. To measure distances in the same units as
-/// `point`, pass a unit normal or call `plane_normalize_vec3f` on the result.
+/// `point`, pass a unit normal or call [`plane_normalize_vec3f`] on the result.
 ///
 /// @family plane_from_point_normal
 /// @variant type=vec3f
@@ -131,14 +131,16 @@ public struct Plane_vec3f {
 /// are on.
 ///
 /// `linear` rotates, scales, shears or mirrors; `translation` then moves.
-/// These are the arguments `box_transform_vec3f` in `nibe_gpu::geom::box`
-/// takes, so a plane and a box move together. To use a `mat4x4f` affine
-/// transform `m`, pass `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`.
+/// These are the arguments
+/// [`box_transform_vec3f`](nibe_gpu::geom::box::box_transform_vec3f) in
+/// `nibe_gpu::geom::box` takes, so a plane and a box move together. To use a
+/// `mat4x4f` affine transform `m`, pass
+/// `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`.
 ///
 /// The result is scaled by `abs(determinant(linear))`: for a point `p`, its
 /// value at `linear * p + translation` is that factor times the value of
 /// `plane` at `p`. A rotation therefore keeps a unit normal at unit length,
-/// within rounding. After scaling or shearing, call `plane_normalize_vec3f`
+/// within rounding. After scaling or shearing, call [`plane_normalize_vec3f`]
 /// on the result to measure distances in position units.
 ///
 /// Requires `abs(determinant(linear))` of at least $`2^{-40}`$, about 9.1e-13,
@@ -179,11 +181,12 @@ public fn plane_transform_vec3f(
 /// Use it to test an object against a world-space plane in the object's own
 /// frame, for example the box of a mesh against a frustum plane, without
 /// inverting its transform. It works in the opposite direction from
-/// `plane_transform_vec3f`, which moves a plane along with an object.
+/// [`plane_transform_vec3f`], which moves a plane along with an object.
 ///
 /// `linear` rotates, scales, shears or mirrors; `translation` then moves.
-/// These are the arguments `box_transform_vec3f` in `nibe_gpu::geom::box`
-/// takes. To use a `mat4x4f` affine transform `m`, pass
+/// These are the arguments
+/// [`box_transform_vec3f`](nibe_gpu::geom::box::box_transform_vec3f) in
+/// `nibe_gpu::geom::box` takes. To use a `mat4x4f` affine transform `m`, pass
 /// `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`. `linear` need not
 /// be invertible: a singular matrix gives a plane in which some local
 /// directions do not change the value, or a zero normal.
@@ -197,13 +200,14 @@ public fn plane_transform_vec3f(
 /// `linear` is a rotation, with or without mirroring.
 ///
 /// To measure distances in local units after scaling or shearing, call
-/// `plane_normalize_vec3f` on the result. This works when the result's
+/// [`plane_normalize_vec3f`] on the result. This works when the result's
 /// normal is at least $`2^{-51}`$ long, the cutoff of `plane_normalize_vec3f`.
 /// A shorter normal, such as the zero normal from a singular `linear` or one
 /// from a scale near $`2^{-60}`$, comes back unchanged, still measuring in
 /// the plane's original units.
 ///
-/// A frustum from `frustum_from_matrix_vec3f(clip_from_world * world_from_local)`
+/// A frustum from
+/// [`frustum_from_matrix_vec3f(clip_from_world * world_from_local)`](nibe_gpu::geom::frustum::frustum_from_matrix_vec3f)
 /// in `nibe_gpu::geom::frustum` also has local planes, but normalized in local
 /// units, so under non-uniform scale its values differ from this function's.
 ///
@@ -226,14 +230,14 @@ public fn plane_to_local_vec3f(
 /// Returns the closest point on `plane` when the plane has a unit normal.
 /// Moves `point` along the normal by the negative of its signed distance.
 ///
-/// Use a unit normal, obtainable with `plane_normalize_vec3f` or
-/// `plane_from_points_vec3f` when their normalization thresholds are met.
+/// Use a unit normal, obtainable with [`plane_normalize_vec3f`] or
+/// [`plane_from_points_vec3f`] when their normalization thresholds are met.
 /// For another nonzero normal of length `k`, the movement is `k * k` times
 /// the required distance, so a point off the plane does not reach it.
 /// A zero normal returns `point` unchanged.
 ///
 /// The result's error comes mostly from the signed distance; see
-/// `plane_signed_distance_vec3f`.
+/// [`plane_signed_distance_vec3f`].
 ///
 /// @family plane_project_point
 /// @variant type=vec3f
@@ -245,7 +249,8 @@ public fn plane_to_local_vec3f(
 /// meets `plane`, limited to `t_min <= t <= t_max`. The parameter `t` measures
 /// distance only when `direction` has length 1.
 /// The result is `vec2f(t_enter, t_exit)`; a hit has `t_enter <= t_exit`, as
-/// with `box_ray_interval` in `nibe_gpu::geom::box`.
+/// with [`box_ray_interval`](nibe_gpu::geom::box::box_ray_interval) in
+/// `nibe_gpu::geom::box`.
 ///
 /// - A crossing in range returns `vec2f(t, t)`. Its position is
 ///   `origin + t * direction`.
@@ -255,7 +260,8 @@ public fn plane_to_local_vec3f(
 ///
 /// A ray counts as parallel when the magnitude of the computed
 /// `dot(plane.normal, direction)` is below $`2^{-126}`$. It then counts as
-/// lying in the plane only if `plane_signed_distance_vec3f(plane, origin)`
+/// lying in the plane only if
+/// [`plane_signed_distance_vec3f(plane, origin)`](nibe_gpu::geom::plane::plane_signed_distance_vec3f)
 /// is exactly zero. Rounding can turn a crossing near either endpoint into
 /// a hit or a miss.
 ///

@@ -222,7 +222,8 @@ public fn cellular_noise_split_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> 
 /// Returns 2D cellular noise at `position` for `seed`, with feature
 /// points `jitter` of the way from their cell centres to anywhere in the cell.
 ///
-/// The same as `cellular_noise_split` at `split_from(position)`, with the same
+/// The same as [`cellular_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from), with the same
 /// limits on `jitter`.
 ///
 /// Requires `position` with every component above the `i32` minimum
@@ -245,7 +246,8 @@ public fn cellular_noise_vec2f(position: vec2f, seed: u32, jitter: f32) -> Cellu
 /// Returns 3D cellular noise at `position` for `seed`, with feature
 /// points `jitter` of the way from their cell centres to anywhere in the cell.
 ///
-/// The same as `cellular_noise_split` at `split_from(position)`, with the same
+/// The same as [`cellular_noise_split`] at
+/// [`split_from(position)`](nibe_gpu::noise::split::split_from), with the same
 /// limits on `jitter`.
 ///
 /// Requires `position` with every component above the `i32` minimum

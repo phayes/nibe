@@ -7,8 +7,9 @@
 //! This is the raw layer: each function takes a pointer to an atomic workgroup
 //! array and the bitset's first word in it. For a bitset that Nibe places in
 //! its own scratch memory, use `nibe_gpu::collections::workgroup::bitset`. The
-//! layout and the value-level helpers, such as `bitset_word_index`, are in
-//! `nibe_gpu::collections::bitset`; the storage-buffer form is
+//! layout and the value-level helpers, such as
+//! [`bitset_word_index`](nibe_gpu::collections::bitset::bitset_word_index), are
+//! in `nibe_gpu::collections::bitset`; the storage-buffer form is
 //! `nibe_gpu::collections::device::bitset`, with the same operations.
 //!
 //! ### Before you start
@@ -21,7 +22,8 @@
 //! compute shaders only.
 //!
 //! To use a region of `atomic_scratch`, collectively acquire
-//! `bitset_word_count(bits)` words with `atomic_scratch_acquire` or
+//! [`bitset_word_count(bits)`](nibe_gpu::collections::bitset::bitset_word_count)
+//! words with `atomic_scratch_acquire` or
 //! `atomic_scratch_pool_acquire`, check the result with `allocation_ok`, and
 //! pass the allocation's `first` as `first_word`. Release the allocation with
 //! `atomic_scratch_release` after every invocation has finished accessing it.
@@ -30,8 +32,8 @@
 //!
 //! ### Operations
 //!
-//! `bitset_try_set`, `bitset_try_clear`, `bitset_claim`, `bitset_claim_in_word`
-//! and `bitset_count` behave as in `nibe_gpu::collections::device::bitset`,
+//! [`bitset_try_set`], [`bitset_try_clear`], [`bitset_claim`],
+//! [`bitset_claim_in_word`] and [`bitset_count`] behave as in `nibe_gpu::collections::device::bitset`,
 //! including its slot ownership rules, for the invocations of one workgroup.
 //!
 //! ### Initialize and synchronize shared data

@@ -15,17 +15,17 @@
 //!
 //! The functions describe a surface in one of three ways:
 //!
-//! - `fresnel_schlick` approximates any material from `f0`, its reflectance
+//! - [`fresnel_schlick`] approximates any material from `f0`, its reflectance
 //!   at normal incidence. It is cheap and is the usual choice for real-time
 //!   shading.
-//! - `fresnel_dielectric` is exact for a transparent material such as glass or
+//! - [`fresnel_dielectric`] is exact for a transparent material such as glass or
 //!   water, from the ratio of the two indices of refraction. It includes total
 //!   internal reflection.
-//! - `fresnel_conductor` is exact for a metal, from its complex index of
+//! - [`fresnel_conductor`] is exact for a metal, from its complex index of
 //!   refraction.
 //!
-//! `f0_from_ior` and `ior_from_f0` convert between a dielectric's index of
-//! refraction and the `f0` that `fresnel_schlick` takes.
+//! [`f0_from_ior`] and [`ior_from_f0`] convert between a dielectric's index of
+//! refraction and the `f0` that [`fresnel_schlick`] takes.
 //!
 //! This example shades a glass highlight with Schlick's approximation.
 //!
@@ -70,13 +70,13 @@ fn schlick_weight(cos_theta: f32) -> f32 {
 ///
 /// - `cos_theta` must lie in [0, 1].
 /// - `f0` is a reflectance in [0, 1]. Use about `0.04` for common dielectrics
-///   such as plastic and glass, `f0_from_ior` for a known index of
+///   such as plastic and glass, [`f0_from_ior`] for a known index of
 ///   refraction, and the specular colour for a metal.
 ///
 /// The approximation is good for `f0` up to about `0.5`. It ignores total
 /// internal reflection, so it does not suit light leaving a denser medium; use
-/// `fresnel_dielectric` there. To set the grazing reflectance yourself, use
-/// `fresnel_schlick_f90`.
+/// [`fresnel_dielectric`] there. To set the grazing reflectance yourself, use
+/// [`fresnel_schlick_f90`].
 ///
 {{ variant("fresnel_schlick", type=t) }}
 @must_use
@@ -99,7 +99,7 @@ public fn fresnel_schlick_{{ t.name }}(cos_theta: f32, f0: {{ t.wgsl }}) -> {{ t
 /// ```
 ///
 /// It equals `f0` when `cos_theta` is 1 and `f90` when `cos_theta` is 0. With
-/// `f90` equal to 1 this is `fresnel_schlick`. A smaller `f90` dims the
+/// `f90` equal to 1 this is [`fresnel_schlick`]. A smaller `f90` dims the
 /// grazing highlight, for example to account for occluded specular light.
 ///
 /// - `cos_theta` must lie in [0, 1].
@@ -129,7 +129,7 @@ public fn fresnel_schlick_f90_{{ t.name }}(cos_theta: f32, f0: {{ t.wgsl }}, f90
 /// `0.04`, and `1.33` for water gives about `0.02`. Swapping the two media
 /// gives the same result, so `ior` and `1 / ior` agree.
 ///
-/// `ior` must be positive. Use `ior_from_f0` to convert back.
+/// `ior` must be positive. Use [`ior_from_f0`] to convert back.
 ///
 {{ variant("f0_from_ior", type=t) }}
 @must_use
@@ -156,7 +156,7 @@ public fn f0_from_ior_{{ t.name }}(ior: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// glass in air. `0.04` gives `1.5`, and `0` gives `1`.
 ///
 /// `f0` must lie in [0, 1): a reflectance of 1 has no finite index. The
-/// result grows without bound as `f0` approaches 1. Use `f0_from_ior` to
+/// result grows without bound as `f0` approaches 1. Use [`f0_from_ior`] to
 /// convert back.
 ///
 {{ variant("ior_from_f0", type=t) }}
@@ -196,9 +196,9 @@ public fn ior_from_f0_{{ t.name }}(f0: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// - Returns 0 when `eta` is 1 and `cos_theta` is positive, since there is no
 ///   boundary to reflect from.
 ///
-/// The transmitted fraction is 1 minus the result. `fresnel_schlick` with
-/// `f0_from_ior(eta)` is a cheaper approximation for light entering the
-/// denser medium.
+/// The transmitted fraction is 1 minus the result. [`fresnel_schlick`] with
+/// [`f0_from_ior(eta)`](nibe_gpu::light::fresnel::f0_from_ior) is a cheaper
+/// approximation for light entering the denser medium.
 ///
 {{ variant("fresnel_dielectric", type=named_types.f32) }}
 @must_use
@@ -246,7 +246,7 @@ public fn fresnel_dielectric_f32(cos_theta: f32, eta: f32) -> f32 {
 /// ```
 ///
 /// It rises to 1 at grazing incidence, when `cos_theta` is 0. For a
-/// transparent material, with no extinction, use `fresnel_dielectric`.
+/// transparent material, with no extinction, use [`fresnel_dielectric`].
 ///
 {{ variant("fresnel_conductor", type=t) }}
 @must_use

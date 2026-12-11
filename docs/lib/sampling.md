@@ -14,28 +14,35 @@ value.
 Filter by hand when the hardware can't: for formats that aren't filterable,
 such as `r32float` and integer formats, for storage textures and buffers, and
 for volumes that need a smoother filter than linear. These functions take a
-continuous texel coordinate, such as one from `uv_to_texel` in
+continuous texel coordinate, such as one from
+[`uv_to_texel`](sampling.md#sampling-texel--fn-family-uv_to_texel) in
 `nibe_gpu::sampling::texel`, where texel `i` has its centre at `i + 0.5`.
 
 
 <h3 id="sampling-filter_weights-choosing-the-texels">Choosing the texels</h3>
 
 
-`filter_taps` returns `base`, the texel whose centre is at or just below the
-coordinate on each axis, and `fraction`, how far the coordinate lies past
-that centre towards the next one, from `0` to `1`.
+[`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps) returns `base`, the texel whose centre is at or just below
+the coordinate on each axis, and `fraction`, how far the coordinate lies
+past that centre towards the next one, from `0` to `1`.
 
 - Linear filtering reads texels `base` and `base + 1` on each axis. Pass
-  them with `fraction` to `bilinear` or `trilinear` in
+  them with `fraction` to
+  [`bilinear`](math.md#math-interpolation--fn-family-bilinear) or
+  [`trilinear`](math.md#math-interpolation--fn-family-trilinear) in
   `nibe_gpu::math::interpolation`.
 - Cubic filtering reads texels `base - 1` to `base + 2` on each axis: 16
-  texels in 2D and 64 in 3D. Weigh them with `cubic_bspline_weights`,
-  `catmull_rom_weights` or `mitchell_netravali_weights` of each axis's
+  texels in 2D and 64 in 3D. Weigh them with [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights),
+  [`catmull_rom_weights`](sampling.md#sampling-filter_weights--fn-catmull_rom_weights) or [`mitchell_netravali_weights`](sampling.md#sampling-filter_weights--fn-mitchell_netravali_weights) of each axis's
   `fraction`, multiplying the weights of the axes together.
 
 Some of these texels lie outside the texture near its edges, and their
-indices can be negative. In 2D and 3D, pass each one to `wrap_index`,
-`clamp_index`, `mirror_index`, `reflect_index` or `mirror_clamp_index` in
+indices can be negative. In 2D and 3D, pass each one to
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index),
+[`clamp_index`](memory.md#memory-stride--fn-family-clamp_index),
+[`mirror_index`](memory.md#memory-stride--fn-family-mirror_index),
+[`reflect_index`](memory.md#memory-stride--fn-family-reflect_index) or
+[`mirror_clamp_index`](memory.md#memory-stride--fn-family-mirror_clamp_index) in
 `nibe_gpu::memory::stride` to apply an address mode.
 
 
@@ -49,7 +56,7 @@ indices can be negative. In 2D and 3D, pass each one to `wrap_index`,
 - Catmull–Rom keeps detail: the result at a texel centre is that texel's
   value. Its outer weights are negative, so the result can overshoot the
   texels read near sharp edges. Clamp it if that matters.
-- `mitchell_netravali_weights` covers both and the filters between them,
+- [`mitchell_netravali_weights`](sampling.md#sampling-filter_weights--fn-mitchell_netravali_weights) covers both and the filters between them,
   chosen by two parameters `b` and `c`. Mitchell and Netravali recommend
   `b` and `c` of `1/3`, which blurs less than the B-spline and overshoots
   less than Catmull–Rom.
@@ -100,12 +107,12 @@ fn catmull_rom_height(uv: vec2f) -> f32 {
 <h3 id="sampling-filter_weights-slopes-of-a-filtered-value">Slopes of a filtered value</h3>
 
 
-`cubic_bspline_derivative_weights`, `catmull_rom_derivative_weights` and
-`mitchell_netravali_derivative_weights` weigh the same texels to give how
-fast the filtered value changes along an axis, per texel. For the gradient
-in 2D or 3D, use the derivative weights on the axis of each component and
-the ordinary weights on the other axes. Multiply by the texture's size to
-get the slope per unit of UV.
+[`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights), [`catmull_rom_derivative_weights`](sampling.md#sampling-filter_weights--fn-catmull_rom_derivative_weights)
+and [`mitchell_netravali_derivative_weights`](sampling.md#sampling-filter_weights--fn-mitchell_netravali_derivative_weights) weigh the same texels to give
+how fast the filtered value changes along an axis, per texel. For the
+gradient in 2D or 3D, use the derivative weights on the axis of each
+component and the ordinary weights on the other axes. Multiply by the
+texture's size to get the slope per unit of UV.
 
 This example finds the slope of a height field smoothed with the cubic
 B-spline, whose slope changes smoothly, such as for lighting the surface.
@@ -137,7 +144,7 @@ fn height_slope(uv: vec2f) -> vec2f {
 }
 ```
 
-`cubic_bspline_second_derivative_weights` goes one step further, to the
+[`cubic_bspline_second_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_second_derivative_weights) goes one step further, to the
 curvature of the B-spline filtered value, for Hessians. Multiply by the
 square of the texture's size for the curvature per unit of UV squared.
 
@@ -150,17 +157,18 @@ neighbouring texels blends them in any proportion with positive weights. So
 one linear sample can stand for a pair of cubic taps whose weights have the
 same sign, scaled by their sum.
 
-- `cubic_bspline_linear_taps` gives the cubic B-spline filter from 2 linear
-  samples on each axis: 4 in 2D and 8 in 3D. Sample at every combination of
-  the `low` and `high` coordinates on
-  each axis, then blend the samples with `bilinear` or `trilinear` at
-  `fraction`.
-- `catmull_rom_linear_taps` gives the Catmull–Rom filter from 3 samples on
+- [`cubic_bspline_linear_taps`](sampling.md#sampling-filter_weights--fn-family-cubic_bspline_linear_taps) gives the cubic B-spline filter from 2
+  linear samples on each axis: 4 in 2D and 8 in 3D. Sample at every
+  combination of the `low` and `high` coordinates on
+  each axis, then blend the samples with
+  [`bilinear`](math.md#math-interpolation--fn-family-bilinear) or
+  [`trilinear`](math.md#math-interpolation--fn-family-trilinear) at `fraction`.
+- [`catmull_rom_linear_taps`](sampling.md#sampling-filter_weights--fn-family-catmull_rom_linear_taps) gives the Catmull–Rom filter from 3 samples on
   each axis: 9 in 2D and 27 in 3D. Only its middle pair of taps can share a
   sample, because its outer weights are negative. Sample at every
   combination of the `low`, `middle` and `high` coordinates on each axis,
   and weigh each sample by the product of its axes' weights.
-- `cubic_bspline_derivative_linear_taps` gives the slope of the cubic
+- [`cubic_bspline_derivative_linear_taps`](sampling.md#sampling-filter_weights--fn-family-cubic_bspline_derivative_linear_taps) gives the slope of the cubic
   B-spline filtered value along each axis from 2 samples on that axis. The
   two taps below the coordinate have negative slope weights and the two
   above it positive ones, so each pair shares a sample, and the slope is
@@ -176,7 +184,9 @@ approximately:
   and blend the results by the fractional level.
 - Near an edge, the sampler's address mode decides which texels are read:
   a repeat, mirror-repeat or clamp-to-edge sampler matches filtering by hand
-  with `wrap_index`, `mirror_index` or `clamp_index`.
+  with [`wrap_index`](memory.md#memory-stride--fn-family-wrap_index),
+  [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) or
+  [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index).
 - The hardware rounds the position of each sample within a texel. WebGPU
   doesn't say how finely; Vulkan requires steps of at least 1/16 of a texel
   (`subTexelPrecisionBits` of 4), and steps of 1/256 in its 2022 roadmap
@@ -263,7 +273,7 @@ fn height_slope(uv: vec2f) -> vec2f {
 
 ### CatmullRomLinearTaps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1131" title="View the first implementation of CatmullRomLinearTaps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1146" title="View the first implementation of CatmullRomLinearTaps on GitHub">Source</a></p>
 
 The positions and weights of three linear samples on each axis that
 together give a Catmull–Rom filter.
@@ -274,7 +284,7 @@ together give a Catmull–Rom filter.
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1131" title="View CatmullRomLinearTaps_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1146" title="View CatmullRomLinearTaps_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct CatmullRomLinearTaps_f32 {
@@ -322,7 +332,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1212" title="View CatmullRomLinearTaps_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1227" title="View CatmullRomLinearTaps_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CatmullRomLinearTaps_vec2f {
@@ -370,7 +380,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1298" title="View CatmullRomLinearTaps_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1313" title="View CatmullRomLinearTaps_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CatmullRomLinearTaps_vec3f {
@@ -420,7 +430,7 @@ Fields:
 
 ### CubicBsplineDerivativeLinearTaps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L850" title="View the first implementation of CubicBsplineDerivativeLinearTaps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L865" title="View the first implementation of CubicBsplineDerivativeLinearTaps on GitHub">Source</a></p>
 
 The positions of two linear samples on each axis whose difference gives the
 slope of the cubic B-spline filtered value along that axis, and how much to
@@ -432,7 +442,7 @@ weigh the difference.
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L850" title="View CubicBsplineDerivativeLinearTaps_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L865" title="View CubicBsplineDerivativeLinearTaps_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineDerivativeLinearTaps_f32 {
@@ -467,7 +477,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L928" title="View CubicBsplineDerivativeLinearTaps_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L943" title="View CubicBsplineDerivativeLinearTaps_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineDerivativeLinearTaps_vec2f {
@@ -502,7 +512,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1028" title="View CubicBsplineDerivativeLinearTaps_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1043" title="View CubicBsplineDerivativeLinearTaps_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineDerivativeLinearTaps_vec3f {
@@ -539,7 +549,7 @@ Fields:
 
 ### CubicBsplineLinearTaps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L665" title="View the first implementation of CubicBsplineLinearTaps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L678" title="View the first implementation of CubicBsplineLinearTaps on GitHub">Source</a></p>
 
 The positions of two linear samples on each axis that together give a cubic
 B-spline filter, and how to blend them.
@@ -550,7 +560,7 @@ B-spline filter, and how to blend them.
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L665" title="View CubicBsplineLinearTaps_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L678" title="View CubicBsplineLinearTaps_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineLinearTaps_f32 {
@@ -583,7 +593,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L725" title="View CubicBsplineLinearTaps_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L738" title="View CubicBsplineLinearTaps_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineLinearTaps_vec2f {
@@ -616,7 +626,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L787" title="View CubicBsplineLinearTaps_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L801" title="View CubicBsplineLinearTaps_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBsplineLinearTaps_vec3f {
@@ -651,7 +661,7 @@ Fields:
 
 ### FilterTaps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L256" title="View the first implementation of FilterTaps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L266" title="View the first implementation of FilterTaps on GitHub">Source</a></p>
 
 The texels around a continuous texel coordinate, and the position of the
 coordinate between their centres.
@@ -662,7 +672,7 @@ coordinate between their centres.
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L256" title="View FilterTaps_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L266" title="View FilterTaps_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct FilterTaps_f32 {
@@ -691,7 +701,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L296" title="View FilterTaps_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L306" title="View FilterTaps_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct FilterTaps_vec2f {
@@ -720,7 +730,7 @@ Fields:
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L336" title="View FilterTaps_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L346" title="View FilterTaps_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct FilterTaps_vec3f {
@@ -751,16 +761,16 @@ Fields:
 
 ### catmull_rom_derivative_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L552" title="View the first implementation of catmull_rom_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L565" title="View the first implementation of catmull_rom_derivative_weights on GitHub">Source</a></p>
 
 Returns how fast the Catmull–Rom weights of the four texels `base - 1` to
 `base + 2` change as the texel coordinate moves along one axis, for the
-`fraction` from `filter_taps`.
+`fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 Weighing the texels with these gives the slope of the Catmull–Rom filtered
 value along that axis, per texel. Multiply it by the texture's size along
 the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
-weights on one axis and `catmull_rom_weights` on the others.
+weights on one axis and [`catmull_rom_weights`](sampling.md#sampling-filter_weights--fn-catmull_rom_weights) on the others.
 
 The weights sum to `0` within rounding. At a texel centre, a `fraction` of
 `0`, they are `(-1/2, 0, 1/2, 0)`, the central difference of the texels
@@ -771,8 +781,9 @@ coordinate.
 The slope is continuous across texel centres, so a `fraction` of `1` gives
 the same slope as the next `base` with a `fraction` of `0`.
 
-To find the slope along one row of four values, `catmull_rom_derivative` in
-`nibe_gpu::curve::hermite` gives the same result directly.
+To find the slope along one row of four values,
+[`catmull_rom_derivative`](curve.md#curve-hermite--fn-family-catmull_rom_derivative)
+in `nibe_gpu::curve::hermite` gives the same result directly.
 
 Requires `fraction` from `0` to `1`.
 
@@ -782,7 +793,7 @@ Requires `fraction` from `0` to `1`.
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_derivative_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L552" title="View catmull_rom_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L565" title="View catmull_rom_derivative_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -797,7 +808,7 @@ public fn catmull_rom_derivative_weights(fraction: f32) -> vec4f
 
 ### catmull_rom_linear_taps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1178" title="View the first implementation of catmull_rom_linear_taps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1193" title="View the first implementation of catmull_rom_linear_taps on GitHub">Source</a></p>
 
 The weights on each axis sum to `1` within rounding. The outer weights are
 negative or zero within rounding, so the result can overshoot the values
@@ -820,7 +831,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1178" title="View catmull_rom_linear_taps_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1193" title="View catmull_rom_linear_taps_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -829,7 +840,7 @@ public fn catmull_rom_linear_taps_1d(texel: f32) -> CatmullRomLinearTaps_f32
 
 Returns the positions and weights of linear samples that give the
 Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-as `filter_taps_1d` gives it.
+as [`filter_taps_1d`](sampling.md#sampling-filter_weights--fn-filter_taps_1d) gives it.
 
 Sample with a linear sampler at `low`, `middle` and `high`, then add the
 samples multiplied by `low_weight`, `middle_weight` and `high_weight`.
@@ -840,7 +851,7 @@ samples multiplied by `low_weight`, `middle_weight` and `high_weight`.
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1263" title="View catmull_rom_linear_taps_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1278" title="View catmull_rom_linear_taps_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -849,7 +860,7 @@ public fn catmull_rom_linear_taps_2d(texel: vec2f) -> CatmullRomLinearTaps_vec2f
 
 Returns the positions and weights of linear samples that give the
 Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-as `filter_taps_2d` gives it.
+as [`filter_taps_2d`](sampling.md#sampling-filter_weights--fn-filter_taps_2d) gives it.
 
 Sample with a linear sampler at every combination of `low`, `middle` and
 `high` on each axis, then add the samples, each multiplied by the product
@@ -864,7 +875,7 @@ The sample at `(low.x, middle.y)`, for instance, has the weight
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1349" title="View catmull_rom_linear_taps_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1364" title="View catmull_rom_linear_taps_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -873,7 +884,7 @@ public fn catmull_rom_linear_taps_3d(texel: vec3f) -> CatmullRomLinearTaps_vec3f
 
 Returns the positions and weights of linear samples that give the
 Catmull–Rom filter at the continuous texel coordinate `texel`, with `base`
-as `filter_taps_3d` gives it.
+as [`filter_taps_3d`](sampling.md#sampling-filter_weights--fn-filter_taps_3d) gives it.
 
 Sample with a linear sampler at every combination of `low`, `middle` and
 `high` on each axis, then add the samples, each multiplied by the product
@@ -890,10 +901,10 @@ The sample at `(low.x, middle.y, high.z)`, for instance, has the weight
 
 ### catmull_rom_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L438" title="View the first implementation of catmull_rom_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L449" title="View the first implementation of catmull_rom_weights on GitHub">Source</a></p>
 
 Returns the Catmull–Rom weights of the four texels `base - 1` to
-`base + 2` along one axis, for the `fraction` from `filter_taps`.
+`base + 2` along one axis, for the `fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 The weights sum to `1` within rounding. The outer two are negative or zero,
 within rounding.
@@ -901,7 +912,8 @@ A `fraction` of `0` gives exactly `(0, 1, 0, 0)` and `1` gives exactly
 `(0, 0, 1, 0)`, so the result at a texel centre is that texel's value.
 Halfway between centres they are `(-1/16, 9/16, 9/16, -1/16)`.
 
-To filter one row of four values, `catmull_rom_point` in
+To filter one row of four values,
+[`catmull_rom_point`](curve.md#curve-hermite--fn-family-catmull_rom_point) in
 `nibe_gpu::curve::hermite` gives the same result directly.
 
 Requires `fraction` from `0` to `1`.
@@ -912,7 +924,7 @@ Requires `fraction` from `0` to `1`.
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L438" title="View catmull_rom_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L449" title="View catmull_rom_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -927,7 +939,7 @@ public fn catmull_rom_weights(fraction: f32) -> vec4f
 
 ### cubic_bspline_derivative_linear_taps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L892" title="View the first implementation of cubic_bspline_derivative_linear_taps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L907" title="View the first implementation of cubic_bspline_derivative_linear_taps on GitHub">Source</a></p>
 
 For example, `2.5`, the centre of texel `2`, gives `low` `1.5` and `high`
 `3.5`, the centres of texels `1` and `3`, and `weight` `1/2`: the central
@@ -950,7 +962,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L892" title="View cubic_bspline_derivative_linear_taps_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L907" title="View cubic_bspline_derivative_linear_taps_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -960,11 +972,11 @@ public fn cubic_bspline_derivative_linear_taps_1d(texel: f32) -> CubicBsplineDer
 Returns the positions of linear samples, and the weight of their
 difference, that give the slope of the cubic B-spline filtered value at the
 continuous texel coordinate `texel`, along each axis, with `base` as
-`filter_taps_1d` gives it.
+[`filter_taps_1d`](sampling.md#sampling-filter_weights--fn-filter_taps_1d) gives it.
 
 Sample with a linear sampler at `low` and `high`. The slope per texel is
 `weight * (high_sample - low_sample)`, the same as weighing the four texels
-with `cubic_bspline_derivative_weights`.
+with [`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights).
 
 </div>
 
@@ -972,7 +984,7 @@ with `cubic_bspline_derivative_weights`.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L992" title="View cubic_bspline_derivative_linear_taps_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1007" title="View cubic_bspline_derivative_linear_taps_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -982,10 +994,10 @@ public fn cubic_bspline_derivative_linear_taps_2d(texel: vec2f) -> CubicBsplineD
 Returns the positions of linear samples, and the weight of their
 difference, that give the slope of the cubic B-spline filtered value at the
 continuous texel coordinate `texel`, along each axis, with `base` as
-`filter_taps_2d` gives it.
+[`filter_taps_2d`](sampling.md#sampling-filter_weights--fn-filter_taps_2d) gives it.
 
 The slope along one axis needs the cubic B-spline filter on the other
-axes, so pair these taps with `cubic_bspline_linear_taps_2d` of
+axes, so pair these taps with [`cubic_bspline_linear_taps_2d`](sampling.md#sampling-filter_weights--fn-cubic_bspline_linear_taps_2d) of
 the same `texel`. For the slope along `x`:
 
 - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
@@ -999,8 +1011,8 @@ the same `texel`. For the slope along `x`:
 
 The other axes work the same way, so the gradient takes 8 samples
 in all, none of them shared with the filtered value. The result is the
-same as weighing the texels with `cubic_bspline_derivative_weights` on
-one axis and `cubic_bspline_weights` on the others.
+same as weighing the texels with [`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights) on
+one axis and [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights) on the others.
 
 The same taps give the mixed entry of a Hessian, the derivative along `y`
 of the slope along `x`. Sample at `(low.x, low.y)`, `(high.x, low.y)`,
@@ -1015,7 +1027,7 @@ the texels with `cubic_bspline_derivative_weights` on both axes.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1096" title="View cubic_bspline_derivative_linear_taps_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1111" title="View cubic_bspline_derivative_linear_taps_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1025,10 +1037,10 @@ public fn cubic_bspline_derivative_linear_taps_3d(texel: vec3f) -> CubicBsplineD
 Returns the positions of linear samples, and the weight of their
 difference, that give the slope of the cubic B-spline filtered value at the
 continuous texel coordinate `texel`, along each axis, with `base` as
-`filter_taps_3d` gives it.
+[`filter_taps_3d`](sampling.md#sampling-filter_weights--fn-filter_taps_3d) gives it.
 
 The slope along one axis needs the cubic B-spline filter on the other
-axes, so pair these taps with `cubic_bspline_linear_taps_3d` of
+axes, so pair these taps with [`cubic_bspline_linear_taps_3d`](sampling.md#sampling-filter_weights--fn-cubic_bspline_linear_taps_3d) of
 the same `texel`. For the slope along `x`:
 
 - Sample with a linear sampler at `low.x` and at `high.x` on the `x` axis,
@@ -1042,8 +1054,8 @@ the same `texel`. For the slope along `x`:
 
 The other axes work the same way, so the gradient takes 24 samples
 in all, none of them shared with the filtered value. The result is the
-same as weighing the texels with `cubic_bspline_derivative_weights` on
-one axis and `cubic_bspline_weights` on the others.
+same as weighing the texels with [`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights) on
+one axis and [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights) on the others.
 
 To compute a mixed Hessian entry, such as the derivative along `y` of the
 slope along `x`:
@@ -1064,16 +1076,16 @@ slope along `x`:
 
 ### cubic_bspline_derivative_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L468" title="View the first implementation of cubic_bspline_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L479" title="View the first implementation of cubic_bspline_derivative_weights on GitHub">Source</a></p>
 
 Returns how fast the cubic B-spline weights of the four texels `base - 1`
 to `base + 2` change as the texel coordinate moves along one axis, for the
-`fraction` from `filter_taps`.
+`fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 Weighing the texels with these gives the slope of the B-spline filtered
 value along that axis, per texel. Multiply it by the texture's size along
 the axis for the slope per unit of UV. For a gradient in 2D or 3D, use these
-weights on one axis and `cubic_bspline_weights` on the others.
+weights on one axis and [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights) on the others.
 
 The weights sum to `0` within rounding. At a texel centre, a `fraction` of
 `0`, they are `(-1/2, 0, 1/2, 0)`; halfway between centres they are
@@ -1091,7 +1103,7 @@ Requires `fraction` from `0` to `1`.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L468" title="View cubic_bspline_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L479" title="View cubic_bspline_derivative_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1106,7 +1118,7 @@ public fn cubic_bspline_derivative_weights(fraction: f32) -> vec4f
 
 ### cubic_bspline_linear_taps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L699" title="View the first implementation of cubic_bspline_linear_taps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L712" title="View the first implementation of cubic_bspline_linear_taps on GitHub">Source</a></p>
 
 For example, `2.5`, the centre of texel `2`, gives `low` `2.3`, between
 texels `1` and `2`; `high` `3.5`, the centre of texel `3`; and `fraction`
@@ -1123,7 +1135,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L699" title="View cubic_bspline_linear_taps_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L712" title="View cubic_bspline_linear_taps_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1132,7 +1144,7 @@ public fn cubic_bspline_linear_taps_1d(texel: f32) -> CubicBsplineLinearTaps_f32
 
 Returns the positions and blend weights of linear samples that give the
 cubic B-spline filter at the continuous texel coordinate `texel`, with
-`base` as `filter_taps_1d` gives it.
+`base` as [`filter_taps_1d`](sampling.md#sampling-filter_weights--fn-filter_taps_1d) gives it.
 
 Sample with a linear sampler at every combination of `low` and `high` on
 each axis, then blend the samples, giving `high` the weight `fraction` on
@@ -1145,7 +1157,7 @@ That is `mix(low_sample, high_sample, fraction)`.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L761" title="View cubic_bspline_linear_taps_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L775" title="View cubic_bspline_linear_taps_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1154,13 +1166,14 @@ public fn cubic_bspline_linear_taps_2d(texel: vec2f) -> CubicBsplineLinearTaps_v
 
 Returns the positions and blend weights of linear samples that give the
 cubic B-spline filter at the continuous texel coordinate `texel`, with
-`base` as `filter_taps_2d` gives it.
+`base` as [`filter_taps_2d`](sampling.md#sampling-filter_weights--fn-filter_taps_2d) gives it.
 
 Sample with a linear sampler at every combination of `low` and `high` on
 each axis, then blend the samples, giving `high` the weight `fraction` on
 each axis.
-`bilinear` from `nibe_gpu::math::interpolation` does this when you pass it
-the samples at `(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
+[`bilinear`](math.md#math-interpolation--fn-family-bilinear) from
+`nibe_gpu::math::interpolation` does this when you pass it the samples at
+`(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
 `(high.x, high.y)`, in that order.
 
 </div>
@@ -1169,7 +1182,7 @@ the samples at `(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L823" title="View cubic_bspline_linear_taps_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L838" title="View cubic_bspline_linear_taps_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1178,14 +1191,15 @@ public fn cubic_bspline_linear_taps_3d(texel: vec3f) -> CubicBsplineLinearTaps_v
 
 Returns the positions and blend weights of linear samples that give the
 cubic B-spline filter at the continuous texel coordinate `texel`, with
-`base` as `filter_taps_3d` gives it.
+`base` as [`filter_taps_3d`](sampling.md#sampling-filter_weights--fn-filter_taps_3d) gives it.
 
 Sample with a linear sampler at every combination of `low` and `high` on
 each axis, then blend the samples, giving `high` the weight `fraction` on
 each axis.
-`trilinear` from `nibe_gpu::math::interpolation` does this when you pass it
-the eight samples in the order of its corners: `x` changes fastest, then
-`y`, then `z`.
+[`trilinear`](math.md#math-interpolation--fn-family-trilinear) from
+`nibe_gpu::math::interpolation` does this when you pass it the eight
+samples in the order of its corners: `x` changes fastest, then `y`, then
+`z`.
 
 </div>
 
@@ -1195,12 +1209,12 @@ the eight samples in the order of its corners: `x` changes fastest, then
 
 ### cubic_bspline_second_derivative_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L519" title="View the first implementation of cubic_bspline_second_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L531" title="View the first implementation of cubic_bspline_second_derivative_weights on GitHub">Source</a></p>
 
-Returns how fast the slopes given by `cubic_bspline_derivative_weights`
+Returns how fast the slopes given by [`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights)
 change as the texel coordinate moves along one axis: the second derivative
 of the cubic B-spline weights of the four texels `base - 1` to `base + 2`,
-for the `fraction` from `filter_taps`.
+for the `fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 Weighing the texels with these gives the curvature of the B-spline filtered
 value along that axis, per texel squared. Multiply it by the square of the
@@ -1209,7 +1223,7 @@ texture's size along the axis for the curvature per unit of UV squared.
 For a Hessian in 2D or 3D:
 
 - Each diagonal entry, such as the second derivative along `x`, uses these
-  weights on its axis and `cubic_bspline_weights` on the others.
+  weights on its axis and [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights) on the others.
 - Each mixed entry, such as the derivative along `y` of the slope along
   `x`, uses `cubic_bspline_derivative_weights` on both of its axes and
   `cubic_bspline_weights` on the third axis in 3D.
@@ -1230,7 +1244,8 @@ With hardware linear filtering, the curvature at continuous texel coordinate
 texel coordinate.
 
 - In 2D and 3D, shift only the coordinate on the curvature's axis. Filter
-  the other axes with `cubic_bspline_linear_taps`, blending at its `fraction`.
+  the other axes with [`cubic_bspline_linear_taps`](sampling.md#sampling-filter_weights--fn-family-cubic_bspline_linear_taps), blending at its
+  `fraction`.
 - Each diagonal Hessian entry takes 3 samples in 1D, 6 in 2D, or 12 in 3D.
 
 The caveats of linear samples in the module introduction apply.
@@ -1243,7 +1258,7 @@ Requires `fraction` from `0` to `1`.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_second_derivative_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L519" title="View cubic_bspline_second_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L531" title="View cubic_bspline_second_derivative_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1258,10 +1273,10 @@ public fn cubic_bspline_second_derivative_weights(fraction: f32) -> vec4f
 
 ### cubic_bspline_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L415" title="View the first implementation of cubic_bspline_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L425" title="View the first implementation of cubic_bspline_weights on GitHub">Source</a></p>
 
 Returns the cubic B-spline weights of the four texels `base - 1` to
-`base + 2` along one axis, for the `fraction` from `filter_taps`.
+`base + 2` along one axis, for the `fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 The weights are never negative and sum to `1` within rounding. At a texel
 centre, a `fraction` of `0`, they are `(1/6, 2/3, 1/6, 0)`; halfway between
@@ -1275,7 +1290,7 @@ Requires `fraction` from `0` to `1`.
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L415" title="View cubic_bspline_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L425" title="View cubic_bspline_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1290,7 +1305,7 @@ public fn cubic_bspline_weights(fraction: f32) -> vec4f
 
 ### filter_taps
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L285" title="View the first implementation of filter_taps on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L295" title="View the first implementation of filter_taps on GitHub">Source</a></p>
 
 Returns the texels to read for filtering at the continuous texel coordinate
 `texel`, and where `texel` lies between their centres: `base` is
@@ -1313,7 +1328,7 @@ resolves only half a texel.
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L285" title="View filter_taps_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L295" title="View filter_taps_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1326,7 +1341,7 @@ public fn filter_taps_1d(texel: f32) -> FilterTaps_f32
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L325" title="View filter_taps_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L335" title="View filter_taps_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1339,7 +1354,7 @@ public fn filter_taps_2d(texel: vec2f) -> FilterTaps_vec2f
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L365" title="View filter_taps_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L375" title="View filter_taps_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1354,16 +1369,16 @@ public fn filter_taps_3d(texel: vec3f) -> FilterTaps_vec3f
 
 ### mitchell_netravali_derivative_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L648" title="View the first implementation of mitchell_netravali_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L661" title="View the first implementation of mitchell_netravali_derivative_weights on GitHub">Source</a></p>
 
 Returns how fast the Mitchell–Netravali weights of the four texels
 `base - 1` to `base + 2`, with parameters `b` and `c`, change as the texel
-coordinate moves along one axis, for the `fraction` from `filter_taps`.
+coordinate moves along one axis, for the `fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 Weighing the texels with these gives the slope of the filtered value along
 that axis, per texel. Multiply it by the texture's size along the axis for
 the slope per unit of UV. For a gradient in 2D or 3D, use these weights on
-one axis and `mitchell_netravali_weights` with the same `b` and `c` on the
+one axis and [`mitchell_netravali_weights`](sampling.md#sampling-filter_weights--fn-mitchell_netravali_weights) with the same `b` and `c` on the
 others. `mitchell_netravali_weights` describes the choice of `b` and `c`.
 
 The weights sum to `0` for any `b` and `c`, within about
@@ -1384,7 +1399,7 @@ Requires `fraction` from `0` to `1`, and `b` and `c` from `-16` to `16`.
 
 #### `nibe_gpu::sampling::filter_weights::mitchell_netravali_derivative_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L648" title="View mitchell_netravali_derivative_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L661" title="View mitchell_netravali_derivative_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1399,16 +1414,16 @@ public fn mitchell_netravali_derivative_weights(fraction: f32, b: f32, c: f32) -
 
 ### mitchell_netravali_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L617" title="View the first implementation of mitchell_netravali_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L630" title="View the first implementation of mitchell_netravali_weights on GitHub">Source</a></p>
 
 Returns the weights of the four texels `base - 1` to `base + 2` along one
 axis for the Mitchell–Netravali cubic filter with parameters `b` and `c`,
-for the `fraction` from `filter_taps`.
+for the `fraction` from [`filter_taps`](sampling.md#sampling-filter_weights--fn-family-filter_taps).
 
 `b` and `c` trade blur against sharpness and ringing:
 
-- `(1, 0)` is the cubic B-spline of `cubic_bspline_weights`.
-- `(0, 1/2)` is the Catmull–Rom filter of `catmull_rom_weights`.
+- `(1, 0)` is the cubic B-spline of [`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights).
+- `(0, 1/2)` is the Catmull–Rom filter of [`catmull_rom_weights`](sampling.md#sampling-filter_weights--fn-catmull_rom_weights).
 - `(1/3, 1/3)` is the filter Mitchell and Netravali recommend, a little
   blur and a little ringing.
 - `(0, 0)` is the Hermite filter, which blends only the two nearest texels.
@@ -1437,7 +1452,7 @@ Requires `fraction` from `0` to `1`, and `b` and `c` from `-16` to `16`.
 
 #### `nibe_gpu::sampling::filter_weights::mitchell_netravali_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L617" title="View mitchell_netravali_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L630" title="View mitchell_netravali_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1468,10 +1483,10 @@ the same position in texels: it runs from `0` to `dims`, the texture's size
 in texels. Texel `i` covers the texel coordinates from `i` to `i + 1`, so its
 centre is at `i + 0.5`. These are the conventions WebGPU samplers use.
 
-- `uv_to_texel` and `texel_to_uv` convert between the two.
-- `texel_centre_uv` gives the UV of a texel's centre, where sampling
+- [`uv_to_texel`](sampling.md#sampling-texel--fn-family-uv_to_texel) and [`texel_to_uv`](sampling.md#sampling-texel--fn-family-texel_to_uv) convert between the two.
+- [`texel_centre_uv`](sampling.md#sampling-texel--fn-family-texel_centre_uv) gives the UV of a texel's centre, where sampling
   returns that texel without blending in its neighbours.
-- `nearest_texel` gives the index of the texel that contains a UV, the one
+- [`nearest_texel`](sampling.md#sampling-texel--fn-family-nearest_texel) gives the index of the texel that contains a UV, the one
   nearest filtering picks.
 
 
@@ -1479,8 +1494,8 @@ centre is at `i + 0.5`. These are the conventions WebGPU samplers use.
 
 
 Each mip level halves the size of the previous one, rounding down, until
-every axis is one texel. `mip_level_dims` gives the size of one level, and
-`mip_count` gives the number of levels in a full mip chain.
+every axis is one texel. [`mip_level_dims`](sampling.md#sampling-texel--fn-family-mip_level_dims) gives the size of one level,
+and [`mip_count`](sampling.md#sampling-texel--fn-family-mip_count) gives the number of levels in a full mip chain.
 
 - The `_3d` forms are for 3D textures, whose depth halves with the other
   axes.
@@ -1496,20 +1511,21 @@ A sampler's address mode says what a UV outside the range `0` to `1` reads.
 These functions apply the same rule to the UV itself, so you can choose the
 rule per call. On each axis:
 
-- `repeat_uv` tiles the texture, connecting each edge to the opposite edge.
-- `mirror_repeat_uv` tiles the texture with every other copy flipped.
-- `clamp_to_edge_uv` keeps the UV within half a texel of the edges, so
+- [`repeat_uv`](sampling.md#sampling-texel--fn-family-repeat_uv) tiles the texture, connecting each edge to the opposite
+  edge.
+- [`mirror_repeat_uv`](sampling.md#sampling-texel--fn-family-mirror_repeat_uv) tiles the texture with every other copy flipped.
+- [`clamp_to_edge_uv`](sampling.md#sampling-texel--fn-family-clamp_to_edge_uv) keeps the UV within half a texel of the edges, so
   linear filtering reads only the edge texel there.
 
 The results stay inside the texture, but filtering can reach beyond them:
 
 - Nearest filtering reads the adjusted UV the same way regardless of the
   sampler's address mode.
-- Linear filtering at the mip level sized by `dims` reads `clamp_to_edge_uv`
-  results the same way for any sampler: they stop at edge texel centres.
-  Wrapped UVs can still blend across an edge using the sampler's address
-  mode. For example, `repeat_uv` with a clamp-to-edge sampler does not
-  blend across the seam as a repeat sampler does.
+- Linear filtering at the mip level sized by `dims` reads
+  [`clamp_to_edge_uv`](sampling.md#sampling-texel--fn-family-clamp_to_edge_uv) results the same way for any sampler: they stop at
+  edge texel centres. Wrapped UVs can still blend across an edge using the
+  sampler's address mode. For example, [`repeat_uv`](sampling.md#sampling-texel--fn-family-repeat_uv) with a clamp-to-edge
+  sampler does not blend across the seam as a repeat sampler does.
 - Coarser mip levels, anisotropic filtering, and blending between mip
   levels can reach past an edge even after `clamp_to_edge_uv`. The sampler's
   address mode still applies there.
@@ -1519,15 +1535,19 @@ selection of `textureSample`. Use `textureSampleLevel` or
 `textureSampleGrad` with these results instead.
 
 To offset a UV, for example by a whole texel to read a neighbour, add the
-offset before calling `repeat_uv` or `mirror_repeat_uv`, never to the
+offset before calling [`repeat_uv`](sampling.md#sampling-texel--fn-family-repeat_uv) or [`mirror_repeat_uv`](sampling.md#sampling-texel--fn-family-mirror_repeat_uv), never to the
 wrapped result. An offset added afterwards can leave the texture, and in a
 flipped copy it moves the wrong way.
 
 These functions adjust one UV. For filtering by hand, apply the address
-mode to each integer texel index instead, with `wrap_index`,
-`mirror_index` or `clamp_index` from `nibe_gpu::memory::stride`, so that
-each tap at an edge reads the right texel. That module also has
-`reflect_index` and `mirror_clamp_index`.
+mode to each integer texel index instead, with
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index),
+[`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) or
+[`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) from
+`nibe_gpu::memory::stride`, so that each tap at an edge reads the right
+texel. That module also has
+[`reflect_index`](memory.md#memory-stride--fn-family-reflect_index) and
+[`mirror_clamp_index`](memory.md#memory-stride--fn-family-mirror_clamp_index).
 
 This example repeats one tile of a texture atlas across a surface. Clamping
 inside the tile keeps linear filtering from blending in texels of the
@@ -1558,7 +1578,7 @@ fn sample_tile(uv: vec2f, tile_origin: vec2u, tile_dims: vec2u) -> vec4f {
 
 ### clamp_to_edge_uv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L223" title="View the first implementation of clamp_to_edge_uv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L233" title="View the first implementation of clamp_to_edge_uv on GitHub">Source</a></p>
 
 Returns `uv` limited to the centres of the edge texels of a texture with
 `dims` texels, like a sampler's clamp-to-edge address mode. On each axis the
@@ -1572,7 +1592,7 @@ outside the texture. An axis of one texel always gives `0.5`.
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L223" title="View clamp_to_edge_uv_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L233" title="View clamp_to_edge_uv_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1580,7 +1600,7 @@ public fn clamp_to_edge_uv_1d(uv: f32, dims: u32) -> f32
 ```
 
 Every component of `dims` must be positive. With up to 2^20 texels on each
-axis, `nearest_texel_1d` of the result is inside the texture.
+axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the result is inside the texture.
 
 </div>
 
@@ -1588,7 +1608,7 @@ axis, `nearest_texel_1d` of the result is inside the texture.
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L377" title="View clamp_to_edge_uv_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L392" title="View clamp_to_edge_uv_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1596,7 +1616,7 @@ public fn clamp_to_edge_uv_2d(uv: vec2f, dims: vec2u) -> vec2f
 ```
 
 Every component of `dims` must be positive. With up to 2^20 texels on each
-axis, `nearest_texel_2d` of the result is inside the texture.
+axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the result is inside the texture.
 
 </div>
 
@@ -1604,7 +1624,7 @@ axis, `nearest_texel_2d` of the result is inside the texture.
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L531" title="View clamp_to_edge_uv_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L551" title="View clamp_to_edge_uv_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1612,7 +1632,7 @@ public fn clamp_to_edge_uv_3d(uv: vec3f, dims: vec3u) -> vec3f
 ```
 
 Every component of `dims` must be positive. With up to 2^20 texels on each
-axis, `nearest_texel_3d` of the result is inside the texture.
+axis, [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the result is inside the texture.
 
 </div>
 
@@ -1622,7 +1642,7 @@ axis, `nearest_texel_3d` of the result is inside the texture.
 
 ### mip_count
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L251" title="View the first implementation of mip_count on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L261" title="View the first implementation of mip_count on GitHub">Source</a></p>
 
 Returns the number of mip levels in a full chain for a texture whose level
 `0` has `dims` texels: one more than the base-2 logarithm of its largest
@@ -1637,7 +1657,7 @@ Every component of `dims` must be positive.
 
 #### `nibe_gpu::sampling::texel::mip_count_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L251" title="View mip_count_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L261" title="View mip_count_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1650,7 +1670,7 @@ public fn mip_count_1d(dims: u32) -> u32
 
 #### `nibe_gpu::sampling::texel::mip_count_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L405" title="View mip_count_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L420" title="View mip_count_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1663,7 +1683,7 @@ public fn mip_count_2d(dims: vec2u) -> u32
 
 #### `nibe_gpu::sampling::texel::mip_count_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L559" title="View mip_count_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L579" title="View mip_count_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1678,7 +1698,7 @@ public fn mip_count_3d(dims: vec3u) -> u32
 
 ### mip_level_dims
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L238" title="View the first implementation of mip_level_dims on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L248" title="View the first implementation of mip_level_dims on GitHub">Source</a></p>
 
 Returns the size of mip level `level` of a texture whose level `0` has
 `dims` texels: `max(dims >> level, 1)`. Each axis halves at every level,
@@ -1690,7 +1710,7 @@ rounding down, and stops at one texel.
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L238" title="View mip_level_dims_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L248" title="View mip_level_dims_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1698,8 +1718,8 @@ public fn mip_level_dims_1d(dims: u32, level: u32) -> u32
 ```
 
 Every component of `dims` must be positive, and `level` must be less than
-`32`. Levels past the last level of a full chain, as `mip_count_1d`
-counts it, give one texel on every axis.
+`32`. Levels past the last level of a full chain, as
+[`mip_count_1d`](sampling.md#sampling-texel--fn-mip_count_1d) counts it, give one texel on every axis.
 
 </div>
 
@@ -1707,7 +1727,7 @@ counts it, give one texel on every axis.
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L392" title="View mip_level_dims_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L407" title="View mip_level_dims_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1715,8 +1735,8 @@ public fn mip_level_dims_2d(dims: vec2u, level: u32) -> vec2u
 ```
 
 Every component of `dims` must be positive, and `level` must be less than
-`32`. Levels past the last level of a full chain, as `mip_count_2d`
-counts it, give one texel on every axis.
+`32`. Levels past the last level of a full chain, as
+[`mip_count_2d`](sampling.md#sampling-texel--fn-mip_count_2d) counts it, give one texel on every axis.
 
 </div>
 
@@ -1724,7 +1744,7 @@ counts it, give one texel on every axis.
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L546" title="View mip_level_dims_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L566" title="View mip_level_dims_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1732,8 +1752,8 @@ public fn mip_level_dims_3d(dims: vec3u, level: u32) -> vec3u
 ```
 
 Every component of `dims` must be positive, and `level` must be less than
-`32`. Levels past the last level of a full chain, as `mip_count_3d`
-counts it, give one texel on every axis.
+`32`. Levels past the last level of a full chain, as
+[`mip_count_3d`](sampling.md#sampling-texel--fn-mip_count_3d) counts it, give one texel on every axis.
 
 </div>
 
@@ -1743,7 +1763,7 @@ counts it, give one texel on every axis.
 
 ### mirror_repeat_uv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L202" title="View the first implementation of mirror_repeat_uv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L212" title="View the first implementation of mirror_repeat_uv on GitHub">Source</a></p>
 
 Returns `uv` mirrored back and forth into the range from `0` to `1`,
 excluding `1`, like a sampler's mirror-repeat address mode. The texture
@@ -1756,7 +1776,7 @@ repeats every two units with every other copy flipped: `1.25` gives `0.75`,
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L202" title="View mirror_repeat_uv_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L212" title="View mirror_repeat_uv_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1766,13 +1786,14 @@ public fn mirror_repeat_uv_1d(uv: f32) -> f32
 An odd whole number, where the result would be `1`, gives the largest `f32`
 below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 and its nearest texel stays inside the texture under the same conditions,
-as for `repeat_uv_1d`.
+as for [`repeat_uv_1d`](sampling.md#sampling-texel--fn-repeat_uv_1d).
 
 A UV exactly on the edge between two texels in a flipped copy maps to the
-edge between their mirror images. `nearest_texel_1d` of the
+edge between their mirror images. [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the
 result then picks the texel after that edge, one more than integer
 mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+but [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) of texel `5`
+gives `2`. For exact nearest addressing,
 apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 from `nearest_texel_1d` instead.
 
@@ -1782,7 +1803,7 @@ from `nearest_texel_1d` instead.
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L356" title="View mirror_repeat_uv_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L371" title="View mirror_repeat_uv_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1792,13 +1813,14 @@ public fn mirror_repeat_uv_2d(uv: vec2f) -> vec2f
 An odd whole number, where the result would be `1`, gives the largest `f32`
 below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 and its nearest texel stays inside the texture under the same conditions,
-as for `repeat_uv_2d`.
+as for [`repeat_uv_2d`](sampling.md#sampling-texel--fn-repeat_uv_2d).
 
 A UV exactly on the edge between two texels in a flipped copy maps to the
-edge between their mirror images. `nearest_texel_2d` of the
+edge between their mirror images. [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the
 result then picks the texel after that edge, one more than integer
 mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+but [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) of texel `5`
+gives `2`. For exact nearest addressing,
 apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 from `nearest_texel_2d` instead.
 
@@ -1808,7 +1830,7 @@ from `nearest_texel_2d` instead.
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L510" title="View mirror_repeat_uv_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L530" title="View mirror_repeat_uv_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1818,13 +1840,14 @@ public fn mirror_repeat_uv_3d(uv: vec3f) -> vec3f
 An odd whole number, where the result would be `1`, gives the largest `f32`
 below `1`, `0.99999994`. The precision of the result falls as `uv` grows,
 and its nearest texel stays inside the texture under the same conditions,
-as for `repeat_uv_3d`.
+as for [`repeat_uv_3d`](sampling.md#sampling-texel--fn-repeat_uv_3d).
 
 A UV exactly on the edge between two texels in a flipped copy maps to the
-edge between their mirror images. `nearest_texel_3d` of the
+edge between their mirror images. [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the
 result then picks the texel after that edge, one more than integer
 mirror-repeat addressing picks: with `dims` of `4`, `1.25` gives texel `3`,
-but `mirror_index` of texel `5` gives `2`. For exact nearest addressing,
+but [`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) of texel `5`
+gives `2`. For exact nearest addressing,
 apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 from `nearest_texel_3d` instead.
 
@@ -1836,14 +1859,17 @@ from `nearest_texel_3d` instead.
 
 ### nearest_texel
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L154" title="View the first implementation of nearest_texel on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L162" title="View the first implementation of nearest_texel on GitHub">Source</a></p>
 
 Returns the index of the texel that contains `uv` in a texture of `dims`
 texels, the texel that nearest filtering reads: `floor(uv * dims)`.
 
 A UV outside the range `0` to `1` gives an index outside the texture, which
-can be negative. Pass it to `wrap_index`, `mirror_index` or `clamp_index`
-in `nibe_gpu::memory::stride` to apply an address mode.
+can be negative. Pass it to
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index),
+[`mirror_index`](memory.md#memory-stride--fn-family-mirror_index) or
+[`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) in
+`nibe_gpu::memory::stride` to apply an address mode.
 
 `uv * dims` must be at least -2^31 and less than 2^31 in every component.
 It is rounded to `f32`, so a UV within rounding of the edge between two
@@ -1855,7 +1881,7 @@ texels may give either of them.
 
 #### `nibe_gpu::sampling::texel::nearest_texel_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L154" title="View nearest_texel_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L162" title="View nearest_texel_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1868,7 +1894,7 @@ public fn nearest_texel_1d(uv: f32, dims: u32) -> i32
 
 #### `nibe_gpu::sampling::texel::nearest_texel_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L308" title="View nearest_texel_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L321" title="View nearest_texel_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1881,7 +1907,7 @@ public fn nearest_texel_2d(uv: vec2f, dims: vec2u) -> vec2i
 
 #### `nibe_gpu::sampling::texel::nearest_texel_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L462" title="View nearest_texel_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L480" title="View nearest_texel_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1896,7 +1922,7 @@ public fn nearest_texel_3d(uv: vec3f, dims: vec3u) -> vec3i
 
 ### repeat_uv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L176" title="View the first implementation of repeat_uv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L185" title="View the first implementation of repeat_uv on GitHub">Source</a></p>
 
 Returns `uv` wrapped into the range from `0` to `1`, excluding `1`, like a
 sampler's repeat address mode. Each whole step outside the texture lands on
@@ -1913,17 +1939,18 @@ below `1`, `0.99999994`.
 
 #### `nibe_gpu::sampling::texel::repeat_uv_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L176" title="View repeat_uv_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L185" title="View repeat_uv_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn repeat_uv_1d(uv: f32) -> f32
 ```
 
-With up to 2^20 texels on each axis, `nearest_texel_1d` of the
+With up to 2^20 texels on each axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
-of two. For an index that is always inside, apply `wrap_index` from
+of two. For an index that is always inside, apply
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index) from
 `nibe_gpu::memory::stride` to the integer texel from
 `nearest_texel_1d` instead.
 
@@ -1933,17 +1960,18 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 #### `nibe_gpu::sampling::texel::repeat_uv_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L330" title="View repeat_uv_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L344" title="View repeat_uv_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn repeat_uv_2d(uv: vec2f) -> vec2f
 ```
 
-With up to 2^20 texels on each axis, `nearest_texel_2d` of the
+With up to 2^20 texels on each axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
-of two. For an index that is always inside, apply `wrap_index` from
+of two. For an index that is always inside, apply
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index) from
 `nibe_gpu::memory::stride` to the integer texel from
 `nearest_texel_2d` instead.
 
@@ -1953,17 +1981,18 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 #### `nibe_gpu::sampling::texel::repeat_uv_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L484" title="View repeat_uv_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L503" title="View repeat_uv_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn repeat_uv_3d(uv: vec3f) -> vec3f
 ```
 
-With up to 2^20 texels on each axis, `nearest_texel_3d` of the
+With up to 2^20 texels on each axis, [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
-of two. For an index that is always inside, apply `wrap_index` from
+of two. For an index that is always inside, apply
+[`wrap_index`](memory.md#memory-stride--fn-family-wrap_index) from
 `nibe_gpu::memory::stride` to the integer texel from
 `nearest_texel_3d` instead.
 
@@ -1975,7 +2004,7 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 ### texel_centre_uv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L137" title="View the first implementation of texel_centre_uv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L142" title="View the first implementation of texel_centre_uv on GitHub">Source</a></p>
 
 Returns the UV of the centre of the texel at `index` in a texture of `dims`
 texels: `(index + 0.5) / dims`. Sampling there with linear filtering
@@ -1987,7 +2016,7 @@ returns that texel's value alone.
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L137" title="View texel_centre_uv_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L142" title="View texel_centre_uv_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1997,7 +2026,7 @@ public fn texel_centre_uv_1d(index: u32, dims: u32) -> f32
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
 indices below `dims`, with up to 2^20 texels on each axis,
-`nearest_texel_1d` maps the result back to `index`.
+[`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) maps the result back to `index`.
 
 </div>
 
@@ -2005,7 +2034,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L291" title="View texel_centre_uv_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L301" title="View texel_centre_uv_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2015,7 +2044,7 @@ public fn texel_centre_uv_2d(index: vec2u, dims: vec2u) -> vec2f
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
 indices below `dims`, with up to 2^20 texels on each axis,
-`nearest_texel_2d` maps the result back to `index`.
+[`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) maps the result back to `index`.
 
 </div>
 
@@ -2023,7 +2052,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L445" title="View texel_centre_uv_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L460" title="View texel_centre_uv_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2033,7 +2062,7 @@ public fn texel_centre_uv_3d(index: vec3u, dims: vec3u) -> vec3f
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
 indices below `dims`, with up to 2^20 texels on each axis,
-`nearest_texel_3d` maps the result back to `index`.
+[`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) maps the result back to `index`.
 
 </div>
 
@@ -2043,7 +2072,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 ### texel_to_uv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L122" title="View the first implementation of texel_to_uv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L127" title="View the first implementation of texel_to_uv on GitHub">Source</a></p>
 
 Every component of `dims` must be positive. It is converted to `f32` first,
 which is exact up to 2^24.
@@ -2054,7 +2083,7 @@ which is exact up to 2^24.
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L122" title="View texel_to_uv_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L127" title="View texel_to_uv_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2062,7 +2091,7 @@ public fn texel_to_uv_1d(texel: f32, dims: u32) -> f32
 ```
 
 Returns the UV of the continuous texel coordinate `texel` in a texture of
-`dims` texels: `texel / dims`. This reverses `uv_to_texel_1d`.
+`dims` texels: `texel / dims`. This reverses [`uv_to_texel_1d`](sampling.md#sampling-texel--fn-uv_to_texel_1d).
 
 </div>
 
@@ -2070,7 +2099,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L276" title="View texel_to_uv_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L286" title="View texel_to_uv_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2078,7 +2107,7 @@ public fn texel_to_uv_2d(texel: vec2f, dims: vec2u) -> vec2f
 ```
 
 Returns the UV of the continuous texel coordinate `texel` in a texture of
-`dims` texels: `texel / dims`. This reverses `uv_to_texel_2d`.
+`dims` texels: `texel / dims`. This reverses [`uv_to_texel_2d`](sampling.md#sampling-texel--fn-uv_to_texel_2d).
 
 </div>
 
@@ -2086,7 +2115,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L430" title="View texel_to_uv_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L445" title="View texel_to_uv_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2094,7 +2123,7 @@ public fn texel_to_uv_3d(texel: vec3f, dims: vec3u) -> vec3f
 ```
 
 Returns the UV of the continuous texel coordinate `texel` in a texture of
-`dims` texels: `texel / dims`. This reverses `uv_to_texel_3d`.
+`dims` texels: `texel / dims`. This reverses [`uv_to_texel_3d`](sampling.md#sampling-texel--fn-uv_to_texel_3d).
 
 </div>
 
@@ -2104,7 +2133,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 ### uv_to_texel
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L110" title="View the first implementation of uv_to_texel on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L115" title="View the first implementation of uv_to_texel on GitHub">Source</a></p>
 
 Returns the continuous texel coordinate of `uv` in a texture of `dims`
 texels: `uv * dims`. Texel `i` covers the coordinates from `i` to `i + 1`.
@@ -2117,7 +2146,7 @@ texels: `uv * dims`. Texel `i` covers the coordinates from `i` to `i + 1`.
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L110" title="View uv_to_texel_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L115" title="View uv_to_texel_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2130,7 +2159,7 @@ public fn uv_to_texel_1d(uv: f32, dims: u32) -> f32
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L264" title="View uv_to_texel_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L274" title="View uv_to_texel_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2143,7 +2172,7 @@ public fn uv_to_texel_2d(uv: vec2f, dims: vec2u) -> vec2f
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L418" title="View uv_to_texel_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L433" title="View uv_to_texel_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2161,12 +2190,12 @@ public fn uv_to_texel_3d(uv: vec3f, dims: vec3u) -> vec3f
 Triplanar mapping textures a surface without mesh UVs by projecting an image
 along the x, y and z axes, then blending the three views.
 
-Use `triplanar_uvs` to get texture coordinates for each view, sample your
+Use [`triplanar_uvs`](sampling.md#sampling-triplanar--fn-triplanar_uvs) to get texture coordinates for each view, sample your
 textures at those coordinates, then blend the samples with weights from
-`triplanar_height_weights` or `triplanar_weights`. With height weights,
+[`triplanar_height_weights`](sampling.md#sampling-triplanar--fn-triplanar_height_weights) or [`triplanar_weights`](sampling.md#sampling-triplanar--fn-triplanar_weights). With height weights,
 higher values in a height texture can make raised details show through at
-the transitions. Use `triplanar_normal_whiteout` to add bumps from a normal
-map, or `triplanar_top_normal_whiteout` for the y view alone.
+the transitions. Use [`triplanar_normal_whiteout`](sampling.md#sampling-triplanar--fn-triplanar_normal_whiteout) to add bumps from a
+normal map, or [`triplanar_top_normal_whiteout`](sampling.md#sampling-triplanar--fn-triplanar_top_normal_whiteout) for the y view alone.
 
 Use the same coordinate space for positions and surface normals, such as
 world space or object space. The image orientation is fixed in that space:
@@ -2302,7 +2331,7 @@ Fields:
 
 ### triplanar_height_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L171" title="View the first implementation of triplanar_height_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L172" title="View the first implementation of triplanar_height_weights on GitHub">Source</a></p>
 
 Returns nonnegative blend weights for the x, y and z views, summing to `1`
 up to rounding.
@@ -2326,7 +2355,8 @@ and $`d`$ is `blend_depth`. The weights are divided by their sum.
   then determine which views contribute.
 - `heights` holds the sampled heights for the x, y and z views, in order.
   Use `vec3f(0.0)` to blend using direction alone. For direction-only
-  blending with an exponent to control transitions, use `triplanar_weights`.
+  blending with an exponent to control transitions, use
+  [`triplanar_weights`](sampling.md#sampling-triplanar--fn-triplanar_weights).
 - `facing_scale` controls the influence of direction in height units.
   With heights from `0` to `1`, try `3.0` to favour aligned views. Use `0.0`
   to blend by height alone; negative values favour less aligned views.
@@ -2345,7 +2375,7 @@ Rounding near a tie or the edge of the blend can affect which views qualify.
 
 #### `nibe_gpu::sampling::triplanar::triplanar_height_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L171" title="View triplanar_height_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L172" title="View triplanar_height_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2360,7 +2390,7 @@ public fn triplanar_height_weights(normal: vec3f, heights: vec3f, facing_scale: 
 
 ### triplanar_normal_whiteout
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L282" title="View the first implementation of triplanar_normal_whiteout on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L284" title="View the first implementation of triplanar_normal_whiteout on GitHub">Source</a></p>
 
 Returns a unit-length surface normal with bumps from three normal-map
 samples, blended using `weights`.
@@ -2370,14 +2400,15 @@ flat normal maps preserve the surface's shape. The result is in the same
 coordinate space as `normal`.
 
 - `detail_x`, `detail_y` and `detail_z` are decoded normal-map samples
-  taken at the matching coordinates from `triplanar_uvs`. Follow the
+  taken at the matching coordinates from [`triplanar_uvs`](sampling.md#sampling-triplanar--fn-triplanar_uvs). Follow the
   normal-map convention in the module introduction. Samples need not have
   unit length. The sign of each sample's z component is ignored.
 - `normal` is the surface normal, with unit length to within a few units
   in the last place (ULP). Use the same coordinate space as the position
   passed to `triplanar_uvs`.
 - `weights` sets the x, y and z contributions. For texture blending, use
-  nonnegative weights from `triplanar_height_weights` or `triplanar_weights`.
+  nonnegative weights from [`triplanar_height_weights`](sampling.md#sampling-triplanar--fn-triplanar_height_weights) or
+  [`triplanar_weights`](sampling.md#sampling-triplanar--fn-triplanar_weights).
   The weights need not sum to `1`. Negative weights are also supported and
   subtract the corresponding view's contribution.
 
@@ -2400,7 +2431,7 @@ tangent to the surface. The function does not prevent this.
 
 #### `nibe_gpu::sampling::triplanar::triplanar_normal_whiteout`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L282" title="View triplanar_normal_whiteout on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L284" title="View triplanar_normal_whiteout on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2415,20 +2446,20 @@ public fn triplanar_normal_whiteout(detail_x: vec3f, detail_y: vec3f, detail_z: 
 
 ### triplanar_top_normal_whiteout
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L321" title="View the first implementation of triplanar_top_normal_whiteout on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L323" title="View the first implementation of triplanar_top_normal_whiteout on GitHub">Source</a></p>
 
 Returns a unit-length surface normal with bumps from the y view alone.
 Use this for textures projected from above when +y is up, such as ground
 textures. For z-up scenes, use the conversions in the module introduction.
 
-Sample `detail_y` at the `y` UV pair from `triplanar_uvs` and decode it
+Sample `detail_y` at the `y` UV pair from [`triplanar_uvs`](sampling.md#sampling-triplanar--fn-triplanar_uvs) and decode it
 using the normal-map convention in the module introduction. The sample
 need not have unit length; its z component's sign is ignored.
 
 `normal` must have unit length to within a few units in the last place
 (ULP), in the same space as the position passed to `triplanar_uvs`.
 
-This blends like `triplanar_normal_whiteout` with weights
+This blends like [`triplanar_normal_whiteout`](sampling.md#sampling-triplanar--fn-triplanar_normal_whiteout) with weights
 `vec3f(0.0, 1.0, 0.0)`, using only one sample. Flat detail
 (`vec3f(0.0, 0.0, 1.0)`) preserves `normal` up to rounding.
 
@@ -2443,7 +2474,7 @@ past the plane tangent to the surface; the function does not prevent this.
 
 #### `nibe_gpu::sampling::triplanar::triplanar_top_normal_whiteout`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L321" title="View triplanar_top_normal_whiteout on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L323" title="View triplanar_top_normal_whiteout on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2467,8 +2498,8 @@ to repeat the image every `tile_size` position units. Coordinates are not
 clamped or wrapped to `[0, 1]`; use a repeating sampler for tiled textures.
 
 The coordinates use `u` increasing toward the image's right and `v` toward
-its bottom. Each is a component of `p` or its negation. See `TriplanarUvs`
-for the orientation of each view.
+its bottom. Each is a component of `p` or its negation. See
+[`TriplanarUvs`](sampling.md#sampling-triplanar--struct-triplanaruvs) for the orientation of each view.
 
 The UVs vary continuously with `p` and do not depend on the surface normal.
 Changes in blend weights therefore introduce no UV jumps. This helps
@@ -2496,7 +2527,7 @@ public fn triplanar_uvs(p: vec3f) -> TriplanarUvs
 
 ### triplanar_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L237" title="View the first implementation of triplanar_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L238" title="View the first implementation of triplanar_weights on GitHub">Source</a></p>
 
 Returns nonnegative blend weights for the x, y and z views using only the
 surface direction. The weights sum to `1` up to rounding.
@@ -2540,7 +2571,7 @@ through `exp2(exponent * log2(base))`.
 
 #### `nibe_gpu::sampling::triplanar::triplanar_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L237" title="View triplanar_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L238" title="View triplanar_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

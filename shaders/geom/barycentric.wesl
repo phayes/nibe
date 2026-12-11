@@ -16,8 +16,8 @@
 //! ```
 //!
 //! For terrain stored as a [triangle mesh](https://en.wikipedia.org/wiki/Triangle_mesh) over the ground plane,
-//! `triangle_height` and `triangle_gradient` give the height and slope of the
-//! plane through the three corners.
+//! [`triangle_height`] and [`triangle_gradient`] give the height and slope of
+//! the plane through the three corners.
 //!
 //! A zero-area triangle has no barycentric coordinates. The functions return
 //! the documented fallback when the computed area is below about 2^-126, the
@@ -96,7 +96,8 @@ fn edge_areas(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec3f {
 /// Returns `false` for every `p` when twice the triangle's computed area is
 /// below 2^-126 in magnitude, which covers zero-area triangles. A point on an
 /// edge shared by two triangles is inside both; for a tie rule that puts each
-/// point in exactly one triangle, use `orient2d_grid_i32` from
+/// point in exactly one triangle, use
+/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
 /// `nibe_gpu::geom::predicates` on grid coordinates.
 ///
 /// Rounding can change the result for points within a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of an edge.
@@ -170,7 +171,7 @@ public fn barycentric_interpolate_vec4f(weights: vec3f, a: vec4f, b: vec4f, c: v
 /// `p` may lie outside the triangle; the plane extends beyond it. A flat
 /// triangle stays flat: when all three heights equal the same normal `f32` or
 /// zero, the result is that height. Returns `heights.x` when the triangle has
-/// zero area, as `barycentric_vec2f` defines it.
+/// zero area, as [`barycentric_vec2f`] defines it.
 ///
 /// Requires the barycentric weights of `p`, and height differences times those
 /// weights, within the finite `f32` range.

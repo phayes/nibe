@@ -25,8 +25,8 @@
 //!
 //! Declare a writable table as `var<storage, read_write>` with type
 //! `array<atomic<u32>>`. Describe the table's buffer region with
-//! `RawDeviceHashMap(offset, capacity, words_per_entry)`. Each entry contains one key
-//! word followed by its value words:
+//! [`RawDeviceHashMap(offset, capacity, words_per_entry)`](nibe_gpu::collections::device::hash_map::RawDeviceHashMap).
+//! Each entry contains one key word followed by its value words:
 //!
 //! - `offset` is the buffer index of the first key word, measured in `u32`
 //!   words.
@@ -35,7 +35,9 @@
 //! - `words_per_entry` includes the key word and must be at least `1`. Use `1`
 //!   for a set, `2` for a key and one value, or more for several value words.
 //!
-//! For example, `RawDeviceHashMap(0u, 1024u, 2u)` uses 2048 words, or 8192 bytes. Its
+//! For example,
+//! [`RawDeviceHashMap(0u, 1024u, 2u)`](nibe_gpu::collections::device::hash_map::RawDeviceHashMap)
+//! uses 2048 words, or 8192 bytes. Its
 //! entries are laid out as `key, value, key, value, ...`. Entry `i` starts at
 //! word `offset + i * words_per_entry`. There is no header or stored count;
 //! use disjoint regions to store several tables in one buffer. This example
@@ -45,15 +47,19 @@
 //! words. Its length and all layout calculations must fit in `u32`. Every
 //! operation on a table must use the same layout.
 //!
-//! Before inserting anything, set every key word to `probe_empty_key`
+//! Before inserting anything, set every key word to
+//! [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key)
 //! (`0xffffffffu`). A zero-filled buffer is not an empty table: zero is a
-//! valid key. `hash_map_clear` initializes the key words and fills every value
+//! valid key. [`hash_map_clear`] initializes the key words and fills every value
 //! word with a value you choose. You can also initialize the buffer on the
 //! host before submitting work that uses it.
 //!
 //! Keys may range from `0u` through `0xfffffffdu`. The two remaining values
-//! are reserved: `probe_empty_key` marks an unused entry, and
-//! `probe_erased_key` (`0xfffffffeu`) marks a deleted one. Both constants are
+//! are reserved:
+//! [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key)
+//! marks an unused entry, and
+//! [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key)
+//! (`0xfffffffeu`) marks a deleted one. Both constants are
 //! in `nibe_gpu::collections::hash_probe`. Value words have no reserved values.
 //! If your input keys use either reserved value, encode them into the valid
 //! range. For example, keys that never equal `0` or `1` can be stored as
@@ -129,23 +135,23 @@
 //! ```
 //!
 //! After insertion, `overflow` is `1u` if any key could not be added. The query
-//! writes `hash_map_missing` for those keys. To retry the whole build, allocate
+//! writes [`hash_map_missing`] for those keys. To retry the whole build, allocate
 //! a larger table, update `map`
 //! and the clear dispatch's workgroup count to cover its capacity, then
 //! clear it and insert the input again.
 //!
-//! An insert returns `RawDeviceHashMapInsert` with one of three statuses:
+//! An insert returns [`RawDeviceHashMapInsert`] with one of three statuses:
 //!
-//! - `hash_map_new`: this call added the key.
-//! - `hash_map_present`: the key was already present, or another invocation
+//! - [`hash_map_new`]: this call added the key.
+//! - [`hash_map_present`]: the key was already present, or another invocation
 //!   added it. Insertion leaves its value words unchanged.
-//! - `hash_map_full`: no usable entry remained. `entry_word` is
-//!   `hash_map_missing` and must not be used to access the buffer.
+//! - [`hash_map_full`]: no usable entry remained. `entry_word` is
+//!   [`hash_map_missing`] and must not be used to access the buffer.
 //!
 //! For either successful status, `entry_word` is the buffer index of the key.
 //! The first value is at `entry_word + 1u`, the second
 //! at `entry_word + 2u`, and so on. When duplicates supply different values,
-//! the `hash_map_new` branch chooses one writer. Applications that require a
+//! the [`hash_map_new`] branch chooses one writer. Applications that require a
 //! particular value must resolve duplicates separately.
 //!
 //! ### Count occurrences of each key
@@ -168,7 +174,7 @@
 //! }
 //! ```
 //!
-//! Both `hash_map_new` and `hash_map_present` contribute to the count. Do not
+//! Both [`hash_map_new`] and [`hash_map_present`] contribute to the count. Do not
 //! reset a counter in the `hash_map_new` branch: another invocation may have
 //! already incremented it. Insertion itself never writes value words.
 //! The later query dispatch reads the completed counts; for input
@@ -183,9 +189,9 @@
 //!
 //! ### Look up keys and update values
 //!
-//! Use `hash_map_contains` when you only need a membership test. Use
-//! `hash_map_find` when you need the entry's value words, and check for
-//! `hash_map_missing` before indexing the buffer. A table used only as a set
+//! Use [`hash_map_contains`] when you only need a membership test. Use
+//! [`hash_map_find`] when you need the entry's value words, and check for
+//! [`hash_map_missing`] before indexing the buffer. A table used only as a set
 //! needs one word per entry and no value reads or writes.
 //!
 //! To replace an existing value, find its entry in a separate update dispatch
@@ -197,7 +203,7 @@
 //!
 //! For a table that will no longer change, bind the same storage as
 //! `var<storage, read>` with type `array<u32>` and use
-//! `hash_map_find_read_only`. It returns the same word index, but value reads
+//! [`hash_map_find_read_only`]. It returns the same word index, but value reads
 //! use ordinary indexing:
 //!
 //! ```wesl
@@ -222,10 +228,10 @@
 //!
 //! ### Erase keys and reuse entries
 //!
-//! Run `hash_map_erase` in a separate phase from insertion and value access.
+//! Run [`hash_map_erase`] in a separate phase from insertion and value access.
 //! It removes the key, fills all of that entry's value words with
 //! `default_value`, and returns the key word's index. If the key was missing, it returns
-//! `hash_map_missing`. If several invocations erase the same key, exactly one
+//! [`hash_map_missing`]. If several invocations erase the same key, exactly one
 //! succeeds; only that invocation may use the returned entry in that phase.
 //! The default value has already replaced the old values when the call returns.
 //!
@@ -233,19 +239,19 @@
 //! along the same probe sequence. Whether a later insertion can use that
 //! entry depends on which insertion function you choose:
 //!
-//! - `hash_map_insert_if_absent` accepts concurrent duplicates but only claims
-//!   never-used entries. Deleting keys does not recover capacity for it.
-//! - `hash_map_insert_exclusive` can reuse erased entries, but you must ensure
+//! - [`hash_map_insert_if_absent`] accepts concurrent duplicates but only
+//!   claims never-used entries. Deleting keys does not recover capacity for it.
+//! - [`hash_map_insert_exclusive`] can reuse erased entries, but you must ensure
 //!   each key has only one inserter in the phase. Different keys may still be
 //!   inserted concurrently. Do not mix the two insertion functions in one
 //!   phase.
 //!
 //! For example, after filling a four-entry table and erasing one key,
-//! `hash_map_insert_if_absent` reports `hash_map_full` for a new key.
-//! `hash_map_insert_exclusive` can claim the erased entry. Both functions
-//! still return `hash_map_present` for a key that remains in the table.
+//! [`hash_map_insert_if_absent`] reports [`hash_map_full`] for a new key.
+//! [`hash_map_insert_exclusive`] can claim the erased entry. Both functions
+//! still return [`hash_map_present`] for a key that remains in the table.
 //!
-//! To remove everything, call `hash_map_clear` in its own phase. Each call
+//! To remove everything, call [`hash_map_clear`] in its own phase. Each call
 //! clears entry numbers `first`, `first + step`, and so on below `capacity`.
 //! Partition those entry numbers among invocations so every entry is cleared
 //! exactly once. Pass `step > 0` and keep `capacity - 1 + step` within `u32`.
@@ -269,7 +275,7 @@
 //! - Update values with one writer per entry or atomic word operations.
 //! - Erase without concurrent insertion, value reads, or value updates.
 //!
-//! Membership checks with `hash_map_contains` may accompany any of these
+//! Membership checks with [`hash_map_contains`] may accompany any of these
 //! except clear. During insertion or erasure they report only what the lookup
 //! observed: they may miss a key being inserted or find one about to be
 //! erased. They do not establish that a value is ready to read.
@@ -291,8 +297,10 @@
 //!
 //! To enumerate the map, scan all `capacity` entries in a phase that leaves
 //! the table unchanged. Read the key at
-//! `offset + slot * words_per_entry` and skip `probe_empty_key` and
-//! `probe_erased_key`. Every remaining entry contains one live key and its
+//! `offset + slot * words_per_entry` and skip
+//! [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) and
+//! [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
+//! Every remaining entry contains one live key and its
 //! values. Insertion timing determines their positions, so sort the result
 //! if you need a reproducible order.
 //!
@@ -305,7 +313,8 @@
 //! live entries into a cleared table when accumulated erasures make lookups
 //! too expensive. Clearing the old table alone would discard its live keys.
 //!
-//! By default, operations hash keys with `lowbias32_u32` from
+//! By default, operations hash keys with
+//! [`lowbias32_u32`](nibe_gpu::hash::integer::lowbias32_u32) from
 //! `nibe_gpu::hash::integer`. Each `_hashed` variant accepts a hash you supply
 //! alongside the original key. Use the same hash for a given key in every
 //! insert, lookup, and erase. Mix default and `_hashed` calls only when the
@@ -356,18 +365,18 @@ public struct RawDeviceHashMap {
 
 /// Insertion status and buffer index of the key's entry.
 ///
-/// Check `status` before using `entry_word`: `hash_map_full` means no entry
-/// was available, and `entry_word` is `hash_map_missing`. Otherwise,
+/// Check `status` before using `entry_word`: [`hash_map_full`] means no entry
+/// was available, and `entry_word` is [`hash_map_missing`]. Otherwise,
 /// `entry_word` identifies the key word, with value words immediately after
-/// it. Use `hash_map_new` to identify the invocation responsible for
+/// it. Use [`hash_map_new`] to identify the invocation responsible for
 /// initializing a new entry's values.
 public struct RawDeviceHashMapInsert {
-    /// `hash_map_new`, `hash_map_present` or `hash_map_full`.
+    /// [`hash_map_new`], [`hash_map_present`] or [`hash_map_full`].
     status: u32,
 
     /// Buffer index of the entry's key word; value word `v` is at
-    /// `entry_word + 1 + v`. `hash_map_missing` when `status` is
-    /// `hash_map_full`.
+    /// `entry_word + 1 + v`. [`hash_map_missing`] when `status` is
+    /// [`hash_map_full`].
     entry_word: u32,
 }
 
@@ -388,18 +397,22 @@ public const hash_map_full: u32 = 2u;
 public const hash_map_missing: u32 = 0xffffffffu;
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
-/// returns its entry. Uses `lowbias32_u32(key)` as the hash; see
-/// `hash_map_insert_if_absent_hashed` to pass your own.
+/// returns its entry. Uses
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see
+/// [`hash_map_insert_if_absent_hashed`] to pass your own.
 ///
 /// When several invocations insert the same key at once, exactly one gets
-/// `hash_map_new` and the rest get `hash_map_present` with the same entry
+/// [`hash_map_new`] and the rest get [`hash_map_present`] with the same entry
 /// word. In the same phase, other invocations may only insert with this
-/// function, read with `hash_map_contains`, or update prefilled value words
+/// function, read with [`hash_map_contains`], or update prefilled value words
 /// atomically; see the module's "Scheduling operations" section. It never
-/// reuses erased entries, so it returns `hash_map_full` once no entry on the
+/// reuses erased entries, so it returns [`hash_map_full`] once no entry on the
 /// key's search path has been left unused since the last clear.
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_insert_if_absent(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -412,7 +425,7 @@ public fn hash_map_insert_if_absent(
 /// Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
 /// is already there, and returns its entry.
 ///
-/// The same as `hash_map_insert_if_absent`, with your own hash. Every
+/// The same as [`hash_map_insert_if_absent`], with your own hash. Every
 /// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_if_absent_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -453,20 +466,23 @@ public fn hash_map_insert_if_absent_hashed(
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
 /// returns its entry, reusing an erased entry where it can. Uses
-/// `lowbias32_u32(key)` as the hash; see `hash_map_insert_exclusive_hashed`
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see [`hash_map_insert_exclusive_hashed`]
 /// to pass your own.
 ///
 /// You must make sure no other invocation inserts `key` in the same phase.
 /// In that phase, other invocations may only insert other keys with this
-/// function, read with `hash_map_contains`, or update prefilled value words
+/// function, read with [`hash_map_contains`], or update prefilled value words
 /// atomically; see the module's "Scheduling operations" section.
 ///
 /// It looks for `key` along its whole search path first, then takes the first
-/// erased or never-used entry on that path. It returns `hash_map_full` when no
-/// such entry is left when it tries to claim one: the path had none, or
+/// erased or never-used entry on that path. It returns [`hash_map_full`] when
+/// no such entry is left when it tries to claim one: the path had none, or
 /// concurrent inserts of other keys took them all.
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_insert_exclusive(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -480,7 +496,7 @@ public fn hash_map_insert_exclusive(
 /// is already there, and returns its entry, reusing an erased entry where it
 /// can.
 ///
-/// The same as `hash_map_insert_exclusive`, with your own hash. Every
+/// The same as [`hash_map_insert_exclusive`], with your own hash. Every
 /// operation on the table must hash `key` to the same `hash`.
 public fn hash_map_insert_exclusive_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -543,16 +559,19 @@ public fn hash_map_insert_exclusive_hashed(
 }
 
 /// Returns the buffer index of the key word of `key`'s entry in the table
-/// `map` in `buffer`, or `hash_map_missing` if the key isn't there. Uses
-/// `lowbias32_u32(key)` as the hash; see `hash_map_find_hashed` to pass your
+/// `map` in `buffer`, or [`hash_map_missing`] if the key isn't there. Uses
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see [`hash_map_find_hashed`] to pass your
 /// own.
 ///
 /// Value word `v` of the entry is at the result plus `1 + v`. Read value words
 /// only in a phase after the one that wrote them; see the module's
 /// "Scheduling operations" section. For a table bound read-only, use
-/// `hash_map_find_read_only`.
+/// [`hash_map_find_read_only`].
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 @must_use
 public fn hash_map_find(
@@ -564,10 +583,10 @@ public fn hash_map_find(
 }
 
 /// Returns the buffer index of the key word of `key`'s entry, whose hash is
-/// `hash`, in the table `map` in `buffer`, or `hash_map_missing` if the key
+/// `hash`, in the table `map` in `buffer`, or [`hash_map_missing`] if the key
 /// isn't there.
 ///
-/// The same as `hash_map_find`, with your own hash. Every operation on the
+/// The same as [`hash_map_find`], with your own hash. Every operation on the
 /// table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_find_hashed(
@@ -592,14 +611,17 @@ public fn hash_map_find_hashed(
 }
 
 /// Returns true if `key` is in the table `map` in `buffer`. Uses
-/// `lowbias32_u32(key)` as the hash; see `hash_map_contains_hashed` to pass
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see [`hash_map_contains_hashed`] to pass
 /// your own.
 ///
 /// It may share a phase with inserts and erases, but then reports only
 /// whether the key's entry held the key when this call read it; see the
 /// module's "Scheduling operations" section.
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 @must_use
 public fn hash_map_contains(
@@ -613,7 +635,7 @@ public fn hash_map_contains(
 /// Returns true if `key`, whose hash is `hash`, is in the table `map` in
 /// `buffer`.
 ///
-/// The same as `hash_map_contains`, with your own hash. Every operation on the
+/// The same as [`hash_map_contains`], with your own hash. Every operation on the
 /// table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_contains_hashed(
@@ -627,16 +649,20 @@ public fn hash_map_contains_hashed(
 
 /// Removes `key` from the table `map` in `buffer`, sets each of its entry's
 /// value words to `default_value`, and returns the entry's key word index.
-/// Returns `hash_map_missing` if the key isn't there. Uses `lowbias32_u32(key)`
-/// as the hash; see `hash_map_erase_hashed` to pass your own.
+/// Returns [`hash_map_missing`] if the key isn't there. Uses
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see [`hash_map_erase_hashed`] to pass your
+/// own.
 ///
 /// When several invocations erase the same key at once, exactly one gets the
 /// entry and writes `default_value`; the rest get `hash_map_missing`. Only that
 /// invocation may use the entry's value words in this phase. A later
-/// `hash_map_insert_exclusive` can reuse the entry;
-/// `hash_map_insert_if_absent` cannot. See "Erase keys and reuse entries".
+/// [`hash_map_insert_exclusive`] can reuse the entry;
+/// [`hash_map_insert_if_absent`] cannot. See "Erase keys and reuse entries".
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 public fn hash_map_erase(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -649,9 +675,9 @@ public fn hash_map_erase(
 
 /// Removes `key`, whose hash is `hash`, from the table `map` in `buffer`, sets
 /// each of its entry's value words to `default_value`, and returns the entry's
-/// key word index, or `hash_map_missing` if the key isn't there.
+/// key word index, or [`hash_map_missing`] if the key isn't there.
 ///
-/// The same as `hash_map_erase`, with your own hash. Every operation on the
+/// The same as [`hash_map_erase`], with your own hash. Every operation on the
 /// table must hash `key` to the same `hash`.
 public fn hash_map_erase_hashed(
     buffer: ptr<storage, array<atomic<u32>>, read_write>,
@@ -694,7 +720,8 @@ public fn hash_map_erase_hashed(
 
 /// Empties part of the table `map` in `buffer`: sets the key word of each of
 /// entries `first`, `first + step`, `first + 2 * step`, ... below `capacity`
-/// to `probe_empty_key`, and each of their value words to `default_value`.
+/// to [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key),
+/// and each of their value words to `default_value`.
 ///
 /// Spread a clear over many invocations by giving each a different `first`
 /// and the same `step`, such as its global invocation index and the number of
@@ -721,15 +748,19 @@ public fn hash_map_clear(
 }
 
 /// Returns the buffer index of the key word of `key`'s entry in the table
-/// `map` in a read-only `buffer`, or `hash_map_missing` if the key isn't
-/// there. Uses `lowbias32_u32(key)` as the hash; see
-/// `hash_map_find_read_only_hashed` to pass your own.
+/// `map` in a read-only `buffer`, or [`hash_map_missing`] if the key isn't
+/// there. Uses
+/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// see
+/// [`hash_map_find_read_only_hashed`] to pass your own.
 ///
 /// Use it on a table bound as `var<storage, read>` once no phase changes it:
 /// built in an earlier dispatch, or on the host. Don't use it through a second
 /// binding of the same buffer while another binding changes the table.
 ///
-/// `key` must not equal `probe_empty_key` or `probe_erased_key`.
+/// `key` must not equal
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) or
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key).
 /// `map` must follow "Allocate and initialize a table" in the module guide.
 @must_use
 public fn hash_map_find_read_only(
@@ -741,10 +772,10 @@ public fn hash_map_find_read_only(
 }
 
 /// Returns the buffer index of the key word of `key`'s entry, whose hash is
-/// `hash`, in the table `map` in a read-only `buffer`, or `hash_map_missing`
+/// `hash`, in the table `map` in a read-only `buffer`, or [`hash_map_missing`]
 /// if the key isn't there.
 ///
-/// The same as `hash_map_find_read_only`, with your own hash. Every operation
+/// The same as [`hash_map_find_read_only`], with your own hash. Every operation
 /// on the table must hash `key` to the same `hash`.
 @must_use
 public fn hash_map_find_read_only_hashed(

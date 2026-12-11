@@ -39,8 +39,12 @@ import nibe_gpu::math::smoothing::smoothstep_or_step_f32;
 /// `smoothing` must be positive, in the same units as `distance`. The edge
 /// is `smoothing` wide where `distance` changes by one unit per unit moved,
 /// as an exact signed distance does. Some fields change faster or slower,
-/// such as `sdf_gyroid_vec3f`, the bound of `sdf_ellipsoid_vec3f` and the
-/// inside of `sdf_box_frame_vec3f`; their edges come out narrower or wider.
+/// such as [`sdf_gyroid_vec3f`](nibe_gpu::sdf::primitives::sdf_gyroid_vec3f),
+/// the bound of
+/// [`sdf_ellipsoid_vec3f`](nibe_gpu::sdf::primitives::sdf_ellipsoid_vec3f)
+/// and the inside of
+/// [`sdf_box_frame_vec3f`](nibe_gpu::sdf::primitives::sdf_box_frame_vec3f);
+/// their edges come out narrower or wider.
 /// The `_fwidth` variants measure the actual change, so they adapt.
 {%- endmacro %}
 {% macro fwidth_contract(explicit) -%}
@@ -51,7 +55,7 @@ import nibe_gpu::math::smoothing::smoothstep_or_step_f32;
 /// flow by default. Where that check is turned off with the
 /// `derivative_uniformity` diagnostic, the result is indeterminate. To draw
 /// inside such a branch, compute `fwidth(distance)` before it and pass that
-/// to `{{ explicit }}`, which requires the width to be positive.
+/// to [`{{ explicit }}`], which requires the width to be positive.
 ///
 /// `fwidth` adds the absolute change of `distance` across one pixel
 /// horizontally and one vertically, so the edge is about one pixel wide,
@@ -71,7 +75,7 @@ import nibe_gpu::math::smoothing::smoothstep_or_step_f32;
 /// distance.
 ///
 /// For an edge about one pixel wide in a fragment shader, use
-/// `sdf_fill_coverage_fwidth_f32`.
+/// [`sdf_fill_coverage_fwidth_f32`].
 @must_use
 public fn sdf_fill_coverage_f32(distance: f32, smoothing: f32) -> f32 {
     let half = 0.5 * smoothing;
@@ -84,8 +88,9 @@ public fn sdf_fill_coverage_f32(distance: f32, smoothing: f32) -> f32 {
 ///
 /// `half_width` must be nonnegative. The line extends this far on each side
 /// of the surface, for a total width of twice `half_width`. To draw the line
-/// just outside the surface, pass `sdf_round_f32(distance, half_width)` from
-/// `sdf::operators`; just inside, pass `distance + half_width`.
+/// just outside the surface, pass
+/// [`sdf_round_f32(distance, half_width)`](nibe_gpu::sdf::operators::sdf_round_f32)
+/// from `sdf::operators`; just inside, pass `distance + half_width`.
 ///
 {{ smoothing_contract() }}
 ///
@@ -97,15 +102,16 @@ public fn sdf_fill_coverage_f32(distance: f32, smoothing: f32) -> f32 {
 ///   `half_width + smoothing / 2`, and exactly `1` where it is at most
 ///   `half_width - smoothing / 2`.
 /// - When `half_width` is at least `smoothing / 2`, the result matches
-///   `sdf_fill_coverage_f32` of `sdf_shell_f32(distance, half_width)`, up to
-///   rounding.
+///   [`sdf_fill_coverage_f32`] of
+///   [`sdf_shell_f32(distance, half_width)`](nibe_gpu::sdf::operators::sdf_shell_f32),
+///   up to rounding.
 /// - A thinner line fades out: its coverage at the
 ///   surface is `2 * sdf_fill_coverage_f32(-half_width, smoothing) - 1`, up to
 ///   rounding, below `1`. A line of zero width gives exactly `0` everywhere.
 /// - Coverage never falls as `half_width` grows, up to rounding.
 ///
 /// For edges about one pixel wide in a fragment shader, use
-/// `sdf_stroke_coverage_fwidth_f32`.
+/// [`sdf_stroke_coverage_fwidth_f32`].
 @must_use
 public fn sdf_stroke_coverage_f32(distance: f32, half_width: f32, smoothing: f32) -> f32 {
     // Summed over all distances, this coverage equals the line's width, so a
@@ -121,7 +127,7 @@ public fn sdf_stroke_coverage_f32(distance: f32, half_width: f32, smoothing: f32
 /// `distance`, with an edge about one pixel wide: `1` inside the shape and `0`
 /// outside.
 ///
-/// This is `sdf_fill_coverage_f32` with `fwidth(distance)` as the edge
+/// This is [`sdf_fill_coverage_f32`] with `fwidth(distance)` as the edge
 /// width.
 ///
 {{ fwidth_contract("sdf_fill_coverage_f32") }}
@@ -140,7 +146,7 @@ public fn sdf_fill_coverage_fwidth_f32(distance: f32) -> f32 {
 /// with the given signed `distance` to the shape, with edges about one pixel
 /// wide: `1` on the line and `0` away from it.
 ///
-/// This is `sdf_stroke_coverage_f32` with `fwidth(distance)` as the edge
+/// This is [`sdf_stroke_coverage_f32`] with `fwidth(distance)` as the edge
 /// width. `half_width` must be nonnegative; the line extends this far on
 /// each side of the surface. A line thinner than a pixel fades out, and a
 /// line of zero width gives exactly `0`.

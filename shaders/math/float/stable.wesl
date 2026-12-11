@@ -1,14 +1,14 @@
 // Generated from src/shaders/math/float/stable.wesl.j2. Do not edit.
 //! Accurate alternatives to common floating-point formulas.
 //!
-//! - `hypot` computes `sqrt(x * x + y * y)`, the length of a right triangle's
+//! - [`hypot`] computes `sqrt(x * x + y * y)`, the length of a right triangle's
 //!   [hypotenuse](https://en.wikipedia.org/wiki/Hypotenuse), even when squaring the inputs directly would overflow or lose
 //!   tiny values.
-//! - `log1p` computes `log(1 + x)` and `expm1` computes `exp(x) - 1`. Both
+//! - [`log1p`] computes `log(1 + x)` and [`expm1`] computes `exp(x) - 1`. Both
 //!   preserve accuracy near zero, where the direct formulas can lose most or all
 //!   [meaningful digits](https://en.wikipedia.org/wiki/Catastrophic_cancellation).
-//! - `sigmoid` computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
-//!   `sigmoid_derivative` its slope, without overflowing `exp` for inputs of
+//! - [`sigmoid`] computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
+//!   [`sigmoid_derivative`] its slope, without overflowing `exp` for inputs of
 //!   any size.
 
 // `hypot` scales large inputs down and small inputs up before squaring them.
@@ -301,7 +301,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(at_least_largest, vec4f(0.0), largest == vec4f(0.0));
 }
 
-/// Returns the natural logarithm (base `e`) of `1 + x`.
+/// Returns the natural logarithm (base [`e`](nibe_gpu::math::consts::e)) of `1 + x`.
 ///
 /// Preserves accuracy near zero, where adding `x` to `1` can round away most or
 /// all of `x`, making a direct call to `log(1.0 + x)` inaccurate.
@@ -360,7 +360,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= f32(stable_tiny));
 }
 
-/// Returns the natural logarithm (base `e`) of `1 + x`.
+/// Returns the natural logarithm (base [`e`](nibe_gpu::math::consts::e)) of `1 + x`.
 ///
 /// Works on each component separately.
 ///
@@ -421,7 +421,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= vec2f(stable_tiny));
 }
 
-/// Returns the natural logarithm (base `e`) of `1 + x`.
+/// Returns the natural logarithm (base [`e`](nibe_gpu::math::consts::e)) of `1 + x`.
 ///
 /// Works on each component separately.
 ///
@@ -482,7 +482,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return select(general, x, abs(x) <= vec3f(stable_tiny));
 }
 
-/// Returns the natural logarithm (base `e`) of `1 + x`.
+/// Returns the natural logarithm (base [`e`](nibe_gpu::math::consts::e)) of `1 + x`.
 ///
 /// Works on each component separately.
 ///
@@ -903,7 +903,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return numerator / denominator;
 }
 
-/// Returns the slope of `sigmoid` at `x`, equal to
+/// Returns the slope of [`sigmoid`] at `x`, equal to
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 ///
@@ -931,7 +931,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return decay / (denominator * denominator);
 }
 
-/// Returns the slope of `sigmoid` at `x`, equal to
+/// Returns the slope of [`sigmoid`] at `x`, equal to
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 ///
@@ -961,7 +961,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return decay / (denominator * denominator);
 }
 
-/// Returns the slope of `sigmoid` at `x`, equal to
+/// Returns the slope of [`sigmoid`] at `x`, equal to
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 ///
@@ -991,7 +991,7 @@ const sigmoid_exp_cap: f32 = 87.0;
     return decay / (denominator * denominator);
 }
 
-/// Returns the slope of `sigmoid` at `x`, equal to
+/// Returns the slope of [`sigmoid`] at `x`, equal to
 /// `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
 /// falls toward `0` on both sides.
 ///

@@ -1,15 +1,15 @@
 // Generated from src/shaders/hash/vector.wesl.j2. Do not edit.
-//! Hash coordinates into integer values with `pcg2d`, `hash`, `xxhash32` and
-//! `hash_cell`, or scramble a single integer with `fmix32`.
+//! Hash coordinates into integer values with [`pcg2d`], [`hash`], [`xxhash32`]
+//! and [`hash_cell`], or scramble a single integer with [`fmix32`].
 //!
-//! - Use `pcg2d` when a 2D coordinate should produce two [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values.
-//! - Use `hash` to combine a vector into one hash, for example one value per
+//! - Use [`pcg2d`] when a 2D coordinate should produce two [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values.
+//! - Use [`hash`] to combine a vector into one hash, for example one value per
 //!   grid cell.
-//! - Use `xxhash32` to combine words into one hash with a GPU
+//! - Use [`xxhash32`] to combine words into one hash with a GPU
 //!   form of [xxHash32](https://github.com/Cyan4973/xxHash).
-//! - Use `hash_cell` for signed lattice cells and a seed, as in noise: one call
+//! - Use [`hash_cell`] for signed lattice cells and a seed, as in noise: one call
 //!   gives several independent words for the cell.
-//! - `fmix32` is the final mixing step from [MurmurHash3](https://en.wikipedia.org/wiki/MurmurHash), available here to
+//! - [`fmix32`] is the final mixing step from [MurmurHash3](https://en.wikipedia.org/wiki/MurmurHash), available here to
 //!   hash a single integer.
 //!
 //! These functions are deterministic and have no state: the same input always
@@ -127,7 +127,8 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// Component order matters. Changing just one component always changes the
 /// result.
 ///
-/// This is the same as `hash_combine_u32(value.x, value.y)` from
+/// This is the same as
+/// [`hash_combine_u32(value.x, value.y)`](nibe_gpu::hash::integer::hash_combine_u32) from
 /// `nibe_gpu::hash::integer`.
 ///
 /// @family hash
@@ -205,7 +206,8 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// Component order matters. Changing just one component always changes the
 /// result.
 ///
-/// When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
+/// When `value.x` is `0`, the result equals
+/// [`xxhash32_u32(value.y)`](nibe_gpu::hash::vector::xxhash32_u32).
 ///
 /// @family xxhash32
 /// @variant type=vec2u

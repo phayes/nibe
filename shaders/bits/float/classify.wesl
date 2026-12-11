@@ -1,7 +1,7 @@
 // Generated from src/shaders/bits/float/classify.wesl.j2. Do not edit.
 //! Classification of `f32` values by their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit pattern.
 //!
-//! `is_nan_bits`, `is_inf_bits`, `is_finite_bits`, and `is_subnormal_bits` report
+//! [`is_nan_bits`], [`is_inf_bits`], [`is_finite_bits`], and [`is_subnormal_bits`] report
 //! whether an `f32` encoding is a [NaN](https://en.wikipedia.org/wiki/NaN), an infinity, a finite value, or a
 //! [subnormal](https://en.wikipedia.org/wiki/Subnormal_number). They inspect
 //! the sign, exponent, and mantissa bits with integer operations, because WGSL

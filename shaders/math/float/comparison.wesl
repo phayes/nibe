@@ -1,8 +1,8 @@
 // Generated from src/shaders/math/float/comparison.wesl.j2. Do not edit.
 //! Floating-point approximate equality.
 //!
-//! `approx_eq`, `approx_eq_abs`, and `approx_eq_rel` return a single `bool` that is `true`
-//! only when every component of `a` and `b` matches. `approx_eq_each` returns a
+//! [`approx_eq`], [`approx_eq_abs`], and [`approx_eq_rel`] return a single `bool` that is `true`
+//! only when every component of `a` and `b` matches. [`approx_eq_each`] returns a
 //! per-component mask instead.
 //!
 //! A component matches when `|a - b| <= max(abs_tol, rel_tol * max(|a|, |b|))`.
@@ -646,7 +646,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -665,7 +665,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -684,7 +684,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -703,7 +703,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -722,7 +722,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -741,7 +741,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -760,7 +760,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -779,7 +779,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -798,7 +798,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -817,7 +817,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -836,7 +836,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -855,7 +855,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -874,7 +874,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 
 /// Returns `true` when every component of `a` and `b` satisfies `|a - b| <= tol`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
+/// Equivalent to [`approx_eq`] with `abs_tol = tol` and `rel_tol = 0`.
 ///
 /// Requires a nonnegative `tol`.
 ///
@@ -894,9 +894,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -916,9 +916,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -938,9 +938,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -960,9 +960,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -982,9 +982,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1004,9 +1004,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1026,9 +1026,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1048,9 +1048,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1070,9 +1070,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1092,9 +1092,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1114,9 +1114,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1136,9 +1136,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1158,9 +1158,9 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// Returns `true` when every component of `a` and `b` satisfies
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
-/// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
-/// values can be close to zero.
+/// Equivalent to [`approx_eq`] with `abs_tol = 0` and `rel_tol = tol`. At zero
+/// this accepts only exact equality; use `approx_eq` with a positive `abs_tol`
+/// when values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///

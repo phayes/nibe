@@ -40,10 +40,11 @@
 //! - A lane with no samples passes an empty accumulator, with `count` zero.
 //! - Every result is workgroup-uniform, so it can control a branch or loop that
 //!   calls more collectives.
-//! - `reduce_online_stats_fast` and `reduce_online_covariance_fast` are cheaper, but
-//!   lose accuracy for data whose spread is small next to its distance from zero. Use
-//!   them when the samples are centered near zero.
-//! - For a plain sum or mean of one value per lane, `reduce_sum` in
+//! - [`reduce_online_stats_fast`] and [`reduce_online_covariance_fast`] are
+//!   cheaper, but lose accuracy for data whose spread is small next to its distance
+//!   from zero. Use them when the samples are centered near zero.
+//! - For a plain sum or mean of one value per lane,
+//!   [`reduce_sum`](nibe_gpu::collectives::reduce::reduce_sum) in
 //!   `nibe_gpu::collectives::reduce` is cheaper.
 
 import workgroup::context::WorkgroupContext;
@@ -68,9 +69,11 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 
 {% from "stats/notes.j2" import component_note, count_limits %}
 
-{# Result guarantees shared by every reduction; `merge` names the matching merge function. #}
-{% macro result_contract(merge, t) -%}
-/// Matches merging every lane's accumulator with `{{ merge }}`, up to rounding.
+{# Result guarantees shared by every reduction; `merge` names the matching merge function
+   and `module` the `nibe_gpu::stats` module that declares it. #}
+{% macro result_contract(merge, module, t) -%}
+/// Matches merging every lane's accumulator with
+/// [`{{ merge }}`](nibe_gpu::stats::{{ module }}::{{ merge }}), up to rounding.
 /// Workgroup size, subgroup layout, lane order and the `subgroups` feature change
 /// only the rounding. When every lane's `count` is zero, returns an empty
 /// accumulator with every field zero.
@@ -235,7 +238,7 @@ fn mean_center_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean: {{
 ///
 {{ stats_requirements() }}
 ///
-{{ result_contract("online_stats_merge", t) }}
+{{ result_contract("online_stats_merge", "online", t) }}
 ///
 {{ variant("reduce_online_stats", type=t) }}
 {{ scratch_requirement(t) }}
@@ -244,7 +247,7 @@ public fn reduce_online_stats_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx:
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane,
-/// faster but less accurately than `reduce_online_stats` for data far from zero.
+/// faster but less accurately than [`reduce_online_stats`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 {{ fast_note("reduce_online_stats", "mean") }}
@@ -253,7 +256,7 @@ public fn reduce_online_stats_{{ t.name }}(stats: OnlineStats_{{ t.name }}, ctx:
 ///
 {{ stats_requirements() }}
 ///
-{{ result_contract("online_stats_merge", t) }}
+{{ result_contract("online_stats_merge", "online", t) }}
 ///
 {{ variant("reduce_online_stats_fast", type=t) }}
 {{ scratch_requirement(t) }}
@@ -268,7 +271,7 @@ public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }},
 ///
 {{ covariance_requirements() }}
 ///
-{{ result_contract("online_covariance_merge", t) }}
+{{ result_contract("online_covariance_merge", "online", t) }}
 ///
 {{ variant("reduce_online_covariance", type=t) }}
 {{ scratch_requirement(t) }}
@@ -277,7 +280,7 @@ public fn reduce_online_covariance_{{ t.name }}(cov: OnlineCovariance_{{ t.name 
 }
 
 /// Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
-/// faster but less accurately than `reduce_online_covariance` for data far from zero.
+/// faster but less accurately than [`reduce_online_covariance`] for data far from zero.
 /// Workgroup collective; compute stage only.
 ///
 {{ fast_note("reduce_online_covariance", "means") }}
@@ -286,7 +289,7 @@ public fn reduce_online_covariance_{{ t.name }}(cov: OnlineCovariance_{{ t.name 
 ///
 {{ covariance_requirements() }}
 ///
-{{ result_contract("online_covariance_merge", t) }}
+{{ result_contract("online_covariance_merge", "online", t) }}
 ///
 {{ variant("reduce_online_covariance_fast", type=t) }}
 {{ scratch_requirement(t) }}
@@ -302,10 +305,11 @@ public fn reduce_online_covariance_fast_{{ t.name }}(cov: OnlineCovariance_{{ t.
 /// Requires:
 ///
 /// - Every sample, across all lanes, within `2^20` of the mean of all samples. This keeps
-///   every intermediate sum finite for any `count`, as for `online_moments_merge`.
+///   every intermediate sum finite for any `count`, as for
+///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 {{ count_limits() }}
 ///
-{{ result_contract("online_moments_merge", t) }}
+{{ result_contract("online_moments_merge", "moments", t) }}
 ///
 {{ variant("reduce_online_moments", type=t) }}
 {{ scratch_requirement(t) }}

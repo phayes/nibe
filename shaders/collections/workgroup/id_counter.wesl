@@ -5,21 +5,26 @@
 //!
 //! The counter's words live at the pool end of `atomic_scratch` (see
 //! `workgroup::scratch`), so counters may be destroyed in any order
-//! and stay live across other collectives. The handles are `WorkgroupIdCounter`
-//! and `WorkgroupIdCounterSet_*`, which record the counters' allocation. To place
+//! and stay live across other collectives. The handles are
+//! [`WorkgroupIdCounter`] and
+//! [`WorkgroupIdCounterSet_*`](nibe_gpu::collections::workgroup::id_counter::WorkgroupIdCounterSet),
+//! which record the counters' allocation. To place
 //! a counter in your own array, use
 //! `nibe_gpu::collections::workgroup::raw::id_counter`, which explains the
 //! rules that apply here.
 //!
 //! A counter uses two atomic words, and a set of `n` counters `3 * n`, each
 //! rounded up to whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words.
-//! Check `id_counter_ok` or `id_counter_set_ok_*` before using one: creation
+//! Check [`id_counter_ok`] or
+//! [`id_counter_set_ok_*`](nibe_gpu::collections::workgroup::id_counter::id_counter_set_ok)
+//! before using one: creation
 //! fails when the buffer lacks room, and records the shortfall that
 //! `atomic_scratch_max_missing` reports.
 //!
 //! Separate writes of the data you associate with IDs from reads with
 //! `workgroupBarrier()`, which every invocation reaches. Read a counter's
-//! words with `id_counter_next` and `id_counter_refused` after such a barrier.
+//! words with [`id_counter_next`] and [`id_counter_refused`] after such a
+//! barrier.
 //!
 //! @unstable
 //!
@@ -60,10 +65,10 @@ import workgroup::arena::{Allocation, allocation_ok};
 import workgroup::context::WorkgroupContext;
 import workgroup::scratch::{atomic_scratch, atomic_scratch_pool_acquire, atomic_scratch_release};
 
-/// IDs granted by `id_counter_take_up_to`.
+/// IDs granted by [`id_counter_take_up_to`].
 public struct IdCounterGrant {
     /// The first ID. The grant is `first` up to, but not including,
-    /// `first + count`. `id_counter_none` when `count` is `0`.
+    /// `first + count`. [`id_counter_none`] when `count` is `0`.
     first: u32,
 
     /// Number of IDs granted, from `0` up to the number asked for.
@@ -74,12 +79,12 @@ public struct IdCounterGrant {
 /// ID, since IDs are below `capacity`, which is at most `0xffffffff`.
 public const id_counter_none: u32 = 0xffffffffu;
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec2u
 public struct IdCounterSetGrant_vec2u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec2u,
@@ -88,12 +93,12 @@ public struct IdCounterSetGrant_vec2u {
     units: u32,
 }
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec3u
 public struct IdCounterSetGrant_vec3u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec3u,
@@ -102,12 +107,12 @@ public struct IdCounterSetGrant_vec3u {
     units: u32,
 }
 
-/// IDs granted by the `id_counter_set_take` functions.
+/// IDs granted by the [`id_counter_set_take`] functions.
 /// @family IdCounterSetGrant
 /// @variant type=vec4u
 public struct IdCounterSetGrant_vec4u {
     /// Each counter's first ID. Counter `k`'s IDs are `first[k]` up to, but
-    /// not including, `first[k] + units * per_unit[k]`. `id_counter_none`
+    /// not including, `first[k] + units * per_unit[k]`. [`id_counter_none`]
     /// for a counter whose `per_unit` is `0`, and for every counter when
     /// `units` is `0`.
     first: vec4u,
@@ -116,7 +121,7 @@ public struct IdCounterSetGrant_vec4u {
     units: u32,
 }
 
-/// A counter in `atomic_scratch`. Create one with `id_counter_create`.
+/// A counter in `atomic_scratch`. Create one with [`id_counter_create`].
 public struct WorkgroupIdCounter {
     /// The `atomic_scratch` words holding the next ID, then the refused count.
     /// A failed allocation for a counter that could not be created.
@@ -136,7 +141,7 @@ fn words(counter: WorkgroupIdCounter) -> RawWorkgroupIdCounter {
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` and
 /// `capacity <= 0xffffffff`. The result is workgroup-uniform. Check it with
-/// `id_counter_ok`; on failure nothing stays allocated and the shortfall is
+/// [`id_counter_ok`]; on failure nothing stays allocated and the shortfall is
 /// recorded. Uses three workgroup barriers.
 public fn id_counter_create(
     start: u32,
@@ -156,7 +161,8 @@ public fn id_counter_create(
     return counter;
 }
 
-/// Returns true if `counter` is a counter `id_counter_create` succeeded in creating.
+/// Returns true if `counter` is a counter [`id_counter_create`] succeeded in
+/// creating.
 @must_use public fn id_counter_ok(counter: WorkgroupIdCounter) -> bool {
     return allocation_ok(counter.region);
 }
@@ -166,7 +172,7 @@ public fn id_counter_create(
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same `counter`,
-/// a successful result of `id_counter_create` not yet destroyed, passing the
+/// a successful result of [`id_counter_create`] not yet destroyed, passing the
 /// entry point's `ctx` unchanged, after finishing with it. Never pass a failed
 /// handle. Uses two workgroup barriers. The result is workgroup-uniform.
 public fn id_counter_destroy(counter: WorkgroupIdCounter, ctx: WorkgroupContext) -> bool {
@@ -187,19 +193,24 @@ public fn id_counter_destroy(counter: WorkgroupIdCounter, ctx: WorkgroupContext)
 }
 
 /// Takes `count` consecutive IDs, all or none, and returns the first or
-/// `id_counter_none`; as the raw module's `id_counter_take`. Invocation-local.
+/// [`id_counter_none`]; as the raw module's
+/// [`id_counter_take`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take).
+/// Invocation-local.
 public fn id_counter_take(counter: WorkgroupIdCounter, count: u32) -> u32 {
     return raw_take(&atomic_scratch, words(counter), count);
 }
 
 /// Takes as many as `count` consecutive IDs as are left; as the raw module's
-/// `id_counter_take_up_to`. Invocation-local.
+/// [`id_counter_take_up_to`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_up_to).
+/// Invocation-local.
 public fn id_counter_take_up_to(counter: WorkgroupIdCounter, count: u32) -> IdCounterGrant {
     return raw_take_up_to(&atomic_scratch, words(counter), count);
 }
 
 /// Every lane takes `count` IDs in one request for the whole workgroup; as the
-/// raw module's `id_counter_take_batch`, including its caller requirements.
+/// raw module's
+/// [`id_counter_take_batch`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_take_batch),
+/// including its caller requirements.
 /// Workgroup collective; compute stage only.
 public fn id_counter_take_batch(
     counter: WorkgroupIdCounter,
@@ -240,7 +251,7 @@ fn set_words_vec2u(counters: WorkgroupIdCounterSet_vec2u) -> RawWorkgroupIdCount
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` in
 /// every component. The result is workgroup-uniform. Check it with
-/// `id_counter_set_ok_vec2u`; on failure nothing stays allocated and the
+/// [`id_counter_set_ok_vec2u`]; on failure nothing stays allocated and the
 /// shortfall is recorded. Uses three workgroup barriers.
 /// @family id_counter_set_create
 /// @variant type=vec2u
@@ -266,7 +277,7 @@ public fn id_counter_set_create_vec2u(
     return counters;
 }
 
-/// Returns true if `counters` is a set `id_counter_set_create_vec2u`
+/// Returns true if `counters` is a set [`id_counter_set_create_vec2u`]
 /// succeeded in creating.
 /// @family id_counter_set_ok
 /// @variant type=vec2u
@@ -279,7 +290,7 @@ public fn id_counter_set_create_vec2u(
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same
-/// `counters`, a successful result of `id_counter_set_create_vec2u` not yet
+/// `counters`, a successful result of [`id_counter_set_create_vec2u`] not yet
 /// destroyed, passing the entry point's `ctx` unchanged, after finishing with
 /// them. Never pass a failed handle. Uses two workgroup barriers. The result
 /// is workgroup-uniform.
@@ -293,7 +304,8 @@ public fn id_counter_set_destroy_vec2u(
 }
 
 /// Takes `units` units from every counter, all or none; as the raw module's
-/// `id_counter_set_take_vec2u`. Invocation-local.
+/// [`id_counter_set_take_vec2u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec2u).
+/// Invocation-local.
 /// @family id_counter_set_take
 /// @variant type=vec2u
 public fn id_counter_set_take_vec2u(
@@ -305,7 +317,8 @@ public fn id_counter_set_take_vec2u(
 }
 
 /// Takes as many as `units` units as fit in every counter; as the raw module's
-/// `id_counter_set_take_up_to_vec2u`. Invocation-local.
+/// [`id_counter_set_take_up_to_vec2u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec2u).
+/// Invocation-local.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec2u
 public fn id_counter_set_take_up_to_vec2u(
@@ -317,8 +330,9 @@ public fn id_counter_set_take_up_to_vec2u(
 }
 
 /// Every lane takes `units` units in one request for the whole workgroup, all
-/// or none; as the raw module's `id_counter_set_take_batch_vec2u`, including
-/// its caller requirements. Workgroup collective; compute stage only.
+/// or none; as the raw module's
+/// [`id_counter_set_take_batch_vec2u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec2u),
+/// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_batch
 /// @variant type=vec2u
 public fn id_counter_set_take_batch_vec2u(
@@ -337,7 +351,8 @@ public fn id_counter_set_take_batch_vec2u(
 }
 
 /// Every lane takes up to `units` units in one request for the whole
-/// workgroup; as the raw module's `id_counter_set_take_up_to_batch_vec2u`,
+/// workgroup; as the raw module's
+/// [`id_counter_set_take_up_to_batch_vec2u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec2u),
 /// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec2u
@@ -387,7 +402,7 @@ fn set_words_vec3u(counters: WorkgroupIdCounterSet_vec3u) -> RawWorkgroupIdCount
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` in
 /// every component. The result is workgroup-uniform. Check it with
-/// `id_counter_set_ok_vec3u`; on failure nothing stays allocated and the
+/// [`id_counter_set_ok_vec3u`]; on failure nothing stays allocated and the
 /// shortfall is recorded. Uses three workgroup barriers.
 /// @family id_counter_set_create
 /// @variant type=vec3u
@@ -413,7 +428,7 @@ public fn id_counter_set_create_vec3u(
     return counters;
 }
 
-/// Returns true if `counters` is a set `id_counter_set_create_vec3u`
+/// Returns true if `counters` is a set [`id_counter_set_create_vec3u`]
 /// succeeded in creating.
 /// @family id_counter_set_ok
 /// @variant type=vec3u
@@ -426,7 +441,7 @@ public fn id_counter_set_create_vec3u(
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same
-/// `counters`, a successful result of `id_counter_set_create_vec3u` not yet
+/// `counters`, a successful result of [`id_counter_set_create_vec3u`] not yet
 /// destroyed, passing the entry point's `ctx` unchanged, after finishing with
 /// them. Never pass a failed handle. Uses two workgroup barriers. The result
 /// is workgroup-uniform.
@@ -440,7 +455,8 @@ public fn id_counter_set_destroy_vec3u(
 }
 
 /// Takes `units` units from every counter, all or none; as the raw module's
-/// `id_counter_set_take_vec3u`. Invocation-local.
+/// [`id_counter_set_take_vec3u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec3u).
+/// Invocation-local.
 /// @family id_counter_set_take
 /// @variant type=vec3u
 public fn id_counter_set_take_vec3u(
@@ -452,7 +468,8 @@ public fn id_counter_set_take_vec3u(
 }
 
 /// Takes as many as `units` units as fit in every counter; as the raw module's
-/// `id_counter_set_take_up_to_vec3u`. Invocation-local.
+/// [`id_counter_set_take_up_to_vec3u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec3u).
+/// Invocation-local.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec3u
 public fn id_counter_set_take_up_to_vec3u(
@@ -464,8 +481,9 @@ public fn id_counter_set_take_up_to_vec3u(
 }
 
 /// Every lane takes `units` units in one request for the whole workgroup, all
-/// or none; as the raw module's `id_counter_set_take_batch_vec3u`, including
-/// its caller requirements. Workgroup collective; compute stage only.
+/// or none; as the raw module's
+/// [`id_counter_set_take_batch_vec3u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec3u),
+/// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_batch
 /// @variant type=vec3u
 public fn id_counter_set_take_batch_vec3u(
@@ -484,7 +502,8 @@ public fn id_counter_set_take_batch_vec3u(
 }
 
 /// Every lane takes up to `units` units in one request for the whole
-/// workgroup; as the raw module's `id_counter_set_take_up_to_batch_vec3u`,
+/// workgroup; as the raw module's
+/// [`id_counter_set_take_up_to_batch_vec3u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec3u),
 /// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec3u
@@ -534,7 +553,7 @@ fn set_words_vec4u(counters: WorkgroupIdCounterSet_vec4u) -> RawWorkgroupIdCount
 /// Every invocation must call in uniform control flow with the same arguments,
 /// passing the entry point's `ctx` unchanged. Requires `start <= capacity` in
 /// every component. The result is workgroup-uniform. Check it with
-/// `id_counter_set_ok_vec4u`; on failure nothing stays allocated and the
+/// [`id_counter_set_ok_vec4u`]; on failure nothing stays allocated and the
 /// shortfall is recorded. Uses three workgroup barriers.
 /// @family id_counter_set_create
 /// @variant type=vec4u
@@ -560,7 +579,7 @@ public fn id_counter_set_create_vec4u(
     return counters;
 }
 
-/// Returns true if `counters` is a set `id_counter_set_create_vec4u`
+/// Returns true if `counters` is a set [`id_counter_set_create_vec4u`]
 /// succeeded in creating.
 /// @family id_counter_set_ok
 /// @variant type=vec4u
@@ -573,7 +592,7 @@ public fn id_counter_set_create_vec4u(
 /// collective; compute stage only.
 ///
 /// Every invocation must call in uniform control flow with the same
-/// `counters`, a successful result of `id_counter_set_create_vec4u` not yet
+/// `counters`, a successful result of [`id_counter_set_create_vec4u`] not yet
 /// destroyed, passing the entry point's `ctx` unchanged, after finishing with
 /// them. Never pass a failed handle. Uses two workgroup barriers. The result
 /// is workgroup-uniform.
@@ -587,7 +606,8 @@ public fn id_counter_set_destroy_vec4u(
 }
 
 /// Takes `units` units from every counter, all or none; as the raw module's
-/// `id_counter_set_take_vec4u`. Invocation-local.
+/// [`id_counter_set_take_vec4u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec4u).
+/// Invocation-local.
 /// @family id_counter_set_take
 /// @variant type=vec4u
 public fn id_counter_set_take_vec4u(
@@ -599,7 +619,8 @@ public fn id_counter_set_take_vec4u(
 }
 
 /// Takes as many as `units` units as fit in every counter; as the raw module's
-/// `id_counter_set_take_up_to_vec4u`. Invocation-local.
+/// [`id_counter_set_take_up_to_vec4u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec4u).
+/// Invocation-local.
 /// @family id_counter_set_take_up_to
 /// @variant type=vec4u
 public fn id_counter_set_take_up_to_vec4u(
@@ -611,8 +632,9 @@ public fn id_counter_set_take_up_to_vec4u(
 }
 
 /// Every lane takes `units` units in one request for the whole workgroup, all
-/// or none; as the raw module's `id_counter_set_take_batch_vec4u`, including
-/// its caller requirements. Workgroup collective; compute stage only.
+/// or none; as the raw module's
+/// [`id_counter_set_take_batch_vec4u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec4u),
+/// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_batch
 /// @variant type=vec4u
 public fn id_counter_set_take_batch_vec4u(
@@ -631,7 +653,8 @@ public fn id_counter_set_take_batch_vec4u(
 }
 
 /// Every lane takes up to `units` units in one request for the whole
-/// workgroup; as the raw module's `id_counter_set_take_up_to_batch_vec4u`,
+/// workgroup; as the raw module's
+/// [`id_counter_set_take_up_to_batch_vec4u`](nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec4u),
 /// including its caller requirements. Workgroup collective; compute stage only.
 /// @family id_counter_set_take_up_to_batch
 /// @variant type=vec4u

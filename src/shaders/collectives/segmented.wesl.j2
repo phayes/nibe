@@ -9,11 +9,11 @@
 //!
 //! For values `3`, `1`, `4`, `1`, `5` with segment starts at lanes `0` and `2`:
 //!
-//! - `segmented_inclusive_scan_sum` gives `3`, `4`, `4`, `5`, `10`;
-//! - `segmented_exclusive_scan_sum` gives `0`, `3`, `0`, `4`, `5`;
-//! - `segmented_reduce_sum` gives `4`, `4`, `10`, `10`, `10`.
+//! - [`segmented_inclusive_scan_sum`] gives `3`, `4`, `4`, `5`, `10`;
+//! - [`segmented_exclusive_scan_sum`] gives `0`, `3`, `0`, `4`, `5`;
+//! - [`segmented_reduce_sum`] gives `4`, `4`, `10`, `10`, `10`.
 //!
-//! `segmented_inclusive_scan_sum_total_u32` returns both the running sum and
+//! [`segmented_inclusive_scan_sum_total_u32`] returns both the running sum and
 //! the segment's total.
 //!
 //! This example sums each row of entries stored row by row, where
@@ -65,7 +65,7 @@ import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import workgroup::arena::{Allocation, allocation_ok};
 
 
-/// One lane's result from `segmented_inclusive_scan_sum_total_u32`.
+/// One lane's result from [`segmented_inclusive_scan_sum_total_u32`].
 public struct SegmentScanTotal {
     /// The sum over this lane and every earlier lane of its segment, modulo 2^32.
     through: u32,
