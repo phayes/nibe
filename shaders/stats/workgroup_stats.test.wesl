@@ -241,6 +241,29 @@ fn test_reduce_online_stats_small_spread_large_base_f32(ctx: WorkgroupContext) -
     return matches_f32(total, expected_stats_f32(1u));
 }
 
+@expects(vec3<bool>(true))
+fn test_reduce_online_stats_no_spread_rounded_count_f32(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true `m2` is zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bound, `n * 2^20`, is far below one spacing squared. On an Apple M1 Max
+    // the rounded mean lands a spacing or more off at every size above 1, so
+    // measuring the lanes from it without correcting it first, as the fast variant
+    // does, puts `m2` above the bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = 12582913.0 * 68719476736.0;
+    let total = reduce_online_stats_f32(OnlineStats_f32(count, mean, 0.0), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec3(
+            total.count == n,
+            approx_eq_f32(total.mean, mean, 0.0, 0.0000153),
+            all(total.m2 <= f32(f32(n) * 1048576.0)),
+        );
+}
+
 // Returns the base for `pattern`.
 fn base_vec2f(pattern: u32) -> vec2f {
     return select(vec2f(0.0), vec2f(12582915.0 * 131072.0), pattern == 1u);
@@ -419,6 +442,29 @@ fn test_reduce_online_stats_fast_repeated_calls_and_uniform_result_vec2f(
 fn test_reduce_online_stats_small_spread_large_base_vec2f(ctx: WorkgroupContext) -> vec3<bool> {
     let total = reduce_online_stats_vec2f(lane_stats_vec2f(1u, ctx.index), ctx);
     return matches_vec2f(total, expected_stats_vec2f(1u));
+}
+
+@expects(vec3<bool>(true))
+fn test_reduce_online_stats_no_spread_rounded_count_vec2f(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true `m2` is zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bound, `n * 2^20`, is far below one spacing squared. On an Apple M1 Max
+    // the rounded mean lands a spacing or more off at every size above 1, so
+    // measuring the lanes from it without correcting it first, as the fast variant
+    // does, puts `m2` above the bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec2f(12582913.0, 12582915.0) * 68719476736.0;
+    let total = reduce_online_stats_vec2f(OnlineStats_vec2f(count, mean, vec2f(0.0)), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec3(
+            total.count == n,
+            approx_eq_vec2f(total.mean, mean, 0.0, 0.0000153),
+            all(total.m2 <= vec2f(f32(n) * 1048576.0)),
+        );
 }
 
 // Returns the base for `pattern`.
@@ -620,6 +666,29 @@ fn test_reduce_online_stats_fast_repeated_calls_and_uniform_result_vec3f(
 fn test_reduce_online_stats_small_spread_large_base_vec3f(ctx: WorkgroupContext) -> vec3<bool> {
     let total = reduce_online_stats_vec3f(lane_stats_vec3f(1u, ctx.index), ctx);
     return matches_vec3f(total, expected_stats_vec3f(1u));
+}
+
+@expects(vec3<bool>(true))
+fn test_reduce_online_stats_no_spread_rounded_count_vec3f(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true `m2` is zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bound, `n * 2^20`, is far below one spacing squared. On an Apple M1 Max
+    // the rounded mean lands a spacing or more off at every size above 1, so
+    // measuring the lanes from it without correcting it first, as the fast variant
+    // does, puts `m2` above the bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec3f(12582913.0, 12582915.0, 12582917.0) * 68719476736.0;
+    let total = reduce_online_stats_vec3f(OnlineStats_vec3f(count, mean, vec3f(0.0)), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec3(
+            total.count == n,
+            approx_eq_vec3f(total.mean, mean, 0.0, 0.0000153),
+            all(total.m2 <= vec3f(f32(n) * 1048576.0)),
+        );
 }
 
 // Returns the base for `pattern`.
@@ -839,6 +908,29 @@ fn test_reduce_online_stats_fast_repeated_calls_and_uniform_result_vec4f(
 fn test_reduce_online_stats_small_spread_large_base_vec4f(ctx: WorkgroupContext) -> vec3<bool> {
     let total = reduce_online_stats_vec4f(lane_stats_vec4f(1u, ctx.index), ctx);
     return matches_vec4f(total, expected_stats_vec4f(1u));
+}
+
+@expects(vec3<bool>(true))
+fn test_reduce_online_stats_no_spread_rounded_count_vec4f(ctx: WorkgroupContext) -> vec3<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true `m2` is zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bound, `n * 2^20`, is far below one spacing squared. On an Apple M1 Max
+    // the rounded mean lands a spacing or more off at every size above 1, so
+    // measuring the lanes from it without correcting it first, as the fast variant
+    // does, puts `m2` above the bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec4f(12582913.0, 12582915.0, 12582917.0, 12582919.0) * 68719476736.0;
+    let total = reduce_online_stats_vec4f(OnlineStats_vec4f(count, mean, vec4f(0.0)), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec3(
+            total.count == n,
+            approx_eq_vec4f(total.mean, mean, 0.0, 0.0000153),
+            all(total.m2 <= vec4f(f32(n) * 1048576.0)),
+        );
 }
 
 // The module example's samples: mean `5` and population variance `4`.

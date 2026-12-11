@@ -61,8 +61,7 @@ themselves that close to zero.
 ## Fast math on Metal
 
 **Platforms:** Metal, when shaders are compiled through wgpu. Checked against
-wgpu 30.0.2 and, for the `stats::workgroup` reductions, wgpu 31 (the fork
-niffer builds on).
+wgpu 30.0.2.
 
 **Status:** open. There is no setting in Nibe that avoids it.
 
@@ -94,18 +93,11 @@ fallback on one backend and a normalized result on another.
 For most functions the effect is only the one described above. The table lists
 the functions where the effect can be larger.
 
-Two cases have been observed on an Apple M1 Max. With a direct `exp(x) - 1.0`
+One case has been observed on an Apple M1 Max. With a direct `exp(x) - 1.0`
 standing in for `expm1`, the comparison
 `approx_eq_rel_f32(exp(x) - 1.0, expected, tol)` reported a match for
 `x = 2^-30` although the left side evaluates to zero on its own: the compiler
-merged the subtraction with the comparison's arithmetic. An earlier form of
-`reduce_online_stats` and `reduce_online_covariance` in `stats::workgroup`
-corrected each lane's distance from the mean as
-`(lane_mean - rough_mean) - correction`; regrouped as
-`lane_mean - (rough_mean + correction)`, the correction was rounded away, and
-some `m2` results for data far from zero came out several percent too large.
-Whether the compiler regrouped depended on unrelated code nearby. The current
-form applies the correction once, after the sums, and passes its tests there.
+merged the subtraction with the comparison's arithmetic.
 The other entries in the table describe risks inferred from each function's
 arithmetic, and those functions pass their tests on that adapter as written.
 
@@ -127,7 +119,6 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
 | `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid_i32` uses integer arithmetic and is not affected. |
-| `reduce_online_moments` | `stats::workgroup` | Each lane's distance from the mean is computed as `(lane_mean - rough_mean) - correction`. Regrouped as `lane_mean - (rough_mean + correction)`, the small correction is rounded away, so for samples far from zero with a small spread the central sums can be far less accurate than documented. The same form failed tests of `reduce_online_stats` before it was rewritten; `reduce_online_moments` passes its tests on an Apple M1 Max. Subtracting a rough center from the samples before pushing them helps. |
 | `cellular_noise`, `cellular_noise_split` | `noise::cellular` | Where two features are within rounding of equally near, the one reported as nearest can change, and so the offset, cell and id. |
 | `grid_cell_2d`, `grid_cell_3d`, `unbounded_grid_cell_2d`, `unbounded_grid_cell_3d`, `grid_cell_range_2d`, `grid_cell_range_3d`, `unbounded_grid_cell_range_2d`, `unbounded_grid_cell_range_3d`, `morton_code_2d`, `morton_code_3d`, `morton_code_3d_64`, `morton_code_shifted_2d`, `morton_code_shifted_3d`, `morton_code_shifted_3d_64` | `spatial::grid`, `spatial::morton` | The division can become a reciprocal multiply and be reordered, so the documented bound of one cell of rounding error near a cell boundary (two cells beyond cell 2^20) is not guaranteed, and a cell range may miss a cell next to its edges. The 3x3 and 3x3x3 block search condition in `spatial::neighbourhood` is not guaranteed either. For the bounded grid, points at or beyond `low` and `high`, and flat axes, still get their documented cells. |
 

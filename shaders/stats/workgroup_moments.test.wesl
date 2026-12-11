@@ -261,6 +261,31 @@ fn test_reduce_online_moments_no_spread_large_base_f32(ctx: WorkgroupContext) ->
 }
 
 @expects(vec4<bool>(true))
+fn test_reduce_online_moments_no_spread_rounded_count_f32(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true sums are zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bounds match the test with no spread above. On an Apple M1 Max the
+    // rounded mean lands a spacing or more off at every size above 1, so measuring
+    // the lanes from it without correcting it first puts `m2` above its bound and
+    // overflows `m4`, and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = 12582913.0 * 68719476736.0;
+    let total = reduce_online_moments_f32(OnlineMoments_f32(count, mean, 0.0, 0.0, 0.0), ctx);
+    let count_total = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    let n = f32(count_total);
+    return vec4(
+            (total.count == count_total) & approx_eq_f32(total.mean, mean, 0.0, 0.0000153),
+            all(abs(total.m2) <= f32(n * 68719476736.0)),
+            all(abs(total.m3) <= f32(n * 18014398509481984.0)),
+            all(abs(total.m4) <= f32(n * 4722366482869645213696.0)),
+        );
+}
+
+@expects(vec4<bool>(true))
 fn test_reduce_online_moments_all_empty_f32(ctx: WorkgroupContext) -> vec4<bool> {
     // Every lane passes an empty accumulator with garbage fields.
     let total = reduce_online_moments_f32(
@@ -515,6 +540,34 @@ fn test_reduce_online_moments_no_spread_large_base_vec2f(ctx: WorkgroupContext) 
     return vec4(
             (total.count == expected.count)
             & approx_eq_vec2f(total.mean, expected.mean, 0.0, 0.0000153),
+            all(abs(total.m2) <= vec2f(n * 68719476736.0)),
+            all(abs(total.m3) <= vec2f(n * 18014398509481984.0)),
+            all(abs(total.m4) <= vec2f(n * 4722366482869645213696.0)),
+        );
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_moments_no_spread_rounded_count_vec2f(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true sums are zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bounds match the test with no spread above. On an Apple M1 Max the
+    // rounded mean lands a spacing or more off at every size above 1, so measuring
+    // the lanes from it without correcting it first puts `m2` above its bound and
+    // overflows `m4`, and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec2f(12582913.0, 12582915.0) * 68719476736.0;
+    let total = reduce_online_moments_vec2f(
+            OnlineMoments_vec2f(count, mean, vec2f(0.0), vec2f(0.0), vec2f(0.0)),
+            ctx,
+        );
+    let count_total = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    let n = f32(count_total);
+    return vec4(
+            (total.count == count_total) & approx_eq_vec2f(total.mean, mean, 0.0, 0.0000153),
             all(abs(total.m2) <= vec2f(n * 68719476736.0)),
             all(abs(total.m3) <= vec2f(n * 18014398509481984.0)),
             all(abs(total.m4) <= vec2f(n * 4722366482869645213696.0)),
@@ -787,6 +840,34 @@ fn test_reduce_online_moments_no_spread_large_base_vec3f(ctx: WorkgroupContext) 
     return vec4(
             (total.count == expected.count)
             & approx_eq_vec3f(total.mean, expected.mean, 0.0, 0.0000153),
+            all(abs(total.m2) <= vec3f(n * 68719476736.0)),
+            all(abs(total.m3) <= vec3f(n * 18014398509481984.0)),
+            all(abs(total.m4) <= vec3f(n * 4722366482869645213696.0)),
+        );
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_moments_no_spread_rounded_count_vec3f(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true sums are zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bounds match the test with no spread above. On an Apple M1 Max the
+    // rounded mean lands a spacing or more off at every size above 1, so measuring
+    // the lanes from it without correcting it first puts `m2` above its bound and
+    // overflows `m4`, and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec3f(12582913.0, 12582915.0, 12582917.0) * 68719476736.0;
+    let total = reduce_online_moments_vec3f(
+            OnlineMoments_vec3f(count, mean, vec3f(0.0), vec3f(0.0), vec3f(0.0)),
+            ctx,
+        );
+    let count_total = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    let n = f32(count_total);
+    return vec4(
+            (total.count == count_total) & approx_eq_vec3f(total.mean, mean, 0.0, 0.0000153),
             all(abs(total.m2) <= vec3f(n * 68719476736.0)),
             all(abs(total.m3) <= vec3f(n * 18014398509481984.0)),
             all(abs(total.m4) <= vec3f(n * 4722366482869645213696.0)),
@@ -1068,6 +1149,34 @@ fn test_reduce_online_moments_no_spread_large_base_vec4f(ctx: WorkgroupContext) 
     return vec4(
             (total.count == expected.count)
             & approx_eq_vec4f(total.mean, expected.mean, 0.0, 0.0000153),
+            all(abs(total.m2) <= vec4f(n * 68719476736.0)),
+            all(abs(total.m3) <= vec4f(n * 18014398509481984.0)),
+            all(abs(total.m4) <= vec4f(n * 4722366482869645213696.0)),
+        );
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_moments_no_spread_rounded_count_vec4f(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold samples all equal to `mean`, about 1.5 * 2^59, whose
+    // spacing between `f32` values is 2^36, so the true sums are zero. Lane 0's
+    // count, 2^24 + 1, rounds when converted to `f32`, so the lanes' weights don't
+    // add up to the rounded total count.
+    //
+    // The bounds match the test with no spread above. On an Apple M1 Max the
+    // rounded mean lands a spacing or more off at every size above 1, so measuring
+    // the lanes from it without correcting it first puts `m2` above its bound and
+    // overflows `m4`, and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean = vec4f(12582913.0, 12582915.0, 12582917.0, 12582919.0) * 68719476736.0;
+    let total = reduce_online_moments_vec4f(
+            OnlineMoments_vec4f(count, mean, vec4f(0.0), vec4f(0.0), vec4f(0.0)),
+            ctx,
+        );
+    let count_total = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    let n = f32(count_total);
+    return vec4(
+            (total.count == count_total) & approx_eq_vec4f(total.mean, mean, 0.0, 0.0000153),
             all(abs(total.m2) <= vec4f(n * 68719476736.0)),
             all(abs(total.m3) <= vec4f(n * 18014398509481984.0)),
             all(abs(total.m4) <= vec4f(n * 4722366482869645213696.0)),

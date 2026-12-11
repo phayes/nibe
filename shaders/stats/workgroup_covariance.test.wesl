@@ -403,6 +403,32 @@ fn test_reduce_online_covariance_small_spread_large_base_f32(ctx: WorkgroupConte
     return matches_signed_f32(total, signed_expected_f32(1u));
 }
 
+@expects(vec4<bool>(true))
+fn test_reduce_online_covariance_no_spread_rounded_count_f32(ctx: WorkgroupContext) -> vec4<bool> {
+    // Lanes 0 to 2 hold pairs all equal to (`mean_x`, `mean_y`), about 1.5 * 2^59
+    // and -1.5 * 2^58, whose spacings between `f32` values are 2^36 and 2^35, so
+    // the true `comoment` is zero. Lane 0's count, 2^24 + 1, rounds when converted
+    // to `f32`, so the lanes' weights don't add up to the rounded total count.
+    //
+    // The bound on the size of `comoment`, `n * 2^20`, is far below the product of
+    // the two spacings. On an Apple M1 Max the rounded means land a spacing or more
+    // off at every size above 1, so measuring the lanes from them without
+    // correcting them first, as the fast variant does, puts `comoment` beyond the
+    // bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean_x = 12582913.0 * 68719476736.0;
+    let mean_y = -12582917.0 * 34359738368.0;
+    let total = reduce_online_covariance_f32(OnlineCovariance_f32(count, mean_x, mean_y, 0.0), ctx);
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec4(
+            total.count == n,
+            approx_eq_f32(total.mean_x, mean_x, 0.0, 0.0000153),
+            approx_eq_f32(total.mean_y, mean_y, 0.0, 0.0000153),
+            all(abs(total.comoment) <= f32(f32(n) * 1048576.0)),
+        );
+}
+
 // Component `k` of a lane's `x` center is `((lane * (k + 3) + k) % 11) - 4 + 10 * k`,
 // so components differ and a swapped component changes the result.
 fn center_x_vec2f(lane: u32) -> vec2f {
@@ -796,6 +822,37 @@ fn test_reduce_online_covariance_small_spread_large_base_vec2f(
 ) -> vec4<bool> {
     let total = reduce_online_covariance_vec2f(signed_lane_cov_vec2f(1u, ctx.index), ctx);
     return matches_signed_vec2f(total, signed_expected_vec2f(1u));
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_covariance_no_spread_rounded_count_vec2f(
+    ctx: WorkgroupContext,
+) -> vec4<bool> {
+    // Lanes 0 to 2 hold pairs all equal to (`mean_x`, `mean_y`), about 1.5 * 2^59
+    // and -1.5 * 2^58, whose spacings between `f32` values are 2^36 and 2^35, so
+    // the true `comoment` is zero. Lane 0's count, 2^24 + 1, rounds when converted
+    // to `f32`, so the lanes' weights don't add up to the rounded total count.
+    //
+    // The bound on the size of `comoment`, `n * 2^20`, is far below the product of
+    // the two spacings. On an Apple M1 Max the rounded means land a spacing or more
+    // off at every size above 1, so measuring the lanes from them without
+    // correcting them first, as the fast variant does, puts `comoment` beyond the
+    // bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean_x = vec2f(12582913.0, 12582915.0) * 68719476736.0;
+    let mean_y = vec2f(-12582917.0, -12582913.0) * 34359738368.0;
+    let total = reduce_online_covariance_vec2f(
+            OnlineCovariance_vec2f(count, mean_x, mean_y, vec2f(0.0)),
+            ctx,
+        );
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec4(
+            total.count == n,
+            approx_eq_vec2f(total.mean_x, mean_x, 0.0, 0.0000153),
+            approx_eq_vec2f(total.mean_y, mean_y, 0.0, 0.0000153),
+            all(abs(total.comoment) <= vec2f(f32(n) * 1048576.0)),
+        );
 }
 
 // Component `k` of a lane's `x` center is `((lane * (k + 3) + k) % 11) - 4 + 10 * k`,
@@ -1219,6 +1276,37 @@ fn test_reduce_online_covariance_small_spread_large_base_vec3f(
 ) -> vec4<bool> {
     let total = reduce_online_covariance_vec3f(signed_lane_cov_vec3f(1u, ctx.index), ctx);
     return matches_signed_vec3f(total, signed_expected_vec3f(1u));
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_covariance_no_spread_rounded_count_vec3f(
+    ctx: WorkgroupContext,
+) -> vec4<bool> {
+    // Lanes 0 to 2 hold pairs all equal to (`mean_x`, `mean_y`), about 1.5 * 2^59
+    // and -1.5 * 2^58, whose spacings between `f32` values are 2^36 and 2^35, so
+    // the true `comoment` is zero. Lane 0's count, 2^24 + 1, rounds when converted
+    // to `f32`, so the lanes' weights don't add up to the rounded total count.
+    //
+    // The bound on the size of `comoment`, `n * 2^20`, is far below the product of
+    // the two spacings. On an Apple M1 Max the rounded means land a spacing or more
+    // off at every size above 1, so measuring the lanes from them without
+    // correcting them first, as the fast variant does, puts `comoment` beyond the
+    // bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean_x = vec3f(12582913.0, 12582915.0, 12582917.0) * 68719476736.0;
+    let mean_y = vec3f(-12582917.0, -12582913.0, -12582919.0) * 34359738368.0;
+    let total = reduce_online_covariance_vec3f(
+            OnlineCovariance_vec3f(count, mean_x, mean_y, vec3f(0.0)),
+            ctx,
+        );
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec4(
+            total.count == n,
+            approx_eq_vec3f(total.mean_x, mean_x, 0.0, 0.0000153),
+            approx_eq_vec3f(total.mean_y, mean_y, 0.0, 0.0000153),
+            all(abs(total.comoment) <= vec3f(f32(n) * 1048576.0)),
+        );
 }
 
 // Component `k` of a lane's `x` center is `((lane * (k + 3) + k) % 11) - 4 + 10 * k`,
@@ -1653,4 +1741,35 @@ fn test_reduce_online_covariance_small_spread_large_base_vec4f(
 ) -> vec4<bool> {
     let total = reduce_online_covariance_vec4f(signed_lane_cov_vec4f(1u, ctx.index), ctx);
     return matches_signed_vec4f(total, signed_expected_vec4f(1u));
+}
+
+@expects(vec4<bool>(true))
+fn test_reduce_online_covariance_no_spread_rounded_count_vec4f(
+    ctx: WorkgroupContext,
+) -> vec4<bool> {
+    // Lanes 0 to 2 hold pairs all equal to (`mean_x`, `mean_y`), about 1.5 * 2^59
+    // and -1.5 * 2^58, whose spacings between `f32` values are 2^36 and 2^35, so
+    // the true `comoment` is zero. Lane 0's count, 2^24 + 1, rounds when converted
+    // to `f32`, so the lanes' weights don't add up to the rounded total count.
+    //
+    // The bound on the size of `comoment`, `n * 2^20`, is far below the product of
+    // the two spacings. On an Apple M1 Max the rounded means land a spacing or more
+    // off at every size above 1, so measuring the lanes from them without
+    // correcting them first, as the fast variant does, puts `comoment` beyond the
+    // bound and fails. Size 1 is a control.
+    let lane = ctx.index;
+    let count = select(select(0u, 1u, lane < 3u), 16777217u, lane == 0u);
+    let mean_x = vec4f(12582913.0, 12582915.0, 12582917.0, 12582919.0) * 68719476736.0;
+    let mean_y = vec4f(-12582917.0, -12582913.0, -12582919.0, -12582915.0) * 34359738368.0;
+    let total = reduce_online_covariance_vec4f(
+            OnlineCovariance_vec4f(count, mean_x, mean_y, vec4f(0.0)),
+            ctx,
+        );
+    let n = 16777217u + min(WORKGROUP_SIZE - 1u, 2u);
+    return vec4(
+            total.count == n,
+            approx_eq_vec4f(total.mean_x, mean_x, 0.0, 0.0000153),
+            approx_eq_vec4f(total.mean_y, mean_y, 0.0, 0.0000153),
+            all(abs(total.comoment) <= vec4f(f32(n) * 1048576.0)),
+        );
 }

@@ -1804,7 +1804,7 @@ Notes:
 
 ### reduce_online_covariance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L271" title="View the first implementation of reduce_online_covariance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L279" title="View the first implementation of reduce_online_covariance on GitHub">Source</a></p>
 
 Returns one accumulator holding the pairs of every lane's `cov`, to every lane.
 Workgroup collective; compute stage only.
@@ -1843,7 +1843,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L271" title="View reduce_online_covariance_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L279" title="View reduce_online_covariance_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_f32(cov: OnlineCovariance_f32, ctx: WorkgroupContext) -> OnlineCovariance_f32
@@ -1864,7 +1864,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L664" title="View reduce_online_covariance_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L684" title="View reduce_online_covariance_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec2f(cov: OnlineCovariance_vec2f, ctx: WorkgroupContext) -> OnlineCovariance_vec2f
@@ -1887,7 +1887,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1064" title="View reduce_online_covariance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1096" title="View reduce_online_covariance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec3f(cov: OnlineCovariance_vec3f, ctx: WorkgroupContext) -> OnlineCovariance_vec3f
@@ -1910,7 +1910,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1464" title="View reduce_online_covariance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1508" title="View reduce_online_covariance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_vec4f(cov: OnlineCovariance_vec4f, ctx: WorkgroupContext) -> OnlineCovariance_vec4f
@@ -1933,7 +1933,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_covariance_fast
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L358" title="View the first implementation of reduce_online_covariance_fast on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L361" title="View the first implementation of reduce_online_covariance_fast on GitHub">Source</a></p>
 
 Returns one accumulator holding the pairs of every lane's `cov`, to every lane,
 faster but less accurately than `reduce_online_covariance` for data far from zero.
@@ -1978,7 +1978,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L358" title="View reduce_online_covariance_fast_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L361" title="View reduce_online_covariance_fast_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_f32(cov: OnlineCovariance_f32, ctx: WorkgroupContext) -> OnlineCovariance_f32
@@ -1999,7 +1999,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L753" title="View reduce_online_covariance_fast_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L768" title="View reduce_online_covariance_fast_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec2f(cov: OnlineCovariance_vec2f, ctx: WorkgroupContext) -> OnlineCovariance_vec2f
@@ -2022,7 +2022,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1153" title="View reduce_online_covariance_fast_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1180" title="View reduce_online_covariance_fast_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec3f(cov: OnlineCovariance_vec3f, ctx: WorkgroupContext) -> OnlineCovariance_vec3f
@@ -2045,7 +2045,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1553" title="View reduce_online_covariance_fast_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1592" title="View reduce_online_covariance_fast_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_covariance_fast_vec4f(cov: OnlineCovariance_vec4f, ctx: WorkgroupContext) -> OnlineCovariance_vec4f
@@ -2068,7 +2068,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_moments
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L424" title="View the first implementation of reduce_online_moments on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L427" title="View the first implementation of reduce_online_moments on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `moments`, to every lane.
 Workgroup collective; compute stage only.
@@ -2105,7 +2105,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L424" title="View reduce_online_moments_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L427" title="View reduce_online_moments_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_f32(moments: OnlineMoments_f32, ctx: WorkgroupContext) -> OnlineMoments_f32
@@ -2126,7 +2126,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L821" title="View reduce_online_moments_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L836" title="View reduce_online_moments_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec2f(moments: OnlineMoments_vec2f, ctx: WorkgroupContext) -> OnlineMoments_vec2f
@@ -2149,7 +2149,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1221" title="View reduce_online_moments_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1248" title="View reduce_online_moments_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec3f(moments: OnlineMoments_vec3f, ctx: WorkgroupContext) -> OnlineMoments_vec3f
@@ -2172,7 +2172,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1621" title="View reduce_online_moments_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1660" title="View reduce_online_moments_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_moments_vec4f(moments: OnlineMoments_vec4f, ctx: WorkgroupContext) -> OnlineMoments_vec4f
@@ -2195,7 +2195,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_stats
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L130" title="View the first implementation of reduce_online_stats on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L138" title="View the first implementation of reduce_online_stats on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `stats`, to every lane.
 Workgroup collective; compute stage only.
@@ -2234,7 +2234,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L130" title="View reduce_online_stats_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L138" title="View reduce_online_stats_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_f32(stats: OnlineStats_f32, ctx: WorkgroupContext) -> OnlineStats_f32
@@ -2255,7 +2255,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L519" title="View reduce_online_stats_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L539" title="View reduce_online_stats_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec2f(stats: OnlineStats_vec2f, ctx: WorkgroupContext) -> OnlineStats_vec2f
@@ -2278,7 +2278,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L919" title="View reduce_online_stats_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L951" title="View reduce_online_stats_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec3f(stats: OnlineStats_vec3f, ctx: WorkgroupContext) -> OnlineStats_vec3f
@@ -2301,7 +2301,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1319" title="View reduce_online_stats_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1363" title="View reduce_online_stats_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_vec4f(stats: OnlineStats_vec4f, ctx: WorkgroupContext) -> OnlineStats_vec4f
@@ -2324,7 +2324,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 ### reduce_online_stats_fast
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L207" title="View the first implementation of reduce_online_stats_fast on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L215" title="View the first implementation of reduce_online_stats_fast on GitHub">Source</a></p>
 
 Returns one accumulator holding the samples of every lane's `stats`, to every lane,
 faster but less accurately than `reduce_online_stats` for data far from zero.
@@ -2369,7 +2369,7 @@ loop that calls more collectives.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L207" title="View reduce_online_stats_fast_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L215" title="View reduce_online_stats_fast_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_f32(stats: OnlineStats_f32, ctx: WorkgroupContext) -> OnlineStats_f32
@@ -2390,7 +2390,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L598" title="View reduce_online_stats_fast_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L618" title="View reduce_online_stats_fast_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec2f(stats: OnlineStats_vec2f, ctx: WorkgroupContext) -> OnlineStats_vec2f
@@ -2413,7 +2413,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L998" title="View reduce_online_stats_fast_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1030" title="View reduce_online_stats_fast_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec3f(stats: OnlineStats_vec3f, ctx: WorkgroupContext) -> OnlineStats_vec3f
@@ -2436,7 +2436,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1398" title="View reduce_online_stats_fast_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L1442" title="View reduce_online_stats_fast_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public fn reduce_online_stats_fast_vec4f(stats: OnlineStats_vec4f, ctx: WorkgroupContext) -> OnlineStats_vec4f
