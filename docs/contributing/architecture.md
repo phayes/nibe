@@ -278,4 +278,4 @@ consumer and Nibe share one `workgroup` package when linked: run
 `cargo test --locked` in that directory.
 
 Neither package is tested automatically in a clean consumer project. See the
-[roadmap](../dev/roadmap.md) for outstanding distribution work.
+[roadmap](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md) for outstanding distribution work.

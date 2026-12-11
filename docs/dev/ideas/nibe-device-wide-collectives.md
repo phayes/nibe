@@ -409,7 +409,7 @@ The goal is **local cooperation, global coordination, GPU-resident data, and min
 ## References
 
 1. Nibe repository and project overview. <https://github.com/phayes/nibe>
-2. Nibe development roadmap. <https://phayes.github.io/nibe/dev/roadmap.html>
+2. Nibe development roadmap. <https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md>
 3. W3C. *WebGPU Shading Language (WGSL)*, memory model and synchronization built-ins. <https://www.w3.org/TR/WGSL/#memory-model> and <https://www.w3.org/TR/WGSL/#sync-builtin-functions>
 4. W3C. *WebGPU*, programming model, resource usages and compute dispatches. <https://www.w3.org/TR/webgpu/>
 5. Nibe collectives reference. <https://phayes.github.io/nibe/lib/collectives.html>

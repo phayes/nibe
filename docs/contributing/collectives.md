@@ -180,7 +180,7 @@ Pointer-taking helpers describe the caller's buffer in their contract. Nothing
 checks these sentences against the code, so tests carry the weight: test nonzero offsets,
 exhaustion, reuse and nesting with independent expected values. Host-side
 lifetime and peak-capacity analysis remains planned in the
-[roadmap](../dev/roadmap.md#shared-workgroup-arenas).
+[roadmap](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md#shared-workgroup-arenas).
 
 ## Tune for 32-lane subgroups
 

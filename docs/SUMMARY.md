@@ -40,4 +40,3 @@
   - [Writing tests](contributing/testing.md)
   - [Architecture](contributing/architecture.md)
 - [Known issues](known_issues.md)
-- [Roadmap](dev/roadmap.md)

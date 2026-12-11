@@ -101,4 +101,4 @@ Write the TeX as is, without escaping backslashes. Avoid GitHub's `$...$` and
 
 Keep documentation about the current behavior. Nibe is in greenfield
 development: keep examples and contracts focused on current behavior. Planned
-work belongs in the [roadmap](../dev/roadmap.md).
+work belongs in the [roadmap](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md).

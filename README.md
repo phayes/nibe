@@ -140,7 +140,7 @@ For information about the library's architecture, shader development conventions
 
 ## Roadmap
 
-Nibe is under active development, with the following broad priorities (see the [full roadmap](https://phayes.github.io/nibe/dev/roadmap.html) for details):
+Nibe is under active development, with the following broad priorities (see the [full roadmap](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md) for details):
 
 1. **Expand foundational functionality.** Complete library development for simple functions. Parallelism will only include workgroup and subgroup parallelism.
 2. **Better Memory Management.** Allow users to bring their own buffers (BYOB). Functions that take buffer pointers already exist; they need a compiler with WGSL's [`unrestricted_pointer_parameters`](https://github.com/gfx-rs/wgpu/issues/5158), which released Naga does not support yet.
