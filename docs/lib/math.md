@@ -3978,20 +3978,15 @@ Computes each remainder using the matching component of `divisor`.
 (`ilog10`) for integers.
 
 These functions use integer arithmetic, avoiding the loss of precision from
-converting large integers to floating point. Results are exact within each
-function's input requirements and rounding rules; `lcm` and `ipow` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow)
-when the result is too large to fit.
-
-`gcd` and `lcm` ignore input signs.
+converting large integers to floating point.
 
 ### gcd
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L41" title="View the first implementation of gcd on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L34" title="View the first implementation of gcd on GitHub">Source</a></p>
 
-Returns the greatest common divisor of `a` and `b`: the largest positive
-integer that divides both without a remainder, with zero handled as below.
+Returns the greatest common divisor of `a` and `b`.
 
-If either input is `0`, returns the absolute value of the other input.
+If either input is `0`, returns the magnitude of the other.
 Returns `0` when both inputs are `0`.
 
 <div class="nibe-variants" data-family="gcd" data-axes="type">
@@ -4000,16 +3995,14 @@ Returns `0` when both inputs are `0`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L41" title="View gcd_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L34" title="View gcd_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn gcd_i32(a: i32, b: i32) -> u32
 ```
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4017,18 +4010,15 @@ The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L60" title="View gcd_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L49" title="View gcd_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn gcd_u32(a: u32, b: u32) -> u32
 ```
 
-Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder. In testing, this affected constants of
-`4294967168` or more used as the value being divided; values computed while
-the shader runs were not affected.
-This function uses remainder, but no wrong result has been observed for it.
+Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+which this function uses. No incorrect result has been observed for this function.
 See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 
 </div>
@@ -4037,7 +4027,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L96" title="View gcd_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L82" title="View gcd_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4046,9 +4036,7 @@ public fn gcd_vec2i(a: vec2i, b: vec2i) -> vec2u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4056,7 +4044,7 @@ The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L117" title="View gcd_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L99" title="View gcd_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4065,11 +4053,8 @@ public fn gcd_vec2u(a: vec2u, b: vec2u) -> vec2u
 
 Works on each component separately.
 
-Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder. In testing, this affected constants of
-`4294967168` or more used as the value being divided; values computed while
-the shader runs were not affected.
-This function uses remainder, but no wrong result has been observed for it.
+Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+which this function uses. No incorrect result has been observed for this function.
 See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 
 </div>
@@ -4078,7 +4063,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L135" title="View gcd_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L114" title="View gcd_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4087,9 +4072,7 @@ public fn gcd_vec3i(a: vec3i, b: vec3i) -> vec3u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4097,7 +4080,7 @@ The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L156" title="View gcd_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L131" title="View gcd_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4106,11 +4089,8 @@ public fn gcd_vec3u(a: vec3u, b: vec3u) -> vec3u
 
 Works on each component separately.
 
-Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder. In testing, this affected constants of
-`4294967168` or more used as the value being divided; values computed while
-the shader runs were not affected.
-This function uses remainder, but no wrong result has been observed for it.
+Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+which this function uses. No incorrect result has been observed for this function.
 See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 
 </div>
@@ -4119,7 +4099,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L174" title="View gcd_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L146" title="View gcd_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4128,9 +4108,7 @@ public fn gcd_vec4i(a: vec4i, b: vec4i) -> vec4u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4138,7 +4116,7 @@ The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L195" title="View gcd_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L163" title="View gcd_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4147,11 +4125,8 @@ public fn gcd_vec4u(a: vec4u, b: vec4u) -> vec4u
 
 Works on each component separately.
 
-Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-incorrect results for `u32` remainder. In testing, this affected constants of
-`4294967168` or more used as the value being divided; values computed while
-the shader runs were not affected.
-This function uses remainder, but no wrong result has been observed for it.
+Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+which this function uses. No incorrect result has been observed for this function.
 See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 
 </div>
@@ -4160,12 +4135,9 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 ### ilog10
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L679" title="View the first implementation of ilog10 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L592" title="View the first implementation of ilog10 on GitHub">Source</a></p>
 
-For positive `n`, returns its base-10 logarithm rounded down: one less than
-its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
-
-Uses no loop.
+Returns the base-10 logarithm of positive `n`, rounded down.
 
 <div class="nibe-variants" data-family="ilog10" data-axes="type">
 
@@ -4173,14 +4145,14 @@ Uses no loop.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L679" title="View ilog10_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L592" title="View ilog10_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn ilog10_i32(n: i32) -> i32
 ```
 
-Returns `0` for zero and negative inputs, whose real logarithms are undefined.
+Returns `0` for `n <= 0`.
 
 </div>
 
@@ -4188,14 +4160,14 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L697" title="View ilog10_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L607" title="View ilog10_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn ilog10_u32(n: u32) -> u32
 ```
 
-Returns `0` for zero, whose logarithm is undefined.
+Returns `0` for `n == 0`.
 
 </div>
 
@@ -4203,7 +4175,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L717" title="View ilog10_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L624" title="View ilog10_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4212,7 +4184,7 @@ public fn ilog10_vec2i(n: vec2i) -> vec2i
 
 Works on each component separately.
 
-Returns `0` for zero and negative inputs, whose real logarithms are undefined.
+Returns `0` for `n <= 0`.
 
 </div>
 
@@ -4220,7 +4192,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L742" title="View ilog10_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L646" title="View ilog10_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4229,7 +4201,7 @@ public fn ilog10_vec2u(n: vec2u) -> vec2u
 
 Works on each component separately.
 
-Returns `0` for zero, whose logarithm is undefined.
+Returns `0` for `n == 0`.
 
 </div>
 
@@ -4237,7 +4209,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L767" title="View ilog10_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L668" title="View ilog10_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4246,7 +4218,7 @@ public fn ilog10_vec3i(n: vec3i) -> vec3i
 
 Works on each component separately.
 
-Returns `0` for zero and negative inputs, whose real logarithms are undefined.
+Returns `0` for `n <= 0`.
 
 </div>
 
@@ -4254,7 +4226,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L792" title="View ilog10_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L690" title="View ilog10_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4263,7 +4235,7 @@ public fn ilog10_vec3u(n: vec3u) -> vec3u
 
 Works on each component separately.
 
-Returns `0` for zero, whose logarithm is undefined.
+Returns `0` for `n == 0`.
 
 </div>
 
@@ -4271,7 +4243,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L817" title="View ilog10_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L712" title="View ilog10_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4280,7 +4252,7 @@ public fn ilog10_vec4i(n: vec4i) -> vec4i
 
 Works on each component separately.
 
-Returns `0` for zero and negative inputs, whose real logarithms are undefined.
+Returns `0` for `n <= 0`.
 
 </div>
 
@@ -4288,7 +4260,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L842" title="View ilog10_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L734" title="View ilog10_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4297,7 +4269,7 @@ public fn ilog10_vec4u(n: vec4u) -> vec4u
 
 Works on each component separately.
 
-Returns `0` for zero, whose logarithm is undefined.
+Returns `0` for `n == 0`.
 
 </div>
 
@@ -4305,11 +4277,13 @@ Returns `0` for zero, whose logarithm is undefined.
 
 ### ipow
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L529" title="View the first implementation of ipow on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L455" title="View the first implementation of ipow on GitHub">Source</a></p>
 
-Returns `base` raised to the unsigned whole-number power `exponent`.
+Returns `base` raised to `exponent`.
 
 Returns `1` when `exponent` is `0`, including when `base` is also `0`.
+
+Wraps on overflow.
 
 <div class="nibe-variants" data-family="ipow" data-axes="type">
 
@@ -4317,16 +4291,12 @@ Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L529" title="View ipow_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L455" title="View ipow_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn ipow_i32(base: i32, exponent: u32) -> i32
 ```
-
-If the power does not fit in `i32`, it wraps modulo 2^32,
-interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-For example, `2` to the power `31` returns `-2147483648`.
 
 </div>
 
@@ -4334,15 +4304,12 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L544" title="View ipow_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L469" title="View ipow_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn ipow_u32(base: u32, exponent: u32) -> u32
 ```
-
-If the power exceeds `4294967295`, returns its remainder after division by
-2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
 
 </div>
 
@@ -4350,7 +4317,7 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L574" title="View ipow_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L497" title="View ipow_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4359,17 +4326,13 @@ public fn ipow_vec2i(base: vec2i, exponent: vec2u) -> vec2i
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power does not fit in `i32`, it wraps modulo 2^32,
-interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-For example, `2` to the power `31` returns `-2147483648`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L591" title="View ipow_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L513" title="View ipow_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4378,16 +4341,13 @@ public fn ipow_vec2u(base: vec2u, exponent: vec2u) -> vec2u
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power exceeds `4294967295`, returns its remainder after division by
-2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L607" title="View ipow_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L527" title="View ipow_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4396,17 +4356,13 @@ public fn ipow_vec3i(base: vec3i, exponent: vec3u) -> vec3i
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power does not fit in `i32`, it wraps modulo 2^32,
-interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-For example, `2` to the power `31` returns `-2147483648`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L624" title="View ipow_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L543" title="View ipow_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4415,16 +4371,13 @@ public fn ipow_vec3u(base: vec3u, exponent: vec3u) -> vec3u
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power exceeds `4294967295`, returns its remainder after division by
-2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L644" title="View ipow_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L561" title="View ipow_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4433,17 +4386,13 @@ public fn ipow_vec4i(base: vec4i, exponent: vec4u) -> vec4i
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power does not fit in `i32`, it wraps modulo 2^32,
-interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-For example, `2` to the power `31` returns `-2147483648`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L661" title="View ipow_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L577" title="View ipow_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4452,19 +4401,15 @@ public fn ipow_vec4u(base: vec4u, exponent: vec4u) -> vec4u
 
 Raises each component of `base` to the matching component of `exponent`.
 
-If the power exceeds `4294967295`, returns its remainder after division by
-2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
-
 </div>
 
 </div>
 
 ### isqrt
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L382" title="View the first implementation of isqrt on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L317" title="View the first implementation of isqrt on GitHub">Source</a></p>
 
-Returns the square root of `n` rounded down to an integer: the largest
-integer whose square is at most `n`. The result is exact.
+Returns the square root of `n` rounded down to an integer.
 
 <div class="nibe-variants" data-family="isqrt" data-axes="type">
 
@@ -4472,14 +4417,14 @@ integer whose square is at most `n`. The result is exact.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L382" title="View isqrt_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L317" title="View isqrt_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn isqrt_i32(n: i32) -> i32
 ```
 
-Requires `n` to be zero or positive in every component.
+Requires `n >= 0`.
 
 </div>
 
@@ -4487,7 +4432,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L391" title="View isqrt_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L325" title="View isqrt_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4500,7 +4445,7 @@ public fn isqrt_u32(n: u32) -> u32
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L417" title="View isqrt_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L350" title="View isqrt_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4509,7 +4454,7 @@ public fn isqrt_vec2i(n: vec2i) -> vec2i
 
 Works on each component separately.
 
-Requires `n` to be zero or positive in every component.
+Requires `n >= 0` in every component.
 
 </div>
 
@@ -4517,7 +4462,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L428" title="View isqrt_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L360" title="View isqrt_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4532,7 +4477,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L454" title="View isqrt_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L385" title="View isqrt_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4541,7 +4486,7 @@ public fn isqrt_vec3i(n: vec3i) -> vec3i
 
 Works on each component separately.
 
-Requires `n` to be zero or positive in every component.
+Requires `n >= 0` in every component.
 
 </div>
 
@@ -4549,7 +4494,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L465" title="View isqrt_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L395" title="View isqrt_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4564,7 +4509,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L491" title="View isqrt_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L420" title="View isqrt_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4573,7 +4518,7 @@ public fn isqrt_vec4i(n: vec4i) -> vec4i
 
 Works on each component separately.
 
-Requires `n` to be zero or positive in every component.
+Requires `n >= 0` in every component.
 
 </div>
 
@@ -4581,7 +4526,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L502" title="View isqrt_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L430" title="View isqrt_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4596,16 +4541,13 @@ Works on each component separately.
 
 ### lcm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L214" title="View the first implementation of lcm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L177" title="View the first implementation of lcm on GitHub">Source</a></p>
 
-Returns the least common multiple of `a` and `b`: the smallest positive
-integer divisible by both, with zero and overflow handled as below.
+Returns the least common multiple of `a` and `b`.
 
 If either input is `0`, returns `0`.
 
-If the true multiple exceeds `4294967295`, returns its remainder after division
-by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-`65536` and `65537` is `4295032832`, so the returned value is `65536`.
+Wraps on overflow.
 
 <div class="nibe-variants" data-family="lcm" data-axes="type">
 
@@ -4613,16 +4555,14 @@ by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 
 #### `nibe_gpu::math::integer::numeric::lcm_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L214" title="View lcm_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L177" title="View lcm_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn lcm_i32(a: i32, b: i32) -> u32
 ```
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The least common multiple of `-2147483648` and `1` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4630,7 +4570,7 @@ The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L229" title="View lcm_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L189" title="View lcm_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4643,7 +4583,7 @@ public fn lcm_u32(a: u32, b: u32) -> u32
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L257" title="View lcm_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L212" title="View lcm_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4652,9 +4592,7 @@ public fn lcm_vec2i(a: vec2i, b: vec2i) -> vec2u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The least common multiple of `-2147483648` and `1` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4662,7 +4600,7 @@ The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L274" title="View lcm_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L226" title="View lcm_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4677,7 +4615,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L302" title="View lcm_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L249" title="View lcm_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4686,9 +4624,7 @@ public fn lcm_vec3i(a: vec3i, b: vec3i) -> vec3u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The least common multiple of `-2147483648` and `1` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4696,7 +4632,7 @@ The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L319" title="View lcm_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L263" title="View lcm_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4711,7 +4647,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L347" title="View lcm_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L286" title="View lcm_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4720,9 +4656,7 @@ public fn lcm_vec4i(a: vec4i, b: vec4i) -> vec4u
 
 Works on each component separately.
 
-Ignores the signs of both inputs and returns a nonnegative result.
-
-The least common multiple of `-2147483648` and `1` is `2147483648`.
+Ignores input signs and returns an unsigned result.
 
 </div>
 
@@ -4730,7 +4664,7 @@ The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L364" title="View lcm_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L300" title="View lcm_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

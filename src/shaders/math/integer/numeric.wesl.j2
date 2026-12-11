@@ -3,11 +3,7 @@
 //! (`ilog10`) for integers.
 //!
 //! These functions use integer arithmetic, avoiding the loss of precision from
-//! converting large integers to floating point. Results are exact within each
-//! function's input requirements and rounding rules; `lcm` and `ipow` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow)
-//! when the result is too large to fit.
-//!
-//! `gcd` and `lcm` ignore input signs.
+//! converting large integers to floating point.
 
 {% for t in types(kind="integer", signed=true) %}
 import nibe_gpu::math::integer::arith::unsigned_abs_{{ t.name }};
@@ -19,27 +15,21 @@ import nibe_gpu::math::integer::division::div_floor_{{ t.name }};
 {% for t in types(kind="integer") %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
 {% set axes = ["x", "y", "z", "w"][:t.lanes] %}
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
 {%- endif %}
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 {%- if t.signed %}
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The greatest common divisor of `{{ t.min }}` and `0` is `{{ t.max + 1 }}`.
+/// Ignores input signs and returns an unsigned result.
 {%- else %}
 ///
-/// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder. In testing, this affected constants of
-/// `4294967168` or more used as the value being divided; values computed while
-/// the shader runs were not affected.
-/// This function uses remainder, but no wrong result has been observed for it.
+/// Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+/// which this function uses. No incorrect result has been observed for this function.
 /// See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 {%- endif %}
 ///
@@ -80,8 +70,7 @@ public fn gcd_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ u.wgsl }} {
 
 {% for t in types(kind="integer") %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
@@ -89,14 +78,10 @@ public fn gcd_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ u.wgsl }} {
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `{{ u.max }}`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 {%- if t.signed %}
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The least common multiple of `{{ t.min }}` and `1` is `{{ t.max + 1 }}`.
+/// Ignores input signs and returns an unsigned result.
 {%- endif %}
 ///
 {{ variant("lcm", type=t) }}
@@ -119,15 +104,18 @@ public fn lcm_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ u.wgsl }} {
 
 {% for t in types(kind="integer") %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
 {%- endif %}
 {%- if t.signed %}
 ///
-/// Requires `n` to be zero or positive in every component.
+{%- if t.lanes > 1 %}
+/// Requires `n >= 0` in every component.
+{%- else %}
+/// Requires `n >= 0`.
+{%- endif %}
 {%- endif %}
 ///
 {{ variant("isqrt", type=t) }}
@@ -157,7 +145,7 @@ public fn isqrt_{{ t.name }}(n: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {% for t in types(kind="integer") %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
 {% set axes = ["x", "y", "z", "w"][:t.lanes] %}
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 {%- if t.lanes > 1 %}
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
@@ -165,14 +153,7 @@ public fn isqrt_{{ t.name }}(n: {{ t.wgsl }}) -> {{ t.wgsl }} {
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-{%- if t.signed %}
-/// If the power does not fit in `{{ t.scalar or t.name }}`, it wraps modulo 2^32,
-/// interpreted as a signed two's-complement value in `{{ t.min }}..={{ t.max }}`.
-/// For example, `2` to the power `31` returns `{{ t.min }}`.
-{%- else %}
-/// If the power exceeds `{{ t.max }}`, returns its remainder after division by
-/// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
-{%- endif %}
+/// Wraps on overflow.
 ///
 {{ variant("ipow", type=t) }}
 @must_use
@@ -209,20 +190,17 @@ public fn ipow_{{ t.name }}(base: {{ t.wgsl }}, exponent: {{ u.wgsl }}) -> {{ t.
 
 {% for t in types(kind="integer") %}
 {% set thresholds = [10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000] %}
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
 {%- endif %}
 ///
 {%- if t.signed %}
-/// Returns `0` for zero and negative inputs, whose real logarithms are undefined.
+/// Returns `0` for `n <= 0`.
 {%- else %}
-/// Returns `0` for zero, whose logarithm is undefined.
+/// Returns `0` for `n == 0`.
 {%- endif %}
-///
-/// Uses no loop.
 ///
 {{ variant("ilog10", type=t) }}
 @must_use

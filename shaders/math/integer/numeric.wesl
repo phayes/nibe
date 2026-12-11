@@ -4,11 +4,7 @@
 //! (`ilog10`) for integers.
 //!
 //! These functions use integer arithmetic, avoiding the loss of precision from
-//! converting large integers to floating point. Results are exact within each
-//! function's input requirements and rounding rules; `lcm` and `ipow` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow)
-//! when the result is too large to fit.
-//!
-//! `gcd` and `lcm` ignore input signs.
+//! converting large integers to floating point.
 
 import nibe_gpu::math::integer::arith::unsigned_abs_i32;
 
@@ -26,15 +22,12 @@ import nibe_gpu::math::integer::division::div_floor_vec3u;
 
 import nibe_gpu::math::integer::division::div_floor_vec4u;
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family gcd
 /// @variant type=i32
@@ -42,17 +35,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return gcd_u32(unsigned_abs_i32(a), unsigned_abs_i32(b));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder. In testing, this affected constants of
-/// `4294967168` or more used as the value being divided; values computed while
-/// the shader runs were not affected.
-/// This function uses remainder, but no wrong result has been observed for it.
+/// Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+/// which this function uses. No incorrect result has been observed for this function.
 /// See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 ///
 /// @family gcd
@@ -79,17 +68,14 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return larger;
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family gcd
 /// @variant type=vec2i
@@ -97,19 +83,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return gcd_vec2u(unsigned_abs_vec2i(a), unsigned_abs_vec2i(b));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder. In testing, this affected constants of
-/// `4294967168` or more used as the value being divided; values computed while
-/// the shader runs were not affected.
-/// This function uses remainder, but no wrong result has been observed for it.
+/// Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+/// which this function uses. No incorrect result has been observed for this function.
 /// See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 ///
 /// @family gcd
@@ -118,17 +100,14 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return vec2u(gcd_u32(a.x, b.x), gcd_u32(a.y, b.y));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family gcd
 /// @variant type=vec3i
@@ -136,19 +115,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return gcd_vec3u(unsigned_abs_vec3i(a), unsigned_abs_vec3i(b));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder. In testing, this affected constants of
-/// `4294967168` or more used as the value being divided; values computed while
-/// the shader runs were not affected.
-/// This function uses remainder, but no wrong result has been observed for it.
+/// Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+/// which this function uses. No incorrect result has been observed for this function.
 /// See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 ///
 /// @family gcd
@@ -157,17 +132,14 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return vec3u(gcd_u32(a.x, b.x), gcd_u32(a.y, b.y), gcd_u32(a.z, b.z));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family gcd
 /// @variant type=vec4i
@@ -175,19 +147,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return gcd_vec4u(unsigned_abs_vec4i(a), unsigned_abs_vec4i(b));
 }
 
-/// Returns the greatest common divisor of `a` and `b`: the largest positive
-/// integer that divides both without a remainder, with zero handled as below.
+/// Returns the greatest common divisor of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
-/// If either input is `0`, returns the absolute value of the other input.
+/// If either input is `0`, returns the magnitude of the other.
 /// Returns `0` when both inputs are `0`.
 ///
-/// Known issue: on Metal on Apple Silicon, Apple's shader compiler can produce
-/// incorrect results for `u32` remainder. In testing, this affected constants of
-/// `4294967168` or more used as the value being divided; values computed while
-/// the shader runs were not affected.
-/// This function uses remainder, but no wrong result has been observed for it.
+/// Known issue: Metal on Apple Silicon can miscompile unsigned remainder,
+/// which this function uses. No incorrect result has been observed for this function.
 /// See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-silicon).
 ///
 /// @family gcd
@@ -196,18 +164,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return vec4u(gcd_u32(a.x, b.x), gcd_u32(a.y, b.y), gcd_u32(a.z, b.z), gcd_u32(a.w, b.w));
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The least common multiple of `-2147483648` and `1` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family lcm
 /// @variant type=i32
@@ -215,14 +178,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return lcm_u32(unsigned_abs_i32(a), unsigned_abs_i32(b));
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
 /// @family lcm
 /// @variant type=u32
@@ -237,20 +197,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return div_floor_u32(a, max(gcd_u32(a, b), 1u)) * b;
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The least common multiple of `-2147483648` and `1` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family lcm
 /// @variant type=vec2i
@@ -258,16 +213,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return lcm_vec2u(unsigned_abs_vec2i(a), unsigned_abs_vec2i(b));
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
 /// @family lcm
 /// @variant type=vec2u
@@ -282,20 +234,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return div_floor_vec2u(a, max(gcd_vec2u(a, b), vec2u(1u))) * b;
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The least common multiple of `-2147483648` and `1` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family lcm
 /// @variant type=vec3i
@@ -303,16 +250,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return lcm_vec3u(unsigned_abs_vec3i(a), unsigned_abs_vec3i(b));
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
 /// @family lcm
 /// @variant type=vec3u
@@ -327,20 +271,15 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return div_floor_vec3u(a, max(gcd_vec3u(a, b), vec3u(1u))) * b;
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
-/// Ignores the signs of both inputs and returns a nonnegative result.
-///
-/// The least common multiple of `-2147483648` and `1` is `2147483648`.
+/// Ignores input signs and returns an unsigned result.
 ///
 /// @family lcm
 /// @variant type=vec4i
@@ -348,16 +287,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return lcm_vec4u(unsigned_abs_vec4i(a), unsigned_abs_vec4i(b));
 }
 
-/// Returns the least common multiple of `a` and `b`: the smallest positive
-/// integer divisible by both, with zero and overflow handled as below.
+/// Returns the least common multiple of `a` and `b`.
 ///
 /// Works on each component separately.
 ///
 /// If either input is `0`, returns `0`.
 ///
-/// If the true multiple exceeds `4294967295`, returns its remainder after division
-/// by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
-/// `65536` and `65537` is `4295032832`, so the returned value is `65536`.
+/// Wraps on overflow.
 ///
 /// @family lcm
 /// @variant type=vec4u
@@ -372,10 +308,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return div_floor_vec4u(a, max(gcd_vec4u(a, b), vec4u(1u))) * b;
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
-/// Requires `n` to be zero or positive in every component.
+/// Requires `n >= 0`.
 ///
 /// @family isqrt
 /// @variant type=i32
@@ -383,8 +318,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<i32>(isqrt_u32(bitcast<u32>(n)));
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// @family isqrt
 /// @variant type=u32
@@ -405,12 +339,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return root;
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
-/// Requires `n` to be zero or positive in every component.
+/// Requires `n >= 0` in every component.
 ///
 /// @family isqrt
 /// @variant type=vec2i
@@ -418,8 +351,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec2i>(isqrt_vec2u(bitcast<vec2u>(n)));
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
@@ -442,12 +374,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return root;
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
-/// Requires `n` to be zero or positive in every component.
+/// Requires `n >= 0` in every component.
 ///
 /// @family isqrt
 /// @variant type=vec3i
@@ -455,8 +386,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec3i>(isqrt_vec3u(bitcast<vec3u>(n)));
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
@@ -479,12 +409,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return root;
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
-/// Requires `n` to be zero or positive in every component.
+/// Requires `n >= 0` in every component.
 ///
 /// @family isqrt
 /// @variant type=vec4i
@@ -492,8 +421,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec4i>(isqrt_vec4u(bitcast<vec4u>(n)));
 }
 
-/// Returns the square root of `n` rounded down to an integer: the largest
-/// integer whose square is at most `n`. The result is exact.
+/// Returns the square root of `n` rounded down to an integer.
 ///
 /// Works on each component separately.
 ///
@@ -516,13 +444,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return root;
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power does not fit in `i32`, it wraps modulo 2^32,
-/// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-/// For example, `2` to the power `31` returns `-2147483648`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=i32
@@ -532,12 +458,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<i32>(ipow_u32(bitcast<u32>(base), exponent));
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power exceeds `4294967295`, returns its remainder after division by
-/// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=u32
@@ -559,15 +484,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return result;
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power does not fit in `i32`, it wraps modulo 2^32,
-/// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-/// For example, `2` to the power `31` returns `-2147483648`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec2i
@@ -577,14 +500,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec2i>(ipow_vec2u(bitcast<vec2u>(base), exponent));
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power exceeds `4294967295`, returns its remainder after division by
-/// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec2u
@@ -592,15 +514,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return vec2u(ipow_u32(base.x, exponent.x), ipow_u32(base.y, exponent.y));
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power does not fit in `i32`, it wraps modulo 2^32,
-/// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-/// For example, `2` to the power `31` returns `-2147483648`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec3i
@@ -610,14 +530,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec3i>(ipow_vec3u(bitcast<vec3u>(base), exponent));
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power exceeds `4294967295`, returns its remainder after division by
-/// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec3u
@@ -629,15 +548,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         );
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power does not fit in `i32`, it wraps modulo 2^32,
-/// interpreted as a signed two's-complement value in `-2147483648..=2147483647`.
-/// For example, `2` to the power `31` returns `-2147483648`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec4i
@@ -647,14 +564,13 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
     return bitcast<vec4i>(ipow_vec4u(bitcast<vec4u>(base), exponent));
 }
 
-/// Returns `base` raised to the unsigned whole-number power `exponent`.
+/// Returns `base` raised to `exponent`.
 ///
 /// Raises each component of `base` to the matching component of `exponent`.
 ///
 /// Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 ///
-/// If the power exceeds `4294967295`, returns its remainder after division by
-/// 2^32 (wrapping modulo 2^32). For example, `2` to the power `32` returns `0`.
+/// Wraps on overflow.
 ///
 /// @family ipow
 /// @variant type=vec4u
@@ -667,12 +583,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         );
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
-/// Returns `0` for zero and negative inputs, whose real logarithms are undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n <= 0`.
 ///
 /// @family ilog10
 /// @variant type=i32
@@ -685,12 +598,9 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(0i, 1i, n >= 1000000000i);
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
-/// Returns `0` for zero, whose logarithm is undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n == 0`.
 ///
 /// @family ilog10
 /// @variant type=u32
@@ -703,14 +613,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(0u, 1u, n >= 1000000000u);
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero and negative inputs, whose real logarithms are undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n <= 0`.
 ///
 /// @family ilog10
 /// @variant type=vec2i
@@ -728,14 +635,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(vec2i(0i), vec2i(1i), n >= vec2i(1000000000i));
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero, whose logarithm is undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n == 0`.
 ///
 /// @family ilog10
 /// @variant type=vec2u
@@ -753,14 +657,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(vec2u(0u), vec2u(1u), n >= vec2u(1000000000u));
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero and negative inputs, whose real logarithms are undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n <= 0`.
 ///
 /// @family ilog10
 /// @variant type=vec3i
@@ -778,14 +679,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(vec3i(0i), vec3i(1i), n >= vec3i(1000000000i));
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero, whose logarithm is undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n == 0`.
 ///
 /// @family ilog10
 /// @variant type=vec3u
@@ -803,14 +701,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(vec3u(0u), vec3u(1u), n >= vec3u(1000000000u));
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero and negative inputs, whose real logarithms are undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n <= 0`.
 ///
 /// @family ilog10
 /// @variant type=vec4i
@@ -828,14 +723,11 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
         + select(vec4i(0i), vec4i(1i), n >= vec4i(1000000000i));
 }
 
-/// For positive `n`, returns its base-10 logarithm rounded down: one less than
-/// its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
+/// Returns the base-10 logarithm of positive `n`, rounded down.
 ///
 /// Works on each component separately.
 ///
-/// Returns `0` for zero, whose logarithm is undefined.
-///
-/// Uses no loop.
+/// Returns `0` for `n == 0`.
 ///
 /// @family ilog10
 /// @variant type=vec4u
