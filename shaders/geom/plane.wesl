@@ -72,7 +72,7 @@ public struct Plane_vec3f {
 /// Signed distances are positive on that side. Swapping two points reverses
 /// the normal and the signs of the distances.
 ///
-/// If twice the triangle's area is below $`2^{-51}`$ (about 4.4e-16), returns
+/// If twice the triangle's area is below 2^-51, returns
 /// zero for both the normal and offset. This includes repeated points and
 /// points on a straight line, which cannot define a unique plane.
 ///
@@ -92,7 +92,7 @@ public struct Plane_vec3f {
 /// ULP (steps between representable values).
 ///
 /// Returns `plane` unchanged if the normal's computed squared length is below
-/// $`2^{-102}`$ (about 1.97e-31), corresponding to a length below $`2^{-51}`$.
+/// 2^-102, corresponding to a length below 2^-51.
 /// This includes zero normals. With a zero normal, the value
 /// `dot(normal, p) + offset` is `offset` at every point.
 ///
@@ -143,14 +143,14 @@ public struct Plane_vec3f {
 /// within rounding. After scaling or shearing, call [`plane_normalize_vec3f`]
 /// on the result to measure distances in position units.
 ///
-/// Requires `abs(determinant(linear))` of at least $`2^{-40}`$, about 9.1e-13,
+/// Requires `abs(determinant(linear))` of at least 2^-40,
 /// so that the scaled result stays representable and keeps its sides. As
 /// `linear` nears a singular matrix, the result loses relative accuracy, and
 /// rounding can give the determinant the wrong sign, so that the result comes
 /// back with its sides swapped.
 ///
 /// Requires entries of `linear` and components of `plane.normal`,
-/// `plane.offset` and `translation` no larger than $`2^{20}`$, about 1e6, in
+/// `plane.offset` and `translation` no larger than 2^20 in
 /// magnitude, so that products of four of them stay finite.
 ///
 /// @family plane_transform
@@ -201,9 +201,9 @@ public fn plane_transform_vec3f(
 ///
 /// To measure distances in local units after scaling or shearing, call
 /// [`plane_normalize_vec3f`] on the result. This works when the result's
-/// normal is at least $`2^{-51}`$ long, the cutoff of `plane_normalize_vec3f`.
+/// normal is at least 2^-51 long, the cutoff of `plane_normalize_vec3f`.
 /// A shorter normal, such as the zero normal from a singular `linear` or one
-/// from a scale near $`2^{-60}`$, comes back unchanged, still measuring in
+/// from a scale near 2^-60, comes back unchanged, still measuring in
 /// the plane's original units.
 ///
 /// A frustum from
@@ -259,7 +259,7 @@ public fn plane_to_local_vec3f(
 ///   is parallel and off the plane, or `t_min > t_max`.
 ///
 /// A ray counts as parallel when the magnitude of the computed
-/// `dot(plane.normal, direction)` is below $`2^{-126}`$. It then counts as
+/// `dot(plane.normal, direction)` is below 2^-126. It then counts as
 /// lying in the plane only if
 /// [`plane_signed_distance_vec3f(plane, origin)`](nibe_gpu::geom::plane::plane_signed_distance_vec3f)
 /// is exactly zero. Rounding can turn a crossing near either endpoint into

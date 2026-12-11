@@ -91,7 +91,7 @@ public struct OnlineMoments_f32 {
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -138,7 +138,7 @@ public fn online_moments_push_f32(moments: OnlineMoments_f32, value: f32) -> Onl
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -275,7 +275,7 @@ public struct OnlineMoments_vec2f {
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -327,7 +327,7 @@ public fn online_moments_push_vec2f(
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -471,7 +471,7 @@ public struct OnlineMoments_vec3f {
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -523,7 +523,7 @@ public fn online_moments_push_vec3f(
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -667,7 +667,7 @@ public struct OnlineMoments_vec4f {
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
@@ -719,7 +719,7 @@ public fn online_moments_push_vec4f(
 ///   power of the spread.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and

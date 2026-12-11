@@ -299,7 +299,7 @@ within a few ULP of length 1.
 
 At the centre the gradient is undefined, and the result's gradient is
 zero. This also happens for points closer to the centre than about
-4.4e-16, the threshold of
+$`4.4 \times 10^{-16}`$, the threshold of
 [`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
 
 <div class="nibe-variants" data-family="sdf_circle_grad" data-axes="type">
@@ -337,9 +337,9 @@ points away from that point, and inside it points towards it.
 
 Within the rounding, the gradient points away from the nearest point of
 the box with half extents `half_extents - radius`. When `point` lies
-outside that box by less than about 4.4e-16, the threshold of
+outside that box by less than about $`4.4 \times 10^{-16}`$, the threshold of
 [`normalize_or`](math.md#math-vector--fn-family-normalize_or), the result uses
-the normal of the nearest face instead, as it does inside. With zero radius, this happens within about 4.4e-16
+the normal of the nearest face instead, as it does inside. With zero radius, this happens within about $`4.4 \times 10^{-16}`$
 of the surface.
 
 <div class="nibe-variants" data-family="sdf_rounded_box_grad" data-axes="type">
@@ -634,7 +634,7 @@ within a few ULP of length 1.
 
 At the centre the gradient is undefined, and the result's gradient is
 zero. This also happens for points closer to the centre than about
-4.4e-16, the threshold of
+$`4.4 \times 10^{-16}`$, the threshold of
 [`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
 
 <div class="nibe-variants" data-family="sdf_sphere_grad" data-axes="type">
@@ -1635,7 +1635,7 @@ of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
 
 The sector is chosen from `point`'s angle as computed by
 [`complex_arg`](math.md#math-complex--fn-complex_arg) from
-`math::complex`, whose error WGSL bounds to about 2.5e-4 radians.
+`math::complex`, whose error WGSL bounds to about $`2.5 \times 10^{-4}`$ radians.
 A point that close to a sector boundary may be assigned to a neighbouring
 sector, or, when sectors are narrower than that angle, to one several
 sectors away. Its `local` coordinates are then outside sector 0 by up to

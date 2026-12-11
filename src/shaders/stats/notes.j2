@@ -9,6 +9,6 @@
 {% macro count_limits() -%}
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 {%- endmacro %}

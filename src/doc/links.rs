@@ -86,7 +86,7 @@ pub fn find(text: &str) -> (Vec<SymbolLink>, Vec<Malformed>) {
 }
 
 /// The Markdown extensions mdBook enables, so links parse as they do in the book.
-fn options() -> Options {
+pub fn options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_STRIKETHROUGH

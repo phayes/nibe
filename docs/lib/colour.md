@@ -45,7 +45,7 @@ must be within the finite `f32` range. A bright `lit` on a very dark
 `base` with a large `steps` can break that.
 
 Apart from the choice of level, each component of the result whose
-magnitude is at least 2^-126 (a normal `f32`) has a relative error of at
+magnitude is at least $`2^{-126}`$ (a normal `f32`) has a relative error of at
 most `1e-6`.
 
 <div class="nibe-variants" data-family="band_lighting" data-axes="type">
@@ -126,10 +126,10 @@ rgb \cdot \frac{new\_average}{average}
 ```
 
 Requires each component of `average` to be positive, and a result within
-the finite `f32` range. Extreme inputs can break that: `average` of 2^-60
-with `rgb` and `new_average` of 2^60 overflows.
+the finite `f32` range. Extreme inputs can break that: `average` of $`2^{-60}`$
+with `rgb` and `new_average` of $`2^{60}`$ overflows.
 
-Each component of the result whose magnitude is at least 2^-126 (a normal
+Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 `f32`) has a relative error of at most `4e-7`. Smaller results, such as
 those of the reverse of the example above, may lose precision or become
 zero.
@@ -176,7 +176,7 @@ positive, and a result within the finite `f32` range. `rgb` may be black,
 which returns black.
 
 For colours with nonnegative components and `amount` in [0, 1], each
-component of the result whose magnitude is at least 2^-126 (a normal
+component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 `f32`) has a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tint_preserve_luminance" data-axes="type">
@@ -889,7 +889,7 @@ colour-managed ACES pipeline.
 
 Requires nonnegative inputs.
 
-Each mapped value whose magnitude is at least 2^-126 (a normal `f32`) has
+Each mapped value whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has
 a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tone_map_aces_narkowicz" data-axes="type">
@@ -1036,7 +1036,7 @@ scaled it by `2`.
 
 Requires nonnegative inputs and a positive `white`.
 
-Each mapped value whose magnitude is at least 2^-126 (a normal `f32`) has
+Each mapped value whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has
 a relative error of at most `4e-6`.
 
 <div class="nibe-variants" data-family="tone_map_hable" data-axes="type">
@@ -1103,7 +1103,7 @@ reaching it, up to rounding. To make a chosen value map to `1`, use
 
 Requires nonnegative inputs.
 
-Each mapped value whose magnitude is at least 2^-126 (a normal `f32`) has
+Each mapped value whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has
 a relative error of at most `1e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard" data-axes="type">
@@ -1178,9 +1178,9 @@ shown as full brightness. As `white` grows, the curve approaches
 
 Requires nonnegative inputs and a positive `white`. Each input divided by
 `white * white` must be within the finite `f32` range. Any `white` of at
-least 2^-30 meets that for every supported input.
+least $`2^{-30}`$ meets that for every supported input.
 
-Each mapped value whose magnitude is at least 2^-126 (a normal `f32`) has
+Each mapped value whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has
 a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard_extended" data-axes="type">
@@ -1257,10 +1257,10 @@ result is not clamped: brighter colours, and saturated colours below
 
 Requires nonnegative components and a positive `white`. The luminance
 divided by `white * white`, and the result, must be within the finite
-`f32` range. Any `white` of at least 2^-30 meets that for every supported
+`f32` range. Any `white` of at least $`2^{-30}`$ meets that for every supported
 input.
 
-Each component of the result whose magnitude is at least 2^-126 (a normal
+Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 `f32`) has a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard_extended_luminance" data-axes="type">
@@ -1314,7 +1314,7 @@ a blue component of about `5.8`. Black maps to black.
 
 Requires nonnegative components.
 
-Each component of the result whose magnitude is at least 2^-126 (a normal
+Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 `f32`) has a relative error of at most `1e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard_luminance" data-axes="type">

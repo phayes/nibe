@@ -106,7 +106,7 @@ Fields:
 
 - `total: u32`
 
-  The sum of every lane's `count`, modulo 2^32. The same on every lane;
+  The sum of every lane's `count`, modulo $`2^{32}`$. The same on every lane;
   WGSL treats it as potentially nonuniform.
 
 </div>
@@ -128,11 +128,11 @@ The caller must:
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass a `count` of `0` from inactive lanes;
-- keep the sum of all `count` values below 2^32.
+- keep the sum of all `count` values below $`2^{32}`$.
 
 The ranges of lanes with a nonzero `count` don't overlap and together cover `0`
 up to, but not including, `total` exactly. Inactive lanes get an empty range
-with `offset` at most `total`. If the sum reaches 2^32, this is not detected:
+with `offset` at most `total`. If the sum reaches $`2^{32}`$, this is not detected:
 `total` and the offsets wrap and ranges may overlap.
 
 There is no ordering guarantee: offsets need not follow `ctx.index`, and there
@@ -179,7 +179,7 @@ The caller must:
 - call from every lane, in workgroup-uniform control flow and in the same order;
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass a `count` of `0` from inactive lanes;
-- keep the sum of all `count` values below 2^32.
+- keep the sum of all `count` values below $`2^{32}`$.
 
 Each lane's `offset` is the sum of `count` over every lane before it:
 
@@ -188,8 +188,8 @@ Each lane's `offset` is the sum of `count` over every lane before it:
 - It doubles as an exclusive [prefix sum](https://en.wikipedia.org/wiki/Prefix_sum) with its total. Passing `0` or `1` per
   lane packs the lanes that pass `1` in their original order.
 
-If the sum reaches 2^32, this is not detected: `total` and the offsets wrap
-modulo 2^32, and ranges overlap.
+If the sum reaches $`2^{32}`$, this is not detected: `total` and the offsets wrap
+modulo $`2^{32}`$, and ranges overlap.
 
 `offset` may differ between lanes. `total` is the same on every lane. To
 establish workgroup uniformity, publish it with
@@ -1349,7 +1349,7 @@ Invocation-local; compute stage only.
 - Claiming leaves [`histogram_read`](collectives.md#collectives-raw-histogram--fn-histogram_read)'s results unchanged.
 - The first `count` claims of a bin return each slot from `start` up to
   `start + count - 1` exactly once. Further claims keep counting up, into the
-  next bins' ranges and past the total, wrapping modulo 2^32.
+  next bins' ranges and past the total, wrapping modulo $`2^{32}`$.
 - A `bin` of `h.bins` or more claims nothing and returns the number of counted
   adds.
 
@@ -1467,9 +1467,9 @@ words are used again. Other collectives may run between reads.
   the number of adds to smaller bins.
 - `h.bins` or more: `count` is `0` and `start` is the number of counted adds.
 
-Both fields wrap modulo 2^32. `count` is exact while its bin receives fewer
-than 2^32 adds; `start` is exact while the bins it covers receive fewer than
-2^32 adds in all.
+Both fields wrap modulo $`2^{32}`$. `count` is exact while its bin receives fewer
+than $`2^{32}`$ adds; `start` is exact while the bins it covers receive fewer than
+$`2^{32}`$ adds in all.
 
 <div class="nibe-variants" data-family="histogram_read" data-axes="">
 
@@ -3672,7 +3672,7 @@ public fn reduce_product_i32(value: i32, ctx: WorkgroupContext) -> i32
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass `1i` from lanes with no data to contribute; they must still call.
 
-Integer products wrap modulo 2^32.
+Integer products wrap modulo $`2^{32}`$.
 
 </div>
 
@@ -3692,7 +3692,7 @@ public fn reduce_product_u32(value: u32, ctx: WorkgroupContext) -> u32
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass `1u` from lanes with no data to contribute; they must still call.
 
-Integer products wrap modulo 2^32.
+Integer products wrap modulo $`2^{32}`$.
 
 </div>
 
@@ -3761,7 +3761,7 @@ public fn reduce_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass `0i` from lanes with no data to contribute; they must still call.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
@@ -3788,7 +3788,7 @@ public fn reduce_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass `0u` from lanes with no data to contribute; they must still call.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses two 4-byte workgroup variables per entry point,
 which count as 16 bytes each toward the device's workgroup storage limit.
@@ -3851,7 +3851,7 @@ public fn reduce_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -3881,7 +3881,7 @@ public fn reduce_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -3945,7 +3945,7 @@ public fn reduce_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -3975,7 +3975,7 @@ public fn reduce_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -4039,7 +4039,7 @@ public fn reduce_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -4069,7 +4069,7 @@ public fn reduce_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
 Combines each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 With `subgroups`, also uses a 4-byte and a 16-byte workgroup variable per
 entry point, which count as 16 bytes each toward the device's workgroup
@@ -4136,7 +4136,7 @@ Floating-point results are order-dependent and may lose precision;
 no fixed error bound is promised.
 
 `sum` combines the lanes' `value` in the same order as `reduce_sum`.
-`count` wraps modulo 2^32 and is bit-identical to `reduce_sum` of `count`.
+`count` wraps modulo $`2^{32}`$ and is bit-identical to `reduce_sum` of `count`.
 
 The `subgroups` feature changes the order in which values are combined, so
 `sum` may differ between settings.
@@ -4160,7 +4160,7 @@ public fn reduce_sum_count_i32(value: i32, count: u32, ctx: WorkgroupContext) ->
 - pass `0i` as `value` and `0u` as `count` from lanes with no data to
   contribute; they must still call.
 
-Integer sums wrap modulo 2^32, as does `count`.
+Integer sums wrap modulo $`2^{32}`$, as does `count`.
 
 `sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
 
@@ -4183,7 +4183,7 @@ public fn reduce_sum_count_u32(value: u32, count: u32, ctx: WorkgroupContext) ->
 - pass `0u` as `value` and `0u` as `count` from lanes with no data to
   contribute; they must still call.
 
-Integer sums wrap modulo 2^32, as does `count`.
+Integer sums wrap modulo $`2^{32}`$, as does `count`.
 
 `sum` and `count` are bit-identical to `reduce_sum` of `value` and of `count`.
 
@@ -4334,11 +4334,11 @@ Fields:
 - `through: u32`
 
   The sum over this lane and every lane before it in `ctx.index` order,
-  modulo 2^32.
+  modulo $`2^{32}`$.
 
 - `total: u32`
 
-  The sum over every lane, modulo 2^32. The same on every lane; WGSL
+  The sum over every lane, modulo $`2^{32}`$. The same on every lane; WGSL
   treats it as potentially nonuniform.
 
 </div>
@@ -5132,7 +5132,7 @@ public fn exclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 - pass `0i` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0i`.
 
@@ -5159,7 +5159,7 @@ public fn exclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 - pass `0u` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `0u`.
 
@@ -5221,7 +5221,7 @@ public fn exclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2i(0i)`.
 
@@ -5250,7 +5250,7 @@ public fn exclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec2u(0u)`.
 
@@ -5312,7 +5312,7 @@ public fn exclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3i(0i)`.
 
@@ -5341,7 +5341,7 @@ public fn exclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec3u(0u)`.
 
@@ -5403,7 +5403,7 @@ public fn exclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4i(0i)`.
 
@@ -5432,7 +5432,7 @@ public fn exclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Lane `0`, and the only lane of a one-invocation workgroup, receive `vec4u(0u)`.
 
@@ -6187,7 +6187,7 @@ public fn inclusive_scan_sum_i32(value: i32, ctx: WorkgroupContext) -> i32
 - pass `0i` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6212,7 +6212,7 @@ public fn inclusive_scan_sum_u32(value: u32, ctx: WorkgroupContext) -> u32
 - pass `0u` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6270,7 +6270,7 @@ public fn inclusive_scan_sum_vec2i(value: vec2i, ctx: WorkgroupContext) -> vec2i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6297,7 +6297,7 @@ public fn inclusive_scan_sum_vec2u(value: vec2u, ctx: WorkgroupContext) -> vec2u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6355,7 +6355,7 @@ public fn inclusive_scan_sum_vec3i(value: vec3i, ctx: WorkgroupContext) -> vec3i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6382,7 +6382,7 @@ public fn inclusive_scan_sum_vec3u(value: vec3u, ctx: WorkgroupContext) -> vec3u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6440,7 +6440,7 @@ public fn inclusive_scan_sum_vec4i(value: vec4i, ctx: WorkgroupContext) -> vec4i
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6467,7 +6467,7 @@ public fn inclusive_scan_sum_vec4u(value: vec4u, ctx: WorkgroupContext) -> vec4u
 
 Scans each component separately.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 Successful computation requires at least `4 * WORKGROUP_SIZE` free ordinary scratch words.
 On exhaustion, records the shortfall without accessing the failed region.
@@ -6497,7 +6497,7 @@ The caller must:
 - pass `0u` from lanes with nothing to contribute; they still receive their
   own result.
 
-Sums wrap modulo 2^32. `through` may differ between lanes. `total` is the
+Sums wrap modulo $`2^{32}`$. `through` may differ between lanes. `total` is the
 same on every lane. To establish workgroup uniformity, publish it with
 [`broadcast_u32`](collectives.md#collectives-broadcast--fn-broadcast_u32) from
 `nibe_gpu::collectives::broadcast` before branching on it around more
@@ -7007,11 +7007,11 @@ Fields:
 
 - `through: u32`
 
-  The sum over this lane and every earlier lane of its segment, modulo 2^32.
+  The sum over this lane and every earlier lane of its segment, modulo $`2^{32}`$.
 
 - `total: u32`
 
-  The sum over every lane of this lane's segment, modulo 2^32.
+  The sum over every lane of this lane's segment, modulo $`2^{32}`$.
 
 </div>
 
@@ -7277,7 +7277,7 @@ public fn segmented_exclusive_scan_sum_i32(value: i32, starts_segment: bool, ctx
 - pass `0i` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 The first lane of each segment receives `0i`.
 
@@ -7300,7 +7300,7 @@ public fn segmented_exclusive_scan_sum_u32(value: u32, starts_segment: bool, ctx
 - pass `0u` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 The first lane of each segment receives `0u`.
 
@@ -7560,7 +7560,7 @@ public fn segmented_inclusive_scan_sum_i32(value: i32, starts_segment: bool, ctx
 - pass `0i` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 </div>
 
@@ -7581,7 +7581,7 @@ public fn segmented_inclusive_scan_sum_u32(value: u32, starts_segment: bool, ctx
 - pass `0u` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 </div>
 
@@ -7611,7 +7611,7 @@ The caller must:
 - pass `0u` from lanes with nothing to contribute; they still receive their
   own result.
 
-Sums wrap modulo 2^32. `through - value` is the sum before this lane, such
+Sums wrap modulo $`2^{32}`$. `through - value` is the sum before this lane, such
 as its offset within a row. `total` is the same on every lane of a segment.
 WGSL treats it as potentially nonuniform.
 
@@ -7893,7 +7893,7 @@ public fn segmented_reduce_sum_i32(value: i32, starts_segment: bool, ctx: Workgr
 - pass `0i` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 </div>
 
@@ -7914,7 +7914,7 @@ public fn segmented_reduce_sum_u32(value: u32, starts_segment: bool, ctx: Workgr
 - pass `0u` from lanes with nothing to contribute; they still
   receive their own result.
 
-Integer sums wrap modulo 2^32.
+Integer sums wrap modulo $`2^{32}`$.
 
 </div>
 

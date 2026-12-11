@@ -145,8 +145,8 @@ public const frustum_outside = 0xffffffffu;
 ///
 /// For a standard-depth perspective matrix, the far plane (`planes[5]`) loses
 /// accuracy as `far / near` grows: its distance from the camera has a relative
-/// error of about `far / near` times $`2^{-24}`$, about 0.4% at a ratio of
-/// $`2^{16}`$. Reversed-depth matrices do not have this loss.
+/// error of about `far / near` times 2^-24, about 0.4% at a ratio of
+/// 2^16. Reversed-depth matrices do not have this loss.
 ///
 /// @family frustum_from_matrix
 /// @variant type=vec3f
@@ -465,7 +465,7 @@ fn planes_meet(plane_a: Plane_vec3f, plane_b: Plane_vec3f, plane_c: Plane_vec3f)
 /// reported either way. Plane normals need not have unit length.
 ///
 /// Requires entries of `linear`, components of the plane normals, and the
-/// bounds of `box` no larger than $`2^{40}`$, about 1e12, in magnitude, so
+/// bounds of `box` no larger than 2^40 in magnitude, so
 /// that products of three of them stay finite.
 ///
 /// @family frustum_overlaps_oriented_box

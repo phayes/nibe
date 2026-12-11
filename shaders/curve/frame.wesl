@@ -56,7 +56,7 @@ const min_tangent_gap_squared = 9.5367431640625e-7;
 ///
 /// Falls back to the part of `r0` perpendicular to `t1`, normalized:
 ///
-/// - when `x1` is within 2^-51, about 4.4e-16, of `x0`;
+/// - when `x1` is within 2^-51 of `x0`;
 /// - when the first reflection takes `t0` to within 2^-10 of `t1`. This happens
 ///   only when the curve is sampled too coarsely.
 ///

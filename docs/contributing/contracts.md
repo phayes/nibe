@@ -20,7 +20,7 @@ Unless its documentation says otherwise, a Nibe function:
   infinities are outside the supported input domain of every floating-point
   parameter, and
 - follows the [library-wide floating-point rules](../known_issues.md#floating-point-behavior):
-  nonzero inputs and input differences from 2^-60 to 2^60 in magnitude are
+  nonzero inputs and input differences from $`2^{-60}`$ to $`2^{60}`$ in magnitude are
   supported, and subnormals may be treated as zero, and
 - may differ under [fast math](../known_issues.md#fast-math-on-metal) in the
   last few bits and in threshold choices within rounding.
@@ -28,7 +28,7 @@ Unless its documentation says otherwise, a Nibe function:
 Do not restate these defaults on each function: leave out lines such as
 “Invocation-local; available in all shader stages. Uses no shared resources.”,
 “Accepts any `value`.”, “NaNs and infinities are outside the supported
-input domain.”, a magnitude limit of 2^±60 or wider, and “Values below 2^-126
+input domain.”, a magnitude limit of $`2^{\pm 60}`$ or wider, and “Values below 2^-126
 may be flushed to zero.” Document a scope, stage
 restriction, resource, or precondition when a function departs from the
 default. When a parameter accepts every value but some values behave
@@ -262,7 +262,7 @@ sentinel keys of `encode_ordered`.
 #### Supported magnitudes
 
 Every function supports nonzero inputs, and nonzero differences between inputs,
-from 2^-60 to 2^60 in magnitude. In that range a product of two values stays
+from $`2^{-60}`$ to $`2^{60}`$ in magnitude. In that range a product of two values stays
 normal and a sum of a few such products stays finite. Check that your function
 meets this default, and document a limit only when it is narrower: typically a
 function that multiplies three or more inputs, such as a 3×3 determinant, or
@@ -272,7 +272,7 @@ which a point far from a nearly degenerate triangle can exceed.” State a wider
 range only when supporting it is the function's purpose, as for `hypot`.
 
 Describe how a function behaves when a computed value, such as a length or an
-area, falls below a threshold, even when that threshold is below 2^-60. Don't
+area, falls below a threshold, even when that threshold is below $`2^{-60}`$. Don't
 describe behavior that occurs only for inputs outside the default range.
 
 For bit encodings, distinguish properties of stored integer bit patterns from floating-point arithmetic on those patterns.

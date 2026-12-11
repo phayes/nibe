@@ -129,6 +129,44 @@ p.nibe-source {
     overflow-x: auto;
 }
 
+.nibe-number {
+    position: relative;
+    cursor: help;
+}
+
+.nibe-number:focus-visible {
+    outline: 2px solid var(--links, #20609f);
+    outline-offset: 2px;
+}
+
+.nibe-number-value {
+    display: none;
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 4px);
+    z-index: 10;
+    padding: 0.2em 0.5em;
+    border: 1px solid var(--table-border-color, #888);
+    border-radius: 4px;
+    background: var(--bg, white);
+    color: var(--fg, #222);
+    font-family: var(--mono-font, monospace);
+    font-size: 0.85em;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    overflow-wrap: anywhere;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.nibe-number:hover .nibe-number-value,
+.nibe-number:focus .nibe-number-value {
+    display: block;
+}
+
+.nibe-number.nibe-number-dismissed .nibe-number-value {
+    display: none;
+}
+
 .nibe-copy-field {
     position: fixed;
     left: -9999px;
@@ -136,7 +174,7 @@ p.nibe-source {
 }
 
 @media print {
-    .nibe-copy-name, .nibe-copy-status, .nibe-source, .nibe-source-link {
+    .nibe-copy-name, .nibe-copy-status, .nibe-source, .nibe-source-link, .nibe-number-value {
         display: none;
     }
 }

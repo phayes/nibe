@@ -6,7 +6,7 @@
 //! triangle's plane.
 //!
 //! [Collinear](https://en.wikipedia.org/wiki/Collinearity) corners have no circumcircle. A triangle whose computed doubled
-//! area is below 2^-63, about 1.1e-19, counts as degenerate, and the functions
+//! area is below 2^-63 counts as degenerate, and the functions
 //! use the smallest circle that contains the corners instead: its centre is
 //! the midpoint of a longest edge, and its radius is half that edge's length.
 //! This includes coincident corners. Every function applies this rule before
@@ -23,11 +23,11 @@ const min_doubled_area = 1.0842021724855044e-19;
 /// normal and their sums stay finite.
 {%- endmacro %}
 {% if t.lanes == 2 %}
-{% set centre_domain = domain("2^-42 to 2^40, about 2.3e-13 to 1.1e12,", "three") %}
+{% set centre_domain = domain("2^-42 to 2^40", "three") %}
 {% set radius_domain = centre_domain %}
 {% else %}
-{% set centre_domain = domain("2^-25 to 2^24, about 3.0e-8 to 1.7e7,", "five") %}
-{% set radius_domain = domain("2^-31 to 2^30, about 4.7e-10 to 1.1e9,", "four") %}
+{% set centre_domain = domain("2^-25 to 2^24", "five") %}
+{% set radius_domain = domain("2^-31 to 2^30", "four") %}
 {% endif %}
 
 // Returns the computed doubled area of the triangle with edge vectors `ab`

@@ -39,7 +39,7 @@ Results:
 - The result is the exponential distribution's inverse cumulative
   distribution function at $`p = (bits + 0.5) / 2^{32}`$, which is
   $`-\ln(1 - p) / \mathit{rate}`$. Larger `bits` give larger exact values.
-- The relative error is at most 2^-19 (about two parts in a million),
+- The relative error is at most $`2^{-19}`$ (about two parts in a million),
   including results near zero, when operations are evaluated in source order.
 - The result is always positive. For `rate = 1.0`, it ranges from about
   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
@@ -130,7 +130,7 @@ Results:
 
 - The result is from `0.0` to `1.0`. Zero `x` gives exactly `0.0`, and
   `rate * x` of 18 or more gives `1.0` or the `f32` just below it.
-- The relative error is at most 2^-19 (about two parts in a million),
+- The relative error is at most $`2^{-19}`$ (about two parts in a million),
   including results near zero where `1.0 - exp(-rate * x)` would lose all
   precision, when operations are evaluated in source order.
 
@@ -226,7 +226,7 @@ Results:
   when operations are evaluated in source order. It grows with
   `rate * x` because WGSL's `exp` is allowed more error for larger arguments.
 - The bound holds while the exact result and $`e^{-\mathit{rate} \cdot x}`$
-  are both at least 2^-126, the smallest normal `f32`. Beyond that, which
+  are both at least $`2^{-126}`$, the smallest normal `f32`. Beyond that, which
   happens once `rate * x` is above about 87, the result may lose accuracy or
   be zero.
 
@@ -307,7 +307,7 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 - The exact pair's distance from zero is at most `sqrt(48 * ln 2)`, about 5.768,
   so neither exact component is farther from zero than that; computed components
   can exceed it only by the error above. A true normal value is farther with
-  probability about 8e-9.
+  probability about $`8 \times 10^{-9}`$.
 - When the top 24 bits of `bits.x` are zero, both components are within about
   0.001 of zero.
 
@@ -349,7 +349,7 @@ distance to the far side, so that no sample is wasted beyond it.
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate * limit` at least 2^-60.
+- `rate * limit` at least $`2^{-60}`$.
 
 Results:
 
@@ -358,7 +358,7 @@ Results:
   $`-\ln(1 - p (1 - e^{-\mathit{rate} \cdot \mathit{limit}})) / \mathit{rate}`$.
   Larger `bits` give larger exact values.
 - The result is positive and never above `limit`.
-- The relative error is at most 2^-18 (about four parts in a million),
+- The relative error is at most $`2^{-18}`$ (about four parts in a million),
   including results near zero, when operations are evaluated in source
   order.
 - When `rate * limit` is small, the result is close to `p * limit`, an
@@ -458,13 +458,13 @@ $`p = (bits + 0.5) / 2^{32}`$, this function returns about `p`.
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate * limit` at least 2^-60.
+- `rate * limit` at least $`2^{-60}`$.
 - `x` from `0` to `limit`.
 
 Results:
 
 - The result is from `0.0` to `1.0`. Zero `x` gives exactly `0.0`.
-- The relative error is at most 2^-18 (about four parts in a million),
+- The relative error is at most $`2^{-18}`$ (about four parts in a million),
   including results near zero, when operations are evaluated in source
   order.
 - When `rate * limit` is small, the result is close to `x / limit`.
@@ -555,7 +555,7 @@ $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot 
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate * limit` at least 2^-60.
+- `rate * limit` at least $`2^{-60}`$.
 - `x` from `0` to `limit`. The density is zero outside that range, but
   this function does not return zero there.
 
@@ -567,7 +567,7 @@ Results:
   $`(4 + \mathit{rate} \cdot x) \cdot 2^{-21}`$ when operations are
   evaluated in source order.
 - The bound holds while the exact result and $`e^{-\mathit{rate} \cdot x}`$
-  are both at least 2^-126, the smallest normal `f32`. Beyond that, which
+  are both at least $`2^{-126}`$, the smallest normal `f32`. Beyond that, which
   happens once `rate * x` is above about 87, the result may lose accuracy or
   be zero.
 
@@ -661,10 +661,10 @@ Results:
 - Rounding can return `high` itself; for example, all-ones bits with `low = 1.0`
   and `high = 2.0` can give `2.0`. To exclude `high`, use
   `select(result, low, result == high)` or draw again.
-- Samples start from 2^24 evenly spaced positions in the range. After rounding to
+- Samples start from $`2^{24}`$ evenly spaced positions in the range. After rounding to
   `f32`, the results need not be equally likely or evenly spaced, particularly in
   narrow ranges, and in wide ranges many `f32` values never occur.
-- A subnormal endpoint (nonzero, smaller in magnitude than 2^-126) may be treated
+- A subnormal endpoint (nonzero, smaller in magnitude than $`2^{-126}`$) may be treated
   as zero, and the guarantees above then apply to zero: a subnormal `low` can give
   `0.0`. A zero result may have either sign.
 
@@ -735,7 +735,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/rand/pcg.wesl.j2" title="View the template src/shaders/rand/pcg.wesl.j2 on GitHub">Source</a></p>
 
 [PCG32](https://en.wikipedia.org/wiki/Permuted_congruential_generator) produces a repeatable sequence of values, matching the reference C and C++
-`pcg32` generator, with a period of 2^64 draws. Keep a [`Pcg32`](rand.md#rand-pcg--struct-pcg32) in a function-scope
+`pcg32` generator, with a period of $`2^{64}`$ draws. Keep a [`Pcg32`](rand.md#rand-pcg--struct-pcg32) in a function-scope
 `var` and pass `&rng` to draw or skip values.
 
 The same seed and stream always give the same sequence. For one or a few values
@@ -826,7 +826,7 @@ The cost grows with the number of bits in `steps`, at most 32 loop
 iterations. To give each
 invocation its own block of `count` values from one sequence, create the same
 generator in each and advance it by `index * count`, keeping that product below
-2^32.
+$`2^{32}`$.
 
 <div class="nibe-variants" data-family="pcg32_advance" data-axes="">
 
@@ -885,7 +885,7 @@ public fn pcg32_from_seed(seed: U64) -> Pcg32
 
 Returns a generator for `seed` on stream `stream`.
 
-- `seed` picks the starting point and `stream` picks one of 2^63 independent
+- `seed` picks the starting point and `stream` picks one of $`2^{63}`$ independent
   sequences. For a 32-bit value, pass
   [`u64_from_u32(value)`](math.md#math-integer-wide--fn-u64_from_u32) from
   `math::integer::wide`.
@@ -960,7 +960,7 @@ Returns a value in [0, 1) from `rng`, using one step.
 `rng` must point to a generator created by [`pcg32_from_seed`](rand.md#rand-pcg--fn-pcg32_from_seed) or
 [`pcg32_from_seed_stream`](rand.md#rand-pcg--fn-pcg32_from_seed_stream).
 
-The result is a multiple of 2^-24, and each of the 2^24 possible values is equally
+The result is a multiple of $`2^{-24}`$, and each of the $`2^{24}`$ possible values is equally
 likely. The largest is `0.99999994`.
 
 <div class="nibe-variants" data-family="pcg32_next_f32" data-axes="">
@@ -1656,7 +1656,7 @@ public fn fibonacci_sphere_vec3f(index: u32, count: u32) -> vec3f
 Component `x` is [`van_der_corput_f32(index)`](rand.md#rand-sequence--fn-van_der_corput_f32)
 and the others are the matching `radical_inverse_base*` results, with the same
 ranges, accuracy and periods.
-Component `x` repeats soonest, every 2^24 indices.
+Component `x` repeats soonest, every $`2^{24}`$ indices.
 
 <div class="nibe-variants" data-family="halton" data-axes="type">
 
@@ -1721,8 +1721,8 @@ Kronecker sequence that starts at `offset` and moves by `step` per index.
 
 - `step` and `offset` are fractions in 32-bit fixed point: `v` stands for
   `v / 2^32`.
-- The result is that fraction rounded down to a multiple of 2^-24, in [0, 1). The
-  sequence repeats after at most 2^32 indices.
+- The result is that fraction rounded down to a multiple of $`2^{-24}`$, in [0, 1). The
+  sequence repeats after at most $`2^{32}`$ indices.
 - Points spread evenly only for a good `step`, such as the golden ratio's
   fractional part. Vector components need unrelated steps. [`r1_f32`](rand.md#rand-sequence--fn-r1_f32) and
   [`r2_vec2f`](rand.md#rand-sequence--fn-r2_vec2f) use good steps.
@@ -1857,7 +1857,7 @@ Returns sample `index` of the base 3 van der Corput sequence: the base
 gives 1/3, and `index = 3` gives 1/9.
 
 - Only the lowest 20 base 3 digits of `index` are used, so the
-  sequence repeats every 3^20 = 3486784401 indices.
+  sequence repeats every $`3^{20}`$ = 3486784401 indices.
 - The result is in [0, 1), within 7 ULP (float spacings) of the exact mirrored
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
@@ -1890,7 +1890,7 @@ Returns sample `index` of the base 5 van der Corput sequence: the base
 gives 1/5, and `index = 5` gives 1/25.
 
 - Only the lowest 13 base 5 digits of `index` are used, so the
-  sequence repeats every 5^13 = 1220703125 indices.
+  sequence repeats every $`5^{13}`$ = 1220703125 indices.
 - The result is in [0, 1), within 7 ULP (float spacings) of the exact mirrored
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
@@ -1923,7 +1923,7 @@ Returns sample `index` of the base 7 van der Corput sequence: the base
 gives 1/7, and `index = 7` gives 1/49.
 
 - Only the lowest 11 base 7 digits of `index` are used, so the
-  sequence repeats every 7^11 = 1977326743 indices.
+  sequence repeats every $`7^{11}`$ = 1977326743 indices.
 - The result is in [0, 1), within 7 ULP (float spacings) of the exact mirrored
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
@@ -1955,9 +1955,9 @@ Returns sample `index` of the base 2 [van der Corput sequence](https://en.wikipe
 `index` mirrored after the binary point. For example, `6` (binary `110`) gives
 binary `0.011`, which is `0.375`.
 
-- The result is an exact multiple of 2^-24 in [0, 1).
-- Only the low 24 bits of `index` are used, so the sequence repeats every 2^24
-  indices. Indices below 2^24 give exact, distinct values.
+- The result is an exact multiple of $`2^{-24}`$ in [0, 1).
+- Only the low 24 bits of `index` are used, so the sequence repeats every $`2^{24}`$
+  indices. Indices below $`2^{24}`$ give exact, distinct values.
 
 <div class="nibe-variants" data-family="van_der_corput" data-axes="type">
 

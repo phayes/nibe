@@ -86,7 +86,7 @@ public struct OnlineStats_f32 {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` zero.
@@ -115,7 +115,7 @@ public struct OnlineStats_f32 {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all samples
@@ -206,7 +206,7 @@ public struct OnlineStats_vec2f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` zero.
@@ -238,7 +238,7 @@ public fn online_stats_push_vec2f(stats: OnlineStats_vec2f, value: vec2f) -> Onl
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all samples
@@ -338,7 +338,7 @@ public struct OnlineStats_vec3f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` zero.
@@ -370,7 +370,7 @@ public fn online_stats_push_vec3f(stats: OnlineStats_vec3f, value: vec3f) -> Onl
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all samples
@@ -470,7 +470,7 @@ public struct OnlineStats_vec4f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` zero.
@@ -502,7 +502,7 @@ public fn online_stats_push_vec4f(stats: OnlineStats_vec4f, value: vec4f) -> Onl
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all samples
@@ -603,7 +603,7 @@ public struct OnlineCovariance_f32 {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `comoment` zero.
@@ -639,7 +639,7 @@ public fn online_covariance_push_f32(
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all pairs
@@ -739,7 +739,7 @@ public struct OnlineCovariance_vec2f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `comoment` zero.
@@ -777,7 +777,7 @@ public fn online_covariance_push_vec2f(
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all pairs
@@ -883,7 +883,7 @@ public struct OnlineCovariance_vec3f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `comoment` zero.
@@ -921,7 +921,7 @@ public fn online_covariance_push_vec3f(
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all pairs
@@ -1027,7 +1027,7 @@ public struct OnlineCovariance_vec4f {
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `comoment` zero.
@@ -1065,7 +1065,7 @@ public fn online_covariance_push_vec4f(
 /// - Running `m2` or `comoment` sums within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// If either side is empty, returns the other unchanged. Otherwise, matches pushing all pairs

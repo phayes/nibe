@@ -194,13 +194,13 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Avoids the overflow and underflow of the textbook formula, which divides by
 /// |b|²: dividing by values near 1e20 or 1e-20 works.
 ///
-/// Requires nonzero `b` whose larger component magnitude is at most 2^124
-/// (about 2.1e37), components of `a` below 2^126 (about 8.5e37) in magnitude,
+/// Requires nonzero `b` whose larger component magnitude is at most 2^124,
+/// components of `a` below 2^126 in magnitude,
 /// and a quotient whose components are finite.
 ///
 /// Each component of the result is within a few ULP of |a| / |b| of the exact
-/// value when the larger component magnitude of `a` is zero or at least 2^-100
-/// (about 7.9e-31), and that of `b` is at least 2^-100. Below that, underflow
+/// value when the larger component magnitude of `a` is zero or at least
+/// 2^-100, and that of `b` is at least 2^-100. Below that, underflow
 /// can add error.
 ///
 /// @family complex_div
@@ -237,13 +237,13 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Avoids the overflow and underflow of the textbook formula, which divides by
 /// |b|²: dividing by values near 1e20 or 1e-20 works.
 ///
-/// Requires nonzero `b` whose larger component magnitude is at most 2^124
-/// (about 2.1e37), components of `a` below 2^126 (about 8.5e37) in magnitude,
+/// Requires nonzero `b` whose larger component magnitude is at most 2^124,
+/// components of `a` below 2^126 in magnitude,
 /// and a quotient whose components are finite.
 ///
 /// Each component of the result is within a few ULP of |a| / |b| of the exact
-/// value when the larger component magnitude of `a` is zero or at least 2^-100
-/// (about 7.9e-31), and that of `b` is at least 2^-100. Below that, underflow
+/// value when the larger component magnitude of `a` is zero or at least
+/// 2^-100, and that of `b` is at least 2^-100. Below that, underflow
 /// can add error.
 ///
 /// @family complex_div
@@ -287,13 +287,13 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Avoids the overflow and underflow of the textbook formula, which divides by
 /// |b|²: dividing by values near 1e20 or 1e-20 works.
 ///
-/// Requires nonzero `b` whose larger component magnitude is at most 2^124
-/// (about 2.1e37), components of `a` below 2^126 (about 8.5e37) in magnitude,
+/// Requires nonzero `b` whose larger component magnitude is at most 2^124,
+/// components of `a` below 2^126 in magnitude,
 /// and a quotient whose components are finite.
 ///
 /// Each component of the result is within a few ULP of |a| / |b| of the exact
-/// value when the larger component magnitude of `a` is zero or at least 2^-100
-/// (about 7.9e-31), and that of `b` is at least 2^-100. Below that, underflow
+/// value when the larger component magnitude of `a` is zero or at least
+/// 2^-100, and that of `b` is at least 2^-100. Below that, underflow
 /// can add error.
 ///
 /// @family complex_div
@@ -332,13 +332,13 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Avoids the overflow and underflow of the textbook formula, which divides by
 /// |b|²: dividing by values near 1e20 or 1e-20 works.
 ///
-/// Requires nonzero `b` whose larger component magnitude is at most 2^124
-/// (about 2.1e37), components of `a` below 2^126 (about 8.5e37) in magnitude,
+/// Requires nonzero `b` whose larger component magnitude is at most 2^124,
+/// components of `a` below 2^126 in magnitude,
 /// and a quotient whose components are finite.
 ///
 /// Each component of the result is within a few ULP of |a| / |b| of the exact
-/// value when the larger component magnitude of `a` is zero or at least 2^-100
-/// (about 7.9e-31), and that of `b` is at least 2^-100. Below that, underflow
+/// value when the larger component magnitude of `a` is zero or at least
+/// 2^-100, and that of `b` is at least 2^-100. Below that, underflow
 /// can add error.
 ///
 /// @family complex_div
@@ -552,8 +552,8 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 
 /// Returns the complex reciprocal `1 / z`.
 ///
-/// Requires `z` whose larger component magnitude is from 2^-100 to 2^124,
-/// about 7.9e-31 to 2.1e37. Each component of the result is within a few ULP
+/// Requires `z` whose larger component magnitude is from 2^-100 to 2^124.
+/// Each component of the result is within a few ULP
 /// of 1 / |z| of the exact value.
 @must_use public fn complex_recip(z: vec2f) -> vec2f {
     return complex_div_vec2f(vec2f(1.0, 0.0), z);
@@ -592,7 +592,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Returns the unit complex number at `angle` radians, `vec2f(cos(angle),
 /// sin(angle))`.
 ///
-/// WGSL bounds the error of `sin` and `cos` to 2^-11 (about 4.9e-4) for angles
+/// WGSL bounds the error of `sin` and `cos` to 2^-11 for angles
 /// from -π to π, and gives no bound outside that range.
 /// For the angles of a Fourier transform, [`complex_root_of_unity`]
 /// stays inside the bounded range for every input.

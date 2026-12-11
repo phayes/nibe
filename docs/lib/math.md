@@ -134,7 +134,7 @@ treated as either sign.
 
 The error is at most 4096 ULP of the angle between `z` and the nearest axis
 (at most π/4), which is the bound WGSL gives `atan`, plus a few multiples of
-2^-24 radians. That is at most about 2.5e-4 radians.
+$`2^{-24}`$ radians. That is at most about $`2.5 \times 10^{-4}`$ radians.
 
 <div class="nibe-variants" data-family="complex_arg" data-axes="">
 
@@ -235,15 +235,15 @@ each column.
 Returns the complex quotient `a / b`.
 
 Avoids the overflow and underflow of the textbook formula, which divides by
-|b|²: dividing by values near 1e20 or 1e-20 works.
+|b|²: dividing by values near $`1 \times 10^{20}`$ or $`1 \times 10^{-20}`$ works.
 
-Requires nonzero `b` whose larger component magnitude is at most 2^124
-(about 2.1e37), components of `a` below 2^126 (about 8.5e37) in magnitude,
+Requires nonzero `b` whose larger component magnitude is at most $`2^{124}`$,
+components of `a` below $`2^{126}`$ in magnitude,
 and a quotient whose components are finite.
 
 Each component of the result is within a few ULP of |a| / |b| of the exact
-value when the larger component magnitude of `a` is zero or at least 2^-100
-(about 7.9e-31), and that of `b` is at least 2^-100. Below that, underflow
+value when the larger component magnitude of `a` is zero or at least
+$`2^{-100}`$, and that of `b` is at least $`2^{-100}`$. Below that, underflow
 can add error.
 
 <div class="nibe-variants" data-family="complex_div" data-axes="type">
@@ -383,7 +383,7 @@ Returns [`e`](math.md#math-consts--const-e) raised to the complex power `z`:
 
 Requires `z.x` no larger than 88, so that `exp(z.x)` stays finite. For
 `z.x` from -87 to 88 and `z.y` from -π to π, each component is within about
-2^-10 times `exp(z.x)` of the exact value, from WGSL's bounds for `exp`,
+$`2^{-10}`$ times `exp(z.x)` of the exact value, from WGSL's bounds for `exp`,
 `sin` and `cos`; outside those ranges there is no bound.
 
 <div class="nibe-variants" data-family="complex_exp" data-axes="">
@@ -412,7 +412,7 @@ public fn complex_exp(z: vec2f) -> vec2f
 Returns the unit complex number at `angle` radians, `vec2f(cos(angle),
 sin(angle))`.
 
-WGSL bounds the error of `sin` and `cos` to 2^-11 (about 4.9e-4) for angles
+WGSL bounds the error of `sin` and `cos` to $`2^{-11}`$ for angles
 from -π to π, and gives no bound outside that range.
 For the angles of a Fourier transform, [`complex_root_of_unity`](math.md#math-complex--fn-complex_root_of_unity)
 stays inside the bounded range for every input.
@@ -446,7 +446,7 @@ Returns the complex number with magnitude `r` at `angle` radians,
 A negative `r` points the opposite way.
 
 Requires an `angle` from -π to π for the accuracy bound: each component is
-within about 2^-11 times |r| of the exact value, from WGSL's bound for `sin`
+within about $`2^{-11}`$ times |r| of the exact value, from WGSL's bound for `sin`
 and `cos`.
 
 <div class="nibe-variants" data-family="complex_from_polar" data-axes="">
@@ -483,11 +483,11 @@ Accuracy:
 - The imaginary part has the accuracy of [`complex_arg`](math.md#math-complex--fn-complex_arg), under the same
   conditions.
 - For |z| from 0.5 to 2, the real part's absolute error is at most about
-  2^-20.
+  $`2^{-20}`$.
 - In that range, when the larger component magnitude is at least 1, the
-  real part also has a relative error of at most about 2^-19. A real part
-  below 2^-100 in magnitude may lose that accuracy or be flushed to zero.
-- For other |z|, the real part's relative error is at most about 2^-19.
+  real part also has a relative error of at most about $`2^{-19}`$. A real part
+  below $`2^{-100}`$ in magnitude may lose that accuracy or be flushed to zero.
+- For other |z|, the real part's relative error is at most about $`2^{-19}`$.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled. The compiler may fuse or reorder the arithmetic, so the documented
@@ -602,7 +602,7 @@ domain of [`complex_log`](math.md#math-complex--fn-complex_log), and both compon
 finite, with the real part no larger than 88.
 
 The error grows with |p|: relative to |z|^p, each component is within about
-2^-10 plus |p| times the absolute error of `complex_log(z)`. The bound
+$`2^{-10}`$ plus |p| times the absolute error of `complex_log(z)`. The bound
 requires the real part of `p * complex_log(z)` to be at least -87, and
 |p · complex_arg(z)| to be at most π.
 
@@ -636,8 +636,8 @@ public fn complex_pow(z: vec2f, p: f32) -> vec2f
 
 Returns the complex reciprocal `1 / z`.
 
-Requires `z` whose larger component magnitude is from 2^-100 to 2^124,
-about 7.9e-31 to 2.1e37. Each component of the result is within a few ULP
+Requires `z` whose larger component magnitude is from $`2^{-100}`$ to $`2^{124}`$.
+Each component of the result is within a few ULP
 of 1 / |z| of the exact value.
 
 <div class="nibe-variants" data-family="complex_recip" data-axes="">
@@ -669,10 +669,10 @@ number at angle 2π·k/n radians.
 A forward Fourier transform multiplies by the conjugate,
 [`complex_conj_vec2f(complex_root_of_unity(k, n))`](math.md#math-complex--fn-complex_conj_vec2f).
 
-Requires `n` from 1 to 2^29. Any `k` is accepted and is taken modulo `n`.
+Requires `n` from 1 to $`2^{29}`$. Any `k` is accepted and is taken modulo `n`.
 
 When the angle is a multiple of π/2, the components are exactly 0, 1 or -1.
-Other components are within about 2^-11 of the
+Other components are within about $`2^{-11}`$ of the
 exact value, WGSL's bound for `sin` and `cos`, because the angle passed to
 them never exceeds π/4.
 
@@ -760,7 +760,7 @@ negative. Returns zero for zero.
 On the negative real axis the result is +i·sqrt(|z.x|), for either sign of
 a zero imaginary part.
 
-Each component of the result is within a relative error of about 2^-19 of
+Each component of the result is within a relative error of about $`2^{-19}`$ of
 the magnitude of the result.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
@@ -1877,9 +1877,9 @@ Reciprocals and division with a fallback for zero or very small divisors.
 
 [`recip_or`](math.md#math-float-reciprocal--fn-family-recip_or) computes `1 / value`, and [`div_or`](math.md#math-float-reciprocal--fn-family-div_or) computes
 `numerator / denominator`. Both use your chosen fallback when the divisor's
-magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
+magnitude is below $`2^{-126}`$ (the smallest normal `f32`).
 This includes zero of either sign and all subnormals. A magnitude of exactly
-2^-126 uses division. The supplied `fallback` is returned unchanged when used.
+$`2^{-126}`$ uses division. The supplied `fallback` is returned unchanged when used.
 
 Vectors operate component by component, using the matching divisor and
 fallback components.
@@ -2033,7 +2033,7 @@ calculated as a real number without [floating-point](https://en.wikipedia.org/wi
 - Exactly representable multiples: when the multiples on either side of
   `value` can be stored exactly, the result is exact. Nearest rounding sends
   halfway values away from zero. This covers power-of-two steps and integer
-  steps whose multiples have magnitude below 2^24.
+  steps whose multiples have magnitude below $`2^{24}`$.
 - Inexact multiples: many multiples of a decimal step such as `0.1` cannot
   be stored exactly. Results have a bounded error, and inputs close to a
   multiple or halfway point can round to either neighbour.
@@ -2047,10 +2047,10 @@ calculated as a real number without [floating-point](https://en.wikipedia.org/wi
 Rounds `value` up to a multiple of `step`.
 
 Requires a positive `step` in each component. The distance from zero,
-`|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
-2^21 steps from zero are unspecified.
+`|value|`, must be at most $`2^{21}`$ (`2097152`) times `step`. Results beyond
+$`2^{21}`$ steps from zero are unspecified.
 
-A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
+A `value` with magnitude below $`2^{-126}`$ (a subnormal value) is treated as zero.
 
 If the multiples of `step` on either side of `value` can both be stored
 exactly in `f32`, returns exactly the least multiple at or above `value`.
@@ -2058,7 +2058,7 @@ A `value` that is such a multiple is returned unchanged.
 
 Otherwise, the result is within `E = 2^-23 * (|value| + 2 * step)` of a
 multiple of `step`. This error allowance grows with the distance from zero
-and is just over a quarter of `step` at 2^21 steps from zero.
+and is just over a quarter of `step` at $`2^{21}`$ steps from zero.
 The multiple is the least one at or above `value`, except that an input
 within `E` of a multiple may round to that multiple or the one above it.
 
@@ -2140,10 +2140,10 @@ Rounds each component using the matching component of `step`.
 Rounds `value` down to a multiple of `step`.
 
 Requires a positive `step` in each component. The distance from zero,
-`|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
-2^21 steps from zero are unspecified.
+`|value|`, must be at most $`2^{21}`$ (`2097152`) times `step`. Results beyond
+$`2^{21}`$ steps from zero are unspecified.
 
-A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
+A `value` with magnitude below $`2^{-126}`$ (a subnormal value) is treated as zero.
 
 If the multiples of `step` on either side of `value` can both be stored
 exactly in `f32`, returns exactly the greatest multiple at or below
@@ -2151,7 +2151,7 @@ exactly in `f32`, returns exactly the greatest multiple at or below
 
 Otherwise, the result is within `E = 2^-23 * (|value| + 2 * step)` of a
 multiple of `step`. This error allowance grows with the distance from zero
-and is just over a quarter of `step` at 2^21 steps from zero.
+and is just over a quarter of `step` at $`2^{21}`$ steps from zero.
 The multiple is the greatest one at or below `value`, except that an input
 within `E` of a multiple may round to that multiple or the one below it.
 
@@ -2235,7 +2235,7 @@ zero: `2.5` becomes `3`, and `-2.5` becomes `-3`. WGSL's `round` instead
 chooses the even integer at a tie.
 
 The result is exact for every finite input. Values with magnitude at least
-2^23 (`8388608`) are already integers and are returned unchanged.
+$`2^{23}`$ (`8388608`) are already integers and are returned unchanged.
 
 <div class="nibe-variants" data-family="round_half_away" data-axes="type">
 
@@ -2308,10 +2308,10 @@ Works on each component separately.
 Rounds `value` to the nearest multiple of `step`.
 
 Requires a positive `step` in each component. The distance from zero,
-`|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
-2^21 steps from zero are unspecified.
+`|value|`, must be at most $`2^{21}`$ (`2097152`) times `step`. Results beyond
+$`2^{21}`$ steps from zero are unspecified.
 
-A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
+A `value` with magnitude below $`2^{-126}`$ (a subnormal value) is treated as zero.
 
 If the multiples of `step` on either side of `value` can both be stored
 exactly in `f32`, returns exactly the nearer multiple. Exact halfway values
@@ -2320,7 +2320,7 @@ becomes `-30`. A `value` that is such a multiple is returned unchanged.
 
 Otherwise, the result is within `E = 2^-23 * (|value| + 2 * step)` of a
 multiple of `step`. This error allowance grows with the distance from zero
-and is just over a quarter of `step` at 2^21 steps from zero.
+and is just over a quarter of `step` at $`2^{21}`$ steps from zero.
 The multiple is the nearest one to `value`, except that an input within
 `4 * E` of a halfway point may round to either neighbouring multiple.
 An exact halfway value is not guaranteed to round away from zero.
@@ -2424,7 +2424,7 @@ Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 Requires `x <= 41` to keep `exp(x)` within the
 [supported numerical range](../known_issues.md#floating-point-behavior).
 
-For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
+For normal `x` with `|x| <= 0.5`, the relative error is at most $`2^{-20}`$, about
 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
 uses WGSL's `exp(x)` minus one. Its absolute error is at most `3 + 2 * |x|` ULP
 of `exp(x)` plus one ULP of the result. Both bounds hold when the implementation
@@ -2512,10 +2512,10 @@ Scaling the inputs avoids overflow and loss of accuracy from squaring very
 large or very small values directly. Input signs do not affect the result.
 
 Supports inputs beyond the default magnitude range, provided the true
-result is at most 3.4e38, slightly below the largest `f32` value.
+result is at most $`3.4 \times 10^{38}`$, slightly below the largest `f32` value.
 
 When each input is zero or a normal `f32`, the relative error is at most
-2^-20 (about one part in a million) when the implementation evaluates the
+$`2^{-20}`$ (about one part in a million) when the implementation evaluates the
 operations in the order written in the source. Two zero inputs return exactly zero.
 The result is never smaller than the larger of `|x|` and `|y|` when that
 value is normal.
@@ -2607,7 +2607,7 @@ all of `x`, making a direct call to `log(1.0 + x)` inaccurate.
 
 Requires `x > -1`.
 
-For normal `x`, the relative error is at most 2^-20, about 8 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) (steps
+For normal `x`, the relative error is at most $`2^{-20}`$, about 8 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) (steps
 between nearby representable values), when the implementation evaluates the
 operations in the order written in the source. The result is exactly zero for zero
 input.
@@ -2696,10 +2696,10 @@ with steepness `k` and midpoint
 The result is never less than `0`. Accuracy, when the implementation
 evaluates the operations in the order written in the source:
 
-- For `x >= 0`, the absolute error is at most 2^-20 (about one millionth).
+- For `x >= 0`, the absolute error is at most $`2^{-20}`$ (about one millionth).
 - For `-87 <= x < 0`, the relative error is at most
   `(12 + 2 * |x|) * 2^-23`.
-- For `x < -87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+- For `x < -87`, the result is between `0` and $`2^{-125}`$, as
   is the true result. It may be a normal value, a subnormal value or zero.
 
 <div class="nibe-variants" data-family="sigmoid" data-axes="type">
@@ -2784,7 +2784,7 @@ The result is never less than `0`. Accuracy, when the implementation
 evaluates the operations in the order written in the source:
 
 - For `|x| <= 87`, the relative error is at most `(16 + 2 * |x|) * 2^-23`.
-- For `|x| > 87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+- For `|x| > 87`, the result is between `0` and $`2^{-125}`$, as
   is the true result. It may be a normal value, a subnormal value or zero.
 
 <div class="nibe-variants" data-family="sigmoid_derivative" data-axes="type">
@@ -5088,7 +5088,7 @@ To keep numbers in a buffer, store `.words` and wrap each value on load.
   to the next size, keeping its value.
 
 For example, this returns the sign of `a * b - c * d` exactly for every `i32` input. The
-products lie in [-2^62, 2^62], so their difference cannot wrap:
+products lie in [$`-2^{62}`$, $`2^{62}`$], so their difference cannot wrap:
 
 ```wesl
 import nibe_gpu::math::integer::wide::{mul_wide_i32, sign_i64, sub_i64};
@@ -5280,7 +5280,7 @@ Fields:
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L261" title="View the first implementation of add_carry on GitHub">Source</a></p>
 
 Returns `a + b + carry_in` as `vec2u(sum, carry_out)`, where `sum` is the low 32 bits of the
-total and `carry_out` is the number of times it wrapped past 2^32.
+total and `carry_out` is the number of times it wrapped past $`2^{32}`$.
 
 To add multi-word numbers, call this once per word, least significant first, passing
 each call's `carry_out` as the next call's `carry_in`, and `0` for the first word.
@@ -5312,9 +5312,9 @@ public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L565" title="View the first implementation of add_i128 on GitHub">Source</a></p>
 
-Returns `a + b`, wrapping modulo 2^128.
+Returns `a + b`, wrapping modulo $`2^{128}`$.
 
-A sum outside [-2^127, 2^127) wraps to the other end of the range.
+A sum outside [$`-2^{127}`$, $`2^{127}`$) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i128" data-axes="">
 
@@ -5339,9 +5339,9 @@ public fn add_i128(a: I128, b: I128) -> I128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L671" title="View the first implementation of add_i192 on GitHub">Source</a></p>
 
-Returns `a + b`, wrapping modulo 2^192.
+Returns `a + b`, wrapping modulo $`2^{192}`$.
 
-A sum outside [-2^191, 2^191) wraps to the other end of the range.
+A sum outside [$`-2^{191}`$, $`2^{191}`$) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i192" data-axes="">
 
@@ -5366,9 +5366,9 @@ public fn add_i192(a: I192, b: I192) -> I192
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L534" title="View the first implementation of add_i64 on GitHub">Source</a></p>
 
-Returns `a + b`, wrapping modulo 2^64.
+Returns `a + b`, wrapping modulo $`2^{64}`$.
 
-A sum outside [-2^63, 2^63) wraps to the other end of the range.
+A sum outside [$`-2^{63}`$, $`2^{63}`$) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="add_i64" data-axes="">
 
@@ -5393,9 +5393,9 @@ public fn add_i64(a: I64, b: I64) -> I64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L512" title="View the first implementation of add_u128 on GitHub">Source</a></p>
 
-Returns `a + b`, wrapping modulo 2^128.
+Returns `a + b`, wrapping modulo $`2^{128}`$.
 
-A sum of 2^128 or more wraps around to a smaller number.
+A sum of $`2^{128}`$ or more wraps around to a smaller number.
 
 <div class="nibe-variants" data-family="add_u128" data-axes="">
 
@@ -5420,9 +5420,9 @@ public fn add_u128(a: U128, b: U128) -> U128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L481" title="View the first implementation of add_u64 on GitHub">Source</a></p>
 
-Returns `a + b`, wrapping modulo 2^64.
+Returns `a + b`, wrapping modulo $`2^{64}`$.
 
-A sum of 2^64 or more wraps around to a smaller number.
+A sum of $`2^{64}`$ or more wraps around to a smaller number.
 
 <div class="nibe-variants" data-family="add_u64" data-axes="">
 
@@ -5792,7 +5792,7 @@ Works on each component separately.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L550" title="View the first implementation of mul_i64 on GitHub">Source</a></p>
 
-Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
+Returns the low 64 bits of `a * b`, wrapping modulo $`2^{64}`$.
 
 Use [`mul_wide_i64`](math.md#math-integer-wide--fn-mul_wide_i64) for the full 128-bit product.
 
@@ -5819,7 +5819,7 @@ public fn mul_i64(a: I64, b: I64) -> I64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L497" title="View the first implementation of mul_u64 on GitHub">Source</a></p>
 
-Returns the low 64 bits of `a * b`, wrapping modulo 2^64.
+Returns the low 64 bits of `a * b`, wrapping modulo $`2^{64}`$.
 
 Use [`mul_wide_u64`](math.md#math-integer-wide--fn-mul_wide_u64) for the full 128-bit product.
 
@@ -5895,7 +5895,7 @@ The low word equals WGSL's `a * b`.
 
 Returns the full 192-bit product `a * b`.
 
-The product is exact for every input: it lies within [-2^190, 2^190].
+The product is exact for every input: it lies within [$`-2^{190}`$, $`2^{190}`$].
 
 <div class="nibe-variants" data-family="mul_wide_i128_i64" data-axes="">
 
@@ -5922,7 +5922,7 @@ public fn mul_wide_i128_i64(a: I128, b: I64) -> I192
 
 Returns the full 128-bit product `a * b`.
 
-The product is exact for every input: it lies in [-2^126 + 2^63, 2^126].
+The product is exact for every input: it lies in [$`-2^{126} + 2^{63}`$, $`2^{126}`$].
 
 <div class="nibe-variants" data-family="mul_wide_i64" data-axes="">
 
@@ -5972,9 +5972,9 @@ public fn mul_wide_u64(a: U64, b: U64) -> U128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L636" title="View the first implementation of neg_i128 on GitHub">Source</a></p>
 
-Returns `-value`, wrapping modulo 2^128.
+Returns `-value`, wrapping modulo $`2^{128}`$.
 
-The minimum, -2^127, has no positive counterpart and is returned unchanged.
+The minimum, $`-2^{127}`$, has no positive counterpart and is returned unchanged.
 
 <div class="nibe-variants" data-family="neg_i128" data-axes="">
 
@@ -5999,9 +5999,9 @@ public fn neg_i128(value: I128) -> I128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L587" title="View the first implementation of neg_i64 on GitHub">Source</a></p>
 
-Returns `-value`, wrapping modulo 2^64.
+Returns `-value`, wrapping modulo $`2^{64}`$.
 
-The minimum, -2^63, has no positive counterpart and is returned unchanged.
+The minimum, $`-2^{63}`$, has no positive counterpart and is returned unchanged.
 
 <div class="nibe-variants" data-family="neg_i64" data-axes="">
 
@@ -6102,7 +6102,7 @@ public fn sign_i64(value: I64) -> i32
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L281" title="View the first implementation of sub_borrow on GitHub">Source</a></p>
 
 Returns `a - b - borrow_in` as `vec2u(difference, borrow_out)`, where `difference` is the low
-32 bits of the result and `borrow_out` is the number of times 2^32 had to be borrowed to
+32 bits of the result and `borrow_out` is the number of times $`2^{32}`$ had to be borrowed to
 keep it nonnegative. That is, `a - b - borrow_in = difference - borrow_out * 2^32`.
 
 To subtract multi-word numbers, call this once per word, least significant first,
@@ -6134,9 +6134,9 @@ public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L573" title="View the first implementation of sub_i128 on GitHub">Source</a></p>
 
-Returns `a - b`, wrapping modulo 2^128.
+Returns `a - b`, wrapping modulo $`2^{128}`$.
 
-A difference outside [-2^127, 2^127) wraps to the other end of the range.
+A difference outside [$`-2^{127}`$, $`2^{127}`$) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="sub_i128" data-axes="">
 
@@ -6161,9 +6161,9 @@ public fn sub_i128(a: I128, b: I128) -> I128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L542" title="View the first implementation of sub_i64 on GitHub">Source</a></p>
 
-Returns `a - b`, wrapping modulo 2^64.
+Returns `a - b`, wrapping modulo $`2^{64}`$.
 
-A difference outside [-2^63, 2^63) wraps to the other end of the range.
+A difference outside [$`-2^{63}`$, $`2^{63}`$) wraps to the other end of the range.
 
 <div class="nibe-variants" data-family="sub_i64" data-axes="">
 
@@ -6188,7 +6188,7 @@ public fn sub_i64(a: I64, b: I64) -> I64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L520" title="View the first implementation of sub_u128 on GitHub">Source</a></p>
 
-Returns `a - b`, wrapping modulo 2^128.
+Returns `a - b`, wrapping modulo $`2^{128}`$.
 
 When `b` is greater than `a`, the difference wraps around to a large number.
 
@@ -6215,7 +6215,7 @@ public fn sub_u128(a: U128, b: U128) -> U128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L489" title="View the first implementation of sub_u64 on GitHub">Source</a></p>
 
-Returns `a - b`, wrapping modulo 2^64.
+Returns `a - b`, wrapping modulo $`2^{64}`$.
 
 When `b` is greater than `a`, the difference wraps around to a large number.
 
@@ -7320,7 +7320,7 @@ Returns 0 when `u` or `v` is a zero vector.
 
 The error is at most 4096 ULP of the result's distance to the nearest of 0,
 π/2, and π, which is the bound WGSL gives `atan`, plus a few multiples of
-2^-24 radians. That is at most about 2.5e-4 radians.
+$`2^{-24}`$ radians. That is at most about $`2.5 \times 10^{-4}`$ radians.
 
 <div class="nibe-variants" data-family="angle_between" data-axes="type">
 
@@ -7336,8 +7336,8 @@ public fn angle_between_vec2f(u: vec2f, v: vec2f) -> f32
 ```
 
 The bound holds when the product of the vector lengths is at least
-2^-100, about 7.9e-31. Otherwise underflow can add error. The result is 0 once
-the cross and dot products both compute below 2^-126.
+$`2^{-100}`$. Otherwise underflow can add error. The result is 0 once
+the cross and dot products both compute below $`2^{-126}`$.
 
 </div>
 
@@ -7352,11 +7352,11 @@ the cross and dot products both compute below 2^-126.
 public fn angle_between_vec3f(u: vec3f, v: vec3f) -> f32
 ```
 
-Requires components no larger than 2^31, about 2.1e9, in magnitude.
+Requires components no larger than $`2^{31}`$ in magnitude.
 
 The bound holds when the product of the vector lengths is at least
-2^-38, about 3.6e-12. Otherwise underflow can add error. The result is 0 once
-the cross and dot products both compute below 2^-126.
+$`2^{-38}`$. Otherwise underflow can add error. The result is 0 once
+the cross and dot products both compute below $`2^{-126}`$.
 
 </div>
 
@@ -7519,7 +7519,7 @@ short to normalize reliably.
 `fallback` is returned as given; it need not have unit length.
 
 A vector counts as too short when its computed squared length is below
-2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+$`2^{-102}`$, which is a length below $`2^{-51}`$. This
 covers exact zero, negative zero, and tiny nonzero vectors whose squares
 underflow or flush to zero.
 
@@ -7579,7 +7579,7 @@ Returns `value` scaled to unit length, or the zero vector when `value` is too
 short to normalize reliably.
 
 A vector counts as too short when its computed squared length is below
-2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+$`2^{-102}`$, which is a length below $`2^{-51}`$. This
 covers exact zero, negative zero, and tiny nonzero vectors whose squares
 underflow or flush to zero.
 
@@ -7667,12 +7667,12 @@ public fn perp_vec2f(v: vec2f) -> vec2f
 Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
 
 `onto` need not have unit length. Returns the zero vector for the projection
-when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+when the computed squared length of `onto` is below $`2^{-126}`$.
 This covers a zero `onto`.
 
 Each component of the projection is within a few ULP of the length of `v`.
 This holds when `dot(v, onto)` and the scale factor
-`dot(v, onto) / dot(onto, onto)` are each zero or at least 2^-126 in
+`dot(v, onto) / dot(onto, onto)` are each zero or at least $`2^{-126}`$ in
 magnitude. Below that they may be flushed to zero, and the projection may
 then be the zero vector: for example, a `v` far shorter than `onto`.
 
@@ -7734,12 +7734,12 @@ Returns the rejection of `v` from `onto`: the part of `v` perpendicular to
 Returns `v` unchanged when `onto` is too short, as described below.
 
 `onto` need not have unit length. Returns the zero vector for the projection
-when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+when the computed squared length of `onto` is below $`2^{-126}`$.
 This covers a zero `onto`.
 
 Each component of the projection is within a few ULP of the length of `v`.
 This holds when `dot(v, onto)` and the scale factor
-`dot(v, onto) / dot(onto, onto)` are each zero or at least 2^-126 in
+`dot(v, onto) / dot(onto, onto)` are each zero or at least $`2^{-126}`$ in
 magnitude. Below that they may be flushed to zero, and the projection may
 then be the zero vector: for example, a `v` far shorter than `onto`. The rejection has the same absolute error, so its
 relative error is large when `v` is nearly parallel to `onto`.

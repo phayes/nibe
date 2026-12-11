@@ -43,7 +43,7 @@ const weight_3 = 0.18134189168918099148;
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///
@@ -89,7 +89,7 @@ public fn quadratic_bezier_arc_length_vec2f(curve: QuadraticBezier_vec2f, t0: f3
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///
@@ -136,7 +136,7 @@ public fn cubic_bezier_arc_length_vec2f(curve: CubicBezier_vec2f, t0: f32, t1: f
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///
@@ -182,7 +182,7 @@ public fn quadratic_bezier_arc_length_vec3f(curve: QuadraticBezier_vec3f, t0: f3
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///
@@ -229,7 +229,7 @@ public fn cubic_bezier_arc_length_vec3f(curve: CubicBezier_vec3f, t0: f32, t1: f
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///
@@ -275,7 +275,7 @@ public fn quadratic_bezier_arc_length_vec4f(curve: QuadraticBezier_vec4f, t0: f3
 /// Requires `t0` and `t1` from 0 to 1.
 ///
 /// A sampled speed, the length of the derivative at one of the eight points,
-/// may count as zero when it is below about 2^-63, about 1.1e-19, because its
+/// may count as zero when it is below about 2^-63, because its
 /// square can underflow or flush. So very slow or very short pieces of a curve
 /// can return 0.
 ///

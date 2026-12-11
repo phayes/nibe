@@ -56,7 +56,7 @@ const min_divisor = 1e-30;
 /// Each component of the result is within `2e-6` of the exact colour for the
 /// hue as passed. A hue of large magnitude holds fewer bits of its fraction
 /// of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small
-/// when you need smooth changes. From a magnitude of $`2^{23}`$, every hue is
+/// when you need smooth changes. From a magnitude of 2^23, every hue is
 /// a whole number of turns and gives red.
 ///
 /// @family hue_to_rgb
@@ -140,7 +140,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 ///
 /// A hue of large magnitude holds fewer bits of its fraction of a turn, about
 /// $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small when you need smooth
-/// changes. From a magnitude of $`2^{23}`$, every hue is a whole number of
+/// changes. From a magnitude of 2^23, every hue is a whole number of
 /// turns and gives red.
 ///
 /// @family hsl_to_rgb
@@ -189,7 +189,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// `2e-6 * |v|` of the exact colour for the hue as passed, where `v` is the
 /// value. A hue of large magnitude holds fewer bits of its fraction of a
 /// turn, about $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small when you
-/// need smooth changes. From a magnitude of $`2^{23}`$, every hue is a whole
+/// need smooth changes. From a magnitude of 2^23, every hue is a whole
 /// number of turns and gives red.
 ///
 /// @family hsv_to_rgb
@@ -284,7 +284,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 ///
 /// A hue of large magnitude holds fewer bits of its fraction of a turn, about
 /// $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small when you need smooth
-/// changes. From a magnitude of $`2^{23}`$, every hue is a whole number of
+/// changes. From a magnitude of 2^23, every hue is a whole number of
 /// turns and gives red.
 ///
 /// @family hsl_to_rgb
@@ -335,7 +335,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// `2e-6 * |v|` of the exact colour for the hue as passed, where `v` is the
 /// value. A hue of large magnitude holds fewer bits of its fraction of a
 /// turn, about $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small when you
-/// need smooth changes. From a magnitude of $`2^{23}`$, every hue is a whole
+/// need smooth changes. From a magnitude of 2^23, every hue is a whole
 /// number of turns and gives red.
 ///
 /// @family hsv_to_rgb

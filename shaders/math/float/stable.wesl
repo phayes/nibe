@@ -790,7 +790,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// - For `x >= 0`, the absolute error is at most 2^-20 (about one millionth).
 /// - For `-87 <= x < 0`, the relative error is at most
 ///   `(12 + 2 * |x|) * 2^-23`.
-/// - For `x < -87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `x < -87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid
@@ -822,7 +822,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// - For `x >= 0`, the absolute error is at most 2^-20 (about one millionth).
 /// - For `-87 <= x < 0`, the relative error is at most
 ///   `(12 + 2 * |x|) * 2^-23`.
-/// - For `x < -87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `x < -87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid
@@ -854,7 +854,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// - For `x >= 0`, the absolute error is at most 2^-20 (about one millionth).
 /// - For `-87 <= x < 0`, the relative error is at most
 ///   `(12 + 2 * |x|) * 2^-23`.
-/// - For `x < -87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `x < -87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid
@@ -886,7 +886,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// - For `x >= 0`, the absolute error is at most 2^-20 (about one millionth).
 /// - For `-87 <= x < 0`, the relative error is at most
 ///   `(12 + 2 * |x|) * 2^-23`.
-/// - For `x < -87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `x < -87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid
@@ -917,7 +917,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// evaluates the operations in the order written in the source:
 ///
 /// - For `|x| <= 87`, the relative error is at most `(16 + 2 * |x|) * 2^-23`.
-/// - For `|x| > 87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `|x| > 87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid_derivative
@@ -947,7 +947,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// evaluates the operations in the order written in the source:
 ///
 /// - For `|x| <= 87`, the relative error is at most `(16 + 2 * |x|) * 2^-23`.
-/// - For `|x| > 87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `|x| > 87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid_derivative
@@ -977,7 +977,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// evaluates the operations in the order written in the source:
 ///
 /// - For `|x| <= 87`, the relative error is at most `(16 + 2 * |x|) * 2^-23`.
-/// - For `|x| > 87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `|x| > 87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid_derivative
@@ -1007,7 +1007,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// evaluates the operations in the order written in the source:
 ///
 /// - For `|x| <= 87`, the relative error is at most `(16 + 2 * |x|) * 2^-23`.
-/// - For `|x| > 87`, the result is between `0` and 2^-125 (about 2.4e-38), as
+/// - For `|x| > 87`, the result is between `0` and 2^-125, as
 ///   is the true result. It may be a normal value, a subnormal value or zero.
 ///
 /// @family sigmoid_derivative

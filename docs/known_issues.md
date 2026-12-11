@@ -47,12 +47,12 @@ otherwise.
 **Supported values.** NaNs and infinities are outside the supported input
 domain of every floating-point parameter. Results are as documented when every
 nonzero floating-point input, and every nonzero difference a function takes
-between inputs (such as a triangle's edge `b - a`), is from 2^-60 to 2^60 in
-magnitude, about 8.7e-19 to 1.2e18. Zero is always accepted. Outside that
+between inputs (such as a triangle's edge `b - a`), is from $`2^{-60}`$ to $`2^{60}`$ in
+magnitude. Zero is always accepted. Outside that
 range, products of inputs can overflow to infinity or lose accuracy to
 underflow.
 
-**Very small values.** A value below 2^-126 in magnitude (a
+**Very small values.** A value below $`2^{-126}`$ in magnitude (a
 [subnormal](https://en.wikipedia.org/wiki/Subnormal_number)) may be treated as
 zero, whether it is passed in or produced along the way, and a zero may have
 either sign. Within the supported range this affects only results that are
@@ -87,7 +87,7 @@ bounds as not guaranteed.
 A function that chooses between results by comparing a computed value with a
 threshold may choose differently for inputs within rounding of that threshold.
 For example, `normalize_or` returns its fallback for vectors shorter than about
-2^-51, so a vector whose length is within a few ULP of that cutoff may get the
+$`2^{-51}`$, so a vector whose length is within a few ULP of that cutoff may get the
 fallback on one backend and a normalized result on another.
 
 For most functions the effect is only the one described above. The table lists
@@ -120,7 +120,7 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
 | `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid_i32` uses integer arithmetic and is not affected. |
 | `cellular_noise`, `cellular_noise_split` | `noise::cellular` | Where two features are within rounding of equally near, the one reported as nearest can change, and so the offset, cell and id. |
-| `grid_cell_2d`, `grid_cell_3d`, `unbounded_grid_cell_2d`, `unbounded_grid_cell_3d`, `grid_cell_range_2d`, `grid_cell_range_3d`, `unbounded_grid_cell_range_2d`, `unbounded_grid_cell_range_3d`, `morton_code_2d`, `morton_code_3d`, `morton_code_3d_64`, `morton_code_shifted_2d`, `morton_code_shifted_3d`, `morton_code_shifted_3d_64` | `spatial::grid`, `spatial::morton` | The division can become a reciprocal multiply and be reordered, so the documented bound of one cell of rounding error near a cell boundary (two cells beyond cell 2^20) is not guaranteed, and a cell range may miss a cell next to its edges. The 3x3 and 3x3x3 block search condition in `spatial::neighbourhood` is not guaranteed either. For the bounded grid, points at or beyond `low` and `high`, and flat axes, still get their documented cells. |
+| `grid_cell_2d`, `grid_cell_3d`, `unbounded_grid_cell_2d`, `unbounded_grid_cell_3d`, `grid_cell_range_2d`, `grid_cell_range_3d`, `unbounded_grid_cell_range_2d`, `unbounded_grid_cell_range_3d`, `morton_code_2d`, `morton_code_3d`, `morton_code_3d_64`, `morton_code_shifted_2d`, `morton_code_shifted_3d`, `morton_code_shifted_3d_64` | `spatial::grid`, `spatial::morton` | The division can become a reciprocal multiply and be reordered, so the documented bound of one cell of rounding error near a cell boundary (two cells beyond cell $`2^{20}`$) is not guaranteed, and a cell range may miss a cell next to its edges. The 3x3 and 3x3x3 block search condition in `spatial::neighbourhood` is not guaranteed either. For the bounded grid, points at or beyond `low` and `high`, and flat axes, still get their documented cells. |
 
 Functions that use only integer operations on bit patterns, and
 `hash_to_unit`, whose single multiplication by a power of two is exact, are not
@@ -188,7 +188,7 @@ and the compiler inlines the call.
 
 **How Nibe works around it.** Nibe's unsigned divisions halve the dividend
 before dividing, then correct the quotient by at most one. The division then
-never sees a dividend of 2^31 or more, where no failure has been observed. The
+never sees a dividend of $`2^{31}`$ or more, where no failure has been observed. The
 result is exact for every input, on every platform, at the cost of a few extra
 integer operations per division. Tests that divide constants in the affected
 range by run-time divisors pass on the affected adapter.
@@ -203,7 +203,7 @@ range by run-time divisors pass on the affected adapter.
 | `dispatch_size_1d` | `dispatch` | Worked around through `div_ceil_u32`. Without it, `dispatch_size_1d(4294967168u, 1u, 7u)` returned `(7, 7, 87652394)`, expected `(7, 7, 87652392)`. |
 | `gcd` (unsigned variants) | `math::integer::numeric` | Not worked around. Uses `u32` remainder, but no wrong result has been observed, with a run-time or constant second argument, for scalars and `vec4u`. The signed variants work on magnitudes of at most `2147483648` and are not affected. |
 | `lcm` (signed variants) | `math::integer::numeric` | Not affected: they divide magnitudes of at most `2147483648`, outside the range. |
-| `wrap_index_2d`, `wrap_index_3d` | `memory::stride` | Not affected, and none observed: the remainder whose result is returned always has a dividend below 2^31. |
+| `wrap_index_2d`, `wrap_index_3d` | `memory::stride` | Not affected, and none observed: the remainder whose result is returned always has a dividend below $`2^{31}`$. |
 | `gradient_noise`, `gradient_noise_grad`, `gradient_noise_split`, `gradient_noise_split_grad` (3D variants); `simplex_noise`, `simplex_noise_grad` (3D variants) | `noise::gradient`, `noise::simplex` | Not affected: the one remainder, `hash % 12u`, has a constant divisor. The 4D simplex variants use a mask instead. |
 | `pcg32_next_bounded_u32` | `rand::pcg` | Not affected, and none observed with a run-time or constant `bound`. Its one remainder is `(0 - bound) % bound`: the dividend is a constant only when `bound` is, and then the divisor is a constant too. |
 | `radical_inverse_base3`, `radical_inverse_base5`, `radical_inverse_base7`, `halton` | `rand::sequence` | Not affected: every division and remainder has a constant divisor. A constant index in the range gave the expected results with fast math off. |
@@ -262,7 +262,7 @@ passes when rerun:
   and `test_catmull_rom_linear_taps_3d_matches_filter` failed in about half of
   their module's runs, on different assertions each time. Compiling the
   pipeline once and dispatching it repeatedly with the same inputs gave
-  results such as 1e17, NaN or 51.2 where 16.26 is right. Their Metal source,
+  results such as $`10^{17}`$, NaN or 51.2 where 16.26 is right. Their Metal source,
   dispatched from a Swift program without wgpu, gave a wrong result in 5 to 7
   of 10,000 dispatches with fast math on or off, and in up to 340 of 10,000
   with three copies running at once.
@@ -290,9 +290,9 @@ power of 16:
 
 | Literal | Correct value | Value after parsing |
 | --- | --- | --- |
-| `0x1p4f` | 16 | 65536 (2^16) |
-| `0x1p-20f` | 2^-20 | 2^-80 |
-| `0x1p-20` | 2^-20 | 2^-80 |
+| `0x1p4f` | 16 | 65536 ($`2^{16}`$) |
+| `0x1p-20f` | $`2^{-20}`$ | $`2^{-80}`$ |
+| `0x1p-20` | $`2^{-20}`$ | $`2^{-80}`$ |
 
 The cause is the hexadecimal float format in `wgsl-parse`'s lexer
 (`src/lexer.rs`), which sets the exponent base to 16. It affects `f32`, `f16`,
@@ -302,7 +302,7 @@ before any backend sees it, other backends are expected to behave the same.
 
 **What callers can do.** In shaders that `wesl` parses, including your own
 code that imports Nibe, write float constants in decimal. Every power of two
-in the `f32` range has an exact decimal spelling: 2^-20 is
+in the `f32` range has an exact decimal spelling: $`2^{-20}`$ is
 `9.5367431640625e-7`.
 
 The [investigation](dev/issues/wesl-hex-float-literals/README.md) has the

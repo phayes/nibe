@@ -361,7 +361,7 @@ fn neg_log_unit(bits: u32) -> f32 {
 ///
 /// The score is $`w / (-\ln u)`$, where $`w`$ is `weight` and $`u`$ maps
 /// `rendezvous_score_u32(key, slot)` into $`(0, 1)`$ by adding `0.5` and
-/// dividing by $`2^{32}`$. Choose with a loop like the one in the module
+/// dividing by 2^32. Choose with a loop like the one in the module
 /// example, comparing these scores and breaking ties as above. Use
 /// `rendezvous_score_u32` instead when all weights are equal.
 ///
@@ -391,7 +391,7 @@ public fn weighted_rendezvous_score_f32(key: u32, slot: u32, weight: f32) -> f32
 /// the same slot. It chooses differently from `rendezvous_slot_u32`, and it
 /// cannot choose from slot numbers with gaps.
 ///
-/// A `u32` key gives at most $`2^{32}`$ distinct inputs, so with a very
+/// A `u32` key gives at most 2^32 distinct inputs, so with a very
 /// large `slot_count` each slot receives only a few keys and the split is
 /// uneven by chance. Hash wider keys into a `u32` first.
 ///

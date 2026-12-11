@@ -92,6 +92,163 @@
 
     const MATHJAX_URL = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js";
 
+    // The parts of a number expression in TeX, such as 2^{31} - 1,
+    // 1.7 \times 10^{38} or 5 \cdot 2^{-11}: an optional sign before each
+    // term, the factors of a term, and the product sign between factors. A
+    // factor is a power with an integer base and exponent, such as 2^{-31}, or
+    // a plain number, such as 1 or 0.5.
+    const NUMBER_SIGN = /\s*([+-]?)\s*/y;
+    const NUMBER_FACTOR = /(\d+)\^\{(-?\d+)\}|(\d+(?:\.\d+)?)/y;
+    const NUMBER_PRODUCT = /\s*\\(?:cdot|times)\s*/y;
+
+    // Whole numbers are shown in full. Other values with at most
+    // MAX_EXACT_DIGITS significant digits are shown exactly, and the rest are
+    // rounded to ROUNDED_DIGITS significant digits, or to a whole number when
+    // they are larger.
+    const MAX_EXACT_DIGITS = 12;
+    const ROUNDED_DIGITS = 10;
+
+    // Exponents beyond this size get no hover, which keeps the arithmetic fast.
+    const MAX_EXPONENT = 1024n;
+
+    // Returns the exact value of a decimal string such as "1.7" as a fraction
+    // { num, den }.
+    function decimalFraction(text) {
+        const [whole, fraction = ""] = text.split(".");
+        return { num: BigInt(whole + fraction), den: 10n ** BigInt(fraction.length) };
+    }
+
+    function gcd(a, b) {
+        while (b !== 0n) [a, b] = [b, a % b];
+        return a;
+    }
+
+    // Returns the exact value of the TeX `tex` as a fraction { num, den } with
+    // den > 0, when `tex` is one or more terms joined by + or -, each a
+    // product of factors joined by \cdot or \times, and at least one factor
+    // is a power. Returns null otherwise.
+    function numberValue(tex) {
+        let at = 0;
+        // Returns the match of the sticky `pattern` at `at` and moves past it,
+        // or returns null.
+        const take = pattern => {
+            pattern.lastIndex = at;
+            const match = pattern.exec(tex);
+            if (match) at = pattern.lastIndex;
+            return match;
+        };
+
+        let num = 0n;
+        let den = 1n;
+        let notable = false;
+        for (let first = true; first || at < tex.length; first = false) {
+            // Every term after the first needs an operator.
+            const sign = take(NUMBER_SIGN)[1];
+            if (!first && !sign) return null;
+
+            // Multiply the term's factors together.
+            const term = { num: sign === "-" ? -1n : 1n, den: 1n };
+            do {
+                const factor = take(NUMBER_FACTOR);
+                if (!factor) return null;
+                const [, base, exponent, plain] = factor;
+                if (base !== undefined) {
+                    const e = BigInt(exponent);
+                    const b = BigInt(base);
+                    if ((b === 0n && e < 0n) || e > MAX_EXPONENT || -e > MAX_EXPONENT) return null;
+                    if (e >= 0n) term.num *= b ** e;
+                    else term.den *= b ** -e;
+                    notable = true;
+                } else {
+                    const value = decimalFraction(plain);
+                    term.num *= value.num;
+                    term.den *= value.den;
+                }
+            } while (take(NUMBER_PRODUCT));
+
+            // Add it to the running sum.
+            num = num * term.den + term.num * den;
+            den *= term.den;
+            if (!tex.slice(at).trim()) break;
+        }
+        if (!notable) return null;
+        const divisor = gcd(num < 0n ? -num : num, den);
+        return { num: num / divisor, den: den / divisor };
+    }
+
+    // Returns `digits / 10^places` written in decimal, with commas between
+    // groups of three digits before the point and thin spaces after it.
+    function decimalText(digits, places) {
+        const text = digits.toString().padStart(places + 1, "0");
+        const whole = text.slice(0, text.length - places).replace(/\B(?=(\d{3})+$)/g, ",");
+        if (places === 0) return whole;
+        const fraction = text.slice(text.length - places).replace(/(\d{3})(?=\d)/g, "$1 ");
+        return `${whole}.${fraction}`;
+    }
+
+    // Returns the exact fraction `value` as text for its hover: "= " and the
+    // exact decimal when it is short enough, otherwise "≈ " and the value
+    // rounded to ROUNDED_DIGITS significant digits.
+    function formatValue({ num, den }) {
+        const sign = num < 0n ? "−" : "";
+        const n = num < 0n ? -num : num;
+        if (n % den === 0n) return `= ${sign}${decimalText(n / den, 0)}`;
+
+        // A fraction whose denominator has no prime factors but 2 and 5 has a
+        // finite decimal expansion.
+        let rest = den;
+        let twos = 0;
+        let fives = 0;
+        while (rest % 2n === 0n) { rest /= 2n; twos++; }
+        while (rest % 5n === 0n) { rest /= 5n; fives++; }
+        if (rest === 1n) {
+            const places = Math.max(twos, fives);
+            const digits = n * 10n ** BigInt(places) / den;
+            if (digits.toString().length <= MAX_EXACT_DIGITS) return `= ${sign}${decimalText(digits, places)}`;
+        }
+
+        // Round half up to ROUNDED_DIGITS significant digits, starting from
+        // the decimal exponent of the leading digit.
+        let exponent = n.toString().length - den.toString().length;
+        const below = exponent >= 0 ? n < den * 10n ** BigInt(exponent) : n * 10n ** BigInt(-exponent) < den;
+        if (below) exponent--;
+        const places = Math.max(0, ROUNDED_DIGITS - 1 - exponent);
+        const scale = 10n ** BigInt(places);
+        const digits = (2n * n * scale + den) / (2n * den);
+        return `≈ ${sign}${decimalText(digits, places)}`;
+    }
+
+    // Returns a focusable wrapper around the inline `math` element that shows
+    // `text` when hovered or focused, until Escape is pressed.
+    let valueCount = 0;
+    function withValue(math, text) {
+        const wrapper = document.createElement("span");
+        wrapper.className = "nibe-number";
+        wrapper.tabIndex = 0;
+        const tip = document.createElement("span");
+        tip.className = "nibe-number-value";
+        tip.id = `nibe-number-value-${++valueCount}`;
+        tip.setAttribute("role", "tooltip");
+        tip.textContent = text;
+        wrapper.setAttribute("aria-describedby", tip.id);
+        wrapper.append(math, tip);
+
+        // Shift the shown value left when it would run past the window's edge.
+        const place = () => {
+            wrapper.classList.remove("nibe-number-dismissed");
+            tip.style.left = "0px";
+            const rect = tip.getBoundingClientRect();
+            const overflow = rect.right - (document.documentElement.clientWidth - 8);
+            if (overflow > 0) tip.style.left = `${-Math.min(overflow, rect.left - 8)}px`;
+        };
+        wrapper.addEventListener("pointerenter", place);
+        wrapper.addEventListener("focusin", place);
+        wrapper.addEventListener("keydown", event => {
+            if (event.key === "Escape") wrapper.classList.add("nibe-number-dismissed");
+        });
+        return wrapper;
+    }
+
     // Typeset math written in GitHub's syntax: $`...`$ for inline math and a
     // ```math fenced block for display math. Pages without math load nothing.
     function initializeMath() {
@@ -109,7 +266,8 @@
             const math = document.createElement("span");
             math.className = "nibe-math";
             math.textContent = `\\(${code.textContent}\\)`;
-            code.replaceWith(math);
+            const value = numberValue(code.textContent);
+            code.replaceWith(value ? withValue(math, formatValue(value)) : math);
             elements.push(math);
         });
 
@@ -126,6 +284,10 @@
         // Load MathJax and typeset only the elements created above.
         window.MathJax = {
             tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+            // Size math so its digits match the height of the prose digits.
+            // MathJax's default, matching the prose font's x-height, enlarges
+            // math by about a fifth next to the book's sans-serif text.
+            chtml: { matchFontHeight: false, scale: 1.08 },
             startup: {
                 typeset: false,
                 ready() {

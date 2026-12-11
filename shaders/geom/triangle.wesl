@@ -77,7 +77,7 @@ const min_normal = 1.1754943508222875e-38;
 
 /// Returns the mean of the corners `a`, `b`, and `c`.
 ///
-/// Requires components no larger than 2^127, about 1.7e38, in magnitude. The
+/// Requires components no larger than 2^127 in magnitude. The
 /// result stays finite even when the sum of the corners would overflow.
 ///
 /// Each component's error is at most a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest matching corner component.
@@ -96,7 +96,7 @@ const min_normal = 1.1754943508222875e-38;
 
 /// Returns the mean of the corners `a`, `b`, and `c`.
 ///
-/// Requires components no larger than 2^127, about 1.7e38, in magnitude. The
+/// Requires components no larger than 2^127 in magnitude. The
 /// result stays finite even when the sum of the corners would overflow.
 ///
 /// Each component's error is at most a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest matching corner component.
@@ -126,8 +126,8 @@ const min_normal = 1.1754943508222875e-38;
 /// small to normalize reliably.
 ///
 /// Returns the zero vector, never NaN, when the computed squared length of the
-/// area vector is below 2^-102: roughly, when twice the area is below 2^-51,
-/// about 4.4e-16. This covers zero-area triangles. A nonzero result has length
+/// area vector is below 2^-102: roughly, when twice the area is below
+/// 2^-51. This covers zero-area triangles. A nonzero result has length
 /// within a few ULP of 1.
 ///
 /// Requires a computed area vector whose length is below about 1.8e19. Large,
@@ -148,7 +148,7 @@ const min_normal = 1.1754943508222875e-38;
 /// true area is small or zero.
 ///
 /// The result is within a few ULP of half the computed area vector's length when
-/// twice the area is at least 2^-51, about 4.4e-16. Smaller areas lose accuracy
+/// twice the area is at least 2^-51. Smaller areas lose accuracy
 /// as squares underflow, and may compute as zero.
 ///
 /// @family triangle_area
@@ -166,7 +166,7 @@ const min_normal = 1.1754943508222875e-38;
 /// The error is at most about 2.5e-4 radians.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
-/// least 2^-100, about 7.9e-31.
+/// least 2^-100.
 /// For smaller products, underflow can increase the error.
 ///
 /// @family triangle_corner_angle
@@ -197,7 +197,7 @@ const min_normal = 1.1754943508222875e-38;
 /// or π, rounding of the cross product dominates; no error bound is promised.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
-/// least 2^-100, about 7.9e-31.
+/// least 2^-100.
 /// For smaller products, underflow can increase the error.
 ///
 /// @family triangle_corner_cotangent
@@ -215,12 +215,12 @@ const min_normal = 1.1754943508222875e-38;
 /// `p` or `q` is the same point as `corner`.
 ///
 /// Each component of the edges `p - corner` and `q - corner` must be no
-/// larger than 2^31, about 2.1e9, in magnitude.
+/// larger than 2^31 in magnitude.
 ///
 /// The error is at most about 2.5e-4 radians.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
-/// least 2^-38, about 3.6e-12.
+/// least 2^-38.
 /// For smaller products, underflow can increase the error.
 ///
 /// @family triangle_corner_angle
@@ -244,7 +244,7 @@ const min_normal = 1.1754943508222875e-38;
 /// a large result.
 ///
 /// Each component of the edges `p - corner` and `q - corner` must be no
-/// larger than 2^31, about 2.1e9, in magnitude.
+/// larger than 2^31 in magnitude.
 ///
 /// Requires a result below about 3.4e38 in magnitude. Angles very close to
 /// 0 or π can exceed this limit.
@@ -254,7 +254,7 @@ const min_normal = 1.1754943508222875e-38;
 /// or π, rounding of the cross product dominates; no error bound is promised.
 ///
 /// The stated accuracy requires the product of the two edge lengths to be at
-/// least 2^-38, about 3.6e-12.
+/// least 2^-38.
 /// For smaller products, underflow can increase the error.
 ///
 /// @family triangle_corner_cotangent
@@ -341,7 +341,7 @@ const min_normal = 1.1754943508222875e-38;
 /// doubled area underflows.
 ///
 /// Requires each nonzero coordinate difference between the corners to be from
-/// 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so products of four
+/// 2^-31 to 2^30 in magnitude, so products of four
 /// differences stay normal and their sums stay finite.
 ///
 /// @family triangle_quality
@@ -467,7 +467,7 @@ public struct TriangleRayHit_vec3f {
 ///
 /// - **Coincident corners**: two or more corners occupy the same point.
 /// - **Zero area**: the computed squared length of `cross(b - a, c - a)` is
-///   below $`2^{-126}`$. Corners on a straight line meet this condition when
+///   below 2^-126. Corners on a straight line meet this condition when
 ///   the cross product is exact, as for small integer coordinates. Otherwise,
 ///   rounding may make corners on or nearly on a line count as a thin triangle
 ///   that a ray through its corners or edges can hit.
@@ -475,7 +475,7 @@ public struct TriangleRayHit_vec3f {
 ///   The test aligns the ray with the axis of its largest direction component
 ///   and projects the triangle onto the other two axes. It misses when the
 ///   computed doubled area of this projection has magnitude below
-///   $`2^{-126}`$, as when the ray lies in the triangle's plane. Such a ray
+///   2^-126, as when the ray lies in the triangle's plane. Such a ray
 ///   can miss this triangle without hitting any neighbouring triangle.
 ///
 /// How rounding affects the result:
@@ -499,7 +499,7 @@ public struct TriangleRayHit_vec3f {
 /// with a small positive `t_min`, or move its origin off the surface.
 ///
 /// Each nonzero coordinate difference between `a`, `b` and `c` must have
-/// magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`), so the
+/// magnitude from 2^-31 to 2^30, so the
 /// zero-area test stays finite and exact for zero-area triangles with small
 /// integer corners.
 ///
@@ -606,7 +606,7 @@ public fn triangle_ray_intersection_vec3f(
 /// here.
 ///
 /// Each nonzero coordinate difference between `a`, `b` and `c` must have
-/// magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`), as
+/// magnitude from 2^-31 to 2^30, as
 /// for the ray test.
 ///
 /// Known issue: on Metal through wgpu, fast math can change `hit` for segments
@@ -940,7 +940,7 @@ fn closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> TriangleCloses
 ///   any nearby part of it, such as a corner or the middle of an edge.
 ///
 /// A triangle counts as having zero area when its computed doubled area,
-/// squared, is below $`2^{-126}`$. The doubled area is the length of the cross
+/// squared, is below 2^-126. The doubled area is the length of the cross
 /// product of two edges. Corners at the same point always meet this condition.
 /// Corners on a straight line do so when the cross product is exact, as for
 /// small integer coordinates; rounding can otherwise give a nonzero area.
@@ -951,7 +951,7 @@ fn closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> TriangleCloses
 /// starting corner, as in `nibe_gpu::geom::segment`.
 ///
 /// Each nonzero coordinate difference between `p`, `a`, `b` and `c` must have
-/// magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`).
+/// magnitude from 2^-31 to 2^30.
 /// This keeps products of four differences normal and their sums finite.
 ///
 /// @family triangle_closest_point
@@ -1144,7 +1144,7 @@ fn closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> TriangleCloses
 ///   any nearby part of it, such as a corner or the middle of an edge.
 ///
 /// A triangle counts as having zero area when its computed doubled area,
-/// squared, is below $`2^{-126}`$. The doubled area is the length of the cross
+/// squared, is below 2^-126. The doubled area is the length of the cross
 /// product of two edges. Corners at the same point always meet this condition.
 /// Corners on a straight line do so when the cross product is exact, as for
 /// small integer coordinates; rounding can otherwise give a nonzero area.
@@ -1155,7 +1155,7 @@ fn closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> TriangleCloses
 /// starting corner, as in `nibe_gpu::geom::segment`.
 ///
 /// Each nonzero coordinate difference between `p`, `a`, `b` and `c` must have
-/// magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`).
+/// magnitude from 2^-31 to 2^30.
 /// This keeps products of four differences normal and their sums finite.
 ///
 /// @family triangle_closest_point

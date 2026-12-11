@@ -25,7 +25,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 {%- endmacro %}
 {% macro normalize_contract() -%}
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -112,7 +112,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
     return select(0.0, angle, usable);
 }
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
-{% set min_product = "2^-38, about 3.6e-12" if t.lanes == 3 else "2^-100, about 7.9e-31" %}
+{% set min_product = "2^-38" if t.lanes == 3 else "2^-100" %}
 
 /// Returns the angle between `u` and `v` in radians, from 0 to π.
 ///
@@ -120,7 +120,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns 0 when `u` or `v` is a zero vector.
 ///
 {% if t.lanes == 3 -%}
-/// Requires components no larger than 2^31, about 2.1e9, in magnitude.
+/// Requires components no larger than 2^31 in magnitude.
 ///
 {% endif -%}
 /// The error is at most 4096 ULP of the result's distance to the nearest of 0,
@@ -143,7 +143,7 @@ public fn angle_between_{{ t.name }}(u: {{ t.wgsl }}, v: {{ t.wgsl }}) -> f32 {
 {% endfor %}
 {% macro projection_contract() -%}
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.

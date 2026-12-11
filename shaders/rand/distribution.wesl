@@ -216,7 +216,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// - The result is always positive. For `rate = 1.0`, it ranges from about
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
-///   $`2^{-33}`$.
+///   2^-33.
 /// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
@@ -478,7 +478,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// - The result is always positive. For `rate = 1.0`, it ranges from about
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
-///   $`2^{-33}`$.
+///   2^-33.
 /// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
@@ -753,7 +753,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// - The result is always positive. For `rate = 1.0`, it ranges from about
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
-///   $`2^{-33}`$.
+///   2^-33.
 /// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///
@@ -1028,7 +1028,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// - The result is always positive. For `rate = 1.0`, it ranges from about
 ///   `1.16e-10` (zero bits) to $`33 \ln 2`$, about `22.87` (all-ones bits).
 ///   A true exponential value exceeds that largest result with probability
-///   $`2^{-33}`$.
+///   2^-33.
 /// - All 32 bits are used. Nearby
 ///   bits can still give the same result after rounding.
 ///

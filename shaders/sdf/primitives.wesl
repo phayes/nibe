@@ -128,7 +128,7 @@ import nibe_gpu::math::consts::{below_pi_f32, sqrt_3, tau};
 /// `radius` must be nonnegative. Zero radius gives the distance to the
 /// segment, with no negative results.
 ///
-/// If `a` and `b` coincide, or their separation is less than about $`2^{-63}`$,
+/// If `a` and `b` coincide, or their separation is less than about 2^-63,
 /// the result is the distance to a circle of `radius` centred on `a`.
 ///
 /// @family sdf_capsule
@@ -268,7 +268,7 @@ public fn sdf_round_cone_vec2f(
 /// `radius` must be nonnegative. Zero radius gives the distance to the
 /// segment, with no negative results.
 ///
-/// If `a` and `b` coincide, or their separation is less than about $`2^{-63}`$,
+/// If `a` and `b` coincide, or their separation is less than about 2^-63,
 /// the result is the distance to a sphere of `radius` centred on `a`.
 ///
 /// @family sdf_capsule
@@ -695,7 +695,7 @@ public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness:
 ///
 /// Every component of `radii` must be positive. The components of
 /// `point / radii` and `point / (radii * radii)` must be less than
-/// $`2^{63}`$ in magnitude, which a point far from a very small ellipsoid
+/// 2^63 in magnitude, which a point far from a very small ellipsoid
 /// can exceed.
 ///
 /// When all three radii are equal, the ellipsoid is a sphere and the

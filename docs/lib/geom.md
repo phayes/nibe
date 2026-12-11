@@ -27,7 +27,7 @@ For terrain stored as a [triangle mesh](https://en.wikipedia.org/wiki/Triangle_m
 the plane through the three corners.
 
 A zero-area triangle has no barycentric coordinates. The functions return
-the documented fallback when the computed area is below about 2^-126, the
+the documented fallback when the computed area is below about $`2^{-126}`$, the
 smallest normal `f32`. Nearly degenerate triangles give very large weights,
 which must stay within the finite `f32` range.
 
@@ -55,7 +55,7 @@ Returns the barycentric coordinates `(wa, wb, wc)` of `p` in the triangle
 
 `p` may lie outside the triangle; one or two weights are then negative.
 Returns the zero vector when twice the triangle's computed area is below
-2^-126 in magnitude, which covers zero-area triangles.
+$`2^{-126}`$ in magnitude, which covers zero-area triangles.
 
 The weights sum to 1 up to rounding.
 
@@ -81,10 +81,10 @@ of the triangle `a`, `b`, `c` that is closest to `p`.
 When `p` lies in the triangle's plane, the weights reproduce `p`. The
 weights may be negative when that point lies outside the triangle. Returns
 the zero vector for a zero-area triangle: when the computed squared area,
-scaled by 4, is below 2^-126.
+scaled by 4, is below $`2^{-126}`$.
 
 Requires each nonzero coordinate difference between the points to be from
-2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so products of four
+$`2^{-31}`$ to $`2^{30}`$ in magnitude, so products of four
 differences stay normal and their sums stay finite. The weights must also
 stay within the finite `f32` range, which a point far from a nearly degenerate triangle can exceed.
 
@@ -174,7 +174,7 @@ Returns `true` when `p` lies inside the triangle `a`, `b`, `c` or on its
 boundary, for either corner order.
 
 Returns `false` for every `p` when twice the triangle's computed area is
-below 2^-126 in magnitude, which covers zero-area triangles. A point on an
+below $`2^{-126}`$ in magnitude, which covers zero-area triangles. A point on an
 edge shared by two triangles is inside both; for a tie rule that puts each
 point in exactly one triangle, use
 [`orient2d_grid_i32`](geom.md#geom-predicates--fn-orient2d_grid_i32) from
@@ -214,7 +214,7 @@ heights `heights.x`, `heights.y` and `heights.z`: the change in height per
 unit step along x and along y.
 
 The gradient points uphill, and its length is the slope. Returns the zero
-vector when twice the triangle's computed area is below 2^-126 in
+vector when twice the triangle's computed area is below $`2^{-126}`$ in
 magnitude, which covers zero-area triangles.
 
 Requires a result within the finite `f32` range, which nearly degenerate
@@ -2209,12 +2209,12 @@ matching [`box_ray_interval`](geom.md#geom-box--fn-family-box_ray_interval) in
 
 - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
 - Every miss returns `vec2f(1.0, 0.0)`.
-- A `direction` with every component below 2^-63 in magnitude counts as
+- A `direction` with every component below $`2^{-63}`$ in magnitude counts as
   zero. It hits, over the whole range, only when `origin` is inside.
 - `t_enter` and `t_exit` lose accuracy as the ray nears the edge, and as
   `origin` gets farther from `centre` compared with `radius`. A ray that
   grazes the edge may hit or miss. As a rough guide, expect unreliable
-  results when `radius` is below about 2^-20
+  results when `radius` is below about $`2^{-20}`$
   times the distance from `origin` to `centre`.
 - If `t_min` is above `t_max`, the ray misses.
 
@@ -2330,7 +2330,7 @@ purpose. The functions take 2D or 3D corners; in 3D the circle lies in the
 triangle's plane.
 
 [Collinear](https://en.wikipedia.org/wiki/Collinearity) corners have no circumcircle. A triangle whose computed doubled
-area is below 2^-63, about 1.1e-19, counts as degenerate, and the functions
+area is below $`2^{-63}`$ counts as degenerate, and the functions
 use the smallest circle that contains the corners instead: its centre is
 the midpoint of a longest edge, and its radius is half that edge's length.
 This includes coincident corners. Every function applies this rule before
@@ -2361,7 +2361,7 @@ public fn circumcentre_vec2f(a: vec2f, b: vec2f, c: vec2f) -> vec2f
 ```
 
 Requires each nonzero coordinate difference between the corners to be from
-2^-42 to 2^40, about 2.3e-13 to 1.1e12, in magnitude, so products of three differences stay
+$`2^{-42}`$ to $`2^{40}`$ in magnitude, so products of three differences stay
 normal and their sums stay finite. The centre must also lie
 within the finite `f32` range; a nearly degenerate triangle puts it far
 away.
@@ -2380,7 +2380,7 @@ public fn circumcentre_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 ```
 
 Requires each nonzero coordinate difference between the corners to be from
-2^-25 to 2^24, about 3.0e-8 to 1.7e7, in magnitude, so products of five differences stay
+$`2^{-25}`$ to $`2^{24}`$ in magnitude, so products of five differences stay
 normal and their sums stay finite. The centre must also lie
 within the finite `f32` range; a nearly degenerate triangle puts it far
 away.
@@ -2414,7 +2414,7 @@ public fn circumradius_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32
 ```
 
 Requires each nonzero coordinate difference between the corners to be from
-2^-42 to 2^40, about 2.3e-13 to 1.1e12, in magnitude, so products of three differences stay
+$`2^{-42}`$ to $`2^{40}`$ in magnitude, so products of three differences stay
 normal and their sums stay finite. The radius must also lie
 within the finite `f32` range; a nearly degenerate triangle makes it very
 large.
@@ -2433,7 +2433,7 @@ public fn circumradius_vec3f(a: vec3f, b: vec3f, c: vec3f) -> f32
 ```
 
 Requires each nonzero coordinate difference between the corners to be from
-2^-31 to 2^30, about 4.7e-10 to 1.1e9, in magnitude, so products of four differences stay
+$`2^{-31}`$ to $`2^{30}`$ in magnitude, so products of four differences stay
 normal and their sums stay finite. The radius must also lie
 within the finite `f32` range; a nearly degenerate triangle makes it very
 large.
@@ -2476,11 +2476,11 @@ undefined. A vertex lying on the edge has an angle of π. When both `c` and `d`
 lie on the edge, the sum is 2π and the result is `false`.
 
 Requires edge vectors from `c` and `d` to `a` and `b` whose components are no
-larger than 2^31, about 2.1e9, in magnitude.
+larger than $`2^{31}`$ in magnitude.
 
-Rounding can change the result only when the angle sum is within about 2^-18
-radians, 3.8e-6, of π + δ or of 2π. This holds when, at each of `c` and
-`d`, the product of the two edge lengths is at least 2^-38, about 3.6e-12.
+Rounding can change the result only when the angle sum is within about $`2^{-18}`$
+radians of π + δ or of 2π. This holds when, at each of `c` and
+`d`, the product of the two edge lengths is at least $`2^{-38}`$.
 Otherwise underflow can add error.
 
 <div class="nibe-variants" data-family="delaunay_flip_needed" data-axes="type">
@@ -3000,7 +3000,7 @@ no point with the frustum. A box within rounding of touching a plane may be
 reported either way. Plane normals need not have unit length.
 
 Requires entries of `linear`, components of the plane normals, and the
-bounds of `box` no larger than $`2^{40}`$, about 1e12, in magnitude, so
+bounds of `box` no larger than $`2^{40}`$ in magnitude, so
 that products of three of them stay finite.
 
 <div class="nibe-variants" data-family="frustum_overlaps_oriented_box" data-axes="type">
@@ -3073,9 +3073,9 @@ The line through `a` and `b` is the set of points `a + t * (b - a)` for
 every real `t`; `t` is the point's parameter. For segments,
 which stop at their endpoints, see `nibe_gpu::geom::segment`.
 
-Two points whose difference has a computed squared length below 2^-126, the
-smallest normal `f32`, define no line: roughly, points closer than 2^-63,
-about 1.1e-19. Every function applies this rule before anything else.
+Two points whose difference has a computed squared length below $`2^{-126}`$, the
+smallest normal `f32`, define no line: roughly, points closer than
+$`2^{-63}`$. Every function applies this rule before anything else.
 
 <div id="geom-line--struct-family-lineintersection"></div>
 
@@ -3159,7 +3159,7 @@ distance from `p` to `a`.
 public fn line_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 ```
 
-When every component of the offset from the line to `p` is below 2^-63 in
+When every component of the offset from the line to `p` is below $`2^{-63}`$ in
 magnitude, the squares of those components may flush to zero, and so may the
 result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that bound.
 
@@ -3176,7 +3176,7 @@ result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that 
 public fn line_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 ```
 
-When every component of the offset from the line to `p` is below 2^-63 in
+When every component of the offset from the line to `p` is below $`2^{-63}`$ in
 magnitude, the squares of those components may flush to zero, and so may the
 result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that bound.
 
@@ -3203,7 +3203,7 @@ and `q1`.
   module defines it, every field is `false` or 0.
 
 The lines count as parallel when the computed cross product of their
-directions is below 2^-126 in magnitude: when the product of the two point
+directions is below $`2^{-126}`$ in magnitude: when the product of the two point
 spacings and the sine of the angle between the lines is that small. Near
 that bound, rounding decides. Parallel lines count as coincident only when
 the computed cross product of `q0 - p0` with the first direction is exactly
@@ -3379,11 +3379,11 @@ toward the side from which `a`, `b`, and `c` appear counter-clockwise.
 Signed distances are positive on that side. Swapping two points reverses
 the normal and the signs of the distances.
 
-If twice the triangle's area is below $`2^{-51}`$ (about 4.4e-16), returns
+If twice the triangle's area is below $`2^{-51}`$, returns
 zero for both the normal and offset. This includes repeated points and
 points on a straight line, which cannot define a unique plane.
 
-Twice the computed triangle area must be below about 1.8e19. Rounding in
+Twice the computed triangle area must be below about $`1.8 \times 10^{19}`$. Rounding in
 large edge products can exceed this limit even for a small or zero true area.
 
 <div class="nibe-variants" data-family="plane_from_points" data-axes="type">
@@ -3415,7 +3415,7 @@ the direction of the normal. The normal's length becomes 1 within a few
 ULP (steps between representable values).
 
 Returns `plane` unchanged if the normal's computed squared length is below
-$`2^{-102}`$ (about 1.97e-31), corresponding to a length below $`2^{-51}`$.
+$`2^{-102}`$, corresponding to a length below $`2^{-51}`$.
 This includes zero normals. With a zero normal, the value
 `dot(normal, p) + offset` is `offset` at every point.
 
@@ -3641,14 +3641,14 @@ value at `linear * p + translation` is that factor times the value of
 within rounding. After scaling or shearing, call [`plane_normalize_vec3f`](geom.md#geom-plane--fn-plane_normalize_vec3f)
 on the result to measure distances in position units.
 
-Requires `abs(determinant(linear))` of at least $`2^{-40}`$, about 9.1e-13,
+Requires `abs(determinant(linear))` of at least $`2^{-40}`$,
 so that the scaled result stays representable and keeps its sides. As
 `linear` nears a singular matrix, the result loses relative accuracy, and
 rounding can give the determinant the wrong sign, so that the result comes
 back with its sides swapped.
 
 Requires entries of `linear` and components of `plane.normal`,
-`plane.offset` and `translation` no larger than $`2^{20}`$, about 1e6, in
+`plane.offset` and `translation` no larger than $`2^{20}`$ in
 magnitude, so that products of four of them stay finite.
 
 <div class="nibe-variants" data-family="plane_transform" data-axes="type">
@@ -3707,7 +3707,7 @@ on a grid shared by everything that must agree:
   either chunk.
 
 The exact tests require that, on each axis, the largest and smallest
-coordinate among their arguments differ by at most 2^31 - 1 grid steps.
+coordinate among their arguments differ by at most $`2^{31} - 1`$ grid steps.
 Every coordinate difference then fits in an `i32`. Points that span more
 give unspecified results.
 
@@ -3724,7 +3724,7 @@ are clockwise.
 
 The magnitude grows with the fourth power of the distances between the
 points. Requires distances whose fourth power stays
-within the `f32` range, below about 1e9.
+within the `f32` range, below about $`1 \times 10^{9}`$.
 
 No error bound is promised, so the sign of a small result can be wrong. Use
 [`incircle_grid_i32`](geom.md#geom-predicates--fn-incircle_grid_i32) when the decision must be exact.
@@ -3769,7 +3769,7 @@ between the two diagonals of a cocircular quadrilateral, is up to the
 caller.
 
 The result is exact. Requires, on each axis, the largest and smallest
-coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
+coordinate among `a`, `b`, `c` and `d` to differ by at most $`2^{31} - 1`$.
 
 <div class="nibe-variants" data-family="incircle_grid_i32" data-axes="">
 
@@ -3813,7 +3813,7 @@ Note that Shewchuk's predicates use the opposite sign for both `orient3d`
 and `insphere`, so the two conventions agree on inside and outside.
 
 The result is exact. Requires, on each axis, the largest and smallest
-coordinate among `a`, `b`, `c`, `d` and `e` to differ by at most 2^31 - 1.
+coordinate among `a`, `b`, `c`, `d` and `e` to differ by at most $`2^{31} - 1`$.
 
 <div class="nibe-variants" data-family="insphere_grid_i32" data-axes="">
 
@@ -3876,7 +3876,7 @@ Equivalently, the sign says whether `c` lies left of (`1`), right of (`-1`)
 or on (`0`) the line from `a` through `b`.
 
 The result is exact. Requires, on each axis, the largest and smallest
-coordinate among `a`, `b` and `c` to differ by at most 2^31 - 1.
+coordinate among `a`, `b` and `c` to differ by at most $`2^{31} - 1`$.
 
 <div class="nibe-variants" data-family="orient2d_grid_i32" data-axes="">
 
@@ -3906,8 +3906,8 @@ signed volume of the tetrahedron `a`, `b`, `c`, `d`: positive when `d` lies
 on the side of the plane through `a`, `b` and `c` from which they appear
 counter-clockwise, negative on the other side, and near zero near the plane.
 
-Requires coordinate differences between the points no larger than 2^40,
-about 1.1e12, in magnitude, so products of three of them stay finite.
+Requires coordinate differences between the points no larger than $`2^{40}`$
+in magnitude, so products of three of them stay finite.
 
 No error bound is promised, so the sign of a small result can be wrong. Use
 [`orient3d_grid_i32`](geom.md#geom-predicates--fn-orient3d_grid_i32) when the decision must be exact.
@@ -3948,7 +3948,7 @@ Note that some libraries, including Shewchuk's predicates, use the opposite
 sign.
 
 The result is exact. Requires, on each axis, the largest and smallest
-coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
+coordinate among `a`, `b`, `c` and `d` to differ by at most $`2^{31} - 1`$.
 
 <div class="nibe-variants" data-family="orient3d_grid_i32" data-axes="">
 
@@ -3977,9 +3977,9 @@ segments, and where two 2D segments intersect.
 A segment from `a` to `b` is the set of points `a + t * (b - a)` for `t` in
 [0, 1]; `t` is the point's parameter.
 
-A segment whose computed squared length is below 2^-126, the smallest
-normal `f32`, counts as zero-length: roughly, a segment shorter than 2^-63,
-about 1.1e-19. It is the single point at its start, with parameter 0. Every
+A segment whose computed squared length is below $`2^{-126}`$, the smallest
+normal `f32`, counts as zero-length: roughly, a segment shorter than
+$`2^{-63}`$. It is the single point at its start, with parameter 0. Every
 function applies this rule before anything else.
 
 [`segments_intersect_grid_i32`](geom.md#geom-segment--fn-segments_intersect_grid_i32) decides exactly whether two
@@ -4092,15 +4092,15 @@ A zero-length segment, as the module defines it, gets parameter 0, and the
 other parameter is that of the closest point to it.
 
 The segments count as parallel when the computed squared length of the
-cross product of their directions is below 2^-126: roughly, when the
+cross product of their directions is below $`2^{-126}`$: roughly, when the
 product of their lengths and the sine of the angle between them is below
-2^-63. Near that bound, rounding decides. For segments that
+$`2^{-63}`$. Near that bound, rounding decides. For segments that
 count as parallel, `s` starts from 0: when they overlap, this gives one of
 the equally close pairs, but for short segments that are not truly parallel
 the pair may not be the closest.
 
 Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
-`q1` to be from 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so
+`q1` to be from $`2^{-31}`$ to $`2^{30}`$ in magnitude, so
 products of four differences stay normal and their sums stay finite.
 
 <div class="nibe-variants" data-family="segment_closest_parameters" data-axes="type">
@@ -4199,7 +4199,7 @@ public fn segment_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 ```
 
 When every component of the offset from the closest point to `p` is below
-2^-63 in magnitude, the squares of those components may flush to zero, and
+$`2^{-63}`$ in magnitude, the squares of those components may flush to zero, and
 so may the result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that bound.
 
 </div>
@@ -4216,7 +4216,7 @@ public fn segment_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 ```
 
 When every component of the offset from the closest point to `p` is below
-2^-63 in magnitude, the squares of those components may flush to zero, and
+$`2^{-63}`$ in magnitude, the squares of those components may flush to zero, and
 so may the result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that bound.
 
 </div>
@@ -4284,7 +4284,7 @@ A zero-length segment, as the module defines it, is the point at its start,
 which hits when it lies on the other segment.
 
 The segments count as parallel when the computed cross product of their
-directions is below 2^-126 in magnitude: when the product of their lengths
+directions is below $`2^{-126}`$ in magnitude: when the product of their lengths
 and the sine of the angle between them is that small. Near that bound,
 rounding decides. Parallel segments, and a point against a segment, count
 as collinear only when the computed cross products that measure their
@@ -4327,7 +4327,7 @@ A zero-length segment is a point, which hits when it lies on the other
 segment.
 
 The result is exact. Requires, on each axis, the largest and smallest
-coordinate among the four points to differ by at most 2^31 - 1.
+coordinate among the four points to differ by at most $`2^{31} - 1`$.
 
 <div class="nibe-variants" data-family="segments_intersect_grid_i32" data-axes="">
 
@@ -4618,12 +4618,12 @@ matching [`box_ray_interval`](geom.md#geom-box--fn-family-box_ray_interval) in
 
 - When the ray's point at `t_min` is inside, `t_enter` is `t_min`.
 - Every miss returns `vec2f(1.0, 0.0)`.
-- A `direction` with every component below 2^-63 in magnitude counts as
+- A `direction` with every component below $`2^{-63}`$ in magnitude counts as
   zero. It hits, over the whole range, only when `origin` is inside.
 - `t_enter` and `t_exit` lose accuracy as the ray nears the edge, and as
   `origin` gets farther from `centre` compared with `radius`. A ray that
   grazes the edge may hit or miss. As a rough guide, expect unreliable
-  results when `radius` is below about 2^-20
+  results when `radius` is below about $`2^{-20}`$
   times the distance from `origin` to `centre`.
 - If `t_min` is above `t_max`, the ray misses.
 
@@ -4940,12 +4940,12 @@ public fn triangle_area_vec3f(a: vec3f, b: vec3f, c: vec3f) -> f32
 Returns the triangle's area, which is never negative and does not depend on
 the corner order. A zero-area triangle gives zero.
 
-Requires a computed area vector whose length is below about 1.8e19. Large,
+Requires a computed area vector whose length is below about $`1.8 \times 10^{19}`$. Large,
 nearly cancelling edge products can push it there even when the triangle's
 true area is small or zero.
 
 The result is within a few ULP of half the computed area vector's length when
-twice the area is at least 2^-51, about 4.4e-16. Smaller areas lose accuracy
+twice the area is at least $`2^{-51}`$. Smaller areas lose accuracy
 as squares underflow, and may compute as zero.
 
 </div>
@@ -4986,7 +4986,7 @@ public fn triangle_area_vector_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 Returns the mean of the corners `a`, `b`, and `c`.
 
-Requires components no larger than 2^127, about 1.7e38, in magnitude. The
+Requires components no larger than $`2^{127}`$ in magnitude. The
 result stays finite even when the sum of the corners would overflow.
 
 Each component's error is at most a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) of the largest matching corner component.
@@ -5052,7 +5052,7 @@ favour `a b`, then `b c`, then `c a`. A zero-length edge represents its
 starting corner, as in `nibe_gpu::geom::segment`.
 
 Each nonzero coordinate difference between `p`, `a`, `b` and `c` must have
-magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`).
+magnitude from $`2^{-31}`$ to $`2^{30}`$.
 This keeps products of four differences normal and their sums finite.
 
 <div class="nibe-variants" data-family="triangle_closest_point" data-axes="type">
@@ -5130,7 +5130,7 @@ Returns the interior angle at `corner` of the triangle with corners `corner`,
 Stays accurate even for angles close to 0 or π. Returns 0 when
 `p` or `q` is the same point as `corner`.
 
-The error is at most about 2.5e-4 radians.
+The error is at most about $`2.5 \times 10^{-4}`$ radians.
 
 <div class="nibe-variants" data-family="triangle_corner_angle" data-axes="type">
 
@@ -5146,7 +5146,7 @@ public fn triangle_corner_angle_vec2f(corner: vec2f, p: vec2f, q: vec2f) -> f32
 ```
 
 The stated accuracy requires the product of the two edge lengths to be at
-least 2^-100, about 7.9e-31.
+least $`2^{-100}`$.
 For smaller products, underflow can increase the error.
 
 </div>
@@ -5163,10 +5163,10 @@ public fn triangle_corner_angle_vec3f(corner: vec3f, p: vec3f, q: vec3f) -> f32
 ```
 
 Each component of the edges `p - corner` and `q - corner` must be no
-larger than 2^31, about 2.1e9, in magnitude.
+larger than $`2^{31}`$ in magnitude.
 
 The stated accuracy requires the product of the two edge lengths to be at
-least 2^-38, about 3.6e-12.
+least $`2^{-38}`$.
 For smaller products, underflow can increase the error.
 
 </div>
@@ -5186,10 +5186,10 @@ it is often used as a weight when smoothing triangle meshes.
 The result is positive for an angle below π/2, zero for a right angle,
 and negative for an angle above π/2.
 
-Requires a result below about 3.4e38 in magnitude. Angles very close to
+Requires a result below about $`3.4 \times 10^{38}`$ in magnitude. Angles very close to
 0 or π can exceed this limit.
 
-For an angle θ with sin(θ) ≥ 2^-20, the absolute error is a few multiples of
+For an angle θ with sin(θ) ≥ $`2^{-20}`$, the absolute error is a few multiples of
 2^-24 / sin²(θ), plus 2.5 ULP (units in the last place). Closer to 0
 or π, rounding of the cross product dominates; no error bound is promised.
 
@@ -5207,14 +5207,14 @@ public fn triangle_corner_cotangent_vec2f(corner: vec2f, p: vec2f, q: vec2f) -> 
 ```
 
 Returns 0 for a corner treated as degenerate (an angle of 0 or π), when the
-magnitude of the cross product of the edge vectors computes below 2^-126.
+magnitude of the cross product of the edge vectors computes below $`2^{-126}`$.
 This covers corners on a straight line or at the same point; a weight of 0
 makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 can give large results. Rounding can also make a degenerate corner return
 a large result.
 
 The stated accuracy requires the product of the two edge lengths to be at
-least 2^-100, about 7.9e-31.
+least $`2^{-100}`$.
 For smaller products, underflow can increase the error.
 
 </div>
@@ -5231,17 +5231,17 @@ public fn triangle_corner_cotangent_vec3f(corner: vec3f, p: vec3f, q: vec3f) -> 
 ```
 
 Returns 0 for a corner treated as degenerate (an angle of 0 or π), when the
-length of the cross product of the edge vectors computes below 2^-126.
+length of the cross product of the edge vectors computes below $`2^{-126}`$.
 This covers corners on a straight line or at the same point; a weight of 0
 makes no contribution to a mesh Laplacian. Angles very close to 0 or π
 can give large results. Rounding can also make a degenerate corner return
 a large result.
 
 Each component of the edges `p - corner` and `q - corner` must be no
-larger than 2^31, about 2.1e9, in magnitude.
+larger than $`2^{31}`$ in magnitude.
 
 The stated accuracy requires the product of the two edge lengths to be at
-least 2^-38, about 3.6e-12.
+least $`2^{-38}`$.
 For smaller products, underflow can increase the error.
 
 </div>
@@ -5258,11 +5258,11 @@ Returns the triangle's unit normal, or the zero vector when the triangle is too
 small to normalize reliably.
 
 Returns the zero vector, never NaN, when the computed squared length of the
-area vector is below 2^-102: roughly, when twice the area is below 2^-51,
-about 4.4e-16. This covers zero-area triangles. A nonzero result has length
+area vector is below $`2^{-102}`$: roughly, when twice the area is below
+$`2^{-51}`$. This covers zero-area triangles. A nonzero result has length
 within a few ULP of 1.
 
-Requires a computed area vector whose length is below about 1.8e19. Large,
+Requires a computed area vector whose length is below about $`1.8 \times 10^{19}`$. Large,
 nearly cancelling edge products can push it there even when the triangle's
 true area is small or zero.
 
@@ -5309,7 +5309,7 @@ order up to rounding.
 public fn triangle_quality_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32
 ```
 
-Returns 0 when the computed doubled area is below 2^-126 in magnitude. This
+Returns 0 when the computed doubled area is below $`2^{-126}`$ in magnitude. This
 covers collinear and coincident corners, and also very small or nearly
 collinear triangles whose doubled area underflows.
 
@@ -5327,12 +5327,12 @@ public fn triangle_quality_vec3f(a: vec3f, b: vec3f, c: vec3f) -> f32
 ```
 
 Returns 0 when the computed squared length of `cross(b - a, c - b)`, the
-squared doubled area, is below 2^-126. This covers collinear and coincident
+squared doubled area, is below $`2^{-126}`$. This covers collinear and coincident
 corners, and also very small or nearly collinear triangles whose squared
 doubled area underflows.
 
 Requires each nonzero coordinate difference between the corners to be from
-2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so products of four
+$`2^{-31}`$ to $`2^{30}`$ in magnitude, so products of four
 differences stay normal and their sums stay finite.
 
 </div>
@@ -5405,7 +5405,7 @@ can hit that triangle again near `t = 0` when `t_min` is 0. Start such a ray
 with a small positive `t_min`, or move its origin off the surface.
 
 Each nonzero coordinate difference between `a`, `b` and `c` must have
-magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`), so the
+magnitude from $`2^{-31}`$ to $`2^{30}`$, so the
 zero-area test stays finite and exact for zero-area triangles with small
 integer corners.
 
@@ -5467,7 +5467,7 @@ latter is the same test as CGAL's `do_intersect` for a segment and a
 triangle, which reports any shared point.
 
 Requires, on each axis, the largest and smallest coordinate among `a`,
-`b`, `c`, `p0` and `p1` to differ by at most 2^31 - 1. The module guide of
+`b`, `c`, `p0` and `p1` to differ by at most $`2^{31} - 1`$. The module guide of
 `nibe_gpu::geom::predicates` explains how to convert positions to grid
 coordinates.
 
@@ -5540,7 +5540,7 @@ WGSL has no double precision, and the grid function serves that purpose
 here.
 
 Each nonzero coordinate difference between `a`, `b` and `c` must have
-magnitude from $`2^{-31}`$ to $`2^{30}`$ (about `4.7e-10` to `1.1e9`), as
+magnitude from $`2^{-31}`$ to $`2^{30}`$, as
 for the ray test.
 
 Known issue: on Metal through wgpu, fast math can change `hit` for segments

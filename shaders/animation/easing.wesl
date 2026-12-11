@@ -1900,7 +1900,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_elastic
@@ -1936,7 +1936,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_out_elastic
@@ -1977,7 +1977,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_out_elastic
@@ -2009,7 +2009,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_elastic
@@ -2047,7 +2047,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_out_elastic
@@ -2090,7 +2090,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_out_elastic
@@ -2122,7 +2122,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_elastic
@@ -2160,7 +2160,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_out_elastic
@@ -2203,7 +2203,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_out_elastic
@@ -2235,7 +2235,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_elastic
@@ -2273,7 +2273,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_out_elastic
@@ -2316,7 +2316,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
 /// follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-/// `2^-11`, about `4.9e-4`. The absolute error of the result is at most about
+/// 2^-11. The absolute error of the result is at most about
 /// `5e-4`.
 ///
 /// @family ease_in_out_elastic

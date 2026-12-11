@@ -755,7 +755,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p2` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p2` is
@@ -775,7 +775,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p3` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p3` is
@@ -822,7 +822,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p2` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p2` is
@@ -842,7 +842,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p3` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p3` is
@@ -889,7 +889,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p2` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p2` is
@@ -909,7 +909,7 @@ public fn cubic_bezier_split_vec4f(
 
 /// Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 ///
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `p3` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `p3` is

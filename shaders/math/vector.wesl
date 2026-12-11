@@ -93,7 +93,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// short to normalize reliably.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -110,7 +110,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// short to normalize reliably.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -127,7 +127,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// short to normalize reliably.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -146,7 +146,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// `fallback` is returned as given; it need not have unit length.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -169,7 +169,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// `fallback` is returned as given; it need not have unit length.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -192,7 +192,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
 /// `fallback` is returned as given; it need not have unit length.
 ///
 /// A vector counts as too short when its computed squared length is below
-/// 2^-102, about 1.97e-31, which is a length below 2^-51, about 4.4e-16. This
+/// 2^-102, which is a length below 2^-51. This
 /// covers exact zero, negative zero, and tiny nonzero vectors whose squares
 /// underflow or flush to zero.
 ///
@@ -241,7 +241,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// 2^-24 radians. That is at most about 2.5e-4 radians.
 ///
 /// The bound holds when the product of the vector lengths is at least
-/// 2^-100, about 7.9e-31. Otherwise underflow can add error. The result is 0 once
+/// 2^-100. Otherwise underflow can add error. The result is 0 once
 /// the cross and dot products both compute below 2^-126.
 ///
 /// @family angle_between
@@ -255,14 +255,14 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Stays accurate near 0 and π, where `acos` of a dot product loses precision.
 /// Returns 0 when `u` or `v` is a zero vector.
 ///
-/// Requires components no larger than 2^31, about 2.1e9, in magnitude.
+/// Requires components no larger than 2^31 in magnitude.
 ///
 /// The error is at most 4096 ULP of the result's distance to the nearest of 0,
 /// π/2, and π, which is the bound WGSL gives `atan`, plus a few multiples of
 /// 2^-24 radians. That is at most about 2.5e-4 radians.
 ///
 /// The bound holds when the product of the vector lengths is at least
-/// 2^-38, about 3.6e-12. Otherwise underflow can add error. The result is 0 once
+/// 2^-38. Otherwise underflow can add error. The result is 0 once
 /// the cross and dot products both compute below 2^-126.
 ///
 /// @family angle_between
@@ -274,7 +274,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.
@@ -295,7 +295,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.
@@ -316,7 +316,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.
@@ -340,7 +340,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns `v` unchanged when `onto` is too short, as described below.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.
@@ -362,7 +362,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns `v` unchanged when `onto` is too short, as described below.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.
@@ -384,7 +384,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Returns `v` unchanged when `onto` is too short, as described below.
 ///
 /// `onto` need not have unit length. Returns the zero vector for the projection
-/// when the computed squared length of `onto` is below 2^-126, about 1.2e-38.
+/// when the computed squared length of `onto` is below 2^-126.
 /// This covers a zero `onto`.
 ///
 /// Each component of the projection is within a few ULP of the length of `v`.

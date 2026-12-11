@@ -173,8 +173,8 @@
 //! counted once regardless of its length. Keep the input length small enough
 //! that incrementing `i` cannot overflow `u32`.
 //!
-//! Counts and starts wrap modulo $`2^{32}`$. A bin's count is exact if it receives
-//! fewer than $`2^{32}`$ adds; a start is exact if the total in smaller bins is
+//! Counts and starts wrap modulo 2^32. A bin's count is exact if it receives
+//! fewer than 2^32 adds; a start is exact if the total in smaller bins is
 //! below that limit. Keep the overall total below that limit when using ranges
 //! as output indices.
 //!
@@ -201,7 +201,7 @@
 //! Dispatch exactly one workgroup. Set `ATOMIC_SCRATCH_SIZE` to at least 512:
 //! 256 words for the histogram and 256 for the cursors. Allocate `neighbours`
 //! for at least two entries per edge, an upper bound on the number of counted
-//! endpoints, and keep that bound below $`2^{32}`$.
+//! endpoints, and keep that bound below 2^32.
 //!
 //! ```wesl
 //! public import workgroup::context::WORKGROUP_SIZE;

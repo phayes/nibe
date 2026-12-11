@@ -94,7 +94,7 @@ Fields:
 
   A pseudo-random number for the nearest feature point, the same
   wherever that feature is nearest. Different features have unrelated
-  ids; two can share one, with a chance of 2^-32.
+  ids; two can share one, with a chance of $`2^{-32}`$.
 
 </div>
 
@@ -141,7 +141,7 @@ Fields:
 
   A pseudo-random number for the nearest feature point, the same
   wherever that feature is nearest. Different features have unrelated
-  ids; two can share one, with a chance of 2^-32.
+  ids; two can share one, with a chance of $`2^{-32}`$.
 
 </div>
 
@@ -159,7 +159,7 @@ limits on `jitter`.
 
 Requires `position` with every component above the `i32` minimum
 plus one and below the `i32` maximum. Detail fades far from the origin, as
-`f32` spacing grows: at 2^16 the position is already rounded to 2^-7 of a
+`f32` spacing grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a
 cell. Use the split version there.
 
 Known issue: on Metal through wgpu, fast math can change which feature is
@@ -439,13 +439,13 @@ and amplitude `gain^i`.
 Requires, where `n` is the number of octaves summed:
 - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
   the noise;
-- `lacunarity^(n - 1)` at most 2^30;
-- `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+- `lacunarity^(n - 1)` at most $`2^{30}`$;
+- `position` with `|position| * lacunarity^(n - 1)` below $`2^{30}`$, so
   every octave's position is within
   [`gradient_noise`](noise.md#noise-gradient--fn-family-gradient_noise)'s domain.
 
 Detail fades far from the origin, as `f32` spacing grows: an octave
-position of 2^16 is already rounded to 2^-7 of a cell. Use
+position of $`2^{16}`$ is already rounded to $`2^{-7}`$ of a cell. Use
 [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split) there.
 
 <div class="nibe-variants" data-family="fbm_gradient" data-axes="type">
@@ -516,13 +516,13 @@ gradient is the rate of change per unit of `position`, along each axis.
 Requires, where `n` is the number of octaves summed:
 - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
   the noise;
-- `lacunarity^(n - 1)` at most 2^30;
-- `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+- `lacunarity^(n - 1)` at most $`2^{30}`$;
+- `position` with `|position| * lacunarity^(n - 1)` below $`2^{30}`$, so
   every octave's position is within
   [`gradient_noise`](noise.md#noise-gradient--fn-family-gradient_noise)'s domain.
 
 Detail fades far from the origin, as `f32` spacing grows: an octave
-position of 2^16 is already rounded to 2^-7 of a cell. Use
+position of $`2^{16}`$ is already rounded to $`2^{-7}`$ of a cell. Use
 [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split) there.
 
 <div class="nibe-variants" data-family="fbm_gradient_grad" data-axes="type">
@@ -1088,7 +1088,7 @@ at most `0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about
 `0.7071`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- `|strength|` at most 2^20;
+- `|strength|` at most $`2^{20}`$;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1122,7 +1122,7 @@ each displacement is at most `0.8660 * |strength|`. The result is at most
 `sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- `|strength|` at most 2^20;
+- `|strength|` at most $`2^{20}`$;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
@@ -1173,7 +1173,7 @@ at most `0.7071 * |strength|`. The result is at most `sqrt(2) / 2`, about
 `0.7071`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- `|strength|` at most 2^20;
+- `|strength|` at most $`2^{20}`$;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1206,7 +1206,7 @@ each displacement is at most `0.8660 * |strength|`. The result is at most
 `sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- `|strength|` at most 2^20;
+- `|strength|` at most $`2^{20}`$;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
@@ -1272,7 +1272,7 @@ The same as [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 <div class="nibe-variants" data-family="gradient_noise" data-axes="type">
@@ -1320,7 +1320,7 @@ The same as [`gradient_noise_split_grad`](noise.md#noise-gradient--fn-family-gra
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_grad" data-axes="type">
@@ -1373,7 +1373,7 @@ The same as [`gradient_noise_split_hessian`](noise.md#noise-gradient--fn-family-
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_hessian" data-axes="type">
@@ -1405,7 +1405,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic" data-axes="type">
@@ -1456,7 +1456,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic_grad" data-axes="type">
@@ -1827,9 +1827,9 @@ public fn simplex_noise_vec2f(position: vec2f, seed: u32) -> f32
 
 Returns 2D simplex noise at `position` for `seed`.
 
-Requires `position` with every component at most 2^21 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{21}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1846,9 +1846,9 @@ public fn simplex_noise_vec3f(position: vec3f, seed: u32) -> f32
 
 Returns 3D simplex noise at `position` for `seed`.
 
-Requires `position` with every component at most 2^21 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{21}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1865,9 +1865,9 @@ public fn simplex_noise_vec4f(position: vec4f, seed: u32) -> f32
 
 Returns 4D simplex noise at `position` for `seed`.
 
-Requires `position` with every component at most 2^20 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{20}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1898,9 +1898,9 @@ gradient: `(value, d/dx, d/dy)`.
 The value is the same as [`simplex_noise`](noise.md#noise-simplex--fn-family-simplex_noise) gives, up to rounding. The
 gradient is the rate of change per unit of `position`, along each axis.
 
-Requires `position` with every component at most 2^21 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{21}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1921,9 +1921,9 @@ gradient: `(value, d/dx, d/dy, d/dz)`.
 The value is the same as [`simplex_noise`](noise.md#noise-simplex--fn-family-simplex_noise) gives, up to rounding. The
 gradient is the rate of change per unit of `position`, along each axis.
 
-Requires `position` with every component at most 2^21 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{21}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1942,9 +1942,9 @@ Returns 4D simplex noise at `position` for `seed`, with its gradient.
 
 The value is the same as [`simplex_noise`](noise.md#noise-simplex--fn-family-simplex_noise) gives, up to rounding.
 
-Requires `position` with every component at most 2^20 in magnitude.
-Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
-position is already rounded to 2^-7 of a cell.
+Requires `position` with every component at most $`2^{20}`$ in magnitude.
+Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$ the
+position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -1957,7 +1957,7 @@ position is already rounded to 2^-7 of a cell.
 Split coordinates: positions held as an integer lattice cell plus a
 fraction within that cell.
 
-An `f32` position loses detail as it grows: at 2^20 its spacing is already
+An `f32` position loses detail as it grows: at $`2^{20}`$ its spacing is already
 1/8. A split coordinate keeps the fraction at full precision however far the
 cell is from the origin, so noise sampled from it looks the same everywhere.
 `nibe_gpu::noise::gradient`, `nibe_gpu::noise::value`,
@@ -2108,7 +2108,7 @@ Returns `position` as a split coordinate.
 
 Requires `position` whose floor is in the `i32` range and below the
 `i32` maximum in every component. The position `cell + fraction` is within
-2^-23 of `position`, as [`split_from_parts`](noise.md#noise-split--fn-family-split_from_parts) describes.
+$`2^{-23}`$ of `position`, as [`split_from_parts`](noise.md#noise-split--fn-family-split_from_parts) describes.
 
 Positions far from the origin have already lost detail as `f32` values.
 To keep it, build the coordinate from a cell and a local offset with
@@ -2158,7 +2158,7 @@ Requires, in every component:
 - `cell + floor(offset)` from the `i32` minimum to one below the `i32`
   maximum, so a carry of one more cell still fits.
 
-The position `cell + fraction` is within 2^-23 of `cell + offset`. The
+The position `cell + fraction` is within $`2^{-23}`$ of `cell + offset`. The
 fraction can round: an `offset` component just below `0` can give a fraction
 that rounds up to `1`, and the result then moves to the next cell with a
 fraction of `0`.
@@ -2204,8 +2204,8 @@ Returns the split coordinate of `-(cell + fraction)`.
 Where a fraction component is `0`, the result's cell is `-cell` with a
 fraction of `0`. Elsewhere it is usually `-cell - 1` with a fraction of
 `1 - fraction`, rounded to `f32`. When that rounds to `1`, as it can for a
-fraction below 2^-24, the result is `-cell` with a fraction of `0` instead.
-Either way the position is within 2^-23 of the exact negation.
+fraction below $`2^{-24}`$, the result is `-cell` with a fraction of `0` instead.
+Either way the position is within $`2^{-23}`$ of the exact negation.
 
 Requires every cell component above the `i32` minimum.
 
@@ -2247,7 +2247,7 @@ public fn split_negate_vec3f(split: Split_vec3f) -> Split_vec3f
 
 Returns `split` as an `f32` position, `cell + fraction`, rounded to `f32`.
 
-The result loses detail as the cell grows: beyond 2^24 it can't hold the
+The result loses detail as the cell grows: beyond $`2^{24}`$ it can't hold the
 fraction at all.
 
 <div class="nibe-variants" data-family="split_to" data-axes="type">
@@ -2293,7 +2293,7 @@ Requires, in every component:
 - `split.cell + floor(offset)` from the `i32` minimum to one below the
   `i32` maximum, so a carry of one more cell still fits.
 
-The result's position is within 2^-21 of `split` plus `offset`, however far
+The result's position is within $`2^{-21}`$ of `split` plus `offset`, however far
 the cell is from the origin.
 
 <div class="nibe-variants" data-family="split_translate" data-axes="type">
@@ -2388,8 +2388,8 @@ The result is from `-1` to below `1`, up to rounding, and equals the lattice
 value at each lattice point. It has continuous first and second derivatives.
 
 Requires `position` above the `i32` minimum and below the `i32`
-maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
-the position is already rounded to 2^-7 of a cell.
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -2411,7 +2411,7 @@ The same as [`value_noise_split`](noise.md#noise-value--fn-family-value_noise_sp
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2434,7 +2434,7 @@ The same as [`value_noise_split`](noise.md#noise-value--fn-family-value_noise_sp
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2468,8 +2468,8 @@ derivative is the rate of change per cell, and is zero at lattice points.
 For noise sampled at `position * k`, multiply the derivative by `k`.
 
 Requires `position` above the `i32` minimum and below the `i32`
-maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
-the position is already rounded to 2^-7 of a cell.
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -2492,7 +2492,7 @@ The same as [`value_noise_split_grad`](noise.md#noise-value--fn-family-value_noi
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2516,7 +2516,7 @@ The same as [`value_noise_split_grad`](noise.md#noise-value--fn-family-value_noi
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2557,8 +2557,8 @@ value at each lattice point. It has continuous first and second derivatives.
 Requires `period` to be at least `1`.
 
 Requires `position` above the `i32` minimum and below the `i32`
-maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
-the position is already rounded to 2^-7 of a cell.
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -2582,7 +2582,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2607,7 +2607,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2643,8 +2643,8 @@ For noise sampled at `position * k`, multiply the derivative by `k`.
 Requires `period` to be at least `1`.
 
 Requires `position` above the `i32` minimum and below the `i32`
-maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
-the position is already rounded to 2^-7 of a cell.
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
 
 </div>
 
@@ -2668,7 +2668,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>
@@ -2693,7 +2693,7 @@ Requires every `period` component to be at least `1`.
 
 Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
-grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
+grows: at $`2^{16}`$ the position is already rounded to $`2^{-7}`$ of a cell. Use the
 split version there.
 
 </div>

@@ -139,8 +139,8 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 
 /// Returns the inverse of `m`, so that `m * inverse(m)` is the identity.
 ///
-/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126, about
-/// 1.2e-38 to 8.5e37, in magnitude, so that its reciprocal is a normal `f32`.
+/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126 in
+/// magnitude, so that its reciprocal is a normal `f32`.
 /// The result for a singular matrix is not specified. To
 /// detect one, check `determinant(m)` first, relative to the scale of the
 /// entries.
@@ -159,8 +159,8 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 
 /// Returns the inverse of `m`, so that `m * inverse(m)` is the identity.
 ///
-/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126, about
-/// 1.2e-38 to 8.5e37, in magnitude, so that its reciprocal is a normal `f32`.
+/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126 in
+/// magnitude, so that its reciprocal is a normal `f32`.
 /// The result for a singular matrix is not specified. To
 /// detect one, check `determinant(m)` first, relative to the scale of the
 /// entries.
@@ -183,8 +183,8 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 
 /// Returns the inverse of `m`, so that `m * inverse(m)` is the identity.
 ///
-/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126, about
-/// 1.2e-38 to 8.5e37, in magnitude, so that its reciprocal is a normal `f32`.
+/// Requires an invertible `m` whose determinant is from 2^-126 to 2^126 in
+/// magnitude, so that its reciprocal is a normal `f32`.
 /// The result for a singular matrix is not specified. To
 /// detect one, check `determinant(m)` first, relative to the scale of the
 /// entries.

@@ -65,8 +65,8 @@ public struct AxisAngle {
 ///
 /// Requires a unit-length `q`, accurate to a few ULP.
 ///
-/// The axis is +x when the computed length of `q.xyz` is below 2^-51, about
-/// 4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
+/// The axis is +x when the computed length of `q.xyz` is below 2^-51, as
+/// for the identity. The angle is then below about 9e-16 radians.
 ///
 /// The angle is twice an angle from
 /// [`angle_between`](nibe_gpu::math::vector::angle_between) in
@@ -279,7 +279,7 @@ const min_slerp_sine = 0.000244140625;
 /// [`orthonormal_basis(from_dir)`](nibe_gpu::transforms::frame::orthonormal_basis)
 /// from `nibe_gpu::transforms::frame`. This happens when `dot(from_dir, to_dir)` is
 /// negative and the computed length of `cross(from_dir, from_dir + to_dir)` is
-/// below 2^-51, about 4.4e-16: that is, when the vectors are within about 2^-51
+/// below 2^-51: that is, when the vectors are within about 2^-51
 /// radians of opposite.
 ///
 /// Requires unit-length `from_dir` and `to_dir`, accurate to a few ULP. The

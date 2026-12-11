@@ -201,7 +201,7 @@ to get the filtered value. Integer division rounds down;
 `(sum + total / 2u) / total` rounds to nearest.
 
 The sum must fit in `u32`, which every sample up to `67108863` (`2^26 - 1`)
-guarantees. A larger sum wraps modulo 2^32.
+guarantees. A larger sum wraps modulo $`2^{32}`$.
 
 To filter a 2D grid exactly, filter each row with this function, filter the
 column of row sums with it again, and divide once by the product of the two

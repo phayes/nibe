@@ -91,8 +91,16 @@ to a relative `.md` link with a fragment, and leaves the rest of the text
 unchanged. Links resolve before family paragraphs are compared, so shared
 paragraphs still appear once. `nibe check` runs the same build on the committed
 `shaders/` tree without writing anything, and both commands fail with every
-broken link before any output changes. `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
-`target/book/`. The assets in `docs/assets/` add progressive type
+broken link before any output changes.
+
+[`src/doc/numbers.rs`](../../src/doc/numbers.rs) also reads pulldown-cmark
+offsets, to turn plain-text numbers in prose, such as `2^-31` or `1.7e38`, into
+inline math as each paragraph is written. Code spans, code blocks and existing
+math are left as they are.
+
+`book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
+`target/book/`. The assets in `docs/assets/` typeset math, show a number's
+decimal value when a reader hovers over it, add progressive type
 tabs and move source links into their headings as icons, without changing the
 Markdown output. When changing these assets, check keyboard navigation, fragment
 links, and the copy and source controls in a browser. All
@@ -131,11 +139,11 @@ its Rust GPU tests that reach such functions are marked `#[ignore]` until Naga
 supports the feature. For shader authors, [writing tests](testing.md) describes
 the supported test format and execution behavior.
 
-[CI](../../.github/workflows/ci.yml) runs formatting, Clippy, Rust tests,
-`nibe check`, `niffer check`, and `niffer test`. The GPU Rust tests and the shader suite run
-on Mesa's lavapipe, a software Vulkan driver that executes on the CPU, selected
-with `WGPU_BACKEND=vulkan`. Passing CI establishes correctness on that one
-adapter only.
+[CI](../../.github/workflows/ci.yml) runs formatting, Clippy, the Rust tests
+that need no GPU, `nibe check`, and `niffer check`. It runs no GPU tests: the
+Rust GPU tests and `niffer test` must be run locally on a machine with a GPU
+adapter. Passing CI establishes that the code builds and the shaders validate,
+not that they compute correct results.
 
 The CI and Tint workflows do not run on pushes, pull requests or release tags.
 Start them by hand from the repository's Actions tab, or with

@@ -259,8 +259,8 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// on the side of the plane through `a`, `b` and `c` from which they appear
 /// counter-clockwise, negative on the other side, and near zero near the plane.
 ///
-/// Requires coordinate differences between the points no larger than 2^40,
-/// about 1.1e12, in magnitude, so products of three of them stay finite.
+/// Requires coordinate differences between the points no larger than 2^40
+/// in magnitude, so products of three of them stay finite.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
 /// [`orient3d_grid_i32`] when the decision must be exact.

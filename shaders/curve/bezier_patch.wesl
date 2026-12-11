@@ -1217,7 +1217,7 @@ fn surface_normal(
 ///
 /// A partial derivative vanishes when it is too short for
 /// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero)
-/// in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
+/// in `nibe_gpu::math::vector`: shorter than 2^-51. Where one
 /// vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 /// far half of the patch: for `du` where `v` > 0.5, and for `dv` where
 /// `u` > 0.5. Along an edge that collapses to a point, such as the pole of a
@@ -1266,7 +1266,7 @@ fn surface_normal(
 ///
 /// A partial derivative vanishes when it is too short for
 /// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero)
-/// in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
+/// in `nibe_gpu::math::vector`: shorter than 2^-51. Where one
 /// vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 /// far half of the patch: for `du` where `v` > 0.5, and for `dv` where
 /// `u` > 0.5. Along an edge that collapses to a point, such as the pole of a

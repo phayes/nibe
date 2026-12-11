@@ -97,7 +97,7 @@
 
 import nibe_gpu::math::vector::normalize_or_vec3f;
 
-// Smallest positive normal `f32`, $`2^{-126}`$. Used as the minimum
+// Smallest positive normal `f32`, 2^-126. Used as the minimum
 // sum of absolute surface-normal components for a usable direction, and as
 // the minimum base passed to `pow`.
 const min_normal = 1.1754943508222875e-38;
@@ -151,7 +151,7 @@ public struct TriplanarUvs {
 ///
 /// - `normal` sets how strongly the surface faces each view. It need not have
 ///   unit length, and its signs do not affect the weights. If its absolute
-///   components sum to less than $`2^{-126}`$, about `1.2e-38`, each view
+///   components sum to less than 2^-126, each view
 ///   gets an equal facing contribution. This includes a zero normal; heights
 ///   then determine which views contribute.
 /// - `heights` holds the sampled heights for the x, y and z views, in order.
@@ -216,7 +216,7 @@ public fn triplanar_height_weights(
 ///
 /// - `normal` must have unit length to within a few units in the last place
 ///   (ULP). Signs do not affect the weights. Absolute components smaller than
-///   $`2^{-126}`$, about `1.2e-38`, are treated as $`2^{-126}`$,
+///   2^-126 are treated as 2^-126,
 ///   including zero components.
 /// - `exponent` must be from `0` to `64`. Larger values sharpen transitions;
 ///   `0` gives equal weights. Try values from `2` to `8` to start.
@@ -230,7 +230,7 @@ public fn triplanar_height_weights(
 /// Setting `min_weight` to `0` is safe: the total used to divide the weights
 /// stays above zero. A unit normal has at least one component with magnitude
 /// at least $`1/\sqrt{3}`$. Even raised to the power `64`, that magnitude
-/// remains above $`2^{-51}`$.
+/// remains above 2^-51.
 ///
 /// Expect less precise weights at larger exponents: the relative error in
 /// each power grows with `exponent`. WGSL defines the accuracy of `pow`
@@ -270,12 +270,12 @@ fn whiteout_y(detail: vec3f, normal: vec3f) -> vec3f {
 ///   subtract the corresponding view's contribution.
 ///
 /// Every component of `detail_x`, `detail_y`, `detail_z` and `weights` must
-/// have magnitude at most $`2^{30}`$, about `1.1e9`.
+/// have magnitude at most 2^30.
 ///
 /// With nonnegative weights, flat samples (`vec3f(0.0, 0.0, 1.0)`) preserve
 /// `normal` up to rounding. If the weighted blend's squared length is below
-/// $`2^{-102}`$, about `1.97e-31`, the function returns `normal` instead.
-/// This corresponds to a length below $`2^{-51}`$, about `4.4e-16`.
+/// 2^-102, the function returns `normal` instead.
+/// This corresponds to a length below 2^-51.
 /// Cancellation, all-zero weights or very small weights can trigger this
 /// fallback. Using weights that sum to `1` avoids the small-weight case.
 ///
@@ -316,9 +316,9 @@ public fn triplanar_normal_whiteout(
 /// `vec3f(0.0, 1.0, 0.0)`, using only one sample. Flat detail
 /// (`vec3f(0.0, 0.0, 1.0)`) preserves `normal` up to rounding.
 ///
-/// If the blend's squared length is below $`2^{-102}`$, about `1.97e-31`,
+/// If the blend's squared length is below 2^-102,
 /// the function returns `normal` instead. This corresponds to a length below
-/// $`2^{-51}`$, about `4.4e-16`. Strong detail can tilt the result inward,
+/// 2^-51. Strong detail can tilt the result inward,
 /// past the plane tangent to the surface; the function does not prevent this.
 @must_use public fn triplanar_top_normal_whiteout(detail_y: vec3f, normal: vec3f) -> vec3f {
     return normalize_or_vec3f(whiteout_y(detail_y, normal), normal);

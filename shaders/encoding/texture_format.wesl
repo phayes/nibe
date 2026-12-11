@@ -103,7 +103,7 @@ import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
 /// bits 27 to 31. Each channel is its mantissa times $`2^{e - 24}`$.
 ///
 /// Every word is valid, and the result is exact: from `0.0` to `65408.0`, with
-/// the smallest nonzero channel $`2^{-24}`$.
+/// the smallest nonzero channel 2^-24.
 ///
 /// @family unpack_rgb9e5ufloat
 /// @variant type=vec3f
@@ -160,10 +160,10 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 /// infinity or NaN. It is then rounded to the nearest representable value, ties
 /// to even. Rounding is exact and doesn't depend on the GPU or compiler settings.
 ///
-/// - From $`2^{-14}`$ up, red and green are stored within a relative error of
-///   $`2^{-7}`$, and blue within $`2^{-6}`$.
-/// - Below $`2^{-14}`$ the fields are denormal, with fixed steps of $`2^{-20}`$
-///   for red and green and $`2^{-19}`$ for blue. Channels below half a step give
+/// - From 2^-14 up, red and green are stored within a relative error of
+///   2^-7, and blue within 2^-6.
+/// - Below 2^-14 the fields are denormal, with fixed steps of 2^-20
+///   for red and green and 2^-19 for blue. Channels below half a step give
 ///   `0`.
 ///
 /// For example, `vec3f(1.0)` gives `0x781E03C0u`. Use

@@ -2005,7 +2005,7 @@ synchronizing the lanes within each workgroup.
 
 Every lane must call it in workgroup-uniform control flow, passing the same
 buffer and counter descriptor. Lanes needing no IDs pass zero and receive
-[`id_counter_none`](collections.md#collections-device-id_counter--const-id_counter_none). The sum of the workgroup's counts must be below 2^32.
+[`id_counter_none`](collections.md#collections-device-id_counter--const-id_counter_none). The sum of the workgroup's counts must be below $`2^{32}`$.
 The whole batch succeeds or fails: if there is room for only some of the
 lanes' requests, no lane receives IDs.
 
@@ -2639,7 +2639,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer`, `counters` and `per_unit` on every lane;
 - pass `units` of `0` from lanes that need no IDs;
-- keep the sum `total` of all lanes' `units` below 2^32, and
+- keep the sum `total` of all lanes' `units` below $`2^{32}`$, and
   `total * per_unit[k]` at most `0xffffffff` for every counter.
 
 The workgroup's IDs from each counter are consecutive, and each lane's are
@@ -2810,7 +2810,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer`, `counters` and `per_unit` on every lane;
 - pass `units` of `0` from lanes that need no IDs;
-- keep the sum `total` of all lanes' `units` below 2^32, and
+- keep the sum `total` of all lanes' `units` below $`2^{32}`$, and
   `total * per_unit[k]` at most `0xffffffff` for every counter.
 
 The workgroup is granted as for [`id_counter_set_take_up_to`](collections.md#collections-device-id_counter--fn-family-id_counter_set_take_up_to) with `total`
@@ -2946,7 +2946,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer` and `counter` on every lane;
 - pass a `count` of `0` from lanes that need no IDs;
-- keep the sum of all `count` values below 2^32.
+- keep the sum of all `count` values below $`2^{32}`$.
 
 The workgroup's IDs are consecutive, and each lane's are consecutive
 within them, but which lane gets the lower IDs is unspecified. When fewer
@@ -2954,7 +2954,7 @@ IDs are left than the lanes ask for in total, every lane gets
 [`id_counter_none`](collections.md#collections-device-id_counter--const-id_counter_none),
 `next_word` is unchanged, and the total is added to
 `refused_word`. Lanes that ask for `0` IDs get `id_counter_none`. If the
-sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
+sum reaches $`2^{32}`$, this is not detected: lanes may get overlapping IDs.
 
 The result may differ between lanes. Requires the setup described in
 "Set up a counter".
@@ -6937,7 +6937,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer`, `counters` and `per_unit` on every lane;
 - pass `units` of `0` from lanes that need no IDs;
-- keep the sum `total` of all lanes' `units` below 2^32, and
+- keep the sum `total` of all lanes' `units` below $`2^{32}`$, and
   `total * per_unit[k]` at most `0xffffffff` for every counter.
 
 The workgroup's IDs from each counter are consecutive, and each lane's are
@@ -7108,7 +7108,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer`, `counters` and `per_unit` on every lane;
 - pass `units` of `0` from lanes that need no IDs;
-- keep the sum `total` of all lanes' `units` below 2^32, and
+- keep the sum `total` of all lanes' `units` below $`2^{32}`$, and
   `total * per_unit[k]` at most `0xffffffff` for every counter.
 
 The workgroup is granted as for [`id_counter_set_take_up_to`](collections.md#collections-workgroup-raw-id_counter--fn-family-id_counter_set_take_up_to) with `total`
@@ -7244,7 +7244,7 @@ The caller must:
 - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 - pass the same `buffer` and `counter` on every lane;
 - pass a `count` of `0` from lanes that need no IDs;
-- keep the sum of all `count` values below 2^32.
+- keep the sum of all `count` values below $`2^{32}`$.
 
 The workgroup's IDs are consecutive, and each lane's are consecutive
 within them, but which lane gets the lower IDs is unspecified. When fewer
@@ -7252,7 +7252,7 @@ IDs are left than the lanes ask for in total, every lane gets
 [`id_counter_none`](collections.md#collections-workgroup-id_counter--const-id_counter_none),
 `next_word` is unchanged, and the total is added to
 `refused_word`. Lanes that ask for `0` IDs get `id_counter_none`. If the
-sum reaches 2^32, this is not detected: lanes may get overlapping IDs.
+sum reaches $`2^{32}`$, this is not detected: lanes may get overlapping IDs.
 
 The result may differ between lanes. Requires the setup described in
 "Set up a counter".

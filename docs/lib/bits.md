@@ -2255,7 +2255,7 @@ Requires every component of `alignment` to be nonzero. Uses integer
 division; [`align_up_pow2`](bits.md#bits-mask--fn-family-align_up_pow2) is cheaper when the alignment is a power of two.
 
 When the rounded value would exceed `4294967295`, the result wraps modulo
-2^32, giving a small value less than `alignment`. This happens only for values
+$`2^{32}`$, giving a small value less than `alignment`. This happens only for values
 above the largest multiple of `alignment` that fits in `u32`. A result smaller
 than `value` signals this overflow.
 
@@ -2642,12 +2642,12 @@ How each function treats the edge cases for `u32`:
 |---|---|---|---|---|
 | `0` | `false` | `1` | precondition | precondition |
 | `1` | `true` | `1` | `0` | `0` |
-| 2^31 | `true` | 2^31 | `31` | `31` |
-| above 2^31 | `false` | `0` (doesn't fit) | `31` | `32` |
+| $`2^{31}`$ | `true` | $`2^{31}`$ | `31` | `31` |
+| above $`2^{31}`$ | `false` | `0` (doesn't fit) | `31` | `32` |
 
 Negative values and zero are never powers of two, and their next power of
-two is `1`. Because 2^31 doesn't fit in `i32`, [`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two) returns
-`0` for values above 2^30. The logarithms require a positive value.
+two is `1`. Because $`2^{31}`$ doesn't fit in `i32`, [`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two) returns
+`0` for values above $`2^{30}`$. The logarithms require a positive value.
 
 <div id="bits-power_of_two--fn-family-ceil_log2"></div>
 
@@ -2688,7 +2688,7 @@ public fn ceil_log2_u32(value: u32) -> u32
 ```
 
 Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-values above 2^31 = `2147483648` return `32`.
+values above $`2^{31}`$ return `32`.
 The result for zero is unspecified.
 
 </div>
@@ -2725,7 +2725,7 @@ public fn ceil_log2_vec2u(value: vec2u) -> vec2u
 Works on each component separately.
 
 Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-values above 2^31 = `2147483648` return `32`.
+values above $`2^{31}`$ return `32`.
 The result for zero is unspecified.
 
 </div>
@@ -2762,7 +2762,7 @@ public fn ceil_log2_vec3u(value: vec3u) -> vec3u
 Works on each component separately.
 
 Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-values above 2^31 = `2147483648` return `32`.
+values above $`2^{31}`$ return `32`.
 The result for zero is unspecified.
 
 </div>
@@ -2799,7 +2799,7 @@ public fn ceil_log2_vec4u(value: vec4u) -> vec4u
 Works on each component separately.
 
 Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-values above 2^31 = `2147483648` return `32`.
+values above $`2^{31}`$ return `32`.
 The result for zero is unspecified.
 
 </div>
@@ -3120,7 +3120,7 @@ public fn next_power_of_two_i32(value: i32) -> i32
 ```
 
 Values of `1` or less, including zero and negative values, return `1`.
-Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+Values above $`2^{30}`$ return `0`, because $`2^{31}`$ doesn't fit in `i32`.
 
 </div>
 
@@ -3135,7 +3135,7 @@ Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
 public fn next_power_of_two_u32(value: u32) -> u32
 ```
 
-Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+Zero returns `1`. Values above $`2^{31}`$ return `0`, because $`2^{32}`$
 doesn't fit in `u32`.
 
 </div>
@@ -3154,7 +3154,7 @@ public fn next_power_of_two_vec2i(value: vec2i) -> vec2i
 Works on each component separately.
 
 Values of `1` or less, including zero and negative values, return `1`.
-Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+Values above $`2^{30}`$ return `0`, because $`2^{31}`$ doesn't fit in `i32`.
 
 </div>
 
@@ -3171,7 +3171,7 @@ public fn next_power_of_two_vec2u(value: vec2u) -> vec2u
 
 Works on each component separately.
 
-Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+Zero returns `1`. Values above $`2^{31}`$ return `0`, because $`2^{32}`$
 doesn't fit in `u32`.
 
 </div>
@@ -3190,7 +3190,7 @@ public fn next_power_of_two_vec3i(value: vec3i) -> vec3i
 Works on each component separately.
 
 Values of `1` or less, including zero and negative values, return `1`.
-Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+Values above $`2^{30}`$ return `0`, because $`2^{31}`$ doesn't fit in `i32`.
 
 </div>
 
@@ -3207,7 +3207,7 @@ public fn next_power_of_two_vec3u(value: vec3u) -> vec3u
 
 Works on each component separately.
 
-Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+Zero returns `1`. Values above $`2^{31}`$ return `0`, because $`2^{32}`$
 doesn't fit in `u32`.
 
 </div>
@@ -3226,7 +3226,7 @@ public fn next_power_of_two_vec4i(value: vec4i) -> vec4i
 Works on each component separately.
 
 Values of `1` or less, including zero and negative values, return `1`.
-Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+Values above $`2^{30}`$ return `0`, because $`2^{31}`$ doesn't fit in `i32`.
 
 </div>
 
@@ -3243,7 +3243,7 @@ public fn next_power_of_two_vec4u(value: vec4u) -> vec4u
 
 Works on each component separately.
 
-Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+Zero returns `1`. Values above $`2^{31}`$ return `0`, because $`2^{32}`$
 doesn't fit in `u32`.
 
 </div>

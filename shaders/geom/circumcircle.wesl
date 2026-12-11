@@ -7,7 +7,7 @@
 //! triangle's plane.
 //!
 //! [Collinear](https://en.wikipedia.org/wiki/Collinearity) corners have no circumcircle. A triangle whose computed doubled
-//! area is below 2^-63, about 1.1e-19, counts as degenerate, and the functions
+//! area is below 2^-63 counts as degenerate, and the functions
 //! use the smallest circle that contains the corners instead: its centre is
 //! the midpoint of a longest edge, and its radius is half that edge's length.
 //! This includes coincident corners. Every function applies this rule before
@@ -46,7 +46,7 @@ fn fallback_offset_vec2f(ab: vec2f, ac: vec2f) -> vec2f {
 /// module defines it.
 ///
 /// Requires each nonzero coordinate difference between the corners to be from
-/// 2^-42 to 2^40, about 2.3e-13 to 1.1e12, in magnitude, so products of three differences stay
+/// 2^-42 to 2^40 in magnitude, so products of three differences stay
 /// normal and their sums stay finite. The centre must also lie
 /// within the finite `f32` range; a nearly degenerate triangle puts it far
 /// away.
@@ -79,7 +79,7 @@ fn fallback_offset_vec2f(ab: vec2f, ac: vec2f) -> vec2f {
 /// module defines it.
 ///
 /// Requires each nonzero coordinate difference between the corners to be from
-/// 2^-42 to 2^40, about 2.3e-13 to 1.1e12, in magnitude, so products of three differences stay
+/// 2^-42 to 2^40 in magnitude, so products of three differences stay
 /// normal and their sums stay finite. The radius must also lie
 /// within the finite `f32` range; a nearly degenerate triangle makes it very
 /// large.
@@ -129,7 +129,7 @@ fn fallback_offset_vec3f(ab: vec3f, ac: vec3f) -> vec3f {
 /// module defines it.
 ///
 /// Requires each nonzero coordinate difference between the corners to be from
-/// 2^-25 to 2^24, about 3.0e-8 to 1.7e7, in magnitude, so products of five differences stay
+/// 2^-25 to 2^24 in magnitude, so products of five differences stay
 /// normal and their sums stay finite. The centre must also lie
 /// within the finite `f32` range; a nearly degenerate triangle puts it far
 /// away.
@@ -160,7 +160,7 @@ fn fallback_offset_vec3f(ab: vec3f, ac: vec3f) -> vec3f {
 /// module defines it.
 ///
 /// Requires each nonzero coordinate difference between the corners to be from
-/// 2^-31 to 2^30, about 4.7e-10 to 1.1e9, in magnitude, so products of four differences stay
+/// 2^-31 to 2^30 in magnitude, so products of four differences stay
 /// normal and their sums stay finite. The radius must also lie
 /// within the finite `f32` range; a nearly degenerate triangle makes it very
 /// large.

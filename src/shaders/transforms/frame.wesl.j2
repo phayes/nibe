@@ -7,8 +7,8 @@
 //! [right-handed](https://en.wikipedia.org/wiki/Right-hand_rule) rotations, with `cross(m[0], m[1])` equal to `m[2]`, except a
 //! [`tangent_frame`] with negative handedness, which is mirrored.
 //!
-//! When the second direction is parallel to the first, or shorter than 2^-51
-//! (about 4.4e-16), the frame functions fall back to [`orthonormal_basis`], so
+//! When the second direction is parallel to the first, or shorter than
+//! 2^-51, the frame functions fall back to [`orthonormal_basis`], so
 //! the result is always a valid frame. The fallback is not continuous: frames on either side of it can
 //! differ by any turn about the first direction.
 
@@ -70,7 +70,7 @@ fn perpendicular_toward(axis: vec3f, reference: vec3f) -> vec3f {
 /// `cross(tangent, m[1])`. `reference` need not be unit length or perpendicular
 /// to `tangent`.
 ///
-/// When `reference` is shorter than 2^-51, about 4.4e-16, or within about
+/// When `reference` is shorter than 2^-51 or within about
 /// 0.056° of `tangent` or `-tangent` (an angle whose sine is below 2^-10), the
 /// second and third columns are the first two columns of
 /// [`orthonormal_basis(tangent)`](nibe_gpu::transforms::frame::orthonormal_basis)
@@ -101,7 +101,7 @@ public fn frame_from_tangent(tangent: vec3f, reference: vec3f) -> mat3x3f {
 /// Multiplying a tangent-space vector, such as a decoded normal-map sample, by
 /// the result gives it in the space of `normal`.
 ///
-/// When `tangent.xyz` is shorter than 2^-51, about 4.4e-16, or within about
+/// When `tangent.xyz` is shorter than 2^-51 or within about
 /// 0.056° of `normal` or `-normal` (an angle whose sine is below 2^-10), the
 /// tangent is the first column of
 /// [`orthonormal_basis(normal)`](nibe_gpu::transforms::frame::orthonormal_basis)
@@ -128,12 +128,12 @@ public fn tangent_frame(normal: vec3f, tangent: vec4f) -> mat3x3f {
 /// The up column is the unit vector perpendicular to `forward` in the plane of
 /// `forward` and `up`, on the side of `up`. Neither input needs unit length.
 ///
-/// When `up` is shorter than 2^-51, about 4.4e-16, or within about 0.056° of
+/// When `up` is shorter than 2^-51 or within about 0.056° of
 /// `forward` or `-forward` (an angle whose sine is below 2^-10), the up and
 /// right columns are the first two columns of [`orthonormal_basis`] of the
 /// forward direction instead.
 ///
-/// Requires a `forward` with length of at least 2^-51, about 4.4e-16. The
+/// Requires a `forward` with length of at least 2^-51. The
 /// columns are unit length and perpendicular to within a few ULP.
 @must_use
 public fn look_at_basis(forward: vec3f, up: vec3f) -> mat3x3f {

@@ -32,7 +32,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// Large phase values make smooth changes harder to represent. About
 /// $`23 - \log_2(|c t + d|)`$ bits of a cycle remain in the phase. At a
-/// magnitude of $`2^{23}`$ or more, the rounded phase contains
+/// magnitude of 2^23 or more, the rounded phase contains
 /// only whole cycles, so the result is `a + b` within the error bound above.
 /// Keep the phase small for smooth changes: for example, pass `fract(t)`
 /// when each component of `c` is a whole number.

@@ -101,7 +101,7 @@ function needs and test that parent state survives its callees.
 
 ## Check your change
 
-Before submitting code changes, run the same checks as CI:
+Before submitting code changes, run these checks:
 
 ```sh
 cargo fmt --check
@@ -115,10 +115,10 @@ niffer test
 `cargo test` and `niffer test` both need a GPU adapter. Rust GPU tests that
 need WGSL's `unrestricted_pointer_parameters` are ignored until released Naga
 supports it ([gfx-rs/wgpu#5158](https://github.com/gfx-rs/wgpu/issues/5158));
-niffer runs the shader tests on a wgpu fork that does. CI runs them on Mesa's
-lavapipe software Vulkan driver; on Linux, install `mesa-vulkan-drivers` and
-set `WGPU_BACKEND=vulkan` to reproduce that run. Compilation checks do not
-replace GPU correctness tests. Report which checks ran
+niffer runs the shader tests on a wgpu fork that does. CI runs no GPU tests, so
+run them locally. On Linux without a GPU, Mesa's lavapipe software Vulkan
+driver works: install `mesa-vulkan-drivers` and set `WGPU_BACKEND=vulkan`.
+Compilation checks do not replace GPU correctness tests. Report which checks ran
 and any that could not run. If a correct test fails because of a platform
 defect, keep it and [record the known issue](contracts.md#record-known-issues-in-two-places)
 on the function and on the [known issues](../known_issues.md) page. When making portability claims, identify the

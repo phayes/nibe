@@ -200,8 +200,8 @@ Each cell includes its lower boundary. Rounding can move a point near a
 cell boundary, including the origin, into the neighbouring cell, but never
 further.
 
-Requires a positive `cell_size`, with `point / cell_size` from -2^21 to
-2^21 (2097152) in every component. The cell is then from
+Requires a positive `cell_size`, with `point / cell_size` from $`-2^{21}`$ to
+$`2^{21}`$ (2097152) in every component. The cell is then from
 `-2097153` to `2097152`.
 
 Known issue: on Metal through wgpu, fast math can move a point near a cell
@@ -269,7 +269,7 @@ always contains at least one cell.
 For every point in the closed query box, `unbounded_grid_cell_2d`
 with the same `cell_size` returns a cell in the range. The range can have
 one extra cell on a side where a query edge lies within rounding error of a
-cell boundary, or up to three when that edge is over 2^20 cells from the
+cell boundary, or up to three when that edge is over $`2^{20}`$ cells from the
 origin.
 
 - `query_low <= query_high` in every component.
@@ -303,7 +303,7 @@ always contains at least one cell.
 For every point in the closed query box, `unbounded_grid_cell_3d`
 with the same `cell_size` returns a cell in the range. The range can have
 one extra cell on a side where a query edge lies within rounding error of a
-cell boundary, or up to three when that edge is over 2^20 cells from the
+cell boundary, or up to three when that edge is over $`2^{20}`$ cells from the
 origin.
 
 - `query_low <= query_high` in every component.

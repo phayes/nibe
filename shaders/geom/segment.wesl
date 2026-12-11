@@ -6,8 +6,8 @@
 //! [0, 1]; `t` is the point's parameter.
 //!
 //! A segment whose computed squared length is below 2^-126, the smallest
-//! normal `f32`, counts as zero-length: roughly, a segment shorter than 2^-63,
-//! about 1.1e-19. It is the single point at its start, with parameter 0. Every
+//! normal `f32`, counts as zero-length: roughly, a segment shorter than
+//! 2^-63. It is the single point at its start, with parameter 0. Every
 //! function applies this rule before anything else.
 //!
 //! [`segments_intersect_grid_i32`] decides exactly whether two
@@ -106,7 +106,7 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// rounding. Use [`segment_intersection_vec2f`] to test whether they cross.
 ///
 /// Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
-/// `q1` to be from 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so
+/// `q1` to be from 2^-31 to 2^30 in magnitude, so
 /// products of four differences stay normal and their sums stay finite.
 ///
 /// @family segment_closest_parameters
@@ -222,7 +222,7 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// the pair may not be the closest.
 ///
 /// Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
-/// `q1` to be from 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so
+/// `q1` to be from 2^-31 to 2^30 in magnitude, so
 /// products of four differences stay normal and their sums stay finite.
 ///
 /// @family segment_closest_parameters

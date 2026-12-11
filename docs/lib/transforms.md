@@ -472,14 +472,14 @@ come back.
 
 `n` need not be unit length. A singular `m` that flattens the surface still
 gives the normal of the flattened surface. Returns the zero vector when the
-computed transformed normal is shorter than 2^-51, about 4.4e-16, as when
+computed transformed normal is shorter than $`2^{-51}`$, as when
 `m` flattens the surface onto a line or a point.
 
 To move a normal the other way, from the transformed space back, use
 `transpose(m)` in place of the cofactor matrix: `normalize(transpose(m) * n)`.
 
-Requires entries of `m` and components of `n` no larger than 2^20, about
-1e6, in magnitude, so that the determinant and the transformed normal,
+Requires entries of `m` and components of `n` no larger than $`2^{20}`$ in
+magnitude, so that the determinant and the transformed normal,
 products of three of them, stay finite and the transformed normal can be
 normalized.
 
@@ -577,8 +577,8 @@ The radius is within a few ULP of the exact value, and the height is exact.
 
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
-of 2^-24 radians.
-That is at most about 2.5e-4 radians.
+of $`2^{-24}`$ radians.
+That is at most about $`2.5 \times 10^{-4}`$ radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, so the accuracy bound of
@@ -626,8 +626,8 @@ accurate near the poles.
 
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
-of 2^-24 radians.
-That is at most about 2.5e-4 radians.
+of $`2^{-24}`$ radians.
+That is at most about $`2.5 \times 10^{-4}`$ radians.
 
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, so the accuracy bound of
@@ -666,7 +666,7 @@ The y component is exactly `height`. A negative radius reflects the result
 through the y axis, keeping its height.
 
 Any finite azimuth is accepted, but the accuracy bound holds only for an
-azimuth from -π to π. There, the x and z components are within about 2^-11
+azimuth from -π to π. There, the x and z components are within about $`2^{-11}`$
 times |`radius`| of the exact value, by WGSL's bound for `sin` and `cos`.
 Outside that range WGSL gives no bound.
 
@@ -704,7 +704,7 @@ A negative radius reflects the result through the origin.
 
 Any finite angles are accepted, but the accuracy bound holds only for
 `polar` and `azimuth` from -π to π. There, each component is within about
-2^-10 times |`radius`| of the exact value, by WGSL's bound of 2^-11 for
+$`2^{-10}`$ times |`radius`| of the exact value, by WGSL's bound of $`2^{-11}`$ for
 `sin` and `cos`. Outside that range WGSL
 gives no bound.
 
@@ -741,8 +741,8 @@ the inputs, and `transpose(m) * v` goes the other way. The frames are
 [right-handed](https://en.wikipedia.org/wiki/Right-hand_rule) rotations, with `cross(m[0], m[1])` equal to `m[2]`, except a
 [`tangent_frame`](transforms.md#transforms-frame--fn-tangent_frame) with negative handedness, which is mirrored.
 
-When the second direction is parallel to the first, or shorter than 2^-51
-(about 4.4e-16), the frame functions fall back to [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis), so
+When the second direction is parallel to the first, or shorter than
+$`2^{-51}`$, the frame functions fall back to [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis), so
 the result is always a valid frame. The fallback is not continuous: frames on either side of it can
 differ by any turn about the first direction.
 
@@ -760,15 +760,15 @@ of `tangent` and `reference`, on the side of `reference`. The third column is
 `cross(tangent, m[1])`. `reference` need not be unit length or perpendicular
 to `tangent`.
 
-When `reference` is shorter than 2^-51, about 4.4e-16, or within about
-0.056° of `tangent` or `-tangent` (an angle whose sine is below 2^-10), the
+When `reference` is shorter than $`2^{-51}`$ or within about
+0.056° of `tangent` or `-tangent` (an angle whose sine is below $`2^{-10}`$), the
 second and third columns are the first two columns of
 [`orthonormal_basis(tangent)`](transforms.md#transforms-frame--fn-orthonormal_basis)
 instead. Near either bound, rounding decides which result is returned.
 
 Requires a unit-length `tangent`, accurate to a few ULP. The columns are
 then unit length and perpendicular to within a few ULP. Outside the fallback
-range, the second column is within about 2^-13 radians of the exact direction.
+range, the second column is within about $`2^{-13}`$ radians of the exact direction.
 
 For frames along a curve that should not twist from one sample to the next,
 see
@@ -809,12 +809,12 @@ the rotation part of a view matrix.
 The up column is the unit vector perpendicular to `forward` in the plane of
 `forward` and `up`, on the side of `up`. Neither input needs unit length.
 
-When `up` is shorter than 2^-51, about 4.4e-16, or within about 0.056° of
-`forward` or `-forward` (an angle whose sine is below 2^-10), the up and
+When `up` is shorter than $`2^{-51}`$ or within about 0.056° of
+`forward` or `-forward` (an angle whose sine is below $`2^{-10}`$), the up and
 right columns are the first two columns of [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis) of the
 forward direction instead.
 
-Requires a `forward` with length of at least 2^-51, about 4.4e-16. The
+Requires a `forward` with length of at least $`2^{-51}`$. The
 columns are unit length and perpendicular to within a few ULP.
 
 <div class="nibe-variants" data-family="look_at_basis" data-axes="">
@@ -888,8 +888,8 @@ negated when `w` is negative, as in glTF and MikkTSpace.
 Multiplying a tangent-space vector, such as a decoded normal-map sample, by
 the result gives it in the space of `normal`.
 
-When `tangent.xyz` is shorter than 2^-51, about 4.4e-16, or within about
-0.056° of `normal` or `-normal` (an angle whose sine is below 2^-10), the
+When `tangent.xyz` is shorter than $`2^{-51}`$ or within about
+0.056° of `normal` or `-normal` (an angle whose sine is below $`2^{-10}`$), the
 tangent is the first column of
 [`orthonormal_basis(normal)`](transforms.md#transforms-frame--fn-orthonormal_basis)
 instead.
@@ -1065,7 +1065,7 @@ Returns an orthographic projection of the view-space box from `left` to
 standard depth: 0 at `near` and 1 at `far`.
 
 Requires `left != right`, `bottom != top`, and `near != far`, with each
-difference at least 2^-30 in magnitude and every value no larger than 2^30,
+difference at least $`2^{-30}`$ in magnitude and every value no larger than $`2^{30}`$,
 so that the scales and offsets stay normal and finite.
 
 <div class="nibe-variants" data-family="orthographic_matrix" data-axes="">
@@ -1096,7 +1096,7 @@ Returns an orthographic projection of the view-space box from `left` to
 reversed depth: 1 at `near` and 0 at `far`.
 
 Requires `left != right`, `bottom != top`, and `near != far`, with each
-difference at least 2^-30 in magnitude and every value no larger than 2^30,
+difference at least $`2^{-30}`$ in magnitude and every value no larger than $`2^{30}`$,
 so that the scales and offsets stay normal and finite.
 
 <div class="nibe-variants" data-family="orthographic_matrix_reversed" data-axes="">
@@ -1133,27 +1133,27 @@ Standard depth loses precision quickly with distance. Prefer
 [`perspective_matrix_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_reversed) or [`perspective_matrix_infinite_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_infinite_reversed)
 when the depth buffer is `f32`, and always for large `far / near` ratios.
 
-Requires `fov_y` from 2^-8 to π - 2^-8 radians, about 0.22° to 179.78°, so
+Requires `fov_y` from $`2^{-8}`$ to π - 2^-8 radians, about 0.22° to 179.78°, so
 that `sin` and `cos` of half of it stay above their WGSL error bound and
 the scales stay positive and finite.
 
-Requires planes with `0 < near < far`, each from 2^-30 to 2^30, about
-9.3e-10 to 1.1e9, with `far - near` at least 2^-30, so that the depth row
+Requires planes with `0 < near < far`, each from $`2^{-30}`$ to $`2^{30}`$, with
+`far - near` at least $`2^{-30}`$, so that the depth row
 stays finite.
 
 The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
-computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
+computed from `sin` and `cos`. WGSL bounds their error only to $`2^{-11}`$
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
 field of view, and up to about 25% at the ends of the allowed range.
 For exact scales, build the matrix on the host.
 
-Also requires `far / near` no larger than 2^16, about 65536. The depth
+Also requires `far / near` no larger than $`2^{16}`$. The depth
 scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
 `near / far` after rounding: [`linear_depth`](transforms.md#transforms-projection--fn-linear_depth) near the far plane loses
-accuracy as the ratio grows, and at about 2^24 it divides by zero. Within
+accuracy as the ratio grows, and at about $`2^{24}`$ it divides by zero. Within
 the limit, `linear_depth` at the far plane has a relative error of up to
-about `far / near` times 2^-23, about 0.8% at the limit.
+about `far / near` times $`2^{-23}`$, about 0.8% at the limit.
 
 <div class="nibe-variants" data-family="perspective_matrix" data-axes="">
 
@@ -1184,14 +1184,14 @@ is `near / distance`, 1 at `near` and approaching 0 far away.
 `fov_y` is the full vertical field of view in radians, and `aspect` is the
 viewport's width divided by its height. `near` is the distance to the near clipping plane.
 
-Requires `fov_y` from 2^-8 to π - 2^-8 radians, about 0.22° to 179.78°, so
+Requires `fov_y` from $`2^{-8}`$ to π - 2^-8 radians, about 0.22° to 179.78°, so
 that `sin` and `cos` of half of it stay above their WGSL error bound and
 the scales stay positive and finite.
 
-Requires `near` from 2^-30 to 2^30, about 9.3e-10 to 1.1e9.
+Requires `near` from $`2^{-30}`$ to $`2^{30}`$.
 
 The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
-computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
+computed from `sin` and `cos`. WGSL bounds their error only to $`2^{-11}`$
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
 field of view, and up to about 25% at the ends of the allowed range.
@@ -1227,16 +1227,16 @@ Returns a perspective projection with reversed depth: 1 at `near` and 0 at
 viewport's width divided by its height. `near` and `far` are the distances
 to the clipping planes, in front of the camera.
 
-Requires `fov_y` from 2^-8 to π - 2^-8 radians, about 0.22° to 179.78°, so
+Requires `fov_y` from $`2^{-8}`$ to π - 2^-8 radians, about 0.22° to 179.78°, so
 that `sin` and `cos` of half of it stay above their WGSL error bound and
 the scales stay positive and finite.
 
-Requires planes with `0 < near < far`, each from 2^-30 to 2^30, about
-9.3e-10 to 1.1e9, with `far - near` at least 2^-30, so that the depth row
+Requires planes with `0 < near < far`, each from $`2^{-30}`$ to $`2^{30}`$, with
+`far - near` at least $`2^{-30}`$, so that the depth row
 stays finite.
 
 The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
-computed from `sin` and `cos`. WGSL bounds their error only to 2^-11
+computed from `sin` and `cos`. WGSL bounds their error only to $`2^{-11}`$
 absolute, so the scales' relative error can reach about
 2^-11 / sin(fov_y / 2) + 2^-11 / cos(fov_y / 2): about 0.14% for a 90°
 field of view, and up to about 25% at the ends of the allowed range.
@@ -1275,7 +1275,7 @@ the same everywhere. The size is measured across the viewport, along view
 x, and assumes square pixels.
 
 Requires a nonzero `clip_w`, a nonzero x scale `clip_from_view[0][0]`, and a
-`viewport_width` from 1 to about 2^30.
+`viewport_width` from 1 to about $`2^{30}`$.
 
 <div class="nibe-variants" data-family="world_units_per_pixel" data-axes="">
 
@@ -1418,7 +1418,7 @@ vector `axis`.
 
 Requires a unit-length `axis`, accurate to a few ULP, and an `angle` from
 -2π to 2π. Outside that range WGSL gives no accuracy bound for `sin` and
-`cos`. Each component is within about 2^-11 of the exact value by WGSL's
+`cos`. Each component is within about $`2^{-11}`$ of the exact value by WGSL's
 bound for `sin` and `cos`.
 
 <div class="nibe-variants" data-family="quat_from_axis_angle" data-axes="">
@@ -1488,7 +1488,7 @@ shortest. The axis used is the second column of
 [`orthonormal_basis(from_dir)`](transforms.md#transforms-frame--fn-orthonormal_basis)
 from `nibe_gpu::transforms::frame`. This happens when `dot(from_dir, to_dir)` is
 negative and the computed length of `cross(from_dir, from_dir + to_dir)` is
-below 2^-51, about 4.4e-16: that is, when the vectors are within about 2^-51
+below $`2^{-51}`$: that is, when the vectors are within about $`2^{-51}`$
 radians of opposite.
 
 Requires unit-length `from_dir` and `to_dir`, accurate to a few ULP. The
@@ -1618,7 +1618,7 @@ Returns `q` scaled to unit length, or the identity when `q` is too short to
 normalize reliably.
 
 The identity is returned when the computed squared length of `q` is below
-2^-102, as in [`normalize_or`](math.md#math-vector--fn-family-normalize_or) from
+$`2^{-102}`$, as in [`normalize_or`](math.md#math-vector--fn-family-normalize_or) from
 `nibe_gpu::math::vector`, whose requirements and accuracy apply.
 
 <div class="nibe-variants" data-family="quat_normalize" data-axes="">
@@ -1681,13 +1681,13 @@ path, turning at a constant rate.
 
 Takes the shorter way: when `dot(a, b)` is negative, interpolates toward
 `-b`, which is the same rotation as `b`, so the result at `t` = 1 may be
-`-b`. When `a` and `b` are within an angle whose sine is 2^-12 of each other,
+`-b`. When `a` and `b` are within an angle whose sine is $`2^{-12}`$ of each other,
 uses [`quat_nlerp`](transforms.md#transforms-quaternion--fn-quat_nlerp), which is then equal to within rounding.
 
 Requires unit-length `a` and `b`, accurate to a few ULP, and `t` from 0 to 1.
 
 The interpolation weights use `sin`, so by WGSL's bound each component's
-error is up to about 2^-10 divided by the sine of the angle between `a` and
+error is up to about $`2^{-10}`$ divided by the sine of the angle between `a` and
 `b` (the quaternion angle, half the rotation angle between them).
 For angles with small sines, `quat_nlerp` gives a
 more predictable error.
@@ -1723,12 +1723,12 @@ signs.
 
 Requires a unit-length `q`, accurate to a few ULP.
 
-The axis is +x when the computed length of `q.xyz` is below 2^-51, about
-4.4e-16, as for the identity. The angle is then below about 9e-16 radians.
+The axis is +x when the computed length of `q.xyz` is below $`2^{-51}`$, as
+for the identity. The angle is then below about $`9 \times 10^{-16}`$ radians.
 
 The angle is twice an angle from
 [`angle_between`](math.md#math-vector--fn-family-angle_between) in
-`nibe_gpu::math::vector`, and has twice its error: at most about 5e-4
+`nibe_gpu::math::vector`, and has twice its error: at most about $`5 \times 10^{-4}`$
 radians by WGSL's `atan` bound.
 
 <div class="nibe-variants" data-family="quat_to_axis_angle" data-axes="">
@@ -1793,7 +1793,7 @@ returns the matrix that does the same, so that `m * v` rotates `v`.
 
 For quaternions, see `nibe_gpu::transforms::quaternion`.
 
-The `sin` and `cos` that these functions use are accurate to about 2^-11 by
+The `sin` and `cos` that these functions use are accurate to about $`2^{-11}`$ by
 WGSL's bound for angles from -π to π, and have no bound outside that range.
 
 <div id="transforms-rotation--fn-rotate_2d"></div>
@@ -1812,7 +1812,7 @@ complex number, this matches
 from `nibe_gpu::math::complex`.
 
 Requires an `angle` from -π to π for the accuracy bound above. Each
-component of the result is within about 2^-10 times the length of `v` of
+component of the result is within about $`2^{-10}`$ times the length of `v` of
 the exact value.
 
 <div class="nibe-variants" data-family="rotate_2d" data-axes="">
@@ -1843,7 +1843,7 @@ Returns `v` rotated by `angle` radians about the unit vector `axis`, by
 
 Requires a unit-length `axis`, accurate to a few ULP, and an `angle` from
 -π to π for the accuracy bound above. Each component of the result is
-within about 2^-9 times the length of `v` of the exact value. A non-unit
+within about $`2^{-9}`$ times the length of `v` of the exact value. A non-unit
 `axis` gives a result that is not a rotation of `v`.
 
 <div class="nibe-variants" data-family="rotate_axis_angle" data-axes="">
@@ -1873,7 +1873,7 @@ Returns the matrix that rotates 2D vectors counter-clockwise by `angle`
 radians: columns `(cos, sin)` and `(-sin, cos)`.
 
 Requires an `angle` from -π to π for the accuracy bound above. Each entry
-is within about 2^-11 of the exact value.
+is within about $`2^{-11}`$ of the exact value.
 
 <div class="nibe-variants" data-family="rotation_matrix_2d" data-axes="">
 
@@ -1902,7 +1902,7 @@ Returns the matrix that rotates by `angle` radians about the unit vector
 `axis`.
 
 Requires a unit-length `axis`, accurate to a few ULP, and an `angle` from
--π to π for the accuracy bound above. Each entry is within about 2^-9 of the
+-π to π for the accuracy bound above. Each entry is within about $`2^{-9}`$ of the
 exact value.
 
 <div class="nibe-variants" data-family="rotation_matrix_axis_angle" data-axes="">

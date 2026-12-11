@@ -820,8 +820,8 @@ weight `1`, and `low` `1.5` and `high` `4.5` with the weight `0`. Halfway
 between texel centres, at `3.0`, `middle` is `3.0` with the weight `9/8`,
 and the outer samples weigh `-1/16`.
 
-Every component of `texel` must be greater than -2^15 and less than 2^15.
-There each returned coordinate is within 2^-9 of a texel of its exact
+Every component of `texel` must be greater than $`-2^{15}`$ and less than $`2^{15}`$.
+There each returned coordinate is within $`2^{-9}`$ of a texel of its exact
 value, finer than the hardware's rounding of sample positions. Beyond that
 range the coordinates lose too many bits for the filter to hold.
 
@@ -951,8 +951,8 @@ so the hardware's rounding of sample positions and of its blend, described
 in the module introduction, costs more precision here than in the filtered
 value. Prefer 16-bit or floating-point textures.
 
-Every component of `texel` must be greater than -2^15 and less than 2^15.
-There each returned coordinate is within 2^-9 of a texel of its exact
+Every component of `texel` must be greater than $`-2^{15}`$ and less than $`2^{15}`$.
+There each returned coordinate is within $`2^{-9}`$ of a texel of its exact
 value, finer than the hardware's rounding of sample positions. Beyond that
 range the coordinates lose too many bits for the filter to hold.
 
@@ -1124,8 +1124,8 @@ For example, `2.5`, the centre of texel `2`, gives `low` `2.3`, between
 texels `1` and `2`; `high` `3.5`, the centre of texel `3`; and `fraction`
 `1/6`.
 
-Every component of `texel` must be greater than -2^15 and less than 2^15.
-There each returned coordinate is within 2^-9 of a texel of its exact
+Every component of `texel` must be greater than $`-2^{15}`$ and less than $`2^{15}`$.
+There each returned coordinate is within $`2^{-9}`$ of a texel of its exact
 value, finer than the hardware's rounding of sample positions. Beyond that
 range the coordinates lose too many bits for the filter to hold.
 
@@ -1318,8 +1318,8 @@ For example, `2.5`, the centre of texel `2`, gives `base` `2` and
 centre. The filter weights are continuous there, so the filtered result
 is the same as for `base + 1` and a `fraction` of `0`.
 
-Every component of `texel` must be greater than -2^23 and less than 2^23.
-`fraction` keeps fewer bits as `texel` grows, since an `f32` near 2^22
+Every component of `texel` must be greater than $`-2^{23}`$ and less than $`2^{23}`$.
+`fraction` keeps fewer bits as `texel` grows, since an `f32` near $`2^{22}`$
 resolves only half a texel.
 
 <div class="nibe-variants" data-family="filter_taps" data-axes="type">
@@ -1599,7 +1599,7 @@ outside the texture. An axis of one texel always gives `0.5`.
 public fn clamp_to_edge_uv_1d(uv: f32, dims: u32) -> f32
 ```
 
-Every component of `dims` must be positive. With up to 2^20 texels on each
+Every component of `dims` must be positive. With up to $`2^{20}`$ texels on each
 axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the result is inside the texture.
 
 </div>
@@ -1615,7 +1615,7 @@ axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of t
 public fn clamp_to_edge_uv_2d(uv: vec2f, dims: vec2u) -> vec2f
 ```
 
-Every component of `dims` must be positive. With up to 2^20 texels on each
+Every component of `dims` must be positive. With up to $`2^{20}`$ texels on each
 axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the result is inside the texture.
 
 </div>
@@ -1631,7 +1631,7 @@ axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of t
 public fn clamp_to_edge_uv_3d(uv: vec3f, dims: vec3u) -> vec3f
 ```
 
-Every component of `dims` must be positive. With up to 2^20 texels on each
+Every component of `dims` must be positive. With up to $`2^{20}`$ texels on each
 axis, [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the result is inside the texture.
 
 </div>
@@ -1648,7 +1648,7 @@ Returns the number of mip levels in a full chain for a texture whose level
 `0` has `dims` texels: one more than the base-2 logarithm of its largest
 axis, rounded down. The last level has one texel on every axis.
 
-For example, sizes of `1`, `5` and 2^31 give `1`, `3` and `32` levels.
+For example, sizes of `1`, `5` and $`2^{31}`$ give `1`, `3` and `32` levels.
 Every component of `dims` must be positive.
 
 <div class="nibe-variants" data-family="mip_count" data-axes="type">
@@ -1871,7 +1871,7 @@ can be negative. Pass it to
 [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) in
 `nibe_gpu::memory::stride` to apply an address mode.
 
-`uv * dims` must be at least -2^31 and less than 2^31 in every component.
+`uv * dims` must be at least $`-2^{31}`$ and less than $`2^{31}`$ in every component.
 It is rounded to `f32`, so a UV within rounding of the edge between two
 texels may give either of them.
 
@@ -1929,7 +1929,7 @@ sampler's repeat address mode. Each whole step outside the texture lands on
 the opposite side: `1.25` and `-0.75` both give `0.25`.
 
 The result keeps the fraction of `uv` to within rounding of `f32`, so its
-precision falls as `uv` grows: beyond 2^23 every `f32` is a whole number and
+precision falls as `uv` grows: beyond $`2^{23}`$ every `f32` is a whole number and
 gives `0`. A `uv` just below a whole number can give the largest `f32`
 below `1`, `0.99999994`.
 
@@ -1946,7 +1946,7 @@ below `1`, `0.99999994`.
 public fn repeat_uv_1d(uv: f32) -> f32
 ```
 
-With up to 2^20 texels on each axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the
+With up to $`2^{20}`$ texels on each axis, [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
 of two. For an index that is always inside, apply
@@ -1967,7 +1967,7 @@ of two. For an index that is always inside, apply
 public fn repeat_uv_2d(uv: vec2f) -> vec2f
 ```
 
-With up to 2^20 texels on each axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the
+With up to $`2^{20}`$ texels on each axis, [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
 of two. For an index that is always inside, apply
@@ -1988,7 +1988,7 @@ of two. For an index that is always inside, apply
 public fn repeat_uv_3d(uv: vec3f) -> vec3f
 ```
 
-With up to 2^20 texels on each axis, [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the
+With up to $`2^{20}`$ texels on each axis, [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) of the
 result is inside the texture when multiplication rounds to nearest. WGSL
 also allows rounding up, which can give `dims` for a size that isn't a power
 of two. For an index that is always inside, apply
@@ -2025,7 +2025,7 @@ public fn texel_centre_uv_1d(index: u32, dims: u32) -> f32
 
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
-indices below `dims`, with up to 2^20 texels on each axis,
+indices below `dims`, with up to $`2^{20}`$ texels on each axis,
 [`nearest_texel_1d`](sampling.md#sampling-texel--fn-nearest_texel_1d) maps the result back to `index`.
 
 </div>
@@ -2043,7 +2043,7 @@ public fn texel_centre_uv_2d(index: vec2u, dims: vec2u) -> vec2f
 
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
-indices below `dims`, with up to 2^20 texels on each axis,
+indices below `dims`, with up to $`2^{20}`$ texels on each axis,
 [`nearest_texel_2d`](sampling.md#sampling-texel--fn-nearest_texel_2d) maps the result back to `index`.
 
 </div>
@@ -2061,7 +2061,7 @@ public fn texel_centre_uv_3d(index: vec3u, dims: vec3u) -> vec3f
 
 Every component of `dims` must be positive. An `index` at or beyond `dims`
 gives the UV of that texel's centre outside the texture, above `1`. For
-indices below `dims`, with up to 2^20 texels on each axis,
+indices below `dims`, with up to $`2^{20}`$ texels on each axis,
 [`nearest_texel_3d`](sampling.md#sampling-texel--fn-nearest_texel_3d) maps the result back to `index`.
 
 </div>
@@ -2075,7 +2075,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L127" title="View the first implementation of texel_to_uv on GitHub">Source</a></p>
 
 Every component of `dims` must be positive. It is converted to `f32` first,
-which is exact up to 2^24.
+which is exact up to $`2^{24}`$.
 
 <div class="nibe-variants" data-family="texel_to_uv" data-axes="type">
 
@@ -2138,7 +2138,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 Returns the continuous texel coordinate of `uv` in a texture of `dims`
 texels: `uv * dims`. Texel `i` covers the coordinates from `i` to `i + 1`.
 
-`dims` is converted to `f32` first, which is exact up to 2^24.
+`dims` is converted to `f32` first, which is exact up to $`2^{24}`$.
 
 <div class="nibe-variants" data-family="uv_to_texel" data-axes="type">
 
@@ -2350,7 +2350,7 @@ and $`d`$ is `blend_depth`. The weights are divided by their sum.
 
 - `normal` sets how strongly the surface faces each view. It need not have
   unit length, and its signs do not affect the weights. If its absolute
-  components sum to less than $`2^{-126}`$, about `1.2e-38`, each view
+  components sum to less than $`2^{-126}`$, each view
   gets an equal facing contribution. This includes a zero normal; heights
   then determine which views contribute.
 - `heights` holds the sampled heights for the x, y and z views, in order.
@@ -2413,12 +2413,12 @@ coordinate space as `normal`.
   subtract the corresponding view's contribution.
 
 Every component of `detail_x`, `detail_y`, `detail_z` and `weights` must
-have magnitude at most $`2^{30}`$, about `1.1e9`.
+have magnitude at most $`2^{30}`$.
 
 With nonnegative weights, flat samples (`vec3f(0.0, 0.0, 1.0)`) preserve
 `normal` up to rounding. If the weighted blend's squared length is below
-$`2^{-102}`$, about `1.97e-31`, the function returns `normal` instead.
-This corresponds to a length below $`2^{-51}`$, about `4.4e-16`.
+$`2^{-102}`$, the function returns `normal` instead.
+This corresponds to a length below $`2^{-51}`$.
 Cancellation, all-zero weights or very small weights can trigger this
 fallback. Using weights that sum to `1` avoids the small-weight case.
 
@@ -2463,9 +2463,9 @@ This blends like [`triplanar_normal_whiteout`](sampling.md#sampling-triplanar--f
 `vec3f(0.0, 1.0, 0.0)`, using only one sample. Flat detail
 (`vec3f(0.0, 0.0, 1.0)`) preserves `normal` up to rounding.
 
-If the blend's squared length is below $`2^{-102}`$, about `1.97e-31`,
+If the blend's squared length is below $`2^{-102}`$,
 the function returns `normal` instead. This corresponds to a length below
-$`2^{-51}`$, about `4.4e-16`. Strong detail can tilt the result inward,
+$`2^{-51}`$. Strong detail can tilt the result inward,
 past the plane tangent to the surface; the function does not prevent this.
 
 <div class="nibe-variants" data-family="triplanar_top_normal_whiteout" data-axes="">
@@ -2545,7 +2545,7 @@ is not a lower bound on the returned weights.
 
 - `normal` must have unit length to within a few units in the last place
   (ULP). Signs do not affect the weights. Absolute components smaller than
-  $`2^{-126}`$, about `1.2e-38`, are treated as $`2^{-126}`$,
+  $`2^{-126}`$ are treated as $`2^{-126}`$,
   including zero components.
 - `exponent` must be from `0` to `64`. Larger values sharpen transitions;
   `0` gives equal weights. Try values from `2` to `8` to start.

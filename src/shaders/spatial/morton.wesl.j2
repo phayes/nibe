@@ -26,7 +26,7 @@
 //! ### 64-bit codes
 //!
 //! Use [`morton_code_3d_64`] when the `1024` cells per axis of a 3D `u32`
-//! code are too coarse. It divides the box into `2097152` ($`2^{21}`$) cells
+//! code are too coarse. It divides the box into `2097152` (2^21) cells
 //! per axis. Use
 //! [`deinterleave_3d_64`](nibe_gpu::bits::interleave::deinterleave_3d_64) to
 //! recover a point's cell coordinates.
@@ -309,7 +309,7 @@ public const morton_shifted_cells_2d: u32 = 32768u;
 /// point encoder [`morton_code_shifted_3d`] uses this count automatically.
 public const morton_shifted_cells_3d: u32 = 512u;
 
-/// Grid resolution for 64-bit shifted codes: `1048576` ($`2^{20}`$) cells
+/// Grid resolution for 64-bit shifted codes: `1048576` (2^20) cells
 /// per axis before the offset is added.
 ///
 /// Pass this as `cells_per_axis` to
@@ -687,7 +687,7 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 
 /// Returns a 64-bit Morton code for `point` in the box from `low` to `high`.
 ///
-/// Each axis has `2097152` ($`2^{21}`$) cells. The code interleaves the cell
+/// Each axis has `2097152` (2^21) cells. The code interleaves the cell
 /// coordinates with
 /// [`interleave_3d_64`](nibe_gpu::bits::interleave::interleave_3d_64), with
 /// `x` in the least significant bit. Use
@@ -758,7 +758,7 @@ public struct MortonCellRange64 {
 /// Returns the first and last codes in the cell containing `code` at `level`.
 /// Both endpoints are included.
 ///
-/// - Level `0` covers the whole grid: `0` through $`2^{63} - 1`$.
+/// - Level `0` covers the whole grid: `0` through 2^63 - 1.
 /// - Level `21` returns a single code. Larger levels are treated as `21`.
 /// - Bit `63` of the input is ignored and is zero in both endpoints.
 ///

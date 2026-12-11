@@ -62,7 +62,7 @@ public fn adjugate_mat3x3f(m: mat3x3f) -> mat3x3f
 public fn adjugate_mat4x4f(m: mat4x4f) -> mat4x4f
 ```
 
-Requires entries no larger than about 3.8e12 in magnitude, so that
+Requires entries no larger than about $`3.8 \times 10^{12}`$ in magnitude, so that
 every product of 3 entries and its sums stay finite.
 
 </div>
@@ -126,7 +126,7 @@ winding of transformed triangles.
 public fn cofactor_mat4x4f(m: mat4x4f) -> mat4x4f
 ```
 
-Requires entries no larger than about 3.8e12 in magnitude, so that
+Requires entries no larger than about $`3.8 \times 10^{12}`$ in magnitude, so that
 every product of 3 entries and its sums stay finite.
 
 </div>
@@ -170,8 +170,8 @@ public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f
 
 Returns the inverse of `m`, so that `m * inverse(m)` is the identity.
 
-Requires an invertible `m` whose determinant is from 2^-126 to 2^126, about
-1.2e-38 to 8.5e37, in magnitude, so that its reciprocal is a normal `f32`.
+Requires an invertible `m` whose determinant is from $`2^{-126}`$ to $`2^{126}`$ in
+magnitude, so that its reciprocal is a normal `f32`.
 The result for a singular matrix is not specified. To
 detect one, check `determinant(m)` first, relative to the scale of the
 entries.
@@ -208,7 +208,7 @@ public fn inverse_mat2x2f(m: mat2x2f) -> mat2x2f
 public fn inverse_mat3x3f(m: mat3x3f) -> mat3x3f
 ```
 
-Requires entries no larger than about 3.8e12 in magnitude, so that
+Requires entries no larger than about $`3.8 \times 10^{12}`$ in magnitude, so that
 every product of 3 entries and its sums stay finite.
 
 </div>
@@ -224,7 +224,7 @@ every product of 3 entries and its sums stay finite.
 public fn inverse_mat4x4f(m: mat4x4f) -> mat4x4f
 ```
 
-Requires entries no larger than about 1.9e9 in magnitude, so that
+Requires entries no larger than about $`1.9 \times 10^{9}`$ in magnitude, so that
 every product of 4 entries and its sums stay finite.
 
 </div>

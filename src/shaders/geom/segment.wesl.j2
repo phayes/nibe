@@ -5,8 +5,8 @@
 //! [0, 1]; `t` is the point's parameter.
 //!
 //! A segment whose computed squared length is below 2^-126, the smallest
-//! normal `f32`, counts as zero-length: roughly, a segment shorter than 2^-63,
-//! about 1.1e-19. It is the single point at its start, with parameter 0. Every
+//! normal `f32`, counts as zero-length: roughly, a segment shorter than
+//! 2^-63. It is the single point at its start, with parameter 0. Every
 //! function applies this rule before anything else.
 //!
 //! [`segments_intersect_grid_i32`] decides exactly whether two
@@ -109,7 +109,7 @@ public fn segment_distance_{{ t.name }}(p: {{ t.wgsl }}, a: {{ t.wgsl }}, b: {{ 
 {%- endif %}
 ///
 /// Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
-/// `q1` to be from 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so
+/// `q1` to be from 2^-31 to 2^30 in magnitude, so
 /// products of four differences stay normal and their sums stay finite.
 ///
 {{ variant("segment_closest_parameters", type=t) }}

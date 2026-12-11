@@ -124,7 +124,7 @@
 /// Returns `0` when the result doesn't fit in the type.
 ///
 /// Values of `1` or less, including zero and negative values, return `1`.
-/// Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+/// Values above 2^30 return `0`, because 2^31 doesn't fit in `i32`.
 ///
 /// @family next_power_of_two
 /// @variant type=i32
@@ -146,7 +146,7 @@
 ///
 /// Returns `0` when the result doesn't fit in the type.
 ///
-/// Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+/// Zero returns `1`. Values above 2^31 return `0`, because 2^32
 /// doesn't fit in `u32`.
 ///
 /// @family next_power_of_two
@@ -172,7 +172,7 @@
 /// Returns `0` when the result doesn't fit in the type.
 ///
 /// Values of `1` or less, including zero and negative values, return `1`.
-/// Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+/// Values above 2^30 return `0`, because 2^31 doesn't fit in `i32`.
 ///
 /// @family next_power_of_two
 /// @variant type=vec2i
@@ -196,7 +196,7 @@
 ///
 /// Returns `0` when the result doesn't fit in the type.
 ///
-/// Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+/// Zero returns `1`. Values above 2^31 return `0`, because 2^32
 /// doesn't fit in `u32`.
 ///
 /// @family next_power_of_two
@@ -222,7 +222,7 @@
 /// Returns `0` when the result doesn't fit in the type.
 ///
 /// Values of `1` or less, including zero and negative values, return `1`.
-/// Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+/// Values above 2^30 return `0`, because 2^31 doesn't fit in `i32`.
 ///
 /// @family next_power_of_two
 /// @variant type=vec3i
@@ -246,7 +246,7 @@
 ///
 /// Returns `0` when the result doesn't fit in the type.
 ///
-/// Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+/// Zero returns `1`. Values above 2^31 return `0`, because 2^32
 /// doesn't fit in `u32`.
 ///
 /// @family next_power_of_two
@@ -272,7 +272,7 @@
 /// Returns `0` when the result doesn't fit in the type.
 ///
 /// Values of `1` or less, including zero and negative values, return `1`.
-/// Values above 2^30 = `1073741824` return `0`, because 2^31 doesn't fit in `i32`.
+/// Values above 2^30 return `0`, because 2^31 doesn't fit in `i32`.
 ///
 /// @family next_power_of_two
 /// @variant type=vec4i
@@ -296,7 +296,7 @@
 ///
 /// Returns `0` when the result doesn't fit in the type.
 ///
-/// Zero returns `1`. Values above 2^31 = `2147483648` return `0`, because 2^32
+/// Zero returns `1`. Values above 2^31 return `0`, because 2^32
 /// doesn't fit in `u32`.
 ///
 /// @family next_power_of_two
@@ -442,7 +442,7 @@
 /// greater than or equal to `value`.
 ///
 /// Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-/// values above 2^31 = `2147483648` return `32`.
+/// values above 2^31 return `32`.
 /// The result for zero is unspecified.
 ///
 /// @family ceil_log2
@@ -477,7 +477,7 @@
 /// Works on each component separately.
 ///
 /// Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-/// values above 2^31 = `2147483648` return `32`.
+/// values above 2^31 return `32`.
 /// The result for zero is unspecified.
 ///
 /// @family ceil_log2
@@ -512,7 +512,7 @@
 /// Works on each component separately.
 ///
 /// Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-/// values above 2^31 = `2147483648` return `32`.
+/// values above 2^31 return `32`.
 /// The result for zero is unspecified.
 ///
 /// @family ceil_log2
@@ -547,7 +547,7 @@
 /// Works on each component separately.
 ///
 /// Requires every component of `value` to be nonzero. Results range from `0` to `32`;
-/// values above 2^31 = `2147483648` return `32`.
+/// values above 2^31 return `32`.
 /// The result for zero is unspecified.
 ///
 /// @family ceil_log2

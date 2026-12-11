@@ -190,7 +190,7 @@ public fn cubic_bezier_split_{{ t.name }}(curve: CubicBezier_{{ t.name }}, t: f3
 }
 {% endfor %}
 {% macro tangent_contract(last) -%}
-/// When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+/// When the derivative is shorter than 2^-51, as at an end where
 /// a control point coincides with the end point, the result is the direction
 /// from `p0` to `{{ last }}` instead. This fallback uses the chord direction;
 /// the limiting tangent may differ. When the chord from `p0` to `{{ last }}` is

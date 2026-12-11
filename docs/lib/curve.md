@@ -30,7 +30,7 @@ The result is signed: negative when `t1` is less than `t0`.
 Requires `t0` and `t1` from 0 to 1.
 
 A sampled speed, the length of the derivative at one of the eight points,
-may count as zero when it is below about 2^-63, about 1.1e-19, because its
+may count as zero when it is below about $`2^{-63}`$, because its
 square can underflow or flush. So very slow or very short pieces of a curve
 can return 0.
 
@@ -46,7 +46,7 @@ included very short legs, the relative error stayed below:
 - 5% for sharper turns, where the curve can have a cusp.
 
 These bounds come from measurements. Shorter parameter ranges are more
-accurate. When every sampled speed is zero or at least about 2^-63, rounding
+accurate. When every sampled speed is zero or at least about $`2^{-63}`$, rounding
 adds a few ULP of the result.
 
 <div class="nibe-variants" data-family="cubic_bezier_arc_length" data-axes="type">
@@ -105,7 +105,7 @@ The result is signed: negative when `t1` is less than `t0`.
 Requires `t0` and `t1` from 0 to 1.
 
 A sampled speed, the length of the derivative at one of the eight points,
-may count as zero when it is below about 2^-63, about 1.1e-19, because its
+may count as zero when it is below about $`2^{-63}`$, because its
 square can underflow or flush. So very slow or very short pieces of a curve
 can return 0.
 
@@ -120,7 +120,7 @@ included very short legs, the relative error stayed below:
 - 3% for sharper turns, where the curve can double back.
 
 These bounds come from measurements. Shorter parameter ranges are more
-accurate. When every sampled speed is zero or at least about 2^-63, rounding
+accurate. When every sampled speed is zero or at least about $`2^{-63}`$, rounding
 adds a few ULP of the result.
 
 <div class="nibe-variants" data-family="quadratic_bezier_arc_length" data-axes="type">
@@ -766,12 +766,12 @@ public fn cubic_bezier_split_vec4f(curve: CubicBezier_vec4f, t: f32) -> array<Cu
 
 Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
-When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+When the derivative is shorter than $`2^{-51}`$, as at an end where
 a control point coincides with the end point, the result is the direction
 from `p0` to `p3` instead. This fallback uses the chord direction;
 the limiting tangent may differ. When the chord from `p0` to `p3` is
 also shorter than about
-2^-51, including when they coincide, the result is the zero vector.
+$`2^{-51}`$, including when they coincide, the result is the zero vector.
 
 Requires `t` from 0 to 1. The result has the accuracy of
 [`normalize_or`](math.md#math-vector--fn-family-normalize_or) in
@@ -1173,12 +1173,12 @@ public fn quadratic_bezier_split_vec4f(curve: QuadraticBezier_vec4f, t: f32) -> 
 
 Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
-When the derivative is shorter than 2^-51, about 4.4e-16, as at an end where
+When the derivative is shorter than $`2^{-51}`$, as at an end where
 a control point coincides with the end point, the result is the direction
 from `p0` to `p2` instead. This fallback uses the chord direction;
 the limiting tangent may differ. When the chord from `p0` to `p2` is
 also shorter than about
-2^-51, including when they coincide, the result is the zero vector.
+$`2^{-51}`$, including when they coincide, the result is the zero vector.
 
 Requires `t` from 0 to 1. The result has the accuracy of
 [`normalize_or`](math.md#math-vector--fn-family-normalize_or) in
@@ -1728,7 +1728,7 @@ running along +x and `v` along −z has the normal +y.
 
 A partial derivative vanishes when it is too short for
 [`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero)
-in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
+in `nibe_gpu::math::vector`: shorter than $`2^{-51}`$. Where one
 vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 far half of the patch: for `du` where `v` > 0.5, and for `dv` where
 `u` > 0.5. Along an edge that collapses to a point, such as the pole of a
@@ -1741,17 +1741,17 @@ which is a fallback and not a limit:
 - when both partial derivatives vanish, as at a corner where two edges
   collapse, or one vanishes and so does the mixed derivative;
 - when the two partial derivatives, after any replacement, are parallel, or
-  within about 2^-12 radians, about 0.014°, of pointing the same or opposite
+  within about $`2^{-12}`$ radians, about 0.014°, of pointing the same or opposite
   ways.
 
 A bicubic patch can fold over itself, so the fallback may point to either
 side of the nearby surface.
-When a diagonal is also shorter than 2^-51, or the diagonals are within
-2^-12 radians of parallel, as for a patch whose points all lie on one line,
+When a diagonal is also shorter than $`2^{-51}`$, or the diagonals are within
+$`2^{-12}`$ radians of parallel, as for a patch whose points all lie on one line,
 the result is the zero vector.
 
 Requires every component of the differences between control points to be
-at most 2^55 in magnitude, so that the derivatives stay within the
+at most $`2^{55}`$ in magnitude, so that the derivatives stay within the
 domain of `normalize_or_zero`.
 
 A nonzero result has length within a few ULP of 1.
@@ -2217,7 +2217,7 @@ running along +x and `v` along −z has the normal +y.
 
 A partial derivative vanishes when it is too short for
 [`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero)
-in `nibe_gpu::math::vector`: shorter than 2^-51, about 4.4e-16. Where one
+in `nibe_gpu::math::vector`: shorter than $`2^{-51}`$. Where one
 vanishes, the mixed derivative `d²P/dudv` takes its place, negated on the
 far half of the patch: for `du` where `v` > 0.5, and for `dv` where
 `u` > 0.5. Along an edge that collapses to a point, such as the pole of a
@@ -2230,18 +2230,18 @@ which is a fallback and not a limit:
 - when both partial derivatives vanish, as at a corner where two edges
   collapse, or one vanishes and so does the mixed derivative;
 - when the two partial derivatives, after any replacement, are parallel, or
-  within about 2^-12 radians, about 0.014°, of pointing the same or opposite
+  within about $`2^{-12}`$ radians, about 0.014°, of pointing the same or opposite
   ways.
 
 For a flat patch whose corners, in the order `p00`, `p10`, `p11`,
 `p01`, form a convex quadrilateral, the fallback points to the same side
 as the normal.
-When a diagonal is also shorter than 2^-51, or the diagonals are within
-2^-12 radians of parallel, as for a patch whose points all lie on one line,
+When a diagonal is also shorter than $`2^{-51}`$, or the diagonals are within
+$`2^{-12}`$ radians of parallel, as for a patch whose points all lie on one line,
 the result is the zero vector.
 
 Requires every component of the differences between control points to be
-at most 2^59 in magnitude, so that the derivatives stay within the
+at most $`2^{59}`$ in magnitude, so that the derivatives stay within the
 domain of `normalize_or_zero`.
 
 A nonzero result has length within a few ULP of 1.
@@ -2471,13 +2471,13 @@ between samples.
 
 Falls back to the part of `r0` perpendicular to `t1`, normalized:
 
-- when `x1` is within 2^-51, about 4.4e-16, of `x0`;
-- when the first reflection takes `t0` to within 2^-10 of `t1`. This happens
+- when `x1` is within $`2^{-51}`$ of `x0`;
+- when the first reflection takes `t0` to within $`2^{-10}`$ of `t1`. This happens
   only when the curve is sampled too coarsely.
 
 The final step uses `frame_from_tangent` from `nibe_gpu::transforms::frame`, with
 its fallback: if the reflected or projected reference is within about
-0.056° of `t1` or `-t1` (an angle whose sine is below 2^-10), the result is
+0.056° of `t1` or `-t1` (an angle whose sine is below $`2^{-10}`$), the result is
 the first column of
 [`orthonormal_basis(t1)`](transforms.md#transforms-frame--fn-orthonormal_basis)
 instead. For example, a fallback

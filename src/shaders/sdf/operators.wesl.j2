@@ -386,8 +386,8 @@ public struct SdfRepeatCell_{{ t.name }} {
 /// reverses the cell numbering. Cell `index` is centred at `index * cell`,
 /// with index zero at the origin.
 ///
-/// Every component of `point / cell` must be less than $`2^{31}`$ in
-/// magnitude so the index fits in `i32`. Beyond $`2^{24}`$ cells from the
+/// Every component of `point / cell` must be less than 2^31 in
+/// magnitude so the index fits in `i32`. Beyond 2^24 cells from the
 /// origin, `f32` cannot distinguish every neighbouring cell, so indices
 /// skip values.
 ///
@@ -439,8 +439,8 @@ public fn sdf_repeat_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }}) -> Sd
 /// nonzero. Negative spacing gives the same `local` coordinates as its
 /// absolute value, but reverses the cell numbering.
 ///
-/// Every component of `point / cell` must be less than $`2^{31}`$ in
-/// magnitude so the index fits in `i32`. Beyond $`2^{24}`$ cells from the
+/// Every component of `point / cell` must be less than 2^31 in
+/// magnitude so the index fits in `i32`. Beyond 2^24 cells from the
 /// origin, `f32` cannot distinguish every neighbouring cell, so indices
 /// skip values.
 ///
@@ -485,7 +485,7 @@ public fn sdf_repeat_mirrored_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl 
 /// The grid is centred on the origin. An odd count places a cell centre
 /// at zero on that axis; an even count places zero halfway between the
 /// two middle centres. Each component of `count` must be from 1 to
-/// $`2^{24}`$, inclusive.
+/// 2^24, inclusive.
 ///
 /// Each component of `cell` sets the spacing along that axis and must be
 /// nonzero. Negative spacing has the same size as its absolute value, but
@@ -546,7 +546,7 @@ public fn sdf_repeat_limited_{{ t.name }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }
 /// Cells are selected and numbered as by [`sdf_repeat_limited`]: along each
 /// axis, indices run from 0 to `count - 1`, and cell `index` is centred at
 /// `(index - (count - 1) / 2) * cell`. Each component of `count` must be
-/// from 1 to $`2^{24}`$, inclusive.
+/// from 1 to 2^24, inclusive.
 ///
 /// Along each axis where the cell index is odd, the `local` coordinate has
 /// its sign changed, mirroring that copy along the axis. Cell 0, at one end
@@ -651,7 +651,7 @@ public struct SdfRepeatPolarCell_vec2f {
 /// $`2\pi \cdot \text{index} / \text{count}`$ radians, counter-clockwise
 /// from the positive x axis, and spans half a sector on either side of it.
 /// Sector 0 is centred on the positive x axis. `count` must be from 1 to
-/// $`2^{24}`$, inclusive. With a count of 1, `local` is `point`.
+/// 2^24, inclusive. With a count of 1, `local` is `point`.
 ///
 /// To repeat around an axis in 3D, pass two coordinates of the point, such
 /// as `point.xz` to repeat around the y axis, and rebuild the 3D point from
@@ -660,7 +660,7 @@ public struct SdfRepeatPolarCell_vec2f {
 /// The origin selects sector 0 and has `local` coordinates of zero.
 /// `local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
 /// radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
-/// each component is within about $`2^{-10}`$ times the length of `point`
+/// each component is within about 2^-10 times the length of `point`
 /// of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
 ///
 /// The sector is chosen from `point`'s angle as computed by
@@ -756,7 +756,7 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// The angle is reduced by whole turns to the range from -π to π before
 /// rotating, so the WGSL accuracy bound for `sin` and `cos` applies to
 /// twists of any number of turns. For the exact angle, each component of
-/// the result is within about $`2^{-10}`$ times the distance from the axis
+/// the result is within about 2^-10 times the distance from the axis
 /// of the exact value, plus a few ULP of the largest component of `point`.
 ///
 /// The angle itself has an error of about
@@ -821,7 +821,7 @@ public fn sdf_twist_vec3f(point: vec3f, axis: vec3f, rate: f32) -> vec3f {
 /// The angle is reduced by whole turns to the range from -π to π before
 /// rotating, so the WGSL accuracy bound for `sin` and `cos` applies at any
 /// `point.x`. Each
-/// component of the result is within about $`2^{-10}`$ times the distance
+/// component of the result is within about 2^-10 times the distance
 /// from {{ centre }} of the exact value. Rounding the angle adds about
 /// $`2^{-22} \cdot |k\,x|`$ radians of error.
 ///

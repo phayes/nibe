@@ -475,7 +475,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Also called the sinc window, or the Riemann window (Harris 1978). The
 /// result is never negative, and is within
-/// $`2^{-22}`$ of the exact window.
+/// 2^-22 of the exact window.
 ///
 /// For a windowed sinc kernel that spans `a` lobes on each side, such as the
 /// Lanczos resampling kernel, multiply `sinc(x)` by this window at a
@@ -860,7 +860,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Also called the sinc window, or the Riemann window (Harris 1978). The
 /// result is never negative, and is within
-/// $`2^{-22}`$ of the exact window.
+/// 2^-22 of the exact window.
 ///
 /// For a windowed sinc kernel that spans `a` lobes on each side, such as the
 /// Lanczos resampling kernel, multiply `sinc(x)` by this window at a
@@ -1245,7 +1245,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Also called the sinc window, or the Riemann window (Harris 1978). The
 /// result is never negative, and is within
-/// $`2^{-22}`$ of the exact window.
+/// 2^-22 of the exact window.
 ///
 /// For a windowed sinc kernel that spans `a` lobes on each side, such as the
 /// Lanczos resampling kernel, multiply `sinc(x)` by this window at a
@@ -1630,7 +1630,7 @@ const lanczos_b7 = lanczos_b6
 ///
 /// Also called the sinc window, or the Riemann window (Harris 1978). The
 /// result is never negative, and is within
-/// $`2^{-22}`$ of the exact window.
+/// 2^-22 of the exact window.
 ///
 /// For a windowed sinc kernel that spans `a` lobes on each side, such as the
 /// Lanczos resampling kernel, multiply `sinc(x)` by this window at a

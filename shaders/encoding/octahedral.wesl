@@ -93,7 +93,7 @@ fn fold(point: vec2f) -> vec2f {
 /// maps to `(1, 0)`, up to rounding in the first coordinate.
 ///
 /// Observed on an Apple M1 Max through Metal: decoding with [`octahedral_decode`]
-/// recovered the direction within 2^-20 radians (about 9.5e-7). This is not a
+/// recovered the direction within 2^-20 radians. This is not a
 /// guarantee for every input or device.
 @must_use public fn octahedral_encode(direction: vec3f) -> vec2f {
     // Project onto the octahedron, preserving exact zeros before folding.
@@ -215,8 +215,8 @@ fn fold(point: vec2f) -> vec2f {
 /// Coordinates stay in [-1, 1] after rounding.
 ///
 /// Observed on an Apple M1 Max through Metal: decoding with
-/// [`hemi_octahedral_decode`] recovered the direction within 2^-20 radians (about
-/// 9.5e-7). This is not a guarantee for every input or device.
+/// [`hemi_octahedral_decode`] recovered the direction within 2^-20 radians.
+/// This is not a guarantee for every input or device.
 @must_use public fn hemi_octahedral_encode(direction: vec3f) -> vec2f {
     // Project onto the octahedron, then turn the upper diamond onto the square.
     let l1_length = abs(direction.x) + abs(direction.y) + abs(direction.z);
@@ -279,7 +279,7 @@ fn with_polar_angle(xy: vec2f, polar: f32) -> vec3f {
 ///   azimuth.
 /// - `(0, 0, -1)` has no azimuth and maps to `(1, 1)`, the edge point for `+x`,
 ///   both when it lies outside the cap and when `cap_angle` is `π`. Other
-///   directions within 2^-51 radians (about 4.4e-16) of `-z` do the same, and
+///   directions within 2^-51 radians of `-z` do the same, and
 ///   those within 2^-51 radians of `+z` are encoded as if they had the azimuth
 ///   of `+x`.
 ///
@@ -292,7 +292,7 @@ fn with_polar_angle(xy: vec2f, polar: f32) -> vec3f {
 ///
 /// Observed on an Apple M1 Max through Metal: decoding with
 /// `spherical_cap_decode` recovered directions inside the cap within 2^-19
-/// radians (about 1.9e-6), for cap angles from 10 to 180 degrees. This is not a
+/// radians, for cap angles from 10 to 180 degrees. This is not a
 /// guarantee for every input or device.
 @must_use public fn spherical_cap_encode(direction: vec3f, cap_angle: f32) -> vec2f {
     // Clamp directions outside the cap to its rim, then scale the angle from

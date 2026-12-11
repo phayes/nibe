@@ -2,7 +2,7 @@
 //!
 //! [`recip_or`] computes `1 / value`, and [`div_or`] computes
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
-//! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
+//! magnitude is below 2^-126 (the smallest normal `f32`).
 //! This includes zero of either sign and all subnormals. A magnitude of exactly
 //! 2^-126 uses division. The supplied `fallback` is returned unchanged when used.
 //!

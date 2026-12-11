@@ -136,8 +136,8 @@ counterclockwise and scaled to fill the square:
 Coordinates stay in [-1, 1] after rounding.
 
 Observed on an Apple M1 Max through Metal: decoding with
-[`hemi_octahedral_decode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_decode) recovered the direction within 2^-20 radians (about
-9.5e-7). This is not a guarantee for every input or device.
+[`hemi_octahedral_decode`](encoding.md#encoding-octahedral--fn-hemi_octahedral_decode) recovered the direction within $`2^{-20}`$ radians.
+This is not a guarantee for every input or device.
 
 <div class="nibe-variants" data-family="hemi_octahedral_encode" data-axes="">
 
@@ -208,7 +208,7 @@ Directions in the `z = 0` plane lie on the inner diamond's edge; `(1, 0, 0)`
 maps to `(1, 0)`, up to rounding in the first coordinate.
 
 Observed on an Apple M1 Max through Metal: decoding with [`octahedral_decode`](encoding.md#encoding-octahedral--fn-octahedral_decode)
-recovered the direction within 2^-20 radians (about 9.5e-7). This is not a
+recovered the direction within $`2^{-20}`$ radians. This is not a
 guarantee for every input or device.
 
 <div class="nibe-variants" data-family="octahedral_encode" data-axes="">
@@ -252,7 +252,7 @@ direction can be more accurate than when quantizing the result of
 
 Observed on an Apple M1 Max through Metal: unpacking recovered the direction
 within `1.5 / (2^(bits - 1) - 1)` radians for every `bits` in `2..=16`. That is
-about 0.0118 at `bits = 8` and 4.6e-5 at `bits = 16`. This is not a guarantee for
+about 0.0118 at `bits = 8` and $`4.6 \times 10^{-5}`$ at `bits = 16`. This is not a guarantee for
 every input or device.
 
 Known issue: on Metal through wgpu, fast math can change the chosen code when
@@ -373,20 +373,20 @@ and then encoded as by [`hemi_octahedral_encode`](encoding.md#encoding-octahedra
   azimuth.
 - `(0, 0, -1)` has no azimuth and maps to `(1, 1)`, the edge point for `+x`,
   both when it lies outside the cap and when `cap_angle` is `π`. Other
-  directions within 2^-51 radians (about 4.4e-16) of `-z` do the same, and
-  those within 2^-51 radians of `+z` are encoded as if they had the azimuth
+  directions within $`2^{-51}`$ radians of `-z` do the same, and
+  those within $`2^{-51}`$ radians of `+z` are encoded as if they had the azimuth
   of `+x`.
 
 Coordinates stay in [-1, 1] after rounding. With `cap_angle` equal to `π / 2`,
 directions with `z >= 0` give the point `hemi_octahedral_encode` gives, up to
-rounding, except within 2^-51 radians of `+z`. Below the equator they differ:
+rounding, except within $`2^{-51}`$ radians of `+z`. Below the equator they differ:
 this function moves a direction to the equator at its azimuth, while
 `hemi_octahedral_encode` mirrors it, so `(0, 0, -1)` gives `(1, 1)` here and
 `(0, 0)` there.
 
 Observed on an Apple M1 Max through Metal: decoding with
-`spherical_cap_decode` recovered directions inside the cap within 2^-19
-radians (about 1.9e-6), for cap angles from 10 to 180 degrees. This is not a
+`spherical_cap_decode` recovered directions inside the cap within $`2^{-19}`$
+radians, for cap angles from 10 to 180 degrees. This is not a
 guarantee for every input or device.
 
 <div class="nibe-variants" data-family="spherical_cap_encode" data-axes="">
@@ -610,7 +610,7 @@ public fn pack_magnitude_ordered_vec2f(value: vec2f, magnitude_bits: u32, direct
   [`unpack_magnitude_ordered_vec2f`](encoding.md#encoding-pack--fn-unpack_magnitude_ordered_vec2f).
 
 The direction is stored at even steps around the diamond `|x| + |y| = 1`; it
-is recovered within about `4 / 2^direction_bits` radians, 6.1e-5 at
+is recovered within about `4 / 2^direction_bits` radians, $`6.1 \times 10^{-5}`$ at
 `direction_bits = 16`. The direction field occupies bits `0` to
 `direction_bits - 1`, the length field sits directly above it, and higher bits
 are zero. For example, `vec2f(1.0, 0.0)` with 8 and 16 bits gives

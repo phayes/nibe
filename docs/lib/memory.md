@@ -511,7 +511,7 @@ the size of each axis. The `x` stride is `1`; each later stride is the product
 of the preceding components of `dims`.
 
 Every returned stride must fit in `u32` to give the correct array distance.
-A stride that is too large wraps modulo 2^32.
+A stride that is too large wraps modulo $`2^{32}`$.
 
 The last component of `dims` is never used, so the grid's total element count
 may exceed the `u32` range. A zero in any other component makes the stride

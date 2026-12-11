@@ -67,8 +67,8 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// that `sin` and `cos` of half of it stay above their WGSL error bound and
 /// the scales stay positive and finite.
 ///
-/// Requires planes with `0 < near < far`, each from 2^-30 to 2^30, about
-/// 9.3e-10 to 1.1e9, with `far - near` at least 2^-30, so that the depth row
+/// Requires planes with `0 < near < far`, each from 2^-30 to 2^30, with
+/// `far - near` at least 2^-30, so that the depth row
 /// stays finite.
 ///
 /// The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
@@ -78,7 +78,7 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// field of view, and up to about 25% at the ends of the allowed range.
 /// For exact scales, build the matrix on the host.
 ///
-/// Also requires `far / near` no larger than 2^16, about 65536. The depth
+/// Also requires `far / near` no larger than 2^16. The depth
 /// scale is about `-(1 + near / far)`, so a larger ratio leaves too little of
 /// `near / far` after rounding: [`linear_depth`] near the far plane loses
 /// accuracy as the ratio grows, and at about 2^24 it divides by zero. Within
@@ -104,8 +104,8 @@ fn perspective_from_parts(scales: vec2f, a: f32, b: f32) -> mat4x4f {
 /// that `sin` and `cos` of half of it stay above their WGSL error bound and
 /// the scales stay positive and finite.
 ///
-/// Requires planes with `0 < near < far`, each from 2^-30 to 2^30, about
-/// 9.3e-10 to 1.1e9, with `far - near` at least 2^-30, so that the depth row
+/// Requires planes with `0 < near < far`, each from 2^-30 to 2^30, with
+/// `far - near` at least 2^-30, so that the depth row
 /// stays finite.
 ///
 /// The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
@@ -134,7 +134,7 @@ public fn perspective_matrix_reversed(fov_y: f32, aspect: f32, near: f32, far: f
 /// that `sin` and `cos` of half of it stay above their WGSL error bound and
 /// the scales stay positive and finite.
 ///
-/// Requires `near` from 2^-30 to 2^30, about 9.3e-10 to 1.1e9.
+/// Requires `near` from 2^-30 to 2^30.
 ///
 /// The x and y scales are `1 / tan(fov_y / 2)`, divided by `aspect` for x,
 /// computed from `sin` and `cos`. WGSL bounds their error only to 2^-11

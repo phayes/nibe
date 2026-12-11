@@ -35,7 +35,7 @@ Uses the top 24 bits, read as a signed number, and ignores the low 8 bits.
 The result is exactly `k * 2^-23` for an integer `k` from `-2^23` to
 `2^23 - 1`, so the smallest result is `-1.0` and the largest is
 `0.99999988` (`1 - 2^-23`). Every result is exact, with no rounding.
-Uniformly distributed input bits give equal chances for each of the 2^24
+Uniformly distributed input bits give equal chances for each of the $`2^{24}`$
 possible results, so the mean is `-2^-24`.
 
 <div class="nibe-variants" data-family="hash_to_signed_unit" data-axes="type">
@@ -110,10 +110,10 @@ Returns a floating-point value from hash bits, at least `0.0` and strictly
 below `1.0`.
 
 Uses the top 24 bits and ignores the low 8 bits. The result is exactly
-`(bits >> 8) * 2^-24`, with a step of 2^-24 (about 5.96e-8) between
+`(bits >> 8) * 2^-24`, with a step of $`2^{-24}`$ between
 possible values. Every result is an exact whole multiple of that step,
 with no rounding. The largest result is `0.99999994` (`1 - 2^-24`).
-Uniformly distributed input bits give equal chances for each of the 2^24
+Uniformly distributed input bits give equal chances for each of the $`2^{24}`$
 possible results.
 
 <div class="nibe-variants" data-family="hash_to_unit" data-axes="type">

@@ -67,7 +67,7 @@ fn edge_areas(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec3f {
 /// scaled by 4, is below 2^-126.
 ///
 /// Requires each nonzero coordinate difference between the points to be from
-/// 2^-31 to 2^30 in magnitude, about 4.7e-10 to 1.1e9, so products of four
+/// 2^-31 to 2^30 in magnitude, so products of four
 /// differences stay normal and their sums stay finite. The weights must also
 /// stay within the finite `f32` range, which a point far from a nearly degenerate triangle can exceed.
 ///

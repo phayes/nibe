@@ -386,8 +386,8 @@ Requires:
   power of the spread.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
 skewness then returns zero or excess kurtosis `-3`.
@@ -473,8 +473,8 @@ Requires:
   power of the spread.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Samples very close to the mean can flush `m3` or `m4` to zero while `m2` stays nonzero, and
 skewness then returns zero or excess kurtosis `-3`.
@@ -1127,8 +1127,8 @@ Requires:
 - Running `m2` or `comoment` sums within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 If either side is empty, returns the other unchanged. Otherwise, matches pushing all pairs
 into one accumulator, up to rounding.
@@ -1281,8 +1281,8 @@ Requires:
 - Running `m2` or `comoment` sums within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `comoment` zero.
 
@@ -1498,8 +1498,8 @@ Requires:
 - Running `m2` or `comoment` sums within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 If either side is empty, returns the other unchanged. Otherwise, matches pushing all samples
 into one accumulator, up to rounding.
@@ -1651,8 +1651,8 @@ Requires:
 - Running `m2` or `comoment` sums within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` zero.
 
@@ -1868,8 +1868,8 @@ Requires:
   and the sum of any subset of them, within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Matches merging every lane's accumulator with
 [`online_covariance_merge`](stats.md#stats-online--fn-family-online_covariance_merge), up to rounding.
@@ -2004,8 +2004,8 @@ Requires:
   and the sum of any subset of them, within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Matches merging every lane's accumulator with
 [`online_covariance_merge`](stats.md#stats-online--fn-family-online_covariance_merge), up to rounding.
@@ -2135,8 +2135,8 @@ Requires:
   [`online_moments_merge`](stats.md#stats-moments--fn-family-online_moments_merge).
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Matches merging every lane's accumulator with
 [`online_moments_merge`](stats.md#stats-moments--fn-family-online_moments_merge), up to rounding.
@@ -2265,8 +2265,8 @@ Requires:
   of them, within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Matches merging every lane's accumulator with
 [`online_stats_merge`](stats.md#stats-online--fn-family-online_stats_merge), up to rounding.
@@ -2401,8 +2401,8 @@ Requires:
   of them, within the finite `f32` range.
 - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 
-Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
-below 2^-23.
+Counts above $`2^{24}`$ may round when converted to `f32`, with relative error
+below $`2^{-23}`$.
 
 Matches merging every lane's accumulator with
 [`online_stats_merge`](stats.md#stats-online--fn-family-online_stats_merge), up to rounding.

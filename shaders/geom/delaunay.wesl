@@ -38,11 +38,11 @@ fn corner_parts(corner: vec3f, p: vec3f, q: vec3f) -> vec2f {
 /// lie on the edge, the sum is 2π and the result is `false`.
 ///
 /// Requires edge vectors from `c` and `d` to `a` and `b` whose components are no
-/// larger than 2^31, about 2.1e9, in magnitude.
+/// larger than 2^31 in magnitude.
 ///
 /// Rounding can change the result only when the angle sum is within about 2^-18
-/// radians, 3.8e-6, of π + δ or of 2π. This holds when, at each of `c` and
-/// `d`, the product of the two edge lengths is at least 2^-38, about 3.6e-12.
+/// radians of π + δ or of 2π. This holds when, at each of `c` and
+/// `d`, the product of the two edge lengths is at least 2^-38.
 /// Otherwise underflow can add error.
 ///
 /// @family delaunay_flip_needed

@@ -113,7 +113,7 @@ fn mean_center_f32(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -189,7 +189,7 @@ public fn reduce_online_stats_f32(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -252,7 +252,7 @@ public fn reduce_online_stats_fast_f32(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -333,7 +333,7 @@ public fn reduce_online_covariance_f32(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -401,7 +401,7 @@ public fn reduce_online_covariance_fast_f32(
 ///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -510,7 +510,7 @@ fn mean_center_vec2f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -588,7 +588,7 @@ public fn reduce_online_stats_vec2f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -653,7 +653,7 @@ public fn reduce_online_stats_fast_vec2f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -736,7 +736,7 @@ public fn reduce_online_covariance_vec2f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -806,7 +806,7 @@ public fn reduce_online_covariance_fast_vec2f(
 ///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -920,7 +920,7 @@ fn mean_center_vec3f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -998,7 +998,7 @@ public fn reduce_online_stats_vec3f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1063,7 +1063,7 @@ public fn reduce_online_stats_fast_vec3f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1146,7 +1146,7 @@ public fn reduce_online_covariance_vec3f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1216,7 +1216,7 @@ public fn reduce_online_covariance_fast_vec3f(
 ///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1330,7 +1330,7 @@ fn mean_center_vec4f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1408,7 +1408,7 @@ public fn reduce_online_stats_vec4f(
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1473,7 +1473,7 @@ public fn reduce_online_stats_fast_vec4f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1556,7 +1556,7 @@ public fn reduce_online_covariance_vec4f(
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with
@@ -1626,7 +1626,7 @@ public fn reduce_online_covariance_fast_vec4f(
 ///   [`online_moments_merge`](nibe_gpu::stats::moments::online_moments_merge).
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
 ///
-/// Counts above 2^24 = `16777216` may round when converted to `f32`, with relative error
+/// Counts above 2^24 may round when converted to `f32`, with relative error
 /// below 2^-23.
 ///
 /// Matches merging every lane's accumulator with

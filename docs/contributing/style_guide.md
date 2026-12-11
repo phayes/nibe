@@ -72,9 +72,20 @@ Use backticks for things like function names, module names, literals, constants 
 To link a name to its reference entry, put the code span in brackets, such as
 ``[`div_euclid`]``. See [linking to other items](writing_shaders.md#link-to-other-items).
 
+In doc comments, write numbers as plain text: powers as `2^32`, `2^-31` or
+`2^31 - 1`, multiples of powers as `1.4 × 2^-63` or `5·2^-11`, and very large
+or small values in scientific notation, such as `1.7e38` or `4.7e-10`. The reference generator typesets them as math, and the
+book shows each one's decimal value when a reader hovers over it. On
+hand-written pages, which the generator does not process, write them as inline
+math instead, such as ``$`2^{-31}`$`` or ``$`1.7 \times 10^{38}`$``.
+
+The generator leaves alone a number that is part of a larger formula, such as
+`π - 2^-20` or `2^-24 / sin(θ)`. Write the whole formula as inline math
+instead, such as ``$`\pi - 2^{-20}`$``.
+
 Write equations in GitHub's math syntax, so they render both on GitHub and in
 the book:
-- Use ``$`...`$`` for inline equations, for example ``$`2^{32}`$``.
+- Use ``$`...`$`` for inline equations, for example ``$`x / (1 + x)`$``.
 - Use a fenced code block tagged `math` for block equations:
 
   ````markdown

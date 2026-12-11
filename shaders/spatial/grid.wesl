@@ -92,7 +92,7 @@ fn scaled_position_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u32
 /// evaluated in `f32`:
 ///
 /// - Each cell includes its lower boundary. Rounding can select a different
-///   cell: at most one cell away for points below cell `1048576` ($`2^{20}`$)
+///   cell: at most one cell away for points below cell `1048576` (2^20)
 ///   on an axis, and at most two cells away farther along that axis.
 /// - A point on or above `high` is in the last cell, `cells_per_axis - 1`.
 /// - A point on or below `low` is in cell `0`.
@@ -103,7 +103,7 @@ fn scaled_position_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u32
 ///
 /// Requires:
 ///
-/// - `cells_per_axis` must be from `1` to `2097152` ($`2^{21}`$), inclusive.
+/// - `cells_per_axis` must be from `1` to `2097152` (2^21), inclusive.
 /// - `low <= high` in every component.
 ///
 /// Known issue: on Metal through wgpu, fast math can exceed these one- and
@@ -137,8 +137,8 @@ public fn grid_cell_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u3
 ///
 /// - To avoid missing points because of rounding, the range may include
 ///   extra cells on either side: up to one near a cell boundary, up to three
-///   when the query edge is beyond cell `524288` ($`2^{19}`$), and up to six
-///   beyond cell `1048576` ($`2^{20}`$).
+///   when the query edge is beyond cell `524288` (2^19), and up to six
+///   beyond cell `1048576` (2^20).
 /// - Parts of the query box outside the grid clamp to its edge cells, so a
 ///   query box entirely outside the grid gives the nearest edge cells.
 /// - A flat axis gives cell `0` only.
@@ -200,7 +200,7 @@ fn scaled_position_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u32
 /// evaluated in `f32`:
 ///
 /// - Each cell includes its lower boundary. Rounding can select a different
-///   cell: at most one cell away for points below cell `1048576` ($`2^{20}`$)
+///   cell: at most one cell away for points below cell `1048576` (2^20)
 ///   on an axis, and at most two cells away farther along that axis.
 /// - A point on or above `high` is in the last cell, `cells_per_axis - 1`.
 /// - A point on or below `low` is in cell `0`.
@@ -211,7 +211,7 @@ fn scaled_position_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u32
 ///
 /// Requires:
 ///
-/// - `cells_per_axis` must be from `1` to `2097152` ($`2^{21}`$), inclusive.
+/// - `cells_per_axis` must be from `1` to `2097152` (2^21), inclusive.
 /// - `low <= high` in every component.
 ///
 /// Known issue: on Metal through wgpu, fast math can exceed these one- and
@@ -245,8 +245,8 @@ public fn grid_cell_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u3
 ///
 /// - To avoid missing points because of rounding, the range may include
 ///   extra cells on either side: up to one near a cell boundary, up to three
-///   when the query edge is beyond cell `524288` ($`2^{19}`$), and up to six
-///   beyond cell `1048576` ($`2^{20}`$).
+///   when the query edge is beyond cell `524288` (2^19), and up to six
+///   beyond cell `1048576` (2^20).
 /// - Parts of the query box outside the grid clamp to its edge cells, so a
 ///   query box entirely outside the grid gives the nearest edge cells.
 /// - A flat axis gives cell `0` only.

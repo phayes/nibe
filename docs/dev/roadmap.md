@@ -354,9 +354,9 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `exclusive_scan_64` (prefix and total) | `collectives::allocate` `allocate_ranges_ordered` |
 | `broadcast` (`flip_pass`, `cavity_migrate`) | `collectives::broadcast` `broadcast` |
 | `flat_index`, `flat_group` | `workgroup::dispatch` `linear_invocation_index` |
-| `normalize_or_zero` | `math::vector` `normalize_or_zero` (returns zero below a squared length of 2^-102, where MOPMesh only checks for exactly zero) |
+| `normalize_or_zero` | `math::vector` `normalize_or_zero` (returns zero below a squared length of $`2^{-102}`$, where MOPMesh only checks for exactly zero) |
 | `morton_spread_10`, `morton_code_30` | `bits::interleave` `spread_bits_3d`, `interleave_3d` |
-| `morton_cell` with `morton_code_30` | `spatial::morton` `morton_code_3d` (no 1e-30 extent floor, so very small boxes give different codes) |
+| `morton_cell` with `morton_code_30` | `spatial::morton` `morton_code_3d` (no $`10^{-30}`$ extent floor, so very small boxes give different codes) |
 | `reduce` (operation chosen by override) | `collectives::reduce` |
 | `triangle_centroid`, `triangle_area_vector`, `triangle_normal`, `triangle_area` | `geom::triangle` |
 | `edge_length` | the builtin `distance` |
@@ -403,12 +403,15 @@ mesh-specific and stay in MOPMesh.
 
 3. Workgroup configuration follow-ups:
 
-   - Extend subgroup-context coverage beyond Naga's 1D restriction and validate on hardware Vulkan and DX12; CI covers only the
-     lavapipe software Vulkan driver.
+   - Extend subgroup-context coverage beyond Naga's 1D restriction and validate on hardware Vulkan and DX12.
      Keep optional feature selection in the host; runtime subgroup topology comes
      from WorkgroupContext.
 
-4. Oracle testing: check shader functions against established third-party Rust
+4. GPU testing in CI: CI runs no GPU tests, because `niffer test` on the
+   lavapipe software driver took too long. Find a way to run the Rust GPU tests
+   and `niffer test` in CI.
+
+5. Oracle testing: check shader functions against established third-party Rust
    crates on many inputs, beyond the hand-picked literals in the shader tests.
 
    - Compute the reference values once with the oracle crate and commit them
@@ -422,7 +425,7 @@ mesh-specific and stay in MOPMesh.
    - Later candidates: other modules with an exact or tightly bounded
      reference, such as the wide-integer arithmetic and `bits`.
 
-5. Implement full lib, including porting shaders from bevy and other compatibly
+6. Implement full lib, including porting shaders from bevy and other compatibly
    licensed sources.
 
     Port from [koole/wgsl-fns](https://github.com/koole/wgsl-fns): the
@@ -515,7 +518,7 @@ mesh-specific and stay in MOPMesh.
       weighted rendezvous scores, the same value as `exponential_f32(~bits,
       1.0)`. It stays separate on purpose: `hash::integer` imports nothing,
       its branch is cheaper per slot than the branch-free `select`, and it
-      claims a few ULP where the public function promises 2^-19. Revisit if
+      claims a few ULP where the public function promises $`2^{-19}`$. Revisit if
       a shared lower-level home for the kernel appears.
     - diff — Jacobians, higher-order and one-sided differences, and
       stencils beyond `diff::stencil`.

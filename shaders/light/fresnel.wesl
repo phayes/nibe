@@ -320,7 +320,7 @@ fn schlick_weight(cos_theta: f32) -> f32 {
 ///   absorbs light. Pass it as a positive number: tables write the complex
 ///   index as either $`\eta + ik`$ or $`\eta - ik`$, which give the same
 ///   reflectance.
-/// - Each component of `eta` and `k` must lie in $`[2^{-30}, 2^{30}]`$.
+/// - Each component of `eta` and `k` must lie in [2^-30, 2^30].
 ///
 /// At normal incidence the result is
 ///
@@ -382,7 +382,7 @@ fn schlick_weight(cos_theta: f32) -> f32 {
 ///   absorbs light. Pass it as a positive number: tables write the complex
 ///   index as either $`\eta + ik`$ or $`\eta - ik`$, which give the same
 ///   reflectance.
-/// - Each component of `eta` and `k` must lie in $`[2^{-30}, 2^{30}]`$.
+/// - Each component of `eta` and `k` must lie in [2^-30, 2^30].
 ///
 /// At normal incidence the result is
 ///
