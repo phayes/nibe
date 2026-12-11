@@ -4684,8 +4684,13 @@ Works on each component separately.
 Exact orderings of integer values: `cmp_ratio_u32` compares two fractions,
 and `cmp_lexicographic` compares integer vectors component by component.
 
-Each returns `-1`, `0`, or `1` as its first argument comes before, ties
-with, or comes after its second. Combine them to build a strict order, for
+Interpreting return values:
+
+- `-1`: The first argument comes before the second.
+- `0`: The arguments tie.
+- `1`: The first argument comes after the second.
+
+Combine them to build a strict order, for
 example a priority that falls back on grid coordinates when it ties:
 
 ```wesl
@@ -4697,7 +4702,7 @@ let full_order = select(cmp_lexicographic_vec2i(cell_a, cell_b), order, order !=
 
 ### cmp_lexicographic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L61" title="View the first implementation of cmp_lexicographic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L66" title="View the first implementation of cmp_lexicographic on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="cmp_lexicographic" data-axes="type">
 
@@ -4705,7 +4710,7 @@ let full_order = select(cmp_lexicographic_vec2i(cell_a, cell_b), order, order !=
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L61" title="View cmp_lexicographic_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L66" title="View cmp_lexicographic_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4729,7 +4734,7 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L83" title="View cmp_lexicographic_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L88" title="View cmp_lexicographic_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4753,7 +4758,7 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L105" title="View cmp_lexicographic_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L110" title="View cmp_lexicographic_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4777,7 +4782,7 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L128" title="View cmp_lexicographic_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L133" title="View cmp_lexicographic_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4801,7 +4806,7 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L151" title="View cmp_lexicographic_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L156" title="View cmp_lexicographic_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4825,7 +4830,7 @@ when `order` is `0`:
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L175" title="View cmp_lexicographic_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L180" title="View cmp_lexicographic_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4849,7 +4854,7 @@ when `order` is `0`:
 
 ### cmp_ratio_u32
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L36" title="View the first implementation of cmp_ratio_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L41" title="View the first implementation of cmp_ratio_u32 on GitHub">Source</a></p>
 
 Returns `-1`, `0`, or `1` as the fraction `num_a / den_a` is smaller than,
 equal to, or larger than `num_b / den_b`.
@@ -4875,7 +4880,7 @@ to 3/4: priority grows nonlinearly with weight.
 
 #### `nibe_gpu::math::integer::order::cmp_ratio_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L36" title="View cmp_ratio_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L41" title="View cmp_ratio_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

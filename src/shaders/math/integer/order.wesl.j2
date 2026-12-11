@@ -1,8 +1,13 @@
 //! Exact orderings of integer values: `cmp_ratio_u32` compares two fractions,
 //! and `cmp_lexicographic` compares integer vectors component by component.
 //!
-//! Each returns `-1`, `0`, or `1` as its first argument comes before, ties
-//! with, or comes after its second. Combine them to build a strict order, for
+//! Interpreting return values:
+//!
+//! - `-1`: The first argument comes before the second.
+//! - `0`: The arguments tie.
+//! - `1`: The first argument comes after the second.
+//!
+//! Combine them to build a strict order, for
 //! example a priority that falls back on grid coordinates when it ties:
 //!
 //! ```wesl
