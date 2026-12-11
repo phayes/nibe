@@ -11,10 +11,6 @@
 //!   any size.
 //!
 //! Vector variants process each component separately.
-//!
-//! The error bounds account for the rounding allowed by WGSL's `f32` rules and
-//! hold when the implementation evaluates operations in the order written in the
-//! source.
 
 // `hypot` scales large inputs down and small inputs up before squaring them.
 // These thresholds and scale factors are exact powers of two in `f32`:
