@@ -1806,14 +1806,14 @@ Reciprocals and division with a fallback for zero or very small divisors.
 `numerator / denominator`. Both use your chosen fallback when the divisor's
 magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 This includes zero of either sign and all subnormals. A magnitude of exactly
-2^-126 uses division. The `recip_or_zero` and `div_or_zero` versions use zero
-as the fallback; a supplied `fallback` must be finite and is returned unchanged.
+2^-126 uses division. The supplied `fallback` must be finite and is returned
+unchanged when used.
 
 These functions support `f32` scalars and vectors. Vectors operate component
 by component, using the matching divisor and fallback components.
 
 When division is used, reciprocals have magnitude at most 2^126 (about
-8.5e37), so they cannot overflow. For `div_or` and `div_or_zero`, you must
+8.5e37), so they cannot overflow. For `div_or`, you must
 keep the quotient within the finite `f32` range (up to about 3.4e38 in
 magnitude). Quotient overflow is not checked and does not trigger the
 fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
@@ -1824,7 +1824,7 @@ accuracy bound; reciprocals are subnormal and may become zero.
 
 ### div_or
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L97" title="View the first implementation of div_or on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L65" title="View the first implementation of div_or on GitHub">Source</a></p>
 
 Returns `numerator / denominator`, using `fallback` wherever the
 denominator is too small.
@@ -1835,7 +1835,7 @@ denominator is too small.
 
 #### `nibe_gpu::math::float::reciprocal::div_or_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L97" title="View div_or_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L65" title="View div_or_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1848,7 +1848,7 @@ public fn div_or_f32(numerator: f32, denominator: f32, fallback: f32) -> f32
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L110" title="View div_or_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L78" title="View div_or_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1861,7 +1861,7 @@ public fn div_or_vec2f(numerator: vec2f, denominator: vec2f, fallback: vec2f) ->
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L123" title="View div_or_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L91" title="View div_or_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1874,74 +1874,11 @@ public fn div_or_vec3f(numerator: vec3f, denominator: vec3f, fallback: vec3f) ->
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L136" title="View div_or_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L104" title="View div_or_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn div_or_vec4f(numerator: vec4f, denominator: vec4f, fallback: vec4f) -> vec4f
-```
-
-</div>
-
-</div>
-
-### div_or_zero
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L149" title="View the first implementation of div_or_zero on GitHub">Source</a></p>
-
-Returns `numerator / denominator`, using zero wherever the denominator
-is too small.
-
-<div class="nibe-variants" data-family="div_or_zero" data-axes="type">
-
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_zero_f32">
-
-#### `nibe_gpu::math::float::reciprocal::div_or_zero_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L149" title="View div_or_zero_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_zero_vec2f">
-
-#### `nibe_gpu::math::float::reciprocal::div_or_zero_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L158" title="View div_or_zero_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn div_or_zero_vec2f(numerator: vec2f, denominator: vec2f) -> vec2f
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_zero_vec3f">
-
-#### `nibe_gpu::math::float::reciprocal::div_or_zero_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L167" title="View div_or_zero_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn div_or_zero_vec3f(numerator: vec3f, denominator: vec3f) -> vec3f
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_zero_vec4f">
-
-#### `nibe_gpu::math::float::reciprocal::div_or_zero_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L176" title="View div_or_zero_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn div_or_zero_vec4f(numerator: vec4f, denominator: vec4f) -> vec4f
 ```
 
 </div>
@@ -2004,68 +1941,6 @@ public fn recip_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
 ```wgsl
 @must_use
 public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
-```
-
-</div>
-
-</div>
-
-### recip_or_zero
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L64" title="View the first implementation of recip_or_zero on GitHub">Source</a></p>
-
-Returns `1 / value`, using zero wherever `value` is too small.
-
-<div class="nibe-variants" data-family="recip_or_zero" data-axes="type">
-
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_zero_f32">
-
-#### `nibe_gpu::math::float::reciprocal::recip_or_zero_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L64" title="View recip_or_zero_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn recip_or_zero_f32(value: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_zero_vec2f">
-
-#### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L72" title="View recip_or_zero_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn recip_or_zero_vec2f(value: vec2f) -> vec2f
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_zero_vec3f">
-
-#### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L80" title="View recip_or_zero_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn recip_or_zero_vec3f(value: vec3f) -> vec3f
-```
-
-</div>
-
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_zero_vec4f">
-
-#### `nibe_gpu::math::float::reciprocal::recip_or_zero_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L88" title="View recip_or_zero_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn recip_or_zero_vec4f(value: vec4f) -> vec4f
 ```
 
 </div>

@@ -42,7 +42,7 @@
 //! way.
 
 import nibe_gpu::math::vector::{normalize_or_zero_vec3f, angle_between_vec2f, angle_between_vec3f, cross_vec2f};
-import nibe_gpu::math::float::reciprocal::div_or_zero_f32;
+import nibe_gpu::math::float::reciprocal::div_or_f32;
 import nibe_gpu::math::consts::sqrt_3;
 import nibe_gpu::geom::segment::{segment_closest_parameter_vec2f, segment_closest_parameter_vec3f, segments_intersect_grid_i32};
 import nibe_gpu::geom::predicates::{orient2d_grid_i32, orient3d_grid_i32};
@@ -190,9 +190,9 @@ public fn triangle_corner_cotangent_{{ k.name }}(corner: {{ k.wgsl }}, p: {{ k.w
     let u = p - corner;
     let v = q - corner;
     {% if k.lanes == 3 -%}
-    return div_or_zero_f32(dot(u, v), length(cross(u, v)));
+    return div_or_f32(dot(u, v), length(cross(u, v)), 0.0);
     {%- else -%}
-    return div_or_zero_f32(dot(u, v), abs(cross_vec2f(u, v)));
+    return div_or_f32(dot(u, v), abs(cross_vec2f(u, v)), 0.0);
     {%- endif %}
 }
 {% endfor %}

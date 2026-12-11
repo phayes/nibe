@@ -1,4 +1,4 @@
-{% set families = ["recip_or", "recip_or_zero", "div_or", "div_or_zero"] %}
+{% set families = ["recip_or", "div_or"] %}
 {% for family in families %}
 {% for t in types(kind="float") %}
 import nibe_gpu::math::float::reciprocal::{{ family }}_{{ t.name }};
@@ -7,6 +7,7 @@ import nibe_gpu::math::float::reciprocal::{{ family }}_{{ t.name }};
 import nibe_gpu::math::float::comparison::approx_eq_rel_f32;
 {% for t in types(kind="float") if t.lanes > 1 %}
 import nibe_gpu::math::float::comparison::approx_eq_each_{{ t.name }};
+import nibe_gpu::math::float::comparison::approx_eq_rel_{{ t.name }};
 {% endfor %}
 
 {% from "testing/f32_bits.j2" import define_f32_from_bits %}
@@ -167,12 +168,10 @@ const tiny_result_scale = 1.8446744073709552e19;
     ],
 } %}
 {% set cases = {
-    "recip_or": (recip_groups, true),
-    "recip_or_zero": (recip_groups, false),
-    "div_or": (div_groups, true),
-    "div_or_zero": (div_groups, false),
+    "recip_or": recip_groups,
+    "div_or": div_groups,
 } %}
-{% for family, (groups, takes_fallback) in cases | items %}
+{% for family, groups in cases | items %}
 {% set arity = groups["ordinary"][0][0] | length %}
 {% for group, lanes in groups | items %}
 {% set scale = " * tiny_result_scale" if group == "tiny_results" else "" %}
@@ -183,8 +182,8 @@ const tiny_result_scale = 1.8446744073709552e19;
 fn test_{{ family }}_{{ group }}_f32() -> vec4<bool> {
     return vec4<bool>(
         {% for args, quotient in lanes %}
-        {% set fallback = fallbacks[loop.index0] if takes_fallback else "0.0" %}
-        {% set call = family ~ "_f32(" ~ ((args + [fallback]) if takes_fallback else args) | join(", ") ~ ")" %}
+        {% set fallback = fallbacks[loop.index0] %}
+        {% set call = family ~ "_f32(" ~ (args + [fallback]) | join(", ") ~ ")" %}
         {% if quotient is none %}
         {{ call }} == {{ fallback }},
         {% else %}
@@ -202,15 +201,11 @@ fn test_{{ family }}_{{ group }}_{{ t.name }}() -> vec{{ n }}<bool> {
     {% for i in range(arity) %}
     let arg_{{ i }} = {{ t.wgsl }}({% for args, quotient in used %}{{ args[i] }}{{ ", " if not loop.last }}{% endfor %});
     {% endfor %}
-    {% if takes_fallback %}
     let fallback = {{ t.wgsl }}({{ fallbacks[:n] | join(", ") }});
     let result = {{ family }}_{{ t.name }}({% for i in range(arity) %}arg_{{ i }}, {% endfor %}fallback){{ scale }};
-    {% else %}
-    let result = {{ family }}_{{ t.name }}({% for i in range(arity) %}arg_{{ i }}{{ ", " if not loop.last }}{% endfor %}){{ scale }};
-    {% endif %}
     let expected = {{ t.wgsl }}(
         {% for args, quotient in used %}
-        {{ quotient if quotient is not none else (fallbacks[loop.index0] if takes_fallback else "0.0") }},
+        {{ quotient if quotient is not none else fallbacks[loop.index0] }},
         {% endfor %}
     );
     // Compare fallback values with exact equality (either sign of zero passes).
@@ -239,14 +234,13 @@ fn test_{{ family }}_{{ group }}_{{ t.name }}() -> vec{{ n }}<bool> {
     ("0x00200000u", "-" ~ p_neg126, "-0.25"),
     ("0x80200000u", "-" ~ p_neg126, "0.25"),
 ] %}
-{% for family, takes_fallback in [("div_or", true), ("div_or_zero", false)] %}
 
-// Test `{{ family }}` with very small numerators, allowing the quotient or zero.
+// Test `div_or` with very small numerators, allowing the quotient or zero.
 
 @expects(vec4<bool>(true))
-fn test_{{ family }}_subnormal_numerator_f32() -> vec4<bool> {
+fn test_div_or_subnormal_numerator_f32() -> vec4<bool> {
     {% for bits, denominator, quotient in subnormal_numerators %}
-    let result_{{ loop.index0 }} = {{ family }}_f32(f32_from_bits({{ bits }}), {{ denominator }}{{ ", " ~ fallbacks[loop.index0] if takes_fallback }});
+    let result_{{ loop.index0 }} = div_or_f32(f32_from_bits({{ bits }}), {{ denominator }}, {{ fallbacks[loop.index0] }});
     {% endfor %}
     return vec4<bool>(
         {% for bits, denominator, quotient in subnormal_numerators %}
@@ -259,16 +253,30 @@ fn test_{{ family }}_subnormal_numerator_f32() -> vec4<bool> {
 {% set used = subnormal_numerators[:n] %}
 
 @expects(vec{{ n }}<bool>(true))
-fn test_{{ family }}_subnormal_numerator_{{ t.name }}() -> vec{{ n }}<bool> {
+fn test_div_or_subnormal_numerator_{{ t.name }}() -> vec{{ n }}<bool> {
     let numerator = {{ t.wgsl }}({% for bits, denominator, quotient in used %}f32_from_bits({{ bits }}){{ ", " if not loop.last }}{% endfor %});
     let denominator = {{ t.wgsl }}({% for bits, denominator, quotient in used %}{{ denominator }}{{ ", " if not loop.last }}{% endfor %});
-    {% if takes_fallback %}
-    let result = {{ family }}_{{ t.name }}(numerator, denominator, {{ t.wgsl }}({{ fallbacks[:n] | join(", ") }}));
-    {% else %}
-    let result = {{ family }}_{{ t.name }}(numerator, denominator);
-    {% endif %}
+    let result = div_or_{{ t.name }}(numerator, denominator, {{ t.wgsl }}({{ fallbacks[:n] | join(", ") }}));
     let quotient = {{ t.wgsl }}({% for bits, denominator, quotient in used %}{{ quotient }}{{ ", " if not loop.last }}{% endfor %});
     return approx_eq_each_{{ t.name }}(result, quotient, 0.0, quotient_tol) | (result == {{ t.zero }});
 }
 {% endfor %}
+
+{% for t in types(kind="float") %}
+
+@expects(true)
+fn test_recip_or_with_zero_fallback_{{ t.name }}() -> bool {
+    let result = recip_or_{{ t.name }}({{ literal(t, 0.0 if t.lanes == 1 else [0.0, 2.0, -4.0, 0.0][:t.lanes]) }}, {{ t.zero }});
+    let expected = {{ literal(t, 0.0 if t.lanes == 1 else [0.0, 0.5, -0.25, 0.0][:t.lanes]) }};
+    return approx_eq_rel_{{ t.name }}(result, expected, quotient_tol);
+}
+
+@expects(true)
+fn test_div_or_with_zero_fallback_{{ t.name }}() -> bool {
+    let numerator = {{ literal(t, 5.0 if t.lanes == 1 else [5.0, 6.0, -8.0, 0.0][:t.lanes]) }};
+    let denominator = {{ literal(t, 0.0 if t.lanes == 1 else [0.0, 3.0, 4.0, 0.0][:t.lanes]) }};
+    let result = div_or_{{ t.name }}(numerator, denominator, {{ t.zero }});
+    let expected = {{ literal(t, 0.0 if t.lanes == 1 else [0.0, 2.0, -2.0, 0.0][:t.lanes]) }};
+    return approx_eq_rel_{{ t.name }}(result, expected, quotient_tol);
+}
 {% endfor %}

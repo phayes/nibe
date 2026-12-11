@@ -4,14 +4,14 @@
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
 //! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 //! This includes zero of either sign and all subnormals. A magnitude of exactly
-//! 2^-126 uses division. The `recip_or_zero` and `div_or_zero` versions use zero
-//! as the fallback; a supplied `fallback` must be finite and is returned unchanged.
+//! 2^-126 uses division. The supplied `fallback` must be finite and is returned
+//! unchanged when used.
 //!
 //! These functions support `f32` scalars and vectors. Vectors operate component
 //! by component, using the matching divisor and fallback components.
 //!
 //! When division is used, reciprocals have magnitude at most 2^126 (about
-//! 8.5e37), so they cannot overflow. For `div_or` and `div_or_zero`, you must
+//! 8.5e37), so they cannot overflow. For `div_or`, you must
 //! keep the quotient within the finite `f32` range (up to about 3.4e38 in
 //! magnitude). Quotient overflow is not checked and does not trigger the
 //! fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
@@ -34,16 +34,7 @@ public fn recip_or_{{ t.name }}(value: {{ t.wgsl }}, fallback: {{ t.wgsl }}) -> 
     return div_or_{{ t.name }}({{ t.one }}, value, fallback);
 }
 {% endfor %}
-{% for t in types(kind="float") %}
 
-/// Returns `1 / value`, using zero wherever `value` is too small.
-///
-{{ variant("recip_or_zero", type=t) }}
-@must_use
-public fn recip_or_zero_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    return div_or_{{ t.name }}({{ t.one }}, value, {{ t.zero }});
-}
-{% endfor %}
 {% for t in types(kind="float") %}
 
 /// Returns `numerator / denominator`, using `fallback` wherever the
@@ -57,16 +48,5 @@ public fn div_or_{{ t.name }}(numerator: {{ t.wgsl }}, denominator: {{ t.wgsl }}
     // Replace their divisors with one to avoid dividing by zero or subnormals.
     let safe_denominator = select({{ t.one }}, denominator, usable);
     return select(fallback, numerator / safe_denominator, usable);
-}
-{% endfor %}
-{% for t in types(kind="float") %}
-
-/// Returns `numerator / denominator`, using zero wherever the denominator
-/// is too small.
-///
-{{ variant("div_or_zero", type=t) }}
-@must_use
-public fn div_or_zero_{{ t.name }}(numerator: {{ t.wgsl }}, denominator: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    return div_or_{{ t.name }}(numerator, denominator, {{ t.zero }});
 }
 {% endfor %}

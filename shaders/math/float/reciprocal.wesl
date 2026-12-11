@@ -5,14 +5,14 @@
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
 //! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 //! This includes zero of either sign and all subnormals. A magnitude of exactly
-//! 2^-126 uses division. The `recip_or_zero` and `div_or_zero` versions use zero
-//! as the fallback; a supplied `fallback` must be finite and is returned unchanged.
+//! 2^-126 uses division. The supplied `fallback` must be finite and is returned
+//! unchanged when used.
 //!
 //! These functions support `f32` scalars and vectors. Vectors operate component
 //! by component, using the matching divisor and fallback components.
 //!
 //! When division is used, reciprocals have magnitude at most 2^126 (about
-//! 8.5e37), so they cannot overflow. For `div_or` and `div_or_zero`, you must
+//! 8.5e37), so they cannot overflow. For `div_or`, you must
 //! keep the quotient within the finite `f32` range (up to about 3.4e38 in
 //! magnitude). Quotient overflow is not checked and does not trigger the
 //! fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
@@ -55,38 +55,6 @@ const min_divisor = 1.1754943508222875e-38;
 /// @variant type=vec4f
 @must_use public fn recip_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f {
     return div_or_vec4f(vec4f(1.0), value, fallback);
-}
-
-/// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// @family recip_or_zero
-/// @variant type=f32
-@must_use public fn recip_or_zero_f32(value: f32) -> f32 {
-    return div_or_f32(1.0, value, 0.0);
-}
-
-/// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// @family recip_or_zero
-/// @variant type=vec2f
-@must_use public fn recip_or_zero_vec2f(value: vec2f) -> vec2f {
-    return div_or_vec2f(vec2f(1.0), value, vec2f(0.0));
-}
-
-/// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// @family recip_or_zero
-/// @variant type=vec3f
-@must_use public fn recip_or_zero_vec3f(value: vec3f) -> vec3f {
-    return div_or_vec3f(vec3f(1.0), value, vec3f(0.0));
-}
-
-/// Returns `1 / value`, using zero wherever `value` is too small.
-///
-/// @family recip_or_zero
-/// @variant type=vec4f
-@must_use public fn recip_or_zero_vec4f(value: vec4f) -> vec4f {
-    return div_or_vec4f(vec4f(1.0), value, vec4f(0.0));
 }
 
 /// Returns `numerator / denominator`, using `fallback` wherever the
@@ -139,40 +107,4 @@ const min_divisor = 1.1754943508222875e-38;
     // Replace their divisors with one to avoid dividing by zero or subnormals.
     let safe_denominator = select(vec4f(1.0), denominator, usable);
     return select(fallback, numerator / safe_denominator, usable);
-}
-
-/// Returns `numerator / denominator`, using zero wherever the denominator
-/// is too small.
-///
-/// @family div_or_zero
-/// @variant type=f32
-@must_use public fn div_or_zero_f32(numerator: f32, denominator: f32) -> f32 {
-    return div_or_f32(numerator, denominator, 0.0);
-}
-
-/// Returns `numerator / denominator`, using zero wherever the denominator
-/// is too small.
-///
-/// @family div_or_zero
-/// @variant type=vec2f
-@must_use public fn div_or_zero_vec2f(numerator: vec2f, denominator: vec2f) -> vec2f {
-    return div_or_vec2f(numerator, denominator, vec2f(0.0));
-}
-
-/// Returns `numerator / denominator`, using zero wherever the denominator
-/// is too small.
-///
-/// @family div_or_zero
-/// @variant type=vec3f
-@must_use public fn div_or_zero_vec3f(numerator: vec3f, denominator: vec3f) -> vec3f {
-    return div_or_vec3f(numerator, denominator, vec3f(0.0));
-}
-
-/// Returns `numerator / denominator`, using zero wherever the denominator
-/// is too small.
-///
-/// @family div_or_zero
-/// @variant type=vec4f
-@must_use public fn div_or_zero_vec4f(numerator: vec4f, denominator: vec4f) -> vec4f {
-    return div_or_vec4f(numerator, denominator, vec4f(0.0));
 }

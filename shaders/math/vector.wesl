@@ -12,7 +12,7 @@
 //! counter-clockwise, and `cross` returns the signed area spanned by two vectors.
 
 import nibe_gpu::math::consts::pi;
-import nibe_gpu::math::float::reciprocal::div_or_zero_f32;
+import nibe_gpu::math::float::reciprocal::div_or_f32;
 
 // The smallest squared length, 2^-102, that `normalize_or` scales to unit length.
 // At or above it, squares lost to subnormal flushing (each below 2^-126) change
@@ -288,7 +288,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// @family project
 /// @variant type=vec2f
 @must_use public fn project_vec2f(v: vec2f, onto: vec2f) -> vec2f {
-    return onto * div_or_zero_f32(dot(v, onto), dot(onto, onto));
+    return onto * div_or_f32(dot(v, onto), dot(onto, onto), 0.0);
 }
 
 /// Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
@@ -309,7 +309,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// @family project
 /// @variant type=vec3f
 @must_use public fn project_vec3f(v: vec3f, onto: vec3f) -> vec3f {
-    return onto * div_or_zero_f32(dot(v, onto), dot(onto, onto));
+    return onto * div_or_f32(dot(v, onto), dot(onto, onto), 0.0);
 }
 
 /// Returns the [projection](https://en.wikipedia.org/wiki/Vector_projection) of `v` onto `onto`: the part of `v` parallel to `onto`.
@@ -330,7 +330,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// @family project
 /// @variant type=vec4f
 @must_use public fn project_vec4f(v: vec4f, onto: vec4f) -> vec4f {
-    return onto * div_or_zero_f32(dot(v, onto), dot(onto, onto));
+    return onto * div_or_f32(dot(v, onto), dot(onto, onto), 0.0);
 }
 
 /// Returns the rejection of `v` from `onto`: the part of `v` perpendicular to

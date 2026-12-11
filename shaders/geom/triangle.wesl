@@ -48,7 +48,7 @@ import nibe_gpu::math::vector::{
     cross_vec2f,
     normalize_or_zero_vec3f
 };
-import nibe_gpu::math::float::reciprocal::div_or_zero_f32;
+import nibe_gpu::math::float::reciprocal::div_or_f32;
 import nibe_gpu::math::consts::sqrt_3;
 import nibe_gpu::geom::segment::{
     segment_closest_parameter_vec2f,
@@ -203,7 +203,7 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn triangle_corner_cotangent_vec2f(corner: vec2f, p: vec2f, q: vec2f) -> f32 {
     let u = p - corner;
     let v = q - corner;
-    return div_or_zero_f32(dot(u, v), abs(cross_vec2f(u, v)));
+    return div_or_f32(dot(u, v), abs(cross_vec2f(u, v)), 0.0);
 }
 
 /// Returns the interior angle at `corner` of the triangle with corners `corner`,
@@ -260,7 +260,7 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn triangle_corner_cotangent_vec3f(corner: vec3f, p: vec3f, q: vec3f) -> f32 {
     let u = p - corner;
     let v = q - corner;
-    return div_or_zero_f32(dot(u, v), length(cross(u, v)));
+    return div_or_f32(dot(u, v), length(cross(u, v)), 0.0);
 }
 
 /// Returns the signed area of the triangle `a`, `b`, `c`: positive when the

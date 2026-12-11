@@ -11,7 +11,7 @@
 //! counter-clockwise, and `cross` returns the signed area spanned by two vectors.
 
 import nibe_gpu::math::consts::pi;
-import nibe_gpu::math::float::reciprocal::div_or_zero_f32;
+import nibe_gpu::math::float::reciprocal::div_or_f32;
 
 // The smallest squared length, 2^-102, that `normalize_or` scales to unit length.
 // At or above it, squares lost to subnormal flushing (each below 2^-126) change
@@ -163,7 +163,7 @@ public fn angle_between_{{ t.name }}(u: {{ t.wgsl }}, v: {{ t.wgsl }}) -> f32 {
 {{ variant("project", type=t) }}
 @must_use
 public fn project_{{ t.name }}(v: {{ t.wgsl }}, onto: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    return onto * div_or_zero_f32(dot(v, onto), dot(onto, onto));
+    return onto * div_or_f32(dot(v, onto), dot(onto, onto), 0.0);
 }
 {% endfor %}
 {% for t in types(kind="float") if t.lanes > 1 %}
