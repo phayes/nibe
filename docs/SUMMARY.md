@@ -8,6 +8,7 @@
   - [Subgroups](tutorial/subgroups.md)
 - [Workgroup integration](workgroup.md)
 - [Library reference](lib/README.md)
+  - [Animation](lib/animation.md)
   - [Bits](lib/bits.md)
   - [Collections](lib/collections.md)
   - [Collectives](lib/collectives.md)

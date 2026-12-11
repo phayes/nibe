@@ -30,7 +30,7 @@
 
 {% for family in ["ease_in", "ease_out", "ease_in_out", "ease_in_back", "ease_out_back", "ease_in_out_back", "ease_in_elastic", "ease_out_elastic", "ease_in_out_elastic", "ease_in_bounce", "ease_out_bounce", "ease_in_out_bounce"] %}
 {% for t in types(kind="float") %}
-import nibe_gpu::math::interpolation::{{ family }}_{{ t.name }};
+import nibe_gpu::animation::easing::{{ family }}_{{ t.name }};
 {% endfor %}
 {% endfor %}
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec2f, approx_eq_abs_vec3f, approx_eq_abs_vec4f};

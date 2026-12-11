@@ -1,4 +1,4 @@
-// Generated from src/shaders/math/easing_fixed_power.test.wesl.j2. Do not edit.
+// Generated from src/shaders/animation/easing_fixed_power.test.wesl.j2. Do not edit.
 // Fixed-power easing curves. Every sample is dyadic with few significant bits,
 // so every product, `1 - t` and `1 - half` is exact in `f32`, and the tests
 // expect exact results. The expected values are `t^p`, `1 - (1 - t)^p` and the
@@ -8,101 +8,101 @@
 // the curves do not clamp. Vector tests use the same samples in a different
 // order in each component.
 
-import nibe_gpu::math::interpolation::ease_in_cubic_f32;
+import nibe_gpu::animation::easing::ease_in_cubic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_cubic_vec2f;
+import nibe_gpu::animation::easing::ease_in_cubic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_cubic_vec3f;
+import nibe_gpu::animation::easing::ease_in_cubic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_cubic_vec4f;
+import nibe_gpu::animation::easing::ease_in_cubic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_out_cubic_f32;
+import nibe_gpu::animation::easing::ease_in_out_cubic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f;
+import nibe_gpu::animation::easing::ease_in_out_cubic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f;
+import nibe_gpu::animation::easing::ease_in_out_cubic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f;
+import nibe_gpu::animation::easing::ease_in_out_cubic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quadratic_f32;
+import nibe_gpu::animation::easing::ease_in_out_quadratic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f;
+import nibe_gpu::animation::easing::ease_in_out_quadratic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f;
+import nibe_gpu::animation::easing::ease_in_out_quadratic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f;
+import nibe_gpu::animation::easing::ease_in_out_quadratic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quartic_f32;
+import nibe_gpu::animation::easing::ease_in_out_quartic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f;
+import nibe_gpu::animation::easing::ease_in_out_quartic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f;
+import nibe_gpu::animation::easing::ease_in_out_quartic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f;
+import nibe_gpu::animation::easing::ease_in_out_quartic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quintic_f32;
+import nibe_gpu::animation::easing::ease_in_out_quintic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f;
+import nibe_gpu::animation::easing::ease_in_out_quintic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f;
+import nibe_gpu::animation::easing::ease_in_out_quintic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f;
+import nibe_gpu::animation::easing::ease_in_out_quintic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_quadratic_f32;
+import nibe_gpu::animation::easing::ease_in_quadratic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_quadratic_vec2f;
+import nibe_gpu::animation::easing::ease_in_quadratic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_quadratic_vec3f;
+import nibe_gpu::animation::easing::ease_in_quadratic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_quadratic_vec4f;
+import nibe_gpu::animation::easing::ease_in_quadratic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_quartic_f32;
+import nibe_gpu::animation::easing::ease_in_quartic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_quartic_vec2f;
+import nibe_gpu::animation::easing::ease_in_quartic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_quartic_vec3f;
+import nibe_gpu::animation::easing::ease_in_quartic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_quartic_vec4f;
+import nibe_gpu::animation::easing::ease_in_quartic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_quintic_f32;
+import nibe_gpu::animation::easing::ease_in_quintic_f32;
 
-import nibe_gpu::math::interpolation::ease_in_quintic_vec2f;
+import nibe_gpu::animation::easing::ease_in_quintic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_quintic_vec3f;
+import nibe_gpu::animation::easing::ease_in_quintic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_quintic_vec4f;
+import nibe_gpu::animation::easing::ease_in_quintic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_out_cubic_f32;
+import nibe_gpu::animation::easing::ease_out_cubic_f32;
 
-import nibe_gpu::math::interpolation::ease_out_cubic_vec2f;
+import nibe_gpu::animation::easing::ease_out_cubic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_out_cubic_vec3f;
+import nibe_gpu::animation::easing::ease_out_cubic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_out_cubic_vec4f;
+import nibe_gpu::animation::easing::ease_out_cubic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_out_quadratic_f32;
+import nibe_gpu::animation::easing::ease_out_quadratic_f32;
 
-import nibe_gpu::math::interpolation::ease_out_quadratic_vec2f;
+import nibe_gpu::animation::easing::ease_out_quadratic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_out_quadratic_vec3f;
+import nibe_gpu::animation::easing::ease_out_quadratic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_out_quadratic_vec4f;
+import nibe_gpu::animation::easing::ease_out_quadratic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_out_quartic_f32;
+import nibe_gpu::animation::easing::ease_out_quartic_f32;
 
-import nibe_gpu::math::interpolation::ease_out_quartic_vec2f;
+import nibe_gpu::animation::easing::ease_out_quartic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_out_quartic_vec3f;
+import nibe_gpu::animation::easing::ease_out_quartic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_out_quartic_vec4f;
+import nibe_gpu::animation::easing::ease_out_quartic_vec4f;
 
-import nibe_gpu::math::interpolation::ease_out_quintic_f32;
+import nibe_gpu::animation::easing::ease_out_quintic_f32;
 
-import nibe_gpu::math::interpolation::ease_out_quintic_vec2f;
+import nibe_gpu::animation::easing::ease_out_quintic_vec2f;
 
-import nibe_gpu::math::interpolation::ease_out_quintic_vec3f;
+import nibe_gpu::animation::easing::ease_out_quintic_vec3f;
 
-import nibe_gpu::math::interpolation::ease_out_quintic_vec4f;
+import nibe_gpu::animation::easing::ease_out_quintic_vec4f;
 
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 

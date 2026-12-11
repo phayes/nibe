@@ -5,7 +5,7 @@ Nibe provides reusable algorithms, data structures and computational primitives
 that you import into your own WESL shaders as `nibe_gpu::...`.
 
 ```wesl
-import nibe_gpu::math::interpolation::smootherstep_f32;
+import nibe_gpu::math::smoothing::smootherstep_f32;
 ```
 
 See [the Nibe book](https://phayes.github.io/nibe/) for tutorials and
@@ -38,7 +38,7 @@ Chrome's WebGPU has it; released wgpu does not yet
 Install `nibe_gpu` next to the [`wesl`](https://www.npmjs.com/package/wesl)
 tooling. A bundler using `wesl-plugin` finds the Nibe modules your shaders
 import. Each module is published as its own bundle, `nibe_gpu/<module path>`, such
-as `nibe_gpu/math/interpolation`. npm installs the `workgroup` package that
+as `nibe_gpu/math/smoothing`. npm installs the `workgroup` package that
 Nibe's modules import.
 
 ## License

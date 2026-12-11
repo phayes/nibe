@@ -2,6 +2,7 @@
 
 | Section | What it's for |
 |---|---|
+| [Animation](animation.md) | Easing curves for animation progress. |
 | [Bits](bits.md) | Bit manipulation, masks, packing, alignment, and interleaving. |
 | [Collections](collections.md) | Bitsets, hash maps, hash sets, queues, sparse arrays, and CSR structures. |
 | [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
@@ -13,7 +14,7 @@
 | [Hash](hash.md) | Integer, floating-point, and vector hash functions. |
 | [Light](light.md) | Fresnel reflectance and light distance attenuation. |
 | [Linalg](linalg.md) | Linear algebra, matrix operations, decompositions, linear systems, and eigenvalues. |
-| [Math](math.md) | Arithmetic, complex numbers, interpolation, numerical functions, and vector operations. |
+| [Math](math.md) | Arithmetic, complex numbers, interpolation, smooth ramps, numerical functions, and vector operations. |
 | [Memory](memory.md) | Multidimensional indexing, strides, alignment, and buffer layout utilities. |
 | [Noise](noise.md) | Perlin, simplex, Worley, and fractal noise. |
 | [Rand](rand.md) | Pseudorandom generators, probability distributions, shape sampling, and low-discrepancy sequences. |

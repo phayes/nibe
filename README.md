@@ -58,7 +58,7 @@ Contributors should be open and honest about any AI use, and work with us constr
 
 | Domain | Description | Status |
 | --- | --- | :---: |
-| Animation | Easing, spring dynamics, spline interpolation, and skinning. |  |
+| [Animation](https://phayes.github.io/nibe/lib/animation.html) | Easing curves; spring dynamics, spline interpolation, and skinning. | 🚧 |
 | [Bits](https://phayes.github.io/nibe/lib/bits.html) | Bit fields, masks, packing, powers of two and alignment, 32- and 64-bit interleaving, float classification and comparison, ordered float encoding, and ULP stepping. | ✅ |
 | [Collections](https://phayes.github.io/nibe/lib/collections.html) | Workgroup and device bitsets, hash maps, and ID counters; hash sets, queues, and sparse arrays; CSR structures; hash-table probing; and binary search over sorted keys. | 🚧 |
 | [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans and reductions, votes, broadcasts, k-ary search, range allocation and compaction, histograms, and sorting. | ✅ |
@@ -73,7 +73,7 @@ Contributors should be open and honest about any AI use, and work with us constr
 | [Hash](https://phayes.github.io/nibe/lib/hash.html) | Integer, floating-point, and vector hash functions. | ✅ |
 | [Light](https://phayes.github.io/nibe/lib/light.html) | BRDFs, Fresnel reflectance, light attenuation, and physically based shading. | 🚧 |
 | [Linalg](https://phayes.github.io/nibe/lib/linalg.html) | 2×2, 3×3, and 4×4 matrix inverses, cofactors, and adjugates, outer products, cross-product matrices, decompositions, linear systems, and eigenvalues. | 🚧 |
-| [Math](https://phayes.github.io/nibe/lib/math.html) | Constants, float comparison, rounding, and stable arithmetic, integer and wide-integer arithmetic, interpolation and easing, numerical functions, vector operations, and complex numbers. | ✅ |
+| [Math](https://phayes.github.io/nibe/lib/math.html) | Constants, float comparison, rounding, and stable arithmetic, integer and wide-integer arithmetic, interpolation and smooth ramps, numerical functions, vector operations, and complex numbers. | ✅ |
 | [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, boundary index modes, alignment, and buffer layout utilities. | ✅ |
 | [Noise](https://phayes.github.io/nibe/lib/noise.html) | Gradient (Perlin), value, simplex, and cellular (Worley) noise, periodic noise, and fBm, ridged, turbulence, and domain-warp fractals. | ✅ |
 | Numerics | Root finding, numerical integration, optimization, and differential equation solvers. |  |

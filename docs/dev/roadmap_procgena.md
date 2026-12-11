@@ -147,7 +147,7 @@ shared frame and rotation primitives. Other areas reuse them.
 
 ### 5. Sampling and placement
 
-Touches `rand`, `hash::integer`, `math::interpolation`, and new
+Touches `rand`, `hash::integer`, `math::interpolation`, `math::smoothing`, and new
 `math::fixed` and `geom::circle`. This is what procgena's GPU placement
 needs (D2 and ROADMAP GP), and that work gates streaming. The contracts below
 are procgena's. Follow them where they're also the natural general design;
@@ -163,7 +163,7 @@ otherwise document the difference.
 | Rendezvous slot choice | `core/.../slot.rs:25` | Maximizes `pcg(key ^ pcg(slot))` over slots clamped to [1, 256]. Ties go to the lowest slot. |
 | XOR hash combine | `core/.../hash.rs` `pcg2` | `pcg(a ^ pcg(b))`. |
 | Counter stream | `core/.../rng.rs:20` | `pcg3d(counter, seed, salt).x`. |
-| Float bilinear; `smootherstep` | plant `generate.wesl:284,336`; Nibe roadmap phase 1 | Moved to area 1, which owns `math::interpolation`. |
+| Float bilinear; `smootherstep` | plant `generate.wesl:284,336`; Nibe roadmap phase 1 | Moved to area 1, which owns `math::interpolation` and `math::smoothing`. |
 | Byte bilinear | `core/.../scatter/mask.rs:121`; spike `place.wgsl:92`; plant `generate.wesl:303` | Weights `floor(256·frac)` per axis. Result `floor((top·(256−wz) + bottom·wz) / 65536)` with no intermediate rounding. Plant's variant adds 32768 to round instead. |
 | Normalized byte multiply | `mask.rs:107` | `floor(a·b / 255)`. |
 | Integer disc overlap and coverage | `core/.../scatter/footprint.rs:31,37`; spike `place.wgsl:300` | Strict `<`: tangent discs don't overlap, and a zero radius covers nothing. State the coordinate bounds for 32-bit products. |
@@ -203,7 +203,8 @@ other areas use it after that and don't copy it.
 
 | Module | Owner | What the owner adds |
 | --- | --- | --- |
-| `math::interpolation` (existing) | Area 1, noise | Fade curves and their derivatives; `smootherstep`; float `bilinear`. Taken from area 5. |
+| `math::smoothing` (existing) | Area 1, noise | Fade curves and their derivatives; `smootherstep`. Taken from area 5. |
+| `math::interpolation` (existing) | Area 1, noise | Float `bilinear`. Taken from area 5. |
 | `hash::integer`, `hash::float` (existing) | Area 1, noise | Signed-cell hash; hash to signed unit; hash to gradient index. |
 | `math::integer::wide` (existing) | Area 2, planar geometry | Signed 64-bit and 128-bit arithmetic. |
 | `math::vector` (existing) | Area 4, transforms | `project`, `reject`, `perp_2d`, `cross_2d`. |
@@ -219,7 +220,7 @@ Enablers, all must:
   in [0, 1). Construction from `f32`, `split_scale2` (doubling, carrying the
   fraction's floor into the cell), `split_translate`, and negation with floor
   semantics. State the cell headroom each octave needs.
-- Fade curves in `math::interpolation`: cubic `3t²−2t³` and quintic
+- Fade curves in `math::smoothing`: cubic `3t²−2t³` and quintic
   `6t⁵−15t⁴+10t³`, each with first and second derivatives. The second
   derivative is needed for the Hessian.
 - `smootherstep(edge0, edge1, x)`. Already on Nibe's phase 1 list.
@@ -346,7 +347,7 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - Still open: the power-of-two affine permutation and toroidal shift, byte bilinear and normalized byte multiply (`math::fixed`, skipped for now), and lattice jitter and cell ownership.
 - **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels; its coverage pattern (`coverage > threshold`) is the crossfade row. Still open: normal-map decode and blends, and distance-band LOD.
 - **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
-- **Later candidates done:** `smoothstep_or_step` in `math::interpolation`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count.
+- **Later candidates done:** `smoothstep_or_step` in `math::smoothing`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count.
 - **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*_f32`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
 

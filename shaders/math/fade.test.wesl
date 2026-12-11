@@ -6,53 +6,53 @@
 // so the tests expect exact results. Points outside [0, 1] check that the fades
 // don't clamp.
 
-import nibe_gpu::math::interpolation::fade_cubic_f32;
+import nibe_gpu::math::smoothing::fade_cubic_f32;
 
-import nibe_gpu::math::interpolation::fade_cubic_vec2f;
+import nibe_gpu::math::smoothing::fade_cubic_vec2f;
 
-import nibe_gpu::math::interpolation::fade_cubic_vec3f;
+import nibe_gpu::math::smoothing::fade_cubic_vec3f;
 
-import nibe_gpu::math::interpolation::fade_cubic_vec4f;
+import nibe_gpu::math::smoothing::fade_cubic_vec4f;
 
-import nibe_gpu::math::interpolation::fade_cubic_derivative_f32;
+import nibe_gpu::math::smoothing::fade_cubic_derivative_f32;
 
-import nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f;
+import nibe_gpu::math::smoothing::fade_cubic_derivative_vec2f;
 
-import nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f;
+import nibe_gpu::math::smoothing::fade_cubic_derivative_vec3f;
 
-import nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f;
+import nibe_gpu::math::smoothing::fade_cubic_derivative_vec4f;
 
-import nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32;
+import nibe_gpu::math::smoothing::fade_cubic_second_derivative_f32;
 
-import nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f;
+import nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec2f;
 
-import nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f;
+import nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec3f;
 
-import nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f;
+import nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec4f;
 
-import nibe_gpu::math::interpolation::fade_quintic_f32;
+import nibe_gpu::math::smoothing::fade_quintic_f32;
 
-import nibe_gpu::math::interpolation::fade_quintic_vec2f;
+import nibe_gpu::math::smoothing::fade_quintic_vec2f;
 
-import nibe_gpu::math::interpolation::fade_quintic_vec3f;
+import nibe_gpu::math::smoothing::fade_quintic_vec3f;
 
-import nibe_gpu::math::interpolation::fade_quintic_vec4f;
+import nibe_gpu::math::smoothing::fade_quintic_vec4f;
 
-import nibe_gpu::math::interpolation::fade_quintic_derivative_f32;
+import nibe_gpu::math::smoothing::fade_quintic_derivative_f32;
 
-import nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f;
+import nibe_gpu::math::smoothing::fade_quintic_derivative_vec2f;
 
-import nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f;
+import nibe_gpu::math::smoothing::fade_quintic_derivative_vec3f;
 
-import nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f;
+import nibe_gpu::math::smoothing::fade_quintic_derivative_vec4f;
 
-import nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32;
+import nibe_gpu::math::smoothing::fade_quintic_second_derivative_f32;
 
-import nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f;
+import nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec2f;
 
-import nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f;
+import nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec3f;
 
-import nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f;
+import nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec4f;
 
 // Cubic fade.
 

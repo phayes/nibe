@@ -28,7 +28,7 @@
 
 {% for family in expected %}
 {% for t in types(kind="float") %}
-import nibe_gpu::math::interpolation::{{ family }}_{{ t.name }};
+import nibe_gpu::animation::easing::{{ family }}_{{ t.name }};
 {% endfor %}
 {% endfor %}
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;

@@ -17,7 +17,7 @@
 
 {% for family in ["ease_in_exponential", "ease_out_exponential", "ease_in_out_exponential"] %}
 {% for t in types(kind="float") %}
-import nibe_gpu::math::interpolation::{{ family }}_{{ t.name }};
+import nibe_gpu::animation::easing::{{ family }}_{{ t.name }};
 {% endfor %}
 {% endfor %}
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f, encode_ordered_vec3f, encode_ordered_vec4f};

@@ -5,13 +5,13 @@
 // its largest slope, 1.5. That is under 3e-7 for these results, so an absolute
 // tolerance of 1e-6 covers it. Clamped results and hard steps are exact.
 
-import nibe_gpu::math::interpolation::smoothstep_or_step_f32;
+import nibe_gpu::math::smoothing::smoothstep_or_step_f32;
 
-import nibe_gpu::math::interpolation::smoothstep_or_step_vec2f;
+import nibe_gpu::math::smoothing::smoothstep_or_step_vec2f;
 
-import nibe_gpu::math::interpolation::smoothstep_or_step_vec3f;
+import nibe_gpu::math::smoothing::smoothstep_or_step_vec3f;
 
-import nibe_gpu::math::interpolation::smoothstep_or_step_vec4f;
+import nibe_gpu::math::smoothing::smoothstep_or_step_vec4f;
 
 import nibe_gpu::math::float::comparison::{
     approx_eq_abs_f32,

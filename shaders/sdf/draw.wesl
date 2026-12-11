@@ -34,7 +34,7 @@
 //! }
 //! ```
 
-import nibe_gpu::math::interpolation::smoothstep_or_step_f32;
+import nibe_gpu::math::smoothing::smoothstep_or_step_f32;
 
 /// Returns the coverage of a solid shape at a point with the given signed
 /// `distance`: `1` inside the shape and `0` outside, with a smooth edge of

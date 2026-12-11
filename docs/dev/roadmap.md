@@ -649,9 +649,10 @@ mesh-specific and stay in MOPMesh.
     (circle, sphere, box, rounded box, rounded box with four corner radii,
     oriented box, line, plane, capsule, torus, capped torus, box frame,
     ellipsoid bound, gyroid field, and capped, oriented, infinite and rounded
-    cylinders), easing curves in `math::interpolation` (power ease in, out
+    cylinders), easing curves in `animation::easing` (power ease in, out
     and in-out, fixed quadratic to quintic powers, back, exponential,
-    elastic and bounce curves in, out and in-out, and `smoothstep_or_step`),
+    elastic and bounce curves in, out and in-out), `math::smoothing`
+    (fade curves and their derivatives, `smootherstep` and `smoothstep_or_step`),
     `filtering::edge` (Sobel, Scharr and Prewitt gradients, and 3D Sobel and
     Scharr) and
     `sdf::operators` (smooth and chamfer union,
@@ -681,7 +682,7 @@ mesh-specific and stay in MOPMesh.
       two-sector polar variant for shapes that aren't symmetric across the
       sector's axis).
     - animation — Spring dynamics, spline interpolation and skinning.
-      Easing is in `math::interpolation`; its elastic curves use the
+      Easing is in `animation::easing`; its elastic curves use the
       glsl-easings form, so Penner's period-0.3 elastic form remains, along
       with named constants for Penner's back overshoots and out-in variants.
     - light — BRDFs and physically based shading. Fresnel terms are done in

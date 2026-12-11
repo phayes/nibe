@@ -99,8 +99,8 @@ Read this before porting anything.
 | `sdfBoxFrame`, `sdfCappedTorus` | `sdf::primitives` `sdf_box_frame_vec3f`, `sdf_capped_torus_vec3f` | Written independently. The box frame takes `half_thickness` and is a bound inside, where bars meet; the capped torus lies in the xz plane and measures two lengths, for precision near the arc. |
 | `sdfEllipsoid` | `sdf::primitives` `sdf_ellipsoid_vec3f` | A bound inside and out, exact at the centre and for spheres; the origin is handled. |
 | `sdfGyroid` | `sdf::primitives` `sdf_gyroid_vec3f` | A signed field: dividing by √3 gives a bound. Uses the opposite handedness from upstream (pass `point.yxz` to match), and the sign of `scale` doesn't change the result. |
-| `easeIn`, `easeOut`, `easeInOut` | `math::interpolation` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
-| `backIn`, `backOut` | `math::interpolation` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
+| `easeIn`, `easeOut`, `easeInOut` | `animation::easing` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
+| `backIn`, `backOut` | `animation::easing` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
 | `rotate2D` | `transforms::rotation` `rotate_2d`, `rotation_matrix_2d` | Adds a `mat2x2f` constructor. Requires an angle from −π to π for the stated accuracy. |
 | `hslToRgb` | `colour::hsl_hsv` `hsl_to_rgb_vec3f`, `rgb_to_hsl_vec3f`, `hsv_to_rgb_vec3f`, `rgb_to_hsv_vec3f`, `hue_to_rgb_vec3f` | Written independently. Hue is in turns and wraps for any value; greys get hue and saturation 0. `rgb_to_hsl` has a fast-math known issue near white. |
 | `sdfCone`, `sdfRoundedCone` | `sdf::primitives` `sdf_capped_cone_vec3f`, `sdf_round_cone_vec2f`, `sdf_round_cone_vec3f` | Written independently, exact. The round cone takes endpoints and handles equal radii, coincident ends and one end containing the other. |
@@ -108,7 +108,7 @@ Read this before porting anything.
 | `sdfOctahedron`, `sdfPyramid`, `sdfRhombus` | `sdf::primitives` `sdf_octahedron_vec3f`, `sdf_square_pyramid_vec3f`, `sdf_rhombus_vec2f` | Written independently, exact. The octahedron's size is the distance to a corner; the pyramid takes any base and height. |
 | `sdfTwist`, `sdfBend` | `sdf::operators` `sdf_twist_vec3f`, `sdf_bend_vec2f`, `sdf_bend_vec3f` | Written independently. The twist takes any unit axis and is defined on it. Both document the factor to divide the distance by. |
 | `sdfToSmoothSolid`, `sdfToSmoothStroke` | `sdf::draw` `sdf_fill_coverage_f32`, `sdf_stroke_coverage_f32` and their `_fwidth` variants | Written independently. Require a positive width; the `fwidth` variants step when the width is zero. A thin stroke fades out. |
-| `elasticIn`, `elasticOut` | `math::interpolation` `ease_in_elastic`, `ease_out_elastic`, `ease_in_out_elastic` | Written independently, with the 13π/2 frequency the row named. This is the glsl-easings form. Its values differ from the Penner period-0.3 form used by easings.net. Bounce easing was added alongside. |
+| `elasticIn`, `elasticOut` | `animation::easing` `ease_in_elastic`, `ease_out_elastic`, `ease_in_out_elastic` | Written independently, with the 13π/2 frequency the row named. This is the glsl-easings form. Its values differ from the Penner period-0.3 form used by easings.net. Bounce easing was added alongside. |
 
 ## Port directly
 

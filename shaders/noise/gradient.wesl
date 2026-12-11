@@ -56,7 +56,7 @@
 
 import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
 import nibe_gpu::math::consts::frac_1_sqrt_2;
-import nibe_gpu::math::interpolation::{
+import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_vec2f,
     fade_quintic_derivative_vec3f,
     fade_quintic_second_derivative_vec2f,

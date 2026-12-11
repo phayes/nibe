@@ -43,7 +43,7 @@
 
 import nibe_gpu::hash::float::hash_to_signed_unit_f32;
 import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i, pcg2d_vec2u};
-import nibe_gpu::math::interpolation::{
+import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_f32,
     fade_quintic_derivative_vec2f,
     fade_quintic_derivative_vec3f,

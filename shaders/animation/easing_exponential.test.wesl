@@ -1,4 +1,4 @@
-// Generated from src/shaders/math/easing_exponential.test.wesl.j2. Do not edit.
+// Generated from src/shaders/animation/easing_exponential.test.wesl.j2. Do not edit.
 // Exponential easing curves. Expected values are the closed forms
 // `(2^(10t) - 1) / 1023`, `1 - (2^(10(1 - t)) - 1) / 1023` and the two halves
 // of the in-out curve, evaluated in double precision and rounded to 9
@@ -16,29 +16,29 @@
 // at least two samples where they are off by more than 2.5e-4, far beyond the
 // tolerance.
 
-import nibe_gpu::math::interpolation::ease_in_exponential_f32;
+import nibe_gpu::animation::easing::ease_in_exponential_f32;
 
-import nibe_gpu::math::interpolation::ease_in_exponential_vec2f;
+import nibe_gpu::animation::easing::ease_in_exponential_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_exponential_vec3f;
+import nibe_gpu::animation::easing::ease_in_exponential_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_exponential_vec4f;
+import nibe_gpu::animation::easing::ease_in_exponential_vec4f;
 
-import nibe_gpu::math::interpolation::ease_out_exponential_f32;
+import nibe_gpu::animation::easing::ease_out_exponential_f32;
 
-import nibe_gpu::math::interpolation::ease_out_exponential_vec2f;
+import nibe_gpu::animation::easing::ease_out_exponential_vec2f;
 
-import nibe_gpu::math::interpolation::ease_out_exponential_vec3f;
+import nibe_gpu::animation::easing::ease_out_exponential_vec3f;
 
-import nibe_gpu::math::interpolation::ease_out_exponential_vec4f;
+import nibe_gpu::animation::easing::ease_out_exponential_vec4f;
 
-import nibe_gpu::math::interpolation::ease_in_out_exponential_f32;
+import nibe_gpu::animation::easing::ease_in_out_exponential_f32;
 
-import nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f;
+import nibe_gpu::animation::easing::ease_in_out_exponential_vec2f;
 
-import nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f;
+import nibe_gpu::animation::easing::ease_in_out_exponential_vec3f;
 
-import nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f;
+import nibe_gpu::animation::easing::ease_in_out_exponential_vec4f;
 
 import nibe_gpu::bits::float::ordered::{
     encode_ordered_f32,

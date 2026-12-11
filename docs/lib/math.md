@@ -6279,7 +6279,7 @@ public fn u64_from_u32(value: u32) -> U64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/interpolation.wesl.j2" title="View the template src/shaders/math/interpolation.wesl.j2 on GitHub">Source</a></p>
 
-Interpolation helpers that complement WGSL's `mix` and `smoothstep`.
+Interpolation and range mapping that complement WGSL's `mix`.
 
 - `inverse_lerp` finds where a value lies between two endpoints: it returns
   `t` such that `mix(a, b, t)` equals `value`.
@@ -6287,46 +6287,16 @@ Interpolation helpers that complement WGSL's `mix` and `smoothstep`.
   `inverse_lerp` on the input range and `mix` on the output range.
 - `bilinear` blends four corner values over a unit square.
 - `trilinear` blends eight corner values over a unit cube.
-- `fade_cubic` and `fade_quintic` are the smooth ramps used by noise and
-  easing, with their first and second derivatives.
-- `smootherstep` is a clamped `fade_quintic` between two edges, smoother
-  than WGSL's `smoothstep` at the edges.
-- `smoothstep_or_step` follows WGSL's `smoothstep` curve between two edges,
-  and becomes a hard step when the two edges are equal.
-- `ease_in`, `ease_out` and `ease_in_out` are easing curves that raise the
-  animation progress to a power: the higher the power, the slower the start,
-  the end, or both.
-- `ease_in_quadratic`, `ease_in_cubic`, `ease_in_quartic` and
-  `ease_in_quintic`, with their `ease_out_` and `ease_in_out_` forms, are the
-  same curves for a fixed power, computed by multiplication and exact at the
-  ends.
-- `ease_in_back`, `ease_out_back` and `ease_in_out_back` are easing curves
-  that overshoot: they pull back below `0` before starting, run past `1`
-  before settling, or both.
-- `ease_in_exponential`, `ease_out_exponential` and
-  `ease_in_out_exponential` are exponential easing curves, which change
-  speed more sharply than the power curves.
-- `ease_in_elastic`, `ease_out_elastic` and `ease_in_out_elastic` are easing
-  curves that swing back and forth like a spring, around `0` before
-  starting or around `1` before settling.
-- `ease_in_bounce`, `ease_out_bounce` and `ease_in_out_bounce` are easing
-  curves that bounce like a dropped ball, off `0` before starting or off `1`
-  before settling.
 
-The easing curves map progress `t` from 0 to 1 onto a value that also runs
-from 0 to 1, apart from the overshoot of the back and elastic curves.
-
-`inverse_lerp`, `remap`, `bilinear` and `trilinear` accept values outside
-their ranges and extrapolate linearly. `inverse_lerp`, `remap`,
-`smootherstep` and `smoothstep_or_step` accept reversed ranges, where the
-first endpoint is the larger. Vector variants work component by component
-with vector endpoints.
+All four accept values outside their ranges and extrapolate linearly.
+`inverse_lerp` and `remap` accept reversed ranges, where the first endpoint
+is the larger. Vector variants blend or map each component separately.
 
 <div id="math-interpolation--fn-family-bilinear"></div>
 
 ### bilinear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L232" title="View the first implementation of bilinear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L200" title="View the first implementation of bilinear on GitHub">Source</a></p>
 
 Returns the [bilinear](https://en.wikipedia.org/wiki/Bilinear_interpolation) blend of four corner values at `t` in the unit square.
 
@@ -6350,7 +6320,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::bilinear_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L232" title="View bilinear_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L200" title="View bilinear_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6363,7 +6333,7 @@ public fn bilinear_f32(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f) -> f32
 
 #### `nibe_gpu::math::interpolation::bilinear_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L257" title="View bilinear_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L225" title="View bilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6379,7 +6349,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L283" title="View bilinear_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L251" title="View bilinear_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6395,7 +6365,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L309" title="View bilinear_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L277" title="View bilinear_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6409,2797 +6379,11 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
-<div id="math-interpolation--fn-family-ease_in"></div>
-
-### ease_in
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1110" title="View the first implementation of ease_in on GitHub">Source</a></p>
-
-Returns `t^power`, an easing curve that starts slowly and speeds up towards
-`1`.
-
-`power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
-cubic. Powers between `0` and `1` start fast and slow down instead, with an
-infinite slope at `t = 0`.
-
-Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
-values above `1` the result at `1`.
-
-Requires `0 < power <= 64`.
-
-Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
-power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
-largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
-
-Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
-which is outside its finite-math rules. A result of `0` there has been
-confirmed on Metal only.
-
-<div class="nibe-variants" data-family="ease_in" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1110" title="View ease_in_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_f32(t: f32, power: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1210" title="View ease_in_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_vec2f(t: vec2f, power: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1314" title="View ease_in_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_vec3f(t: vec3f, power: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1418" title="View ease_in_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_vec4f(t: vec4f, power: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_back"></div>
-
-### ease_in_back
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2625" title="View the first implementation of ease_in_back on GitHub">Source</a></p>
-
-Returns an easing curve that first pulls back below `0`, then accelerates
-to `1`: `t^2 * ((overshoot + 1) * t - overshoot)`.
-
-`overshoot` sets how far the curve pulls back. `0` gives the plain cubic
-`t^3`; the conventional `1.70158` dips to about `-0.1`. Larger values dip
-further.
-
-Does not clamp: outside [0, 1] the cubic continues. Requires `|t| <= 2^24`
-and `|overshoot| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`, for any `overshoot`.
-Elsewhere, expect a few ULP of rounding error relative to the polynomial's
-largest term.
-
-<div class="nibe-variants" data-family="ease_in_back" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_back_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2625" title="View ease_in_back_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_back_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2703" title="View ease_in_back_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_back_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2787" title="View ease_in_back_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_back_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2871" title="View ease_in_back_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_bounce"></div>
-
-### ease_in_bounce
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3434" title="View the first implementation of ease_in_bounce on GitHub">Source</a></p>
-
-Returns an easing curve that bounces off `0` three times, each bounce higher
-than the last, then rises to `1`: `ease_out_bounce` turned upside down and
-reversed in time, `1 - ease_out_bounce(1 - t)`.
-
-The bounces reach `0.015625`, `0.0625` and `0.25`, and the curve touches `0`
-between them at `t = 1/11`, `3/11` and `7/11`.
-
-This is Penner's standard bounce: each rebound is a quarter the height of
-the one before.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
-absolute error of a few times `1e-7`.
-
-<div class="nibe-variants" data-family="ease_in_bounce" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_bounce_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3434" title="View ease_in_bounce_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_bounce_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_bounce_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3533" title="View ease_in_bounce_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_bounce_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_bounce_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3634" title="View ease_in_bounce_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_bounce_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_bounce_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3735" title="View ease_in_bounce_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_bounce_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_cubic"></div>
-
-### ease_in_cubic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1789" title="View the first implementation of ease_in_cubic on GitHub">Source</a></p>
-
-Returns `t^3`, the cube of `t`: an easing curve that
-starts slowly and speeds up towards `1`.
-
-Follows the same curve as `ease_in` with power `3`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect a
-few ULP of rounding error relative to the result.
-
-<div class="nibe-variants" data-family="ease_in_cubic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_cubic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1789" title="View ease_in_cubic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_cubic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_cubic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1856" title="View ease_in_cubic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_cubic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_cubic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1927" title="View ease_in_cubic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_cubic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_cubic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1998" title="View ease_in_cubic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_cubic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_elastic"></div>
-
-### ease_in_elastic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2958" title="View the first implementation of ease_in_elastic on GitHub">Source</a></p>
-
-Returns an easing curve that swings around `0` with growing amplitude, then
-rises to `1`: `2^(10(t - 1)) * sin(6.5π t)`.
-
-The curve makes three and a quarter oscillations. Its deepest swing, to about
-`-0.36` near `t = 0.86`, comes just before it rises to `1`.
-
-This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
-form glsl-easings uses. Its values differ from the Penner and easings.net
-elastic curves, which use a period of `0.3`. It is continuous at both ends,
-so the exact `0` and `1` there come with no jump. The shape is fixed: there
-is no amplitude or period parameter.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
-follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-`2^-11`, about `4.9e-4`. The absolute error of the result is at most about
-`5e-4`.
-
-<div class="nibe-variants" data-family="ease_in_elastic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_elastic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2958" title="View ease_in_elastic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_elastic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_elastic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3067" title="View ease_in_elastic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_elastic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_elastic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3180" title="View ease_in_elastic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_elastic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_elastic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3293" title="View ease_in_elastic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_elastic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_exponential"></div>
-
-### ease_in_exponential
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3788" title="View the first implementation of ease_in_exponential on GitHub">Source</a></p>
-
-Returns an easing curve that starts very slowly and rises ever faster to
-`1`: `(2^(10t) - 1) / (2^10 - 1)`.
-
-The curve roughly doubles with every tenth of progress: it reaches about
-`0.03` at `t = 0.5` and `0.5` at `t = 0.9`.
-
-The curve is rescaled so that it starts at exactly `0` and ends at exactly
-`1`. Penner's exponential curves stop `2^-10` short of `0` or `1` and jump
-the rest of the way there. The two forms differ by less than `0.001`
-everywhere.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results always lie in [0, 1], and at `t = 0` and `t = 1` they are exactly `0`
-and `1`. Elsewhere, accuracy follows WGSL's `exp2`, and the absolute error is
-at most about `1.5e-6`.
-
-<div class="nibe-variants" data-family="ease_in_exponential" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_exponential_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3788" title="View ease_in_exponential_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_exponential_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_exponential_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3885" title="View ease_in_exponential_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_exponential_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_exponential_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3986" title="View ease_in_exponential_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_exponential_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_exponential_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4087" title="View ease_in_exponential_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_exponential_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out"></div>
-
-### ease_in_out
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1175" title="View the first implementation of ease_in_out on GitHub">Source</a></p>
-
-Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in` over the first half, compressed to end at `0.5`,
-and `ease_out` over the second half.
-
-The curve is `0.5 * (2t)^power` for `t <= 0.5` and
-`1 - 0.5 * (2 - 2t)^power` above, so it passes through `0.5` at `t = 0.5`
-and is symmetric about that point. `power` sets how sharp it is: `1` is
-linear.
-
-The two halves meet at `t = 0.5` with the same slope, `power`, but the
-curvature jumps there from `2 * power * (power - 1)` to its negative, so the
-motion's acceleration changes abruptly unless `power` is `1`. Powers below
-`1` give an infinite slope at both ends.
-
-Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
-values above `1` the result at `1`.
-
-Requires `0 < power <= 64`.
-
-Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
-power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
-largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
-
-Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
-which is outside its finite-math rules. A result of `0` there has been
-confirmed on Metal only.
-
-<div class="nibe-variants" data-family="ease_in_out" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1175" title="View ease_in_out_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_f32(t: f32, power: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1279" title="View ease_in_out_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_vec2f(t: vec2f, power: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1383" title="View ease_in_out_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_vec3f(t: vec3f, power: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1487" title="View ease_in_out_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_vec4f(t: vec4f, power: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_back"></div>
-
-### ease_in_out_back
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2678" title="View the first implementation of ease_in_out_back on GitHub">Source</a></p>
-
-Returns an easing curve that pulls back below `0`, accelerates through the
-middle, runs past `1` and settles back to it: `ease_in_back` over the first
-half, compressed to end at `0.5`, and `ease_out_back` over the second half.
-
-The curve is `0.5 * ease_in_back(2t, overshoot)` for `t <= 0.5` and
-`1 - 0.5 * ease_in_back(2 - 2t, overshoot)` above, so it passes through
-exactly `0.5` at `t = 0.5` and is symmetric about that point.
-
-`overshoot` is used as given, so the halving makes each swing half as deep as
-in `ease_in_back`: `1.70158` dips to about `-0.05` and peaks at about `1.05`.
-Penner's in-out back curve multiplies the overshoot by `1.525` instead. To
-match it, pass `1.70158 * 1.525`, about `2.5949`, which dips to about `-0.1`
-and peaks at about `1.1`, like `ease_in_back` and `ease_out_back` with
-`1.70158`.
-
-Does not clamp: below `0` and above `1` the cubic of the nearer half
-continues. Requires `|t| <= 2^23` and `|overshoot| <= 2^24`, so that every
-intermediate stays finite.
-
-Results at `t = 0`, `0.5` and `1` are exactly `0`, `0.5` and `1`, for any
-`overshoot`. Elsewhere, expect a few ULP of rounding error relative to the
-polynomial's largest term.
-
-<div class="nibe-variants" data-family="ease_in_out_back" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_back_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2678" title="View ease_in_out_back_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_back_f32(t: f32, overshoot: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_back_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2762" title="View ease_in_out_back_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_back_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2846" title="View ease_in_out_back_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_back_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2930" title="View ease_in_out_back_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_bounce"></div>
-
-### ease_in_out_bounce
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3457" title="View the first implementation of ease_in_out_bounce on GitHub">Source</a></p>
-
-Returns an easing curve that bounces off `0`, crosses the middle, then
-bounces off `1` as it settles: `ease_in_bounce` over the first half,
-compressed to end at `0.5`, and `ease_out_bounce` over the second half.
-
-The curve is `0.5 * ease_in_bounce(2t)` for `t <= 0.5` and
-`1 - 0.5 * ease_in_bounce(2 - 2t)` above, so it passes through exactly `0.5`
-at `t = 0.5` and is symmetric about that point.
-
-This is Penner's standard bounce: each rebound is a quarter the height of
-the one before.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
-absolute error of a few times `1e-7`.
-
-<div class="nibe-variants" data-family="ease_in_out_bounce" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_bounce_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3457" title="View ease_in_out_bounce_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_bounce_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3558" title="View ease_in_out_bounce_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_bounce_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3659" title="View ease_in_out_bounce_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_bounce_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3760" title="View ease_in_out_bounce_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_bounce_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_cubic"></div>
-
-### ease_in_out_cubic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1833" title="View the first implementation of ease_in_out_cubic on GitHub">Source</a></p>
-
-Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_cubic` over the first half, compressed to
-end at `0.5`, and `ease_out_cubic` over the second half.
-
-The curve is `0.5 * (2t)^3` for `t <= 0.5` and
-`1 - 0.5 * (2 - 2t)^3` above, so it passes through exactly `0.5` at
-`t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `3`, computed by multiplication.
-
-The two halves meet at `t = 0.5` with the same slope, `3`, but the
-curvature jumps there from `12` to its negative.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0`, `0.5` and `1` are exactly `0`, `0.5` and `1`. Elsewhere
-inside [0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_in_out_cubic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_cubic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1833" title="View ease_in_out_cubic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_cubic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1904" title="View ease_in_out_cubic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_cubic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1975" title="View ease_in_out_cubic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_cubic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2046" title="View ease_in_out_cubic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_cubic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_elastic"></div>
-
-### ease_in_out_elastic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3035" title="View the first implementation of ease_in_out_elastic on GitHub">Source</a></p>
-
-Returns an easing curve that swings around `0`, crosses the middle, then
-swings around `1` as it settles: `ease_in_elastic` over the first half,
-compressed to end at `0.5`, and `ease_out_elastic` over the second half.
-
-The curve is `0.5 * ease_in_elastic(2t)` for `t <= 0.5` and
-`1 - 0.5 * ease_in_elastic(2 - 2t)` above, so it passes through exactly `0.5`
-at `t = 0.5` and is symmetric about that point. It swings to about `-0.18`
-and `1.18`.
-
-Each half has the full three and a quarter oscillations, so the curve swings
-twice as fast as `ease_in_elastic` or `ease_out_elastic`.
-
-This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
-form glsl-easings uses. Its values differ from the Penner and easings.net
-elastic curves, which use a period of `0.3`. It is continuous at both ends,
-so the exact `0` and `1` there come with no jump. The shape is fixed: there
-is no amplitude or period parameter.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
-follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-`2^-11`, about `4.9e-4`. The absolute error of the result is at most about
-`5e-4`.
-
-<div class="nibe-variants" data-family="ease_in_out_elastic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_elastic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3035" title="View ease_in_out_elastic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_elastic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3148" title="View ease_in_out_elastic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_elastic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3261" title="View ease_in_out_elastic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_elastic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3374" title="View ease_in_out_elastic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_elastic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_exponential"></div>
-
-### ease_in_out_exponential
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3855" title="View the first implementation of ease_in_out_exponential on GitHub">Source</a></p>
-
-Returns an easing curve that starts very slowly, rises steeply through the
-middle and settles slowly at `1`: `ease_in_exponential` over the first
-half, compressed to end at `0.5`, and `ease_out_exponential` over the second
-half.
-
-The curve is `0.5 * ease_in_exponential(2t)` for `t <= 0.5` and
-`1 - 0.5 * ease_in_exponential(2 - 2t)` above, so it passes through exactly
-`0.5` at `t = 0.5` and is symmetric about that point. Results below the midpoint
-never exceed `0.5` and results above it are never below `0.5`, so rounding
-can't make the curve fall back as it crosses the midpoint.
-
-The curve is rescaled so that it starts at exactly `0` and ends at exactly
-`1`. Penner's exponential curves stop `2^-10` short of `0` or `1` and jump
-the rest of the way there. The two forms differ by less than `0.001`
-everywhere.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results always lie in [0, 1], and at `t = 0` and `t = 1` they are exactly `0`
-and `1`. Elsewhere, accuracy follows WGSL's `exp2`, and the absolute error is
-at most about `1.5e-6`.
-
-<div class="nibe-variants" data-family="ease_in_out_exponential" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_exponential_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3855" title="View ease_in_out_exponential_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_exponential_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3956" title="View ease_in_out_exponential_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_exponential_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4057" title="View ease_in_out_exponential_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_exponential_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4158" title="View ease_in_out_exponential_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_exponential_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_quadratic"></div>
-
-### ease_in_out_quadratic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1555" title="View the first implementation of ease_in_out_quadratic on GitHub">Source</a></p>
-
-Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quadratic` over the first half, compressed to
-end at `0.5`, and `ease_out_quadratic` over the second half.
-
-The curve is `0.5 * (2t)^2` for `t <= 0.5` and
-`1 - 0.5 * (2 - 2t)^2` above, so it passes through exactly `0.5` at
-`t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `2`, computed by multiplication.
-
-The two halves meet at `t = 0.5` with the same slope, `2`, but the
-curvature jumps there from `4` to its negative.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0`, `0.5` and `1` are exactly `0`, `0.5` and `1`. Elsewhere
-inside [0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_in_out_quadratic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quadratic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1555" title="View ease_in_out_quadratic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quadratic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1626" title="View ease_in_out_quadratic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quadratic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1697" title="View ease_in_out_quadratic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quadratic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1768" title="View ease_in_out_quadratic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quadratic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_quartic"></div>
-
-### ease_in_out_quartic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2111" title="View the first implementation of ease_in_out_quartic on GitHub">Source</a></p>
-
-Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quartic` over the first half, compressed to
-end at `0.5`, and `ease_out_quartic` over the second half.
-
-The curve is `0.5 * (2t)^4` for `t <= 0.5` and
-`1 - 0.5 * (2 - 2t)^4` above, so it passes through exactly `0.5` at
-`t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `4`, computed by multiplication.
-
-The two halves meet at `t = 0.5` with the same slope, `4`, but the
-curvature jumps there from `24` to its negative.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0`, `0.5` and `1` are exactly `0`, `0.5` and `1`. Elsewhere
-inside [0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_in_out_quartic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quartic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2111" title="View ease_in_out_quartic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quartic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2182" title="View ease_in_out_quartic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quartic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2253" title="View ease_in_out_quartic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quartic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2324" title="View ease_in_out_quartic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quartic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_out_quintic"></div>
-
-### ease_in_out_quintic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2389" title="View the first implementation of ease_in_out_quintic on GitHub">Source</a></p>
-
-Returns an easing curve that starts slowly, speeds up through the middle and
-slows down again: `ease_in_quintic` over the first half, compressed to
-end at `0.5`, and `ease_out_quintic` over the second half.
-
-The curve is `0.5 * (2t)^5` for `t <= 0.5` and
-`1 - 0.5 * (2 - 2t)^5` above, so it passes through exactly `0.5` at
-`t = 0.5` and is symmetric about that point. It follows the same curve as
-`ease_in_out` with power `5`, computed by multiplication.
-
-The two halves meet at `t = 0.5` with the same slope, `5`, but the
-curvature jumps there from `40` to its negative.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0`, `0.5` and `1` are exactly `0`, `0.5` and `1`. Elsewhere
-inside [0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_in_out_quintic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quintic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2389" title="View ease_in_out_quintic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quintic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2460" title="View ease_in_out_quintic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quintic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2531" title="View ease_in_out_quintic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quintic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2602" title="View ease_in_out_quintic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_out_quintic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_quadratic"></div>
-
-### ease_in_quadratic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1511" title="View the first implementation of ease_in_quadratic on GitHub">Source</a></p>
-
-Returns `t^2`, the square of `t`: an easing curve that
-starts slowly and speeds up towards `1`.
-
-Follows the same curve as `ease_in` with power `2`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect a
-few ULP of rounding error relative to the result.
-
-<div class="nibe-variants" data-family="ease_in_quadratic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_quadratic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1511" title="View ease_in_quadratic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quadratic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quadratic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1578" title="View ease_in_quadratic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quadratic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quadratic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1649" title="View ease_in_quadratic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quadratic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quadratic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1720" title="View ease_in_quadratic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quadratic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_quartic"></div>
-
-### ease_in_quartic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2067" title="View the first implementation of ease_in_quartic on GitHub">Source</a></p>
-
-Returns `t^4`, the fourth power of `t`: an easing curve that
-starts slowly and speeds up towards `1`.
-
-Follows the same curve as `ease_in` with power `4`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect a
-few ULP of rounding error relative to the result.
-
-<div class="nibe-variants" data-family="ease_in_quartic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_quartic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2067" title="View ease_in_quartic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quartic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quartic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2134" title="View ease_in_quartic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quartic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quartic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2205" title="View ease_in_quartic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quartic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quartic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2276" title="View ease_in_quartic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quartic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_in_quintic"></div>
-
-### ease_in_quintic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2345" title="View the first implementation of ease_in_quintic on GitHub">Source</a></p>
-
-Returns `t^5`, the fifth power of `t`: an easing curve that
-starts slowly and speeds up towards `1`.
-
-Follows the same curve as `ease_in` with power `5`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect a
-few ULP of rounding error relative to the result.
-
-<div class="nibe-variants" data-family="ease_in_quintic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_in_quintic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2345" title="View ease_in_quintic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quintic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quintic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2412" title="View ease_in_quintic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quintic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quintic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2483" title="View ease_in_quintic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quintic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_in_quintic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2554" title="View ease_in_quintic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_in_quintic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out"></div>
-
-### ease_out
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1139" title="View the first implementation of ease_out on GitHub">Source</a></p>
-
-Returns `1 - (1 - t)^power`, an easing curve that starts fast and slows down
-as it reaches `1`. It is `ease_in` turned upside down and reversed in time.
-
-`power` sets how sharp the curve is: `1` is linear, `2` quadratic, `3`
-cubic. Powers between `0` and `1` start slowly and speed up instead, with an
-infinite slope at `t = 1`.
-
-Clamps `t` to [0, 1] first, so values below `0` give the result at `0` and
-values above `1` the result at `1`.
-
-Requires `0 < power <= 64`.
-
-Accuracy follows WGSL's `pow`. The absolute error grows linearly with the
-power: it is at most about `power * 4e-7 + 1e-6`, so under `3e-5` at the
-largest allowed power. Results near `0` can therefore have a large relative
-error. The results at `t = 0` and `t = 1` approximate `0` and `1`.
-
-Where the base of the power is `0`, WGSL evaluates `pow` through `log2(0)`,
-which is outside its finite-math rules. A result of `0` there has been
-confirmed on Metal only.
-
-<div class="nibe-variants" data-family="ease_out" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1139" title="View ease_out_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_f32(t: f32, power: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1241" title="View ease_out_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_vec2f(t: vec2f, power: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1345" title="View ease_out_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_vec3f(t: vec3f, power: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1449" title="View ease_out_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_vec4f(t: vec4f, power: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of `power`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_back"></div>
-
-### ease_out_back
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2647" title="View the first implementation of ease_out_back on GitHub">Source</a></p>
-
-Returns an easing curve that runs past `1`, then settles back to it:
-`ease_in_back` turned upside down and reversed in time,
-`1 + (t - 1)^2 * ((overshoot + 1) * (t - 1) + overshoot)`.
-
-`overshoot` sets how far the curve runs past `1`. `0` gives the plain cubic
-`1 - (1 - t)^3`; the conventional `1.70158` peaks at about `1.1`. Larger
-values run further.
-
-Does not clamp: outside [0, 1] the cubic continues. Requires `|t| <= 2^24`
-and `|overshoot| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`, for any `overshoot`.
-Elsewhere, expect a few ULP of rounding error relative to the polynomial's
-largest term.
-
-<div class="nibe-variants" data-family="ease_out_back" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_back_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2647" title="View ease_out_back_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_back_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2728" title="View ease_out_back_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_back_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2812" title="View ease_out_back_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_back_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2896" title="View ease_out_back_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
-```
-
-Works on each component separately, with the matching component of
-`overshoot`.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_bounce"></div>
-
-### ease_out_bounce
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3406" title="View the first implementation of ease_out_bounce on GitHub">Source</a></p>
-
-Returns an easing curve that rises to `1` like a falling ball, then bounces
-off it three times, each bounce lower than the last.
-
-With `x = 2.75t`, the curve is made of four parabolas:
-
-- `x^2` for `x < 1`, the fall;
-- `(x - 1.5)^2 + 0.75` for `1 <= x < 2`, dipping to `0.75`;
-- `(x - 2.25)^2 + 0.9375` for `2 <= x < 2.5`, dipping to `0.9375`;
-- `(x - 2.625)^2 + 0.984375` for `x >= 2.5`, dipping to `0.984375`.
-
-It touches `1` at `t = 4/11`, `8/11` and `10/11`, where its slope changes
-sign, and ends there at `t = 1`.
-
-This is Penner's standard bounce: each rebound is a quarter the height of
-the one before.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, expect an
-absolute error of a few times `1e-7`.
-
-<div class="nibe-variants" data-family="ease_out_bounce" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_bounce_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3406" title="View ease_out_bounce_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_bounce_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_bounce_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3491" title="View ease_out_bounce_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_bounce_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_bounce_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3592" title="View ease_out_bounce_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_bounce_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_bounce_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3693" title="View ease_out_bounce_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_bounce_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_cubic"></div>
-
-### ease_out_cubic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1808" title="View the first implementation of ease_out_cubic on GitHub">Source</a></p>
-
-Returns `1 - (1 - t)^3`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_cubic` turned upside down and
-reversed in time.
-
-Follows the same curve as `ease_out` with power `3`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
-[0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_out_cubic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_cubic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1808" title="View ease_out_cubic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_cubic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_cubic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1877" title="View ease_out_cubic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_cubic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_cubic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1948" title="View ease_out_cubic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_cubic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_cubic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2019" title="View ease_out_cubic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_cubic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_elastic"></div>
-
-### ease_out_elastic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2994" title="View the first implementation of ease_out_elastic on GitHub">Source</a></p>
-
-Returns an easing curve that runs past `1`, then swings around it with
-shrinking amplitude as it settles: `ease_in_elastic` turned upside down and
-reversed in time, `1 - 2^(-10t) * cos(6.5π t)`.
-
-The curve makes three and a quarter oscillations. Its largest swing, to about
-`1.36` near `t = 0.14`, comes first.
-
-This is the elastic curve with frequency `13π/2` and a `2^±10` envelope, the
-form glsl-easings uses. Its values differ from the Penner and easings.net
-elastic curves, which use a period of `0.3`. It is continuous at both ends,
-so the exact `0` and `1` there come with no jump. The shape is fixed: there
-is no amplitude or period parameter.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere, accuracy
-follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
-`2^-11`, about `4.9e-4`. The absolute error of the result is at most about
-`5e-4`.
-
-<div class="nibe-variants" data-family="ease_out_elastic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_elastic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2994" title="View ease_out_elastic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_elastic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_elastic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3105" title="View ease_out_elastic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_elastic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_elastic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3218" title="View ease_out_elastic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_elastic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_elastic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3331" title="View ease_out_elastic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_elastic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_exponential"></div>
-
-### ease_out_exponential
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3821" title="View the first implementation of ease_out_exponential on GitHub">Source</a></p>
-
-Returns an easing curve that rises very fast, then slows ever more as it
-settles at `1`: `ease_in_exponential` turned upside down and reversed in
-time, `(1 - 2^(-10t)) / (1 - 2^-10)`.
-
-The distance left to `1` halves with every tenth of progress: the curve
-reaches about `0.5` at `t = 0.1` and `0.97` at `t = 0.5`.
-
-The curve is rescaled so that it starts at exactly `0` and ends at exactly
-`1`. Penner's exponential curves stop `2^-10` short of `0` or `1` and jump
-the rest of the way there. The two forms differ by less than `0.001`
-everywhere.
-
-Clamps `t` to [0, 1] first, so values below `0` give `0` and values above
-`1` give `1`.
-
-Results always lie in [0, 1], and at `t = 0` and `t = 1` they are exactly `0`
-and `1`. Elsewhere, accuracy follows WGSL's `exp2`, and the absolute error is
-at most about `1.5e-6`.
-
-<div class="nibe-variants" data-family="ease_out_exponential" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_exponential_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3821" title="View ease_out_exponential_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_exponential_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_exponential_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L3920" title="View ease_out_exponential_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_exponential_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_exponential_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4021" title="View ease_out_exponential_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_exponential_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_exponential_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L4122" title="View ease_out_exponential_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_exponential_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_quadratic"></div>
-
-### ease_out_quadratic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1530" title="View the first implementation of ease_out_quadratic on GitHub">Source</a></p>
-
-Returns `1 - (1 - t)^2`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quadratic` turned upside down and
-reversed in time.
-
-Follows the same curve as `ease_out` with power `2`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
-[0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_out_quadratic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_quadratic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1530" title="View ease_out_quadratic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quadratic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quadratic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1599" title="View ease_out_quadratic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quadratic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quadratic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1670" title="View ease_out_quadratic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quadratic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quadratic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1741" title="View ease_out_quadratic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quadratic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_quartic"></div>
-
-### ease_out_quartic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2086" title="View the first implementation of ease_out_quartic on GitHub">Source</a></p>
-
-Returns `1 - (1 - t)^4`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quartic` turned upside down and
-reversed in time.
-
-Follows the same curve as `ease_out` with power `4`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
-[0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_out_quartic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_quartic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2086" title="View ease_out_quartic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quartic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quartic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2155" title="View ease_out_quartic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quartic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quartic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2226" title="View ease_out_quartic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quartic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quartic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2297" title="View ease_out_quartic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quartic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-ease_out_quintic"></div>
-
-### ease_out_quintic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2364" title="View the first implementation of ease_out_quintic on GitHub">Source</a></p>
-
-Returns `1 - (1 - t)^5`, an easing curve that starts fast and slows
-down as it reaches `1`. It is `ease_in_quintic` turned upside down and
-reversed in time.
-
-Follows the same curve as `ease_out` with power `5`, computed by
-multiplication.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^23`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
-[0, 1], the absolute error is at most about `4e-7`.
-
-<div class="nibe-variants" data-family="ease_out_quintic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_f32">
-
-#### `nibe_gpu::math::interpolation::ease_out_quintic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2364" title="View ease_out_quintic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quintic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec2f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quintic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2433" title="View ease_out_quintic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quintic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec3f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quintic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2504" title="View ease_out_quintic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quintic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec4f">
-
-#### `nibe_gpu::math::interpolation::ease_out_quintic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L2575" title="View ease_out_quintic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn ease_out_quintic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_cubic"></div>
-
-### fade_cubic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L500" title="View the first implementation of fade_cubic on GitHub">Source</a></p>
-
-Returns the cubic fade `3t^2 - 2t^3` of `t`: `0` at `0`, `1` at `1`, with
-zero slope at both ends.
-
-For a clamped version between two edges, use WGSL's `smoothstep`.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_cubic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_f32">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L500" title="View fade_cubic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L595" title="View fade_cubic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L700" title="View fade_cubic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L805" title="View fade_cubic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_cubic_derivative"></div>
-
-### fade_cubic_derivative
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L514" title="View the first implementation of fade_cubic_derivative on GitHub">Source</a></p>
-
-Returns the first derivative of `fade_cubic` at `t`: `6t(1 - t)`.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_cubic_derivative" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_f32">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_derivative_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L514" title="View fade_cubic_derivative_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_derivative_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L611" title="View fade_cubic_derivative_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_derivative_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L716" title="View fade_cubic_derivative_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_derivative_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L821" title="View fade_cubic_derivative_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_derivative_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_cubic_second_derivative"></div>
-
-### fade_cubic_second_derivative
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L530" title="View the first implementation of fade_cubic_second_derivative on GitHub">Source</a></p>
-
-Returns the second derivative of `fade_cubic` at `t`: `6 - 12t`.
-It is `6` at `0` and `-6` at `1`, so `fade_cubic` is not smooth to the second
-derivative where it joins constant values.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_cubic_second_derivative" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L530" title="View fade_cubic_second_derivative_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_second_derivative_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L629" title="View fade_cubic_second_derivative_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_second_derivative_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L734" title="View fade_cubic_second_derivative_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_second_derivative_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L839" title="View fade_cubic_second_derivative_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_cubic_second_derivative_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_quintic"></div>
-
-### fade_quintic
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View the first implementation of fade_quintic on GitHub">Source</a></p>
-
-Returns the quintic fade `6t^5 - 15t^4 + 10t^3` of `t`: `0` at `0`, `1` at
-`1`, with zero first and second derivatives at both ends.
-
-For a clamped version between two edges, use `smootherstep`.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_quintic" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_f32">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View fade_quintic_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L648" title="View fade_quintic_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L753" title="View fade_quintic_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L858" title="View fade_quintic_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_quintic_derivative"></div>
-
-### fade_quintic_derivative
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L561" title="View the first implementation of fade_quintic_derivative on GitHub">Source</a></p>
-
-Returns the first derivative of `fade_quintic` at `t`: `30t^2(t - 1)^2`.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_quintic_derivative" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_f32">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_derivative_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L561" title="View fade_quintic_derivative_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_derivative_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L664" title="View fade_quintic_derivative_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_derivative_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L769" title="View fade_quintic_derivative_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_derivative_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L874" title="View fade_quintic_derivative_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_derivative_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-fade_quintic_second_derivative"></div>
-
-### fade_quintic_second_derivative
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L576" title="View the first implementation of fade_quintic_second_derivative on GitHub">Source</a></p>
-
-Returns the second derivative of `fade_quintic` at `t`:
-`60t(t - 1)(2t - 1)`. It is `0` at `0` and at `1`.
-
-Does not clamp: outside [0, 1] the polynomial continues. Requires
-`|t| <= 2^24`, so that every intermediate stays finite.
-
-Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
-rounding error relative to the polynomial's largest term.
-
-<div class="nibe-variants" data-family="fade_quintic_second_derivative" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L576" title="View fade_quintic_second_derivative_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_second_derivative_f32(t: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L681" title="View fade_quintic_second_derivative_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_second_derivative_vec2f(t: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L786" title="View fade_quintic_second_derivative_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_second_derivative_vec3f(t: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f">
-
-#### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L891" title="View fade_quintic_second_derivative_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn fade_quintic_second_derivative_vec4f(t: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
 <div id="math-interpolation--fn-family-inverse_lerp"></div>
 
 ### inverse_lerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L25" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
 
 Returns `(value - a) / (b - a)`: `0` at `a`, `1` at `b`, and a proportional
 value elsewhere, including outside the range from `a` to `b`.
@@ -9215,7 +6399,7 @@ division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View inverse_lerp_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L25" title="View inverse_lerp_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9228,7 +6412,7 @@ public fn inverse_lerp_f32(a: f32, b: f32, value: f32) -> f32
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L73" title="View inverse_lerp_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L41" title="View inverse_lerp_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9243,7 +6427,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L89" title="View inverse_lerp_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View inverse_lerp_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9258,7 +6442,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L105" title="View inverse_lerp_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L73" title="View inverse_lerp_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9275,7 +6459,7 @@ Works on each component separately.
 
 ### remap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L129" title="View the first implementation of remap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L97" title="View the first implementation of remap on GitHub">Source</a></p>
 
 Maps `value` from the range `in_a` to `in_b` onto the range `out_a` to `out_b`,
 so `in_a` maps to `out_a` and `in_b` maps to `out_b`.
@@ -9301,7 +6485,7 @@ have a large relative error. The results at `in_a` and `in_b` approximate
 
 #### `nibe_gpu::math::interpolation::remap_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L129" title="View remap_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L97" title="View remap_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9314,7 +6498,7 @@ public fn remap_f32(value: f32, in_a: f32, in_b: f32, out_a: f32, out_b: f32) ->
 
 #### `nibe_gpu::math::interpolation::remap_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L155" title="View remap_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L123" title="View remap_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9329,7 +6513,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L182" title="View remap_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L150" title="View remap_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9344,7 +6528,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L209" title="View remap_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L177" title="View remap_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9357,175 +6541,11 @@ Works on each component separately.
 
 </div>
 
-<div id="math-interpolation--fn-family-smootherstep"></div>
-
-### smootherstep
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L908" title="View the first implementation of smootherstep on GitHub">Source</a></p>
-
-Returns a smooth step from `0` at `edge0` to `1` at `edge1`, following
-`fade_quintic`. Values at or beyond either edge give exactly `0` or `1`.
-
-Like WGSL's `smoothstep`, but its first and second derivatives are zero at
-both edges, so it joins the constant regions more smoothly.
-
-`edge0` may be larger than `edge1`; the result still runs from `0` at
-`edge0` to `1` at `edge1`.
-
-Requires `edge0` to differ from `edge1` in every component.
-
-<div class="nibe-variants" data-family="smootherstep" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-smootherstep_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_f32">
-
-#### `nibe_gpu::math::interpolation::smootherstep_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L908" title="View smootherstep_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smootherstep_f32(edge0: f32, edge1: f32, x: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec2f">
-
-#### `nibe_gpu::math::interpolation::smootherstep_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L928" title="View smootherstep_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smootherstep_vec2f(edge0: vec2f, edge1: vec2f, x: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec3f">
-
-#### `nibe_gpu::math::interpolation::smootherstep_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L948" title="View smootherstep_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smootherstep_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec4f">
-
-#### `nibe_gpu::math::interpolation::smootherstep_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L968" title="View smootherstep_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smootherstep_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
-<div id="math-interpolation--fn-family-smoothstep_or_step"></div>
-
-### smoothstep_or_step
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L992" title="View the first implementation of smoothstep_or_step on GitHub">Source</a></p>
-
-Returns WGSL's `smoothstep` curve from `0` at `edge0` to `1` at `edge1`, or a
-hard step at `edge0` when the edges are equal.
-
-When the edges differ, the result is `3t^2 - 2t^3` with
-`t = (x - edge0) / (edge1 - edge0)` clamped to [0, 1], as WGSL's
-`smoothstep` computes it. Values at or beyond either edge give exactly `0`
-or `1`. `edge0` may be larger than `edge1`; the result still runs from `0`
-at `edge0` to `1` at `edge1`, so it falls as `x` grows.
-
-When the edges are equal, the result is `step(edge0, x)`: `0` for
-`x < edge0` and `1` for `x >= edge0`. Use this function when a computed
-transition width can shrink to zero, where WGSL's `smoothstep` gives an
-indeterminate result.
-
-Follows WGSL `f32` evaluation. Inside the edges the division is within
-2.5 ULP, which the curve scales by at most its largest slope, `1.5`.
-
-<div class="nibe-variants" data-family="smoothstep_or_step" data-axes="type">
-
-<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_f32">
-
-#### `nibe_gpu::math::interpolation::smoothstep_or_step_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L992" title="View smoothstep_or_step_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
-```
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec2f">
-
-#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec2f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1021" title="View smoothstep_or_step_vec2f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smoothstep_or_step_vec2f(edge0: vec2f, edge1: vec2f, x: vec2f) -> vec2f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec3f">
-
-#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec3f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1050" title="View smoothstep_or_step_vec3f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smoothstep_or_step_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
-```
-
-Works on each component separately.
-
-</div>
-
-<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec4f">
-
-#### `nibe_gpu::math::interpolation::smoothstep_or_step_vec4f`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L1079" title="View smoothstep_or_step_vec4f on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn smoothstep_or_step_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
-```
-
-Works on each component separately.
-
-</div>
-
-</div>
-
 <div id="math-interpolation--fn-family-trilinear"></div>
 
 ### trilinear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L338" title="View the first implementation of trilinear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L306" title="View the first implementation of trilinear on GitHub">Source</a></p>
 
 Returns the [trilinear](https://en.wikipedia.org/wiki/Trilinear_interpolation) blend of eight corner values at `t` in the unit cube.
 
@@ -9555,7 +6575,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::trilinear_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L338" title="View trilinear_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L306" title="View trilinear_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9568,7 +6588,7 @@ public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c
 
 #### `nibe_gpu::math::interpolation::trilinear_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L382" title="View trilinear_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L350" title="View trilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9584,7 +6604,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::trilinear_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L426" title="View trilinear_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L394" title="View trilinear_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9600,7 +6620,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::trilinear_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L470" title="View trilinear_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L438" title="View trilinear_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9609,6 +6629,651 @@ public fn trilinear_vec4f(c000: vec4f, c100: vec4f, c010: vec4f, c110: vec4f, c0
 
 Each component blends the matching components of the corners, with the same
 `t` for every component.
+
+</div>
+
+</div>
+
+## Module `math/smoothing`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/smoothing.wesl.j2" title="View the template src/shaders/math/smoothing.wesl.j2 on GitHub">Source</a></p>
+
+Smooth ramps and steps for noise, transitions and drawing.
+
+- `fade_cubic` and `fade_quintic` are unclamped smooth ramps, with their
+  first and second derivatives.
+- `smootherstep` is a clamped `fade_quintic` between two edges, smoother
+  than WGSL's `smoothstep` at the edges.
+- `smoothstep_or_step` follows WGSL's `smoothstep` curve between two edges,
+  and becomes a hard step when the two edges are equal.
+
+Both step functions accept reversed ranges, where the first edge is the
+larger. Vector variants work component by component.
+
+<div id="math-smoothing--fn-family-fade_cubic"></div>
+
+### fade_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L35" title="View the first implementation of fade_cubic on GitHub">Source</a></p>
+
+Returns the cubic fade `3t^2 - 2t^3` of `t`: `0` at `0`, `1` at `1`, with
+zero slope at both ends.
+
+For a clamped version between two edges, use WGSL's `smoothstep`.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_cubic" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_f32">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L35" title="View fade_cubic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L130" title="View fade_cubic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L235" title="View fade_cubic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L340" title="View fade_cubic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-fade_cubic_derivative"></div>
+
+### fade_cubic_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L49" title="View the first implementation of fade_cubic_derivative on GitHub">Source</a></p>
+
+Returns the first derivative of `fade_cubic` at `t`: `6t(1 - t)`.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_cubic_derivative" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_derivative_f32">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L49" title="View fade_cubic_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_derivative_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_derivative_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L146" title="View fade_cubic_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_derivative_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_derivative_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L251" title="View fade_cubic_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_derivative_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_derivative_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L356" title="View fade_cubic_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_derivative_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-fade_cubic_second_derivative"></div>
+
+### fade_cubic_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L65" title="View the first implementation of fade_cubic_second_derivative on GitHub">Source</a></p>
+
+Returns the second derivative of `fade_cubic` at `t`: `6 - 12t`.
+It is `6` at `0` and `-6` at `1`, so `fade_cubic` is not smooth to the second
+derivative where it joins constant values.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_cubic_second_derivative" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_second_derivative_f32">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_second_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L65" title="View fade_cubic_second_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_second_derivative_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L164" title="View fade_cubic_second_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_second_derivative_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L269" title="View fade_cubic_second_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_second_derivative_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_cubic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_cubic_second_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L374" title="View fade_cubic_second_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_cubic_second_derivative_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-fade_quintic"></div>
+
+### fade_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L82" title="View the first implementation of fade_quintic on GitHub">Source</a></p>
+
+Returns the quintic fade `6t^5 - 15t^4 + 10t^3` of `t`: `0` at `0`, `1` at
+`1`, with zero first and second derivatives at both ends.
+
+For a clamped version between two edges, use `smootherstep`.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_quintic" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_f32">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L82" title="View fade_quintic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L183" title="View fade_quintic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L288" title="View fade_quintic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L393" title="View fade_quintic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-fade_quintic_derivative"></div>
+
+### fade_quintic_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L96" title="View the first implementation of fade_quintic_derivative on GitHub">Source</a></p>
+
+Returns the first derivative of `fade_quintic` at `t`: `30t^2(t - 1)^2`.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_quintic_derivative" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_derivative_f32">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L96" title="View fade_quintic_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_derivative_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_derivative_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L199" title="View fade_quintic_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_derivative_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_derivative_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L304" title="View fade_quintic_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_derivative_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_derivative_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L409" title="View fade_quintic_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_derivative_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-fade_quintic_second_derivative"></div>
+
+### fade_quintic_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L111" title="View the first implementation of fade_quintic_second_derivative on GitHub">Source</a></p>
+
+Returns the second derivative of `fade_quintic` at `t`:
+`60t(t - 1)(2t - 1)`. It is `0` at `0` and at `1`.
+
+Does not clamp: outside [0, 1] the polynomial continues. Requires
+`|t| <= 2^24`, so that every intermediate stays finite.
+
+Results at `t = 0` and `t = 1` are exact. Elsewhere, expect a few ULP of
+rounding error relative to the polynomial's largest term.
+
+<div class="nibe-variants" data-family="fade_quintic_second_derivative" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_second_derivative_f32">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_second_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L111" title="View fade_quintic_second_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_second_derivative_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec2f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L216" title="View fade_quintic_second_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_second_derivative_vec2f(t: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec3f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L321" title="View fade_quintic_second_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_second_derivative_vec3f(t: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-fade_quintic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec4f">
+
+#### `nibe_gpu::math::smoothing::fade_quintic_second_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L426" title="View fade_quintic_second_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fade_quintic_second_derivative_vec4f(t: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-smootherstep"></div>
+
+### smootherstep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L443" title="View the first implementation of smootherstep on GitHub">Source</a></p>
+
+Returns a smooth step from `0` at `edge0` to `1` at `edge1`, following
+`fade_quintic`. Values at or beyond either edge give exactly `0` or `1`.
+
+Like WGSL's `smoothstep`, but its first and second derivatives are zero at
+both edges, so it joins the constant regions more smoothly.
+
+`edge0` may be larger than `edge1`; the result still runs from `0` at
+`edge0` to `1` at `edge1`.
+
+Requires `edge0` to differ from `edge1` in every component.
+
+<div class="nibe-variants" data-family="smootherstep" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-smootherstep_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::smootherstep_f32">
+
+#### `nibe_gpu::math::smoothing::smootherstep_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L443" title="View smootherstep_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smootherstep_f32(edge0: f32, edge1: f32, x: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smootherstep_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::smootherstep_vec2f">
+
+#### `nibe_gpu::math::smoothing::smootherstep_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L463" title="View smootherstep_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smootherstep_vec2f(edge0: vec2f, edge1: vec2f, x: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smootherstep_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::smootherstep_vec3f">
+
+#### `nibe_gpu::math::smoothing::smootherstep_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L483" title="View smootherstep_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smootherstep_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smootherstep_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::smootherstep_vec4f">
+
+#### `nibe_gpu::math::smoothing::smootherstep_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L503" title="View smootherstep_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smootherstep_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="math-smoothing--fn-family-smoothstep_or_step"></div>
+
+### smoothstep_or_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L527" title="View the first implementation of smoothstep_or_step on GitHub">Source</a></p>
+
+Returns WGSL's `smoothstep` curve from `0` at `edge0` to `1` at `edge1`, or a
+hard step at `edge0` when the edges are equal.
+
+When the edges differ, the result is `3t^2 - 2t^3` with
+`t = (x - edge0) / (edge1 - edge0)` clamped to [0, 1], as WGSL's
+`smoothstep` computes it. Values at or beyond either edge give exactly `0`
+or `1`. `edge0` may be larger than `edge1`; the result still runs from `0`
+at `edge0` to `1` at `edge1`, so it falls as `x` grows.
+
+When the edges are equal, the result is `step(edge0, x)`: `0` for
+`x < edge0` and `1` for `x >= edge0`. Use this function when a computed
+transition width can shrink to zero, where WGSL's `smoothstep` gives an
+indeterminate result.
+
+Follows WGSL `f32` evaluation. Inside the edges the division is within
+2.5 ULP, which the curve scales by at most its largest slope, `1.5`.
+
+<div class="nibe-variants" data-family="smoothstep_or_step" data-axes="type">
+
+<div class="nibe-variant" id="math-smoothing--fn-smoothstep_or_step_f32" data-type="f32" data-qualified-name="nibe_gpu::math::smoothing::smoothstep_or_step_f32">
+
+#### `nibe_gpu::math::smoothing::smoothstep_or_step_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L527" title="View smoothstep_or_step_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smoothstep_or_step_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::smoothing::smoothstep_or_step_vec2f">
+
+#### `nibe_gpu::math::smoothing::smoothstep_or_step_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L556" title="View smoothstep_or_step_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec2f(edge0: vec2f, edge1: vec2f, x: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smoothstep_or_step_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::smoothing::smoothstep_or_step_vec3f">
+
+#### `nibe_gpu::math::smoothing::smoothstep_or_step_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L585" title="View smoothstep_or_step_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec3f(edge0: vec3f, edge1: vec3f, x: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="math-smoothing--fn-smoothstep_or_step_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::smoothing::smoothstep_or_step_vec4f">
+
+#### `nibe_gpu::math::smoothing::smoothstep_or_step_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/smoothing.wesl#L614" title="View smoothstep_or_step_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn smoothstep_or_step_vec4f(edge0: vec4f, edge1: vec4f, x: vec4f) -> vec4f
+```
+
+Works on each component separately.
 
 </div>
 

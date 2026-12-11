@@ -6,7 +6,7 @@ Library review status and notes. Add detailed findings and follow-up items below
 
 | Domain | Review | Notes |
 |---|:---:|---|
-| Animation |  |  |
+| [Animation](../lib/animation.md) |  |  |
 | Atomic |  |  |
 | [Bits](../lib/bits.md) | 👀 |  |
 | [Collections](../lib/collections.md) | 👀 |  |
