@@ -19,13 +19,12 @@ samples drawn here.
 
 ### exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L233" title="View the first implementation of exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L220" title="View the first implementation of exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`: the waiting time
 until an event that happens at `rate` events per unit of time.
 
-Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-finite `f32`.
+Requires a positive `rate` in each component.
 
 The mean of the distribution is `1 / rate`. Some libraries describe the
 distribution by this mean, calling it the scale.
@@ -50,7 +49,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L233" title="View exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L220" title="View exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -63,7 +62,7 @@ public fn exponential_f32(bits: u32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L498" title="View exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L475" title="View exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -78,7 +77,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L776" title="View exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L743" title="View exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -93,7 +92,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1054" title="View exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1011" title="View exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -108,7 +107,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 ### exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L296" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L277" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function of the exponential
 distribution at `x`: the probability that a value drawn with `exponential`
@@ -118,10 +117,7 @@ In a participating medium, this is the probability that a ray interacts
 within distance `x`. The probability that it travels farther, the
 transmittance, is `exp(-rate * x)`.
 
-Requires, per component:
-
-- `x >= 0` and `rate > 0`.
-- `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+Requires `x >= 0` and `rate > 0` in each component.
 
 Results:
 
@@ -144,7 +140,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L296" title="View exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L277" title="View exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -157,7 +153,7 @@ public fn exponential_cdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L565" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L536" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -172,7 +168,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L843" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L804" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -187,7 +183,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1121" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1072" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -202,7 +198,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 ### exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L262" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L246" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density of the exponential distribution at `x`,
 which is $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$.
@@ -211,10 +207,7 @@ This is the density of the values `exponential` returns for the same
 `rate`. In a participating medium, `rate` is the extinction coefficient and
 `x` a distance along the ray.
 
-Requires, per component:
-
-- `x >= 0` and `rate > 0`.
-- `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+Requires `x >= 0` and `rate > 0` in each component.
 
 Results:
 
@@ -233,7 +226,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L262" title="View exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L246" title="View exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -246,7 +239,7 @@ public fn exponential_pdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L529" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L503" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -261,7 +254,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L807" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L771" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -276,7 +269,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1085" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1039" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -291,7 +284,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 ### normal_pair
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L172" title="View the first implementation of normal_pair on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L160" title="View the first implementation of normal_pair on GitHub">Source</a></p>
 
 Returns two independent standard normal values (mean `0.0`, standard deviation
 `1.0`) chosen by the two words of `bits`.
@@ -312,7 +305,7 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 
 #### `nibe_gpu::rand::distribution::normal_pair_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L172" title="View normal_pair_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L160" title="View normal_pair_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -325,7 +318,7 @@ public fn normal_pair_vec2f(bits: vec2u) -> vec2f
 
 ### truncated_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L343" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L323" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`, limited to
 the range from `0` to `limit`: the waiting time until an event that happens
@@ -342,7 +335,6 @@ distance to the far side, so that no sample is wasted beyond it.
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 - `rate * limit` at least 2^-60.
 
 Results:
@@ -374,7 +366,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L343" title="View truncated_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L323" title="View truncated_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -387,7 +379,7 @@ public fn truncated_exponential_f32(bits: u32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L615" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L585" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -403,7 +395,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L893" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L853" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -419,7 +411,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1171" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1121" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -435,7 +427,7 @@ and `limit`.
 
 ### truncated_exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L440" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L418" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function at `x` of the values
 `truncated_exponential` returns for the same `rate` and `limit`: the
@@ -448,7 +440,6 @@ $`p = (bits + 0.5) / 2^{32}`$, this function returns about `p`.
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 - `rate * limit` at least 2^-60.
 - `x` from `0` to `limit`.
 
@@ -473,7 +464,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L440" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L418" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -486,7 +477,7 @@ public fn truncated_exponential_cdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L718" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L686" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -502,7 +493,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L996" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L954" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -518,7 +509,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1274" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1222" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -534,7 +525,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 ### truncated_exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L403" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L382" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density at `x` of the values `truncated_exponential`
 returns for the same `rate` and `limit`, which is
@@ -543,7 +534,6 @@ $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x} / (1 - e^{-\mathit{rate} \cdot 
 Requires, per component:
 
 - `rate > 0` and `limit > 0`.
-- `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 - `rate * limit` at least 2^-60.
 - `x` from `0` to `limit`. The density is zero outside that range, but
   this function does not return zero there.
@@ -573,7 +563,7 @@ of their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L403" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L382" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -586,7 +576,7 @@ public fn truncated_exponential_pdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L678" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L647" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -602,7 +592,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L956" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L915" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -618,7 +608,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1234" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1183" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -634,14 +624,11 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 ### uniform_range
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L54" title="View the first implementation of uniform_range on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L51" title="View the first implementation of uniform_range on GitHub">Source</a></p>
 
 Returns a value chosen by `bits`, spread evenly from `low` to `high`.
 
-Requires, per component:
-
-- `low <= high`.
-- `low`, `high` and `high - low` are finite.
+Requires `low <= high` in each component.
 
 Results:
 
@@ -663,7 +650,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::uniform_range_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L54" title="View uniform_range_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L51" title="View uniform_range_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -676,7 +663,7 @@ public fn uniform_range_f32(bits: u32, low: f32, high: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L86" title="View uniform_range_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L80" title="View uniform_range_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -691,7 +678,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L118" title="View uniform_range_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L109" title="View uniform_range_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -706,7 +693,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L150" title="View uniform_range_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L138" title="View uniform_range_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1213,7 +1200,7 @@ fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
 
 ### categorical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L219" title="View the first implementation of categorical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L211" title="View the first implementation of categorical on GitHub">Source</a></p>
 
 Returns a category chosen by `u` with chance proportional to its weight:
 category `k` with chance `weights[k] / sum(weights)`.
@@ -1238,7 +1225,7 @@ To choose with one draw per category, use `categorical_conditional`.
 
 #### `nibe_gpu::rand::sample::categorical_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L219" title="View categorical_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L211" title="View categorical_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1251,7 +1238,7 @@ public fn categorical_vec2f(u: f32, weights: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L274" title="View categorical_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L266" title="View categorical_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1264,7 +1251,7 @@ public fn categorical_vec3f(u: f32, weights: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L339" title="View categorical_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L331" title="View categorical_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1277,7 +1264,7 @@ public fn categorical_vec4f(u: f32, weights: vec4f) -> u32
 
 ### categorical_conditional
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L412" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L404" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
 
 Returns the first category `k` with `u[k] < conditional[k]`, or the number of
 categories (the vector's length) if none qualifies.
@@ -1300,7 +1287,7 @@ per category.
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L412" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L404" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1313,7 +1300,7 @@ public fn categorical_conditional_vec2f(u: vec2f, conditional: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L443" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L435" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1326,7 +1313,7 @@ public fn categorical_conditional_vec3f(u: vec3f, conditional: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L478" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L470" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1339,7 +1326,7 @@ public fn categorical_conditional_vec4f(u: vec4f, conditional: vec4f) -> u32
 
 ### disk_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L135" title="View the first implementation of disk_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L127" title="View the first implementation of disk_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the unit disk, chosen by `u`.
 
@@ -1358,7 +1345,7 @@ spread or stratified inputs, such as `r2_vec2f`, stay evenly spread.
 
 #### `nibe_gpu::rand::sample::disk_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L135" title="View disk_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L127" title="View disk_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1371,7 +1358,7 @@ public fn disk_point_vec2f(u: vec2f) -> vec2f
 
 ### sphere_direction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L170" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L162" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
 
 Returns a direction spread evenly over the unit sphere, chosen by `u`.
 
@@ -1391,7 +1378,7 @@ Pass `u` with both components in [0, 1].
 
 #### `nibe_gpu::rand::sample::sphere_direction_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L170" title="View sphere_direction_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L162" title="View sphere_direction_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1404,7 +1391,7 @@ public fn sphere_direction_vec3f(u: vec2f) -> vec3f
 
 ### stratified
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L196" title="View the first implementation of stratified on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L188" title="View the first implementation of stratified on GitHub">Source</a></p>
 
 Returns `(index + u) / count`: a value in slice `index` of [0, 1) cut into
 `count` equal slices, placed within the slice by `u`.
@@ -1427,7 +1414,7 @@ To rotate the whole set, add an offset in turns and take `fract`.
 
 #### `nibe_gpu::rand::sample::stratified_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L196" title="View stratified_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L188" title="View stratified_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1440,7 +1427,7 @@ public fn stratified_f32(index: u32, count: u32, u: f32) -> f32
 
 ### triangle_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L102" title="View the first implementation of triangle_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L98" title="View the first implementation of triangle_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 chosen by `u`.
@@ -1448,17 +1435,13 @@ chosen by `u`.
 Uses `triangle_weights_vec3f(u)` as barycentric weights, with the same range
 for `u` and the same corners. The point lies in the triangle up to rounding.
 
-Requires corners within the domain of `barycentric_interpolate` in
-`nibe_gpu::geom::barycentric`: the weighted corners and their sum must stay within
-the finite `f32` range.
-
 <div class="nibe-variants" data-family="triangle_point" data-axes="type">
 
 <div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec2f">
 
 #### `nibe_gpu::rand::sample::triangle_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L102" title="View triangle_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L98" title="View triangle_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1471,7 +1454,7 @@ public fn triangle_point_vec2f(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 #### `nibe_gpu::rand::sample::triangle_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L118" title="View triangle_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L110" title="View triangle_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

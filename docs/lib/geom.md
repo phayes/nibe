@@ -92,13 +92,11 @@ stay within the finite `f32` range, which a point far from a nearly degenerate t
 
 ### barycentric_interpolate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L126" title="View the first implementation of barycentric_interpolate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L124" title="View the first implementation of barycentric_interpolate on GitHub">Source</a></p>
 
 Returns `wa * a + wb * b + wc * c`, the value at barycentric coordinates
 `weights = (wa, wb, wc)` of a quantity that takes the values `a`, `b` and
 `c` at the triangle's corners.
-
-Requires results and intermediate products within the finite `f32` range.
 
 <div class="nibe-variants" data-family="barycentric_interpolate" data-axes="type">
 
@@ -106,7 +104,7 @@ Requires results and intermediate products within the finite `f32` range.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L126" title="View barycentric_interpolate_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L124" title="View barycentric_interpolate_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -119,7 +117,7 @@ public fn barycentric_interpolate_f32(weights: vec3f, a: f32, b: f32, c: f32) ->
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L140" title="View barycentric_interpolate_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L136" title="View barycentric_interpolate_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -134,7 +132,7 @@ Works on each component separately.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L155" title="View barycentric_interpolate_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L149" title="View barycentric_interpolate_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -149,7 +147,7 @@ Works on each component separately.
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L170" title="View barycentric_interpolate_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L162" title="View barycentric_interpolate_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -200,7 +198,7 @@ public fn point_in_triangle_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> boo
 
 ### triangle_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L208" title="View the first implementation of triangle_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L200" title="View the first implementation of triangle_gradient on GitHub">Source</a></p>
 
 Returns the [gradient](https://en.wikipedia.org/wiki/Gradient) of the plane through the points `a`, `b` and `c` with
 heights `heights.x`, `heights.y` and `heights.z`: the change in height per
@@ -219,7 +217,7 @@ triangles can exceed.
 
 #### `nibe_gpu::geom::barycentric::triangle_gradient_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L208" title="View triangle_gradient_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L200" title="View triangle_gradient_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -232,7 +230,7 @@ public fn triangle_gradient_vec2f(a: vec2f, b: vec2f, c: vec2f, heights: vec3f) 
 
 ### triangle_height
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L188" title="View the first implementation of triangle_height on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L180" title="View the first implementation of triangle_height on GitHub">Source</a></p>
 
 Returns the height at `p` of the plane through the points `a`, `b` and `c`
 with heights `heights.x`, `heights.y` and `heights.z`.
@@ -251,7 +249,7 @@ weights, within the finite `f32` range.
 
 #### `nibe_gpu::geom::barycentric::triangle_height_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L188" title="View triangle_height_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L180" title="View triangle_height_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3297,7 +3295,7 @@ public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f
 
 ### plane_project_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L243" title="View the first implementation of plane_project_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L240" title="View the first implementation of plane_project_point on GitHub">Source</a></p>
 
 Returns the closest point on `plane` when the plane has a unit normal.
 Moves `point` along the normal by the negative of its signed distance.
@@ -3317,7 +3315,7 @@ The result's error comes mostly from the signed distance; see
 
 #### `nibe_gpu::geom::plane::plane_project_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L243" title="View plane_project_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L240" title="View plane_project_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3330,7 +3328,7 @@ public fn plane_project_point_vec3f(plane: Plane_vec3f, point: vec3f) -> vec3f
 
 ### plane_ray_interval
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L271" title="View the first implementation of plane_ray_interval on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L268" title="View the first implementation of plane_ray_interval on GitHub">Source</a></p>
 
 Returns the range of `t` values where the ray `origin + t * direction`
 meets `plane`, limited to `t_min <= t <= t_max`. The parameter `t` measures
@@ -3360,7 +3358,7 @@ normal needs unit length.
 
 #### `nibe_gpu::geom::plane::plane_ray_interval_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L271" title="View plane_ray_interval_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L268" title="View plane_ray_interval_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3407,7 +3405,7 @@ public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32
 
 ### plane_to_local
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L218" title="View the first implementation of plane_to_local on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L215" title="View the first implementation of plane_to_local on GitHub">Source</a></p>
 
 Returns `plane` expressed in an object's own coordinates, where a local
 point `p` sits at `linear * p + translation` in the plane's coordinates.
@@ -3445,9 +3443,6 @@ A frustum from `frustum_from_matrix_vec3f(clip_from_world * world_from_local)`
 in `nibe_gpu::geom::frustum` also has local planes, but normalized in local
 units, so under non-uniform scale its values differ from this function's.
 
-Requires entries of `linear` and components of `plane.normal`,
-`plane.offset` and `translation` no larger than $`2^{62}`$, about 4.6e18,
-in magnitude, so that products of two of them and their sums stay finite.
 Each result component has a rounding error of a few ULP (steps between
 representable values) of the sum of the magnitudes of its terms.
 
@@ -3457,7 +3452,7 @@ representable values) of the sum of the magnitudes of its terms.
 
 #### `nibe_gpu::geom::plane::plane_to_local_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L218" title="View plane_to_local_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L215" title="View plane_to_local_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

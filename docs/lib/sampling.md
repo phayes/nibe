@@ -2458,7 +2458,7 @@ is not a lower bound on the returned weights.
   including zero components.
 - `exponent` must be from `0` to `64`. Larger values sharpen transitions;
   `0` gives equal weights. Try values from `2` to `8` to start.
-- `min_weight` must be from `0` to $`2^{60}`$. A positive value keeps
+- `min_weight` must be nonnegative. A positive value keeps
   every view in the blend and softens transitions at large exponents.
   With `0`, some returned weights can be zero.
 

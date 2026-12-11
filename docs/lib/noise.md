@@ -152,7 +152,7 @@ Fields:
 The same as `cellular_noise_split` at `split_from(position)`, with the same
 limits on `jitter`.
 
-Requires finite `position` with every component above the `i32` minimum
+Requires `position` with every component above the `i32` minimum
 plus one and below the `i32` maximum. Detail fades far from the origin, as
 `f32` spacing grows: at 2^16 the position is already rounded to 2^-7 of a
 cell. Use the split version there.
@@ -337,7 +337,7 @@ of `0` gives the same noise as `fbm_gradient_split`, up to rounding.
 count as 24. `gain` is the amplitude of each octave relative to the one
 before, from `0` to `1`. It sets the Hurst exponent `H` by
 `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
-`erosion` is the strength of the damping, from `0` to 2^90.
+`erosion` is the strength of the damping and must be nonnegative.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -384,7 +384,7 @@ damping's own rate of change, from each octave's second derivatives.
 count as 24. `gain` is the amplitude of each octave relative to the one
 before, from `0` to `1`. It sets the Hurst exponent `H` by
 `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
-`erosion` is the strength of the damping, from `0` to 2^90.
+`erosion` is the strength of the damping and must be nonnegative.
 
 Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 where `n` is the number of octaves summed, so every octave's cells stay in
@@ -424,7 +424,7 @@ Requires, where `n` is the number of octaves summed:
 - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
   the noise;
 - `lacunarity^(n - 1)` at most 2^30;
-- finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+- `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
   every octave's position is within `gradient_noise`'s domain.
 
 Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -498,7 +498,7 @@ Requires, where `n` is the number of octaves summed:
 - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
   the noise;
 - `lacunarity^(n - 1)` at most 2^30;
-- finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+- `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
   every octave's position is within `gradient_noise`'s domain.
 
 Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -1012,7 +1012,7 @@ rounding.
 
 ### warp_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1281" title="View the first implementation of warp_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1280" title="View the first implementation of warp_gradient_split on GitHub">Source</a></p>
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
@@ -1025,7 +1025,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1281" title="View warp_gradient_split_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1280" title="View warp_gradient_split_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1046,8 +1046,7 @@ samples are unrelated. `strength` is in cells: each displacement is at most
 in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-  2^20;
+- `|strength|` at most 2^20;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1059,7 +1058,7 @@ Requires, where `n` is the number of octaves summed:
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1385" title="View warp_gradient_split_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1382" title="View warp_gradient_split_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1080,8 +1079,7 @@ each displacement is at most `0.8660 * |strength|`. The result is at most
 `sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
-  `|strength|` at most 2^20;
+- `|strength|` at most 2^20;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
@@ -1093,7 +1091,7 @@ Requires, where `n` is the number of octaves summed:
 
 ### warp_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1332" title="View the first implementation of warp_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1330" title="View the first implementation of warp_gradient_split_grad on GitHub">Source</a></p>
 
 The value is the same as `warp_gradient_split` gives, up to rounding. The
 gradient is the full analytic derivative per cell of `p`, by the chain
@@ -1110,7 +1108,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1332" title="View warp_gradient_split_grad_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1330" title="View warp_gradient_split_grad_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1130,8 +1128,7 @@ samples are unrelated. `strength` is in cells: each displacement is at most
 in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-  2^20;
+- `|strength|` at most 2^20;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1143,7 +1140,7 @@ Requires, where `n` is the number of octaves summed:
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1438" title="View warp_gradient_split_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1434" title="View warp_gradient_split_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1163,8 +1160,7 @@ each displacement is at most `0.8660 * |strength|`. The result is at most
 `sqrt(3) / 2`, about `0.8660`, in magnitude, up to rounding.
 
 Requires, where `n` is the number of octaves summed:
-- finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
-  `|strength|` at most 2^20;
+- `|strength|` at most 2^20;
 - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
@@ -1225,7 +1221,7 @@ The same position and seed give the same result on every device, up to
 
 The same as `gradient_noise_split` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -1270,7 +1266,7 @@ Returns 3D gradient noise at `position` for `seed`.
 
 The same as `gradient_noise_split_grad` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -1320,7 +1316,7 @@ Returns the second derivatives of 2D gradient noise at `position` for
 
 The same as `gradient_noise_split_hessian` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -1349,7 +1345,7 @@ public fn gradient_noise_hessian_vec2f(position: vec2f, seed: u32) -> vec3f
 The same as `gradient_noise_periodic_split` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -1397,7 +1393,7 @@ every `period` units along each axis.
 The same as `gradient_noise_periodic_split_grad` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -1756,7 +1752,7 @@ public fn simplex_noise_vec2f(position: vec2f, seed: u32) -> f32
 
 Returns 2D simplex noise at `position` for `seed`.
 
-Requires finite `position` with every component at most 2^21 in magnitude.
+Requires `position` with every component at most 2^21 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -1775,7 +1771,7 @@ public fn simplex_noise_vec3f(position: vec3f, seed: u32) -> f32
 
 Returns 3D simplex noise at `position` for `seed`.
 
-Requires finite `position` with every component at most 2^21 in magnitude.
+Requires `position` with every component at most 2^21 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -1794,7 +1790,7 @@ public fn simplex_noise_vec4f(position: vec4f, seed: u32) -> f32
 
 Returns 4D simplex noise at `position` for `seed`.
 
-Requires finite `position` with every component at most 2^20 in magnitude.
+Requires `position` with every component at most 2^20 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -1825,7 +1821,7 @@ gradient: `(value, d/dx, d/dy)`.
 The value is the same as `simplex_noise` gives, up to rounding. The gradient
 is the rate of change per unit of `position`, along each axis.
 
-Requires finite `position` with every component at most 2^21 in magnitude.
+Requires `position` with every component at most 2^21 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -1848,7 +1844,7 @@ gradient: `(value, d/dx, d/dy, d/dz)`.
 The value is the same as `simplex_noise` gives, up to rounding. The gradient
 is the rate of change per unit of `position`, along each axis.
 
-Requires finite `position` with every component at most 2^21 in magnitude.
+Requires `position` with every component at most 2^21 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -1869,7 +1865,7 @@ Returns 4D simplex noise at `position` for `seed`, with its gradient.
 
 The value is the same as `simplex_noise` gives, up to rounding.
 
-Requires finite `position` with every component at most 2^20 in magnitude.
+Requires `position` with every component at most 2^20 in magnitude.
 Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 position is already rounded to 2^-7 of a cell.
 
@@ -2027,7 +2023,7 @@ public fn split_double_vec3f(split: Split_vec3f) -> Split_vec3f
 
 Returns `position` as a split coordinate.
 
-Requires finite `position` whose floor is in the `i32` range and below the
+Requires `position` whose floor is in the `i32` range and below the
 `i32` maximum in every component. The position `cell + fraction` is within
 2^-23 of `position`, as `split_from_parts` describes.
 
@@ -2073,7 +2069,7 @@ Returns the split coordinate `cell + offset`, with `offset` of any size or
 sign: its whole part moves to the cell and the rest becomes the fraction.
 
 Requires, in every component:
-- finite `offset` whose floor is itself in the `i32` range;
+- `offset` whose floor is itself in the `i32` range;
 - `cell + floor(offset)` from the `i32` minimum to one below the `i32`
   maximum, so a carry of one more cell still fits.
 
@@ -2202,7 +2198,7 @@ public fn split_to_vec3f(split: Split_vec3f) -> vec3f
 Returns `split` moved by `offset`.
 
 Requires, in every component:
-- finite `offset` whose floor is itself in the `i32` range;
+- `offset` whose floor is itself in the `i32` range;
 - `split.cell + floor(offset)` from the `i32` minimum to one below the
   `i32` maximum, so a carry of one more cell still fits.
 
@@ -2298,7 +2294,7 @@ Returns 1D value noise at `position` for `seed`.
 The result is from `-1` to below `1`, up to rounding, and equals the lattice
 value at each lattice point. It has continuous first and second derivatives.
 
-Requires finite `position` above the `i32` minimum and below the `i32`
+Requires `position` above the `i32` minimum and below the `i32`
 maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 the position is already rounded to 2^-7 of a cell.
 
@@ -2319,7 +2315,7 @@ Returns 2D value noise at `position` for `seed`.
 
 The same as `value_noise_split` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2341,7 +2337,7 @@ Returns 3D value noise at `position` for `seed`.
 
 The same as `value_noise_split` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2374,7 +2370,7 @@ The value is the same as `value_noise` gives, up to rounding. The
 derivative is the rate of change per cell, and is zero at lattice points.
 For noise sampled at `position * k`, multiply the derivative by `k`.
 
-Requires finite `position` above the `i32` minimum and below the `i32`
+Requires `position` above the `i32` minimum and below the `i32`
 maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 the position is already rounded to 2^-7 of a cell.
 
@@ -2396,7 +2392,7 @@ Returns 2D value noise at `position` for `seed`, with its gradient:
 
 The same as `value_noise_split_grad` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2419,7 +2415,7 @@ Returns 3D value noise at `position` for `seed`, with its gradient:
 
 The same as `value_noise_split_grad` at `split_from(position)`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2459,7 +2455,7 @@ value at each lattice point. It has continuous first and second derivatives.
 
 Requires `period` to be at least `1`.
 
-Requires finite `position` above the `i32` minimum and below the `i32`
+Requires `position` above the `i32` minimum and below the `i32`
 maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 the position is already rounded to 2^-7 of a cell.
 
@@ -2482,7 +2478,7 @@ Returns 2D value noise at `position` for `seed`, repeating every
 The same as `value_noise_periodic_split` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2506,7 +2502,7 @@ Returns 3D value noise at `position` for `seed`, repeating every
 The same as `value_noise_periodic_split` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2541,7 +2537,7 @@ For noise sampled at `position * k`, multiply the derivative by `k`.
 
 Requires `period` to be at least `1`.
 
-Requires finite `position` above the `i32` minimum and below the `i32`
+Requires `position` above the `i32` minimum and below the `i32`
 maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 the position is already rounded to 2^-7 of a cell.
 
@@ -2564,7 +2560,7 @@ Returns 2D value noise at `position` for `seed`, repeating every
 The same as `value_noise_periodic_split_grad` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.
@@ -2588,7 +2584,7 @@ Returns 3D value noise at `position` for `seed`, repeating every
 The same as `value_noise_periodic_split_grad` at `split_from(position)`.
 Requires every `period` component to be at least `1`.
 
-Requires finite `position` with every component above the `i32` minimum and
+Requires `position` with every component above the `i32` minimum and
 below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 split version there.

@@ -521,7 +521,7 @@ fn keep_off_poles(p: vec3f, margin: f32) -> vec3f {
 
 ### cartesian_to_cylindrical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L136" title="View the first implementation of cartesian_to_cylindrical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L120" title="View the first implementation of cartesian_to_cylindrical on GitHub">Source</a></p>
 
 Returns the cylindrical coordinates `vec3f(radius, azimuth, height)` of the
 point `p`.
@@ -533,12 +533,7 @@ On the y axis, where the azimuth is undefined, the azimuth is 0. A point
 with z = 0 and a negative x has an azimuth of π or -π: a zero z may be
 treated as either sign.
 
-Requires x and z no larger than 2^63, about 9.2e18, in magnitude.
-
 The radius is within a few ULP of the exact value, and the height is exact.
-When x and z are both below 2^-63, about 1.1e-19, in magnitude, the radius
-may be 0 or inaccurate, because squares below 2^-126 may be flushed to
-zero.
 
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
@@ -556,7 +551,7 @@ is not guaranteed. See
 
 #### `nibe_gpu::transforms::coordinates::cartesian_to_cylindrical`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L136" title="View cartesian_to_cylindrical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L120" title="View cartesian_to_cylindrical on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -569,7 +564,7 @@ public fn cartesian_to_cylindrical(p: vec3f) -> vec3f
 
 ### cartesian_to_spherical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L82" title="View the first implementation of cartesian_to_spherical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L71" title="View the first implementation of cartesian_to_spherical on GitHub">Source</a></p>
 
 Returns the spherical coordinates `vec3f(radius, polar, azimuth)` of the
 point `p`.
@@ -583,19 +578,8 @@ On the y axis, where the azimuth is undefined, the azimuth is 0. A point
 with z = 0 and a negative x has an azimuth of π or -π: a zero z may be
 treated as either sign.
 
-Requires components no larger than 2^63, about 9.2e18, in magnitude.
-
 The radius is within a few ULP of the exact value. The polar angle stays
 accurate near the poles.
-
-Very small coordinates lose accuracy, because squares below 2^-126 may be
-flushed to zero:
-
-- When x and z are both below 2^-63, about 1.1e-19, in magnitude, the
-  polar angle may be 0 or π, by the sign of y, as on the y axis. It is 0
-  when y is also below 2^-126.
-- When all three components are below 2^-63 in magnitude, the radius may
-  be 0 or inaccurate.
 
 The error of each angle is at most 4096 ULP of the angle's distance to the
 nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
@@ -613,7 +597,7 @@ is not guaranteed. See
 
 #### `nibe_gpu::transforms::coordinates::cartesian_to_spherical`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L82" title="View cartesian_to_spherical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L71" title="View cartesian_to_spherical on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -626,7 +610,7 @@ public fn cartesian_to_spherical(p: vec3f) -> vec3f
 
 ### cylindrical_to_cartesian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L154" title="View the first implementation of cylindrical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L138" title="View the first implementation of cylindrical_to_cartesian on GitHub">Source</a></p>
 
 Returns the Cartesian point at the cylindrical coordinates
 `c = vec3f(radius, azimuth, height)`: `vec3f(radius * cos(azimuth), height,
@@ -649,7 +633,7 @@ which lies just above that range.
 
 #### `nibe_gpu::transforms::coordinates::cylindrical_to_cartesian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L154" title="View cylindrical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L138" title="View cylindrical_to_cartesian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -662,7 +646,7 @@ public fn cylindrical_to_cartesian(c: vec3f) -> vec3f
 
 ### spherical_to_cartesian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L105" title="View the first implementation of spherical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L94" title="View the first implementation of spherical_to_cartesian on GitHub">Source</a></p>
 
 Returns the Cartesian point at the spherical coordinates
 `s = vec3f(radius, polar, azimuth)`: `radius * vec3f(sin(polar) *
@@ -685,7 +669,7 @@ lies just above that range.
 
 #### `nibe_gpu::transforms::coordinates::spherical_to_cartesian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L105" title="View spherical_to_cartesian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L94" title="View spherical_to_cartesian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1369,7 +1353,7 @@ public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f
 
 ### quat_from_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L165" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L164" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
 
 Returns the unit quaternion of the rotation matrix `m`, with `w` at least 0.
 
@@ -1387,7 +1371,7 @@ value.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L165" title="View quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L164" title="View quat_from_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1400,7 +1384,7 @@ public fn quat_from_mat3(m: mat3x3f) -> vec4f
 
 ### quat_from_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L284" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
 
 Returns the unit quaternion of the shortest rotation that takes the unit
 vector `from_dir` to the unit vector `to_dir`.
@@ -1426,7 +1410,7 @@ every angle between them.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L284" title="View quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View quat_from_to on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1439,15 +1423,14 @@ public fn quat_from_to(from_dir: vec3f, to_dir: vec3f) -> vec4f
 
 ### quat_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L103" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L102" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
 
 Returns the inverse of `q`, its conjugate divided by its squared length, so
 that `quat_mul(q, quat_inverse(q))` is the identity.
 
 For a unit `q`, `quat_conjugate` gives the same rotation more cheaply.
 
-Requires a squared length `dot(q, q)` from 2^-126 to 2^126, about 1.2e-38
-to 8.5e37. The result is within a few ULP of the exact inverse.
+Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 
 <div class="nibe-variants" data-family="quat_inverse" data-axes="">
 
@@ -1455,7 +1438,7 @@ to 8.5e37. The result is within a few ULP of the exact inverse.
 
 #### `nibe_gpu::transforms::quaternion::quat_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L103" title="View quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L102" title="View quat_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1495,7 +1478,7 @@ public fn quat_mul(a: vec4f, b: vec4f) -> vec4f
 
 ### quat_nlerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L229" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L228" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
 
 Returns the normalized linear interpolation from `a` (at `t` = 0) to `b`
 (at `t` = 1).
@@ -1514,7 +1497,7 @@ The result is unit length, as for `quat_normalize`.
 
 #### `nibe_gpu::transforms::quaternion::quat_nlerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L229" title="View quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L228" title="View quat_nlerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1527,7 +1510,7 @@ public fn quat_nlerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 ### quat_normalize
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L113" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L112" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
 
 Returns `q` scaled to unit length, or the identity when `q` is too short to
 normalize reliably.
@@ -1542,7 +1525,7 @@ and accuracy apply.
 
 #### `nibe_gpu::transforms::quaternion::quat_normalize`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L113" title="View quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L112" title="View quat_normalize on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1555,7 +1538,7 @@ public fn quat_normalize(q: vec4f) -> vec4f
 
 ### quat_rotate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L124" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L123" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
 
 Returns `v` rotated by the unit quaternion `q`.
 
@@ -1571,7 +1554,7 @@ component is a few ULP of the length of `v`.
 
 #### `nibe_gpu::transforms::quaternion::quat_rotate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L124" title="View quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L123" title="View quat_rotate on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1584,7 +1567,7 @@ public fn quat_rotate(q: vec4f, v: vec3f) -> vec3f
 
 ### quat_slerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L254" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L253" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
 
 Returns the [spherical linear interpolation](https://en.wikipedia.org/wiki/Spherical_linear_interpolation) from `a` (at `t` = 0) to `b`
 (at `t` = 1): the rotation a fraction `t` of the way along the shortest
@@ -1609,7 +1592,7 @@ more predictable error.
 
 #### `nibe_gpu::transforms::quaternion::quat_slerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L254" title="View quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L253" title="View quat_slerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1657,7 +1640,7 @@ public fn quat_to_axis_angle(q: vec4f) -> AxisAngle
 
 ### quat_to_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L136" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L135" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
 
 Returns the rotation matrix of the unit quaternion `q`.
 
@@ -1673,7 +1656,7 @@ few ULP of 1 of the exact rotation.
 
 #### `nibe_gpu::transforms::quaternion::quat_to_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L136" title="View quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L135" title="View quat_to_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
