@@ -1,8 +1,8 @@
 // Generated from src/shaders/math/vector.wesl.j2. Do not edit.
 //! Floating-point vector length and normalization helpers.
 //!
-//! `length_squared` and `distance_squared` return a squared [Euclidean length](https://en.wikipedia.org/wiki/Norm_%28mathematics%29#Euclidean_norm) as an
-//! `f32`, avoiding the square root when only comparisons or sums are needed.
+//! `length_squared` and `distance_squared` return a squared [Euclidean length](https://en.wikipedia.org/wiki/Norm_%28mathematics%29#Euclidean_norm),
+//! avoiding the square root when only comparisons or sums are needed.
 //! `normalize_or_zero` and `normalize_or` return a unit-length vector, or a
 //! zero or caller-supplied fallback for vectors too short to normalize
 //! reliably. `angle_between` returns the angle between two vectors.
@@ -19,7 +19,7 @@ import nibe_gpu::math::float::reciprocal::div_or_f32;
 // the normalized length by at most 2^-23.
 const min_normalizable_length_squared = 1.9721522630525295e-31;
 
-/// Returns the squared Euclidean length of `value`, `dot(value, value)`, as an `f32`.
+/// Returns the squared Euclidean length of `value`, `dot(value, value)`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.
@@ -30,7 +30,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
     return dot(value, value);
 }
 
-/// Returns the squared Euclidean length of `value`, `dot(value, value)`, as an `f32`.
+/// Returns the squared Euclidean length of `value`, `dot(value, value)`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.
@@ -41,7 +41,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
     return dot(value, value);
 }
 
-/// Returns the squared Euclidean length of `value`, `dot(value, value)`, as an `f32`.
+/// Returns the squared Euclidean length of `value`, `dot(value, value)`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.
@@ -52,7 +52,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
     return dot(value, value);
 }
 
-/// Returns the squared Euclidean distance between `a` and `b` as an `f32`.
+/// Returns the squared Euclidean distance between `a` and `b`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.
@@ -64,7 +64,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
     return dot(delta, delta);
 }
 
-/// Returns the squared Euclidean distance between `a` and `b` as an `f32`.
+/// Returns the squared Euclidean distance between `a` and `b`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.
@@ -76,7 +76,7 @@ const min_normalizable_length_squared = 1.9721522630525295e-31;
     return dot(delta, delta);
 }
 
-/// Returns the squared Euclidean distance between `a` and `b` as an `f32`.
+/// Returns the squared Euclidean distance between `a` and `b`.
 ///
 /// Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 /// exactly representable, as for small integer components, the result is exact.

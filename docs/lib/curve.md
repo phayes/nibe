@@ -170,9 +170,8 @@ Quadratic and cubic [Bézier curves](https://en.wikipedia.org/wiki/B%C3%A9zier_c
 subdivision, and a quick length estimate.
 
 A curve is a struct of control points, `QuadraticBezier` (three) or
-`CubicBezier` (four), for `f32` and 2D, 3D, and 4D vectors. The parameter
-`t` runs from 0 at the first control point to 1 at the last. Derivatives are
-with respect to `t`.
+`CubicBezier` (four). The parameter `t` runs from 0 at the first control
+point to 1 at the last. Derivatives are with respect to `t`.
 
 For an accurate length, see `nibe_gpu::curve::arc_length`.
 
@@ -188,7 +187,7 @@ fn ahead(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f, t: f32, along: f32) -> vec3
 
 ### CubicBezier
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L50" title="View the first implementation of CubicBezier on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L49" title="View the first implementation of CubicBezier on GitHub">Source</a></p>
 
 A cubic Bézier curve: it starts at `p0`, ends at `p3`, and is pulled toward
 `p1` and then `p2`.
@@ -199,7 +198,7 @@ A cubic Bézier curve: it starts at `p0`, ends at `p3`, and is pulled toward
 
 #### `nibe_gpu::curve::bezier::CubicBezier_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L50" title="View CubicBezier_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L49" title="View CubicBezier_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBezier_f32 {
@@ -234,7 +233,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L227" title="View CubicBezier_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L226" title="View CubicBezier_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBezier_vec2f {
@@ -269,7 +268,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L410" title="View CubicBezier_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L409" title="View CubicBezier_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBezier_vec3f {
@@ -304,7 +303,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L593" title="View CubicBezier_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L592" title="View CubicBezier_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public struct CubicBezier_vec4f {
@@ -339,7 +338,7 @@ Fields:
 
 ### QuadraticBezier
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L35" title="View the first implementation of QuadraticBezier on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L34" title="View the first implementation of QuadraticBezier on GitHub">Source</a></p>
 
 A quadratic Bézier curve: it starts at `p0`, ends at `p2`, and is pulled
 toward `p1`.
@@ -350,7 +349,7 @@ toward `p1`.
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L35" title="View QuadraticBezier_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L34" title="View QuadraticBezier_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public struct QuadraticBezier_f32 {
@@ -380,7 +379,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L212" title="View QuadraticBezier_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L211" title="View QuadraticBezier_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct QuadraticBezier_vec2f {
@@ -410,7 +409,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L395" title="View QuadraticBezier_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L394" title="View QuadraticBezier_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct QuadraticBezier_vec3f {
@@ -440,7 +439,7 @@ Fields:
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L578" title="View QuadraticBezier_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L577" title="View QuadraticBezier_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 public struct QuadraticBezier_vec4f {
@@ -470,7 +469,7 @@ Fields:
 
 ### cubic_bezier_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L121" title="View the first implementation of cubic_bezier_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L120" title="View the first implementation of cubic_bezier_derivative on GitHub">Source</a></p>
 
 Returns the derivative of `curve` with respect to `t`: the velocity at `t`.
 
@@ -485,7 +484,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L121" title="View cubic_bezier_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L120" title="View cubic_bezier_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -498,7 +497,7 @@ public fn cubic_bezier_derivative_f32(curve: CubicBezier_f32, t: f32) -> f32
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L299" title="View cubic_bezier_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L298" title="View cubic_bezier_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -511,7 +510,7 @@ public fn cubic_bezier_derivative_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L482" title="View cubic_bezier_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L481" title="View cubic_bezier_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -524,7 +523,7 @@ public fn cubic_bezier_derivative_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L665" title="View cubic_bezier_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L664" title="View cubic_bezier_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -537,7 +536,7 @@ public fn cubic_bezier_derivative_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec
 
 ### cubic_bezier_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L91" title="View the first implementation of cubic_bezier_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L90" title="View the first implementation of cubic_bezier_point on GitHub">Source</a></p>
 
 Returns the point of `curve` at parameter `t`.
 
@@ -554,7 +553,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L91" title="View cubic_bezier_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L90" title="View cubic_bezier_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -567,7 +566,7 @@ public fn cubic_bezier_point_f32(curve: CubicBezier_f32, t: f32) -> f32
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L268" title="View cubic_bezier_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L267" title="View cubic_bezier_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -580,7 +579,7 @@ public fn cubic_bezier_point_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec2f
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L451" title="View cubic_bezier_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L450" title="View cubic_bezier_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -593,7 +592,7 @@ public fn cubic_bezier_point_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec3f
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L634" title="View cubic_bezier_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L633" title="View cubic_bezier_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -606,7 +605,7 @@ public fn cubic_bezier_point_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec4f
 
 ### cubic_bezier_second_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L149" title="View the first implementation of cubic_bezier_second_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L148" title="View the first implementation of cubic_bezier_second_derivative on GitHub">Source</a></p>
 
 Returns the second derivative of `curve` with respect to `t`: the
 acceleration at `t`.
@@ -623,7 +622,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L149" title="View cubic_bezier_second_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L148" title="View cubic_bezier_second_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -636,7 +635,7 @@ public fn cubic_bezier_second_derivative_f32(curve: CubicBezier_f32, t: f32) -> 
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L328" title="View cubic_bezier_second_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L327" title="View cubic_bezier_second_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -649,7 +648,7 @@ public fn cubic_bezier_second_derivative_vec2f(curve: CubicBezier_vec2f, t: f32)
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L511" title="View cubic_bezier_second_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L510" title="View cubic_bezier_second_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -662,7 +661,7 @@ public fn cubic_bezier_second_derivative_vec3f(curve: CubicBezier_vec3f, t: f32)
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L694" title="View cubic_bezier_second_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L693" title="View cubic_bezier_second_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -675,7 +674,7 @@ public fn cubic_bezier_second_derivative_vec4f(curve: CubicBezier_vec4f, t: f32)
 
 ### cubic_bezier_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L193" title="View the first implementation of cubic_bezier_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L192" title="View the first implementation of cubic_bezier_split on GitHub">Source</a></p>
 
 Returns the two halves of `curve` split at parameter `t`, by de Casteljau's
 algorithm: element 0 covers [0, `t`] and element 1 covers [`t`, 1], each
@@ -693,7 +692,7 @@ Requires `t` from 0 to 1.
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L193" title="View cubic_bezier_split_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L192" title="View cubic_bezier_split_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -706,7 +705,7 @@ public fn cubic_bezier_split_f32(curve: CubicBezier_f32, t: f32) -> array<CubicB
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L373" title="View cubic_bezier_split_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L372" title="View cubic_bezier_split_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -719,7 +718,7 @@ public fn cubic_bezier_split_vec2f(curve: CubicBezier_vec2f, t: f32) -> array<Cu
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L556" title="View cubic_bezier_split_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L555" title="View cubic_bezier_split_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -732,7 +731,7 @@ public fn cubic_bezier_split_vec3f(curve: CubicBezier_vec3f, t: f32) -> array<Cu
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L739" title="View cubic_bezier_split_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L738" title="View cubic_bezier_split_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -745,7 +744,7 @@ public fn cubic_bezier_split_vec4f(curve: CubicBezier_vec4f, t: f32) -> array<Cu
 
 ### cubic_bezier_tangent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L790" title="View the first implementation of cubic_bezier_tangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L789" title="View the first implementation of cubic_bezier_tangent on GitHub">Source</a></p>
 
 Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
@@ -765,7 +764,7 @@ Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L790" title="View cubic_bezier_tangent_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L789" title="View cubic_bezier_tangent_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -778,7 +777,7 @@ public fn cubic_bezier_tangent_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec2f
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L853" title="View cubic_bezier_tangent_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L852" title="View cubic_bezier_tangent_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -791,7 +790,7 @@ public fn cubic_bezier_tangent_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec3f
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L916" title="View cubic_bezier_tangent_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L915" title="View cubic_bezier_tangent_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -804,7 +803,7 @@ public fn cubic_bezier_tangent_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec4f
 
 ### quadratic_bezier_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L108" title="View the first implementation of quadratic_bezier_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L107" title="View the first implementation of quadratic_bezier_derivative on GitHub">Source</a></p>
 
 Returns the derivative of `curve` with respect to `t`: the velocity at `t`.
 
@@ -819,7 +818,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L108" title="View quadratic_bezier_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L107" title="View quadratic_bezier_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -832,7 +831,7 @@ public fn quadratic_bezier_derivative_f32(curve: QuadraticBezier_f32, t: f32) ->
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L285" title="View quadratic_bezier_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L284" title="View quadratic_bezier_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -845,7 +844,7 @@ public fn quadratic_bezier_derivative_vec2f(curve: QuadraticBezier_vec2f, t: f32
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L468" title="View quadratic_bezier_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L467" title="View quadratic_bezier_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -858,7 +857,7 @@ public fn quadratic_bezier_derivative_vec3f(curve: QuadraticBezier_vec3f, t: f32
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L651" title="View quadratic_bezier_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L650" title="View quadratic_bezier_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -871,7 +870,7 @@ public fn quadratic_bezier_derivative_vec4f(curve: QuadraticBezier_vec4f, t: f32
 
 ### quadratic_bezier_length_estimate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L814" title="View the first implementation of quadratic_bezier_length_estimate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L813" title="View the first implementation of quadratic_bezier_length_estimate on GitHub">Source</a></p>
 
 Returns a quick estimate of the length of `curve`: `(2 * chord + polygon) / 3`,
 where `chord` is the distance from `p0` to `p2` and `polygon` is the length of
@@ -896,7 +895,7 @@ accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_lengt
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L814" title="View quadratic_bezier_length_estimate_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L813" title="View quadratic_bezier_length_estimate_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -909,7 +908,7 @@ public fn quadratic_bezier_length_estimate_vec2f(curve: QuadraticBezier_vec2f) -
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L877" title="View quadratic_bezier_length_estimate_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L876" title="View quadratic_bezier_length_estimate_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -922,7 +921,7 @@ public fn quadratic_bezier_length_estimate_vec3f(curve: QuadraticBezier_vec3f) -
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L940" title="View quadratic_bezier_length_estimate_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L939" title="View quadratic_bezier_length_estimate_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -935,7 +934,7 @@ public fn quadratic_bezier_length_estimate_vec4f(curve: QuadraticBezier_vec4f) -
 
 ### quadratic_bezier_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L75" title="View the first implementation of quadratic_bezier_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L74" title="View the first implementation of quadratic_bezier_point on GitHub">Source</a></p>
 
 Returns the point of `curve` at parameter `t`.
 
@@ -952,7 +951,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L75" title="View quadratic_bezier_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L74" title="View quadratic_bezier_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -965,7 +964,7 @@ public fn quadratic_bezier_point_f32(curve: QuadraticBezier_f32, t: f32) -> f32
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L252" title="View quadratic_bezier_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L251" title="View quadratic_bezier_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -978,7 +977,7 @@ public fn quadratic_bezier_point_vec2f(curve: QuadraticBezier_vec2f, t: f32) -> 
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L435" title="View quadratic_bezier_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L434" title="View quadratic_bezier_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -991,7 +990,7 @@ public fn quadratic_bezier_point_vec3f(curve: QuadraticBezier_vec3f, t: f32) -> 
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L618" title="View quadratic_bezier_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L617" title="View quadratic_bezier_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1004,7 +1003,7 @@ public fn quadratic_bezier_point_vec4f(curve: QuadraticBezier_vec4f, t: f32) -> 
 
 ### quadratic_bezier_second_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L134" title="View the first implementation of quadratic_bezier_second_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L133" title="View the first implementation of quadratic_bezier_second_derivative on GitHub">Source</a></p>
 
 Returns the second derivative of `curve` with respect to `t`, which is the
 same at every `t`: `2 * (p0 - 2 * p1 + p2)`.
@@ -1015,7 +1014,7 @@ same at every `t`: `2 * (p0 - 2 * p1 + p2)`.
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L134" title="View quadratic_bezier_second_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L133" title="View quadratic_bezier_second_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1028,7 +1027,7 @@ public fn quadratic_bezier_second_derivative_f32(curve: QuadraticBezier_f32) -> 
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L312" title="View quadratic_bezier_second_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L311" title="View quadratic_bezier_second_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1041,7 +1040,7 @@ public fn quadratic_bezier_second_derivative_vec2f(curve: QuadraticBezier_vec2f)
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L495" title="View quadratic_bezier_second_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L494" title="View quadratic_bezier_second_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1054,7 +1053,7 @@ public fn quadratic_bezier_second_derivative_vec3f(curve: QuadraticBezier_vec3f)
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L678" title="View quadratic_bezier_second_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L677" title="View quadratic_bezier_second_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1067,7 +1066,7 @@ public fn quadratic_bezier_second_derivative_vec4f(curve: QuadraticBezier_vec4f)
 
 ### quadratic_bezier_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L167" title="View the first implementation of quadratic_bezier_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L166" title="View the first implementation of quadratic_bezier_split on GitHub">Source</a></p>
 
 Returns the two halves of `curve` split at parameter `t`, by [de Casteljau's](https://en.wikipedia.org/wiki/De_Casteljau%27s_algorithm)
 algorithm: element 0 covers [0, `t`] and element 1 covers [`t`, 1], each
@@ -1085,7 +1084,7 @@ Requires `t` from 0 to 1.
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L167" title="View quadratic_bezier_split_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L166" title="View quadratic_bezier_split_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1098,7 +1097,7 @@ public fn quadratic_bezier_split_f32(curve: QuadraticBezier_f32, t: f32) -> arra
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L347" title="View quadratic_bezier_split_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L346" title="View quadratic_bezier_split_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1111,7 +1110,7 @@ public fn quadratic_bezier_split_vec2f(curve: QuadraticBezier_vec2f, t: f32) -> 
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L530" title="View quadratic_bezier_split_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L529" title="View quadratic_bezier_split_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1124,7 +1123,7 @@ public fn quadratic_bezier_split_vec3f(curve: QuadraticBezier_vec3f, t: f32) -> 
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L713" title="View quadratic_bezier_split_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L712" title="View quadratic_bezier_split_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1137,7 +1136,7 @@ public fn quadratic_bezier_split_vec4f(curve: QuadraticBezier_vec4f, t: f32) -> 
 
 ### quadratic_bezier_tangent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L771" title="View the first implementation of quadratic_bezier_tangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L770" title="View the first implementation of quadratic_bezier_tangent on GitHub">Source</a></p>
 
 Returns the unit tangent of `curve` at `t`: the direction of its derivative.
 
@@ -1157,7 +1156,7 @@ Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L771" title="View quadratic_bezier_tangent_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L770" title="View quadratic_bezier_tangent_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1170,7 +1169,7 @@ public fn quadratic_bezier_tangent_vec2f(curve: QuadraticBezier_vec2f, t: f32) -
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L834" title="View quadratic_bezier_tangent_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L833" title="View quadratic_bezier_tangent_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1183,7 +1182,7 @@ public fn quadratic_bezier_tangent_vec3f(curve: QuadraticBezier_vec3f, t: f32) -
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L897" title="View quadratic_bezier_tangent_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L896" title="View quadratic_bezier_tangent_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1204,9 +1203,9 @@ of parametric surfaces.
 A patch maps a parameter `uv` in the unit square to a point. `uv.x` is `u`
 and `uv.y` is `v`; each runs from 0 to 1. `BilinearPatch` has four corner
 points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
-points each. Both come in `f32` and 2D, 3D, and 4D vectors. Partial
-derivatives are with respect to `u` and `v`, and `vec3f` patches also have
-a unit normal. The second partial derivatives, in `u` twice, `v` twice, and
+points each. Partial derivatives are with respect to `u` and `v`, and
+3D patches also have a unit normal. The second partial derivatives, in `u`
+twice, `v` twice, and
 the mixed `u` and `v`, are inputs to the surface's curvature, together with
 the first derivatives and the normal.
 
@@ -2451,8 +2450,6 @@ consecutive points of a sequence. It is the Hermite segment whose velocities
 are `(p2 - p0) / 2` and `(p3 - p1) / 2`, so a chain of segments over a
 sequence passes through every interior point with a continuous velocity.
 
-Functions take `f32` or 2D, 3D, or 4D vectors.
-
 ```wesl
 import nibe_gpu::curve::hermite::cubic_hermite_point_vec3f;
 
@@ -2468,7 +2465,7 @@ fn animate(p0: vec3f, v0: vec3f, t0: f32, p1: vec3f, v1: vec3f, t1: f32, time: f
 
 ### catmull_rom_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L116" title="View the first implementation of catmull_rom_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L114" title="View the first implementation of catmull_rom_derivative on GitHub">Source</a></p>
 
 Returns the derivative with respect to `t`, the velocity, at `t` of the
 uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0` before
@@ -2484,7 +2481,7 @@ Requires `t` from 0 to 1.
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L116" title="View catmull_rom_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L114" title="View catmull_rom_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2497,7 +2494,7 @@ public fn catmull_rom_derivative_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32)
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L223" title="View catmull_rom_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L221" title="View catmull_rom_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2510,7 +2507,7 @@ public fn catmull_rom_derivative_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L342" title="View catmull_rom_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L340" title="View catmull_rom_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2523,7 +2520,7 @@ public fn catmull_rom_derivative_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L461" title="View catmull_rom_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L459" title="View catmull_rom_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2536,7 +2533,7 @@ public fn catmull_rom_derivative_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4
 
 ### catmull_rom_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L102" title="View the first implementation of catmull_rom_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L100" title="View the first implementation of catmull_rom_point on GitHub">Source</a></p>
 
 Returns the point at `t` of the uniform Catmull–Rom segment from `p1` to
 `p2`, with neighbours `p0` before and `p3` after.
@@ -2552,7 +2549,7 @@ Requires `t` from 0 to 1.
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L102" title="View catmull_rom_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L100" title="View catmull_rom_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2565,7 +2562,7 @@ public fn catmull_rom_point_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L208" title="View catmull_rom_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L206" title="View catmull_rom_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2578,7 +2575,7 @@ public fn catmull_rom_point_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2f, t:
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L327" title="View catmull_rom_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L325" title="View catmull_rom_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2591,7 +2588,7 @@ public fn catmull_rom_point_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f, t:
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L446" title="View catmull_rom_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L444" title="View catmull_rom_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2604,7 +2601,7 @@ public fn catmull_rom_point_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4f, t:
 
 ### catmull_rom_to_bezier
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L126" title="View the first implementation of catmull_rom_to_bezier on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L124" title="View the first implementation of catmull_rom_to_bezier on GitHub">Source</a></p>
 
 Returns the cubic Bézier curve that traces the same segment as the uniform
 Catmull–Rom segment from `p1` to `p2`, with neighbours `p0` and `p3`:
@@ -2616,7 +2613,7 @@ control points `p1`, `p1 + (p2 - p0) / 6`, `p2 - (p3 - p1) / 6`, and `p2`.
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L126" title="View catmull_rom_to_bezier_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L124" title="View catmull_rom_to_bezier_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2629,7 +2626,7 @@ public fn catmull_rom_to_bezier_f32(p0: f32, p1: f32, p2: f32, p3: f32) -> Cubic
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L240" title="View catmull_rom_to_bezier_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L238" title="View catmull_rom_to_bezier_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2642,7 +2639,7 @@ public fn catmull_rom_to_bezier_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2f
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L359" title="View catmull_rom_to_bezier_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L357" title="View catmull_rom_to_bezier_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2655,7 +2652,7 @@ public fn catmull_rom_to_bezier_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L478" title="View catmull_rom_to_bezier_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L476" title="View catmull_rom_to_bezier_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2668,7 +2665,7 @@ public fn catmull_rom_to_bezier_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4f
 
 ### cubic_hermite_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L68" title="View the first implementation of cubic_hermite_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L66" title="View the first implementation of cubic_hermite_derivative on GitHub">Source</a></p>
 
 Returns the derivative with respect to `t`, the velocity, at `t` of the
 Hermite segment from `p0` with velocity `m0` to `p1` with velocity `m1`.
@@ -2684,7 +2681,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L68" title="View cubic_hermite_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L66" title="View cubic_hermite_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2697,7 +2694,7 @@ public fn cubic_hermite_derivative_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f3
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L163" title="View cubic_hermite_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L161" title="View cubic_hermite_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2710,7 +2707,7 @@ public fn cubic_hermite_derivative_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: ve
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L282" title="View cubic_hermite_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L280" title="View cubic_hermite_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2723,7 +2720,7 @@ public fn cubic_hermite_derivative_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: ve
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L401" title="View cubic_hermite_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L399" title="View cubic_hermite_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2736,7 +2733,7 @@ public fn cubic_hermite_derivative_vec4f(p0: vec4f, m0: vec4f, p1: vec4f, m1: ve
 
 ### cubic_hermite_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L47" title="View the first implementation of cubic_hermite_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L45" title="View the first implementation of cubic_hermite_point on GitHub">Source</a></p>
 
 Returns the point at `t` of the Hermite segment from `p0` with velocity
 `m0` to `p1` with velocity `m1`.
@@ -2752,7 +2749,7 @@ with no accuracy bound.
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L47" title="View cubic_hermite_point_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L45" title="View cubic_hermite_point_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2765,7 +2762,7 @@ public fn cubic_hermite_point_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f32) ->
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L141" title="View cubic_hermite_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L139" title="View cubic_hermite_point_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2778,7 +2775,7 @@ public fn cubic_hermite_point_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: vec2f, 
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L260" title="View cubic_hermite_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L258" title="View cubic_hermite_point_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2791,7 +2788,7 @@ public fn cubic_hermite_point_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: vec3f, 
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L379" title="View cubic_hermite_point_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L377" title="View cubic_hermite_point_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2804,7 +2801,7 @@ public fn cubic_hermite_point_vec4f(p0: vec4f, m0: vec4f, p1: vec4f, m1: vec4f, 
 
 ### cubic_hermite_to_bezier
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L87" title="View the first implementation of cubic_hermite_to_bezier on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L85" title="View the first implementation of cubic_hermite_to_bezier on GitHub">Source</a></p>
 
 Returns the cubic Bézier curve that traces the same segment as the Hermite
 segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
@@ -2819,7 +2816,7 @@ Hermite segment.
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L87" title="View cubic_hermite_to_bezier_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L85" title="View cubic_hermite_to_bezier_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2832,7 +2829,7 @@ public fn cubic_hermite_to_bezier_f32(p0: f32, m0: f32, p1: f32, m1: f32) -> Cub
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L188" title="View cubic_hermite_to_bezier_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L186" title="View cubic_hermite_to_bezier_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2845,7 +2842,7 @@ public fn cubic_hermite_to_bezier_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: vec
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L307" title="View cubic_hermite_to_bezier_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L305" title="View cubic_hermite_to_bezier_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2858,7 +2855,7 @@ public fn cubic_hermite_to_bezier_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: vec
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L426" title="View cubic_hermite_to_bezier_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L424" title="View cubic_hermite_to_bezier_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

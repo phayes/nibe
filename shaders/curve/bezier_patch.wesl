@@ -5,9 +5,9 @@
 //! A patch maps a parameter `uv` in the unit square to a point. `uv.x` is `u`
 //! and `uv.y` is `v`; each runs from 0 to 1. `BilinearPatch` has four corner
 //! points, and `BicubicBezierPatch` is four cubic Bézier rows of four control
-//! points each. Both come in `f32` and 2D, 3D, and 4D vectors. Partial
-//! derivatives are with respect to `u` and `v`, and `vec3f` patches also have
-//! a unit normal. The second partial derivatives, in `u` twice, `v` twice, and
+//! points each. Partial derivatives are with respect to `u` and `v`, and
+//! 3D patches also have a unit normal. The second partial derivatives, in `u`
+//! twice, `v` twice, and
 //! the mixed `u` and `v`, are inputs to the surface's curvature, together with
 //! the first derivatives and the normal.
 //!

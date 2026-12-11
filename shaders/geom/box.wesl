@@ -25,11 +25,9 @@
 //! `box_empty` when no points have been added yet; expanding or combining it
 //! works just like expanding or combining any other box.
 //!
-//! Boxes come in `f32`, `i32` and `u32` versions. Integer boxes describe
-//! blocks of grid cells, including both end cells, such as the ranges returned
-//! by `nibe_gpu::spatial::grid`. Every test on integer boxes is exact. The
-//! functions for finding centres, measuring half-sizes, adding padding,
-//! transforming boxes, measuring distances and testing rays require `f32` boxes.
+//! Integer boxes describe blocks of grid cells, including both end cells,
+//! such as the ranges returned by `nibe_gpu::spatial::grid`. Every test on
+//! integer boxes is exact.
 //!
 //! `box_contains_point` and `box_overlaps` count the boundary as part of the
 //! box. `box_point_side` tells points inside, on the boundary, and outside

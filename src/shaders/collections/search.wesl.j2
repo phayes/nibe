@@ -68,9 +68,9 @@
 //! - `sorted_search_upper_step_u32` finds the first key greater than the value.
 //!   Its result is the insertion position after any equal keys.
 //!
-//! Both also have `_i32` and `_f32` variants. Use the same search value and the
-//! same kind of step throughout a search. With floating-point keys, positive
-//! and negative zero compare equal, and subnormal values may compare as zero.
+//! Use the same search value and the same kind of step throughout a search.
+//! With floating-point keys, positive and negative zero compare equal, and
+//! subnormal values may compare as zero.
 //!
 //! For the array `[1, 3, 3, 3, 7]`, searching the whole array for `3` gives a
 //! lower bound of `1` and an upper bound of `4`. Searching for `4` gives `4`

@@ -7,9 +7,7 @@
 //! lets implementations
 //! assume that float values are finite and fold tests such as `x != x` away.
 //!
-//! Each family accepts either `f32` values (`f32`, `vec2f`, `vec3f`, `vec4f`) or the raw
-//! 32-bit encodings as unsigned integers (`u32`, `vec2u`, `vec3u`, `vec4u`). Use the
-//! unsigned forms for data that is already stored as bits, such as a buffer
+//! Use the unsigned forms for data that is already stored as bits, such as a buffer
 //! declared as `array<u32>`; they give an exact answer for every bit pattern.
 //! The `f32` forms classify whatever bits `bitcast` returns for the value.
 //!

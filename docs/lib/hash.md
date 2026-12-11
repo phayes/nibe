@@ -645,14 +645,14 @@ Hash coordinates into integer values with `pcg2d`, `hash`, `xxhash32` and
 `hash_cell`, or scramble a single integer with `fmix32`.
 
 - Use `pcg2d` when a 2D coordinate should produce two [pseudo-random](https://en.wikipedia.org/wiki/Pseudorandom_number_generator) values.
-- Use `hash` when a two-, three-, or four-component vector should produce
-  one `u32`, for example one value per grid cell.
-- Use `xxhash32` to hash one to four `u32` words into one `u32` with a GPU
+- Use `hash` to combine a vector into one hash, for example one value per
+  grid cell.
+- Use `xxhash32` to combine words into one hash with a GPU
   form of [xxHash32](https://github.com/Cyan4973/xxHash).
 - Use `hash_cell` for signed lattice cells and a seed, as in noise: one call
   gives several independent words for the cell.
 - `fmix32` is the final mixing step from [MurmurHash3](https://en.wikipedia.org/wiki/MurmurHash), available here to
-  hash a single `u32`.
+  hash a single integer.
 
 These functions are deterministic and have no state: the same input always
 gives the same result on every device. They are not [cryptographic](https://en.wikipedia.org/wiki/Cryptographic_hash_function); do not
@@ -663,7 +663,7 @@ Different vectors can produce the same hash; hashes are not unique identifiers.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L314" title="View the first implementation of fmix32 on GitHub">Source</a></p>
 
-Returns a scrambled `u32` using `fmix32`, MurmurHash3's final mixing step.
+Returns a scrambled integer using `fmix32`, MurmurHash3's final mixing step.
 Use it to hash one integer or to finish mixing an existing hash value.
 
 Distinct inputs always give distinct results. Zero maps to zero; add or
@@ -706,7 +706,7 @@ result.
 public fn hash_vec2u(value: vec2u) -> u32
 ```
 
-Returns one `u32` hash combining both components of `value`.
+Returns a hash combining both components of `value`.
 
 This is the same as `hash_combine_u32(value.x, value.y)` from
 `nibe_gpu::hash::integer`.
@@ -724,7 +724,7 @@ This is the same as `hash_combine_u32(value.x, value.y)` from
 public fn hash_vec3u(value: vec3u) -> u32
 ```
 
-Returns one `u32` hash combining all three components of `value`.
+Returns a hash combining all three components of `value`.
 
 </div>
 
@@ -739,7 +739,7 @@ Returns one `u32` hash combining all three components of `value`.
 public fn hash_vec4u(value: vec4u) -> u32
 ```
 
-Returns one `u32` hash combining all four components of `value`.
+Returns a hash combining all four components of `value`.
 
 </div>
 
@@ -851,7 +851,7 @@ public fn pcg2d_vec2u(value: vec2u) -> vec2u
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L193" title="View the first implementation of xxhash32 on GitHub">Source</a></p>
 
-Returns the xxHash32 hash of `value` as one `u32`, in the GPU form given by
+Returns the xxHash32 hash of `value`, in the GPU form given by
 Jarzynski and Olano in
 [Hash Functions for GPU Rendering](https://jcgt.org/published/0009/03/02/)
 (JCGT, 2020).

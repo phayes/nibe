@@ -7,14 +7,12 @@
 //! sphere with radius `0` contains nothing. To work with circles in
 //! 2D, use the functions in `nibe_gpu::geom::circle`.
 //!
-//! Every function comes in `i32` and `f32` versions, except as noted:
-//!
-//! - **`i32` versions** take integer grid coordinates and a `u32` radius, in
-//!   the same units. Their results are exact for every input.
+//! - **Integer geometry:** coordinates and radii use the same grid units.
+//!   Results are exact for every input.
 //!   `sphere_point_side` and `spheres_gap_sign` also tell touching apart from
 //!   overlap or separation; they are `i32` only, because rounding makes that
 //!   distinction unreliable for floats.
-//! - **`f32` versions** take an `f32` radius, which must not be negative.
+//! - **Floating-point geometry:** the radius must not be negative.
 //!   Results near the edge can go either way, and may differ between
 //!   invocations. `sphere_ray_interval` is `f32` only.
 //!

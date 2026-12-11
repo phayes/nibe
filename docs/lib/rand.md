@@ -881,7 +881,7 @@ public fn pcg32_from_seed_stream(seed: U64, stream: U64) -> Pcg32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L181" title="View the first implementation of pcg32_next_bounded_u32 on GitHub">Source</a></p>
 
-Returns a `u32` from `0` to `bound - 1` from `rng`, each value equally likely.
+Returns a value from `0` to `bound - 1` from `rng`, each value equally likely.
 
 Preconditions:
 
@@ -915,7 +915,7 @@ public fn pcg32_next_bounded_u32(rng: ptr<function, Pcg32>, bound: u32) -> u32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L136" title="View the first implementation of pcg32_next_f32 on GitHub">Source</a></p>
 
-Returns an `f32` in [0, 1) from `rng`, using one step.
+Returns a value in [0, 1) from `rng`, using one step.
 
 `rng` must point to a generator created by `pcg32_from_seed` or `pcg32_from_seed_stream`.
 
@@ -973,7 +973,7 @@ public fn pcg32_next_normal_pair_vec2f(rng: ptr<function, Pcg32>) -> vec2f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L149" title="View the first implementation of pcg32_next_range_f32 on GitHub">Source</a></p>
 
-Returns an `f32` between `low` and `high`, drawing one step from `rng`.
+Returns a value between `low` and `high`, drawing one step from `rng`.
 
 `rng` must point to a generator created by `pcg32_from_seed` or
 `pcg32_from_seed_stream`.

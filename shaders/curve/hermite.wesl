@@ -12,8 +12,6 @@
 //! are `(p2 - p0) / 2` and `(p3 - p1) / 2`, so a chain of segments over a
 //! sequence passes through every interior point with a continuous velocity.
 //!
-//! Functions take `f32` or 2D, 3D, or 4D vectors.
-//!
 //! ```wesl
 //! import nibe_gpu::curve::hermite::cubic_hermite_point_vec3f;
 //!

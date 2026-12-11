@@ -1799,8 +1799,8 @@ magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 This includes zero of either sign and all subnormals. A magnitude of exactly
 2^-126 uses division. The supplied `fallback` is returned unchanged when used.
 
-These functions support `f32` scalars and vectors. Vectors operate component
-by component, using the matching divisor and fallback components.
+Vectors operate component by component, using the matching divisor and
+fallback components.
 
 WGSL division allows an error of up to 2.5 ULP (units in the last place).
 
@@ -2758,14 +2758,9 @@ answers near the ends of the range. These functions return the mathematically
 correct result for every input, or [clamp it](https://en.wikipedia.org/wiki/Saturation_arithmetic) to the type's range where the
 function name says so.
 
-Functions whose result can exceed the signed range, `abs_diff` and `unsigned_abs`,
-return the unsigned type of the same shape for signed inputs. Function names
-carry the input type, so `abs_diff_i32` returns `u32` and `unsigned_abs_vec3i`
-returns `vec3u`.
-
 ### abs_diff
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L163" title="View the first implementation of abs_diff on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L157" title="View the first implementation of abs_diff on GitHub">Source</a></p>
 
 Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 
@@ -2775,15 +2770,14 @@ Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 
 #### `nibe_gpu::math::integer::arith::abs_diff_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L163" title="View abs_diff_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L157" title="View abs_diff_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn abs_diff_i32(a: i32, b: i32) -> u32
 ```
 
-Returns `u32`, because the distance can exceed `2147483647`: the distance from
-`-2147483648` to `2147483647` is `4294967295`.
+The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
@@ -2791,7 +2785,7 @@ Returns `u32`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L173" title="View abs_diff_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L167" title="View abs_diff_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2804,7 +2798,7 @@ public fn abs_diff_u32(a: u32, b: u32) -> u32
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L186" title="View abs_diff_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L179" title="View abs_diff_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2813,8 +2807,7 @@ public fn abs_diff_vec2i(a: vec2i, b: vec2i) -> vec2u
 
 Works on each component separately.
 
-Returns `vec2u`, because the distance can exceed `2147483647`: the distance from
-`-2147483648` to `2147483647` is `4294967295`.
+The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
@@ -2822,7 +2815,7 @@ Returns `vec2u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L198" title="View abs_diff_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L191" title="View abs_diff_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2837,7 +2830,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L211" title="View abs_diff_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L203" title="View abs_diff_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2846,8 +2839,7 @@ public fn abs_diff_vec3i(a: vec3i, b: vec3i) -> vec3u
 
 Works on each component separately.
 
-Returns `vec3u`, because the distance can exceed `2147483647`: the distance from
-`-2147483648` to `2147483647` is `4294967295`.
+The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
@@ -2855,7 +2847,7 @@ Returns `vec3u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L223" title="View abs_diff_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L215" title="View abs_diff_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2870,7 +2862,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L236" title="View abs_diff_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L227" title="View abs_diff_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2879,8 +2871,7 @@ public fn abs_diff_vec4i(a: vec4i, b: vec4i) -> vec4u
 
 Works on each component separately.
 
-Returns `vec4u`, because the distance can exceed `2147483647`: the distance from
-`-2147483648` to `2147483647` is `4294967295`.
+The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
@@ -2888,7 +2879,7 @@ Returns `vec4u`, because the distance can exceed `2147483647`: the distance from
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L248" title="View abs_diff_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L239" title="View abs_diff_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2903,7 +2894,7 @@ Works on each component separately.
 
 ### midpoint
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L38" title="View the first implementation of midpoint on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L33" title="View the first implementation of midpoint on GitHub">Source</a></p>
 
 Returns the average of `a` and `b`, rounded down toward negative infinity,
 without overflowing for any inputs. Signed and unsigned types round the same
@@ -2915,7 +2906,7 @@ way, so a midpoint of `-1` and `0` is `-1`.
 
 #### `nibe_gpu::math::integer::arith::midpoint_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L38" title="View midpoint_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L33" title="View midpoint_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2928,7 +2919,7 @@ public fn midpoint_i32(a: i32, b: i32) -> i32
 
 #### `nibe_gpu::math::integer::arith::midpoint_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L52" title="View midpoint_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L47" title="View midpoint_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2941,7 +2932,7 @@ public fn midpoint_u32(a: u32, b: u32) -> u32
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L68" title="View midpoint_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L63" title="View midpoint_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2956,7 +2947,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L84" title="View midpoint_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L79" title="View midpoint_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2971,7 +2962,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L100" title="View midpoint_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L95" title="View midpoint_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2986,7 +2977,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L116" title="View midpoint_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L111" title="View midpoint_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3001,7 +2992,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L132" title="View midpoint_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L127" title="View midpoint_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3016,7 +3007,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L148" title="View midpoint_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L143" title="View midpoint_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3031,7 +3022,7 @@ Works on each component separately.
 
 ### saturating_add
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L325" title="View the first implementation of saturating_add on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L312" title="View the first implementation of saturating_add on GitHub">Source</a></p>
 
 Returns `a + b`, clamped to the type's range.
 
@@ -3041,7 +3032,7 @@ Returns `a + b`, clamped to the type's range.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L325" title="View saturating_add_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L312" title="View saturating_add_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3057,7 +3048,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L342" title="View saturating_add_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L329" title="View saturating_add_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3072,7 +3063,7 @@ Sums above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L356" title="View saturating_add_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L343" title="View saturating_add_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3090,7 +3081,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L375" title="View saturating_add_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L362" title="View saturating_add_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3107,7 +3098,7 @@ Sums above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L389" title="View saturating_add_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L376" title="View saturating_add_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3125,7 +3116,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L408" title="View saturating_add_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L395" title="View saturating_add_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3142,7 +3133,7 @@ Sums above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L422" title="View saturating_add_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L409" title="View saturating_add_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3160,7 +3151,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L441" title="View saturating_add_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L428" title="View saturating_add_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3177,7 +3168,7 @@ Sums above `4294967295` return `4294967295`.
 
 ### saturating_mul
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L585" title="View the first implementation of saturating_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L572" title="View the first implementation of saturating_mul on GitHub">Source</a></p>
 
 Returns `a * b`, clamped to the type's range.
 
@@ -3187,7 +3178,7 @@ Returns `a * b`, clamped to the type's range.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L585" title="View saturating_mul_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L572" title="View saturating_mul_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3203,7 +3194,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L603" title="View saturating_mul_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L590" title="View saturating_mul_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3218,7 +3209,7 @@ Products above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L617" title="View saturating_mul_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L604" title="View saturating_mul_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3236,7 +3227,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L637" title="View saturating_mul_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L624" title="View saturating_mul_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3253,7 +3244,7 @@ Products above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L651" title="View saturating_mul_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L638" title="View saturating_mul_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3271,7 +3262,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L671" title="View saturating_mul_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L658" title="View saturating_mul_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3288,7 +3279,7 @@ Products above `4294967295` return `4294967295`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L685" title="View saturating_mul_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L672" title="View saturating_mul_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3306,7 +3297,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L705" title="View saturating_mul_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L692" title="View saturating_mul_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3323,7 +3314,7 @@ Products above `4294967295` return `4294967295`.
 
 ### saturating_sub
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L453" title="View the first implementation of saturating_sub on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L440" title="View the first implementation of saturating_sub on GitHub">Source</a></p>
 
 Returns `a - b`, clamped to the type's range.
 
@@ -3333,7 +3324,7 @@ Returns `a - b`, clamped to the type's range.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L453" title="View saturating_sub_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L440" title="View saturating_sub_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3349,7 +3340,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L471" title="View saturating_sub_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L458" title="View saturating_sub_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3364,7 +3355,7 @@ Differences below `0` return `0`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L485" title="View saturating_sub_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L472" title="View saturating_sub_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3382,7 +3373,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L505" title="View saturating_sub_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L492" title="View saturating_sub_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3399,7 +3390,7 @@ Differences below `0` return `0`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L519" title="View saturating_sub_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L506" title="View saturating_sub_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3417,7 +3408,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L539" title="View saturating_sub_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L526" title="View saturating_sub_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3434,7 +3425,7 @@ Differences below `0` return `0`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L553" title="View saturating_sub_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L540" title="View saturating_sub_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3452,7 +3443,7 @@ below `-2147483648` return `-2147483648`.
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L573" title="View saturating_sub_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L560" title="View saturating_sub_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3469,10 +3460,12 @@ Differences below `0` return `0`.
 
 ### unsigned_abs
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L260" title="View the first implementation of unsigned_abs on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L250" title="View the first implementation of unsigned_abs on GitHub">Source</a></p>
 
-Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+Returns the magnitude of `value`, `|value|`.
 Handles the most negative value correctly.
+
+The magnitude of `-2147483648` is `2147483648`.
 
 <div class="nibe-variants" data-family="unsigned_abs" data-axes="type">
 
@@ -3480,15 +3473,12 @@ Handles the most negative value correctly.
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L260" title="View unsigned_abs_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L250" title="View unsigned_abs_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn unsigned_abs_i32(value: i32) -> u32
 ```
-
-Returns `u32`. The magnitude of `-2147483648` is `2147483648`, which
-doesn't fit in `i32`.
 
 </div>
 
@@ -3496,7 +3486,7 @@ doesn't fit in `i32`.
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L277" title="View unsigned_abs_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L266" title="View unsigned_abs_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3505,16 +3495,13 @@ public fn unsigned_abs_vec2i(value: vec2i) -> vec2u
 
 Works on each component separately.
 
-Returns `vec2u`. The magnitude of `-2147483648` is `2147483648`, which
-doesn't fit in `i32`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec3i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L294" title="View unsigned_abs_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L282" title="View unsigned_abs_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3523,16 +3510,13 @@ public fn unsigned_abs_vec3i(value: vec3i) -> vec3u
 
 Works on each component separately.
 
-Returns `vec3u`. The magnitude of `-2147483648` is `2147483648`, which
-doesn't fit in `i32`.
-
 </div>
 
 <div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec4i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L311" title="View unsigned_abs_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L298" title="View unsigned_abs_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3540,9 +3524,6 @@ public fn unsigned_abs_vec4i(value: vec4i) -> vec4u
 ```
 
 Works on each component separately.
-
-Returns `vec4u`. The magnitude of `-2147483648` is `2147483648`, which
-doesn't fit in `i32`.
 
 </div>
 
@@ -3994,21 +3975,18 @@ Computes each remainder using the matching component of `divisor`.
 
 [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) (`gcd`, `lcm`), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
 (`isqrt`), whole-number powers (`ipow`), and decimal logarithms rounded down
-(`ilog10`) for signed and unsigned integers, including vectors.
+(`ilog10`) for integers.
 
 These functions use integer arithmetic, avoiding the loss of precision from
 converting large integers to floating point. Results are exact within each
 function's input requirements and rounding rules; `lcm` and `ipow` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow)
 when the result is too large to fit.
 
-Signed `gcd` and `lcm` ignore input signs and return the unsigned type of the
-same shape: a result of `2147483648` is one more than the largest `i32`.
-The function suffix names the input type, so `gcd_i32` returns `u32` and
-`lcm_vec3i` returns `vec3u`.
+`gcd` and `lcm` ignore input signs.
 
 ### gcd
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L45" title="View the first implementation of gcd on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L41" title="View the first implementation of gcd on GitHub">Source</a></p>
 
 Returns the greatest common divisor of `a` and `b`: the largest positive
 integer that divides both without a remainder, with zero handled as below.
@@ -4022,7 +4000,7 @@ Returns `0` when both inputs are `0`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L45" title="View gcd_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L41" title="View gcd_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4031,8 +4009,7 @@ public fn gcd_i32(a: i32, b: i32) -> u32
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `u32` so results above `2147483647` fit:
-the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 </div>
 
@@ -4040,7 +4017,7 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L64" title="View gcd_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L60" title="View gcd_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4060,7 +4037,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L101" title="View gcd_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L96" title="View gcd_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4071,8 +4048,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec2u` so results above `2147483647` fit:
-the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 </div>
 
@@ -4080,7 +4056,7 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L122" title="View gcd_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L117" title="View gcd_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4102,7 +4078,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L141" title="View gcd_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L135" title="View gcd_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4113,8 +4089,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec3u` so results above `2147483647` fit:
-the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 </div>
 
@@ -4122,7 +4097,7 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L162" title="View gcd_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L156" title="View gcd_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4144,7 +4119,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L181" title="View gcd_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L174" title="View gcd_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4155,8 +4130,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec4u` so results above `2147483647` fit:
-the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 </div>
 
@@ -4164,7 +4138,7 @@ the greatest common divisor of `-2147483648` and `0` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L202" title="View gcd_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L195" title="View gcd_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4186,7 +4160,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 ### ilog10
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L690" title="View the first implementation of ilog10 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L679" title="View the first implementation of ilog10 on GitHub">Source</a></p>
 
 For positive `n`, returns its base-10 logarithm rounded down: one less than
 its number of decimal digits. For example, `999` returns `2` and `1000` returns `3`.
@@ -4199,7 +4173,7 @@ Uses no loop.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L690" title="View ilog10_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L679" title="View ilog10_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4214,7 +4188,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L708" title="View ilog10_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L697" title="View ilog10_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4229,7 +4203,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L728" title="View ilog10_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L717" title="View ilog10_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4246,7 +4220,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L753" title="View ilog10_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L742" title="View ilog10_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4263,7 +4237,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L778" title="View ilog10_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L767" title="View ilog10_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4280,7 +4254,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L803" title="View ilog10_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L792" title="View ilog10_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4297,7 +4271,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L828" title="View ilog10_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L817" title="View ilog10_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4314,7 +4288,7 @@ Returns `0` for zero and negative inputs, whose real logarithms are undefined.
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L853" title="View ilog10_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L842" title="View ilog10_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4331,7 +4305,7 @@ Returns `0` for zero, whose logarithm is undefined.
 
 ### ipow
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L540" title="View the first implementation of ipow on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L529" title="View the first implementation of ipow on GitHub">Source</a></p>
 
 Returns `base` raised to the unsigned whole-number power `exponent`.
 
@@ -4343,7 +4317,7 @@ Returns `1` when `exponent` is `0`, including when `base` is also `0`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L540" title="View ipow_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L529" title="View ipow_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4360,7 +4334,7 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L555" title="View ipow_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L544" title="View ipow_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4376,7 +4350,7 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L585" title="View ipow_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L574" title="View ipow_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4395,7 +4369,7 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L602" title="View ipow_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L591" title="View ipow_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4413,7 +4387,7 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L618" title="View ipow_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L607" title="View ipow_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4432,7 +4406,7 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L635" title="View ipow_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L624" title="View ipow_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4450,7 +4424,7 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L655" title="View ipow_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L644" title="View ipow_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4469,7 +4443,7 @@ For example, `2` to the power `31` returns `-2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L672" title="View ipow_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L661" title="View ipow_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4487,7 +4461,7 @@ If the power exceeds `4294967295`, returns its remainder after division by
 
 ### isqrt
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L393" title="View the first implementation of isqrt on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L382" title="View the first implementation of isqrt on GitHub">Source</a></p>
 
 Returns the square root of `n` rounded down to an integer: the largest
 integer whose square is at most `n`. The result is exact.
@@ -4498,7 +4472,7 @@ integer whose square is at most `n`. The result is exact.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L393" title="View isqrt_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L382" title="View isqrt_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4513,7 +4487,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L402" title="View isqrt_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L391" title="View isqrt_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4526,7 +4500,7 @@ public fn isqrt_u32(n: u32) -> u32
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L428" title="View isqrt_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L417" title="View isqrt_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4543,7 +4517,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L439" title="View isqrt_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L428" title="View isqrt_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4558,7 +4532,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L465" title="View isqrt_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L454" title="View isqrt_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4575,7 +4549,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L476" title="View isqrt_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L465" title="View isqrt_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4590,7 +4564,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L502" title="View isqrt_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L491" title="View isqrt_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4607,7 +4581,7 @@ Requires `n` to be zero or positive in every component.
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L513" title="View isqrt_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L502" title="View isqrt_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4622,7 +4596,7 @@ Works on each component separately.
 
 ### lcm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L222" title="View the first implementation of lcm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L214" title="View the first implementation of lcm on GitHub">Source</a></p>
 
 Returns the least common multiple of `a` and `b`: the smallest positive
 integer divisible by both, with zero and overflow handled as below.
@@ -4639,7 +4613,7 @@ by 2^32 (wrapping modulo 2^32). For example, the least common multiple of
 
 #### `nibe_gpu::math::integer::numeric::lcm_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L222" title="View lcm_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L214" title="View lcm_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4648,8 +4622,7 @@ public fn lcm_i32(a: i32, b: i32) -> u32
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `u32` so results above `2147483647` fit:
-the least common multiple of `-2147483648` and `1` is `2147483648`.
+The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 </div>
 
@@ -4657,7 +4630,7 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L237" title="View lcm_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L229" title="View lcm_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4670,7 +4643,7 @@ public fn lcm_u32(a: u32, b: u32) -> u32
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L266" title="View lcm_vec2i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L257" title="View lcm_vec2i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4681,8 +4654,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec2u` so results above `2147483647` fit:
-the least common multiple of `-2147483648` and `1` is `2147483648`.
+The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 </div>
 
@@ -4690,7 +4662,7 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L283" title="View lcm_vec2u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L274" title="View lcm_vec2u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4705,7 +4677,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L312" title="View lcm_vec3i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L302" title="View lcm_vec3i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4716,8 +4688,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec3u` so results above `2147483647` fit:
-the least common multiple of `-2147483648` and `1` is `2147483648`.
+The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 </div>
 
@@ -4725,7 +4696,7 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L329" title="View lcm_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L319" title="View lcm_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4740,7 +4711,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4i`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L358" title="View lcm_vec4i on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L347" title="View lcm_vec4i on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4751,8 +4722,7 @@ Works on each component separately.
 
 Ignores the signs of both inputs and returns a nonnegative result.
 
-Returns the unsigned type `vec4u` so results above `2147483647` fit:
-the least common multiple of `-2147483648` and `1` is `2147483648`.
+The least common multiple of `-2147483648` and `1` is `2147483648`.
 
 </div>
 
@@ -4760,7 +4730,7 @@ the least common multiple of `-2147483648` and `1` is `2147483648`.
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L375" title="View lcm_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L364" title="View lcm_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -9429,8 +9399,8 @@ Each component blends the matching components of the corners, with the same
 
 Floating-point vector length and normalization helpers.
 
-`length_squared` and `distance_squared` return a squared [Euclidean length](https://en.wikipedia.org/wiki/Norm_%28mathematics%29#Euclidean_norm) as an
-`f32`, avoiding the square root when only comparisons or sums are needed.
+`length_squared` and `distance_squared` return a squared [Euclidean length](https://en.wikipedia.org/wiki/Norm_%28mathematics%29#Euclidean_norm),
+avoiding the square root when only comparisons or sums are needed.
 `normalize_or_zero` and `normalize_or` return a unit-length vector, or a
 zero or caller-supplied fallback for vectors too short to normalize
 reliably. `angle_between` returns the angle between two vectors.
@@ -9530,7 +9500,7 @@ public fn cross_vec2f(a: vec2f, b: vec2f) -> f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L62" title="View the first implementation of distance_squared on GitHub">Source</a></p>
 
-Returns the squared Euclidean distance between `a` and `b` as an `f32`.
+Returns the squared Euclidean distance between `a` and `b`.
 
 Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 exactly representable, as for small integer components, the result is exact.
@@ -9582,7 +9552,7 @@ public fn distance_squared_vec4f(a: vec4f, b: vec4f) -> f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L29" title="View the first implementation of length_squared on GitHub">Source</a></p>
 
-Returns the squared Euclidean length of `value`, `dot(value, value)`, as an `f32`.
+Returns the squared Euclidean length of `value`, `dot(value, value)`.
 
 Follows WGSL `f32` evaluation of `dot`. When every square and partial sum is
 exactly representable, as for small integer components, the result is exact.

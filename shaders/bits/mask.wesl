@@ -7,9 +7,8 @@
 //! alignment; `align_down_pow2` and `align_up_pow2` do the same faster when the
 //! alignment is a [power of two](https://en.wikipedia.org/wiki/Power_of_two).
 //!
-//! Every function works on `u32` and on vectors of `u32`. Vector variants take a
-//! vector for every argument and treat each component separately, so each lane
-//! can use a different bit count, rotation amount, or alignment.
+//! Vectors operate component by component, so each component can use a
+//! different bit count, rotation amount, or alignment.
 
 import nibe_gpu::math::integer::division::div_floor_u32;
 

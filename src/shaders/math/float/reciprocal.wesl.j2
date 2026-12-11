@@ -6,8 +6,8 @@
 //! This includes zero of either sign and all subnormals. A magnitude of exactly
 //! 2^-126 uses division. The supplied `fallback` is returned unchanged when used.
 //!
-//! These functions support `f32` scalars and vectors. Vectors operate component
-//! by component, using the matching divisor and fallback components.
+//! Vectors operate component by component, using the matching divisor and
+//! fallback components.
 //!
 //! WGSL division allows an error of up to 2.5 ULP (units in the last place).
 

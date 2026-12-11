@@ -13,13 +13,6 @@
 //! distance in place of the noise value. The distances match `sdf::primitives`
 //! and `sdf::operators`, up to rounding.
 //!
-//! The shape functions are named by the type of `point`, as in
-//! `sdf::primitives`: `sdf_sphere_grad_vec3f` takes a 3D point and returns a
-//! `vec4f`. The blending operators take and return packed values, so they
-//! are named by that packed type: `sdf_smooth_union_grad_vec3f` blends two
-//! 2D distances with their gradients, and `sdf_smooth_union_grad_vec4f`
-//! blends two 3D ones.
-//!
 //! This example carves a smooth dent into a ball and returns the
 //! surface normal along with the distance:
 //!

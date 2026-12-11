@@ -126,7 +126,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
     return rotate_right_u32(xorshifted, old.y >> 27u);
 }
 
-/// Returns an `f32` in [0, 1) from `rng`, using one step.
+/// Returns a value in [0, 1) from `rng`, using one step.
 ///
 /// `rng` must point to a generator created by `pcg32_from_seed` or `pcg32_from_seed_stream`.
 ///
@@ -137,7 +137,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
     return hash_to_unit_f32(pcg32_next_u32(rng));
 }
 
-/// Returns an `f32` between `low` and `high`, drawing one step from `rng`.
+/// Returns a value between `low` and `high`, drawing one step from `rng`.
 ///
 /// `rng` must point to a generator created by `pcg32_from_seed` or
 /// `pcg32_from_seed_stream`.
@@ -165,7 +165,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
     return normal_pair_vec2f(vec2u(first, second));
 }
 
-/// Returns a `u32` from `0` to `bound - 1` from `rng`, each value equally likely.
+/// Returns a value from `0` to `bound - 1` from `rng`, each value equally likely.
 ///
 /// Preconditions:
 ///

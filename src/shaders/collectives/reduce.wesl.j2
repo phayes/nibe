@@ -1,9 +1,6 @@
 //! Combine one number from each invocation (lane) in a workgroup into one result.
 //!
-//! Sum, product, minimum, and maximum support `f32`, `i32`, and `u32`; bitwise
-//! AND, OR, and XOR support `i32` and `u32`. Sum, minimum, and maximum also
-//! support vectors of two to four components of these types, combining each
-//! component separately. Every lane receives the same
+//! Vectors combine each component separately. Every lane receives the same
 //! result, and WGSL's uniformity analysis accepts it as workgroup-uniform. Use it
 //! to control branches or loops that call more collectives, which require all
 //! lanes to participate together.

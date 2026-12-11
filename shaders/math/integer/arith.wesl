@@ -7,11 +7,6 @@
 //! answers near the ends of the range. These functions return the mathematically
 //! correct result for every input, or [clamp it](https://en.wikipedia.org/wiki/Saturation_arithmetic) to the type's range where the
 //! function name says so.
-//!
-//! Functions whose result can exceed the signed range, `abs_diff` and `unsigned_abs`,
-//! return the unsigned type of the same shape for signed inputs. Function names
-//! carry the input type, so `abs_diff_i32` returns `u32` and `unsigned_abs_vec3i`
-//! returns `vec3u`.
 
 import nibe_gpu::math::integer::wide::mul_hi_i32;
 
@@ -155,8 +150,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 
 /// Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 ///
-/// Returns `u32`, because the distance can exceed `2147483647`: the distance from
-/// `-2147483648` to `2147483647` is `4294967295`.
+/// The distance from `-2147483648` to `2147483647` is `4294967295`.
 ///
 /// @family abs_diff
 /// @variant type=i32
@@ -178,8 +172,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec2u`, because the distance can exceed `2147483647`: the distance from
-/// `-2147483648` to `2147483647` is `4294967295`.
+/// The distance from `-2147483648` to `2147483647` is `4294967295`.
 ///
 /// @family abs_diff
 /// @variant type=vec2i
@@ -203,8 +196,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec3u`, because the distance can exceed `2147483647`: the distance from
-/// `-2147483648` to `2147483647` is `4294967295`.
+/// The distance from `-2147483648` to `2147483647` is `4294967295`.
 ///
 /// @family abs_diff
 /// @variant type=vec3i
@@ -228,8 +220,7 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec4u`, because the distance can exceed `2147483647`: the distance from
-/// `-2147483648` to `2147483647` is `4294967295`.
+/// The distance from `-2147483648` to `2147483647` is `4294967295`.
 ///
 /// @family abs_diff
 /// @variant type=vec4i
@@ -249,11 +240,10 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return max(a, b) - min(a, b);
 }
 
-/// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+/// Returns the magnitude of `value`, `|value|`.
 /// Handles the most negative value correctly.
 ///
-/// Returns `u32`. The magnitude of `-2147483648` is `2147483648`, which
-/// doesn't fit in `i32`.
+/// The magnitude of `-2147483648` is `2147483648`.
 ///
 /// @family unsigned_abs
 /// @variant type=i32
@@ -264,13 +254,12 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(bits, 0u - bits, value < 0i);
 }
 
-/// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+/// Returns the magnitude of `value`, `|value|`.
 /// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec2u`. The magnitude of `-2147483648` is `2147483648`, which
-/// doesn't fit in `i32`.
+/// The magnitude of `-2147483648` is `2147483648`.
 ///
 /// @family unsigned_abs
 /// @variant type=vec2i
@@ -281,13 +270,12 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(bits, vec2u(0u) - bits, value < vec2i(0i));
 }
 
-/// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+/// Returns the magnitude of `value`, `|value|`.
 /// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec3u`. The magnitude of `-2147483648` is `2147483648`, which
-/// doesn't fit in `i32`.
+/// The magnitude of `-2147483648` is `2147483648`.
 ///
 /// @family unsigned_abs
 /// @variant type=vec3i
@@ -298,13 +286,12 @@ import nibe_gpu::math::integer::wide::mul_hi_vec4u;
     return select(bits, vec3u(0u) - bits, value < vec3i(0i));
 }
 
-/// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+/// Returns the magnitude of `value`, `|value|`.
 /// Handles the most negative value correctly.
 ///
 /// Works on each component separately.
 ///
-/// Returns `vec4u`. The magnitude of `-2147483648` is `2147483648`, which
-/// doesn't fit in `i32`.
+/// The magnitude of `-2147483648` is `2147483648`.
 ///
 /// @family unsigned_abs
 /// @variant type=vec4i

@@ -15,10 +15,9 @@
 //! | 2^31 | `true` | 2^31 | `31` | `31` |
 //! | above 2^31 | `false` | `0` (doesn't fit) | `31` | `32` |
 //!
-//! The `i32` variants accept the same calls on signed values. Negative values and
-//! zero are never powers of two, and their next power of two is `1`. Because 2^31
-//! doesn't fit in `i32`, `next_power_of_two` returns `0` for values above 2^30. The
-//! logarithms require a positive value.
+//! Negative values and zero are never powers of two, and their next power of
+//! two is `1`. Because 2^31 doesn't fit in `i32`, `next_power_of_two` returns
+//! `0` for values above 2^30. The logarithms require a positive value.
 
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
@@ -45,7 +44,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// Zero and negative values, including `-2147483648`, return `false`.
 ///
@@ -60,7 +59,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// @family is_power_of_two
 /// @variant type=vec2u
@@ -71,7 +70,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// Zero and negative values, including `-2147483648`, return `false`.
 ///
@@ -86,7 +85,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// @family is_power_of_two
 /// @variant type=vec3u
@@ -97,7 +96,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// Zero and negative values, including `-2147483648`, return `false`.
 ///
@@ -112,7 +111,7 @@
 /// Returns `true` when `value` is a power of two (`1`, `2`, `4`, and so on): a positive
 /// value with exactly one bit set. Zero is not a power of two.
 ///
-/// Works on each component separately, returning a vector of `bool`.
+/// Works on each component separately.
 ///
 /// @family is_power_of_two
 /// @variant type=vec4u

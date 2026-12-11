@@ -247,13 +247,6 @@ as the `_grad` functions of `noise::gradient` and `noise::value`, with the
 distance in place of the noise value. The distances match `sdf::primitives`
 and `sdf::operators`, up to rounding.
 
-The shape functions are named by the type of `point`, as in
-`sdf::primitives`: `sdf_sphere_grad_vec3f` takes a 3D point and returns a
-`vec4f`. The blending operators take and return packed values, so they
-are named by that packed type: `sdf_smooth_union_grad_vec3f` blends two
-2D distances with their gradients, and `sdf_smooth_union_grad_vec4f`
-blends two 3D ones.
-
 This example carves a smooth dent into a ball and returns the
 surface normal along with the distance:
 
@@ -272,7 +265,7 @@ fn dented_ball(point: vec3f) -> vec4f {
 
 ### sdf_circle_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L74" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L67" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a circle with the given
 `radius`, centred on the origin, with its gradient:
@@ -292,7 +285,7 @@ zero. This also happens for points closer to the centre than about
 
 #### `nibe_gpu::sdf::gradient::sdf_circle_grad_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L74" title="View sdf_circle_grad_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L67" title="View sdf_circle_grad_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -305,7 +298,7 @@ public fn sdf_circle_grad_vec2f(point: vec2f, radius: f32) -> vec3f
 
 ### sdf_rounded_box_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L106" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L99" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
 
 `half_extents` and `radius` are as in `sdf_rounded_box`, and the
 distance is the same as it gives. Zero radius gives a box with sharp
@@ -329,7 +322,7 @@ of the surface.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L106" title="View sdf_rounded_box_grad_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L99" title="View sdf_rounded_box_grad_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -352,7 +345,7 @@ that axis.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L169" title="View sdf_rounded_box_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L162" title="View sdf_rounded_box_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -375,7 +368,7 @@ that axis.
 
 ### sdf_smooth_intersection_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L243" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L236" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
 
 Returns a distance bound for the region shared by two shapes, with a
 smooth blend along their join, and its gradient. The distance is the
@@ -395,7 +388,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L243" title="View sdf_smooth_intersection_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L236" title="View sdf_smooth_intersection_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -419,7 +412,7 @@ that `sdf_smooth_intersection_blend_f32` gives for the same distances and
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L338" title="View sdf_smooth_intersection_grad_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L331" title="View sdf_smooth_intersection_grad_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -443,7 +436,7 @@ that `sdf_smooth_intersection_blend_f32` gives for the same distances and
 
 ### sdf_smooth_subtraction_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L276" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L269" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
 
 Returns a distance bound for a shape with another shape cut out of it,
 with a smooth blend along the cut, and its gradient. `a` is the shape to
@@ -465,7 +458,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L276" title="View sdf_smooth_subtraction_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L269" title="View sdf_smooth_subtraction_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -489,7 +482,7 @@ that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L371" title="View sdf_smooth_subtraction_grad_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L364" title="View sdf_smooth_subtraction_grad_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -513,7 +506,7 @@ that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
 
 ### sdf_smooth_union_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L212" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L205" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
 
 Returns a distance bound for two shapes joined with a smooth blend, with
 its gradient. The distance is the same as `sdf_smooth_union_f32` gives
@@ -533,7 +526,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L212" title="View sdf_smooth_union_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L205" title="View sdf_smooth_union_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -557,7 +550,7 @@ that `sdf_smooth_union_blend_f32` gives for the same distances and
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L307" title="View sdf_smooth_union_grad_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L300" title="View sdf_smooth_union_grad_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -581,7 +574,7 @@ that `sdf_smooth_union_blend_f32` gives for the same distances and
 
 ### sdf_sphere_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L137" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L130" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a sphere with the given
 `radius`, centred on the origin, with its gradient:
@@ -601,7 +594,7 @@ zero. This also happens for points closer to the centre than about
 
 #### `nibe_gpu::sdf::gradient::sdf_sphere_grad_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L137" title="View sdf_sphere_grad_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L130" title="View sdf_sphere_grad_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

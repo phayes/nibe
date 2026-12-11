@@ -14,7 +14,6 @@
 //! - `segmented_exclusive_scan_sum` gives `0`, `3`, `0`, `4`, `5`;
 //! - `segmented_reduce_sum` gives `4`, `4`, `10`, `10`, `10`.
 //!
-//! The sum, min and max functions each have `f32`, `i32` and `u32` variants.
 //! `segmented_inclusive_scan_sum_total_u32` returns both the running sum and
 //! the segment's total.
 //!

@@ -2,10 +2,8 @@
 //! [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 //! Each invocation (lane) receives the running value at its own position.
 //!
-//! The sum, min and max scans each have `f32`, `i32` and `u32` variants, and
-//! variants for vectors of two to four components of these types, which scan
-//! each component separately;
-//! `inclusive_scan_sum_total_u32` also returns the workgroup's total. An inclusive scan includes the lane's
+//! Vectors scan each component separately. `inclusive_scan_sum_total_u32` also
+//! returns the workgroup's total. An inclusive scan includes the lane's
 //! own value; an exclusive scan stops just before it. For inputs `3`, `1`, `4`, `1`,
 //! the inclusive sums are `3`, `4`, `8`, `9` and the exclusive sums are `0`, `3`,
 //! `4`, `8`.

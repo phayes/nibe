@@ -2,9 +2,8 @@
 //! subdivision, and a quick length estimate.
 //!
 //! A curve is a struct of control points, `QuadraticBezier` (three) or
-//! `CubicBezier` (four), for `f32` and 2D, 3D, and 4D vectors. The parameter
-//! `t` runs from 0 at the first control point to 1 at the last. Derivatives are
-//! with respect to `t`.
+//! `CubicBezier` (four). The parameter `t` runs from 0 at the first control
+//! point to 1 at the last. Derivatives are with respect to `t`.
 //!
 //! For an accurate length, see `nibe_gpu::curve::arc_length`.
 //!

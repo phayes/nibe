@@ -6,7 +6,7 @@
 //! find a point's cell with `unbounded_grid_cell_2d` or `unbounded_grid_cell_3d`
 //! from `nibe_gpu::spatial::grid`, then hash the cell to find where its data lives.
 //!
-//! - `cell_hash_2d` and `cell_hash_3d` return a `u32` hash of a cell. Use it as
+//! - `cell_hash_2d` and `cell_hash_3d` return a hash of a cell. Use it as
 //!   the key and starting point in a `nibe_gpu::collections::hash_probe` table.
 //! - `cell_bucket_2d` and `cell_bucket_3d` return one of any number of
 //!   buckets, for example to sort points by bucket.
@@ -63,7 +63,7 @@
 import nibe_gpu::hash::vector::{hash_vec2u, hash_vec3u};
 import nibe_gpu::math::integer::wide::mul_hi_u32;
 
-/// Returns a `u32` hash of the grid cell `cell`.
+/// Returns a hash of the grid cell `cell`.
 ///
 /// The result is `hash_vec2u` from `nibe_gpu::hash::vector` applied to the
 /// bits of `cell`, so negative coordinates hash like any others. Every
@@ -93,7 +93,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
     return mul_hi_u32(cell_hash_2d(cell), bucket_count);
 }
 
-/// Returns a `u32` hash of the grid cell `cell`.
+/// Returns a hash of the grid cell `cell`.
 ///
 /// The result is `hash_vec3u` from `nibe_gpu::hash::vector` applied to the
 /// bits of `cell`, so negative coordinates hash like any others. Every

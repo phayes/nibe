@@ -1,17 +1,14 @@
 // Generated from src/shaders/math/integer/numeric.wesl.j2. Do not edit.
 //! [Common divisors](https://en.wikipedia.org/wiki/Greatest_common_divisor) and [multiples](https://en.wikipedia.org/wiki/Least_common_multiple) (`gcd`, `lcm`), [square roots rounded down](https://en.wikipedia.org/wiki/Integer_square_root)
 //! (`isqrt`), whole-number powers (`ipow`), and decimal logarithms rounded down
-//! (`ilog10`) for signed and unsigned integers, including vectors.
+//! (`ilog10`) for integers.
 //!
 //! These functions use integer arithmetic, avoiding the loss of precision from
 //! converting large integers to floating point. Results are exact within each
 //! function's input requirements and rounding rules; `lcm` and `ipow` [wrap around](https://en.wikipedia.org/wiki/Integer_overflow)
 //! when the result is too large to fit.
 //!
-//! Signed `gcd` and `lcm` ignore input signs and return the unsigned type of the
-//! same shape: a result of `2147483648` is one more than the largest `i32`.
-//! The function suffix names the input type, so `gcd_i32` returns `u32` and
-//! `lcm_vec3i` returns `vec3u`.
+//! `gcd` and `lcm` ignore input signs.
 
 import nibe_gpu::math::integer::arith::unsigned_abs_i32;
 
@@ -37,8 +34,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `u32` so results above `2147483647` fit:
-/// the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 ///
 /// @family gcd
 /// @variant type=i32
@@ -93,8 +89,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec2u` so results above `2147483647` fit:
-/// the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 ///
 /// @family gcd
 /// @variant type=vec2i
@@ -133,8 +128,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec3u` so results above `2147483647` fit:
-/// the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 ///
 /// @family gcd
 /// @variant type=vec3i
@@ -173,8 +167,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec4u` so results above `2147483647` fit:
-/// the greatest common divisor of `-2147483648` and `0` is `2147483648`.
+/// The greatest common divisor of `-2147483648` and `0` is `2147483648`.
 ///
 /// @family gcd
 /// @variant type=vec4i
@@ -214,8 +207,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `u32` so results above `2147483647` fit:
-/// the least common multiple of `-2147483648` and `1` is `2147483648`.
+/// The least common multiple of `-2147483648` and `1` is `2147483648`.
 ///
 /// @family lcm
 /// @variant type=i32
@@ -258,8 +250,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec2u` so results above `2147483647` fit:
-/// the least common multiple of `-2147483648` and `1` is `2147483648`.
+/// The least common multiple of `-2147483648` and `1` is `2147483648`.
 ///
 /// @family lcm
 /// @variant type=vec2i
@@ -304,8 +295,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec3u` so results above `2147483647` fit:
-/// the least common multiple of `-2147483648` and `1` is `2147483648`.
+/// The least common multiple of `-2147483648` and `1` is `2147483648`.
 ///
 /// @family lcm
 /// @variant type=vec3i
@@ -350,8 +340,7 @@ import nibe_gpu::math::integer::division::div_floor_vec4u;
 ///
 /// Ignores the signs of both inputs and returns a nonnegative result.
 ///
-/// Returns the unsigned type `vec4u` so results above `2147483647` fit:
-/// the least common multiple of `-2147483648` and `1` is `2147483648`.
+/// The least common multiple of `-2147483648` and `1` is `2147483648`.
 ///
 /// @family lcm
 /// @variant type=vec4i

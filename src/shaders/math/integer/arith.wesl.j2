@@ -6,11 +6,6 @@
 //! answers near the ends of the range. These functions return the mathematically
 //! correct result for every input, or [clamp it](https://en.wikipedia.org/wiki/Saturation_arithmetic) to the type's range where the
 //! function name says so.
-//!
-//! Functions whose result can exceed the signed range, `abs_diff` and `unsigned_abs`,
-//! return the unsigned type of the same shape for signed inputs. Function names
-//! carry the input type, so `abs_diff_i32` returns `u32` and `unsigned_abs_vec3i`
-//! returns `vec3u`.
 
 {% for t in types(kind="integer") %}
 import nibe_gpu::math::integer::wide::mul_hi_{{ t.name }};
@@ -46,8 +41,7 @@ public fn midpoint_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ t.wgsl }
 {%- endif %}
 {%- if t.signed %}
 ///
-/// Returns `{{ u.name }}`, because the distance can exceed `{{ t.max }}`: the distance from
-/// `{{ t.min }}` to `{{ t.max }}` is `{{ u.max }}`.
+/// The distance from `{{ t.min }}` to `{{ t.max }}` is `{{ u.max }}`.
 {%- endif %}
 ///
 {{ variant("abs_diff", type=t) }}
@@ -65,15 +59,14 @@ public fn abs_diff_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ u.wgsl }
 
 {% for t in types(kind="integer", signed=true) %}
 {% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
-/// Returns the magnitude of `value`, `|value|`, as the unsigned type of the same shape.
+/// Returns the magnitude of `value`, `|value|`.
 /// Handles the most negative value correctly.
 {%- if t.lanes > 1 %}
 ///
 /// Works on each component separately.
 {%- endif %}
 ///
-/// Returns `{{ u.name }}`. The magnitude of `{{ t.min }}` is `{{ t.max + 1 }}`, which
-/// doesn't fit in `{{ t.scalar or t.name }}`.
+/// The magnitude of `{{ t.min }}` is `{{ t.max + 1 }}`.
 ///
 {{ variant("unsigned_abs", type=t) }}
 @must_use
