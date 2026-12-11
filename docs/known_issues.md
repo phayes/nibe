@@ -118,7 +118,7 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
-| `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid_i32` uses integer arithmetic and is not affected. |
+| `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid` uses integer arithmetic and is not affected. |
 | `cellular_noise`, `cellular_noise_split` | `noise::cellular` | Where two features are within rounding of equally near, the one reported as nearest can change, and so the offset, cell and id. |
 | `grid_cell_2d`, `grid_cell_3d`, `unbounded_grid_cell_2d`, `unbounded_grid_cell_3d`, `grid_cell_range_2d`, `grid_cell_range_3d`, `unbounded_grid_cell_range_2d`, `unbounded_grid_cell_range_3d`, `morton_code_2d`, `morton_code_3d`, `morton_code_3d_64`, `morton_code_shifted_2d`, `morton_code_shifted_3d`, `morton_code_shifted_3d_64` | `spatial::grid`, `spatial::morton` | The division can become a reciprocal multiply and be reordered, so the documented bound of one cell of rounding error near a cell boundary (two cells beyond cell $`2^{20}`$) is not guaranteed, and a cell range may miss a cell next to its edges. The 3x3 and 3x3x3 block search condition in `spatial::neighbourhood` is not guaranteed either. For the bounded grid, points at or beyond `low` and `high`, and flat axes, still get their documented cells. |
 
@@ -205,7 +205,7 @@ range by run-time divisors pass on the affected adapter.
 | `lcm` (signed variants) | `math::integer::numeric` | Not affected: they divide magnitudes of at most `2147483648`, outside the range. |
 | `wrap_index_2d`, `wrap_index_3d` | `memory::stride` | Not affected, and none observed: the remainder whose result is returned always has a dividend below $`2^{31}`$. |
 | `gradient_noise`, `gradient_noise_grad`, `gradient_noise_split`, `gradient_noise_split_grad` (3D variants); `simplex_noise`, `simplex_noise_grad` (3D variants) | `noise::gradient`, `noise::simplex` | Not affected: the one remainder, `hash % 12u`, has a constant divisor. The 4D simplex variants use a mask instead. |
-| `pcg32_next_bounded_u32` | `rand::pcg` | Not affected, and none observed with a run-time or constant `bound`. Its one remainder is `(0 - bound) % bound`: the dividend is a constant only when `bound` is, and then the divisor is a constant too. |
+| `pcg32_next_bounded` | `rand::pcg` | Not affected, and none observed with a run-time or constant `bound`. Its one remainder is `(0 - bound) % bound`: the dividend is a constant only when `bound` is, and then the divisor is a constant too. |
 | `radical_inverse_base3`, `radical_inverse_base5`, `radical_inverse_base7`, `halton` | `rand::sequence` | Not affected: every division and remainder has a constant divisor. A constant index in the range gave the expected results with fast math off. |
 
 **What callers can do.** Nibe's functions need nothing from callers. In
@@ -340,7 +340,7 @@ through one-word workgroup arrays.
 | Function | Module | Status |
 | --- | --- | --- |
 | `bucket_rank` | `collectives::sort` | Worked around. With a two-word exchange, ranking into `WORKGROUP_SIZE` buckets gave a wrong rank at 31 invocations. |
-| `sort_rank_u32`, `sort_rank_bits_u32` | `collectives::sort` | Worked around, with the same exchange as `bucket_rank`. |
+| `sort_rank`, `sort_rank_bits` | `collectives::sort` | Worked around, with the same exchange as `bucket_rank`. |
 
 The [investigation](dev/issues/metal-vec2-threadgroup-exchange/README.md) has the
 reproductions and the probe results.

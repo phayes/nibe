@@ -1,8 +1,8 @@
-// Sorts one row per workgroup with `sort_segment_u32`, many workgroups at once.
+// Sorts one row per workgroup with `sort_segment`, many workgroups at once.
 public import workgroup::context::WORKGROUP_SIZE;
 import workgroup::context::WorkgroupContext;
 import workgroup::scratch::scratch_max_missing;
-import nibe_gpu::collectives::sort::sort_segment_u32;
+import nibe_gpu::collectives::sort::sort_segment;
 
 // Offset in words from each row's source start to its destination start.
 // Row `r` writes its sorted output starting at `offsets[r] + DST_SHIFT` in
@@ -27,7 +27,7 @@ fn main(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u) {
         bounds = vec2u(offsets[row], offsets[row + 1u]);
     }
     let range = workgroupUniformLoad(&bounds);
-    sort_segment_u32(&src, range.x, &dst, range.x + DST_SHIFT, range.y - range.x, ctx);
+    sort_segment(&src, range.x, &dst, range.x + DST_SHIFT, range.y - range.x, ctx);
     let shortfall = scratch_max_missing(ctx);
     if ctx.index == 0u {
         missing[row] = shortfall;

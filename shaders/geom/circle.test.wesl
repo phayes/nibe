@@ -1,10 +1,10 @@
 // Generated from src/shaders/geom/circle.test.wesl.j2. Do not edit.
-import nibe_gpu::hash::integer::hash_combine_xor_u32;
+import nibe_gpu::hash::integer::hash_combine_xor;
 import nibe_gpu::geom::circle::{
-    circle_contains_point_vec2i,
-    circle_point_side_vec2i,
-    circles_gap_sign_vec2i,
-    circles_overlap_vec2i
+    circle_contains_point_i32,
+    circle_point_side,
+    circles_gap_sign,
+    circles_overlap_i32
 };
 
 // Checks strict overlap and point coverage, including zero radii and input
@@ -14,8 +14,8 @@ import nibe_gpu::geom::circle::{
 // Returns overlap results for `(a, b)` and `(b, a)`, in that order.
 fn overlap_both(centre_a: vec2i, radius_a: u32, centre_b: vec2i, radius_b: u32) -> vec2<bool> {
     return vec2(
-            circles_overlap_vec2i(centre_a, radius_a, centre_b, radius_b),
-            circles_overlap_vec2i(centre_b, radius_b, centre_a, radius_a),
+            circles_overlap_i32(centre_a, radius_a, centre_b, radius_b),
+            circles_overlap_i32(centre_b, radius_b, centre_a, radius_a),
         );
 }
 
@@ -90,10 +90,10 @@ fn test_circles_overlap_opposite_corners_of_range() -> vec4<bool> {
 fn test_circle_contains_point_edge_is_outside() -> vec4<bool> {
     let centre = vec2i(-5i, 2i);
     return vec4(
-            circle_contains_point_vec2i(centre, 5u, vec2i(-2i, 6i)),
-            circle_contains_point_vec2i(centre, 5u, vec2i(-2i, 5i)),
-            circle_contains_point_vec2i(centre, 5u, vec2i(-10i, 2i)),
-            circle_contains_point_vec2i(centre, 6u, vec2i(-10i, 2i)),
+            circle_contains_point_i32(centre, 5u, vec2i(-2i, 6i)),
+            circle_contains_point_i32(centre, 5u, vec2i(-2i, 5i)),
+            circle_contains_point_i32(centre, 5u, vec2i(-10i, 2i)),
+            circle_contains_point_i32(centre, 6u, vec2i(-10i, 2i)),
         );
 }
 
@@ -101,8 +101,8 @@ fn test_circle_contains_point_edge_is_outside() -> vec4<bool> {
 @expects(vec2<bool>(false, true))
 fn test_circle_contains_point_zero_radius_contains_nothing() -> vec2<bool> {
     return vec2(
-            circle_contains_point_vec2i(vec2i(3i, 3i), 0u, vec2i(3i, 3i)),
-            circle_contains_point_vec2i(vec2i(3i, 3i), 1u, vec2i(3i, 3i)),
+            circle_contains_point_i32(vec2i(3i, 3i), 0u, vec2i(3i, 3i)),
+            circle_contains_point_i32(vec2i(3i, 3i), 1u, vec2i(3i, 3i)),
         );
 }
 
@@ -112,9 +112,9 @@ fn test_circle_contains_point_zero_radius_contains_nothing() -> vec2<bool> {
 fn test_circle_contains_point_squared_distance_past_32_bits() -> vec3<bool> {
     let centre = vec2i(0i, 0i);
     return vec3(
-            circle_contains_point_vec2i(centre, 1u, vec2i(-65536i, 0i)),
-            circle_contains_point_vec2i(centre, 65536u, vec2i(0i, -65536i)),
-            circle_contains_point_vec2i(centre, 65537u, vec2i(0i, -65536i)),
+            circle_contains_point_i32(centre, 1u, vec2i(-65536i, 0i)),
+            circle_contains_point_i32(centre, 65536u, vec2i(0i, -65536i)),
+            circle_contains_point_i32(centre, 65537u, vec2i(0i, -65536i)),
         );
 }
 
@@ -124,8 +124,8 @@ fn test_circle_contains_point_squared_distance_past_32_bits() -> vec3<bool> {
 fn test_circle_contains_point_extreme_coordinates() -> vec2<bool> {
     let low = vec2i(-2147483647i - 1i);
     return vec2(
-            circle_contains_point_vec2i(low, 0xffffffffu, vec2i(2147483647i)),
-            circle_contains_point_vec2i(low, 0xffffffffu, vec2i(2147483646i, -2147483647i - 1i)),
+            circle_contains_point_i32(low, 0xffffffffu, vec2i(2147483647i)),
+            circle_contains_point_i32(low, 0xffffffffu, vec2i(2147483646i, -2147483647i - 1i)),
         );
 }
 
@@ -133,8 +133,8 @@ fn test_circle_contains_point_extreme_coordinates() -> vec2<bool> {
 // first. Each result is -1 for overlap, 0 for touching, or 1 for separation.
 fn gap_both(centre_a: vec2i, radius_a: u32, centre_b: vec2i, radius_b: u32) -> vec2i {
     return vec2i(
-            circles_gap_sign_vec2i(centre_a, radius_a, centre_b, radius_b),
-            circles_gap_sign_vec2i(centre_b, radius_b, centre_a, radius_a),
+            circles_gap_sign(centre_a, radius_a, centre_b, radius_b),
+            circles_gap_sign(centre_b, radius_b, centre_a, radius_a),
         );
 }
 
@@ -156,8 +156,8 @@ fn test_circles_gap_sign_3_4_5() -> vec3<bool> {
 @expects(vec2i(0i, 1i))
 fn test_circles_gap_sign_zero_radii() -> vec2i {
     return vec2i(
-            circles_gap_sign_vec2i(vec2i(4i, -4i), 0u, vec2i(4i, -4i), 0u),
-            circles_gap_sign_vec2i(vec2i(4i, -4i), 0u, vec2i(5i, -4i), 0u),
+            circles_gap_sign(vec2i(4i, -4i), 0u, vec2i(4i, -4i), 0u),
+            circles_gap_sign(vec2i(4i, -4i), 0u, vec2i(5i, -4i), 0u),
         );
 }
 
@@ -169,9 +169,9 @@ fn test_circles_gap_sign_squared_distance_past_32_bits() -> vec3i {
     let a = vec2i(0i, 0i);
     let b = vec2i(0i, 65536i);
     return vec3i(
-            circles_gap_sign_vec2i(a, 32767u, b, 32768u),
-            circles_gap_sign_vec2i(a, 32768u, b, 32768u),
-            circles_gap_sign_vec2i(a, 32769u, b, 32768u),
+            circles_gap_sign(a, 32767u, b, 32768u),
+            circles_gap_sign(a, 32768u, b, 32768u),
+            circles_gap_sign(a, 32769u, b, 32768u),
         );
 }
 
@@ -197,10 +197,10 @@ fn test_circles_gap_sign_touching_at_range_extremes() -> vec4<bool> {
 fn test_circle_point_side_edge_inside_outside() -> vec4i {
     let centre = vec2i(-5i, 2i);
     return vec4i(
-            circle_point_side_vec2i(centre, 5u, vec2i(-2i, 6i)),
-            circle_point_side_vec2i(centre, 5u, vec2i(-2i, 5i)),
-            circle_point_side_vec2i(centre, 5u, vec2i(-1i, 6i)),
-            circle_point_side_vec2i(centre, 0u, centre),
+            circle_point_side(centre, 5u, vec2i(-2i, 6i)),
+            circle_point_side(centre, 5u, vec2i(-2i, 5i)),
+            circle_point_side(centre, 5u, vec2i(-1i, 6i)),
+            circle_point_side(centre, 0u, centre),
         );
 }
 
@@ -211,16 +211,16 @@ fn test_circle_point_side_edge_inside_outside() -> vec4i {
 fn test_circle_point_side_range_extremes() -> vec3i {
     let low = vec2i(-2147483647i - 1i);
     return vec3i(
-            circle_point_side_vec2i(low, 0xffffffffu, vec2i(2147483647i, -2147483647i - 1i)),
-            circle_point_side_vec2i(low, 0xffffffffu, vec2i(2147483646i, -2147483647i - 1i)),
-            circle_point_side_vec2i(low, 0xffffffffu, vec2i(2147483647i)),
+            circle_point_side(low, 0xffffffffu, vec2i(2147483647i, -2147483647i - 1i)),
+            circle_point_side(low, 0xffffffffu, vec2i(2147483646i, -2147483647i - 1i)),
+            circle_point_side(low, 0xffffffffu, vec2i(2147483647i)),
         );
 }
 
 // Returns a repeatable pseudorandom value for this test invocation (`lane`).
 // Changing `salt` supplies values for different inputs in the same test.
 fn lane_hash(lane: u32, salt: u32) -> u32 {
-    return hash_combine_xor_u32(salt, lane);
+    return hash_combine_xor(salt, lane);
 }
 
 // Returns a repeatable coordinate from $`-2^{29}`$ inclusive to
@@ -238,18 +238,18 @@ fn test_circles_gap_sign_properties(lane: u32) -> vec4<bool> {
     let b = vec2i(lane_coordinate(lane, 3u), lane_coordinate(lane, 4u));
     let radius_a = lane_hash(lane, 5u) >> 3u;
     let radius_b = lane_hash(lane, 6u) >> 3u;
-    let gap = circles_gap_sign_vec2i(a, radius_a, b, radius_b);
+    let gap = circles_gap_sign(a, radius_a, b, radius_b);
 
-    let symmetric = circles_gap_sign_vec2i(b, radius_b, a, radius_a) == gap;
+    let symmetric = circles_gap_sign(b, radius_b, a, radius_a) == gap;
 
     let shift = vec2i(lane_coordinate(lane, 7u), lane_coordinate(lane, 8u));
-    let translated = circles_gap_sign_vec2i(a + shift, radius_a, b + shift, radius_b) == gap;
+    let translated = circles_gap_sign(a + shift, radius_a, b + shift, radius_b) == gap;
 
     let grown_radius = radius_a + (lane_hash(lane, 9u) >> 4u);
-    let grown_gap = circles_gap_sign_vec2i(a, grown_radius, b, radius_b);
+    let grown_gap = circles_gap_sign(a, grown_radius, b, radius_b);
     let monotonic = grown_gap <= gap
-        && (!circles_overlap_vec2i(a, radius_a, b, radius_b)
-            || circles_overlap_vec2i(a, grown_radius, b, radius_b));
+        && (!circles_overlap_i32(a, radius_a, b, radius_b)
+            || circles_overlap_i32(a, grown_radius, b, radius_b));
 
     let sign_valid = gap == -1i || gap == 0i || gap == 1i;
     return vec4(symmetric, translated, monotonic, sign_valid);
@@ -264,12 +264,12 @@ fn test_circles_gap_sign_exact_contact_properties(lane: u32) -> vec4<bool> {
     let a = vec2i(lane_coordinate(lane, 10u), lane_coordinate(lane, 11u));
     let scale = (lane_hash(lane, 12u) >> 8u) + 1u;
     let b = a + vec2i(3i * i32(scale), -4i * i32(scale));
-    let touching = circles_gap_sign_vec2i(a, 2u * scale, b, 3u * scale) == 0i
-        && circles_gap_sign_vec2i(b, 3u * scale, a, 2u * scale) == 0i;
+    let touching = circles_gap_sign(a, 2u * scale, b, 3u * scale) == 0i
+        && circles_gap_sign(b, 3u * scale, a, 2u * scale) == 0i;
 
     let radius = (lane_hash(lane, 13u) >> 4u) + 1u;
-    let edge = circle_point_side_vec2i(a, radius, a + vec2i(0i, i32(radius))) == 0i;
-    let inside = circle_point_side_vec2i(a, radius, a - vec2i(i32(radius) - 1i, 0i)) == -1i;
-    let outside = circle_point_side_vec2i(a, radius, a + vec2i(i32(radius) + 1i, 0i)) == 1i;
+    let edge = circle_point_side(a, radius, a + vec2i(0i, i32(radius))) == 0i;
+    let inside = circle_point_side(a, radius, a - vec2i(i32(radius) - 1i, 0i)) == -1i;
+    let outside = circle_point_side(a, radius, a + vec2i(i32(radius) + 1i, 0i)) == 1i;
     return vec4(touching, edge, inside, outside);
 }

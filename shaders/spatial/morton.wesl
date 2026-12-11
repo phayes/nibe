@@ -350,7 +350,7 @@ public const morton_shifted_cells_3d_64: u32 = 1048576u;
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family morton_code
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn morton_code_2d(point: vec2f, low: vec2f, high: vec2f) -> u32 {
     return interleave_2d(grid_cell_2d(point, low, high, 65536u));
 }
@@ -365,7 +365,7 @@ public const morton_shifted_cells_3d_64: u32 = 1048576u;
 /// use the same `shift` and `shift_count` for both inputs.
 ///
 /// @family morton_common_level
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_common_level_2d(a: u32, b: u32) -> u32 {
     // The highest differing bit determines how many fine levels to discard.
     // Round up to discard a whole group of 2 bits per level.
@@ -386,7 +386,7 @@ public const morton_shifted_cells_3d_64: u32 = 1048576u;
 /// include every copy of a code that appears more than once.
 ///
 /// @family morton_cell_range
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_cell_range_2d(code: u32, level: u32) -> vec2u {
     // Keep the bits that identify the cell. Clear the remaining low bits
     // for the first code, and set them for the last.
@@ -415,7 +415,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// same shift.
 ///
 /// @family morton_in_box
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_in_box_2d(code: u32, low: u32, high: u32) -> bool {
     // Compare each coordinate separately by keeping only its bits.
     // Their numeric order is the same as the decoded coordinate's order.
@@ -440,7 +440,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_next_in_box
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_next_in_box_2d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the highest corner code; no larger code can be in the box.
     let current = code & 0xFFFFFFFFu;
@@ -501,7 +501,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_prev_in_box
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_prev_in_box_2d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the lowest corner code; no smaller code can be in the box.
     let current = code & 0xFFFFFFFFu;
@@ -558,7 +558,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// cell along `x`.
 ///
 /// @family morton_add
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_add_2d(code: u32, offset: u32) -> u32 {
     // Set the bits between each coordinate's bits so carries pass through
     // those gaps. Keep only that coordinate's sum bits afterward.
@@ -578,7 +578,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// [`interleave_2d`](nibe_gpu::bits::interleave::interleave_2d).
 ///
 /// @family morton_sub
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_sub_2d(code: u32, offset: u32) -> u32 {
     // Clear the bits between each coordinate's bits so borrows pass through
     // those gaps. Keep only that coordinate's difference bits afterward.
@@ -610,7 +610,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// - `shift` below `shift_count`.
 ///
 /// @family morton_code_shifted_cell
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn morton_code_shifted_cell_2d(cell: vec2u, shift: u32, shift_count: u32) -> u32 {
     // Both the cell coordinate and offset are below 32768,
     // so their sum fits in the 16 bits available per axis.
@@ -648,7 +648,7 @@ const morton_axis_masks_2d = vec2u(0x55555555u, 0xAAAAAAAAu);
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family morton_code_shifted
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn morton_code_shifted_2d(
     point: vec2f,
@@ -691,7 +691,7 @@ public fn morton_code_shifted_2d(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family morton_code
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn morton_code_3d(point: vec3f, low: vec3f, high: vec3f) -> u32 {
     return interleave_3d(grid_cell_3d(point, low, high, 1024u));
 }
@@ -708,7 +708,7 @@ public fn morton_code_shifted_2d(
 /// use the same `shift` and `shift_count` for both inputs.
 ///
 /// @family morton_common_level
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_common_level_3d(a: u32, b: u32) -> u32 {
     // The highest differing bit determines how many fine levels to discard.
     // Round up to discard a whole group of 3 bits per level.
@@ -731,7 +731,7 @@ public fn morton_code_shifted_2d(
 /// include every copy of a code that appears more than once.
 ///
 /// @family morton_cell_range
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_cell_range_3d(code: u32, level: u32) -> vec2u {
     // Keep the bits that identify the cell. Clear the remaining low bits
     // for the first code, and set them for the last.
@@ -762,7 +762,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// same shift.
 ///
 /// @family morton_in_box
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_in_box_3d(code: u32, low: u32, high: u32) -> bool {
     // Compare each coordinate separately by keeping only its bits.
     // Their numeric order is the same as the decoded coordinate's order.
@@ -790,7 +790,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_next_in_box
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_next_in_box_3d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the highest corner code; no larger code can be in the box.
     let current = code & 0x3FFFFFFFu;
@@ -855,7 +855,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// Encode both corners in the same grid as `code`.
 ///
 /// @family morton_prev_in_box
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_prev_in_box_3d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the lowest corner code; no smaller code can be in the box.
     let current = code & 0x3FFFFFFFu;
@@ -914,7 +914,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// cell along `x`.
 ///
 /// @family morton_add
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_add_3d(code: u32, offset: u32) -> u32 {
     // Set the bits between each coordinate's bits so carries pass through
     // those gaps. Keep only that coordinate's sum bits afterward.
@@ -936,7 +936,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// [`interleave_3d`](nibe_gpu::bits::interleave::interleave_3d).
 ///
 /// @family morton_sub
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_sub_3d(code: u32, offset: u32) -> u32 {
     // Clear the bits between each coordinate's bits so borrows pass through
     // those gaps. Keep only that coordinate's difference bits afterward.
@@ -968,7 +968,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// - `shift` below `shift_count`.
 ///
 /// @family morton_code_shifted_cell
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn morton_code_shifted_cell_3d(cell: vec3u, shift: u32, shift_count: u32) -> u32 {
     // Both the cell coordinate and offset are below 512,
     // so their sum fits in the 10 bits available per axis.
@@ -1006,7 +1006,7 @@ const morton_axis_masks_3d = vec3u(0x09249249u, 0x12492492u, 0x24924924u);
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family morton_code_shifted
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn morton_code_shifted_3d(
     point: vec3f,
@@ -1053,9 +1053,6 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 /// limits of `grid_cell_3d` near cell boundaries. Results at or beyond `low`
 /// and `high`, and on flat axes, are unaffected. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
-///
-/// @family morton_code_64
-/// @variant type=vec3f
 @must_use public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64 {
     return interleave_3d_64(grid_cell_3d(point, low, high, 2097152u));
 }
@@ -1071,9 +1068,6 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 /// Bit `63` is ignored, including for equality.
 /// Encode both inputs with the same bounding box. For shifted codes,
 /// also use the same `shift` and `shift_count`.
-///
-/// @family morton_common_level_64
-/// @variant type=vec3u
 @must_use public fn morton_common_level_3d_64(a: U64, b: U64) -> u32 {
     // Find the highest bit where the codes differ, ignoring bit `63`.
     // Each level uses three bits, so discard whole groups of three until
@@ -1105,9 +1099,6 @@ public struct MortonCellRange64 {
 /// Compare codes with
 /// [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
 /// These bounds include all duplicates of either endpoint.
-///
-/// @family morton_cell_range_64
-/// @variant type=vec3u
 @must_use public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64 {
     // The high bits identify the cell; the remaining bits vary within it.
     // Mask those varying bits across both words, up to 63 bits in total.
@@ -1138,9 +1129,6 @@ public struct MortonCellRange64 {
 /// - Every component of `cell` below `1048576`.
 /// - `shift_count` from `1` to `4096`, inclusive.
 /// - `shift` below `shift_count`.
-///
-/// @family morton_code_shifted_cell_64
-/// @variant type=vec3u
 @must_use
 public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> U64 {
     // With `shift < 4096`, the offset calculation cannot overflow `u32`.
@@ -1181,9 +1169,6 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 /// than one cell near a boundary, so the one-cell bound is not guaranteed.
 /// Results at and beyond `low` and `high`, and on flat axes, are unaffected.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
-///
-/// @family morton_code_shifted_64
-/// @variant type=vec3f
 @must_use
 public fn morton_code_shifted_3d_64(
     point: vec3f,

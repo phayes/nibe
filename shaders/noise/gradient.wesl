@@ -20,8 +20,8 @@
 //!   curvature without extra samples.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::gradient::gradient_noise_split_grad_vec2f;
-//! import nibe_gpu::noise::split::split_from_parts_vec2f;
+//! import nibe_gpu::noise::gradient::gradient_noise_split_grad_2d;
+//! import nibe_gpu::noise::split::split_from_parts_2d;
 //!
 //! // Terrain chunks are 256 metres square, and features about 64 metres across,
 //! // so each chunk is 256 / 64 = 4 noise cells across.
@@ -31,8 +31,8 @@
 //! // Returns the height in metres, and its slope, at `local` metres into chunk
 //! // `chunk`. Heights range up to about 30 metres either way.
 //! fn terrain(chunk: vec2i, local: vec2f, seed: u32) -> vec3f {
-//!     let p = split_from_parts_vec2f(chunk * cells_per_chunk, local / feature_metres);
-//!     let sample = gradient_noise_split_grad_vec2f(p, seed);
+//!     let p = split_from_parts_2d(chunk * cells_per_chunk, local / feature_metres);
+//!     let sample = gradient_noise_split_grad_2d(p, seed);
 //!     return vec3f(30.0 * sample.x, 30.0 * sample.yz / feature_metres);
 //! }
 //! ```
@@ -54,7 +54,7 @@
 // is a sum over axes of `(1 - u) t^2 + u (1 - t)^2 <= 1/4`. So the magnitude is
 // at most `sqrt(N) / 2`.
 
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d};
 import nibe_gpu::math::consts::frac_1_sqrt_2;
 import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_vec2f,
@@ -64,16 +64,16 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec3f
 };
 import nibe_gpu::math::integer::division::{rem_euclid_vec2i, rem_euclid_vec3i};
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 // Lattice gradients, shared by `nibe_gpu::noise::gradient` and
 // `nibe_gpu::noise::simplex`:
 // - 2D: one of 16 unit directions at multiples of 22.5 degrees, number
-//   `hash_cell_vec2i(cell, seed).x >> 28`, counting anticlockwise from +x.
+//   `hash_cell_2d(cell, seed).x >> 28`, counting anticlockwise from +x.
 //   This is procgena's terrain table and index.
 // - 3D: one of the 12 cube edge directions `(+-1, +-1, 0)`, `(+-1, 0, +-1)`
 //   and `(0, +-1, +-1)`, scaled to unit length, number
-//   `k = hash_cell_vec3i(cell, seed).x % 12`. Bits 2 and 3 of `k` pick the
+//   `k = hash_cell_3d(cell, seed).x % 12`. Bits 2 and 3 of `k` pick the
 //   zero axis (z, then y, then x), bit 0 the sign of the first non-zero
 //   component and bit 1 the sign of the second. Because 2^32 isn't a multiple
 //   of 12, the first four directions are more likely by about 3e-9: practically
@@ -94,7 +94,7 @@ fn cos_sixteenth(k: u32) -> f32 {
 
 // The unit gradient at 2D lattice point `cell`.
 fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
-    let k = hash_cell_vec2i(cell, seed).x >> 28u;
+    let k = hash_cell_2d(cell, seed).x >> 28u;
     // `sin(a) = cos(a - 90 degrees)`, four sixteenths of a turn back.
     return vec2f(cos_sixteenth(k), cos_sixteenth((k + 12u) & 15u));
 }
@@ -103,7 +103,7 @@ fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
 fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
     // A constant divisor: not affected by the `u32` remainder defect on Apple
     // Silicon, which needs a divisor known only at run time.
-    let k = hash_cell_vec3i(cell, seed).x % 12u;
+    let k = hash_cell_3d(cell, seed).x % 12u;
     let first = select(frac_1_sqrt_2, -frac_1_sqrt_2, (k & 1u) != 0u);
     let second = select(frac_1_sqrt_2, -frac_1_sqrt_2, (k & 2u) != 0u);
     let zero_axis = k >> 2u;
@@ -185,8 +185,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// far corner can be addressed.
 ///
 /// @family gradient_noise_split
-/// @variant type=vec2f
-@must_use public fn gradient_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
+/// @variant dim=2d
+@must_use public fn gradient_noise_split_2d(p: Split_2d, seed: u32) -> f32 {
     return blend_vec2f(corner_gradients_vec2f(p.cell, seed), p.fraction);
 }
 
@@ -200,8 +200,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// far corner can be addressed.
 ///
 /// @family gradient_noise_split_grad
-/// @variant type=vec2f
-@must_use public fn gradient_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
+/// @variant dim=2d
+@must_use public fn gradient_noise_split_grad_2d(p: Split_2d, seed: u32) -> vec3f {
     return blend_grad_vec2f(corner_gradients_vec2f(p.cell, seed), p.fraction);
 }
 
@@ -212,10 +212,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 ///
 /// Requires every `p.cell` component below the `i32` maximum, so the cell's
 /// far corner can be addressed.
-///
-/// @family gradient_noise_split_hessian
-/// @variant type=vec2f
-@must_use public fn gradient_noise_split_hessian_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
+@must_use public fn gradient_noise_split_hessian(p: Split_2d, seed: u32) -> vec3f {
     let g = corner_gradients_vec2f(p.cell, seed);
     let r = corner_ramps_vec2f(g, p.fraction);
     let u = fade_quintic_vec2f(p.fraction);
@@ -243,9 +240,9 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// split version there.
 ///
 /// @family gradient_noise
-/// @variant type=vec2f
-@must_use public fn gradient_noise_vec2f(position: vec2f, seed: u32) -> f32 {
-    return gradient_noise_split_vec2f(split_from_vec2f(position), seed);
+/// @variant dim=2d
+@must_use public fn gradient_noise_2d(position: vec2f, seed: u32) -> f32 {
+    return gradient_noise_split_2d(split_from_2d(position), seed);
 }
 
 /// Returns 2D gradient noise at `position` for `seed`, with its gradient:
@@ -260,9 +257,9 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// split version there.
 ///
 /// @family gradient_noise_grad
-/// @variant type=vec2f
-@must_use public fn gradient_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
-    return gradient_noise_split_grad_vec2f(split_from_vec2f(position), seed);
+/// @variant dim=2d
+@must_use public fn gradient_noise_grad_2d(position: vec2f, seed: u32) -> vec3f {
+    return gradient_noise_split_grad_2d(split_from_2d(position), seed);
 }
 
 /// Returns the second derivatives of 2D gradient noise at `position` for
@@ -275,11 +272,8 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
-///
-/// @family gradient_noise_hessian
-/// @variant type=vec2f
-@must_use public fn gradient_noise_hessian_vec2f(position: vec2f, seed: u32) -> vec3f {
-    return gradient_noise_split_hessian_vec2f(split_from_vec2f(position), seed);
+@must_use public fn gradient_noise_hessian(position: vec2f, seed: u32) -> vec3f {
+    return gradient_noise_split_hessian(split_from_2d(position), seed);
 }
 
 // The eight corner ramps and gradients of 3D cell `p.cell` at its fraction,
@@ -424,8 +418,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// far corners can be addressed.
 ///
 /// @family gradient_noise_split
-/// @variant type=vec3f
-@must_use public fn gradient_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
+/// @variant dim=3d
+@must_use public fn gradient_noise_split_3d(p: Split_3d, seed: u32) -> f32 {
     return blend_vec3f(corner_gradients_vec3f(p.cell, seed), p.fraction);
 }
 
@@ -439,8 +433,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// far corners can be addressed.
 ///
 /// @family gradient_noise_split_grad
-/// @variant type=vec3f
-@must_use public fn gradient_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
+/// @variant dim=3d
+@must_use public fn gradient_noise_split_grad_3d(p: Split_3d, seed: u32) -> vec4f {
     return blend_grad_vec3f(corner_gradients_vec3f(p.cell, seed), p.fraction);
 }
 
@@ -455,9 +449,9 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// split version there.
 ///
 /// @family gradient_noise
-/// @variant type=vec3f
-@must_use public fn gradient_noise_vec3f(position: vec3f, seed: u32) -> f32 {
-    return gradient_noise_split_vec3f(split_from_vec3f(position), seed);
+/// @variant dim=3d
+@must_use public fn gradient_noise_3d(position: vec3f, seed: u32) -> f32 {
+    return gradient_noise_split_3d(split_from_3d(position), seed);
 }
 
 /// Returns 3D gradient noise at `position` for `seed`, with its gradient:
@@ -472,9 +466,9 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// split version there.
 ///
 /// @family gradient_noise_grad
-/// @variant type=vec3f
-@must_use public fn gradient_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
-    return gradient_noise_split_grad_vec3f(split_from_vec3f(position), seed);
+/// @variant dim=3d
+@must_use public fn gradient_noise_grad_3d(position: vec3f, seed: u32) -> vec4f {
+    return gradient_noise_split_grad_3d(split_from_3d(position), seed);
 }
 
 /// Returns 2D gradient noise at split coordinate `p` for `seed`,
@@ -490,9 +484,8 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 /// accepted.
 ///
 /// @family gradient_noise_periodic_split
-/// @variant type=vec2f
-@must_use
-public fn gradient_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, seed: u32) -> f32 {
+/// @variant dim=2d
+@must_use public fn gradient_noise_periodic_split_2d(p: Split_2d, period: vec2i, seed: u32) -> f32 {
     return blend_vec2f(corner_gradients_periodic_vec2f(p.cell, period, seed), p.fraction);
 }
 
@@ -512,13 +505,9 @@ public fn gradient_noise_periodic_split_vec2f(p: Split_vec2f, period: vec2i, see
 /// accepted.
 ///
 /// @family gradient_noise_periodic_split_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn gradient_noise_periodic_split_grad_vec2f(
-    p: Split_vec2f,
-    period: vec2i,
-    seed: u32,
-) -> vec3f {
+public fn gradient_noise_periodic_split_grad_2d(p: Split_2d, period: vec2i, seed: u32) -> vec3f {
     return blend_grad_vec2f(corner_gradients_periodic_vec2f(p.cell, period, seed), p.fraction);
 }
 
@@ -535,10 +524,9 @@ public fn gradient_noise_periodic_split_grad_vec2f(
 /// split version there.
 ///
 /// @family gradient_noise_periodic
-/// @variant type=vec2f
-@must_use
-public fn gradient_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u32) -> f32 {
-    return gradient_noise_periodic_split_vec2f(split_from_vec2f(position), period, seed);
+/// @variant dim=2d
+@must_use public fn gradient_noise_periodic_2d(position: vec2f, period: vec2i, seed: u32) -> f32 {
+    return gradient_noise_periodic_split_2d(split_from_2d(position), period, seed);
 }
 
 /// Returns 2D gradient noise at `position` for `seed`, repeating
@@ -554,10 +542,10 @@ public fn gradient_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u3
 /// split version there.
 ///
 /// @family gradient_noise_periodic_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn gradient_noise_periodic_grad_vec2f(position: vec2f, period: vec2i, seed: u32) -> vec3f {
-    return gradient_noise_periodic_split_grad_vec2f(split_from_vec2f(position), period, seed);
+public fn gradient_noise_periodic_grad_2d(position: vec2f, period: vec2i, seed: u32) -> vec3f {
+    return gradient_noise_periodic_split_grad_2d(split_from_2d(position), period, seed);
 }
 
 /// Returns 3D gradient noise at split coordinate `p` for `seed`,
@@ -573,9 +561,8 @@ public fn gradient_noise_periodic_grad_vec2f(position: vec2f, period: vec2i, see
 /// accepted.
 ///
 /// @family gradient_noise_periodic_split
-/// @variant type=vec3f
-@must_use
-public fn gradient_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, seed: u32) -> f32 {
+/// @variant dim=3d
+@must_use public fn gradient_noise_periodic_split_3d(p: Split_3d, period: vec3i, seed: u32) -> f32 {
     return blend_vec3f(corner_gradients_periodic_vec3f(p.cell, period, seed), p.fraction);
 }
 
@@ -595,13 +582,9 @@ public fn gradient_noise_periodic_split_vec3f(p: Split_vec3f, period: vec3i, see
 /// accepted.
 ///
 /// @family gradient_noise_periodic_split_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn gradient_noise_periodic_split_grad_vec3f(
-    p: Split_vec3f,
-    period: vec3i,
-    seed: u32,
-) -> vec4f {
+public fn gradient_noise_periodic_split_grad_3d(p: Split_3d, period: vec3i, seed: u32) -> vec4f {
     return blend_grad_vec3f(corner_gradients_periodic_vec3f(p.cell, period, seed), p.fraction);
 }
 
@@ -618,10 +601,9 @@ public fn gradient_noise_periodic_split_grad_vec3f(
 /// split version there.
 ///
 /// @family gradient_noise_periodic
-/// @variant type=vec3f
-@must_use
-public fn gradient_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u32) -> f32 {
-    return gradient_noise_periodic_split_vec3f(split_from_vec3f(position), period, seed);
+/// @variant dim=3d
+@must_use public fn gradient_noise_periodic_3d(position: vec3f, period: vec3i, seed: u32) -> f32 {
+    return gradient_noise_periodic_split_3d(split_from_3d(position), period, seed);
 }
 
 /// Returns 3D gradient noise at `position` for `seed`, repeating
@@ -637,8 +619,8 @@ public fn gradient_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u3
 /// split version there.
 ///
 /// @family gradient_noise_periodic_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn gradient_noise_periodic_grad_vec3f(position: vec3f, period: vec3i, seed: u32) -> vec4f {
-    return gradient_noise_periodic_split_grad_vec3f(split_from_vec3f(position), period, seed);
+public fn gradient_noise_periodic_grad_3d(position: vec3f, period: vec3i, seed: u32) -> vec4f {
+    return gradient_noise_periodic_split_grad_3d(split_from_3d(position), period, seed);
 }

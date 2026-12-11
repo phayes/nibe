@@ -72,6 +72,9 @@ pub struct NamedType<'a> {
     /// Largest integer component value; absent for floats.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max: Option<i64>,
+    /// Dimension suffix for the component count: `1d` for a scalar, `2d`–`4d`
+    /// for vectors.
+    pub dim: String,
     /// Type properties, exposed as fields of this record in templates.
     #[serde(flatten)]
     pub properties: &'a ShaderType,
@@ -204,6 +207,7 @@ impl Registry {
                     },
                     min,
                     max,
+                    dim: format!("{}d", properties.lanes),
                     properties,
                 }
             })

@@ -274,8 +274,8 @@ import nibe_gpu::curve::hermite::{catmull_rom_derivative_vec4f, catmull_rom_poin
 /// The texels around a continuous texel coordinate, and the position of the
 /// coordinate between their centres.
 ///
-{{ variant("FilterTaps", type=t) }}
-public struct FilterTaps_{{ t.name }} {
+{{ variant("FilterTaps", dim=t.dim) }}
+public struct FilterTaps_{{ t.dim }} {
     /// The texel whose centre is at or below the coordinate on each axis.
     /// Linear filtering reads `base` and `base + 1`; cubic filtering reads
     /// `base - 1` to `base + 2`.
@@ -300,12 +300,12 @@ public struct FilterTaps_{{ t.name }} {
 ///
 {{ texel_domain() }}
 ///
-{{ variant("filter_taps", type=t) }}
+{{ variant("filter_taps", dim=t.dim) }}
 @must_use
-public fn filter_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> FilterTaps_{{ t.name }} {
+public fn filter_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> FilterTaps_{{ t.dim }} {
     let centred = texel - 0.5;
     let base = floor(centred);
-    return FilterTaps_{{ t.name }}({{ s.wgsl }}(base), centred - base);
+    return FilterTaps_{{ t.dim }}({{ s.wgsl }}(base), centred - base);
 }
 {% endfor %}
 {% for t in types(kind="float") if t.lanes < 4 %}
@@ -591,8 +591,8 @@ public fn mitchell_netravali_derivative_weights(fraction: f32, b: f32, c: f32) -
 /// The positions of two linear samples on each axis that together give a cubic
 /// B-spline filter, and how to blend them.
 ///
-{{ variant("CubicBsplineLinearTaps", type=t) }}
-public struct CubicBsplineLinearTaps_{{ t.name }} {
+{{ variant("CubicBsplineLinearTaps", dim=t.dim) }}
+public struct CubicBsplineLinearTaps_{{ t.dim }} {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis.
     low: {{ t.wgsl }},
@@ -633,9 +633,9 @@ public struct CubicBsplineLinearTaps_{{ t.name }} {
 ///
 {{ linear_taps_domain() }}
 ///
-{{ variant("cubic_bspline_linear_taps", type=t) }}
+{{ variant("cubic_bspline_linear_taps", dim=t.dim) }}
 @must_use
-public fn cubic_bspline_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBsplineLinearTaps_{{ t.name }} {
+public fn cubic_bspline_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBsplineLinearTaps_{{ t.dim }} {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -653,7 +653,7 @@ public fn cubic_bspline_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBs
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / low_weight;
     let high = base + 1.5 + outer_high / high_weight;
-    return CubicBsplineLinearTaps_{{ t.name }}(low, high, high_weight);
+    return CubicBsplineLinearTaps_{{ t.dim }}(low, high, high_weight);
 }
 {% endfor %}
 {% for lanes in [1, 2, 3] %}
@@ -663,8 +663,8 @@ public fn cubic_bspline_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBs
 /// slope of the cubic B-spline filtered value along that axis, and how much to
 /// weigh the difference.
 ///
-{{ variant("CubicBsplineDerivativeLinearTaps", type=t) }}
-public struct CubicBsplineDerivativeLinearTaps_{{ t.name }} {
+{{ variant("CubicBsplineDerivativeLinearTaps", dim=t.dim) }}
+public struct CubicBsplineDerivativeLinearTaps_{{ t.dim }} {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
     /// centre of `base`.
@@ -743,9 +743,9 @@ public struct CubicBsplineDerivativeLinearTaps_{{ t.name }} {
 ///
 {{ linear_taps_domain() }}
 ///
-{{ variant("cubic_bspline_derivative_linear_taps", type=t) }}
+{{ variant("cubic_bspline_derivative_linear_taps", dim=t.dim) }}
 @must_use
-public fn cubic_bspline_derivative_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBsplineDerivativeLinearTaps_{{ t.name }} {
+public fn cubic_bspline_derivative_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CubicBsplineDerivativeLinearTaps_{{ t.dim }} {
     // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
     // axes and blending B-spline taps on z is equivalent to weighting texels
     // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
@@ -769,7 +769,7 @@ public fn cubic_bspline_derivative_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }})
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / weight;
     let high = base + 1.5 + outer_high / weight;
-    return CubicBsplineDerivativeLinearTaps_{{ t.name }}(low, high, weight);
+    return CubicBsplineDerivativeLinearTaps_{{ t.dim }}(low, high, weight);
 }
 {% endfor %}
 {% for lanes in [1, 2, 3] %}
@@ -779,8 +779,8 @@ public fn cubic_bspline_derivative_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }})
 /// The positions and weights of three linear samples on each axis that
 /// together give a Catmull–Rom filter.
 ///
-{{ variant("CatmullRomLinearTaps", type=t) }}
-public struct CatmullRomLinearTaps_{{ t.name }} {
+{{ variant("CatmullRomLinearTaps", dim=t.dim) }}
+public struct CatmullRomLinearTaps_{{ t.dim }} {
     /// The continuous texel coordinate of the centre of texel `base - 1` on
     /// each axis.
     low: {{ t.wgsl }},
@@ -837,9 +837,9 @@ public struct CatmullRomLinearTaps_{{ t.name }} {
 ///
 {{ linear_taps_domain() }}
 ///
-{{ variant("catmull_rom_linear_taps", type=t) }}
+{{ variant("catmull_rom_linear_taps", dim=t.dim) }}
 @must_use
-public fn catmull_rom_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CatmullRomLinearTaps_{{ t.name }} {
+public fn catmull_rom_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CatmullRomLinearTaps_{{ t.dim }} {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -860,6 +860,6 @@ public fn catmull_rom_linear_taps_{{ lanes }}d(texel: {{ t.wgsl }}) -> CatmullRo
     // keep a sample each, at their centres.
     let middle_weight = inner_low + inner_high;
     let middle = base + 0.5 + inner_high / middle_weight;
-    return CatmullRomLinearTaps_{{ t.name }}(base - 0.5, middle, base + 2.5, low_weight, middle_weight, high_weight);
+    return CatmullRomLinearTaps_{{ t.dim }}(base - 0.5, middle, base + 2.5, low_weight, middle_weight, high_weight);
 }
 {% endfor %}

@@ -8,16 +8,16 @@
 //! normal points to, and negative on the other side. With a unit normal, this
 //! value is the signed distance from the plane.
 //! With any other nonzero normal, the value is that distance multiplied by
-//! the normal's length; use [`plane_normalize_vec3f`] when you need true distances.
+//! the normal's length; use [`plane_normalize`] when you need true distances.
 //!
 //! ```wesl
-//! import nibe_gpu::geom::plane::{plane_from_points_vec3f, plane_ray_interval_vec3f};
+//! import nibe_gpu::geom::plane::{plane_from_points, plane_ray_interval};
 //!
 //! // Returns where the ray meets the plane through `a`, `b`, and `c` for
 //! // 0 <= t <= 100, or `origin` on a miss. Here t measures distance only
 //! // when `direction` has length 1.
 //! fn hit_point(a: vec3f, b: vec3f, c: vec3f, origin: vec3f, direction: vec3f) -> vec3f {
-//!     let span = plane_ray_interval_vec3f(plane_from_points_vec3f(a, b, c), origin, direction, 0.0, 100.0);
+//!     let span = plane_ray_interval(plane_from_points(a, b, c), origin, direction, 0.0, 100.0);
 //!     return select(origin, origin + span.x * direction, span.x <= span.y);
 //! }
 //! ```
@@ -25,7 +25,7 @@
 //! For camera frustums built from planes, see `nibe_gpu::geom::frustum`.
 
 // Provenance: original Nibe code.
-import nibe_gpu::geom::triangle::triangle_normal_vec3f;
+import nibe_gpu::geom::triangle::triangle_normal;
 import nibe_gpu::linalg::matrix::cofactor_mat3x3f;
 
 // Minimum squared normal length for normalization: 2^-102, the same cutoff
@@ -42,9 +42,7 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// In a buffer, this struct occupies 16 bytes, with the layout of a `vec4f`:
 /// `normal` occupies `xyz`, and `offset` occupies `w`.
-/// @family Plane
-/// @variant type=vec3f
-public struct Plane_vec3f {
+public struct Plane {
     /// Vector perpendicular to the plane, pointing toward positive values of
     /// the plane equation. It does not have to have length 1.
     normal: vec3f,
@@ -59,12 +57,9 @@ public struct Plane_vec3f {
 ///
 /// `normal` must be nonzero. The returned plane keeps its length, which
 /// scales signed-distance results. To measure distances in the same units as
-/// `point`, pass a unit normal or call [`plane_normalize_vec3f`] on the result.
-///
-/// @family plane_from_point_normal
-/// @variant type=vec3f
-@must_use public fn plane_from_point_normal_vec3f(point: vec3f, normal: vec3f) -> Plane_vec3f {
-    return Plane_vec3f(normal, -dot(normal, point));
+/// `point`, pass a unit normal or call [`plane_normalize`] on the result.
+@must_use public fn plane_from_point_normal(point: vec3f, normal: vec3f) -> Plane {
+    return Plane(normal, -dot(normal, point));
 }
 
 /// Returns a plane through `a`, `b`, and `c`, with a unit normal pointing
@@ -78,12 +73,9 @@ public struct Plane_vec3f {
 ///
 /// Twice the computed triangle area must be below about 1.8e19. Rounding in
 /// large edge products can exceed this limit even for a small or zero true area.
-///
-/// @family plane_from_points
-/// @variant type=vec3f
-@must_use public fn plane_from_points_vec3f(a: vec3f, b: vec3f, c: vec3f) -> Plane_vec3f {
-    let normal = triangle_normal_vec3f(a, b, c);
-    return Plane_vec3f(normal, -dot(normal, a));
+@must_use public fn plane_from_points(a: vec3f, b: vec3f, c: vec3f) -> Plane {
+    let normal = triangle_normal(a, b, c);
+    return Plane(normal, -dot(normal, a));
 }
 
 /// Returns a copy of `plane` scaled to measure signed distances in position
@@ -95,16 +87,13 @@ public struct Plane_vec3f {
 /// 2^-102, corresponding to a length below 2^-51.
 /// This includes zero normals. With a zero normal, the value
 /// `dot(normal, p) + offset` is `offset` at every point.
-///
-/// @family plane_normalize
-/// @variant type=vec3f
-@must_use public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f {
+@must_use public fn plane_normalize(plane: Plane) -> Plane {
     let length_squared = dot(plane.normal, plane.normal);
     if length_squared < min_normalizable_length_squared {
         return plane;
     }
     let scale = inverseSqrt(length_squared);
-    return Plane_vec3f(plane.normal * scale, plane.offset * scale);
+    return Plane(plane.normal * scale, plane.offset * scale);
 }
 
 /// Returns `dot(plane.normal, point) + plane.offset`: positive on the side
@@ -119,10 +108,7 @@ public struct Plane_vec3f {
 /// magnitudes of the terms. When the terms nearly cancel, as for a point near
 /// a plane far from the origin, the error can be large relative to the
 /// result.
-///
-/// @family plane_signed_distance
-/// @variant type=vec3f
-@must_use public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32 {
+@must_use public fn plane_signed_distance(plane: Plane, point: vec3f) -> f32 {
     return dot(plane.normal, point) + plane.offset;
 }
 
@@ -132,7 +118,7 @@ public struct Plane_vec3f {
 ///
 /// `linear` rotates, scales, shears or mirrors; `translation` then moves.
 /// These are the arguments
-/// [`box_transform_vec3f`](nibe_gpu::geom::box::box_transform_vec3f) in
+/// [`box_transform_3d`](nibe_gpu::geom::box::box_transform_3d) in
 /// `nibe_gpu::geom::box` takes, so a plane and a box move together. To use a
 /// `mat4x4f` affine transform `m`, pass
 /// `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`.
@@ -140,7 +126,7 @@ public struct Plane_vec3f {
 /// The result is scaled by `abs(determinant(linear))`: for a point `p`, its
 /// value at `linear * p + translation` is that factor times the value of
 /// `plane` at `p`. A rotation therefore keeps a unit normal at unit length,
-/// within rounding. After scaling or shearing, call [`plane_normalize_vec3f`]
+/// within rounding. After scaling or shearing, call [`plane_normalize`]
 /// on the result to measure distances in position units.
 ///
 /// Requires `abs(determinant(linear))` of at least 2^-40,
@@ -152,15 +138,7 @@ public struct Plane_vec3f {
 /// Requires entries of `linear` and components of `plane.normal`,
 /// `plane.offset` and `translation` no larger than 2^20 in
 /// magnitude, so that products of four of them stay finite.
-///
-/// @family plane_transform
-/// @variant type=vec3f
-@must_use
-public fn plane_transform_vec3f(
-    plane: Plane_vec3f,
-    linear: mat3x3f,
-    translation: vec3f,
-) -> Plane_vec3f {
+@must_use public fn plane_transform(plane: Plane, linear: mat3x3f, translation: vec3f) -> Plane {
     // The cofactor matrix is the inverse transpose times the determinant.
     // Multiplying by the determinant's sign keeps a mirrored normal pointing
     // to the side its points moved to, and scales the plane by `|det|`.
@@ -170,7 +148,7 @@ public fn plane_transform_vec3f(
     let normal = (cofactor * plane.normal) * side;
 
     // Scale the offset by `|det|`, then account for the translation.
-    return Plane_vec3f(normal, plane.offset * abs(det) - dot(normal, translation));
+    return Plane(normal, plane.offset * abs(det) - dot(normal, translation));
 }
 
 /// Returns `plane` expressed in an object's own coordinates, where a local
@@ -181,11 +159,11 @@ public fn plane_transform_vec3f(
 /// Use it to test an object against a world-space plane in the object's own
 /// frame, for example the box of a mesh against a frustum plane, without
 /// inverting its transform. It works in the opposite direction from
-/// [`plane_transform_vec3f`], which moves a plane along with an object.
+/// [`plane_transform`], which moves a plane along with an object.
 ///
 /// `linear` rotates, scales, shears or mirrors; `translation` then moves.
 /// These are the arguments
-/// [`box_transform_vec3f`](nibe_gpu::geom::box::box_transform_vec3f) in
+/// [`box_transform_3d`](nibe_gpu::geom::box::box_transform_3d) in
 /// `nibe_gpu::geom::box` takes. To use a `mat4x4f` affine transform `m`, pass
 /// `mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)` and `m[3].xyz`. `linear` need not
 /// be invertible: a singular matrix gives a plane in which some local
@@ -200,49 +178,38 @@ public fn plane_transform_vec3f(
 /// `linear` is a rotation, with or without mirroring.
 ///
 /// To measure distances in local units after scaling or shearing, call
-/// [`plane_normalize_vec3f`] on the result. This works when the result's
-/// normal is at least 2^-51 long, the cutoff of `plane_normalize_vec3f`.
+/// [`plane_normalize`] on the result. This works when the result's
+/// normal is at least 2^-51 long, the cutoff of `plane_normalize`.
 /// A shorter normal, such as the zero normal from a singular `linear` or one
 /// from a scale near 2^-60, comes back unchanged, still measuring in
 /// the plane's original units.
 ///
 /// A frustum from
-/// [`frustum_from_matrix_vec3f(clip_from_world * world_from_local)`](nibe_gpu::geom::frustum::frustum_from_matrix_vec3f)
+/// [`frustum_from_matrix(clip_from_world * world_from_local)`](nibe_gpu::geom::frustum::frustum_from_matrix)
 /// in `nibe_gpu::geom::frustum` also has local planes, but normalized in local
 /// units, so under non-uniform scale its values differ from this function's.
 ///
 /// Each result component has a rounding error of a few ULP (steps between
 /// representable values) of the sum of the magnitudes of its terms.
-///
-/// @family plane_to_local
-/// @variant type=vec3f
-@must_use
-public fn plane_to_local_vec3f(
-    plane: Plane_vec3f,
-    linear: mat3x3f,
-    translation: vec3f,
-) -> Plane_vec3f {
+@must_use public fn plane_to_local(plane: Plane, linear: mat3x3f, translation: vec3f) -> Plane {
     // `dot(n, linear * p + t) = dot(n * linear, p) + dot(n, t)`, and
     // `n * linear` is the transpose of `linear` applied to `n`.
-    return Plane_vec3f(plane.normal * linear, plane.offset + dot(plane.normal, translation));
+    return Plane(plane.normal * linear, plane.offset + dot(plane.normal, translation));
 }
 
 /// Returns the closest point on `plane` when the plane has a unit normal.
 /// Moves `point` along the normal by the negative of its signed distance.
 ///
-/// Use a unit normal, obtainable with [`plane_normalize_vec3f`] or
-/// [`plane_from_points_vec3f`] when their normalization thresholds are met.
+/// Use a unit normal, obtainable with [`plane_normalize`] or
+/// [`plane_from_points`] when their normalization thresholds are met.
 /// For another nonzero normal of length `k`, the movement is `k * k` times
 /// the required distance, so a point off the plane does not reach it.
 /// A zero normal returns `point` unchanged.
 ///
 /// The result's error comes mostly from the signed distance; see
-/// [`plane_signed_distance_vec3f`].
-///
-/// @family plane_project_point
-/// @variant type=vec3f
-@must_use public fn plane_project_point_vec3f(plane: Plane_vec3f, point: vec3f) -> vec3f {
-    return point - plane_signed_distance_vec3f(plane, point) * plane.normal;
+/// [`plane_signed_distance`].
+@must_use public fn plane_project_point(plane: Plane, point: vec3f) -> vec3f {
+    return point - plane_signed_distance(plane, point) * plane.normal;
 }
 
 /// Returns the range of `t` values where the ray `origin + t * direction`
@@ -261,26 +228,23 @@ public fn plane_to_local_vec3f(
 /// A ray counts as parallel when the magnitude of the computed
 /// `dot(plane.normal, direction)` is below 2^-126. It then counts as
 /// lying in the plane only if
-/// [`plane_signed_distance_vec3f(plane, origin)`](nibe_gpu::geom::plane::plane_signed_distance_vec3f)
+/// [`plane_signed_distance(plane, origin)`](nibe_gpu::geom::plane::plane_signed_distance)
 /// is exactly zero. Rounding can turn a crossing near either endpoint into
 /// a hit or a miss.
 ///
 /// The computed crossing parameter `t` must fit in a finite `f32`; nearly
 /// parallel rays can exceed this limit. Neither `direction` nor the plane's
 /// normal needs unit length.
-///
-/// @family plane_ray_interval
-/// @variant type=vec3f
 @must_use
-public fn plane_ray_interval_vec3f(
-    plane: Plane_vec3f,
+public fn plane_ray_interval(
+    plane: Plane,
     origin: vec3f,
     direction: vec3f,
     t_min: f32,
     t_max: f32,
 ) -> vec2f {
     let miss = vec2f(1.0, 0.0);
-    let start = plane_signed_distance_vec3f(plane, origin);
+    let start = plane_signed_distance(plane, origin);
     let rate = dot(plane.normal, direction);
 
     // For a parallel ray, only an origin on the plane can give a hit.

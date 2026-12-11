@@ -36,7 +36,7 @@ Read this before porting anything.
 - **The repository has no LICENSE file.** GitHub detects no licence, and
   `LICENSE` returns 404. MIT is declared only in `package.json` and in the
   README, neither of which names a copyright holder or includes the MIT text.
-  Nibe's existing `pcg3d_vec3u` and `pcg4d_vec4u` attribution ("ported from
+  Nibe's existing `pcg3d` and `pcg4d` attribution ("ported from
   `wgsl-fns`, which is licensed MIT") rests on that declaration.
 - **Recommendation:** ask upstream to add a LICENSE file before porting more
   code. Until then, attribute direct ports as "koole/wgsl-fns, MIT as declared
@@ -74,40 +74,40 @@ Read this before porting anything.
 
 | Function | Nibe equivalent | Notes |
 | --- | --- | --- |
-| `pcg` | `hash::integer` `pcg_u32` | Same constants. |
-| `pcg2d` | `hash::vector` `pcg2d_vec2u` | Identical. |
-| `pcg3d` | `hash::integer` `pcg3d_vec3u` | Identical; ported from wgsl-fns. |
-| `pcg4d` | `hash::integer` `pcg4d_vec4u` | Identical; ported from wgsl-fns. |
+| `pcg` | `hash::integer` `pcg` | Same constants. |
+| `pcg2d` | `hash::vector` `pcg2d` | Identical. |
+| `pcg3d` | `hash::integer` `pcg3d` | Identical; ported from wgsl-fns. |
+| `pcg4d` | `hash::integer` `pcg4d` | Identical; ported from wgsl-fns. |
 | `logisticCurve` | `math::float::stable` `sigmoid`, `sigmoid_derivative` | Written from the standard stable form. No steepness parameter: callers pass `k * (x - m)`. |
 | `xxhash32` | `hash::vector` `xxhash32_u32` | Ported from the JCGT 2020 listing and the xxHash reference. |
 | `xxhash322d` | `hash::vector` `xxhash32_vec2u` | Same. |
 | `xxhash323d` | `hash::vector` `xxhash32_vec3u` | Same. |
 | `xxhash324d` | `hash::vector` `xxhash32_vec4u` | Same. |
-| `palette` | `colour::palette` `cosine_palette_vec3f` | Written from Quilez's formula, with the phase reduced to one cycle. |
+| `palette` | `colour::palette` `cosine_palette` | Written from Quilez's formula, with the phase reduced to one cycle. |
 | `linearToSrgb`, `srgbToLinear` | `colour::transfer` `srgb_encode`, `srgb_decode` | IEC 61966-2-1 curves, mirrored for negative values as in extended sRGB; not upstream's gamma 2.2. |
-| `sdfSphere`, `sdfCircle` | `sdf::primitives` `sdf_sphere_vec3f`, `sdf_circle_vec2f` | Negative radius documented. |
+| `sdfSphere`, `sdfCircle` | `sdf::primitives` `sdf_sphere`, `sdf_circle` | Negative radius documented. |
 | `sdfBox`, `sdfRoundBox` | `sdf::primitives` `sdf_box`, `sdf_rounded_box` | 2D and 3D. The rounded box keeps its outer size, as Quilez's does. |
-| `sdfTorus`, `sdfCylinder` | `sdf::primitives` `sdf_torus_vec3f`, `sdf_capped_cylinder_vec3f` | Axis along y. |
-| `sdfPlane` | `sdf::primitives` `sdf_plane_vec3f`, `sdf_line_vec2f` | `dot(point, normal) + offset`, unit normal required. |
+| `sdfTorus`, `sdfCylinder` | `sdf::primitives` `sdf_torus`, `sdf_capped_cylinder` | Axis along y. |
+| `sdfPlane` | `sdf::primitives` `sdf_plane`, `sdf_line` | `dot(point, normal) + offset`, unit normal required. |
 | `sdfCapsule` | `sdf::primitives` `sdf_capsule` | Subtracts the radius once. |
-| `sdfSmoothUnion`, `sdfSmoothSubtract`, `sdfSmoothIntersect` | `sdf::operators` `sdf_smooth_union_f32`, `sdf_smooth_subtraction_f32`, `sdf_smooth_intersection_f32` | Quadratic blend; positive `width` required. Blend factors added. |
-| `sdfChamferUnion`, `sdfChamferSubtract`, `sdfChamferIntersect` | `sdf::operators` `sdf_chamfer_union_f32`, `sdf_chamfer_subtraction_f32`, `sdf_chamfer_intersection_f32` | √½ factor, as `hg_sdf` uses. |
+| `sdfSmoothUnion`, `sdfSmoothSubtract`, `sdfSmoothIntersect` | `sdf::operators` `sdf_smooth_union`, `sdf_smooth_subtraction`, `sdf_smooth_intersection` | Quadratic blend; positive `width` required. Blend factors added. |
+| `sdfChamferUnion`, `sdfChamferSubtract`, `sdfChamferIntersect` | `sdf::operators` `sdf_chamfer_union`, `sdf_chamfer_subtraction`, `sdf_chamfer_intersection` | √½ factor, as `hg_sdf` uses. |
 | `sdfInfiniteRepeat`, `sdfFiniteRepeat` | `sdf::operators` `sdf_repeat`, `sdf_repeat_limited` | Exactly `count` copies; returns the cell index too. |
 | `sdfMirror` | `sdf::operators` `sdf_mirror` | Unit normal and an offset, matching the plane convention. |
-| `sdfRoundedCylinder` | `sdf::primitives` `sdf_rounded_cylinder_vec3f` | Written from the standard construction. Keeps its outer size; the rounding radius is limited to the smaller of the radius and half-height. |
-| `sdfPolarRepeat` | `sdf::operators` `sdf_repeat_polar_vec2f` | Written independently. Works in a 2D plane the caller chooses, requires `count ≥ 1`, and returns the sector index. |
-| `sdfBoxFrame`, `sdfCappedTorus` | `sdf::primitives` `sdf_box_frame_vec3f`, `sdf_capped_torus_vec3f` | Written independently. The box frame takes `half_thickness` and is a bound inside, where bars meet; the capped torus lies in the xz plane and measures two lengths, for precision near the arc. |
-| `sdfEllipsoid` | `sdf::primitives` `sdf_ellipsoid_vec3f` | A bound inside and out, exact at the centre and for spheres; the origin is handled. |
-| `sdfGyroid` | `sdf::primitives` `sdf_gyroid_vec3f` | A signed field: dividing by √3 gives a bound. Uses the opposite handedness from upstream (pass `point.yxz` to match), and the sign of `scale` doesn't change the result. |
+| `sdfRoundedCylinder` | `sdf::primitives` `sdf_rounded_cylinder` | Written from the standard construction. Keeps its outer size; the rounding radius is limited to the smaller of the radius and half-height. |
+| `sdfPolarRepeat` | `sdf::operators` `sdf_repeat_polar` | Written independently. Works in a 2D plane the caller chooses, requires `count ≥ 1`, and returns the sector index. |
+| `sdfBoxFrame`, `sdfCappedTorus` | `sdf::primitives` `sdf_box_frame`, `sdf_capped_torus` | Written independently. The box frame takes `half_thickness` and is a bound inside, where bars meet; the capped torus lies in the xz plane and measures two lengths, for precision near the arc. |
+| `sdfEllipsoid` | `sdf::primitives` `sdf_ellipsoid` | A bound inside and out, exact at the centre and for spheres; the origin is handled. |
+| `sdfGyroid` | `sdf::primitives` `sdf_gyroid` | A signed field: dividing by √3 gives a bound. Uses the opposite handedness from upstream (pass `point.yxz` to match), and the sign of `scale` doesn't change the result. |
 | `easeIn`, `easeOut`, `easeInOut` | `animation::easing` `ease_in`, `ease_out`, `ease_in_out` | `t` is clamped to [0, 1], and `0 < power <= 64`. |
 | `backIn`, `backOut` | `animation::easing` `ease_in_back`, `ease_out_back` | The overshoot is a parameter, and the ends are exactly 0 and 1. |
 | `rotate2D` | `transforms::rotation` `rotate_2d`, `rotation_matrix_2d` | Adds a `mat2x2f` constructor. Requires an angle from −π to π for the stated accuracy. |
-| `hslToRgb` | `colour::hsl_hsv` `hsl_to_rgb_vec3f`, `rgb_to_hsl_vec3f`, `hsv_to_rgb_vec3f`, `rgb_to_hsv_vec3f`, `hue_to_rgb_vec3f` | Written independently. Hue is in turns and wraps for any value; greys get hue and saturation 0. `rgb_to_hsl` has a fast-math known issue near white. |
-| `sdfCone`, `sdfRoundedCone` | `sdf::primitives` `sdf_capped_cone_vec3f`, `sdf_round_cone_vec2f`, `sdf_round_cone_vec3f` | Written independently, exact. The round cone takes endpoints and handles equal radii, coincident ends and one end containing the other. |
-| `sdfHexagonalPrism`, `sdfTriangularPrism` | `sdf::primitives` `sdf_hexagonal_prism_vec3f`, `sdf_triangular_prism_vec3f` | Written independently, exact, along y. Built on the public 2D `sdf_hexagon_vec2f` and `sdf_equilateral_triangle_vec2f`. |
-| `sdfOctahedron`, `sdfPyramid`, `sdfRhombus` | `sdf::primitives` `sdf_octahedron_vec3f`, `sdf_square_pyramid_vec3f`, `sdf_rhombus_vec2f` | Written independently, exact. The octahedron's size is the distance to a corner; the pyramid takes any base and height. |
-| `sdfTwist`, `sdfBend` | `sdf::operators` `sdf_twist_vec3f`, `sdf_bend_vec2f`, `sdf_bend_vec3f` | Written independently. The twist takes any unit axis and is defined on it. Both document the factor to divide the distance by. |
-| `sdfToSmoothSolid`, `sdfToSmoothStroke` | `sdf::draw` `sdf_fill_coverage_f32`, `sdf_stroke_coverage_f32` and their `_fwidth` variants | Written independently. Require a positive width; the `fwidth` variants step when the width is zero. A thin stroke fades out. |
+| `hslToRgb` | `colour::hsl_hsv` `hsl_to_rgb_vec3f`, `rgb_to_hsl_vec3f`, `hsv_to_rgb_vec3f`, `rgb_to_hsv_vec3f`, `hue_to_rgb` | Written independently. Hue is in turns and wraps for any value; greys get hue and saturation 0. `rgb_to_hsl` has a fast-math known issue near white. |
+| `sdfCone`, `sdfRoundedCone` | `sdf::primitives` `sdf_capped_cone`, `sdf_round_cone_2d`, `sdf_round_cone_3d` | Written independently, exact. The round cone takes endpoints and handles equal radii, coincident ends and one end containing the other. |
+| `sdfHexagonalPrism`, `sdfTriangularPrism` | `sdf::primitives` `sdf_hexagonal_prism`, `sdf_triangular_prism` | Written independently, exact, along y. Built on the public 2D `sdf_hexagon` and `sdf_equilateral_triangle`. |
+| `sdfOctahedron`, `sdfPyramid`, `sdfRhombus` | `sdf::primitives` `sdf_octahedron`, `sdf_square_pyramid`, `sdf_rhombus` | Written independently, exact. The octahedron's size is the distance to a corner; the pyramid takes any base and height. |
+| `sdfTwist`, `sdfBend` | `sdf::operators` `sdf_twist`, `sdf_bend_2d`, `sdf_bend_3d` | Written independently. The twist takes any unit axis and is defined on it. Both document the factor to divide the distance by. |
+| `sdfToSmoothSolid`, `sdfToSmoothStroke` | `sdf::draw` `sdf_fill_coverage`, `sdf_stroke_coverage` and their `_fwidth` variants | Written independently. Require a positive width; the `fwidth` variants step when the width is zero. A thin stroke fades out. |
 | `elasticIn`, `elasticOut` | `animation::easing` `ease_in_elastic`, `ease_out_elastic`, `ease_in_out_elastic` | Written independently, with the 13π/2 frequency the row named. This is the glsl-easings form. Its values differ from the Penner period-0.3 form used by easings.net. Bounce easing was added alongside. |
 
 ## Port directly
@@ -151,9 +151,9 @@ polynomials of its own.
 | `simplexNoise2D` | Same `%` problem as `perlinNoise2D`, and no attribution. | webgl-noise `noise2D`. |
 | `simplexNoise3D` | Same as `simplexNoise2D`. | webgl-noise `noise3D`. |
 | `simplexNoise4D` | Correct apart from missing attribution, a WGSL name (`snoise`) likely to collide, and a harmless read before write in `snoise_grad4`. | webgl-noise `noise4D`. |
-| `valueNoise1D` | Uses a sine hash, interpolates linearly (C0 only), and is WTFPL. | Rebuild on `pcg_u32` and `hash_to_unit` with a selectable fade. |
-| `valueNoise2D` | Uses a sine hash; WTFPL. | Rebuild on `pcg2d_vec2u` and `hash_to_unit`. |
-| `valueNoise3D` | Uses a mod-289 permutation polynomial. | Rebuild on `pcg3d_vec3u` and `hash_to_unit`. |
+| `valueNoise1D` | Uses a sine hash, interpolates linearly (C0 only), and is WTFPL. | Rebuild on `pcg` and `hash_to_unit` with a selectable fade. |
+| `valueNoise2D` | Uses a sine hash; WTFPL. | Rebuild on `pcg2d` and `hash_to_unit`. |
+| `valueNoise3D` | Uses a mod-289 permutation polynomial. | Rebuild on `pcg3d` and `hash_to_unit`. |
 | `fbm2D` | Hard-wired to the defective `noise2D`, with fixed gain and lacunarity. | One fBm per base noise, or a templated fBm, with octaves, lacunarity and gain as parameters. WGSL has no function pointers. |
 | `fbm3D` | The JSDoc documents an `octaves` parameter, but the signature takes `seed` and hard-codes 5 octaves. | The same fBm design as `fbm2D`. |
 | `warpNoise3D` | Built on the fBm above, with magic channel offsets. | Rebuild on the new fBm, with the offsets as parameters. |
@@ -178,7 +178,7 @@ polynomials of its own.
 | `smoothStep` | math | Duplicates the `smoothstep` builtin, and divides by zero when the edges are equal. |
 | `smoothStepVec2` | math | The `smoothstep` builtin already accepts vectors. |
 | `exponentialRamp` | math | Application-specific. Silently replaces a base near 1 with e; a negative base gives NaN. |
-| `hash1D` | hash | Nibe's `lowbias32_u32` with `hash_to_unit` is better. Upstream can return exactly 1.0, and gives different results for 0.0 and −0.0. |
+| `hash1D` | hash | Nibe's `lowbias32` with `hash_to_unit` is better. Upstream can return exactly 1.0, and gives different results for 0.0 and −0.0. |
 | `hash22` | hash | `fract`-based hash whose quality collapses for large or integer-valued inputs. **Licensing:** uncredited Hoskins code (MIT). |
 | `hash31` | hash | Same as `hash22`. |
 | `hash3D` | hash | Same as `hash22`. |
@@ -227,7 +227,7 @@ polynomials of its own.
 Follow-ups noted while porting the Phase 5 and 6 rows, each waiting on a need:
 
 - `sdf::primitives`: a capped cone between two endpoints, to pair with
-  `sdf_oriented_cylinder_vec3f`, and an exact 2D trapezoid.
+  `sdf_oriented_cylinder`, and an exact 2D trapezoid.
 - `sdf::operators`: the smaller factor `sqrt(1 + k^2 r^2)` for twisted shapes
   whose distance doesn't change along the axis; an exact bend into a ring.
 - `filtering::dither`: a cheaper variant that adds the centred offset and

@@ -599,7 +599,7 @@ the same grid to free them.
 ```wesl
 import nibe_gpu::collections::bitset::bitset_none;
 import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear};
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 const SLOTS: u32 = 1000u;
 @group(0) @binding(0) var<storage, read_write> used: array<atomic<u32>>;
@@ -607,7 +607,7 @@ const SLOTS: u32 = 1000u;
 
 @compute @workgroup_size(64)
 fn allocate(@builtin(global_invocation_id) id: vec3u) {
-    let start = lowbias32_u32(id.x) % SLOTS;
+    let start = lowbias32(id.x) % SLOTS;
     slots[id.x] = bitset_claim(&used, 0u, SLOTS, start);
 }
 
@@ -1221,11 +1221,11 @@ live entries into a cleared table when accumulated erasures make lookups
 too expensive. Clearing the old table alone would discard its live keys.
 
 By default, operations hash keys with
-[`lowbias32_u32`](hash.md#hash-integer--fn-lowbias32_u32) from
+[`lowbias32`](hash.md#hash-integer--fn-lowbias32) from
 `nibe_gpu::hash::integer`. Each `_hashed` variant accepts a hash you supply
 alongside the original key. Use the same hash for a given key in every
 insert, lookup, and erase. Mix default and `_hashed` calls only when the
-supplied hash equals `lowbias32_u32(key)`.
+supplied hash equals `lowbias32(key)`.
 
 The low bits of the hash select the first entry: `hash & (capacity - 1u)`.
 Collisions advance one entry at a time, wrapping to entry zero. If the host
@@ -1427,7 +1427,7 @@ public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, m
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L626" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
 
 Returns true if `key` is in the table `map` in `buffer`. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see [`hash_map_contains_hashed`](collections.md#collections-device-hash_map--fn-hash_map_contains_hashed) to pass
 your own.
 
@@ -1495,7 +1495,7 @@ public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read
 Removes `key` from the table `map` in `buffer`, sets each of its entry's
 value words to `default_value`, and returns the entry's key word index.
 Returns [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key isn't there. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see [`hash_map_erase_hashed`](collections.md#collections-device-hash_map--fn-hash_map_erase_hashed) to pass your
 own.
 
@@ -1563,7 +1563,7 @@ public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_wr
 
 Returns the buffer index of the key word of `key`'s entry in the table
 `map` in `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key isn't there. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see [`hash_map_find_hashed`](collections.md#collections-device-hash_map--fn-hash_map_find_hashed) to pass your
 own.
 
@@ -1633,7 +1633,7 @@ public fn hash_map_find_hashed(buffer: ptr<storage, array<atomic<u32>>, read_wri
 Returns the buffer index of the key word of `key`'s entry in the table
 `map` in a read-only `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key isn't
 there. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see
 [`hash_map_find_read_only_hashed`](collections.md#collections-device-hash_map--fn-hash_map_find_read_only_hashed) to pass your own.
 
@@ -1701,7 +1701,7 @@ public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>,
 
 Adds `key` to the table `map` in `buffer` unless it is already there, and
 returns its entry, reusing an erased entry where it can. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see [`hash_map_insert_exclusive_hashed`](collections.md#collections-device-hash_map--fn-hash_map_insert_exclusive_hashed)
 to pass your own.
 
@@ -1773,7 +1773,7 @@ public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32
 
 Adds `key` to the table `map` in `buffer` unless it is already there, and
 returns its entry. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the hash;
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
 see
 [`hash_map_insert_if_absent_hashed`](collections.md#collections-device-hash_map--fn-hash_map_insert_if_absent_hashed) to pass your own.
 
@@ -3032,7 +3032,7 @@ and moves one entry forward with
 [`probe_next`](collections.md#collections-hash_probe--fn-probe_next), wrapping from the last entry to entry `0` ([linear probing](https://en.wikipedia.org/wiki/Linear_probing)).
 You declare the buffer and do every load, store and atomic yourself.
 
-Hash keys with [`lowbias32_u32`](hash.md#hash-integer--fn-lowbias32_u32)
+Hash keys with [`lowbias32`](hash.md#hash-integer--fn-lowbias32)
 from `nibe_gpu::hash::integer` unless you have a reason to choose another
 hash. Only the hash's low bits pick the first entry. Every search and
 insert on one table must use the same hash.
@@ -3054,7 +3054,7 @@ import nibe_gpu::collections::hash_probe::{
     probe_first,
     probe_next,
 };
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 @group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
 
@@ -3062,7 +3062,7 @@ const not_found = 0xffffffffu;
 
 // Returns the value stored for `key`, or `not_found`.
 fn find(offset: u32, capacity: u32, key: u32) -> u32 {
-    var slot = probe_first(lowbias32_u32(key), capacity);
+    var slot = probe_first(lowbias32(key), capacity);
     for (var probes = 0u; probes < capacity; probes++) {
         let at = probe_entry_offset(offset, slot, 2u);
         let stored = atomicLoad(&table[at]);
@@ -3077,7 +3077,7 @@ fn find(offset: u32, capacity: u32, key: u32) -> u32 {
 // the key was present or the table is full. `value` must differ from
 // `not_found`, or `find` can't tell it from a missing key.
 fn insert(offset: u32, capacity: u32, key: u32, value: u32) -> bool {
-    var slot = probe_first(lowbias32_u32(key), capacity);
+    var slot = probe_first(lowbias32(key), capacity);
     var probes = 0u;
     while (probes < capacity) {
         let at = probe_entry_offset(offset, slot, 2u);
@@ -3286,7 +3286,7 @@ public fn probe_next_stride(slot: u32, stride: u32, capacity: u32) -> u32
 
 Returns the double-hashing stride of `key`: an odd number, so stepping by
 it from any entry visits every entry of a power-of-two table once. Equals
-`lowbias32_u32(key ^ probe_stride_seed) | 1u`. Any `key` is accepted.
+`lowbias32(key ^ probe_stride_seed) | 1u`. Any `key` is accepted.
 
 <div class="nibe-variants" data-family="probe_stride" data-axes="">
 
@@ -5949,7 +5949,7 @@ phase that erases, reuses erased entries, or clears.
 <h3 id="collections-workgroup-raw-hash_map-probe-order-and-hashes">Probe order and hashes</h3>
 
 
-A key's search starts at entry `lowbias32_u32(key) & (capacity - 1u)` and
+A key's search starts at entry `lowbias32(key) & (capacity - 1u)` and
 steps by
 [`probe_stride(key)`](collections.md#collections-hash_probe--fn-probe_stride),
 wrapping round the table (double hashing; see
@@ -6146,7 +6146,7 @@ public fn hash_map_clear_keys(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCR
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl#L441" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
 
 Returns true if `key` is in the table `map`. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as
 the starting hash; see [`hash_map_contains_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_contains_hashed) to pass your own.
 
 It may share a phase with inserts and erases, but then reports only whether
@@ -6211,7 +6211,7 @@ public fn hash_map_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMI
 Removes `key` from the table `map`, sets each of its entry's value words to
 `default_value`, and returns the entry's slot, or [`hash_map_missing`](collections.md#collections-workgroup-raw-hash_map--const-hash_map_missing) if
 the key isn't there. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the
 starting hash; see
 [`hash_map_erase_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_erase_hashed) to pass your own.
 
@@ -6279,7 +6279,7 @@ public fn hash_map_erase_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 
 Removes `key` from the table `map`, leaving its value words as they are,
 and returns true if this call removed it. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the
 starting hash; see [`hash_map_erase_key_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_erase_key_hashed) to pass your own.
 
 Use it for a table with no value words, or one whose values are always
@@ -6344,7 +6344,7 @@ public fn hash_map_erase_key_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOM
 
 Returns the slot of `key`'s entry in the table `map`, or
 [`hash_map_missing`](collections.md#collections-workgroup-raw-hash_map--const-hash_map_missing) if the key isn't there. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as
 the starting hash; see [`hash_map_find_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_find_hashed) to pass your own.
 
 Read the entry's value words with [`hash_map_value_index`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_value_index), in a phase after
@@ -6409,7 +6409,7 @@ public fn hash_map_find_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SC
 
 Adds `key` to the table `map` unless it is already there, and returns its
 slot, reusing an erased entry where it can. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the
 starting hash; see [`hash_map_insert_exclusive_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_insert_exclusive_hashed) to pass your own.
 
 You must make sure no other invocation inserts `key` in the same phase.
@@ -6476,7 +6476,7 @@ public fn hash_map_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32
 
 Adds `key` to the table `map` unless it is already there, and returns its
 slot. Uses
-[`lowbias32_u32(key)`](hash.md#hash-integer--fn-lowbias32_u32) as the
+[`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the
 starting hash; see
 [`hash_map_insert_if_absent_hashed`](collections.md#collections-workgroup-raw-hash_map--fn-hash_map_insert_if_absent_hashed) to pass your own.
 

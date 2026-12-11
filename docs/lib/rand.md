@@ -10,8 +10,8 @@ Turn random bits into random values with a chosen distribution.
 
 Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`. To draw
 from a [`Pcg32`](rand.md#rand-pcg--struct-pcg32) generator instead, use
-[`pcg32_next_range_f32`](rand.md#rand-pcg--fn-pcg32_next_range_f32) and
-[`pcg32_next_normal_pair_vec2f`](rand.md#rand-pcg--fn-pcg32_next_normal_pair_vec2f)
+[`pcg32_next_range`](rand.md#rand-pcg--fn-pcg32_next_range) and
+[`pcg32_next_normal_pair`](rand.md#rand-pcg--fn-pcg32_next_normal_pair)
 in `nibe_gpu::rand::pcg`.
 For a value in [0, 1), use
 [`nibe_gpu::hash::float::hash_to_unit`](hash.md#hash-float--fn-family-hash_to_unit).
@@ -24,7 +24,7 @@ samples drawn here.
 
 ### exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L225" title="View the first implementation of exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L222" title="View the first implementation of exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`: the waiting time
 until an event that happens at `rate` events per unit of time.
@@ -54,7 +54,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L225" title="View exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L222" title="View exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -67,7 +67,7 @@ public fn exponential_f32(bits: u32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L487" title="View exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L484" title="View exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -82,7 +82,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L762" title="View exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L759" title="View exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -97,7 +97,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1037" title="View exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1034" title="View exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -114,7 +114,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 ### exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L283" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L280" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function of the exponential
 distribution at `x`: the probability that a value drawn with [`exponential`](rand.md#rand-distribution--fn-family-exponential)
@@ -148,7 +148,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L283" title="View exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L280" title="View exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -161,7 +161,7 @@ public fn exponential_cdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L549" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L546" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -176,7 +176,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L824" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L821" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -191,7 +191,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1099" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1096" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -208,7 +208,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 ### exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L251" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L248" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density of the exponential distribution at `x`,
 which is $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$.
@@ -236,7 +236,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L251" title="View exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L248" title="View exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -249,7 +249,7 @@ public fn exponential_pdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L515" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L512" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -264,7 +264,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L790" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L787" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -279,7 +279,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1065" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1062" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -292,11 +292,11 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 </div>
 
-<div id="rand-distribution--fn-family-normal_pair"></div>
+<div id="rand-distribution--fn-normal_pair"></div>
 
 ### normal_pair
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L163" title="View the first implementation of normal_pair on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L160" title="View the first implementation of normal_pair on GitHub">Source</a></p>
 
 Returns two independent standard normal values (mean `0.0`, standard deviation
 `1.0`) chosen by the two words of `bits`.
@@ -311,17 +311,17 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 - When the top 24 bits of `bits.x` are zero, both components are within about
   0.001 of zero.
 
-<div class="nibe-variants" data-family="normal_pair" data-axes="type">
+<div class="nibe-variants" data-family="normal_pair" data-axes="">
 
-<div class="nibe-variant" id="rand-distribution--fn-normal_pair_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::normal_pair_vec2f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::distribution::normal_pair">
 
-#### `nibe_gpu::rand::distribution::normal_pair_vec2f`
+#### `nibe_gpu::rand::distribution::normal_pair`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L163" title="View normal_pair_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L160" title="View normal_pair on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn normal_pair_vec2f(bits: vec2u) -> vec2f
+public fn normal_pair(bits: vec2u) -> vec2f
 ```
 
 </div>
@@ -332,7 +332,7 @@ public fn normal_pair_vec2f(bits: vec2u) -> vec2f
 
 ### truncated_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L331" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L328" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`, limited to
 the range from `0` to `limit`: the waiting time until an event that happens
@@ -382,7 +382,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L331" title="View truncated_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L328" title="View truncated_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -395,7 +395,7 @@ public fn truncated_exponential_f32(bits: u32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L600" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L597" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -411,7 +411,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L875" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L872" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -427,7 +427,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1150" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1147" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -445,7 +445,7 @@ and `limit`.
 
 ### truncated_exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L428" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L425" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function at `x` of the values
 [`truncated_exponential`](rand.md#rand-distribution--fn-family-truncated_exponential) returns for the same `rate` and `limit`: the
@@ -483,7 +483,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L428" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L425" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -496,7 +496,7 @@ public fn truncated_exponential_cdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L703" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L700" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -512,7 +512,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L978" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L975" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -528,7 +528,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1253" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1250" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -546,7 +546,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 ### truncated_exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L391" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L388" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density at `x` of the values
 [`truncated_exponential`](rand.md#rand-distribution--fn-family-truncated_exponential) returns for the same `rate` and `limit`, which is
@@ -585,7 +585,7 @@ of their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L391" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L388" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -598,7 +598,7 @@ public fn truncated_exponential_pdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L663" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L660" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -614,7 +614,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L938" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L935" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -630,7 +630,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1213" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1210" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -739,7 +739,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 `var` and pass `&rng` to draw or skip values.
 
 The same seed and stream always give the same sequence. For one or a few values
-derived from an index, use [`pcg_u32`](hash.md#hash-integer--fn-pcg_u32) in
+derived from an index, use [`pcg`](hash.md#hash-integer--fn-pcg) in
 `nibe_gpu::hash::integer`. Neither is
 cryptographic. To transform existing random bits into these distributions, use
 `nibe_gpu::rand::distribution`.
@@ -749,20 +749,20 @@ index and a caller-chosen seed, then draws a `u32`, a value in a range and a pai
 of normal values:
 
 ```wesl
-import nibe_gpu::hash::integer::hash_combine_u32;
+import nibe_gpu::hash::integer::hash_combine;
 import nibe_gpu::math::integer::wide::u64_from_u32;
 import nibe_gpu::rand::pcg::{
     pcg32_from_seed,
-    pcg32_next_normal_pair_vec2f,
-    pcg32_next_range_f32,
+    pcg32_next_normal_pair,
+    pcg32_next_range,
     pcg32_next_u32,
 };
 
 fn sample(index: u32, user_seed: u32) -> vec4f {
-    var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
+    var rng = pcg32_from_seed(u64_from_u32(hash_combine(user_seed, index)));
     let id = pcg32_next_u32(&rng);
-    let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
-    let offset = pcg32_next_normal_pair_vec2f(&rng);
+    let height = pcg32_next_range(&rng, -1.0, 1.0);
+    let offset = pcg32_next_normal_pair(&rng);
     return vec4f(f32(id & 0xffu), height, offset);
 }
 ```
@@ -814,7 +814,7 @@ Fields:
 
 ### pcg32_advance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L217" title="View the first implementation of pcg32_advance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L221" title="View the first implementation of pcg32_advance on GitHub">Source</a></p>
 
 Moves `rng` forward by `steps` steps, as if [`pcg32_next_u32`](rand.md#rand-pcg--fn-pcg32_next_u32) had been called
 that many times, without computing the skipped values.
@@ -834,7 +834,7 @@ $`2^{32}`$.
 
 #### `nibe_gpu::rand::pcg::pcg32_advance`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L217" title="View pcg32_advance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L221" title="View pcg32_advance on GitHub">Source</a></p>
 
 ```wgsl
 public fn pcg32_advance(rng: ptr<function, Pcg32>, steps: u32)
@@ -913,11 +913,58 @@ public fn pcg32_from_seed_stream(seed: U64, stream: U64) -> Pcg32
 
 </div>
 
-<div id="rand-pcg--fn-pcg32_next_bounded_u32"></div>
+<div id="rand-pcg--fn-family-pcg32_next"></div>
 
-### pcg32_next_bounded_u32
+### pcg32_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L188" title="View the first implementation of pcg32_next_bounded_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L125" title="View the first implementation of pcg32_next on GitHub">Source</a></p>
+
+`rng` must point to a generator created by [`pcg32_from_seed`](rand.md#rand-pcg--fn-pcg32_from_seed) or
+[`pcg32_from_seed_stream`](rand.md#rand-pcg--fn-pcg32_from_seed_stream).
+
+<div class="nibe-variants" data-family="pcg32_next" data-axes="type">
+
+<div class="nibe-variant" id="rand-pcg--fn-pcg32_next_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_f32">
+
+#### `nibe_gpu::rand::pcg::pcg32_next_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L146" title="View pcg32_next_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn pcg32_next_f32(rng: ptr<function, Pcg32>) -> f32
+```
+
+Returns a value in [0, 1) from `rng`, using one step.
+
+The result is a multiple of $`2^{-24}`$, and each of the $`2^{24}`$ possible values is equally
+likely. The largest is `0.99999994`.
+
+</div>
+
+<div class="nibe-variant" id="rand-pcg--fn-pcg32_next_u32" data-type="u32" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_u32">
+
+#### `nibe_gpu::rand::pcg::pcg32_next_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L125" title="View pcg32_next_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32
+```
+
+Returns the next `u32` from `rng`, using one step. Over the generator's full period,
+every `u32` occurs equally often.
+
+</div>
+
+</div>
+
+<div id="rand-pcg--fn-pcg32_next_bounded"></div>
+
+### pcg32_next_bounded
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L192" title="View the first implementation of pcg32_next_bounded on GitHub">Source</a></p>
 
 Returns a value from `0` to `bound - 1` from `rng`, each value equally likely.
 
@@ -932,59 +979,28 @@ use one step, but a call can use more: each extra step happens with probability
 below `bound / 2^32`, and below one half for any `bound`. Invocations can
 therefore end up at different points in their sequences.
 
-<div class="nibe-variants" data-family="pcg32_next_bounded_u32" data-axes="">
+<div class="nibe-variants" data-family="pcg32_next_bounded" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_bounded_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_bounded">
 
-#### `nibe_gpu::rand::pcg::pcg32_next_bounded_u32`
+#### `nibe_gpu::rand::pcg::pcg32_next_bounded`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L188" title="View pcg32_next_bounded_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L192" title="View pcg32_next_bounded on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pcg32_next_bounded_u32(rng: ptr<function, Pcg32>, bound: u32) -> u32
+public fn pcg32_next_bounded(rng: ptr<function, Pcg32>, bound: u32) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="rand-pcg--fn-pcg32_next_f32"></div>
+<div id="rand-pcg--fn-pcg32_next_normal_pair"></div>
 
-### pcg32_next_f32
+### pcg32_next_normal_pair
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L142" title="View the first implementation of pcg32_next_f32 on GitHub">Source</a></p>
-
-Returns a value in [0, 1) from `rng`, using one step.
-
-`rng` must point to a generator created by [`pcg32_from_seed`](rand.md#rand-pcg--fn-pcg32_from_seed) or
-[`pcg32_from_seed_stream`](rand.md#rand-pcg--fn-pcg32_from_seed_stream).
-
-The result is a multiple of $`2^{-24}`$, and each of the $`2^{24}`$ possible values is equally
-likely. The largest is `0.99999994`.
-
-<div class="nibe-variants" data-family="pcg32_next_f32" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_f32">
-
-#### `nibe_gpu::rand::pcg::pcg32_next_f32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L142" title="View pcg32_next_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn pcg32_next_f32(rng: ptr<function, Pcg32>) -> f32
-```
-
-</div>
-
-</div>
-
-<div id="rand-pcg--fn-pcg32_next_normal_pair_vec2f"></div>
-
-### pcg32_next_normal_pair_vec2f
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L169" title="View the first implementation of pcg32_next_normal_pair_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L173" title="View the first implementation of pcg32_next_normal_pair on GitHub">Source</a></p>
 
 Returns two independent standard normal values (mean `0.0`, standard deviation
 `1.0`) from `rng`, using two steps.
@@ -992,31 +1008,31 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 `rng` must point to a generator created by [`pcg32_from_seed`](rand.md#rand-pcg--fn-pcg32_from_seed) or
 [`pcg32_from_seed_stream`](rand.md#rand-pcg--fn-pcg32_from_seed_stream).
 
-Uses [`normal_pair_vec2f`](rand.md#rand-distribution--fn-normal_pair_vec2f):
+Uses [`normal_pair`](rand.md#rand-distribution--fn-normal_pair):
 first draw as `x`, second as `y`, with the same guarantees and error bound.
 
-<div class="nibe-variants" data-family="pcg32_next_normal_pair_vec2f" data-axes="">
+<div class="nibe-variants" data-family="pcg32_next_normal_pair" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_normal_pair_vec2f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_normal_pair">
 
-#### `nibe_gpu::rand::pcg::pcg32_next_normal_pair_vec2f`
+#### `nibe_gpu::rand::pcg::pcg32_next_normal_pair`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L169" title="View pcg32_next_normal_pair_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L173" title="View pcg32_next_normal_pair on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pcg32_next_normal_pair_vec2f(rng: ptr<function, Pcg32>) -> vec2f
+public fn pcg32_next_normal_pair(rng: ptr<function, Pcg32>) -> vec2f
 ```
 
 </div>
 
 </div>
 
-<div id="rand-pcg--fn-pcg32_next_range_f32"></div>
+<div id="rand-pcg--fn-pcg32_next_range"></div>
 
-### pcg32_next_range_f32
+### pcg32_next_range
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L156" title="View the first implementation of pcg32_next_range_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L160" title="View the first implementation of pcg32_next_range on GitHub">Source</a></p>
 
 Returns a value between `low` and `high`, drawing one step from `rng`.
 
@@ -1028,46 +1044,17 @@ Same as
 with the same preconditions and guarantees, including when it can return `high` and how it
 treats subnormal endpoints.
 
-<div class="nibe-variants" data-family="pcg32_next_range_f32" data-axes="">
+<div class="nibe-variants" data-family="pcg32_next_range" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_range_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_range">
 
-#### `nibe_gpu::rand::pcg::pcg32_next_range_f32`
+#### `nibe_gpu::rand::pcg::pcg32_next_range`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L156" title="View pcg32_next_range_f32 on GitHub">Source</a></p>
-
-```wgsl
-@must_use
-public fn pcg32_next_range_f32(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f32
-```
-
-</div>
-
-</div>
-
-<div id="rand-pcg--fn-pcg32_next_u32"></div>
-
-### pcg32_next_u32
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L123" title="View the first implementation of pcg32_next_u32 on GitHub">Source</a></p>
-
-Returns the next `u32` from `rng`, using one step. Over the generator's full period,
-every `u32` occurs equally often.
-
-`rng` must point to a generator created by [`pcg32_from_seed`](rand.md#rand-pcg--fn-pcg32_from_seed) or
-[`pcg32_from_seed_stream`](rand.md#rand-pcg--fn-pcg32_from_seed_stream).
-
-<div class="nibe-variants" data-family="pcg32_next_u32" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::pcg::pcg32_next_u32">
-
-#### `nibe_gpu::rand::pcg::pcg32_next_u32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L123" title="View pcg32_next_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L160" title="View pcg32_next_range on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32
+public fn pcg32_next_range(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f32
 ```
 
 </div>
@@ -1108,12 +1095,12 @@ To step the counter as one 128-bit number, with `counter.x` least significant, u
 
 Choose a generator by cost and quality:
 
-- [`philox4x32_10_vec4u`](rand.md#rand-philox--fn-philox4x32_10_vec4u) uses the standard ten rounds.
-- [`philox4x32_7_vec4u`](rand.md#rand-philox--fn-philox4x32_7_vec4u) runs seven rounds, for less work and no safety margin. See
+- [`philox4x32_10`](rand.md#rand-philox--fn-philox4x32_10) uses the standard ten rounds.
+- [`philox4x32_7`](rand.md#rand-philox--fn-philox4x32_7) runs seven rounds, for less work and no safety margin. See
   its documentation before choosing it.
 - For a cheaper hash of up to four words, use
-  [`pcg4d_vec4u`](hash.md#hash-integer--fn-pcg4d_vec4u) or
-  [`counter_stream_u32`](hash.md#hash-integer--fn-counter_stream_u32)
+  [`pcg4d`](hash.md#hash-integer--fn-pcg4d) or
+  [`counter_stream`](hash.md#hash-integer--fn-counter_stream)
   from `nibe_gpu::hash::integer`.
 - To draw values one after another from stored state, use
   [`Pcg32`](rand.md#rand-pcg--struct-pcg32) from `nibe_gpu::rand::pcg`.
@@ -1128,19 +1115,19 @@ caller-chosen seed:
 
 ```wesl
 import nibe_gpu::hash::float::hash_to_unit_vec4f;
-import nibe_gpu::rand::philox::philox4x32_10_vec4u;
+import nibe_gpu::rand::philox::philox4x32_10;
 
 fn pixel_sample(pixel: vec2u, frame: u32, sample: u32, seed: u32) -> vec4f {
-    let bits = philox4x32_10_vec4u(vec4u(pixel, frame, sample), vec2u(seed, 0u));
+    let bits = philox4x32_10(vec4u(pixel, frame, sample), vec2u(seed, 0u));
     return hash_to_unit_vec4f(bits);
 }
 ```
 
-<div id="rand-philox--fn-philox4x32_10_vec4u"></div>
+<div id="rand-philox--fn-philox4x32_10"></div>
 
-### philox4x32_10_vec4u
+### philox4x32_10
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L116" title="View the first implementation of philox4x32_10_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L116" title="View the first implementation of philox4x32_10 on GitHub">Source</a></p>
 
 Returns four random `u32` values for `counter` under `key`, using the standard
 ten-round Philox4x32.
@@ -1154,34 +1141,34 @@ Random123's order: `counter.x`, `key.x` and `result.x` are the first words of it
 `philox4x32_10` counter, key and output. For example, a zero counter and key give
 `vec4u(0x6627e8d5u, 0xe169c58du, 0xbc57ac4cu, 0x9b00dbd8u)`.
 
-<div class="nibe-variants" data-family="philox4x32_10_vec4u" data-axes="">
+<div class="nibe-variants" data-family="philox4x32_10" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_10_vec4u">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_10">
 
-#### `nibe_gpu::rand::philox::philox4x32_10_vec4u`
+#### `nibe_gpu::rand::philox::philox4x32_10`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L116" title="View philox4x32_10_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L116" title="View philox4x32_10 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn philox4x32_10_vec4u(counter: vec4u, key: vec2u) -> vec4u
+public fn philox4x32_10(counter: vec4u, key: vec2u) -> vec4u
 ```
 
 </div>
 
 </div>
 
-<div id="rand-philox--fn-philox4x32_7_vec4u"></div>
+<div id="rand-philox--fn-philox4x32_7"></div>
 
-### philox4x32_7_vec4u
+### philox4x32_7
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L136" title="View the first implementation of philox4x32_7_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L136" title="View the first implementation of philox4x32_7 on GitHub">Source</a></p>
 
 Returns four random `u32` values for `counter` under `key`, using seven-round
 Philox4x32, which costs less than the standard ten rounds.
 
-Takes the same `counter` and `key` as [`philox4x32_10_vec4u`](rand.md#rand-philox--fn-philox4x32_10_vec4u) but gives different
-results. Prefer `philox4x32_10_vec4u` unless the saving matters:
+Takes the same `counter` and `key` as [`philox4x32_10`](rand.md#rand-philox--fn-philox4x32_10) but gives different
+results. Prefer `philox4x32_10` unless the saving matters:
 
 - Seven is the fewest rounds that Salmon et al. verified to pass the TestU01
   SmallCrush, Crush and BigCrush statistical tests, so it leaves no safety margin.
@@ -1193,17 +1180,17 @@ For a fixed `key`, distinct counters give distinct results. The words are in
 Random123's order: `counter.x`, `key.x` and `result.x` are the first words of its
 `philox4x32_7` counter, key and output.
 
-<div class="nibe-variants" data-family="philox4x32_7_vec4u" data-axes="">
+<div class="nibe-variants" data-family="philox4x32_7" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_7_vec4u">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::philox::philox4x32_7">
 
-#### `nibe_gpu::rand::philox::philox4x32_7_vec4u`
+#### `nibe_gpu::rand::philox::philox4x32_7`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L136" title="View philox4x32_7_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L136" title="View philox4x32_7 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn philox4x32_7_vec4u(counter: vec4u, key: vec2u) -> vec4u
+public fn philox4x32_7(counter: vec4u, key: vec2u) -> vec4u
 ```
 
 </div>
@@ -1221,7 +1208,7 @@ Each function takes its random inputs as `f32` values, so any source works: a
 [`nibe_gpu::hash::float::hash_to_unit`](hash.md#hash-float--fn-family-hash_to_unit),
 or a low-discrepancy sequence from `nibe_gpu::rand::sequence`. For evenly spread
 directions without random inputs, use
-[`fibonacci_sphere_vec3f`](rand.md#rand-sequence--fn-fibonacci_sphere_vec3f) in
+[`fibonacci_sphere`](rand.md#rand-sequence--fn-fibonacci_sphere) in
 `nibe_gpu::rand::sequence`.
 
 Directions use `+z` as the polar axis, so they drop straight into a frame from
@@ -1242,18 +1229,18 @@ nudges it in a random direction chosen by a hash of the index and seed:
 
 ```wesl
 import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
-import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::hash::integer::pcg3d;
 import nibe_gpu::math::integer::wide::U64;
 import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
-import nibe_gpu::rand::sample::{sphere_direction_vec3f, triangle_point_vec3f};
+import nibe_gpu::rand::sample::{sphere_direction, triangle_point_3d};
 
 fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
     var rng = pcg32_from_seed(U64(vec2u(seed, index)));
     let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
-    let point = triangle_point_vec3f(u, a, b, c);
+    let point = triangle_point_3d(u, a, b, c);
 
-    let bits = pcg3d_vec3u(vec3u(index, seed, 0u));
-    let direction = sphere_direction_vec3f(hash_to_unit_vec2f(bits.xy));
+    let bits = pcg3d(vec3u(index, seed, 0u));
+    let direction = sphere_direction(hash_to_unit_vec2f(bits.xy));
     return point + 0.1 * hash_to_unit_f32(bits.z) * direction;
 }
 ```
@@ -1262,7 +1249,7 @@ fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
 
 ### categorical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L219" title="View the first implementation of categorical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L207" title="View the first implementation of categorical on GitHub">Source</a></p>
 
 Returns a category chosen by `u` with chance proportional to its weight:
 category `k` with chance `weights[k] / sum(weights)`.
@@ -1287,7 +1274,7 @@ To choose with one draw per category, use [`categorical_conditional`](rand.md#ra
 
 #### `nibe_gpu::rand::sample::categorical_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L219" title="View categorical_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L207" title="View categorical_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1300,7 +1287,7 @@ public fn categorical_vec2f(u: f32, weights: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L274" title="View categorical_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L262" title="View categorical_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1313,7 +1300,7 @@ public fn categorical_vec3f(u: f32, weights: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L339" title="View categorical_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L327" title="View categorical_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1328,7 +1315,7 @@ public fn categorical_vec4f(u: f32, weights: vec4f) -> u32
 
 ### categorical_conditional
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L412" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L400" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
 
 Returns the first category `k` with `u[k] < conditional[k]`, or the number of
 categories (the vector's length) if none qualifies.
@@ -1351,7 +1338,7 @@ per category.
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L412" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L400" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1364,7 +1351,7 @@ public fn categorical_conditional_vec2f(u: vec2f, conditional: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L443" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L431" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1377,7 +1364,7 @@ public fn categorical_conditional_vec3f(u: vec3f, conditional: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L478" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L466" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1388,11 +1375,11 @@ public fn categorical_conditional_vec4f(u: vec4f, conditional: vec4f) -> u32
 
 </div>
 
-<div id="rand-sample--fn-family-disk_point"></div>
+<div id="rand-sample--fn-disk_point"></div>
 
 ### disk_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L135" title="View the first implementation of disk_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L129" title="View the first implementation of disk_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the unit disk, chosen by `u`.
 
@@ -1400,34 +1387,34 @@ Pass `u` with both components in [0, 1]. The map is Shirley and Chiu's
 [concentric map](https://doi.org/10.1080/10867651.1997.10487479): it turns
 each square ring around `u = (0.5, 0.5)` into a ring of the disk, so evenly
 spread or stratified inputs, such as
-[`r2_vec2f`](rand.md#rand-sequence--fn-r2_vec2f), stay evenly spread.
+[`r2`](rand.md#rand-sequence--fn-r2), stay evenly spread.
 
 - `u = (0.5, 0.5)` gives the origin.
 - The result's length is `max(|2 * u.x - 1|, |2 * u.y - 1|)` up to the
   error WGSL allows in `cos` and `sin`, so it is at most 1.001.
 
-<div class="nibe-variants" data-family="disk_point" data-axes="type">
+<div class="nibe-variants" data-family="disk_point" data-axes="">
 
-<div class="nibe-variant" id="rand-sample--fn-disk_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::disk_point_vec2f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::disk_point">
 
-#### `nibe_gpu::rand::sample::disk_point_vec2f`
+#### `nibe_gpu::rand::sample::disk_point`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L135" title="View disk_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L129" title="View disk_point on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn disk_point_vec2f(u: vec2f) -> vec2f
+public fn disk_point(u: vec2f) -> vec2f
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sample--fn-family-sphere_direction"></div>
+<div id="rand-sample--fn-sphere_direction"></div>
 
 ### sphere_direction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L170" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L161" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
 
 Returns a direction spread evenly over the unit sphere, chosen by `u`.
 
@@ -1441,28 +1428,28 @@ Pass `u` with both components in [0, 1].
 - The result's length is within 0.001 of 1, the error WGSL allows in `cos` and
   `sin`.
 
-<div class="nibe-variants" data-family="sphere_direction" data-axes="type">
+<div class="nibe-variants" data-family="sphere_direction" data-axes="">
 
-<div class="nibe-variant" id="rand-sample--fn-sphere_direction_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::sphere_direction_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::sphere_direction">
 
-#### `nibe_gpu::rand::sample::sphere_direction_vec3f`
+#### `nibe_gpu::rand::sample::sphere_direction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L170" title="View sphere_direction_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L161" title="View sphere_direction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn sphere_direction_vec3f(u: vec2f) -> vec3f
+public fn sphere_direction(u: vec2f) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sample--fn-family-stratified"></div>
+<div id="rand-sample--fn-stratified"></div>
 
 ### stratified
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L196" title="View the first implementation of stratified on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L184" title="View the first implementation of stratified on GitHub">Source</a></p>
 
 Returns `(index + u) / count`: a value in slice `index` of [0, 1) cut into
 `count` equal slices, placed within the slice by `u`.
@@ -1479,17 +1466,17 @@ slice's centre, and a random `u` jitters the value across the slice.
 
 To rotate the whole set, add an offset in turns and take `fract`.
 
-<div class="nibe-variants" data-family="stratified" data-axes="type">
+<div class="nibe-variants" data-family="stratified" data-axes="">
 
-<div class="nibe-variant" id="rand-sample--fn-stratified_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sample::stratified_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::stratified">
 
-#### `nibe_gpu::rand::sample::stratified_f32`
+#### `nibe_gpu::rand::sample::stratified`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L196" title="View stratified_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L184" title="View stratified on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn stratified_f32(index: u32, count: u32, u: f32) -> f32
+public fn stratified(index: u32, count: u32, u: f32) -> f32
 ```
 
 </div>
@@ -1500,50 +1487,50 @@ public fn stratified_f32(index: u32, count: u32, u: f32) -> f32
 
 ### triangle_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L104" title="View the first implementation of triangle_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L101" title="View the first implementation of triangle_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 chosen by `u`.
 
-Uses [`triangle_weights_vec3f(u)`](rand.md#rand-sample--fn-triangle_weights_vec3f)
+Uses [`triangle_weights(u)`](rand.md#rand-sample--fn-triangle_weights)
 as barycentric weights, with the same range for `u` and the same corners. The
 point lies in the triangle up to rounding.
 
-<div class="nibe-variants" data-family="triangle_point" data-axes="type">
+<div class="nibe-variants" data-family="triangle_point" data-axes="dim">
 
-<div class="nibe-variant" id="rand-sample--fn-triangle_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec2f">
+<div class="nibe-variant" id="rand-sample--fn-triangle_point_2d" data-dim="2d" data-qualified-name="nibe_gpu::rand::sample::triangle_point_2d">
 
-#### `nibe_gpu::rand::sample::triangle_point_vec2f`
+#### `nibe_gpu::rand::sample::triangle_point_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L104" title="View triangle_point_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L101" title="View triangle_point_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn triangle_point_vec2f(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f
+public fn triangle_point_2d(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f
 ```
 
 </div>
 
-<div class="nibe-variant" id="rand-sample--fn-triangle_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-triangle_point_3d" data-dim="3d" data-qualified-name="nibe_gpu::rand::sample::triangle_point_3d">
 
-#### `nibe_gpu::rand::sample::triangle_point_vec3f`
+#### `nibe_gpu::rand::sample::triangle_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L117" title="View triangle_point_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L114" title="View triangle_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn triangle_point_vec3f(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f
+public fn triangle_point_3d(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sample--fn-family-triangle_weights"></div>
+<div id="rand-sample--fn-triangle_weights"></div>
 
 ### triangle_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L79" title="View the first implementation of triangle_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L76" title="View the first implementation of triangle_weights on GitHub">Source</a></p>
 
 Returns barycentric weights `(wa, wb, wc)` of a point spread evenly over a
 triangle, chosen by `u`.
@@ -1551,7 +1538,7 @@ triangle, chosen by `u`.
 Pass `u` with both components in [0, 1]. The map is Heitz's
 [low-distortion map](https://core.ac.uk/download/222881599.pdf), which keeps evenly
 spread or stratified inputs, such as
-[`r2_vec2f`](rand.md#rand-sequence--fn-r2_vec2f), evenly spread:
+[`r2`](rand.md#rand-sequence--fn-r2), evenly spread:
 
 - When `u.x < u.y`: `wa = u.x / 2` and `wb = u.y - wa`.
 - Otherwise: `wb = u.y / 2` and `wa = u.x - wb`.
@@ -1570,17 +1557,17 @@ To get a point, pass the weights to
 [`barycentric_interpolate`](geom.md#geom-barycentric--fn-family-barycentric_interpolate) in
 `nibe_gpu::geom::barycentric`, or call [`triangle_point`](rand.md#rand-sample--fn-family-triangle_point).
 
-<div class="nibe-variants" data-family="triangle_weights" data-axes="type">
+<div class="nibe-variants" data-family="triangle_weights" data-axes="">
 
-<div class="nibe-variant" id="rand-sample--fn-triangle_weights_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_weights_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::triangle_weights">
 
-#### `nibe_gpu::rand::sample::triangle_weights_vec3f`
+#### `nibe_gpu::rand::sample::triangle_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L79" title="View triangle_weights_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L76" title="View triangle_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn triangle_weights_vec3f(u: vec2f) -> vec3f
+public fn triangle_weights(u: vec2f) -> vec3f
 ```
 
 </div>
@@ -1594,27 +1581,27 @@ public fn triangle_weights_vec3f(u: vec2f) -> vec3f
 [Low-discrepancy sequences](https://en.wikipedia.org/wiki/Low-discrepancy_sequence) cover [0, 1) more evenly than random points, for sample
 patterns, jitter and [numerical integration](https://en.wikipedia.org/wiki/Quasi-Monte_Carlo_method). Each sample index gives a repeatable point.
 
-- [`van_der_corput`](rand.md#rand-sequence--fn-family-van_der_corput): one dimension, base 2 (`0`, `0.5`, `0.25`, `0.75`, ...).
-- [`radical_inverse_base3`](rand.md#rand-sequence--fn-radical_inverse_base3_f32):
+- [`van_der_corput`](rand.md#rand-sequence--fn-van_der_corput): one dimension, base 2 (`0`, `0.5`, `0.25`, `0.75`, ...).
+- [`radical_inverse_base3`](rand.md#rand-sequence--fn-radical_inverse_base3):
   one dimension, base 3.
-- [`radical_inverse_base5`](rand.md#rand-sequence--fn-radical_inverse_base5_f32):
+- [`radical_inverse_base5`](rand.md#rand-sequence--fn-radical_inverse_base5):
   one dimension, base 5.
-- [`radical_inverse_base7`](rand.md#rand-sequence--fn-radical_inverse_base7_f32):
+- [`radical_inverse_base7`](rand.md#rand-sequence--fn-radical_inverse_base7):
   one dimension, base 7.
 - [`halton`](rand.md#rand-sequence--fn-family-halton): two to four dimensions, one prime base per component.
 - [`kronecker`](rand.md#rand-sequence--fn-family-kronecker): a starting point plus a fixed step per index, wrapping at one.
-- [`r1`](rand.md#rand-sequence--fn-family-r1): one-dimensional [Kronecker sequence](https://en.wikipedia.org/wiki/Low-discrepancy_sequence#Additive_recurrence) for any sample count.
-- [`r2`](rand.md#rand-sequence--fn-family-r2): two-dimensional Kronecker sequence for any sample count.
-- [`fibonacci_sphere`](rand.md#rand-sequence--fn-family-fibonacci_sphere): `count` directions spread evenly over the unit sphere.
+- [`r1`](rand.md#rand-sequence--fn-r1): one-dimensional [Kronecker sequence](https://en.wikipedia.org/wiki/Low-discrepancy_sequence#Additive_recurrence) for any sample count.
+- [`r2`](rand.md#rand-sequence--fn-r2): two-dimensional Kronecker sequence for any sample count.
+- [`fibonacci_sphere`](rand.md#rand-sequence--fn-fibonacci_sphere): `count` directions spread evenly over the unit sphere.
 
 To use one sequence for several independent purposes, give each a different
 [`kronecker`](rand.md#rand-sequence--fn-family-kronecker) `offset`.
 
-<div id="rand-sequence--fn-family-fibonacci_sphere"></div>
+<div id="rand-sequence--fn-fibonacci_sphere"></div>
 
 ### fibonacci_sphere
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L292" title="View the first implementation of fibonacci_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L276" title="View the first implementation of fibonacci_sphere on GitHub">Source</a></p>
 
 Returns direction `index` of `count` unit directions spread evenly over the
 sphere, on a [Fibonacci spiral](https://en.wikipedia.org/wiki/Fibonacci_sphere).
@@ -1630,17 +1617,17 @@ Requires `0 < count` and `index < count`.
 - From `index = 2^23`, `2 * index + 1` is rounded to an `f32`, so neighbouring
   indices can share a height. The directions still have unit length.
 
-<div class="nibe-variants" data-family="fibonacci_sphere" data-axes="type">
+<div class="nibe-variants" data-family="fibonacci_sphere" data-axes="">
 
-<div class="nibe-variant" id="rand-sequence--fn-fibonacci_sphere_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::fibonacci_sphere_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::fibonacci_sphere">
 
-#### `nibe_gpu::rand::sequence::fibonacci_sphere_vec3f`
+#### `nibe_gpu::rand::sequence::fibonacci_sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L292" title="View fibonacci_sphere_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L276" title="View fibonacci_sphere on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn fibonacci_sphere_vec3f(index: u32, count: u32) -> vec3f
+public fn fibonacci_sphere(index: u32, count: u32) -> vec3f
 ```
 
 </div>
@@ -1651,24 +1638,24 @@ public fn fibonacci_sphere_vec3f(index: u32, count: u32) -> vec3f
 
 ### halton
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L135" title="View the first implementation of halton on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L132" title="View the first implementation of halton on GitHub">Source</a></p>
 
-Component `x` is [`van_der_corput_f32(index)`](rand.md#rand-sequence--fn-van_der_corput_f32)
+Component `x` is [`van_der_corput(index)`](rand.md#rand-sequence--fn-van_der_corput)
 and the others are the matching `radical_inverse_base*` results, with the same
 ranges, accuracy and periods.
 Component `x` repeats soonest, every $`2^{24}`$ indices.
 
-<div class="nibe-variants" data-family="halton" data-axes="type">
+<div class="nibe-variants" data-family="halton" data-axes="dim">
 
-<div class="nibe-variant" id="rand-sequence--fn-halton_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec2f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_2d" data-dim="2d" data-qualified-name="nibe_gpu::rand::sequence::halton_2d">
 
-#### `nibe_gpu::rand::sequence::halton_vec2f`
+#### `nibe_gpu::rand::sequence::halton_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L135" title="View halton_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L132" title="View halton_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn halton_vec2f(index: u32) -> vec2f
+public fn halton_2d(index: u32) -> vec2f
 ```
 
 Returns sample `index` of the 2-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
@@ -1676,15 +1663,15 @@ Returns sample `index` of the 2-dimensional [Halton sequence](https://en.wikiped
 
 </div>
 
-<div class="nibe-variant" id="rand-sequence--fn-halton_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec3f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_3d" data-dim="3d" data-qualified-name="nibe_gpu::rand::sequence::halton_3d">
 
-#### `nibe_gpu::rand::sequence::halton_vec3f`
+#### `nibe_gpu::rand::sequence::halton_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L149" title="View halton_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L146" title="View halton_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn halton_vec3f(index: u32) -> vec3f
+public fn halton_3d(index: u32) -> vec3f
 ```
 
 Returns sample `index` of the 3-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
@@ -1692,15 +1679,15 @@ Returns sample `index` of the 3-dimensional [Halton sequence](https://en.wikiped
 
 </div>
 
-<div class="nibe-variant" id="rand-sequence--fn-halton_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec4f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_4d" data-dim="4d" data-qualified-name="nibe_gpu::rand::sequence::halton_4d">
 
-#### `nibe_gpu::rand::sequence::halton_vec4f`
+#### `nibe_gpu::rand::sequence::halton_4d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L167" title="View halton_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L160" title="View halton_4d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn halton_vec4f(index: u32) -> vec4f
+public fn halton_4d(index: u32) -> vec4f
 ```
 
 Returns sample `index` of the 4-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
@@ -1714,7 +1701,7 @@ Returns sample `index` of the 4-dimensional [Halton sequence](https://en.wikiped
 
 ### kronecker
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L190" title="View the first implementation of kronecker on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L183" title="View the first implementation of kronecker on GitHub">Source</a></p>
 
 Returns the fractional part of `offset + index * step`: sample `index` of the
 Kronecker sequence that starts at `offset` and moves by `step` per index.
@@ -1724,8 +1711,8 @@ Kronecker sequence that starts at `offset` and moves by `step` per index.
 - The result is that fraction rounded down to a multiple of $`2^{-24}`$, in [0, 1). The
   sequence repeats after at most $`2^{32}`$ indices.
 - Points spread evenly only for a good `step`, such as the golden ratio's
-  fractional part. Vector components need unrelated steps. [`r1_f32`](rand.md#rand-sequence--fn-r1_f32) and
-  [`r2_vec2f`](rand.md#rand-sequence--fn-r2_vec2f) use good steps.
+  fractional part. Vector components need unrelated steps. [`r1`](rand.md#rand-sequence--fn-r1) and
+  [`r2`](rand.md#rand-sequence--fn-r2) use good steps.
 - A random `offset` gives an independent-looking copy of the sequence.
 
 <div class="nibe-variants" data-family="kronecker" data-axes="type">
@@ -1734,7 +1721,7 @@ Kronecker sequence that starts at `offset` and moves by `step` per index.
 
 #### `nibe_gpu::rand::sequence::kronecker_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L190" title="View kronecker_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L183" title="View kronecker_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1747,7 +1734,7 @@ public fn kronecker_f32(index: u32, step: u32, offset: u32) -> f32
 
 #### `nibe_gpu::rand::sequence::kronecker_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L210" title="View kronecker_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L203" title="View kronecker_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1762,7 +1749,7 @@ Works on each component separately.
 
 #### `nibe_gpu::rand::sequence::kronecker_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L230" title="View kronecker_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L223" title="View kronecker_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1777,7 +1764,7 @@ Works on each component separately.
 
 #### `nibe_gpu::rand::sequence::kronecker_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L250" title="View kronecker_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L243" title="View kronecker_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1790,38 +1777,38 @@ Works on each component separately.
 
 </div>
 
-<div id="rand-sequence--fn-family-r1"></div>
+<div id="rand-sequence--fn-r1"></div>
 
 ### r1
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L260" title="View the first implementation of r1 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L250" title="View the first implementation of r1 on GitHub">Source</a></p>
 
 Returns sample `index` of the R1 sequence:
 [`kronecker_f32(index, 0x9e3779b9u, 0u)`](rand.md#rand-sequence--fn-kronecker_f32),
 whose step is the [golden ratio](https://en.wikipedia.org/wiki/Golden_ratio)'s fractional part, about 0.618034.
 
-<div class="nibe-variants" data-family="r1" data-axes="type">
+<div class="nibe-variants" data-family="r1" data-axes="">
 
-<div class="nibe-variant" id="rand-sequence--fn-r1_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::r1_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::r1">
 
-#### `nibe_gpu::rand::sequence::r1_f32`
+#### `nibe_gpu::rand::sequence::r1`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L260" title="View r1_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L250" title="View r1 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn r1_f32(index: u32) -> f32
+public fn r1(index: u32) -> f32
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sequence--fn-family-r2"></div>
+<div id="rand-sequence--fn-r2"></div>
 
 ### r2
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L272" title="View the first implementation of r2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L259" title="View the first implementation of r2 on GitHub">Source</a></p>
 
 Returns sample `index` of Martin Roberts' R2 sequence:
 [`kronecker_vec2f(index, vec2u(0xc13fa9a9u, 0x91e10da6u), vec2u(0u))`](rand.md#rand-sequence--fn-kronecker_vec2f).
@@ -1829,28 +1816,28 @@ Returns sample `index` of Martin Roberts' R2 sequence:
 R2 covers the unit square evenly for any number of samples, so you don't need to
 choose a sample count in advance. Its steps are about 0.754878 and 0.569840.
 
-<div class="nibe-variants" data-family="r2" data-axes="type">
+<div class="nibe-variants" data-family="r2" data-axes="">
 
-<div class="nibe-variant" id="rand-sequence--fn-r2_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::r2_vec2f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::r2">
 
-#### `nibe_gpu::rand::sequence::r2_vec2f`
+#### `nibe_gpu::rand::sequence::r2`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L272" title="View r2_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L259" title="View r2 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn r2_vec2f(index: u32) -> vec2f
+public fn r2(index: u32) -> vec2f
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sequence--fn-radical_inverse_base3_f32"></div>
+<div id="rand-sequence--fn-radical_inverse_base3"></div>
 
-### radical_inverse_base3_f32
+### radical_inverse_base3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L63" title="View the first implementation of radical_inverse_base3_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L60" title="View the first implementation of radical_inverse_base3 on GitHub">Source</a></p>
 
 Returns sample `index` of the base 3 van der Corput sequence: the base
 3 digits of `index` mirrored after the point. For example, `index = 1`
@@ -1862,28 +1849,28 @@ gives 1/3, and `index = 3` gives 1/9.
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
 
-<div class="nibe-variants" data-family="radical_inverse_base3_f32" data-axes="">
+<div class="nibe-variants" data-family="radical_inverse_base3" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base3_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base3">
 
-#### `nibe_gpu::rand::sequence::radical_inverse_base3_f32`
+#### `nibe_gpu::rand::sequence::radical_inverse_base3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L63" title="View radical_inverse_base3_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L60" title="View radical_inverse_base3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn radical_inverse_base3_f32(index: u32) -> f32
+public fn radical_inverse_base3(index: u32) -> f32
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sequence--fn-radical_inverse_base5_f32"></div>
+<div id="rand-sequence--fn-radical_inverse_base5"></div>
 
-### radical_inverse_base5_f32
+### radical_inverse_base5
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L87" title="View the first implementation of radical_inverse_base5_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L84" title="View the first implementation of radical_inverse_base5 on GitHub">Source</a></p>
 
 Returns sample `index` of the base 5 van der Corput sequence: the base
 5 digits of `index` mirrored after the point. For example, `index = 1`
@@ -1895,28 +1882,28 @@ gives 1/5, and `index = 5` gives 1/25.
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
 
-<div class="nibe-variants" data-family="radical_inverse_base5_f32" data-axes="">
+<div class="nibe-variants" data-family="radical_inverse_base5" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base5_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base5">
 
-#### `nibe_gpu::rand::sequence::radical_inverse_base5_f32`
+#### `nibe_gpu::rand::sequence::radical_inverse_base5`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L87" title="View radical_inverse_base5_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L84" title="View radical_inverse_base5 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn radical_inverse_base5_f32(index: u32) -> f32
+public fn radical_inverse_base5(index: u32) -> f32
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sequence--fn-radical_inverse_base7_f32"></div>
+<div id="rand-sequence--fn-radical_inverse_base7"></div>
 
-### radical_inverse_base7_f32
+### radical_inverse_base7
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L111" title="View the first implementation of radical_inverse_base7_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L108" title="View the first implementation of radical_inverse_base7 on GitHub">Source</a></p>
 
 Returns sample `index` of the base 7 van der Corput sequence: the base
 7 digits of `index` mirrored after the point. For example, `index = 1`
@@ -1928,28 +1915,28 @@ gives 1/7, and `index = 7` gives 1/49.
   value of those digits when evaluated in source order. A result that would round
   to `1.0` is returned as `0.99999994`.
 
-<div class="nibe-variants" data-family="radical_inverse_base7_f32" data-axes="">
+<div class="nibe-variants" data-family="radical_inverse_base7" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base7_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::radical_inverse_base7">
 
-#### `nibe_gpu::rand::sequence::radical_inverse_base7_f32`
+#### `nibe_gpu::rand::sequence::radical_inverse_base7`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L111" title="View radical_inverse_base7_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L108" title="View radical_inverse_base7 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn radical_inverse_base7_f32(index: u32) -> f32
+public fn radical_inverse_base7(index: u32) -> f32
 ```
 
 </div>
 
 </div>
 
-<div id="rand-sequence--fn-family-van_der_corput"></div>
+<div id="rand-sequence--fn-van_der_corput"></div>
 
 ### van_der_corput
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L49" title="View the first implementation of van_der_corput on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L46" title="View the first implementation of van_der_corput on GitHub">Source</a></p>
 
 Returns sample `index` of the base 2 [van der Corput sequence](https://en.wikipedia.org/wiki/Van_der_Corput_sequence): the binary digits of
 `index` mirrored after the binary point. For example, `6` (binary `110`) gives
@@ -1959,17 +1946,17 @@ binary `0.011`, which is `0.375`.
 - Only the low 24 bits of `index` are used, so the sequence repeats every $`2^{24}`$
   indices. Indices below $`2^{24}`$ give exact, distinct values.
 
-<div class="nibe-variants" data-family="van_der_corput" data-axes="type">
+<div class="nibe-variants" data-family="van_der_corput" data-axes="">
 
-<div class="nibe-variant" id="rand-sequence--fn-van_der_corput_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::van_der_corput_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sequence::van_der_corput">
 
-#### `nibe_gpu::rand::sequence::van_der_corput_f32`
+#### `nibe_gpu::rand::sequence::van_der_corput`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L49" title="View van_der_corput_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L46" title="View van_der_corput on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn van_der_corput_f32(index: u32) -> f32
+public fn van_der_corput(index: u32) -> f32
 ```
 
 </div>

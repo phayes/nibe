@@ -14,7 +14,7 @@
 //! - [`segmented_exclusive_scan_sum`] gives `0`, `3`, `0`, `4`, `5`;
 //! - [`segmented_reduce_sum`] gives `4`, `4`, `10`, `10`, `10`.
 //!
-//! [`segmented_inclusive_scan_sum_total_u32`] returns both the running sum and
+//! [`segmented_inclusive_scan_sum_total`] returns both the running sum and
 //! the segment's total.
 //!
 //! This example sums each row of entries stored row by row, where
@@ -64,7 +64,7 @@ import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import workgroup::arena::{Allocation, allocation_ok};
 
-/// One lane's result from [`segmented_inclusive_scan_sum_total_u32`].
+/// One lane's result from [`segmented_inclusive_scan_sum_total`].
 public struct SegmentScanTotal {
     /// The sum over this lane and every earlier lane of its segment, modulo 2^32.
     through: u32,
@@ -4354,7 +4354,7 @@ fn segmented_reduce_max_u32_scratch(
 /// Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
 /// On exhaustion, records the shortfall without accessing the failed region.
 /// Discard the result if `scratch_max_missing(ctx)` is nonzero.
-public fn segmented_inclusive_scan_sum_total_u32(
+public fn segmented_inclusive_scan_sum_total(
     value: u32,
     starts_segment: bool,
     ctx: WorkgroupContext,

@@ -21,23 +21,23 @@
 //!   them to sum any other noise the same way:
 //!
 //! ```wesl
-//! import nibe_gpu::noise::fractal::{fractal_octave_offset_vec2f, fractal_octave_seed};
-//! import nibe_gpu::noise::split::{Split_vec2f, split_double_vec2f, split_translate_vec2f};
-//! import nibe_gpu::noise::value::value_noise_split_vec2f;
+//! import nibe_gpu::noise::fractal::{fractal_octave_offset_2d, fractal_octave_seed};
+//! import nibe_gpu::noise::split::{Split_2d, split_double_2d, split_translate_2d};
+//! import nibe_gpu::noise::value::value_noise_split_2d;
 //!
 //! // Returns five octaves of value noise at `p`, each half the amplitude of the
 //! // one before, scaled back to the range of a single octave.
-//! fn value_fbm(p: Split_vec2f, seed: u32) -> f32 {
+//! fn value_fbm(p: Split_2d, seed: u32) -> f32 {
 //!     var running = p;
 //!     var sum = 0.0;
 //!     var amplitude = 1.0;
 //!     var total = 0.0;
 //!     for (var i = 0u; i < 5u; i++) {
 //!         if (i > 0u) {
-//!             running = split_double_vec2f(running);
+//!             running = split_double_2d(running);
 //!         }
-//!         let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-//!         sum += amplitude * value_noise_split_vec2f(q, fractal_octave_seed(seed, i));
+//!         let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+//!         sum += amplitude * value_noise_split_2d(q, fractal_octave_seed(seed, i));
 //!         total += amplitude;
 //!         amplitude *= 0.5;
 //!     }
@@ -67,26 +67,26 @@
 // `erosion * |S|^2` below 2^102.
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
-import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::hash::integer::pcg3d;
 import nibe_gpu::math::consts::sqrt_2;
 import nibe_gpu::noise::gradient::{
-    gradient_noise_grad_vec2f,
-    gradient_noise_grad_vec3f,
-    gradient_noise_split_grad_vec2f,
-    gradient_noise_split_grad_vec3f,
-    gradient_noise_split_hessian_vec2f,
-    gradient_noise_split_vec2f,
-    gradient_noise_split_vec3f,
-    gradient_noise_vec2f,
-    gradient_noise_vec3f
+    gradient_noise_2d,
+    gradient_noise_3d,
+    gradient_noise_grad_2d,
+    gradient_noise_grad_3d,
+    gradient_noise_split_2d,
+    gradient_noise_split_3d,
+    gradient_noise_split_grad_2d,
+    gradient_noise_split_grad_3d,
+    gradient_noise_split_hessian
 };
 import nibe_gpu::noise::split::{
-    Split_vec2f,
-    Split_vec3f,
-    split_double_vec2f,
-    split_double_vec3f,
-    split_translate_vec2f,
-    split_translate_vec3f
+    Split_2d,
+    Split_3d,
+    split_double_2d,
+    split_double_3d,
+    split_translate_2d,
+    split_translate_3d
 };
 
 // The most octaves a sum takes. With lacunarity 2, the 24th octave's frequency
@@ -96,11 +96,8 @@ const max_octaves = 24u;
 /// Returns the seed for octave `octave` of a fractal sum with seed `seed`.
 ///
 /// Different octaves, and different seeds, give unrelated octave seeds.
-///
-/// @family fractal_octave_seed
-/// @variant type=u32
-@must_use public fn fractal_octave_seed_u32(seed: u32, octave: u32) -> u32 {
-    return pcg3d_vec3u(vec3u(seed, octave, 0x7e44a1d5u)).x;
+@must_use public fn fractal_octave_seed(seed: u32, octave: u32) -> u32 {
+    return pcg3d(vec3u(seed, octave, 0x7e44a1d5u)).x;
 }
 
 /// Returns a pseudo-random shift for octave `octave` of a fractal sum with seed
@@ -111,9 +108,9 @@ const max_octaves = 24u;
 /// of the 3D one.
 ///
 /// @family fractal_octave_offset
-/// @variant type=vec2f
-@must_use public fn fractal_octave_offset_vec2f(seed: u32, octave: u32) -> vec2f {
-    return hash_to_unit_vec2f(pcg3d_vec3u(vec3u(seed, octave, 0x000ff5e7u)).xy);
+/// @variant dim=2d
+@must_use public fn fractal_octave_offset_2d(seed: u32, octave: u32) -> vec2f {
+    return hash_to_unit_vec2f(pcg3d(vec3u(seed, octave, 0x000ff5e7u)).xy);
 }
 
 /// Returns a pseudo-random shift for octave `octave` of a fractal sum with seed
@@ -123,14 +120,14 @@ const max_octaves = 24u;
 /// different octaves don't line up.
 ///
 /// @family fractal_octave_offset
-/// @variant type=vec3f
-@must_use public fn fractal_octave_offset_vec3f(seed: u32, octave: u32) -> vec3f {
-    return hash_to_unit_vec3f(pcg3d_vec3u(vec3u(seed, octave, 0x000ff5e7u)));
+/// @variant dim=3d
+@must_use public fn fractal_octave_offset_3d(seed: u32, octave: u32) -> vec3f {
+    return hash_to_unit_vec3f(pcg3d(vec3u(seed, octave, 0x000ff5e7u)));
 }
 
 // The split fBm and its gradient, `(value, d/dx, d/dy)`. Octave `i`
 // samples gradient noise at `2^i p` shifted by its offset, with its own seed.
-fn fbm_split_sum_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> vec3f {
+fn fbm_split_sum_vec2f(p: Split_2d, seed: u32, octaves: u32, gain: f32) -> vec3f {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return vec3f(0.0);
@@ -143,11 +140,11 @@ fn fbm_split_sum_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> ve
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let n = gradient_noise_split_grad_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let n = gradient_noise_split_grad_2d(q, fractal_octave_seed(seed, i));
         sum += amplitude * vec3f(n.x, frequency * n.yz);
         total += amplitude;
         amplitude *= gain;
@@ -178,9 +175,8 @@ fn fbm_split_sum_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> ve
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family fbm_gradient_split
-/// @variant type=vec2f
-@must_use
-public fn fbm_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32) -> f32 {
+/// @variant dim=2d
+@must_use public fn fbm_gradient_split_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32) -> f32 {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return 0.0;
@@ -192,10 +188,10 @@ public fn fbm_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        sum += amplitude * gradient_noise_split_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        sum += amplitude * gradient_noise_split_2d(q, fractal_octave_seed(seed, i));
         total += amplitude;
         amplitude *= gain;
     }
@@ -220,20 +216,15 @@ public fn fbm_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family fbm_gradient_split_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn fbm_gradient_split_grad_vec2f(
-    p: Split_vec2f,
-    seed: u32,
-    octaves: u32,
-    gain: f32,
-) -> vec3f {
+public fn fbm_gradient_split_grad_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32) -> vec3f {
     return fbm_split_sum_vec2f(p, seed, octaves, gain);
 }
 
 // The split fBm and its gradient, `(value, d/dx, d/dy, d/dz)`. Octave `i`
 // samples gradient noise at `2^i p` shifted by its offset, with its own seed.
-fn fbm_split_sum_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> vec4f {
+fn fbm_split_sum_vec3f(p: Split_3d, seed: u32, octaves: u32, gain: f32) -> vec4f {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return vec4f(0.0);
@@ -246,11 +237,11 @@ fn fbm_split_sum_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> ve
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
-        let n = gradient_noise_split_grad_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        let n = gradient_noise_split_grad_3d(q, fractal_octave_seed(seed, i));
         sum += amplitude * vec4f(n.x, frequency * n.yzw);
         total += amplitude;
         amplitude *= gain;
@@ -281,9 +272,8 @@ fn fbm_split_sum_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> ve
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family fbm_gradient_split
-/// @variant type=vec3f
-@must_use
-public fn fbm_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain: f32) -> f32 {
+/// @variant dim=3d
+@must_use public fn fbm_gradient_split_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32) -> f32 {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return 0.0;
@@ -295,10 +285,10 @@ public fn fbm_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
-        sum += amplitude * gradient_noise_split_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        sum += amplitude * gradient_noise_split_3d(q, fractal_octave_seed(seed, i));
         total += amplitude;
         amplitude *= gain;
     }
@@ -323,14 +313,9 @@ public fn fbm_gradient_split_vec3f(p: Split_vec3f, seed: u32, octaves: u32, gain
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family fbm_gradient_split_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn fbm_gradient_split_grad_vec3f(
-    p: Split_vec3f,
-    seed: u32,
-    octaves: u32,
-    gain: f32,
-) -> vec4f {
+public fn fbm_gradient_split_grad_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32) -> vec4f {
     return fbm_split_sum_vec3f(p, seed, octaves, gain);
 }
 
@@ -359,8 +344,8 @@ fn fbm_sum_vec2f(
     var amplitude = 1.0;
     var total = 0.0;
     for(var i = 0u; i < count; i++) {
-        let q = m * position + fractal_octave_offset_vec2f(seed, i);
-        let n = gradient_noise_grad_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let q = m * position + fractal_octave_offset_2d(seed, i);
+        let n = gradient_noise_grad_2d(q, fractal_octave_seed(seed, i));
         sum += amplitude * vec3f(n.x, transpose(m) * n.yz);
         total += amplitude;
         amplitude *= gain;
@@ -403,9 +388,9 @@ fn fbm_sum_vec2f(
 /// [`fbm_gradient_split`] there.
 ///
 /// @family fbm_gradient
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn fbm_gradient_vec2f(
+public fn fbm_gradient_2d(
     position: vec2f,
     seed: u32,
     octaves: u32,
@@ -426,9 +411,9 @@ public fn fbm_gradient_vec2f(
     var amplitude = 1.0;
     var total = 0.0;
     for(var i = 0u; i < count; i++) {
-        sum += amplitude * gradient_noise_vec2f(
-                m * position + fractal_octave_offset_vec2f(seed, i),
-                fractal_octave_seed_u32(seed, i),
+        sum += amplitude * gradient_noise_2d(
+                m * position + fractal_octave_offset_2d(seed, i),
+                fractal_octave_seed(seed, i),
             );
         total += amplitude;
         amplitude *= gain;
@@ -467,9 +452,9 @@ public fn fbm_gradient_vec2f(
 /// [`fbm_gradient_split`] there.
 ///
 /// @family fbm_gradient_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn fbm_gradient_grad_vec2f(
+public fn fbm_gradient_grad_2d(
     position: vec2f,
     seed: u32,
     octaves: u32,
@@ -506,8 +491,8 @@ fn fbm_sum_vec3f(
     var amplitude = 1.0;
     var total = 0.0;
     for(var i = 0u; i < count; i++) {
-        let q = m * position + fractal_octave_offset_vec3f(seed, i);
-        let n = gradient_noise_grad_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let q = m * position + fractal_octave_offset_3d(seed, i);
+        let n = gradient_noise_grad_3d(q, fractal_octave_seed(seed, i));
         sum += amplitude * vec4f(n.x, transpose(m) * n.yzw);
         total += amplitude;
         amplitude *= gain;
@@ -554,9 +539,9 @@ fn fbm_sum_vec3f(
 /// [`fbm_gradient_split`] there.
 ///
 /// @family fbm_gradient
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn fbm_gradient_vec3f(
+public fn fbm_gradient_3d(
     position: vec3f,
     seed: u32,
     octaves: u32,
@@ -578,9 +563,9 @@ public fn fbm_gradient_vec3f(
     var amplitude = 1.0;
     var total = 0.0;
     for(var i = 0u; i < count; i++) {
-        sum += amplitude * gradient_noise_vec3f(
-                m * position + fractal_octave_offset_vec3f(seed, i),
-                fractal_octave_seed_u32(seed, i),
+        sum += amplitude * gradient_noise_3d(
+                m * position + fractal_octave_offset_3d(seed, i),
+                fractal_octave_seed(seed, i),
             );
         total += amplitude;
         amplitude *= gain;
@@ -623,9 +608,9 @@ public fn fbm_gradient_vec3f(
 /// [`fbm_gradient_split`] there.
 ///
 /// @family fbm_gradient_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn fbm_gradient_grad_vec3f(
+public fn fbm_gradient_grad_3d(
     position: vec3f,
     seed: u32,
     octaves: u32,
@@ -657,10 +642,10 @@ public fn fbm_gradient_grad_vec3f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family ridged_gradient_split
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn ridged_gradient_split_vec2f(
-    p: Split_vec2f,
+public fn ridged_gradient_split_2d(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -678,10 +663,10 @@ public fn ridged_gradient_split_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let n = gradient_noise_split_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let n = gradient_noise_split_2d(q, fractal_octave_seed(seed, i));
 
         // The crest, weighted by the octave below.
         let crest = max(1.0 - sqrt_2 * abs(n), 0.0);
@@ -720,10 +705,10 @@ public fn ridged_gradient_split_vec2f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family ridged_gradient_split_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn ridged_gradient_split_grad_vec2f(
-    p: Split_vec2f,
+public fn ridged_gradient_split_grad_2d(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -744,12 +729,12 @@ public fn ridged_gradient_split_grad_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
         // This octave's noise, and its gradient per cell of `p`.
-        let octave = gradient_noise_split_grad_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let octave = gradient_noise_split_grad_2d(q, fractal_octave_seed(seed, i));
         let n = octave.x;
         let dn = frequency * octave.yz;
 
@@ -791,10 +776,10 @@ public fn ridged_gradient_split_grad_vec2f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family ridged_gradient_split
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn ridged_gradient_split_vec3f(
-    p: Split_vec3f,
+public fn ridged_gradient_split_3d(
+    p: Split_3d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -812,10 +797,10 @@ public fn ridged_gradient_split_vec3f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
-        let n = gradient_noise_split_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        let n = gradient_noise_split_3d(q, fractal_octave_seed(seed, i));
 
         // The crest, weighted by the octave below.
         let crest = max(1.0 - sqrt_2 * abs(n), 0.0);
@@ -855,10 +840,10 @@ public fn ridged_gradient_split_vec3f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family ridged_gradient_split_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn ridged_gradient_split_grad_vec3f(
-    p: Split_vec3f,
+public fn ridged_gradient_split_grad_3d(
+    p: Split_3d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -879,12 +864,12 @@ public fn ridged_gradient_split_grad_vec3f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
         // This octave's noise, and its gradient per cell of `p`.
-        let octave = gradient_noise_split_grad_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let octave = gradient_noise_split_grad_3d(q, fractal_octave_seed(seed, i));
         let n = octave.x;
         let dn = frequency * octave.yzw;
 
@@ -922,14 +907,9 @@ public fn ridged_gradient_split_grad_vec3f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family turbulence_gradient_split
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn turbulence_gradient_split_vec2f(
-    p: Split_vec2f,
-    seed: u32,
-    octaves: u32,
-    gain: f32,
-) -> f32 {
+public fn turbulence_gradient_split_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32) -> f32 {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return f32(0.0);
@@ -941,10 +921,10 @@ public fn turbulence_gradient_split_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let n = gradient_noise_split_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let n = gradient_noise_split_2d(q, fractal_octave_seed(seed, i));
 
         sum += amplitude * abs(n);
         total += amplitude;
@@ -976,10 +956,10 @@ public fn turbulence_gradient_split_vec2f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family turbulence_gradient_split_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn turbulence_gradient_split_grad_vec2f(
-    p: Split_vec2f,
+public fn turbulence_gradient_split_grad_2d(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -997,12 +977,12 @@ public fn turbulence_gradient_split_grad_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
         // This octave's noise, and its gradient per cell of `p`.
-        let octave = gradient_noise_split_grad_vec2f(q, fractal_octave_seed_u32(seed, i));
+        let octave = gradient_noise_split_grad_2d(q, fractal_octave_seed(seed, i));
         let n = octave.x;
         let dn = frequency * octave.yz;
 
@@ -1032,14 +1012,9 @@ public fn turbulence_gradient_split_grad_vec2f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family turbulence_gradient_split
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn turbulence_gradient_split_vec3f(
-    p: Split_vec3f,
-    seed: u32,
-    octaves: u32,
-    gain: f32,
-) -> f32 {
+public fn turbulence_gradient_split_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32) -> f32 {
     let count = min(octaves, max_octaves);
     if count == 0u {
         return f32(0.0);
@@ -1051,10 +1026,10 @@ public fn turbulence_gradient_split_vec3f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
-        let n = gradient_noise_split_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        let n = gradient_noise_split_3d(q, fractal_octave_seed(seed, i));
 
         sum += amplitude * abs(n);
         total += amplitude;
@@ -1086,10 +1061,10 @@ public fn turbulence_gradient_split_vec3f(
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 ///
 /// @family turbulence_gradient_split_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn turbulence_gradient_split_grad_vec3f(
-    p: Split_vec3f,
+public fn turbulence_gradient_split_grad_3d(
+    p: Split_3d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1107,12 +1082,12 @@ public fn turbulence_gradient_split_grad_vec3f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec3f(running);
+            running = split_double_3d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec3f(running, fractal_octave_offset_vec3f(seed, i));
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
         // This octave's noise, and its gradient per cell of `p`.
-        let octave = gradient_noise_split_grad_vec3f(q, fractal_octave_seed_u32(seed, i));
+        let octave = gradient_noise_split_grad_3d(q, fractal_octave_seed(seed, i));
         let n = octave.x;
         let dn = frequency * octave.yzw;
 
@@ -1145,12 +1120,9 @@ public fn turbulence_gradient_split_grad_vec3f(
 /// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 /// where `n` is the number of octaves summed, so every octave's cells stay in
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
-///
-/// @family eroded_gradient_split
-/// @variant type=vec2f
 @must_use
-public fn eroded_gradient_split_vec2f(
-    p: Split_vec2f,
+public fn eroded_gradient_split(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1168,11 +1140,11 @@ public fn eroded_gradient_split_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let octave_seed = fractal_octave_seed_u32(seed, i);
-        let octave = gradient_noise_split_grad_vec2f(q, octave_seed);
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let octave_seed = fractal_octave_seed(seed, i);
+        let octave = gradient_noise_split_grad_2d(q, octave_seed);
 
         // Damp this octave by the slope of the octaves up to it, measured in
         // each octave's own cells.
@@ -1210,12 +1182,9 @@ public fn eroded_gradient_split_vec2f(
 /// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 /// where `n` is the number of octaves summed, so every octave's cells stay in
 /// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
-///
-/// @family eroded_gradient_split_grad
-/// @variant type=vec2f
 @must_use
-public fn eroded_gradient_split_grad_vec2f(
-    p: Split_vec2f,
+public fn eroded_gradient_split_grad(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1238,12 +1207,12 @@ public fn eroded_gradient_split_grad_vec2f(
     for(var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if i > 0u {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
             frequency *= 2.0;
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let octave_seed = fractal_octave_seed_u32(seed, i);
-        let octave = gradient_noise_split_grad_vec2f(q, octave_seed);
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let octave_seed = fractal_octave_seed(seed, i);
+        let octave = gradient_noise_split_grad_2d(q, octave_seed);
 
         // Damp this octave by the slope of the octaves up to it, measured in
         // each octave's own cells.
@@ -1254,7 +1223,7 @@ public fn eroded_gradient_split_grad_vec2f(
         // The octave's own gradient per cell of `p`, plus the damping's rate
         // of change: `d/dp (1 / D) = -2 erosion (bend * slope) / D^2`.
         // `erosion * inverse_damping` stays finite however large `erosion` is.
-        bend += amplitude * frequency * gradient_noise_split_hessian_vec2f(q, octave_seed);
+        bend += amplitude * frequency * gradient_noise_split_hessian(q, octave_seed);
         let bend_slope = vec2f(
                 bend.x * slope.x + bend.y * slope.y,
                 bend.y * slope.x + bend.z * slope.y,
@@ -1294,10 +1263,10 @@ public fn eroded_gradient_split_grad_vec2f(
 ///   domain.
 ///
 /// @family warp_gradient_split
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn warp_gradient_split_vec2f(
-    p: Split_vec2f,
+public fn warp_gradient_split_2d(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1305,10 +1274,10 @@ public fn warp_gradient_split_vec2f(
     offset_x: vec2f,
     offset_y: vec2f,
 ) -> f32 {
-    let warp_x = fbm_gradient_split_vec2f(split_translate_vec2f(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_gradient_split_vec2f(split_translate_vec2f(p, offset_y), seed, octaves, gain);
-    return fbm_gradient_split_vec2f(
-            split_translate_vec2f(p, strength * vec2f(warp_x, warp_y)),
+    let warp_x = fbm_gradient_split_2d(split_translate_2d(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_gradient_split_2d(split_translate_2d(p, offset_y), seed, octaves, gain);
+    return fbm_gradient_split_2d(
+            split_translate_2d(p, strength * vec2f(warp_x, warp_y)),
             seed,
             octaves,
             gain,
@@ -1344,10 +1313,10 @@ public fn warp_gradient_split_vec2f(
 ///   domain.
 ///
 /// @family warp_gradient_split_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn warp_gradient_split_grad_vec2f(
-    p: Split_vec2f,
+public fn warp_gradient_split_grad_2d(
+    p: Split_2d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1355,10 +1324,10 @@ public fn warp_gradient_split_grad_vec2f(
     offset_x: vec2f,
     offset_y: vec2f,
 ) -> vec3f {
-    let warp_x = fbm_split_sum_vec2f(split_translate_vec2f(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_split_sum_vec2f(split_translate_vec2f(p, offset_y), seed, octaves, gain);
+    let warp_x = fbm_split_sum_vec2f(split_translate_2d(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_split_sum_vec2f(split_translate_2d(p, offset_y), seed, octaves, gain);
     let f = fbm_split_sum_vec2f(
-            split_translate_vec2f(p, strength * vec2f(warp_x.x, warp_y.x)),
+            split_translate_2d(p, strength * vec2f(warp_x.x, warp_y.x)),
             seed,
             octaves,
             gain,
@@ -1397,10 +1366,10 @@ public fn warp_gradient_split_grad_vec2f(
 ///   sample is within `fbm_gradient_split`'s domain.
 ///
 /// @family warp_gradient_split
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn warp_gradient_split_vec3f(
-    p: Split_vec3f,
+public fn warp_gradient_split_3d(
+    p: Split_3d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1409,11 +1378,11 @@ public fn warp_gradient_split_vec3f(
     offset_y: vec3f,
     offset_z: vec3f,
 ) -> f32 {
-    let warp_x = fbm_gradient_split_vec3f(split_translate_vec3f(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_gradient_split_vec3f(split_translate_vec3f(p, offset_y), seed, octaves, gain);
-    let warp_z = fbm_gradient_split_vec3f(split_translate_vec3f(p, offset_z), seed, octaves, gain);
-    return fbm_gradient_split_vec3f(
-            split_translate_vec3f(p, strength * vec3f(warp_x, warp_y, warp_z)),
+    let warp_x = fbm_gradient_split_3d(split_translate_3d(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_gradient_split_3d(split_translate_3d(p, offset_y), seed, octaves, gain);
+    let warp_z = fbm_gradient_split_3d(split_translate_3d(p, offset_z), seed, octaves, gain);
+    return fbm_gradient_split_3d(
+            split_translate_3d(p, strength * vec3f(warp_x, warp_y, warp_z)),
             seed,
             octaves,
             gain,
@@ -1450,10 +1419,10 @@ public fn warp_gradient_split_vec3f(
 ///   sample is within `fbm_gradient_split`'s domain.
 ///
 /// @family warp_gradient_split_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn warp_gradient_split_grad_vec3f(
-    p: Split_vec3f,
+public fn warp_gradient_split_grad_3d(
+    p: Split_3d,
     seed: u32,
     octaves: u32,
     gain: f32,
@@ -1462,11 +1431,11 @@ public fn warp_gradient_split_grad_vec3f(
     offset_y: vec3f,
     offset_z: vec3f,
 ) -> vec4f {
-    let warp_x = fbm_split_sum_vec3f(split_translate_vec3f(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_split_sum_vec3f(split_translate_vec3f(p, offset_y), seed, octaves, gain);
-    let warp_z = fbm_split_sum_vec3f(split_translate_vec3f(p, offset_z), seed, octaves, gain);
+    let warp_x = fbm_split_sum_vec3f(split_translate_3d(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_split_sum_vec3f(split_translate_3d(p, offset_y), seed, octaves, gain);
+    let warp_z = fbm_split_sum_vec3f(split_translate_3d(p, offset_z), seed, octaves, gain);
     let f = fbm_split_sum_vec3f(
-            split_translate_vec3f(p, strength * vec3f(warp_x.x, warp_y.x, warp_z.x)),
+            split_translate_3d(p, strength * vec3f(warp_x.x, warp_y.x, warp_z.x)),
             seed,
             octaves,
             gain,

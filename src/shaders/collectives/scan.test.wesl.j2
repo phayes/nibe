@@ -4,7 +4,7 @@ import nibe_gpu::collectives::reduce::reduce_sum_u32;
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::scan::{inclusive_scan_sum_{{ t.name }}, exclusive_scan_sum_{{ t.name }}, inclusive_scan_min_{{ t.name }}, exclusive_scan_min_{{ t.name }}, inclusive_scan_max_{{ t.name }}, exclusive_scan_max_{{ t.name }}};
 {% endfor %}
-import nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32;
+import nibe_gpu::collectives::scan::inclusive_scan_sum_total;
 
 // Expected values are closed forms in `u32`. Every total stays below 2^24 at
 // the largest tested size of 1024 lanes, so the same values are exact in `f32`.
@@ -280,7 +280,7 @@ const PROBE_MAX_EXCLUSIVE = 3u;
 
 // Fills `ordinary scratch` with a marker, runs one `u32` scan with `scan_ctx`, and
 // returns whether a probed slot changed. `scan` picks the scan:
-// `inclusive_scan_sum_u32`, `inclusive_scan_sum_total_u32`,
+// `inclusive_scan_sum_u32`, `inclusive_scan_sum_total`,
 // `inclusive_scan_min_u32` or `exclusive_scan_max_u32`. The probe is slot
 // `WORKGROUP_SIZE - 2` for the total and the last slot otherwise. Pass the same
 // `scan` on every lane. The scans' results are checked elsewhere.
@@ -297,7 +297,7 @@ fn scan_rewrites_probe(lane: u32, scan_ctx: WorkgroupContext, scan: u32) -> bool
     var probe = WORKGROUP_SIZE - 1u;
     switch scan {
         case PROBE_SUM_TOTAL: {
-            _ = inclusive_scan_sum_total_u32(1u, scan_ctx);
+            _ = inclusive_scan_sum_total(1u, scan_ctx);
             probe = WORKGROUP_SIZE - min(2u, WORKGROUP_SIZE);
         }
         case PROBE_MIN: {
@@ -315,11 +315,11 @@ fn scan_rewrites_probe(lane: u32, scan_ctx: WorkgroupContext, scan: u32) -> bool
     return rewritten;
 }
 
-// Checks `inclusive_scan_sum_total_u32` with `scan_ctx` against closed forms:
+// Checks `inclusive_scan_sum_total` with `scan_ctx` against closed forms:
 // increasing inputs, then inputs with gaps and trailing padding.
 fn scan_total_matches(lane: u32, scan_ctx: WorkgroupContext) -> bool {
-    let ascending = inclusive_scan_sum_total_u32(lane + 1u, scan_ctx);
-    let gapped = inclusive_scan_sum_total_u32(select(0u, lane + 1u, is_active(lane)), scan_ctx);
+    let ascending = inclusive_scan_sum_total(lane + 1u, scan_ctx);
+    let gapped = inclusive_scan_sum_total(select(0u, lane + 1u, is_active(lane)), scan_ctx);
     return (ascending.through == triangle(lane + 2u))
         & (ascending.total == triangle(WORKGROUP_SIZE + 1u))
         & (gapped.through == active_weight_prefix(active_range(lane + 1u)))
@@ -336,7 +336,7 @@ fn test_scan_sum_total_matches_closed_forms(ctx: WorkgroupContext) -> bool {
 fn test_scan_sum_total_wraps(ctx: WorkgroupContext) -> bool {
     // Adding the unsigned maximum `n` times gives `-n` modulo 2^32.
     let lane = ctx.index;
-    let sums = inclusive_scan_sum_total_u32(4294967295u, ctx);
+    let sums = inclusive_scan_sum_total(4294967295u, ctx);
     return (sums.through == 0u - (lane + 1u)) & (sums.total == 0u - WORKGROUP_SIZE);
 }
 
@@ -347,7 +347,7 @@ fn test_scan_sum_total_preserves_parent_region(ctx: WorkgroupContext) -> bool {
     let lane = ctx.index;
     scratch[parent.first + lane] = 0xa5000000u + lane;
     workgroupBarrier();
-    let sums = inclusive_scan_sum_total_u32(lane + 1u, ctx);
+    let sums = inclusive_scan_sum_total(lane + 1u, ctx);
     let neighbour = (lane + 1u) % WORKGROUP_SIZE;
     let kept = scratch[parent.first + neighbour] == 0xa5000000u + neighbour;
     workgroupBarrier();

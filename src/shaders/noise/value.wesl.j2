@@ -18,12 +18,12 @@
 //!   or in 1D the derivative.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::value::value_noise_grad_vec3f;
+//! import nibe_gpu::noise::value::value_noise_grad_3d;
 //!
 //! // Returns a density from 0 to 1 at `position`, varying over about 8 units,
 //! // and the direction in which it increases fastest.
 //! fn density(position: vec3f, seed: u32) -> vec4f {
-//!     let sample = value_noise_grad_vec3f(position / 8.0, seed);
+//!     let sample = value_noise_grad_3d(position / 8.0, seed);
 //!     return vec4f(0.5 + 0.5 * sample.x, 0.5 * sample.yzw / 8.0);
 //! }
 //! ```
@@ -41,7 +41,7 @@
 // is unrelated to any row of the 2D noise.
 
 import nibe_gpu::hash::float::hash_to_signed_unit_f32;
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i, pcg2d_vec2u};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d, pcg2d};
 import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_f32,
     fade_quintic_derivative_vec2f,
@@ -51,18 +51,18 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec3f,
 };
 import nibe_gpu::math::integer::division::{rem_euclid_i32, rem_euclid_vec2i, rem_euclid_vec3i};
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 fn lattice_value_f32(cell: i32, seed: u32) -> f32 {
-    return hash_to_signed_unit_f32(pcg2d_vec2u(vec2u(bitcast<u32>(cell), seed)).x);
+    return hash_to_signed_unit_f32(pcg2d(vec2u(bitcast<u32>(cell), seed)).x);
 }
 
 fn lattice_value_vec2f(cell: vec2i, seed: u32) -> f32 {
-    return hash_to_signed_unit_f32(hash_cell_vec2i(cell, seed).x);
+    return hash_to_signed_unit_f32(hash_cell_2d(cell, seed).x);
 }
 
 fn lattice_value_vec3f(cell: vec3i, seed: u32) -> f32 {
-    return hash_to_signed_unit_f32(hash_cell_vec3i(cell, seed).x);
+    return hash_to_signed_unit_f32(hash_cell_3d(cell, seed).x);
 }
 
 // The blend coefficients of a 2D cell whose near corner is lattice point `near`
@@ -188,9 +188,9 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 {{ scalar_position_precondition() }}
 ///
-{{ variant("value_noise", type=named_types.f32) }}
+{{ variant("value_noise", dim="1d") }}
 @must_use
-public fn value_noise_f32(position: f32, seed: u32) -> f32 {
+public fn value_noise_1d(position: f32, seed: u32) -> f32 {
     let k = coefficients_f32(position, seed);
     return k.x + k.y * fade_quintic_f32(k.z);
 }
@@ -204,9 +204,9 @@ public fn value_noise_f32(position: f32, seed: u32) -> f32 {
 ///
 {{ scalar_position_precondition() }}
 ///
-{{ variant("value_noise_grad", type=named_types.f32) }}
+{{ variant("value_noise_grad", dim="1d") }}
 @must_use
-public fn value_noise_grad_f32(position: f32, seed: u32) -> vec2f {
+public fn value_noise_grad_1d(position: f32, seed: u32) -> vec2f {
     let k = coefficients_f32(position, seed);
     return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
 }
@@ -217,9 +217,9 @@ public fn value_noise_grad_f32(position: f32, seed: u32) -> vec2f {
 ///
 {{ split_precondition(2) }}
 ///
-{{ variant("value_noise_split", type=named_types.vec2f) }}
+{{ variant("value_noise_split", dim="2d") }}
 @must_use
-public fn value_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
+public fn value_noise_split_2d(p: Split_2d, seed: u32) -> f32 {
     return blend_vec2f(coefficients_vec2f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
@@ -232,9 +232,9 @@ public fn value_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
 ///
 {{ split_precondition(2) }}
 ///
-{{ variant("value_noise_split_grad", type=named_types.vec2f) }}
+{{ variant("value_noise_split_grad", dim="2d") }}
 @must_use
-public fn value_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
+public fn value_noise_split_grad_2d(p: Split_2d, seed: u32) -> vec3f {
     return blend_grad_vec2f(coefficients_vec2f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
@@ -245,10 +245,10 @@ public fn value_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise", type=named_types.vec2f) }}
+{{ variant("value_noise", dim="2d") }}
 @must_use
-public fn value_noise_vec2f(position: vec2f, seed: u32) -> f32 {
-    return value_noise_split_vec2f(split_from_vec2f(position), seed);
+public fn value_noise_2d(position: vec2f, seed: u32) -> f32 {
+    return value_noise_split_2d(split_from_2d(position), seed);
 }
 
 /// Returns 2D value noise at `position` for `seed`, with its gradient:
@@ -259,10 +259,10 @@ public fn value_noise_vec2f(position: vec2f, seed: u32) -> f32 {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise_grad", type=named_types.vec2f) }}
+{{ variant("value_noise_grad", dim="2d") }}
 @must_use
-public fn value_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
-    return value_noise_split_grad_vec2f(split_from_vec2f(position), seed);
+public fn value_noise_grad_2d(position: vec2f, seed: u32) -> vec3f {
+    return value_noise_split_grad_2d(split_from_2d(position), seed);
 }
 
 /// Returns 3D value noise at split coordinate `p` for `seed`.
@@ -271,9 +271,9 @@ public fn value_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
 ///
 {{ split_precondition(3) }}
 ///
-{{ variant("value_noise_split", type=named_types.vec3f) }}
+{{ variant("value_noise_split", dim="3d") }}
 @must_use
-public fn value_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
+public fn value_noise_split_3d(p: Split_3d, seed: u32) -> f32 {
     return blend_vec3f(coefficients_vec3f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
@@ -286,9 +286,9 @@ public fn value_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
 ///
 {{ split_precondition(3) }}
 ///
-{{ variant("value_noise_split_grad", type=named_types.vec3f) }}
+{{ variant("value_noise_split_grad", dim="3d") }}
 @must_use
-public fn value_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
+public fn value_noise_split_grad_3d(p: Split_3d, seed: u32) -> vec4f {
     return blend_grad_vec3f(coefficients_vec3f(p.cell, p.cell + 1i, seed), p.fraction);
 }
 
@@ -299,10 +299,10 @@ public fn value_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise", type=named_types.vec3f) }}
+{{ variant("value_noise", dim="3d") }}
 @must_use
-public fn value_noise_vec3f(position: vec3f, seed: u32) -> f32 {
-    return value_noise_split_vec3f(split_from_vec3f(position), seed);
+public fn value_noise_3d(position: vec3f, seed: u32) -> f32 {
+    return value_noise_split_3d(split_from_3d(position), seed);
 }
 
 /// Returns 3D value noise at `position` for `seed`, with its gradient:
@@ -313,10 +313,10 @@ public fn value_noise_vec3f(position: vec3f, seed: u32) -> f32 {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise_grad", type=named_types.vec3f) }}
+{{ variant("value_noise_grad", dim="3d") }}
 @must_use
-public fn value_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
-    return value_noise_split_grad_vec3f(split_from_vec3f(position), seed);
+public fn value_noise_grad_3d(position: vec3f, seed: u32) -> vec4f {
+    return value_noise_split_grad_3d(split_from_3d(position), seed);
 }
 
 /// Returns 1D value noise at `position` for `seed`, repeating every `period`
@@ -334,9 +334,9 @@ public fn value_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
 ///
 {{ scalar_position_precondition() }}
 ///
-{{ variant("value_noise_periodic", type=named_types.f32) }}
+{{ variant("value_noise_periodic", dim="1d") }}
 @must_use
-public fn value_noise_periodic_f32(position: f32, period: i32, seed: u32) -> f32 {
+public fn value_noise_periodic_1d(position: f32, period: i32, seed: u32) -> f32 {
     let k = coefficients_periodic_f32(position, period, seed);
     return k.x + k.y * fade_quintic_f32(k.z);
 }
@@ -352,9 +352,9 @@ public fn value_noise_periodic_f32(position: f32, period: i32, seed: u32) -> f32
 ///
 {{ scalar_position_precondition() }}
 ///
-{{ variant("value_noise_periodic_grad", type=named_types.f32) }}
+{{ variant("value_noise_periodic_grad", dim="1d") }}
 @must_use
-public fn value_noise_periodic_grad_f32(position: f32, period: i32, seed: u32) -> vec2f {
+public fn value_noise_periodic_grad_1d(position: f32, period: i32, seed: u32) -> vec2f {
     let k = coefficients_periodic_f32(position, period, seed);
     return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
 }
@@ -391,9 +391,9 @@ fn coefficients_periodic_{{ t.name }}(cell: {{ i.wgsl }}, period: {{ i.wgsl }}, 
 ///
 {{ periodic_contract() }}
 ///
-{{ variant("value_noise_periodic_split", type=t) }}
+{{ variant("value_noise_periodic_split", dim=t.dim) }}
 @must_use
-public fn value_noise_periodic_split_{{ t.name }}(p: Split_{{ t.name }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
+public fn value_noise_periodic_split_{{ t.dim }}(p: Split_{{ t.dim }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
     return blend_{{ t.name }}(coefficients_periodic_{{ t.name }}(p.cell, period, seed), p.fraction);
 }
 
@@ -406,9 +406,9 @@ public fn value_noise_periodic_split_{{ t.name }}(p: Split_{{ t.name }}, period:
 ///
 {{ periodic_contract() }}
 ///
-{{ variant("value_noise_periodic_split_grad", type=t) }}
+{{ variant("value_noise_periodic_split_grad", dim=t.dim) }}
 @must_use
-public fn value_noise_periodic_split_grad_{{ t.name }}(p: Split_{{ t.name }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
+public fn value_noise_periodic_split_grad_{{ t.dim }}(p: Split_{{ t.dim }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
     return blend_grad_{{ t.name }}(coefficients_periodic_{{ t.name }}(p.cell, period, seed), p.fraction);
 }
 
@@ -421,10 +421,10 @@ public fn value_noise_periodic_split_grad_{{ t.name }}(p: Split_{{ t.name }}, pe
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise_periodic", type=t) }}
+{{ variant("value_noise_periodic", dim=t.dim) }}
 @must_use
-public fn value_noise_periodic_{{ t.name }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
-    return value_noise_periodic_split_{{ t.name }}(split_from_{{ t.name }}(position), period, seed);
+public fn value_noise_periodic_{{ t.dim }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
+    return value_noise_periodic_split_{{ t.dim }}(split_from_{{ t.dim }}(position), period, seed);
 }
 
 /// Returns {{ t.lanes }}D value noise at `position` for `seed`, repeating every
@@ -436,9 +436,9 @@ public fn value_noise_periodic_{{ t.name }}(position: {{ t.wgsl }}, period: {{ i
 ///
 {{ position_precondition() }}
 ///
-{{ variant("value_noise_periodic_grad", type=t) }}
+{{ variant("value_noise_periodic_grad", dim=t.dim) }}
 @must_use
-public fn value_noise_periodic_grad_{{ t.name }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
-    return value_noise_periodic_split_grad_{{ t.name }}(split_from_{{ t.name }}(position), period, seed);
+public fn value_noise_periodic_grad_{{ t.dim }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
+    return value_noise_periodic_split_grad_{{ t.dim }}(split_from_{{ t.dim }}(position), period, seed);
 }
 {% endfor %}

@@ -289,10 +289,7 @@ fn schlick_weight(cos_theta: f32) -> f32 {
 /// The transmitted fraction is 1 minus the result. [`fresnel_schlick`] with
 /// [`f0_from_ior(eta)`](nibe_gpu::light::fresnel::f0_from_ior) is a cheaper
 /// approximation for light entering the denser medium.
-///
-/// @family fresnel_dielectric
-/// @variant type=f32
-@must_use public fn fresnel_dielectric_f32(cos_theta: f32, eta: f32) -> f32 {
+@must_use public fn fresnel_dielectric(cos_theta: f32, eta: f32) -> f32 {
     // Snell's law gives the squared cosine of the refracted angle,
     // $`1 - (1 - \cos^2\theta)/\eta^2`$. Written as below it never subtracts
     // a rounded $`\sin^2\theta`$, which would lose the small cosines near

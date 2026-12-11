@@ -87,7 +87,7 @@
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_gradient
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn central_gradient_2d(
     x_minus: f32,
@@ -106,7 +106,7 @@ public fn central_gradient_2d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_gradient
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn central_gradient_3d(
     x_minus: f32,
@@ -130,7 +130,7 @@ public fn central_gradient_3d(
 /// can overflow when the spacing is tiny and the samples differ greatly.
 ///
 /// @family central_laplacian
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn central_laplacian_2d(
     centre: f32,
@@ -157,7 +157,7 @@ public fn central_laplacian_2d(
 /// can overflow when the spacing is tiny and the samples differ greatly.
 ///
 /// @family central_laplacian
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn central_laplacian_3d(
     centre: f32,
@@ -185,7 +185,7 @@ public fn central_laplacian_3d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_divergence
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn central_divergence_2d(
     x_minus: vec2f,
@@ -207,7 +207,7 @@ public fn central_divergence_2d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_divergence
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn central_divergence_3d(
     x_minus: vec3f,
@@ -232,7 +232,7 @@ public fn central_divergence_3d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_curl
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn central_curl_2d(
     x_minus: vec2f,
@@ -254,7 +254,7 @@ public fn central_curl_2d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family central_curl
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn central_curl_3d(
     x_minus: vec3f,

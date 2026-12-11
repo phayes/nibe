@@ -19,7 +19,7 @@
 
 // Provenance:
 //
-// `pcg2d_vec2u` is ported from `pcg2d.hlsl` in the PCG3D repository of Mark
+// `pcg2d` is ported from `pcg2d.hlsl` in the PCG3D repository of Mark
 // Jarzynski and Marc Olano, https://github.com/markjarzynski/PCG3D, the code
 // accompanying their paper "Hash Functions for GPU Rendering", Journal of
 // Computer Graphics Techniques 9(3), 20-38, 2020,
@@ -45,7 +45,7 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 //   SOFTWARE.
 //
-// `fmix32_u32` is the 32-bit finalization mix `fmix32` of Austin Appleby's
+// `fmix32` is the 32-bit finalization mix `fmix32` of Austin Appleby's
 // MurmurHash3, https://github.com/aappleby/smhasher, `src/MurmurHash3.cpp`,
 // whose header reads: "MurmurHash3 was written by Austin Appleby, and is placed
 // in the public domain. The author hereby disclaims copyright to this source
@@ -95,22 +95,19 @@
 // `XXH32` of one zero word with seed `p - 4`.
 //
 // `hash_vec2u`, `hash_vec3u` and `hash_vec4u` are Nibe's own composition of
-// `nibe_gpu::hash::integer::pcg_u32`. `hash_cell_vec2i`, `hash_cell_vec3i` and
-// `hash_cell_vec4i` are Nibe's own use of `pcg3d_vec3u` and `pcg4d_vec4u`.
+// `nibe_gpu::hash::integer::pcg`. `hash_cell_2d`, `hash_cell_3d` and
+// `hash_cell_4d` are Nibe's own use of `pcg3d` and `pcg4d`.
 
-import nibe_gpu::hash::integer::pcg_u32;
-import nibe_gpu::hash::integer::hash_combine_u32;
-import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
+import nibe_gpu::hash::integer::pcg;
+import nibe_gpu::hash::integer::hash_combine;
+import nibe_gpu::hash::integer::{pcg3d, pcg4d};
 
 /// Returns two scrambled integers from `value` using the `pcg2d` hash.
 /// Both output components depend on both input components. Use it for 2D
 /// coordinates or an `(index, seed)` pair when two output values are needed.
 ///
 /// Distinct input vectors always give distinct output vectors.
-///
-/// @family pcg2d
-/// @variant type=vec2u
-@must_use public fn pcg2d_vec2u(value: vec2u) -> vec2u {
+@must_use public fn pcg2d(value: vec2u) -> vec2u {
     var v = value;
     v = v * 1664525u + 1013904223u;
     v.x += v.y * 1664525u;
@@ -128,13 +125,13 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// result.
 ///
 /// This is the same as
-/// [`hash_combine_u32(value.x, value.y)`](nibe_gpu::hash::integer::hash_combine_u32) from
+/// [`hash_combine(value.x, value.y)`](nibe_gpu::hash::integer::hash_combine) from
 /// `nibe_gpu::hash::integer`.
 ///
 /// @family hash
 /// @variant type=vec2u
 @must_use public fn hash_vec2u(value: vec2u) -> u32 {
-    return hash_combine_u32(value.x, value.y);
+    return hash_combine(value.x, value.y);
 }
 
 /// Returns a hash combining all three components of `value`.
@@ -145,7 +142,7 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// @family hash
 /// @variant type=vec3u
 @must_use public fn hash_vec3u(value: vec3u) -> u32 {
-    return pcg_u32(value.x + hash_vec2u(value.yz));
+    return pcg(value.x + hash_vec2u(value.yz));
 }
 
 /// Returns a hash combining all four components of `value`.
@@ -156,7 +153,7 @@ import nibe_gpu::hash::integer::{pcg3d_vec3u, pcg4d_vec4u};
 /// @family hash
 /// @variant type=vec4u
 @must_use public fn hash_vec4u(value: vec4u) -> u32 {
-    return pcg_u32(value.x + hash_vec3u(value.yzw));
+    return pcg(value.x + hash_vec3u(value.yzw));
 }
 
 // xxHash32's PRIME32_2 to PRIME32_5. The listings don't use PRIME32_1.
@@ -267,9 +264,9 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// Distinct `(cell, seed)` pairs always give distinct results.
 ///
 /// @family hash_cell
-/// @variant type=vec2i
-@must_use public fn hash_cell_vec2i(cell: vec2i, seed: u32) -> vec3u {
-    return pcg3d_vec3u(vec3u(bitcast<vec2u>(cell), seed));
+/// @variant dim=2d
+@must_use public fn hash_cell_2d(cell: vec2i, seed: u32) -> vec3u {
+    return pcg3d(vec3u(bitcast<vec2u>(cell), seed));
 }
 
 /// Returns four hash words for the signed lattice cell `cell` under `seed`.
@@ -282,9 +279,9 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// Distinct `(cell, seed)` pairs always give distinct results.
 ///
 /// @family hash_cell
-/// @variant type=vec3i
-@must_use public fn hash_cell_vec3i(cell: vec3i, seed: u32) -> vec4u {
-    return pcg4d_vec4u(vec4u(bitcast<vec3u>(cell), seed));
+/// @variant dim=3d
+@must_use public fn hash_cell_3d(cell: vec3i, seed: u32) -> vec4u {
+    return pcg4d(vec4u(bitcast<vec3u>(cell), seed));
 }
 
 /// Returns four hash words for the signed lattice cell `cell` under `seed`.
@@ -298,11 +295,11 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 /// result as another cell under another seed.
 ///
 /// @family hash_cell
-/// @variant type=vec4i
-@must_use public fn hash_cell_vec4i(cell: vec4i, seed: u32) -> vec4u {
+/// @variant dim=4d
+@must_use public fn hash_cell_4d(cell: vec4i, seed: u32) -> vec4u {
     // Scramble the cell with a key derived from the seed, then hash it.
-    let key = pcg4d_vec4u(vec4u(seed));
-    return pcg4d_vec4u(bitcast<vec4u>(cell) ^ key);
+    let key = pcg4d(vec4u(seed));
+    return pcg4d(bitcast<vec4u>(cell) ^ key);
 }
 
 /// Returns a scrambled integer using `fmix32`, MurmurHash3's final mixing step.
@@ -310,10 +307,7 @@ fn xxhash32_avalanche(value: u32) -> u32 {
 ///
 /// Distinct inputs always give distinct results. Zero maps to zero; add or
 /// combine a nonzero constant first if a zero input must give a nonzero result.
-///
-/// @family fmix32
-/// @variant type=u32
-@must_use public fn fmix32_u32(value: u32) -> u32 {
+@must_use public fn fmix32(value: u32) -> u32 {
     var h = value;
     h ^= h >> 16u;
     h *= 0x85ebca6bu;

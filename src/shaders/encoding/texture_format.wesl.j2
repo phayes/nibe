@@ -27,18 +27,18 @@
 //!
 //! ```wesl
 //! import nibe_gpu::encoding::texture_format::{
-//!     pack_rg11b10ufloat_vec3f, unpack_rg11b10ufloat_vec3f,
+//!     pack_rg11b10ufloat, unpack_rg11b10ufloat,
 //! };
 //!
 //! @group(0) @binding(0) var<storage, read_write> radiance: array<u32>;
 //!
 //! fn store_radiance(index: u32, colour: vec3f) {
 //!     // vec3f(1.0, 0.5, 4.0) is stored as 0x881C03C0u and reads back exactly.
-//!     radiance[index] = pack_rg11b10ufloat_vec3f(colour);
+//!     radiance[index] = pack_rg11b10ufloat(colour);
 //! }
 //!
 //! fn load_radiance(index: u32) -> vec3f {
-//!     return unpack_rg11b10ufloat_vec3f(radiance[index]);
+//!     return unpack_rg11b10ufloat(radiance[index]);
 //! }
 //! ```
 //!
@@ -69,12 +69,10 @@ import nibe_gpu::encoding::quantize::{pack_unorm_vec4f, unpack_unorm_vec4f};
 /// gives `0`, and one exactly half a step gives `1`.
 ///
 /// For example, `vec3f(1.0)` gives `0x84020100u`. Use
-/// [`unpack_rgb9e5ufloat_vec3f`] to convert the word back; for channels whose
-/// sizes differ widely, [`pack_rg11b10ufloat_vec3f`] keeps more precision.
-///
-{{ variant("pack_rgb9e5ufloat", type="vec3f") }}
+/// [`unpack_rgb9e5ufloat`] to convert the word back; for channels whose
+/// sizes differ widely, [`pack_rg11b10ufloat`] keeps more precision.
 @must_use
-public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32 {
+public fn pack_rgb9e5ufloat(value: vec3f) -> u32 {
     let clamped = clamp(value, vec3f(0.0), vec3f(65408.0));
 
     // Pick the exponent from the largest channel's `floor(log2)`, read from its
@@ -97,16 +95,14 @@ public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32 {
 
 /// Returns the colour stored in the `rgb9e5ufloat` word `packed`.
 ///
-/// Reads the layout that [`pack_rgb9e5ufloat_vec3f`] writes: red in bits 0 to 8,
+/// Reads the layout that [`pack_rgb9e5ufloat`] writes: red in bits 0 to 8,
 /// green in bits 9 to 17, blue in bits 18 to 26, and the shared exponent `e` in
 /// bits 27 to 31. Each channel is its mantissa times $`2^{e - 24}`$.
 ///
 /// Every word is valid, and the result is exact: from `0.0` to `65408.0`, with
 /// the smallest nonzero channel 2^-24.
-///
-{{ variant("unpack_rgb9e5ufloat", type="vec3f") }}
 @must_use
-public fn unpack_rgb9e5ufloat_vec3f(packed: u32) -> vec3f {
+public fn unpack_rgb9e5ufloat(packed: u32) -> vec3f {
     let mantissas = vec3u(packed, packed >> 9u, packed >> 18u) & vec3u(0x1FFu);
     return ldexp(vec3f(mantissas), vec3i(i32(packed >> 27u) - 24i));
 }
@@ -164,13 +160,11 @@ fn ufloat_values(codes: vec3u, mantissa_bits: vec3u) -> vec3f {
 ///   `0`.
 ///
 /// For example, `vec3f(1.0)` gives `0x781E03C0u`. Use
-/// [`unpack_rg11b10ufloat_vec3f`] to convert the word back, and
-/// [`pack_rgb9e5ufloat_vec3f`] for more precision when the channels have similar
+/// [`unpack_rg11b10ufloat`] to convert the word back, and
+/// [`pack_rgb9e5ufloat`] for more precision when the channels have similar
 /// sizes.
-///
-{{ variant("pack_rg11b10ufloat", type="vec3f") }}
 @must_use
-public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32 {
+public fn pack_rg11b10ufloat(value: vec3f) -> u32 {
     let clamped = clamp(value, vec3f(0.0), vec3f(65024.0, 65024.0, 64512.0));
     let codes = ufloat_codes(clamped, vec3u(6u, 6u, 5u));
     return codes.x | (codes.y << 11u) | (codes.z << 22u);
@@ -178,19 +172,17 @@ public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32 {
 
 /// Returns the colour stored in the `rg11b10ufloat` word `packed`.
 ///
-/// Reads the layout that [`pack_rg11b10ufloat_vec3f`] writes: red in bits 0 to 10,
+/// Reads the layout that [`pack_rg11b10ufloat`] writes: red in bits 0 to 10,
 /// green in bits 11 to 21, and blue in bits 22 to 31, each a 5-bit exponent with
 /// bias 15 above its 6, 6 or 5 mantissa bits.
 ///
 /// Channels whose exponent field is below 31 decode exactly, from `0.0` to
 /// `65024.0` for red and green and to `64512.0` for blue. An exponent field of
 /// 31 stands for infinity or NaN in the format, and gives an unspecified result
-/// here; `pack_rg11b10ufloat_vec3f` never writes it. Packing the result of any
+/// here; `pack_rg11b10ufloat` never writes it. Packing the result of any
 /// other word returns that word.
-///
-{{ variant("unpack_rg11b10ufloat", type="vec3f") }}
 @must_use
-public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f {
+public fn unpack_rg11b10ufloat(packed: u32) -> vec3f {
     let codes = vec3u(packed & 0x7FFu, (packed >> 11u) & 0x7FFu, packed >> 22u);
     return ufloat_values(codes, vec3u(6u, 6u, 5u));
 }
@@ -209,17 +201,15 @@ public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f {
 /// from `nibe_gpu::encoding::quantize`.
 ///
 /// For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
-/// [`unpack_rgb10a2unorm_vec4f`] to convert the word back.
-///
-{{ variant("pack_rgb10a2unorm", type="vec4f") }}
+/// [`unpack_rgb10a2unorm`] to convert the word back.
 @must_use
-public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32 {
+public fn pack_rgb10a2unorm(value: vec4f) -> u32 {
     return pack_unorm_vec4f(value, vec4u(10u, 10u, 10u, 2u));
 }
 
 /// Returns the colour stored in the `rgb10a2unorm` word `packed`.
 ///
-/// Reads the layout that [`pack_rgb10a2unorm_vec4f`] writes: red in bits 0 to 9,
+/// Reads the layout that [`pack_rgb10a2unorm`] writes: red in bits 0 to 9,
 /// green in bits 10 to 19, blue in bits 20 to 29, and alpha in bits 30 and 31.
 ///
 /// Red, green and blue codes are divided by 1023 and the alpha code by 3, as
@@ -227,9 +217,7 @@ public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32 {
 /// code `0` gives exactly `0.0`, the largest code gives exactly `1.0`, and other
 /// codes are within 2.5 ULP of the exact quotient.
 /// Packing the result returns `packed`.
-///
-{{ variant("unpack_rgb10a2unorm", type="vec4f") }}
 @must_use
-public fn unpack_rgb10a2unorm_vec4f(packed: u32) -> vec4f {
+public fn unpack_rgb10a2unorm(packed: u32) -> vec4f {
     return unpack_unorm_vec4f(packed, vec4u(10u, 10u, 10u, 2u));
 }

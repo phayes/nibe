@@ -1,22 +1,22 @@
 // Checks camera-matrix extraction, corners and bounds, and sphere, box and
 // oriented-box visibility, including which planes a mask selects and which
 // boundaries each object crosses.
-import nibe_gpu::geom::box::{Box_vec3f, box_empty_vec3f, box_overlaps_vec3f, box_transform_vec3f};
+import nibe_gpu::geom::box::{Box_3d_f32, box_empty_3d_f32, box_overlaps_3d_f32, box_transform_3d};
 import nibe_gpu::geom::frustum::{
-    Frustum_vec3f,
+    Frustum,
     frustum_all_planes,
-    frustum_bounds_vec3f,
-    frustum_classify_box_vec3f,
-    frustum_classify_oriented_box_vec3f,
-    frustum_classify_sphere_vec3f,
-    frustum_corners_vec3f,
-    frustum_from_matrix_vec3f,
+    frustum_bounds,
+    frustum_classify_box,
+    frustum_classify_oriented_box,
+    frustum_classify_sphere,
+    frustum_corners,
+    frustum_from_matrix,
     frustum_outside,
-    frustum_overlaps_box_vec3f,
-    frustum_overlaps_oriented_box_vec3f,
-    frustum_overlaps_sphere_vec3f,
+    frustum_overlaps_box,
+    frustum_overlaps_oriented_box,
+    frustum_overlaps_sphere,
 };
-import nibe_gpu::geom::plane::{Plane_vec3f, plane_signed_distance_vec3f};
+import nibe_gpu::geom::plane::{Plane, plane_signed_distance};
 import nibe_gpu::math::consts::pi;
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec3f};
 import nibe_gpu::transforms::projection::{
@@ -38,14 +38,14 @@ const trig_tol = 0.002;
 // Builds the expected world-space frustum from `(6, 0, -1)` to `(10, 2, 3)`.
 // The plane order matches extraction from
 // `orthographic_matrix(-1.0, 3.0, 0.0, 2.0, 1.0, 5.0) * view_from_world()`.
-fn box_frustum() -> Frustum_vec3f {
-    return Frustum_vec3f(array<Plane_vec3f, 6>(
-        Plane_vec3f(vec3f(0.0, 0.0, 1.0), 1.0),
-        Plane_vec3f(vec3f(0.0, 0.0, -1.0), 3.0),
-        Plane_vec3f(vec3f(0.0, 1.0, 0.0), 0.0),
-        Plane_vec3f(vec3f(0.0, -1.0, 0.0), 2.0),
-        Plane_vec3f(vec3f(1.0, 0.0, 0.0), -6.0),
-        Plane_vec3f(vec3f(-1.0, 0.0, 0.0), 10.0),
+fn box_frustum() -> Frustum {
+    return Frustum(array<Plane, 6>(
+        Plane(vec3f(0.0, 0.0, 1.0), 1.0),
+        Plane(vec3f(0.0, 0.0, -1.0), 3.0),
+        Plane(vec3f(0.0, 1.0, 0.0), 0.0),
+        Plane(vec3f(0.0, -1.0, 0.0), 2.0),
+        Plane(vec3f(1.0, 0.0, 0.0), -6.0),
+        Plane(vec3f(-1.0, 0.0, 0.0), 10.0),
     ));
 }
 
@@ -76,7 +76,7 @@ fn exact_perspective() -> mat4x4f {
 
 // Sets bit `i` when selected plane `i` matches the expected normal and
 // offset within the absolute `tolerance`. Unselected bits stay clear.
-fn planes_near(frustum: Frustum_vec3f, expected: Frustum_vec3f, tolerance: f32, mask: u32) -> u32 {
+fn planes_near(frustum: Frustum, expected: Frustum, tolerance: f32, mask: u32) -> u32 {
     var actual = frustum.planes;
     var wanted = expected.planes;
     var matched = 0u;
@@ -93,37 +93,37 @@ fn planes_near(frustum: Frustum_vec3f, expected: Frustum_vec3f, tolerance: f32, 
 // Supplies independent expected planes for `exact_perspective` in view space.
 // The side normals are normalized `(±0.5, 0, -1)` and `(0, ±1, -1)`;
 // the depth boundaries are `-z = 1` and `-z = 3`.
-fn perspective_planes() -> Frustum_vec3f {
-    return Frustum_vec3f(array<Plane_vec3f, 6>(
-        Plane_vec3f(vec3f(0.4472136, 0.0, -0.8944272), 0.0),
-        Plane_vec3f(vec3f(-0.4472136, 0.0, -0.8944272), 0.0),
-        Plane_vec3f(vec3f(0.0, 0.70710678, -0.70710678), 0.0),
-        Plane_vec3f(vec3f(0.0, -0.70710678, -0.70710678), 0.0),
-        Plane_vec3f(vec3f(0.0, 0.0, -1.0), -1.0),
-        Plane_vec3f(vec3f(0.0, 0.0, 1.0), 3.0),
+fn perspective_planes() -> Frustum {
+    return Frustum(array<Plane, 6>(
+        Plane(vec3f(0.4472136, 0.0, -0.8944272), 0.0),
+        Plane(vec3f(-0.4472136, 0.0, -0.8944272), 0.0),
+        Plane(vec3f(0.0, 0.70710678, -0.70710678), 0.0),
+        Plane(vec3f(0.0, -0.70710678, -0.70710678), 0.0),
+        Plane(vec3f(0.0, 0.0, -1.0), -1.0),
+        Plane(vec3f(0.0, 0.0, 1.0), 3.0),
     ));
 }
 
 // Checks whether `point` is inside or on all six frustum planes.
-fn inside_all(frustum: Frustum_vec3f, point: vec3f) -> bool {
+fn inside_all(frustum: Frustum, point: vec3f) -> bool {
     var planes = frustum.planes;
     var inside = true;
     for (var i = 0u; i < 6u; i++) {
-        inside = inside && plane_signed_distance_vec3f(planes[i], point) >= 0.0;
+        inside = inside && plane_signed_distance(planes[i], point) >= 0.0;
     }
     return inside;
 }
 
 // Builds an axis-aligned cube extending `half_size` from `centre` each way.
-fn cube(centre: vec3f, half_size: f32) -> Box_vec3f {
-    return Box_vec3f(centre - half_size, centre + half_size);
+fn cube(centre: vec3f, half_size: f32) -> Box_3d_f32 {
+    return Box_3d_f32(centre - half_size, centre + half_size);
 }
 
 // Extract all six expected planes from the exact matrix. The near plane
 // must be at depth 1; using OpenGL's -1 to 1 depth bounds would place it at 0.6.
 @expects(0x3fu)
 fn test_frustum_from_matrix_perspective() -> u32 {
-    let frustum = frustum_from_matrix_vec3f(exact_perspective());
+    let frustum = frustum_from_matrix(exact_perspective());
     return planes_near(frustum, perspective_planes(), tol, frustum_all_planes);
 }
 
@@ -131,7 +131,7 @@ fn test_frustum_from_matrix_perspective() -> u32 {
 // trigonometric error for the side planes only.
 @expects(vec2u(0x0fu, 0x30u))
 fn test_frustum_from_matrix_projection_perspective() -> vec2u {
-    let frustum = frustum_from_matrix_vec3f(perspective_matrix(0.5 * pi, 2.0, 1.0, 3.0));
+    let frustum = frustum_from_matrix(perspective_matrix(0.5 * pi, 2.0, 1.0, 3.0));
     return vec2u(
         planes_near(frustum, perspective_planes(), trig_tol, 0x0fu),
         planes_near(frustum, perspective_planes(), tol, 0x30u),
@@ -142,7 +142,7 @@ fn test_frustum_from_matrix_projection_perspective() -> vec2u {
 // near boundary in slot 5.
 @expects(vec2<bool>(true))
 fn test_frustum_from_matrix_perspective_reversed() -> vec2<bool> {
-    let frustum = frustum_from_matrix_vec3f(perspective_matrix_reversed(0.5 * pi, 2.0, 1.0, 3.0));
+    let frustum = frustum_from_matrix(perspective_matrix_reversed(0.5 * pi, 2.0, 1.0, 3.0));
     var planes = frustum.planes;
     return vec2(
         approx_eq_abs_vec3f(planes[4].normal, vec3f(0.0, 0.0, 1.0), tol) && approx_eq_abs_f32(planes[4].offset, 3.0, tol),
@@ -155,13 +155,13 @@ fn test_frustum_from_matrix_perspective_reversed() -> vec2<bool> {
 // slot 5 is rejected.
 @expects(vec4<bool>(true))
 fn test_frustum_from_matrix_infinite_reversed() -> vec4<bool> {
-    let frustum = frustum_from_matrix_vec3f(perspective_matrix_infinite_reversed(0.5 * pi, 2.0, 1.0));
+    let frustum = frustum_from_matrix(perspective_matrix_infinite_reversed(0.5 * pi, 2.0, 1.0));
     var planes = frustum.planes;
     return vec4(
         all(planes[4].normal == vec3f(0.0)) && planes[4].offset == 1.0,
         approx_eq_abs_vec3f(planes[5].normal, vec3f(0.0, 0.0, -1.0), tol) && approx_eq_abs_f32(planes[5].offset, -1.0, tol),
-        frustum_overlaps_sphere_vec3f(frustum, vec3f(0.0, 0.0, -1e15), 1.0, frustum_all_planes),
-        !frustum_overlaps_sphere_vec3f(frustum, vec3f(0.0, 0.0, -0.5), 0.25, frustum_all_planes),
+        frustum_overlaps_sphere(frustum, vec3f(0.0, 0.0, -1e15), 1.0, frustum_all_planes),
+        !frustum_overlaps_sphere(frustum, vec3f(0.0, 0.0, -0.5), 0.25, frustum_all_planes),
     );
 }
 
@@ -170,21 +170,21 @@ fn test_frustum_from_matrix_infinite_reversed() -> vec4<bool> {
 @expects(0x3fu)
 fn test_frustum_from_matrix_orthographic_world() -> u32 {
     let clip_from_world = orthographic_matrix(-1.0, 3.0, 0.0, 2.0, 1.0, 5.0) * view_from_world();
-    return planes_near(frustum_from_matrix_vec3f(clip_from_world), box_frustum(), tol, frustum_all_planes);
+    return planes_near(frustum_from_matrix(clip_from_world), box_frustum(), tol, frustum_all_planes);
 }
 
 // Reversing orthographic depth exchanges the near and far plane slots.
 @expects(0x3fu)
 fn test_frustum_from_matrix_orthographic_reversed() -> u32 {
-    let expected = Frustum_vec3f(array<Plane_vec3f, 6>(
-        Plane_vec3f(vec3f(1.0, 0.0, 0.0), 1.0),
-        Plane_vec3f(vec3f(-1.0, 0.0, 0.0), 3.0),
-        Plane_vec3f(vec3f(0.0, 1.0, 0.0), 0.0),
-        Plane_vec3f(vec3f(0.0, -1.0, 0.0), 2.0),
-        Plane_vec3f(vec3f(0.0, 0.0, 1.0), 5.0),
-        Plane_vec3f(vec3f(0.0, 0.0, -1.0), -1.0),
+    let expected = Frustum(array<Plane, 6>(
+        Plane(vec3f(1.0, 0.0, 0.0), 1.0),
+        Plane(vec3f(-1.0, 0.0, 0.0), 3.0),
+        Plane(vec3f(0.0, 1.0, 0.0), 0.0),
+        Plane(vec3f(0.0, -1.0, 0.0), 2.0),
+        Plane(vec3f(0.0, 0.0, 1.0), 5.0),
+        Plane(vec3f(0.0, 0.0, -1.0), -1.0),
     ));
-    let frustum = frustum_from_matrix_vec3f(orthographic_matrix_reversed(-1.0, 3.0, 0.0, 2.0, 1.0, 5.0));
+    let frustum = frustum_from_matrix(orthographic_matrix_reversed(-1.0, 3.0, 0.0, 2.0, 1.0, 5.0));
     return planes_near(frustum, expected, tol, frustum_all_planes);
 }
 
@@ -193,7 +193,7 @@ fn test_frustum_from_matrix_orthographic_reversed() -> u32 {
 // allowed depths run from 1 to 3. Outside points exceed these bounds.
 @expects(vec4<bool>(true))
 fn test_frustum_from_matrix_perspective_world_points() -> vec4<bool> {
-    let frustum = frustum_from_matrix_vec3f(exact_perspective() * view_from_world());
+    let frustum = frustum_from_matrix(exact_perspective() * view_from_world());
     let inside = vec4(
         inside_all(frustum, vec3f(7.0, 0.0, 0.0)),
         inside_all(frustum, vec3f(7.0, 0.0, 3.5)),
@@ -220,10 +220,10 @@ fn test_frustum_sphere_plane_{{ plane }}() -> vec4<bool> {
     let only = 1u << {{ plane }}u;
     let others = frustum_all_planes ^ only;
     return vec4(
-        !frustum_overlaps_sphere_vec3f(frustum, {{ centre }}, 0.5, only),
-        frustum_overlaps_sphere_vec3f(frustum, {{ centre }}, 0.5, others),
-        frustum_classify_sphere_vec3f(frustum, {{ centre }}, 0.5, only) == frustum_outside,
-        frustum_classify_sphere_vec3f(frustum, {{ centre }}, 0.5, others) == 0u,
+        !frustum_overlaps_sphere(frustum, {{ centre }}, 0.5, only),
+        frustum_overlaps_sphere(frustum, {{ centre }}, 0.5, others),
+        frustum_classify_sphere(frustum, {{ centre }}, 0.5, only) == frustum_outside,
+        frustum_classify_sphere(frustum, {{ centre }}, 0.5, others) == 0u,
     );
 }
 
@@ -236,10 +236,10 @@ fn test_frustum_box_plane_{{ plane }}() -> vec4<bool> {
     let others = frustum_all_planes ^ only;
     let box = cube({{ centre }}, 0.25);
     return vec4(
-        !frustum_overlaps_box_vec3f(frustum, box, only),
-        frustum_overlaps_box_vec3f(frustum, box, others),
-        frustum_classify_box_vec3f(frustum, box, only) == frustum_outside,
-        frustum_classify_box_vec3f(frustum, box, others) == 0u,
+        !frustum_overlaps_box(frustum, box, only),
+        frustum_overlaps_box(frustum, box, others),
+        frustum_classify_box(frustum, box, only) == frustum_outside,
+        frustum_classify_box(frustum, box, others) == 0u,
     );
 }
 {% endfor %}
@@ -250,10 +250,10 @@ fn test_frustum_box_plane_{{ plane }}() -> vec4<bool> {
 fn test_frustum_classify_sphere_crossings() -> vec4u {
     let frustum = box_frustum();
     return vec4u(
-        frustum_classify_sphere_vec3f(frustum, vec3f(8.0, 1.0, 1.0), 0.5, frustum_all_planes),
-        frustum_classify_sphere_vec3f(frustum, vec3f(6.0, 1.0, 1.0), 0.5, frustum_all_planes),
-        frustum_classify_sphere_vec3f(frustum, vec3f(6.0, 0.0, 1.0), 0.5, frustum_all_planes),
-        frustum_classify_sphere_vec3f(frustum, vec3f(8.0, 1.0, 1.0), 100.0, 0xffffffffu),
+        frustum_classify_sphere(frustum, vec3f(8.0, 1.0, 1.0), 0.5, frustum_all_planes),
+        frustum_classify_sphere(frustum, vec3f(6.0, 1.0, 1.0), 0.5, frustum_all_planes),
+        frustum_classify_sphere(frustum, vec3f(6.0, 0.0, 1.0), 0.5, frustum_all_planes),
+        frustum_classify_sphere(frustum, vec3f(8.0, 1.0, 1.0), 100.0, 0xffffffffu),
     );
 }
 
@@ -264,13 +264,13 @@ fn test_frustum_sphere_touching() -> vec4<bool> {
     let frustum = box_frustum();
     let from_outside = vec3f(5.5, 1.0, 1.0);
     return vec4(
-        frustum_overlaps_sphere_vec3f(frustum, from_outside, 0.5, frustum_all_planes)
-            && frustum_classify_sphere_vec3f(frustum, from_outside, 0.5, frustum_all_planes) == 0x10u,
-        frustum_classify_sphere_vec3f(frustum, vec3f(6.5, 1.0, 1.0), 0.5, frustum_all_planes) == 0u,
-        !frustum_overlaps_sphere_vec3f(frustum, vec3f(5.4, 1.0, 1.0), 0.5, frustum_all_planes)
-            && frustum_classify_sphere_vec3f(frustum, vec3f(5.4, 1.0, 1.0), 0.5, frustum_all_planes) == frustum_outside,
-        frustum_overlaps_sphere_vec3f(frustum, vec3f(6.0, 1.0, 1.0), 0.0, frustum_all_planes)
-            && frustum_classify_sphere_vec3f(frustum, vec3f(6.0, 1.0, 1.0), 0.0, frustum_all_planes) == 0u,
+        frustum_overlaps_sphere(frustum, from_outside, 0.5, frustum_all_planes)
+            && frustum_classify_sphere(frustum, from_outside, 0.5, frustum_all_planes) == 0x10u,
+        frustum_classify_sphere(frustum, vec3f(6.5, 1.0, 1.0), 0.5, frustum_all_planes) == 0u,
+        !frustum_overlaps_sphere(frustum, vec3f(5.4, 1.0, 1.0), 0.5, frustum_all_planes)
+            && frustum_classify_sphere(frustum, vec3f(5.4, 1.0, 1.0), 0.5, frustum_all_planes) == frustum_outside,
+        frustum_overlaps_sphere(frustum, vec3f(6.0, 1.0, 1.0), 0.0, frustum_all_planes)
+            && frustum_classify_sphere(frustum, vec3f(6.0, 1.0, 1.0), 0.0, frustum_all_planes) == 0u,
     );
 }
 
@@ -281,10 +281,10 @@ fn test_frustum_sphere_unused_mask_bits() -> vec4<bool> {
     let frustum = box_frustum();
     let centre = vec3f(5.0, 1.0, 1.0);
     return vec4(
-        frustum_overlaps_sphere_vec3f(frustum, centre, 0.5, 0xffffffc0u),
-        frustum_classify_sphere_vec3f(frustum, centre, 0.5, 0xffffffc0u) == 0u,
-        frustum_overlaps_sphere_vec3f(frustum, centre, 0.5, 0u),
-        frustum_classify_sphere_vec3f(frustum, centre, 0.5, 0u) == 0u,
+        frustum_overlaps_sphere(frustum, centre, 0.5, 0xffffffc0u),
+        frustum_classify_sphere(frustum, centre, 0.5, 0xffffffc0u) == 0u,
+        frustum_overlaps_sphere(frustum, centre, 0.5, 0u),
+        frustum_classify_sphere(frustum, centre, 0.5, 0u) == 0u,
     );
 }
 
@@ -296,8 +296,8 @@ fn test_frustum_sphere_conservative_edge() -> vec2<bool> {
     let frustum = box_frustum();
     let centre = vec3f(5.8, -0.2, 1.0);
     return vec2(
-        frustum_overlaps_sphere_vec3f(frustum, centre, 0.25, frustum_all_planes),
-        frustum_classify_sphere_vec3f(frustum, centre, 0.25, frustum_all_planes) == 0x14u,
+        frustum_overlaps_sphere(frustum, centre, 0.25, frustum_all_planes),
+        frustum_classify_sphere(frustum, centre, 0.25, frustum_all_planes) == 0x14u,
     );
 }
 
@@ -308,12 +308,12 @@ fn test_frustum_sphere_conservative_edge() -> vec2<bool> {
 fn test_frustum_sphere_zero_normal_plane() -> vec4<bool> {
     var frustum = box_frustum();
     let centre = vec3f(-100.0, 1.0, 1.0);
-    frustum.planes[4] = Plane_vec3f(vec3f(0.0), 1.0);
+    frustum.planes[4] = Plane(vec3f(0.0), 1.0);
     return vec4(
-        frustum_overlaps_sphere_vec3f(frustum, centre, 0.5, 0x10u),
-        frustum_classify_sphere_vec3f(frustum, centre, 0.5, 0x10u) == 0u,
-        frustum_overlaps_sphere_vec3f(frustum, centre, 2.0, 0x10u),
-        frustum_classify_sphere_vec3f(frustum, centre, 2.0, 0x10u) == 0x10u,
+        frustum_overlaps_sphere(frustum, centre, 0.5, 0x10u),
+        frustum_classify_sphere(frustum, centre, 0.5, 0x10u) == 0u,
+        frustum_overlaps_sphere(frustum, centre, 2.0, 0x10u),
+        frustum_classify_sphere(frustum, centre, 2.0, 0x10u) == 0x10u,
     );
 }
 
@@ -323,10 +323,10 @@ fn test_frustum_sphere_zero_normal_plane() -> vec4<bool> {
 fn test_frustum_classify_box_crossings() -> vec4u {
     let frustum = box_frustum();
     return vec4u(
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(7.0, 0.5, 0.5), vec3f(9.0, 1.5, 1.5)), frustum_all_planes),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(5.5, 0.5, 0.5), vec3f(6.5, 1.5, 1.5)), frustum_all_planes),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(5.5, -0.5, 0.5), vec3f(6.5, 0.5, 1.5)), frustum_all_planes),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(0.0, -5.0, -5.0), vec3f(20.0, 5.0, 5.0)), 0xffffffffu),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(7.0, 0.5, 0.5), vec3f(9.0, 1.5, 1.5)), frustum_all_planes),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(5.5, 0.5, 0.5), vec3f(6.5, 1.5, 1.5)), frustum_all_planes),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(5.5, -0.5, 0.5), vec3f(6.5, 0.5, 1.5)), frustum_all_planes),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(0.0, -5.0, -5.0), vec3f(20.0, 5.0, 5.0)), 0xffffffffu),
     );
 }
 
@@ -335,14 +335,14 @@ fn test_frustum_classify_box_crossings() -> vec4u {
 @expects(vec4<bool>(true))
 fn test_frustum_box_touching() -> vec4<bool> {
     let frustum = box_frustum();
-    let from_outside = Box_vec3f(vec3f(5.0, 0.5, 0.5), vec3f(6.0, 1.5, 1.5));
-    let beyond = Box_vec3f(vec3f(5.0, 0.5, 0.5), vec3f(5.9, 1.5, 1.5));
+    let from_outside = Box_3d_f32(vec3f(5.0, 0.5, 0.5), vec3f(6.0, 1.5, 1.5));
+    let beyond = Box_3d_f32(vec3f(5.0, 0.5, 0.5), vec3f(5.9, 1.5, 1.5));
     return vec4(
-        frustum_overlaps_box_vec3f(frustum, from_outside, frustum_all_planes),
-        frustum_classify_box_vec3f(frustum, from_outside, frustum_all_planes) == 0x10u,
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(6.0, 0.5, 0.5), vec3f(7.0, 1.5, 1.5)), frustum_all_planes) == 0u,
-        !frustum_overlaps_box_vec3f(frustum, beyond, frustum_all_planes)
-            && frustum_classify_box_vec3f(frustum, beyond, frustum_all_planes) == frustum_outside,
+        frustum_overlaps_box(frustum, from_outside, frustum_all_planes),
+        frustum_classify_box(frustum, from_outside, frustum_all_planes) == 0x10u,
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(6.0, 0.5, 0.5), vec3f(7.0, 1.5, 1.5)), frustum_all_planes) == 0u,
+        !frustum_overlaps_box(frustum, beyond, frustum_all_planes)
+            && frustum_classify_box(frustum, beyond, frustum_all_planes) == frustum_outside,
     );
 }
 
@@ -351,15 +351,15 @@ fn test_frustum_box_touching() -> vec4<bool> {
 @expects(vec4<bool>(true))
 fn test_frustum_box_empty_and_unused_mask_bits() -> vec4<bool> {
     let frustum = box_frustum();
-    let empty = box_empty_vec3f();
-    let inverted = Box_vec3f(vec3f(8.0, 1.0, 1.0), vec3f(7.0, 1.5, 1.5));
+    let empty = box_empty_3d_f32();
+    let inverted = Box_3d_f32(vec3f(8.0, 1.0, 1.0), vec3f(7.0, 1.5, 1.5));
     let away = cube(vec3f(5.0, 1.0, 1.0), 0.25);
     return vec4(
-        !frustum_overlaps_box_vec3f(frustum, empty, frustum_all_planes) && !frustum_overlaps_box_vec3f(frustum, empty, 0u),
-        frustum_classify_box_vec3f(frustum, empty, frustum_all_planes) == frustum_outside
-            && frustum_classify_box_vec3f(frustum, empty, 0u) == frustum_outside,
-        !frustum_overlaps_box_vec3f(frustum, inverted, frustum_all_planes),
-        frustum_overlaps_box_vec3f(frustum, away, 0xffffffc0u) && frustum_classify_box_vec3f(frustum, away, 0xffffffc0u) == 0u,
+        !frustum_overlaps_box(frustum, empty, frustum_all_planes) && !frustum_overlaps_box(frustum, empty, 0u),
+        frustum_classify_box(frustum, empty, frustum_all_planes) == frustum_outside
+            && frustum_classify_box(frustum, empty, 0u) == frustum_outside,
+        !frustum_overlaps_box(frustum, inverted, frustum_all_planes),
+        frustum_overlaps_box(frustum, away, 0xffffffc0u) && frustum_classify_box(frustum, away, 0xffffffc0u) == 0u,
     );
 }
 
@@ -369,13 +369,13 @@ fn test_frustum_box_empty_and_unused_mask_bits() -> vec4<bool> {
 @expects(vec4u(0xffffffffu, 0x1u, 0x0u, 0xffffffffu))
 fn test_frustum_box_corner_choice() -> vec4u {
     var frustum = box_frustum();
-    frustum.planes[0] = Plane_vec3f(vec3f(1.0, 1.0, 0.0), -2.0);
-    frustum.planes[1] = Plane_vec3f(vec3f(-3.0, 3.0, 0.0), 0.0);
+    frustum.planes[0] = Plane(vec3f(1.0, 1.0, 0.0), -2.0);
+    frustum.planes[1] = Plane(vec3f(-3.0, 3.0, 0.0), 0.0);
     return vec4u(
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(0.0), vec3f(1.5, 0.4, 1.0)), 0x1u),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(0.0), vec3f(1.5, 0.6, 1.0)), 0x1u),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(0.0, 1.0, 0.0), vec3f(0.5, 2.0, 1.0)), 0x2u),
-        frustum_classify_box_vec3f(frustum, Box_vec3f(vec3f(0.6, 0.0, 0.0), vec3f(1.0, 0.5, 1.0)), 0x2u),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(0.0), vec3f(1.5, 0.4, 1.0)), 0x1u),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(0.0), vec3f(1.5, 0.6, 1.0)), 0x1u),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(0.0, 1.0, 0.0), vec3f(0.5, 2.0, 1.0)), 0x2u),
+        frustum_classify_box(frustum, Box_3d_f32(vec3f(0.6, 0.0, 0.0), vec3f(1.0, 0.5, 1.0)), 0x2u),
     );
 }
 
@@ -385,15 +385,15 @@ fn test_frustum_box_corner_choice() -> vec4u {
 fn test_frustum_box_scaled_planes() -> vec4<bool> {
     var frustum = box_frustum();
     for (var i = 0u; i < 6u; i++) {
-        frustum.planes[i] = Plane_vec3f(frustum.planes[i].normal * 3.0, frustum.planes[i].offset * 3.0);
+        frustum.planes[i] = Plane(frustum.planes[i].normal * 3.0, frustum.planes[i].offset * 3.0);
     }
-    let crossing = Box_vec3f(vec3f(5.5, 0.5, 0.5), vec3f(6.5, 1.5, 1.5));
-    let outside = Box_vec3f(vec3f(5.0, 0.5, 0.5), vec3f(5.9, 1.5, 1.5));
+    let crossing = Box_3d_f32(vec3f(5.5, 0.5, 0.5), vec3f(6.5, 1.5, 1.5));
+    let outside = Box_3d_f32(vec3f(5.0, 0.5, 0.5), vec3f(5.9, 1.5, 1.5));
     return vec4(
-        frustum_classify_box_vec3f(frustum, crossing, frustum_all_planes) == 0x10u,
-        frustum_overlaps_box_vec3f(frustum, crossing, frustum_all_planes),
-        frustum_classify_box_vec3f(frustum, outside, frustum_all_planes) == frustum_outside,
-        !frustum_overlaps_box_vec3f(frustum, outside, frustum_all_planes),
+        frustum_classify_box(frustum, crossing, frustum_all_planes) == 0x10u,
+        frustum_overlaps_box(frustum, crossing, frustum_all_planes),
+        frustum_classify_box(frustum, outside, frustum_all_planes) == frustum_outside,
+        !frustum_overlaps_box(frustum, outside, frustum_all_planes),
     );
 }
 
@@ -411,14 +411,14 @@ fn test_frustum_corners_box() -> vec4u {
         let small_scale = f32(1u << (i % 3u));
         let large_scale = select(8.881784197001252e-16, 1125899906842624.0, (i & 1u) == 0u);
         let extreme_scale = select(1152921504606846976.0, 8.673617379884035e-19, (i % 3u) == 1u);
-        small.planes[i] = Plane_vec3f(small.planes[i].normal * small_scale, small.planes[i].offset * small_scale);
-        large.planes[i] = Plane_vec3f(large.planes[i].normal * large_scale, large.planes[i].offset * large_scale);
-        extreme.planes[i] = Plane_vec3f(extreme.planes[i].normal * extreme_scale, extreme.planes[i].offset * extreme_scale);
+        small.planes[i] = Plane(small.planes[i].normal * small_scale, small.planes[i].offset * small_scale);
+        large.planes[i] = Plane(large.planes[i].normal * large_scale, large.planes[i].offset * large_scale);
+        extreme.planes[i] = Plane(extreme.planes[i].normal * extreme_scale, extreme.planes[i].offset * extreme_scale);
     }
-    var corners = frustum_corners_vec3f(box_frustum());
-    var small_corners = frustum_corners_vec3f(small);
-    var large_corners = frustum_corners_vec3f(large);
-    var extreme_corners = frustum_corners_vec3f(extreme);
+    var corners = frustum_corners(box_frustum());
+    var small_corners = frustum_corners(small);
+    var large_corners = frustum_corners(large);
+    var extreme_corners = frustum_corners(extreme);
     var matched = vec4u(0u);
     for (var i = 0u; i < 8u; i++) {
         let expected = vec3f(select(6.0, 10.0, (i & 4u) != 0u), select(0.0, 2.0, (i & 2u) != 0u), select(-1.0, 3.0, (i & 1u) != 0u));
@@ -441,11 +441,11 @@ fn test_frustum_bounds_scaled_planes() -> vec4<bool> {
     var large = box_frustum();
     var small = box_frustum();
     for (var i = 0u; i < 6u; i++) {
-        large.planes[i] = Plane_vec3f(large.planes[i].normal * 1125899906842624.0, large.planes[i].offset * 1125899906842624.0);
-        small.planes[i] = Plane_vec3f(small.planes[i].normal * 8.881784197001252e-16, small.planes[i].offset * 8.881784197001252e-16);
+        large.planes[i] = Plane(large.planes[i].normal * 1125899906842624.0, large.planes[i].offset * 1125899906842624.0);
+        small.planes[i] = Plane(small.planes[i].normal * 8.881784197001252e-16, small.planes[i].offset * 8.881784197001252e-16);
     }
-    let large_bounds = frustum_bounds_vec3f(large);
-    let small_bounds = frustum_bounds_vec3f(small);
+    let large_bounds = frustum_bounds(large);
+    let small_bounds = frustum_bounds(small);
     return vec4(
         all(large_bounds.low == vec3f(6.0, 0.0, -1.0)),
         all(large_bounds.high == vec3f(10.0, 2.0, 3.0)),
@@ -459,15 +459,15 @@ fn test_frustum_bounds_scaled_planes() -> vec4<bool> {
 // overlap it. The plane test and the bounds test must both keep them.
 @expects(vec4<bool>(true))
 fn test_frustum_bounds_keep_enclosing_boxes() -> vec4<bool> {
-    let frustum = frustum_from_matrix_vec3f(exact_perspective());
-    let bounds = frustum_bounds_vec3f(frustum);
-    let near_inside = Box_vec3f(vec3f(-50.0, -50.0, -2.0), vec3f(50.0, 50.0, 0.5));
-    let around = Box_vec3f(vec3f(-50.0, -50.0, -50.0), vec3f(50.0, 50.0, 50.0));
+    let frustum = frustum_from_matrix(exact_perspective());
+    let bounds = frustum_bounds(frustum);
+    let near_inside = Box_3d_f32(vec3f(-50.0, -50.0, -2.0), vec3f(50.0, 50.0, 0.5));
+    let around = Box_3d_f32(vec3f(-50.0, -50.0, -50.0), vec3f(50.0, 50.0, 50.0));
     return vec4(
-        frustum_overlaps_box_vec3f(frustum, near_inside, frustum_all_planes),
-        box_overlaps_vec3f(bounds, near_inside),
-        frustum_overlaps_box_vec3f(frustum, around, frustum_all_planes),
-        box_overlaps_vec3f(bounds, around),
+        frustum_overlaps_box(frustum, near_inside, frustum_all_planes),
+        box_overlaps_3d_f32(bounds, near_inside),
+        frustum_overlaps_box(frustum, around, frustum_all_planes),
+        box_overlaps_3d_f32(bounds, around),
     );
 }
 
@@ -476,7 +476,7 @@ fn test_frustum_bounds_keep_enclosing_boxes() -> vec4<bool> {
 @expects(0xffu)
 fn test_frustum_corners_perspective() -> u32 {
     let corner_tol = 0.00002;
-    var corners = frustum_corners_vec3f(frustum_from_matrix_vec3f(exact_perspective()));
+    var corners = frustum_corners(frustum_from_matrix(exact_perspective()));
     var matched = 0u;
     for (var i = 0u; i < 8u; i++) {
         let depth = select(1.0, 3.0, (i & 4u) != 0u);
@@ -494,7 +494,7 @@ fn test_frustum_corners_perspective() -> u32 {
 @expects(vec2<bool>(true))
 fn test_frustum_bounds_perspective() -> vec2<bool> {
     let corner_tol = 0.00002;
-    let bounds = frustum_bounds_vec3f(frustum_from_matrix_vec3f(exact_perspective()));
+    let bounds = frustum_bounds(frustum_from_matrix(exact_perspective()));
     return vec2(
         approx_eq_abs_vec3f(bounds.low, vec3f(-6.0, -3.0, -3.0), corner_tol),
         approx_eq_abs_vec3f(bounds.high, vec3f(6.0, 3.0, -1.0), corner_tol),
@@ -508,15 +508,15 @@ fn test_frustum_bounds_perspective() -> vec2<bool> {
 // frustum, and both tests keep it.
 @expects(vec4<bool>(true))
 fn test_frustum_bounds_reject_beside_corner() -> vec4<bool> {
-    let frustum = frustum_from_matrix_vec3f(exact_perspective());
-    let bounds = frustum_bounds_vec3f(frustum);
-    let beside = Box_vec3f(vec3f(6.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
-    let reaching = Box_vec3f(vec3f(5.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
+    let frustum = frustum_from_matrix(exact_perspective());
+    let bounds = frustum_bounds(frustum);
+    let beside = Box_3d_f32(vec3f(6.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
+    let reaching = Box_3d_f32(vec3f(5.5, -1.0, -10.0), vec3f(30.0, 1.0, -2.6));
     return vec4(
-        frustum_overlaps_box_vec3f(frustum, beside, frustum_all_planes),
-        !box_overlaps_vec3f(bounds, beside),
-        frustum_overlaps_box_vec3f(frustum, reaching, frustum_all_planes),
-        box_overlaps_vec3f(bounds, reaching),
+        frustum_overlaps_box(frustum, beside, frustum_all_planes),
+        !box_overlaps_3d_f32(bounds, beside),
+        frustum_overlaps_box(frustum, reaching, frustum_all_planes),
+        box_overlaps_3d_f32(bounds, reaching),
     );
 }
 
@@ -540,19 +540,19 @@ fn turn_up() -> mat3x3f {
 @expects(vec4<bool>(true))
 fn test_frustum_oriented_box_tilted() -> vec4<bool> {
     var frustum = box_frustum();
-    frustum.planes[0] = Plane_vec3f(vec3f(1.0, 1.0, 0.0), -2.0);
-    let slab = Box_vec3f(vec3f(-1.0, -0.1, -0.1), vec3f(1.0, 0.1, 0.1));
+    frustum.planes[0] = Plane(vec3f(1.0, 1.0, 0.0), -2.0);
+    let slab = Box_3d_f32(vec3f(-1.0, -0.1, -0.1), vec3f(1.0, 0.1, 0.1));
     let centre = vec3f(0.5);
-    let across = !frustum_overlaps_oriented_box_vec3f(frustum, slab, turn_down(), centre, 0x1u)
-        && frustum_classify_oriented_box_vec3f(frustum, slab, turn_down(), centre, 0x1u) == frustum_outside;
-    let along = frustum_overlaps_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x1u)
-        && frustum_classify_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x1u) == 0x1u;
+    let across = !frustum_overlaps_oriented_box(frustum, slab, turn_down(), centre, 0x1u)
+        && frustum_classify_oriented_box(frustum, slab, turn_down(), centre, 0x1u) == frustum_outside;
+    let along = frustum_overlaps_oriented_box(frustum, slab, turn_up(), centre, 0x1u)
+        && frustum_classify_oriented_box(frustum, slab, turn_up(), centre, 0x1u) == 0x1u;
     return vec4(
         across,
-        frustum_overlaps_box_vec3f(frustum, box_transform_vec3f(slab, turn_down(), centre), 0x1u),
+        frustum_overlaps_box(frustum, box_transform_3d(slab, turn_down(), centre), 0x1u),
         along,
         // Other planes: the box lies outside plane 4, `x >= 6`, either way.
-        frustum_classify_oriented_box_vec3f(frustum, slab, turn_up(), centre, 0x10u) == frustum_outside,
+        frustum_classify_oriented_box(frustum, slab, turn_up(), centre, 0x10u) == frustum_outside,
     );
 }
 
@@ -564,13 +564,13 @@ fn test_frustum_oriented_box_scale_translation() -> vec4<bool> {
     let frustum = box_frustum();
     let linear = mat3x3f(vec3f(2.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
     let translation = vec3f(5.5, 1.0, 1.0);
-    let crossing = Box_vec3f(vec3f(0.2, -0.4, -0.4), vec3f(0.4, 0.4, 0.4));
-    let outside = Box_vec3f(vec3f(0.0, -0.4, -0.4), vec3f(0.2, 0.4, 0.4));
+    let crossing = Box_3d_f32(vec3f(0.2, -0.4, -0.4), vec3f(0.4, 0.4, 0.4));
+    let outside = Box_3d_f32(vec3f(0.0, -0.4, -0.4), vec3f(0.2, 0.4, 0.4));
     return vec4(
-        frustum_overlaps_oriented_box_vec3f(frustum, crossing, linear, translation, frustum_all_planes),
-        frustum_classify_oriented_box_vec3f(frustum, crossing, linear, translation, frustum_all_planes) == 0x10u,
-        !frustum_overlaps_oriented_box_vec3f(frustum, outside, linear, translation, frustum_all_planes),
-        frustum_classify_oriented_box_vec3f(frustum, outside, linear, translation, frustum_all_planes) == frustum_outside,
+        frustum_overlaps_oriented_box(frustum, crossing, linear, translation, frustum_all_planes),
+        frustum_classify_oriented_box(frustum, crossing, linear, translation, frustum_all_planes) == 0x10u,
+        !frustum_overlaps_oriented_box(frustum, outside, linear, translation, frustum_all_planes),
+        frustum_classify_oriented_box(frustum, outside, linear, translation, frustum_all_planes) == frustum_outside,
     );
 }
 
@@ -582,14 +582,14 @@ fn test_frustum_oriented_box_scale_translation() -> vec4<bool> {
 fn test_frustum_oriented_box_mirror_and_flatten() -> vec4<bool> {
     let frustum = box_frustum();
     let mirror = mat3x3f(vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
-    let mirrored = Box_vec3f(vec3f(3.5, 0.5, 0.5), vec3f(4.5, 1.5, 1.5));
+    let mirrored = Box_3d_f32(vec3f(3.5, 0.5, 0.5), vec3f(4.5, 1.5, 1.5));
     let flatten = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0));
-    let tall = Box_vec3f(vec3f(-0.5, -0.5, -100.0), vec3f(0.5, 0.5, 100.0));
+    let tall = Box_3d_f32(vec3f(-0.5, -0.5, -100.0), vec3f(0.5, 0.5, 100.0));
     return vec4(
-        frustum_classify_oriented_box_vec3f(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes) == 0u,
-        frustum_overlaps_oriented_box_vec3f(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes),
-        frustum_classify_oriented_box_vec3f(frustum, tall, flatten, vec3f(8.0, 1.0, 1.0), frustum_all_planes) == 0u,
-        frustum_classify_oriented_box_vec3f(frustum, tall, flatten, vec3f(8.0, 1.0, 5.0), frustum_all_planes) == frustum_outside,
+        frustum_classify_oriented_box(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes) == 0u,
+        frustum_overlaps_oriented_box(frustum, mirrored, mirror, vec3f(13.0, 0.0, 0.0), frustum_all_planes),
+        frustum_classify_oriented_box(frustum, tall, flatten, vec3f(8.0, 1.0, 1.0), frustum_all_planes) == 0u,
+        frustum_classify_oriented_box(frustum, tall, flatten, vec3f(8.0, 1.0, 5.0), frustum_all_planes) == frustum_outside,
     );
 }
 
@@ -598,14 +598,14 @@ fn test_frustum_oriented_box_mirror_and_flatten() -> vec4<bool> {
 @expects(vec4<bool>(true))
 fn test_frustum_oriented_box_empty_and_unused_mask_bits() -> vec4<bool> {
     let frustum = box_frustum();
-    let empty = box_empty_vec3f();
+    let empty = box_empty_3d_f32();
     let away = cube(vec3f(0.0), 0.25);
     let translation = vec3f(5.0, 1.0, 1.0);
     return vec4(
-        !frustum_overlaps_oriented_box_vec3f(frustum, empty, turn_up(), translation, frustum_all_planes)
-            && !frustum_overlaps_oriented_box_vec3f(frustum, empty, turn_up(), translation, 0u),
-        frustum_classify_oriented_box_vec3f(frustum, empty, turn_up(), translation, 0u) == frustum_outside,
-        frustum_overlaps_oriented_box_vec3f(frustum, away, turn_up(), translation, 0xffffffc0u),
-        frustum_classify_oriented_box_vec3f(frustum, away, turn_up(), translation, 0xffffffc0u) == 0u,
+        !frustum_overlaps_oriented_box(frustum, empty, turn_up(), translation, frustum_all_planes)
+            && !frustum_overlaps_oriented_box(frustum, empty, turn_up(), translation, 0u),
+        frustum_classify_oriented_box(frustum, empty, turn_up(), translation, 0u) == frustum_outside,
+        frustum_overlaps_oriented_box(frustum, away, turn_up(), translation, 0xffffffc0u),
+        frustum_classify_oriented_box(frustum, away, turn_up(), translation, 0xffffffc0u) == 0u,
     );
 }

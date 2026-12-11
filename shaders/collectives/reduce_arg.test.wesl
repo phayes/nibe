@@ -7,7 +7,7 @@ import nibe_gpu::collectives::reduce::{
     reduce_sum_vec4u
 };
 import workgroup::scratch::{scratch, scratch_acquire, scratch_max_missing, scratch_release};
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 import nibe_gpu::collectives::reduce::{reduce_argmax_f32, reduce_argmin_f32};
 
@@ -1287,7 +1287,7 @@ fn test_argmax_exhausts_between_one_and_two_words_per_lane(ctx: WorkgroupContext
 // Returns the value that lane `lane` passes in the reference-loop tests: one of
 // five values, so many lanes tie.
 fn sample_value_f32(lane: u32) -> f32 {
-    let bits = lowbias32_u32(lane);
+    let bits = lowbias32(lane);
 
     // Zeros take either sign, which must tie.
     let value = f32(i32(bits % 5u) - 2i) * 0.75;
@@ -1297,7 +1297,7 @@ fn sample_value_f32(lane: u32) -> f32 {
 // Returns the value that lane `lane` passes in the reference-loop tests: one of
 // five values, so many lanes tie.
 fn sample_value_i32(lane: u32) -> i32 {
-    let bits = lowbias32_u32(lane);
+    let bits = lowbias32(lane);
 
     return i32(bits % 5u) - 2i;
 }
@@ -1305,7 +1305,7 @@ fn sample_value_i32(lane: u32) -> i32 {
 // Returns the value that lane `lane` passes in the reference-loop tests: one of
 // five values, so many lanes tie.
 fn sample_value_u32(lane: u32) -> u32 {
-    let bits = lowbias32_u32(lane);
+    let bits = lowbias32(lane);
 
     return bits % 5u;
 }
@@ -1313,7 +1313,7 @@ fn sample_value_u32(lane: u32) -> u32 {
 // Returns the caller index that lane `lane` passes in the reference-loop tests.
 // Indices are unordered relative to lanes, and some repeat.
 fn sample_index(lane: u32) -> u32 {
-    return lowbias32_u32(lane ^ 0x9e3779b9u) % 4096u;
+    return lowbias32(lane ^ 0x9e3779b9u) % 4096u;
 }
 
 @expects(vec2<bool>(true))

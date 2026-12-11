@@ -10,7 +10,7 @@
 //! [`probe_next`], wrapping from the last entry to entry `0` ([linear probing](https://en.wikipedia.org/wiki/Linear_probing)).
 //! You declare the buffer and do every load, store and atomic yourself.
 //!
-//! Hash keys with [`lowbias32_u32`](nibe_gpu::hash::integer::lowbias32_u32)
+//! Hash keys with [`lowbias32`](nibe_gpu::hash::integer::lowbias32)
 //! from `nibe_gpu::hash::integer` unless you have a reason to choose another
 //! hash. Only the hash's low bits pick the first entry. Every search and
 //! insert on one table must use the same hash.
@@ -32,7 +32,7 @@
 //!     probe_first,
 //!     probe_next,
 //! };
-//! import nibe_gpu::hash::integer::lowbias32_u32;
+//! import nibe_gpu::hash::integer::lowbias32;
 //!
 //! @group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
 //!
@@ -40,7 +40,7 @@
 //!
 //! // Returns the value stored for `key`, or `not_found`.
 //! fn find(offset: u32, capacity: u32, key: u32) -> u32 {
-//!     var slot = probe_first(lowbias32_u32(key), capacity);
+//!     var slot = probe_first(lowbias32(key), capacity);
 //!     for (var probes = 0u; probes < capacity; probes++) {
 //!         let at = probe_entry_offset(offset, slot, 2u);
 //!         let stored = atomicLoad(&table[at]);
@@ -55,7 +55,7 @@
 //! // the key was present or the table is full. `value` must differ from
 //! // `not_found`, or `find` can't tell it from a missing key.
 //! fn insert(offset: u32, capacity: u32, key: u32, value: u32) -> bool {
-//!     var slot = probe_first(lowbias32_u32(key), capacity);
+//!     var slot = probe_first(lowbias32(key), capacity);
 //!     var probes = 0u;
 //!     while (probes < capacity) {
 //!         let at = probe_entry_offset(offset, slot, 2u);
@@ -96,7 +96,7 @@
 //! insert on one table must use the same probe order.
 //! `nibe_gpu::collections::workgroup::raw::hash_map` probes this way.
 
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 /// Key value of an entry that has never held a key. Searches stop at it.
 public const probe_empty_key: u32 = 0xffffffffu;
@@ -131,9 +131,9 @@ public const probe_stride_seed: u32 = 0x27d4eb2fu;
 
 /// Returns the double-hashing stride of `key`: an odd number, so stepping by
 /// it from any entry visits every entry of a power-of-two table once. Equals
-/// `lowbias32_u32(key ^ probe_stride_seed) | 1u`. Any `key` is accepted.
+/// `lowbias32(key ^ probe_stride_seed) | 1u`. Any `key` is accepted.
 @must_use public fn probe_stride(key: u32) -> u32 {
-    return lowbias32_u32(key ^ probe_stride_seed) | 1u;
+    return lowbias32(key ^ probe_stride_seed) | 1u;
 }
 
 /// Returns the entry `stride` entries after `slot`, wrapping round the table:

@@ -356,7 +356,7 @@ public const morton_shifted_cells_3d_64: u32 = 1048576u;
 /// are not affected. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
-{{ variant("morton_code", type=t) }}
+{{ variant("morton_code", dim=t.dim) }}
 @must_use
 public fn morton_code_{{ g.lanes }}d(point: {{ t.wgsl }}, low: {{ t.wgsl }}, high: {{ t.wgsl }}) -> u32 {
     return interleave_{{ g.lanes }}d(grid_cell_{{ g.lanes }}d(point, low, high, {{ g.cells }}u));
@@ -375,7 +375,7 @@ public fn morton_code_{{ g.lanes }}d(point: {{ t.wgsl }}, low: {{ t.wgsl }}, hig
 /// Encode both inputs using the same bounding box. For shifted codes, also
 /// use the same `shift` and `shift_count` for both inputs.
 ///
-{{ variant("morton_common_level", type=u) }}
+{{ variant("morton_common_level", dim=u.dim) }}
 @must_use
 public fn morton_common_level_{{ g.lanes }}d(a: u32, b: u32) -> u32 {
     // The highest differing bit determines how many fine levels to discard.
@@ -400,7 +400,7 @@ public fn morton_common_level_{{ g.lanes }}d(a: u32, b: u32) -> u32 {
 /// `nibe_gpu::collections::search` provide these searches. The entries found
 /// include every copy of a code that appears more than once.
 ///
-{{ variant("morton_cell_range", type=u) }}
+{{ variant("morton_cell_range", dim=u.dim) }}
 @must_use
 public fn morton_cell_range_{{ g.lanes }}d(code: u32, level: u32) -> vec2u {
     // Keep the bits that identify the cell. Clear the remaining low bits
@@ -433,7 +433,7 @@ const morton_axis_masks_{{ g.lanes }}d = {{ g.axis_masks }};
 /// For shifted codes, use [`morton_code_shifted_cell_{{ g.lanes }}d`] with the
 /// same shift.
 ///
-{{ variant("morton_in_box", type=u) }}
+{{ variant("morton_in_box", dim=u.dim) }}
 @must_use
 public fn morton_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> bool {
     // Compare each coordinate separately by keeping only its bits.
@@ -463,7 +463,7 @@ public fn morton_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> bool {
 /// on every axis, as for a nonempty box in [`morton_in_box_{{ g.lanes }}d`].
 /// Encode both corners in the same grid as `code`.
 ///
-{{ variant("morton_next_in_box", type=u) }}
+{{ variant("morton_next_in_box", dim=u.dim) }}
 @must_use
 public fn morton_next_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the highest corner code; no larger code can be in the box.
@@ -524,7 +524,7 @@ public fn morton_next_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> u
 /// on every axis, as for a nonempty box in [`morton_in_box_{{ g.lanes }}d`].
 /// Encode both corners in the same grid as `code`.
 ///
-{{ variant("morton_prev_in_box", type=u) }}
+{{ variant("morton_prev_in_box", dim=u.dim) }}
 @must_use
 public fn morton_prev_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> u32 {
     // Stop at the lowest corner code; no smaller code can be in the box.
@@ -579,7 +579,7 @@ public fn morton_prev_in_box_{{ g.lanes }}d(code: u32, low: u32, high: u32) -> u
 /// For example, `interleave_{{ g.lanes }}d({{ u.wgsl }}(1u, {{ "0u" if g.lanes == 2 else "0u, 0u" }}))` moves one
 /// cell along `x`.
 ///
-{{ variant("morton_add", type=u) }}
+{{ variant("morton_add", dim=u.dim) }}
 @must_use
 public fn morton_add_{{ g.lanes }}d(code: u32, offset: u32) -> u32 {
     // Set the bits between each coordinate's bits so carries pass through
@@ -603,7 +603,7 @@ public fn morton_add_{{ g.lanes }}d(code: u32, offset: u32) -> u32 {
 /// Pass `offset` as cell counts along each axis, encoded with
 /// [`interleave_{{ g.lanes }}d`](nibe_gpu::bits::interleave::interleave_{{ g.lanes }}d).
 ///
-{{ variant("morton_sub", type=u) }}
+{{ variant("morton_sub", dim=u.dim) }}
 @must_use
 public fn morton_sub_{{ g.lanes }}d(code: u32, offset: u32) -> u32 {
     // Clear the bits between each coordinate's bits so borrows pass through
@@ -635,7 +635,7 @@ public fn morton_sub_{{ g.lanes }}d(code: u32, offset: u32) -> u32 {
 /// - `shift_count` from `1` to `65536`.
 /// - `shift` below `shift_count`.
 ///
-{{ variant("morton_code_shifted_cell", type=u) }}
+{{ variant("morton_code_shifted_cell", dim=u.dim) }}
 @must_use
 public fn morton_code_shifted_cell_{{ g.lanes }}d(cell: {{ u.wgsl }}, shift: u32, shift_count: u32) -> u32 {
     // Both the cell coordinate and offset are below {{ g.shifted_cells }},
@@ -673,7 +673,7 @@ public fn morton_code_shifted_cell_{{ g.lanes }}d(cell: {{ u.wgsl }}, shift: u32
 /// are not affected. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
-{{ variant("morton_code_shifted", type=t) }}
+{{ variant("morton_code_shifted", dim=t.dim) }}
 @must_use
 public fn morton_code_shifted_{{ g.lanes }}d(point: {{ t.wgsl }}, low: {{ t.wgsl }}, high: {{ t.wgsl }}, shift: u32, shift_count: u32) -> u32 {
     let cell = grid_cell_{{ g.lanes }}d(point, low, high, morton_shifted_cells_{{ g.lanes }}d);
@@ -715,8 +715,6 @@ const morton_used_mask_3d_64 = vec2u(0xFFFFFFFFu, 0x7FFFFFFFu);
 /// limits of `grid_cell_3d` near cell boundaries. Results at or beyond `low`
 /// and `high`, and on flat axes, are unaffected. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
-///
-{{ variant("morton_code_64", type="vec3f") }}
 @must_use
 public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64 {
     return interleave_3d_64(grid_cell_3d(point, low, high, 2097152u));
@@ -733,8 +731,6 @@ public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64 {
 /// Bit `63` is ignored, including for equality.
 /// Encode both inputs with the same bounding box. For shifted codes,
 /// also use the same `shift` and `shift_count`.
-///
-{{ variant("morton_common_level_64", type="vec3u") }}
 @must_use
 public fn morton_common_level_3d_64(a: U64, b: U64) -> u32 {
     // Find the highest bit where the codes differ, ignoring bit `63`.
@@ -767,8 +763,6 @@ public struct MortonCellRange64 {
 /// Compare codes with
 /// [`math::integer::wide::cmp_u64`](nibe_gpu::math::integer::wide::cmp_u64).
 /// These bounds include all duplicates of either endpoint.
-///
-{{ variant("morton_cell_range_64", type="vec3u") }}
 @must_use
 public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64 {
     // The high bits identify the cell; the remaining bits vary within it.
@@ -800,8 +794,6 @@ public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64 {
 /// - Every component of `cell` below `1048576`.
 /// - `shift_count` from `1` to `4096`, inclusive.
 /// - `shift` below `shift_count`.
-///
-{{ variant("morton_code_shifted_cell_64", type="vec3u") }}
 @must_use
 public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u32) -> U64 {
     // With `shift < 4096`, the offset calculation cannot overflow `u32`.
@@ -842,8 +834,6 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 /// than one cell near a boundary, so the one-cell bound is not guaranteed.
 /// Results at and beyond `low` and `high`, and on flat axes, are unaffected.
 /// See [known issues](../known_issues.md#fast-math-on-metal).
-///
-{{ variant("morton_code_shifted_64", type="vec3f") }}
 @must_use
 public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift: u32, shift_count: u32) -> U64 {
     let cell = grid_cell_3d(point, low, high, morton_shifted_cells_3d_64);

@@ -30,7 +30,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// `dims.y` does not affect the result.
 ///
 /// @family flatten
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn flatten_2d(coord: vec2u, dims: vec2u) -> u32 {
     return coord.x + coord.y * dims.x;
 }
@@ -44,7 +44,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// `dims.z` does not affect the result.
 ///
 /// @family flatten
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn flatten_3d(coord: vec3u, dims: vec3u) -> u32 {
     // Nested form keeps every intermediate below the product of `dims`.
     return coord.x + dims.x * (coord.y + dims.y * coord.z);
@@ -58,7 +58,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// range. The result is then less than `dims` in every component.
 ///
 /// @family unflatten
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn unflatten_2d(index: u32, dims: vec2u) -> vec2u {
     // `div_floor` works around an Apple Metal compiler defect
     // with a constant `index`; see `floor_quotient` in `math::integer::division`.
@@ -74,7 +74,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// range. The result is then less than `dims` in every component.
 ///
 /// @family unflatten
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn unflatten_3d(index: u32, dims: vec3u) -> vec3u {
     // Divide by each extent in turn to keep intermediate arithmetic within range.
     //
@@ -98,7 +98,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// the other dimensions.
 ///
 /// @family flatten
-/// @variant type=vec4u
+/// @variant dim=4d
 @must_use public fn flatten_4d(coord: vec4u, dims: vec4u) -> u32 {
     // Nesting the calculation keeps intermediate values below the total element count.
     return coord.x + dims.x * (coord.y + dims.y * (coord.z + dims.z * coord.w));
@@ -114,7 +114,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 /// returned coordinate is less than the matching component of `dims`.
 ///
 /// @family unflatten
-/// @variant type=vec4u
+/// @variant dim=4d
 @must_use public fn unflatten_4d(index: u32, dims: vec4u) -> vec4u {
     // Divide by one axis size at a time to avoid multiplying sizes together.
     // Their product could exceed the `u32` range even for a valid `index`.

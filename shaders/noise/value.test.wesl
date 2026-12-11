@@ -20,50 +20,50 @@ import nibe_gpu::math::float::comparison::{
     approx_eq_abs_vec3f,
     approx_eq_abs_vec4f
 };
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d};
 import nibe_gpu::noise::value::{
-    value_noise_f32,
-    value_noise_grad_f32,
-    value_noise_grad_vec2f,
-    value_noise_grad_vec3f,
-    value_noise_split_grad_vec2f,
-    value_noise_split_grad_vec3f,
-    value_noise_split_vec2f,
-    value_noise_split_vec3f,
-    value_noise_vec2f,
-    value_noise_vec3f
+    value_noise_1d,
+    value_noise_2d,
+    value_noise_3d,
+    value_noise_grad_1d,
+    value_noise_grad_2d,
+    value_noise_grad_3d,
+    value_noise_split_2d,
+    value_noise_split_3d,
+    value_noise_split_grad_2d,
+    value_noise_split_grad_3d
 };
 
 const value_tol = 0.000004;
 const grad_tol = 0.00002;
 
-fn point_a() -> Split_vec2f {
-    return Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
+fn point_a() -> Split_2d {
+    return Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
 }
 
-fn point_b() -> Split_vec2f {
-    return Split_vec2f(vec2i(-4i, -1i), vec2f(0.75, 0.125));
+fn point_b() -> Split_2d {
+    return Split_2d(vec2i(-4i, -1i), vec2f(0.75, 0.125));
 }
 
-fn point_far() -> Split_vec2f {
-    return Split_vec2f(vec2i(2000000000i, -2000000000i), vec2f(0.5, 0.25));
+fn point_far() -> Split_2d {
+    return Split_2d(vec2i(2000000000i, -2000000000i), vec2f(0.5, 0.25));
 }
 
-fn point_3a() -> Split_vec3f {
-    return Split_vec3f(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875));
+fn point_3a() -> Split_3d {
+    return Split_3d(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875));
 }
 
-fn point_3far() -> Split_vec3f {
-    return Split_vec3f(vec3i(-7i, 0i, 2000000000i), vec3f(0.5, 0.125, 0.375));
+fn point_3far() -> Split_3d {
+    return Split_3d(vec3i(-7i, 0i, 2000000000i), vec3f(0.5, 0.125, 0.375));
 }
 
 // At lattice points the noise is the lattice value and the gradient is zero.
 
 @expects(vec3f(0.60381782054901123046875, -0.34662544727325439453125, 0.0))
 fn test_value_noise_split_lattice_points_vec2f() -> vec3f {
-    let far = value_noise_split_grad_vec2f(Split_vec2f(vec2i(-2000000000i, 7i), vec2f(0.0)), 1u);
+    let far = value_noise_split_grad_2d(Split_2d(vec2i(-2000000000i, 7i), vec2f(0.0)), 1u);
     return vec3f(
-            value_noise_split_vec2f(Split_vec2f(vec2i(3i, 5i), vec2f(0.0)), 7u),
+            value_noise_split_2d(Split_2d(vec2i(3i, 5i), vec2f(0.0)), 7u),
             far.x,
             length(far.yz),
         );
@@ -71,12 +71,9 @@ fn test_value_noise_split_lattice_points_vec2f() -> vec3f {
 
 @expects(vec3f(-0.97250449657440185546875, -0.34295427799224853515625, 0.0))
 fn test_value_noise_split_lattice_points_vec3f() -> vec3f {
-    let far = value_noise_split_grad_vec3f(
-            Split_vec3f(vec3i(-7i, 0i, 2000000000i), vec3f(0.0)),
-            42u,
-        );
+    let far = value_noise_split_grad_3d(Split_3d(vec3i(-7i, 0i, 2000000000i), vec3f(0.0)), 42u);
     return vec3f(
-            value_noise_split_vec3f(Split_vec3f(vec3i(2i, -3i, 5i), vec3f(0.0)), 9u),
+            value_noise_split_3d(Split_3d(vec3i(2i, -3i, 5i), vec3f(0.0)), 9u),
             far.x,
             length(far.yzw),
         );
@@ -87,10 +84,10 @@ fn test_value_noise_split_lattice_points_vec3f() -> vec3f {
 @expects(vec3<bool>(true))
 fn test_value_noise_split_value_vec2f() -> vec3<bool> {
     return vec3(
-            approx_eq_abs_f32(value_noise_split_vec2f(point_a(), 7u), -0.322130298, value_tol),
-            approx_eq_abs_f32(value_noise_split_vec2f(point_b(), 1234u), -0.172481413, value_tol),
+            approx_eq_abs_f32(value_noise_split_2d(point_a(), 7u), -0.322130298, value_tol),
+            approx_eq_abs_f32(value_noise_split_2d(point_b(), 1234u), -0.172481413, value_tol),
             approx_eq_abs_f32(
-                value_noise_split_vec2f(point_far(), 0xdeadbeefu),
+                value_noise_split_2d(point_far(), 0xdeadbeefu),
                 -0.768439261,
                 value_tol,
             ),
@@ -98,20 +95,20 @@ fn test_value_noise_split_value_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_value_noise_split_grad_vec2f() -> vec3<bool> {
+fn test_value_noise_split_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                value_noise_split_grad_vec2f(point_a(), 7u),
+                value_noise_split_grad_2d(point_a(), 7u),
                 vec3f(-0.322130298, -0.882483903, -1.28383773),
                 grad_tol,
             ),
             approx_eq_abs_vec3f(
-                value_noise_split_grad_vec2f(point_b(), 1234u),
+                value_noise_split_grad_2d(point_b(), 1234u),
                 vec3f(-0.172481413, 0.543926892, -0.134992966),
                 grad_tol,
             ),
             approx_eq_abs_vec3f(
-                value_noise_split_grad_vec2f(point_far(), 0xdeadbeefu),
+                value_noise_split_grad_2d(point_far(), 0xdeadbeefu),
                 vec3f(-0.768439261, -0.00138339732, 1.07861151),
                 grad_tol,
             ),
@@ -121,21 +118,21 @@ fn test_value_noise_split_grad_vec2f() -> vec3<bool> {
 @expects(vec2<bool>(true))
 fn test_value_noise_split_value_vec3f() -> vec2<bool> {
     return vec2(
-            approx_eq_abs_f32(value_noise_split_vec3f(point_3a(), 9u), 0.29685864, value_tol),
-            approx_eq_abs_f32(value_noise_split_vec3f(point_3far(), 42u), -0.343794322, value_tol),
+            approx_eq_abs_f32(value_noise_split_3d(point_3a(), 9u), 0.29685864, value_tol),
+            approx_eq_abs_f32(value_noise_split_3d(point_3far(), 42u), -0.343794322, value_tol),
         );
 }
 
 @expects(vec2<bool>(true))
-fn test_value_noise_split_grad_vec3f() -> vec2<bool> {
+fn test_value_noise_split_grad_3d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec4f(
-                value_noise_split_grad_vec3f(point_3a(), 9u),
+                value_noise_split_grad_3d(point_3a(), 9u),
                 vec4f(0.29685864, 0.250607739, 2.3134558, 0.101040263),
                 grad_tol,
             ),
             approx_eq_abs_vec4f(
-                value_noise_split_grad_vec3f(point_3far(), 42u),
+                value_noise_split_grad_3d(point_3far(), 42u),
                 vec4f(-0.343794322, -0.0757287614, 0.0874177621, 0.737524),
                 grad_tol,
             ),
@@ -148,13 +145,9 @@ fn test_value_noise_split_grad_vec3f() -> vec2<bool> {
 @expects(vec2<bool>(true))
 fn test_value_noise_position_vec2f() -> vec2<bool> {
     return vec2(
-            approx_eq_abs_f32(
-                value_noise_vec2f(vec2f(-3.25, -0.875), 1234u),
-                -0.172481413,
-                value_tol,
-            ),
+            approx_eq_abs_f32(value_noise_2d(vec2f(-3.25, -0.875), 1234u), -0.172481413, value_tol),
             approx_eq_abs_vec3f(
-                value_noise_grad_vec2f(vec2f(-3.25, -0.875), 1234u),
+                value_noise_grad_2d(vec2f(-3.25, -0.875), 1234u),
                 vec3f(-0.172481413, 0.543926892, -0.134992966),
                 grad_tol,
             ),
@@ -165,12 +158,12 @@ fn test_value_noise_position_vec2f() -> vec2<bool> {
 fn test_value_noise_position_vec3f() -> vec2<bool> {
     return vec2(
             approx_eq_abs_f32(
-                value_noise_vec3f(vec3f(2.25, -2.375, 5.875), 9u),
+                value_noise_3d(vec3f(2.25, -2.375, 5.875), 9u),
                 0.29685864,
                 value_tol,
             ),
             approx_eq_abs_vec4f(
-                value_noise_grad_vec3f(vec3f(2.25, -2.375, 5.875), 9u),
+                value_noise_grad_3d(vec3f(2.25, -2.375, 5.875), 9u),
                 vec4f(0.29685864, 0.250607739, 2.3134558, 0.101040263),
                 grad_tol,
             ),
@@ -186,24 +179,24 @@ fn test_value_noise_position_vec3f() -> vec2<bool> {
 const fd_h = 0.0078125;
 const fd_tol = 0.003;
 
-fn central_grad_vec2f(p: Split_vec2f, seed: u32) -> vec2f {
+fn central_grad_vec2f(p: Split_2d, seed: u32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = fd_h;
-        g[k] = value_noise_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed)
-            - value_noise_split_vec2f(Split_vec2f(p.cell, p.fraction + -e), seed);
+        g[k] = value_noise_split_2d(Split_2d(p.cell, p.fraction + e), seed)
+            - value_noise_split_2d(Split_2d(p.cell, p.fraction + -e), seed);
     }
     return g / (2.0 * fd_h);
 }
 
-fn central_grad_vec3f(p: Split_vec3f, seed: u32) -> vec3f {
+fn central_grad_vec3f(p: Split_3d, seed: u32) -> vec3f {
     var g = vec3f(0.0);
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = fd_h;
-        g[k] = value_noise_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed)
-            - value_noise_split_vec3f(Split_vec3f(p.cell, p.fraction + -e), seed);
+        g[k] = value_noise_split_3d(Split_3d(p.cell, p.fraction + e), seed)
+            - value_noise_split_3d(Split_3d(p.cell, p.fraction + -e), seed);
     }
     return g / (2.0 * fd_h);
 }
@@ -212,12 +205,12 @@ fn central_grad_vec3f(p: Split_vec3f, seed: u32) -> vec3f {
 fn test_value_noise_split_grad_matches_differences_vec2f() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec2f(
-                value_noise_split_grad_vec2f(point_a(), 7u).yz,
+                value_noise_split_grad_2d(point_a(), 7u).yz,
                 central_grad_vec2f(point_a(), 7u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                value_noise_split_grad_vec2f(point_b(), 1234u).yz,
+                value_noise_split_grad_2d(point_b(), 1234u).yz,
                 central_grad_vec2f(point_b(), 1234u),
                 fd_tol,
             ),
@@ -228,12 +221,12 @@ fn test_value_noise_split_grad_matches_differences_vec2f() -> vec2<bool> {
 fn test_value_noise_split_grad_matches_differences_vec3f() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec3f(
-                value_noise_split_grad_vec3f(point_3a(), 9u).yzw,
+                value_noise_split_grad_3d(point_3a(), 9u).yzw,
                 central_grad_vec3f(point_3a(), 9u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                value_noise_split_grad_vec3f(point_3far(), 42u).yzw,
+                value_noise_split_grad_3d(point_3far(), 42u).yzw,
                 central_grad_vec3f(point_3far(), 42u),
                 fd_tol,
             ),
@@ -251,16 +244,16 @@ const just_below_one = 0.99999994;
 const edge_value_tol = 0.00001;
 const edge_grad_tol = 0.00005;
 
-fn edges_match_vec2f(inside: Split_vec2f, outside: Split_vec2f, seed: u32) -> bool {
-    let a = value_noise_split_grad_vec2f(inside, seed);
-    let b = value_noise_split_grad_vec2f(outside, seed);
+fn edges_match_vec2f(inside: Split_2d, outside: Split_2d, seed: u32) -> bool {
+    let a = value_noise_split_grad_2d(inside, seed);
+    let b = value_noise_split_grad_2d(outside, seed);
     return approx_eq_abs_f32(a.x, b.x, edge_value_tol)
         && approx_eq_abs_vec2f(a.yz, b.yz, edge_grad_tol);
 }
 
-fn edges_match_vec3f(inside: Split_vec3f, outside: Split_vec3f, seed: u32) -> bool {
-    let a = value_noise_split_grad_vec3f(inside, seed);
-    let b = value_noise_split_grad_vec3f(outside, seed);
+fn edges_match_vec3f(inside: Split_3d, outside: Split_3d, seed: u32) -> bool {
+    let a = value_noise_split_grad_3d(inside, seed);
+    let b = value_noise_split_grad_3d(outside, seed);
     return approx_eq_abs_f32(a.x, b.x, edge_value_tol)
         && approx_eq_abs_vec3f(a.yzw, b.yzw, edge_grad_tol);
 }
@@ -269,13 +262,13 @@ fn edges_match_vec3f(inside: Split_vec3f, outside: Split_vec3f, seed: u32) -> bo
 fn test_value_noise_split_continuous_across_edges_vec2f() -> vec2<bool> {
     return vec2(
             edges_match_vec2f(
-                Split_vec2f(vec2i(0i, 3i), vec2f(0.0, 0.375)),
-                Split_vec2f(vec2i(-1i, 3i), vec2f(just_below_one, 0.375)),
+                Split_2d(vec2i(0i, 3i), vec2f(0.0, 0.375)),
+                Split_2d(vec2i(-1i, 3i), vec2f(just_below_one, 0.375)),
                 7u,
             ),
             edges_match_vec2f(
-                Split_vec2f(vec2i(2i, 0i), vec2f(0.625, 0.0)),
-                Split_vec2f(vec2i(2i, -1i), vec2f(0.625, just_below_one)),
+                Split_2d(vec2i(2i, 0i), vec2f(0.625, 0.0)),
+                Split_2d(vec2i(2i, -1i), vec2f(0.625, just_below_one)),
                 7u,
             ),
         );
@@ -285,18 +278,18 @@ fn test_value_noise_split_continuous_across_edges_vec2f() -> vec2<bool> {
 fn test_value_noise_split_continuous_across_faces_vec3f() -> vec3<bool> {
     return vec3(
             edges_match_vec3f(
-                Split_vec3f(vec3i(0i, -2i, 5i), vec3f(0.0, 0.25, 0.5)),
-                Split_vec3f(vec3i(-1i, -2i, 5i), vec3f(just_below_one, 0.25, 0.5)),
+                Split_3d(vec3i(0i, -2i, 5i), vec3f(0.0, 0.25, 0.5)),
+                Split_3d(vec3i(-1i, -2i, 5i), vec3f(just_below_one, 0.25, 0.5)),
                 9u,
             ),
             edges_match_vec3f(
-                Split_vec3f(vec3i(4i, 0i, 1i), vec3f(0.125, 0.0, 0.75)),
-                Split_vec3f(vec3i(4i, -1i, 1i), vec3f(0.125, just_below_one, 0.75)),
+                Split_3d(vec3i(4i, 0i, 1i), vec3f(0.125, 0.0, 0.75)),
+                Split_3d(vec3i(4i, -1i, 1i), vec3f(0.125, just_below_one, 0.75)),
                 9u,
             ),
             edges_match_vec3f(
-                Split_vec3f(vec3i(3i, 1i, 0i), vec3f(0.375, 0.625, 0.0)),
-                Split_vec3f(vec3i(3i, 1i, -1i), vec3f(0.375, 0.625, just_below_one)),
+                Split_3d(vec3i(3i, 1i, 0i), vec3f(0.375, 0.625, 0.0)),
+                Split_3d(vec3i(3i, 1i, -1i), vec3f(0.375, 0.625, just_below_one)),
                 9u,
             ),
         );
@@ -322,12 +315,12 @@ const grad_tol_1d = 0.00002;
 // value at 0.
 
 @expects(array<f32, 6>(0.563073992729187, 0.0, 0.5486118793487549, 0.0, -0.6433823108673096, 0.0))
-fn test_value_noise_lattice_points_f32() -> array<f32, 6> {
-    let far = value_noise_grad_f32(-2000000000.0, 1u);
-    let below_zero = value_noise_grad_f32(-1e-10, 5u);
+fn test_value_noise_lattice_points_1d() -> array<f32, 6> {
+    let far = value_noise_grad_1d(-2000000000.0, 1u);
+    let below_zero = value_noise_grad_1d(-1e-10, 5u);
     return array<f32, 6>(
-            value_noise_f32(3.0, 7u),
-            abs(value_noise_grad_f32(3.0, 7u).y),
+            value_noise_1d(3.0, 7u),
+            abs(value_noise_grad_1d(3.0, 7u).y),
             far.x,
             abs(far.y),
             below_zero.x,
@@ -340,29 +333,29 @@ fn test_value_noise_lattice_points_f32() -> array<f32, 6> {
 // 0.6875.
 
 @expects(vec3<bool>(true))
-fn test_value_noise_value_f32() -> vec3<bool> {
+fn test_value_noise_value_1d() -> vec3<bool> {
     return vec3(
-            approx_eq_abs_f32(value_noise_f32(5.3125, 7u), 0.217740644, value_tol_1d),
-            approx_eq_abs_f32(value_noise_f32(-3.25, 1234u), 0.91962455, value_tol_1d),
-            approx_eq_abs_f32(value_noise_f32(-2.3125, 42u), -0.0298602371, value_tol_1d),
+            approx_eq_abs_f32(value_noise_1d(5.3125, 7u), 0.217740644, value_tol_1d),
+            approx_eq_abs_f32(value_noise_1d(-3.25, 1234u), 0.91962455, value_tol_1d),
+            approx_eq_abs_f32(value_noise_1d(-2.3125, 42u), -0.0298602371, value_tol_1d),
         );
 }
 
 @expects(vec3<bool>(true))
-fn test_value_noise_grad_f32() -> vec3<bool> {
+fn test_value_noise_grad_1d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec2f(
-                value_noise_grad_f32(5.3125, 7u),
+                value_noise_grad_1d(5.3125, 7u),
                 vec2f(0.217740644, -0.368327698),
                 grad_tol_1d,
             ),
             approx_eq_abs_vec2f(
-                value_noise_grad_f32(-3.25, 1234u),
+                value_noise_grad_1d(-3.25, 1234u),
                 vec2f(0.91962455, 0.210640831),
                 grad_tol_1d,
             ),
             approx_eq_abs_vec2f(
-                value_noise_grad_f32(-2.3125, 42u),
+                value_noise_grad_1d(-2.3125, 42u),
                 vec2f(-0.0298602371, 0.893507045),
                 grad_tol_1d,
             ),
@@ -378,20 +371,20 @@ fn test_value_noise_grad_f32() -> vec3<bool> {
 const fd_tol_1d = 0.002;
 
 fn central_derivative_f32(position: f32, seed: u32) -> f32 {
-    return (value_noise_f32(position + fd_h, seed) - value_noise_f32(position - fd_h, seed))
+    return (value_noise_1d(position + fd_h, seed) - value_noise_1d(position - fd_h, seed))
         / (2.0 * fd_h);
 }
 
 @expects(vec2<bool>(true))
-fn test_value_noise_grad_matches_differences_f32() -> vec2<bool> {
+fn test_value_noise_grad_matches_differences_1d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_f32(
-                value_noise_grad_f32(-2.3125, 42u).y,
+                value_noise_grad_1d(-2.3125, 42u).y,
                 central_derivative_f32(-2.3125, 42u),
                 fd_tol_1d,
             ),
             approx_eq_abs_f32(
-                value_noise_grad_f32(5.3125, 7u).y,
+                value_noise_grad_1d(5.3125, 7u).y,
                 central_derivative_f32(5.3125, 7u),
                 fd_tol_1d,
             ),
@@ -405,15 +398,15 @@ fn test_value_noise_grad_matches_differences_f32() -> vec2<bool> {
 // neighbour gives -0.69 or -0.59; the expected values are 0.77 and -0.08.
 
 @expects(vec2<bool>(true))
-fn test_value_noise_continuous_across_edges_f32() -> vec2<bool> {
+fn test_value_noise_continuous_across_edges_1d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec2f(
-                value_noise_grad_f32(just_below_one, 11u),
+                value_noise_grad_1d(just_below_one, 11u),
                 vec2f(0.7734867334365845, 0.0),
                 edge_value_tol,
             ),
             approx_eq_abs_vec2f(
-                value_noise_grad_f32(-3.000000238418579, 11u),
+                value_noise_grad_1d(-3.000000238418579, 11u),
                 vec2f(-0.08401799201965332, 0.0),
                 edge_value_tol,
             ),
@@ -433,7 +426,7 @@ fn test_value_noise_continuous_across_edges_f32() -> vec2<bool> {
 // at least one is that large unless the lattice scale is wrong.
 
 @expects(vec4<bool>(true))
-fn test_value_noise_sweep_range_and_bounds_f32() -> vec4<bool> {
+fn test_value_noise_sweep_range_and_bounds_1d() -> vec4<bool> {
     var in_range = true;
     var between = true;
     var derivative_bounded = true;
@@ -442,9 +435,9 @@ fn test_value_noise_sweep_range_and_bounds_f32() -> vec4<bool> {
         for(var i = 0u; i < 256u; i++) {
             // One sample, and the lattice values that bound its cell.
             let cell = f32(i32(i) * 37i - 4000i);
-            let sample = value_noise_grad_f32(cell + f32(i % 16u) / 16.0 + 0.03125, seed);
-            let a = value_noise_f32(cell, seed);
-            let b = value_noise_f32(cell + 1.0, seed);
+            let sample = value_noise_grad_1d(cell + f32(i % 16u) / 16.0 + 0.03125, seed);
+            let a = value_noise_1d(cell, seed);
+            let b = value_noise_1d(cell + 1.0, seed);
 
             // The checks above, accumulated over the sweep.
             in_range = in_range && sample.x >= -1.0 && sample.x < 1.0;

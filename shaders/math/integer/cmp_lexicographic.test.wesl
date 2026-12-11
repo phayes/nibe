@@ -14,7 +14,7 @@ import nibe_gpu::math::integer::order::cmp_lexicographic_vec4i;
 
 import nibe_gpu::math::integer::order::cmp_lexicographic_vec4u;
 
-import nibe_gpu::hash::integer::hash_combine_xor_u32;
+import nibe_gpu::hash::integer::hash_combine_xor;
 
 // Results: equal vectors; smaller `x` with larger later components; equal
 // components until the last; and the second comparison with arguments swapped.
@@ -219,16 +219,16 @@ fn test_cmp_lexicographic_signed_vec2i() -> vec2i {
 fn test_cmp_lexicographic_properties_vec3i(lane: u32) -> vec2<bool> {
     let a = vec3i(
             vec3u(
-                hash_combine_xor_u32(1u, lane),
-                hash_combine_xor_u32(2u, lane),
-                hash_combine_xor_u32(3u, lane),
+                hash_combine_xor(1u, lane),
+                hash_combine_xor(2u, lane),
+                hash_combine_xor(3u, lane),
             ) & vec3u(3u),
         );
     let b = vec3i(
             vec3u(
-                hash_combine_xor_u32(4u, lane),
-                hash_combine_xor_u32(5u, lane),
-                hash_combine_xor_u32(6u, lane),
+                hash_combine_xor(4u, lane),
+                hash_combine_xor(5u, lane),
+                hash_combine_xor(6u, lane),
             ) & vec3u(3u),
         );
     let order = cmp_lexicographic_vec3i(a, b);

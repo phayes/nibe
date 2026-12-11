@@ -8,64 +8,64 @@
 // reference XORs the cell's bits with `pcg4d(seed, seed, seed, seed)` before
 // hashing, as documented.
 
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i, hash_cell_vec4i};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d, hash_cell_4d};
 
 @expects(vec4u(267744773u, 3278819533u, 2801861996u, 1536464157u))
 fn test_hash_cell_negative_vec4i() -> vec4u {
-    return hash_cell_vec4i(vec4i(-3i, 5i, -7i, 11i), 7u);
+    return hash_cell_4d(vec4i(-3i, 5i, -7i, 11i), 7u);
 }
 
 @expects(vec4u(1486705041u, 3644813853u, 3284083260u, 2453781598u))
 fn test_hash_cell_swapped_vec4i() -> vec4u {
-    return hash_cell_vec4i(vec4i(5i, -3i, -7i, 11i), 7u);
+    return hash_cell_4d(vec4i(5i, -3i, -7i, 11i), 7u);
 }
 
 @expects(vec4u(2027262497u, 2023894781u, 210800750u, 3005448081u))
 fn test_hash_cell_seed_vec4i() -> vec4u {
-    return hash_cell_vec4i(vec4i(-3i, 5i, -7i, 11i), 8u);
+    return hash_cell_4d(vec4i(-3i, 5i, -7i, 11i), 8u);
 }
 
 @expects(vec4u(1149571319u, 1270056621u, 1339737694u, 198575775u))
 fn test_hash_cell_extremes_vec4i() -> vec4u {
-    return hash_cell_vec4i(vec4i(-2147483647i - 1i, 2147483647i, -1i, 0i), 0xdeadbeefu);
+    return hash_cell_4d(vec4i(-2147483647i - 1i, 2147483647i, -1i, 0i), 0xdeadbeefu);
 }
 
 @expects(vec3u(1795296703u, 3383337330u, 506100684u))
 fn test_hash_cell_negative_vec2i() -> vec3u {
-    return hash_cell_vec2i(vec2i(-3i, 5i), 7u);
+    return hash_cell_2d(vec2i(-3i, 5i), 7u);
 }
 
 @expects(vec3u(4135130122u, 2579103339u, 2175228152u))
 fn test_hash_cell_swapped_vec2i() -> vec3u {
-    return hash_cell_vec2i(vec2i(5i, -3i), 7u);
+    return hash_cell_2d(vec2i(5i, -3i), 7u);
 }
 
 @expects(vec3u(2362628930u, 3238041231u, 360744342u))
 fn test_hash_cell_seed_vec2i() -> vec3u {
-    return hash_cell_vec2i(vec2i(-3i, 5i), 8u);
+    return hash_cell_2d(vec2i(-3i, 5i), 8u);
 }
 
 @expects(vec3u(3153724418u, 2404009352u, 3565249052u))
 fn test_hash_cell_extremes_vec2i() -> vec3u {
-    return hash_cell_vec2i(vec2i(-2147483647i - 1i, 2147483647i), 0xdeadbeefu);
+    return hash_cell_2d(vec2i(-2147483647i - 1i, 2147483647i), 0xdeadbeefu);
 }
 
 @expects(vec4u(3495276614u, 1898702049u, 3434297644u, 4171112991u))
 fn test_hash_cell_negative_vec3i() -> vec4u {
-    return hash_cell_vec3i(vec3i(-3i, 5i, -7i), 7u);
+    return hash_cell_3d(vec3i(-3i, 5i, -7i), 7u);
 }
 
 @expects(vec4u(2207177878u, 2155930042u, 233189050u, 2853758071u))
 fn test_hash_cell_swapped_vec3i() -> vec4u {
-    return hash_cell_vec3i(vec3i(5i, -3i, -7i), 7u);
+    return hash_cell_3d(vec3i(5i, -3i, -7i), 7u);
 }
 
 @expects(vec4u(3158936022u, 3493740866u, 1743127877u, 2952829995u))
 fn test_hash_cell_seed_vec3i() -> vec4u {
-    return hash_cell_vec3i(vec3i(-3i, 5i, -7i), 8u);
+    return hash_cell_3d(vec3i(-3i, 5i, -7i), 8u);
 }
 
 @expects(vec4u(1017328867u, 89961477u, 4236664103u, 4268400088u))
 fn test_hash_cell_extremes_vec3i() -> vec4u {
-    return hash_cell_vec3i(vec3i(-2147483647i - 1i, 2147483647i, -1i), 0xdeadbeefu);
+    return hash_cell_3d(vec3i(-2147483647i - 1i, 2147483647i, -1i), 0xdeadbeefu);
 }

@@ -1,4 +1,4 @@
-//! Benchmark: MOPMesh's `sort_rows` against `collectives::sort::sort_segment_u32`.
+//! Benchmark: MOPMesh's `sort_rows` against `collectives::sort::sort_segment`.
 //!
 //! Each workgroup sorts one row of distinct IDs from `src` into `dst`. The
 //! MOPMesh kernel counts smaller keys through 64-word workgroup tiles; the Nibe
@@ -188,12 +188,12 @@ const KERNELS: [Kernel; 3] = [
         workgroup_size: None,
     },
     Kernel {
-        name: "nibe sort_segment_u32 (64 lanes)",
+        name: "nibe sort_segment (64 lanes)",
         module: "nibe",
         workgroup_size: Some(64),
     },
     Kernel {
-        name: "nibe sort_segment_u32 (128 lanes)",
+        name: "nibe sort_segment (128 lanes)",
         module: "nibe",
         workgroup_size: Some(128),
     },

@@ -28,7 +28,7 @@ import nibe_gpu::math::integer::division::div_floor_u32;
 ///
 /// `dims.y` does not affect the result.
 ///
-{{ variant("flatten", type="vec2u") }}
+{{ variant("flatten", dim="2d") }}
 @must_use
 public fn flatten_2d(coord: vec2u, dims: vec2u) -> u32 {
     return coord.x + coord.y * dims.x;
@@ -42,7 +42,7 @@ public fn flatten_2d(coord: vec2u, dims: vec2u) -> u32 {
 ///
 /// `dims.z` does not affect the result.
 ///
-{{ variant("flatten", type="vec3u") }}
+{{ variant("flatten", dim="3d") }}
 @must_use
 public fn flatten_3d(coord: vec3u, dims: vec3u) -> u32 {
     // Nested form keeps every intermediate below the product of `dims`.
@@ -56,7 +56,7 @@ public fn flatten_3d(coord: vec3u, dims: vec3u) -> u32 {
 /// the product of all components of `dims`. That product may exceed the `u32`
 /// range. The result is then less than `dims` in every component.
 ///
-{{ variant("unflatten", type="vec2u") }}
+{{ variant("unflatten", dim="2d") }}
 @must_use
 public fn unflatten_2d(index: u32, dims: vec2u) -> vec2u {
     // `div_floor` works around an Apple Metal compiler defect
@@ -72,7 +72,7 @@ public fn unflatten_2d(index: u32, dims: vec2u) -> vec2u {
 /// the product of all components of `dims`. That product may exceed the `u32`
 /// range. The result is then less than `dims` in every component.
 ///
-{{ variant("unflatten", type="vec3u") }}
+{{ variant("unflatten", dim="3d") }}
 @must_use
 public fn unflatten_3d(index: u32, dims: vec3u) -> vec3u {
     // Divide by each extent in turn to keep intermediate arithmetic within range.
@@ -96,7 +96,7 @@ public fn unflatten_3d(index: u32, dims: vec3u) -> vec3u {
 /// `dims.w` sets the bounds for valid coordinates. The index calculation uses
 /// the other dimensions.
 ///
-{{ variant("flatten", type="vec4u") }}
+{{ variant("flatten", dim="4d") }}
 @must_use
 public fn flatten_4d(coord: vec4u, dims: vec4u) -> u32 {
     // Nesting the calculation keeps intermediate values below the total element count.
@@ -112,7 +112,7 @@ public fn flatten_4d(coord: vec4u, dims: vec4u) -> u32 {
 /// may exceed the `u32` range. Each
 /// returned coordinate is less than the matching component of `dims`.
 ///
-{{ variant("unflatten", type="vec4u") }}
+{{ variant("unflatten", dim="4d") }}
 @must_use
 public fn unflatten_4d(index: u32, dims: vec4u) -> vec4u {
     // Divide by one axis size at a time to avoid multiplying sizes together.

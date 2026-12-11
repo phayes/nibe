@@ -47,13 +47,13 @@
 //! `step`s away from the first, which takes fewer bits than storing it in full.
 //!
 //! ```wesl
-//! import nibe_gpu::encoding::pack::{pack_delta_pair_snorm_f32, unpack_delta_pair_snorm_f32};
+//! import nibe_gpu::encoding::pack::{pack_delta_pair_snorm, unpack_delta_pair_snorm};
 //!
 //! fn bend_round_trip(bend: f32, previous_bend: f32) -> vec2f {
 //!     // A bend of 0.25 with an earlier bend of 0.2734375 is stored in 16 bits
 //!     // as 0x3200u. It reads back as about vec2f(0.25012, 0.27356).
-//!     let packed = pack_delta_pair_snorm_f32(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
-//!     return unpack_delta_pair_snorm_f32(packed, 12u, 4u, 1.0 / 128.0);
+//!     let packed = pack_delta_pair_snorm(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
+//!     return unpack_delta_pair_snorm(packed, 12u, 4u, 1.0 / 128.0);
 //! }
 //! ```
 //!
@@ -228,7 +228,7 @@ public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direc
 /// - `step` is the size of one step, in the same units as `value`; it must be
 ///   positive.
 /// - Other widths give unspecified results. Pass the same widths and `step` to
-///   [`unpack_delta_pair_{{ p.kind }}_f32`].
+///   [`unpack_delta_pair_{{ p.kind }}`].
 ///
 /// `value` is stored as
 /// [`quantize_{{ p.kind }}`](nibe_gpu::encoding::quantize::quantize_{{ p.kind }})
@@ -237,10 +237,8 @@ public fn unpack_magnitude_ordered_vec3f(packed: u32, magnitude_bits: u32, direc
 {{ delta_rule(p.lo) }}
 ///
 {{ delta_layout() }}
-///
-{{ variant("pack_delta_pair_" ~ p.kind, type="f32") }}
 @must_use
-public fn pack_delta_pair_{{ p.kind }}_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32 {
+public fn pack_delta_pair_{{ p.kind }}(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32 {
     // Quantize `value` and decode it again, as the unpacking side will.
     let code = quantize_{{ p.kind }}_f32(value, value_bits);
     let decoded = dequantize_{{ p.kind }}_f32(code, value_bits);
@@ -252,7 +250,7 @@ public fn pack_delta_pair_{{ p.kind }}_f32(value: f32, previous: f32, value_bits
 }
 
 /// Returns `vec2f(value, previous)` from a word packed by
-/// [`pack_delta_pair_{{ p.kind }}_f32`].
+/// [`pack_delta_pair_{{ p.kind }}`].
 ///
 /// Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 /// arguments give unspecified results. Bits above the two fields are ignored.
@@ -264,10 +262,8 @@ public fn pack_delta_pair_{{ p.kind }}_f32(value: f32, previous: f32, value_bits
 /// step of the `previous` that was packed, after clamping.
 ///
 {{ delta_layout() }}
-///
-{{ variant("unpack_delta_pair_" ~ p.kind, type="f32") }}
 @must_use
-public fn unpack_delta_pair_{{ p.kind }}_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f {
+public fn unpack_delta_pair_{{ p.kind }}(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f {
     {% if p.kind == "unorm" %}
     let code = extractBits(packed, 0u, value_bits);
     {% else %}

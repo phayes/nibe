@@ -3,7 +3,7 @@
 // Simple cases use hand-calculated results with exactly representable weights
 // in multiples of 1/16. Cases sensitive to rounding state their tolerance
 // or check hit consistency.
-import nibe_gpu::geom::triangle::{TriangleRayHit_vec3f, triangle_ray_intersection_vec3f};
+import nibe_gpu::geom::triangle::{TriangleRayHit, triangle_ray_intersection};
 import nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f;
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec3f};
 
@@ -15,12 +15,12 @@ const tri_c = vec3f(0.0, 4.0, 5.0);
 const up = vec3f(0.0, 0.0, 1.0);
 
 // Returns `(t, weight_a, weight_b, weight_c)` for value comparisons.
-fn packed(result: TriangleRayHit_vec3f) -> vec4f {
+fn packed(result: TriangleRayHit) -> vec4f {
     return vec4f(result.t, result.weights);
 }
 
 // Returns `(hit, front)` for flag comparisons.
-fn flags(result: TriangleRayHit_vec3f) -> vec2<bool> {
+fn flags(result: TriangleRayHit) -> vec2<bool> {
     return vec2(result.hit, result.front);
 }
 
@@ -31,15 +31,7 @@ fn flags(result: TriangleRayHit_vec3f) -> vec2<bool> {
 @expects(vec4f(5.0, 0.625, 0.25, 0.125))
 fn test_triangle_ray_hit_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
-                tri_a,
-                tri_b,
-                tri_c,
-                vec3f(1.0, 0.5, 0.0),
-                up,
-                0.0,
-                100.0,
-            ),
+            triangle_ray_intersection(tri_a, tri_b, tri_c, vec3f(1.0, 0.5, 0.0), up, 0.0, 100.0),
         );
 }
 
@@ -48,8 +40,8 @@ fn test_triangle_ray_hit_values() -> vec4f {
 @expects(vec4<bool>(true, false, true, true))
 fn test_triangle_ray_front_and_back() -> vec4<bool> {
     let origin = vec3f(1.0, 1.0, 0.0);
-    let back = triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 0.0, 100.0);
-    let front = triangle_ray_intersection_vec3f(tri_a, tri_c, tri_b, origin, up, 0.0, 100.0);
+    let back = triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 0.0, 100.0);
+    let front = triangle_ray_intersection(tri_a, tri_c, tri_b, origin, up, 0.0, 100.0);
     return vec4(flags(back), flags(front));
 }
 
@@ -58,15 +50,7 @@ fn test_triangle_ray_front_and_back() -> vec4<bool> {
 @expects(vec4f(5.0, 0.625, 0.125, 0.25))
 fn test_triangle_ray_reversed_order_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
-                tri_a,
-                tri_c,
-                tri_b,
-                vec3f(1.0, 0.5, 0.0),
-                up,
-                0.0,
-                100.0,
-            ),
+            triangle_ray_intersection(tri_a, tri_c, tri_b, vec3f(1.0, 0.5, 0.0), up, 0.0, 100.0),
         );
 }
 
@@ -74,7 +58,7 @@ fn test_triangle_ray_reversed_order_values() -> vec4f {
 @expects(vec4f(2.5, 0.5, 0.25, 0.25))
 fn test_triangle_ray_long_direction() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 tri_a,
                 tri_b,
                 tri_c,
@@ -91,15 +75,8 @@ fn test_triangle_ray_long_direction() -> vec4f {
 @expects(vec4f(0.5, 0.5, 0.0, 0.0))
 fn test_triangle_ray_edge_weights() -> vec4f {
     return vec4f(
-            triangle_ray_intersection_vec3f(
-                tri_a,
-                tri_b,
-                tri_c,
-                vec3f(2.0, 0.0, 0.0),
-                up,
-                0.0,
-                100.0,
-            ).weights,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, vec3f(2.0, 0.0, 0.0), up, 0.0, 100.0)
+                .weights,
             0.0,
         );
 }
@@ -107,15 +84,7 @@ fn test_triangle_ray_edge_weights() -> vec4f {
 @expects(vec4f(5.0, 0.0, 0.0, 1.0))
 fn test_triangle_ray_corner_hit() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
-                tri_a,
-                tri_b,
-                tri_c,
-                vec3f(0.0, 4.0, 0.0),
-                up,
-                0.0,
-                100.0,
-            ),
+            triangle_ray_intersection(tri_a, tri_b, tri_c, vec3f(0.0, 4.0, 0.0), up, 0.0, 100.0),
         );
 }
 
@@ -126,22 +95,14 @@ fn test_triangle_ray_corner_hit() -> vec4f {
 @expects(vec4f(0.0))
 fn test_triangle_ray_miss_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
-                tri_a,
-                tri_b,
-                tri_c,
-                vec3f(2.0, 2.0625, 0.0),
-                up,
-                0.0,
-                100.0,
-            ),
+            triangle_ray_intersection(tri_a, tri_b, tri_c, vec3f(2.0, 2.0625, 0.0), up, 0.0, 100.0),
         );
 }
 
 @expects(vec2<bool>(false))
 fn test_triangle_ray_miss_flags() -> vec2<bool> {
     return flags(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 tri_a,
                 tri_c,
                 tri_b,
@@ -160,10 +121,10 @@ fn test_triangle_ray_miss_flags() -> vec2<bool> {
 fn test_triangle_ray_range_bounds() -> vec4<bool> {
     let origin = vec3f(1.0, 1.0, 0.0);
     return vec4(
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 0.0, 5.0).hit,
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 5.0, 100.0).hit,
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 0.0, 4.9999995).hit,
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 5.0000005, 100.0).hit,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 0.0, 5.0).hit,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 5.0, 100.0).hit,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 0.0, 4.9999995).hit,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 5.0000005, 100.0).hit,
         );
 }
 
@@ -174,10 +135,9 @@ fn test_triangle_ray_range_bounds() -> vec4<bool> {
 fn test_triangle_ray_range_behind() -> vec3f {
     let origin = vec3f(1.0, 1.0, 10.0);
     return vec3f(
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, 0.0, 100.0).t,
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, origin, up, -100.0, 100.0).t,
-            triangle_ray_intersection_vec3f(tri_a, tri_b, tri_c, vec3f(1.0, 1.0, 0.0), up, 6.0, 4.0)
-                .t,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, 0.0, 100.0).t,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, origin, up, -100.0, 100.0).t,
+            triangle_ray_intersection(tri_a, tri_b, tri_c, vec3f(1.0, 1.0, 0.0), up, 6.0, 4.0).t,
         );
 }
 
@@ -186,7 +146,7 @@ fn test_triangle_ray_range_behind() -> vec3f {
 @expects(vec3<bool>(false))
 fn test_triangle_ray_degenerate_misses() -> vec3<bool> {
     let origin = vec3f(1.0, 0.0, 0.0);
-    let collinear = triangle_ray_intersection_vec3f(
+    let collinear = triangle_ray_intersection(
             vec3f(0.0, 0.0, 5.0),
             vec3f(4.0, 0.0, 5.0),
             vec3f(2.0, 0.0, 5.0),
@@ -195,7 +155,7 @@ fn test_triangle_ray_degenerate_misses() -> vec3<bool> {
             0.0,
             100.0,
         );
-    let point = triangle_ray_intersection_vec3f(
+    let point = triangle_ray_intersection(
             vec3f(1.0, 0.0, 5.0),
             vec3f(1.0, 0.0, 5.0),
             vec3f(1.0, 0.0, 5.0),
@@ -204,7 +164,7 @@ fn test_triangle_ray_degenerate_misses() -> vec3<bool> {
             0.0,
             100.0,
         );
-    let edge_on = triangle_ray_intersection_vec3f(
+    let edge_on = triangle_ray_intersection(
             tri_a,
             tri_b,
             tri_c,
@@ -226,10 +186,10 @@ fn test_triangle_ray_coincident_corners_miss() -> vec4<bool> {
     let b = vec3f(2.71, 1.93, 5.37);
     let middle = mix(a, b, 0.5);
     return vec4(
-            triangle_ray_intersection_vec3f(a, b, b, vec3f(a.xy, 0.0), up, 0.0, 100.0).hit,
-            triangle_ray_intersection_vec3f(b, a, b, vec3f(b.xy, 0.0), up, 0.0, 100.0).hit,
-            triangle_ray_intersection_vec3f(a, a, b, vec3f(middle.xy, 0.0), up, 0.0, 100.0).hit,
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(a, b, b, vec3f(a.xy, 0.0), up, 0.0, 100.0).hit,
+            triangle_ray_intersection(b, a, b, vec3f(b.xy, 0.0), up, 0.0, 100.0).hit,
+            triangle_ray_intersection(a, a, b, vec3f(middle.xy, 0.0), up, 0.0, 100.0).hit,
+            triangle_ray_intersection(
                 a,
                 b,
                 b,
@@ -249,7 +209,7 @@ fn test_triangle_ray_tilted_collinear_misses() -> bool {
     let a = vec3f(830.0, -144.0, 276.0);
     let b = vec3f(222.0, -818.0, 472.0);
     let c = vec3f(-386.0, -1492.0, 668.0);
-    return triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), b, 0.0, 100.0).hit;
+    return triangle_ray_intersection(a, b, c, vec3f(0.0), b, 0.0, 100.0).hit;
 }
 
 // Repeat the scene with each axis as the largest direction component,
@@ -263,7 +223,7 @@ fn test_triangle_ray_tilted_collinear_misses() -> bool {
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_x_positive_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(4.0, -1.0, -1.0),
                 vec3f(4.0, 7.0, -1.0),
                 vec3f(4.0, -1.0, 7.0),
@@ -283,15 +243,15 @@ fn test_triangle_ray_axis_x_positive_front() -> vec4<bool> {
     let c = vec3f(4.0, -1.0, 7.0);
     let d = vec3f(4.0, 1.0, 0.5);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_x_negative_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(-4.0, -1.0, -1.0),
                 vec3f(-4.0, 7.0, -1.0),
                 vec3f(-4.0, -1.0, 7.0),
@@ -311,15 +271,15 @@ fn test_triangle_ray_axis_x_negative_front() -> vec4<bool> {
     let c = vec3f(-4.0, -1.0, 7.0);
     let d = vec3f(-4.0, 1.0, 0.5);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_y_positive_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(-1.0, 4.0, -1.0),
                 vec3f(-1.0, 4.0, 7.0),
                 vec3f(7.0, 4.0, -1.0),
@@ -339,15 +299,15 @@ fn test_triangle_ray_axis_y_positive_front() -> vec4<bool> {
     let c = vec3f(7.0, 4.0, -1.0);
     let d = vec3f(0.5, 4.0, 1.0);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_y_negative_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(-1.0, -4.0, -1.0),
                 vec3f(-1.0, -4.0, 7.0),
                 vec3f(7.0, -4.0, -1.0),
@@ -367,15 +327,15 @@ fn test_triangle_ray_axis_y_negative_front() -> vec4<bool> {
     let c = vec3f(7.0, -4.0, -1.0);
     let d = vec3f(0.5, -4.0, 1.0);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_z_positive_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(-1.0, -1.0, 4.0),
                 vec3f(7.0, -1.0, 4.0),
                 vec3f(-1.0, 7.0, 4.0),
@@ -395,15 +355,15 @@ fn test_triangle_ray_axis_z_positive_front() -> vec4<bool> {
     let c = vec3f(-1.0, 7.0, 4.0);
     let d = vec3f(1.0, 0.5, 4.0);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
 @expects(vec4f(1.0, 0.5625, 0.25, 0.1875))
 fn test_triangle_ray_axis_z_negative_values() -> vec4f {
     return packed(
-            triangle_ray_intersection_vec3f(
+            triangle_ray_intersection(
                 vec3f(-1.0, -1.0, -4.0),
                 vec3f(7.0, -1.0, -4.0),
                 vec3f(-1.0, 7.0, -4.0),
@@ -423,8 +383,8 @@ fn test_triangle_ray_axis_z_negative_front() -> vec4<bool> {
     let c = vec3f(-1.0, 7.0, -4.0);
     let d = vec3f(1.0, 0.5, -4.0);
     return vec4(
-            flags(triangle_ray_intersection_vec3f(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
-            flags(triangle_ray_intersection_vec3f(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, b, c, vec3f(0.0), d, 0.0, 10.0)),
+            flags(triangle_ray_intersection(a, c, b, vec3f(0.0), d, 0.0, 10.0)),
         );
 }
 
@@ -434,7 +394,7 @@ fn test_triangle_ray_axis_z_negative_front() -> vec4<bool> {
 // rounding of the divisions.
 @expects(vec4<bool>(true, false, true, true))
 fn test_triangle_ray_tied_direction() -> vec4<bool> {
-    let hit = triangle_ray_intersection_vec3f(
+    let hit = triangle_ray_intersection(
             vec3f(3.0, 0.0, 0.0),
             vec3f(0.0, 3.0, 0.0),
             vec3f(0.0, 0.0, 3.0),
@@ -461,7 +421,7 @@ fn test_triangle_ray_weights_match_point() -> bool {
     let c = vec3f(1.13, 6.07, 3.89);
     let origin = vec3f(-1.3, 0.7, -2.1);
     let direction = vec3f(0.61, 0.39, 1.27);
-    let hit = triangle_ray_intersection_vec3f(a, b, c, origin, direction, 0.0, 100.0);
+    let hit = triangle_ray_intersection(a, b, c, origin, direction, 0.0, 100.0);
     let point = origin + hit.t * direction;
     return hit.hit
         && approx_eq_abs_vec3f(barycentric_interpolate_vec3f(hit.weights, a, b, c), point, 4e-6);
@@ -495,7 +455,7 @@ fn ordered(p0: vec3f, p1: vec3f, p2: vec3f, order: u32) -> array<vec3f, 3> {
 // Tests a ray against the selected corner order, accepting `t` in `[0, 100]`.
 fn hits(p0: vec3f, p1: vec3f, p2: vec3f, order: u32, origin: vec3f, direction: vec3f) -> bool {
     let corners = ordered(p0, p1, p2, order);
-    return triangle_ray_intersection_vec3f(
+    return triangle_ray_intersection(
             corners[0],
             corners[1],
             corners[2],

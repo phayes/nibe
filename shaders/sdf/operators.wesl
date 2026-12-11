@@ -32,20 +32,20 @@
 //!
 //! ```wesl
 //! import nibe_gpu::sdf::operators::{
-//!     sdf_mirror_vec3f,
-//!     sdf_repeat_limited_vec3f,
-//!     sdf_smooth_union_f32,
+//!     sdf_mirror_3d,
+//!     sdf_repeat_limited_3d,
+//!     sdf_smooth_union,
 //! };
-//! import nibe_gpu::sdf::primitives::{sdf_box_vec3f, sdf_sphere_vec3f};
+//! import nibe_gpu::sdf::primitives::{sdf_box_3d, sdf_sphere};
 //!
 //! // Measure the combined shape at `point`.
 //! fn scene(point: vec3f) -> f32 {
-//!     let local = sdf_repeat_limited_vec3f(point, vec3f(4.0), vec3u(3u, 1u, 3u)).local;
-//!     let block = sdf_box_vec3f(local, vec3f(0.5));
+//!     let local = sdf_repeat_limited_3d(point, vec3f(4.0), vec3u(3u, 1u, 3u)).local;
+//!     let block = sdf_box_3d(local, vec3f(0.5));
 //!     // Mirror the ball on the positive x side across x = 0.
-//!     let side = sdf_mirror_vec3f(local, vec3f(1.0, 0.0, 0.0), 0.0);
-//!     let balls = sdf_sphere_vec3f(side - vec3f(0.9, 0.0, 0.0), 0.4);
-//!     return sdf_smooth_union_f32(block, balls, 0.2);
+//!     let side = sdf_mirror_3d(local, vec3f(1.0, 0.0, 0.0), 0.0);
+//!     let balls = sdf_sphere(side - vec3f(0.9, 0.0, 0.0), 0.4);
+//!     return sdf_smooth_union(block, balls, 0.2);
 //! }
 //! ```
 
@@ -70,7 +70,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// into another call with the next shape's distance. Changing the order
 /// can change the final shape.
 ///
-@must_use public fn sdf_smooth_union_f32(a: f32, b: f32, width: f32) -> f32 {
+@must_use public fn sdf_smooth_union(a: f32, b: f32, width: f32) -> f32 {
     // Subtract up to `width / 4`; stop blending when the gap reaches `width`.
     let overlap = max(width - abs(a - b), 0.0);
     return min(a, b) - overlap * overlap / (4.0 * width);
@@ -85,7 +85,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// Closer distances remove material along the join: the result increases
 /// from `max(a, b)` by up to `width / 4`, reached when `a` equals `b`.
 ///
-@must_use public fn sdf_smooth_intersection_f32(a: f32, b: f32, width: f32) -> f32 {
+@must_use public fn sdf_smooth_intersection(a: f32, b: f32, width: f32) -> f32 {
     // Add the blend to remove material along the intersection.
     let overlap = max(width - abs(a - b), 0.0);
     return max(a, b) + overlap * overlap / (4.0 * width);
@@ -98,14 +98,14 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 ///
 /// `width` sets the blend size in distance units and must be positive.
 /// The cut blends `a` with `-b`, the distance to the outside of the removed
-/// shape, as in [`sdf_smooth_intersection_f32`]. When `a` and `-b` differ by
+/// shape, as in [`sdf_smooth_intersection`]. When `a` and `-b` differ by
 /// at least `width`, the result is `max(a, -b)`.
 ///
-@must_use public fn sdf_smooth_subtraction_f32(a: f32, b: f32, width: f32) -> f32 {
-    return sdf_smooth_intersection_f32(a, -b, width);
+@must_use public fn sdf_smooth_subtraction(a: f32, b: f32, width: f32) -> f32 {
+    return sdf_smooth_intersection(a, -b, width);
 }
 
-/// Returns a material blend factor for [`sdf_smooth_union_f32`]: 0 selects
+/// Returns a material blend factor for [`sdf_smooth_union`]: 0 selects
 /// shape `a`, 1 selects shape `b`, and values between them mix the two.
 /// For example, use `mix(colour_a, colour_b, blend)` to blend their colours.
 ///
@@ -115,12 +115,12 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// 0.5 when `a` equals `b`. Within the blend, it increases linearly with
 /// `a - b`, giving more weight to the shape with the smaller distance.
 ///
-@must_use public fn sdf_smooth_union_blend_f32(a: f32, b: f32, width: f32) -> f32 {
+@must_use public fn sdf_smooth_union_blend(a: f32, b: f32, width: f32) -> f32 {
     // Give `b` more weight as its distance falls below `a`.
     return clamp(0.5 + (a - b) / (2.0 * width), 0.0, 1.0);
 }
 
-/// Returns a material blend factor for [`sdf_smooth_intersection_f32`]:
+/// Returns a material blend factor for [`sdf_smooth_intersection`]:
 /// 0 selects shape `a`, 1 selects shape `b`, and values between them mix
 /// the two. For example, use `mix(colour_a, colour_b, blend)`.
 ///
@@ -130,12 +130,12 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// 0.5 when `a` equals `b`. Within the blend, it increases linearly with
 /// `b - a`, giving more weight to the shape with the larger distance.
 ///
-@must_use public fn sdf_smooth_intersection_blend_f32(a: f32, b: f32, width: f32) -> f32 {
+@must_use public fn sdf_smooth_intersection_blend(a: f32, b: f32, width: f32) -> f32 {
     // Give `b` more weight as its distance rises above `a`.
     return clamp(0.5 + (b - a) / (2.0 * width), 0.0, 1.0);
 }
 
-/// Returns a material blend factor for [`sdf_smooth_subtraction_f32`]:
+/// Returns a material blend factor for [`sdf_smooth_subtraction`]:
 /// 0 selects the surface of shape `a`, and 1 selects the cut made by
 /// shape `b`. Values between them mix the two. For example, use
 /// `mix(colour_a, colour_cut, blend)` to give the cut its own colour.
@@ -146,8 +146,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// The factor is 0 when `-b <= a - width`, 1 when `a <= -b - width`, and
 /// 0.5 when `a` equals `-b`.
 ///
-@must_use public fn sdf_smooth_subtraction_blend_f32(a: f32, b: f32, width: f32) -> f32 {
-    return sdf_smooth_intersection_blend_f32(a, -b, width);
+@must_use public fn sdf_smooth_subtraction_blend(a: f32, b: f32, width: f32) -> f32 {
+    return sdf_smooth_intersection_blend(a, -b, width);
 }
 
 /// Returns the signed distance for two shapes joined by a flat bevel
@@ -167,7 +167,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
-@must_use public fn sdf_chamfer_union_f32(a: f32, b: f32, size: f32) -> f32 {
+@must_use public fn sdf_chamfer_union(a: f32, b: f32, size: f32) -> f32 {
     // The bevel lies at `a + b = size`. The factor √½ gives a distance
     // for perpendicular surface normals.
     return min(min(a, b), (a + b - size) * frac_1_sqrt_2);
@@ -190,7 +190,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
-@must_use public fn sdf_chamfer_intersection_f32(a: f32, b: f32, size: f32) -> f32 {
+@must_use public fn sdf_chamfer_intersection(a: f32, b: f32, size: f32) -> f32 {
     // The bevel lies at `a + b = -size`, with the same scale as the union.
     return max(max(a, b), (a + b + size) * frac_1_sqrt_2);
 }
@@ -206,7 +206,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// line of intersection.
 ///
 /// The cut joins `a` with `-b`, the distance to the outside of the removed
-/// shape, as in [`sdf_chamfer_intersection_f32`].
+/// shape, as in [`sdf_chamfer_intersection`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is a bound.
@@ -216,8 +216,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// `math::consts`) when a bound is needed, for example when choosing a
 /// ray-marching step.
 ///
-@must_use public fn sdf_chamfer_subtraction_f32(a: f32, b: f32, size: f32) -> f32 {
-    return sdf_chamfer_intersection_f32(a, -b, size);
+@must_use public fn sdf_chamfer_subtraction(a: f32, b: f32, size: f32) -> f32 {
+    return sdf_chamfer_intersection(a, -b, size);
 }
 
 /// Returns the signed distance for two shapes joined by a rounded fillet
@@ -231,7 +231,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 ///
 /// When either distance is at least `radius`, the result is `min(a, b)`.
 /// Otherwise the result is below `min(a, b)`, adding material near the
-/// corner. For a blend with no corner at all, use [`sdf_smooth_union_f32`].
+/// corner. For a blend with no corner at all, use [`sdf_smooth_union`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the joined shape.
@@ -244,11 +244,11 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// choosing a ray-marching step.
 ///
 /// When the gap is nearly flat, with the surfaces almost continuing each
-/// other, `sdf_smooth_union_f32` stays closer to a distance bound.
+/// other, `sdf_smooth_union` stays closer to a distance bound.
 /// On curved surfaces, keep `radius` small compared with their radius of
 /// curvature: larger fillets are less accurate.
 ///
-@must_use public fn sdf_fillet_union_f32(a: f32, b: f32, radius: f32) -> f32 {
+@must_use public fn sdf_fillet_union(a: f32, b: f32, radius: f32) -> f32 {
     // Within `radius` of both surfaces, measure from the circle centred
     // `radius` from each surface; elsewhere, use the nearer surface.
     let corner = max(vec2f(radius - a, radius - b), vec2f(0.0));
@@ -267,7 +267,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// When either distance is at most `-radius`, the result is `max(a, b)`.
 /// Otherwise the result is above `max(a, b)`, removing material near the
 /// edge. For a blend with no edge at all, use
-/// [`sdf_smooth_intersection_f32`].
+/// [`sdf_smooth_intersection`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the shared region.
@@ -280,11 +280,11 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// ray-marching step, at the cost of shorter steps.
 ///
 /// When the edge is nearly flat, with the surfaces almost continuing each
-/// other, `sdf_smooth_intersection_f32` stays closer to a distance bound.
+/// other, `sdf_smooth_intersection` stays closer to a distance bound.
 /// On curved surfaces, keep `radius` small compared with their radius of
 /// curvature: larger fillets are less accurate.
 ///
-@must_use public fn sdf_fillet_intersection_f32(a: f32, b: f32, radius: f32) -> f32 {
+@must_use public fn sdf_fillet_intersection(a: f32, b: f32, radius: f32) -> f32 {
     // Within `radius` of both surfaces, measure from the circle centred
     // `radius` inside each surface; elsewhere, use the farther surface.
     let corner = max(vec2f(a + radius, b + radius), vec2f(0.0));
@@ -302,7 +302,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// surface `radius` from their line of intersection.
 ///
 /// The cut joins `a` with `-b`, the distance to the outside of the removed
-/// shape, as in [`sdf_fillet_intersection_f32`].
+/// shape, as in [`sdf_fillet_intersection`].
 ///
 /// With exact input distances and flat surfaces crossing at a right angle,
 /// the result is exact, both inside and outside the remaining shape.
@@ -314,8 +314,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// `math::consts`) when a bound is needed, at the cost of shorter
 /// ray-marching steps.
 ///
-@must_use public fn sdf_fillet_subtraction_f32(a: f32, b: f32, radius: f32) -> f32 {
-    return sdf_fillet_intersection_f32(a, -b, radius);
+@must_use public fn sdf_fillet_subtraction(a: f32, b: f32, radius: f32) -> f32 {
+    return sdf_fillet_intersection(a, -b, radius);
 }
 
 /// Returns the signed distance for a shape expanded outward by `radius`,
@@ -331,7 +331,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// With an exact input distance, the result is exact outside the expanded
 /// shape and a bound inside.
 ///
-@must_use public fn sdf_round_f32(distance: f32, radius: f32) -> f32 {
+@must_use public fn sdf_round(distance: f32, radius: f32) -> f32 {
     return distance - radius;
 }
 
@@ -346,7 +346,7 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// With an exact input distance, the result is exact outside the shell
 /// and a bound inside its wall.
 ///
-@must_use public fn sdf_shell_f32(distance: f32, half_thickness: f32) -> f32 {
+@must_use public fn sdf_shell(distance: f32, half_thickness: f32) -> f32 {
     return abs(distance) - half_thickness;
 }
 
@@ -354,8 +354,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 /// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
-/// @variant type=vec2f
-public struct SdfRepeatCell_vec2f {
+/// @variant dim=2d
+public struct SdfRepeatCell_2d {
     /// Point coordinates measured from the selected cell's centre. Evaluate
     /// the shape's distance at these coordinates to repeat it in this cell.
     local: vec2f,
@@ -404,10 +404,10 @@ public struct SdfRepeatCell_vec2f {
 /// than the selected copy, so distances may be too large.
 ///
 /// @family sdf_repeat
-/// @variant type=vec2f
-@must_use public fn sdf_repeat_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_vec2f {
+/// @variant dim=2d
+@must_use public fn sdf_repeat_2d(point: vec2f, cell: vec2f) -> SdfRepeatCell_2d {
     let centre = round(point / cell);
-    return SdfRepeatCell_vec2f(point - cell * centre, vec2i(centre));
+    return SdfRepeatCell_2d(point - cell * centre, vec2i(centre));
 }
 
 /// Returns the selected cell in an infinite grid and `point`'s coordinates
@@ -458,12 +458,12 @@ public struct SdfRepeatCell_vec2f {
 /// mirror images remain. In that case, the distance is a bound.
 ///
 /// @family sdf_repeat_mirrored
-/// @variant type=vec2f
-@must_use public fn sdf_repeat_mirrored_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_vec2f {
+/// @variant dim=2d
+@must_use public fn sdf_repeat_mirrored_2d(point: vec2f, cell: vec2f) -> SdfRepeatCell_2d {
     // Change the sign of the offset along axes with an odd cell index.
-    let repeated = sdf_repeat_vec2f(point, cell);
+    let repeated = sdf_repeat_2d(point, cell);
     let odd = (repeated.index & vec2i(1)) != vec2i(0);
-    return SdfRepeatCell_vec2f(select(repeated.local, -repeated.local, odd), repeated.index);
+    return SdfRepeatCell_2d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -510,9 +510,9 @@ public struct SdfRepeatCell_vec2f {
 /// than the selected copy, so distances may be too large.
 ///
 /// @family sdf_repeat_limited
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> SdfRepeatCell_vec2f {
+public fn sdf_repeat_limited_2d(point: vec2f, cell: vec2f, count: vec2u) -> SdfRepeatCell_2d {
     // Measure centres from the grid midpoint in units of `cell`. Centres
     // are whole numbers for odd counts and halfway between whole numbers
     // for even counts. Round here to preserve precision near the origin
@@ -524,7 +524,7 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
     // Shift to indices starting at zero. Both terms are integers or
     // half-integers with magnitude below 2^24, and their sum is an exactly
     // representable integer in 0..count - 1.
-    return SdfRepeatCell_vec2f(point - cell * centre, vec2i(centre + middle));
+    return SdfRepeatCell_2d(point - cell * centre, vec2i(centre + middle));
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -579,17 +579,17 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
 /// so edge copies keep any part that extends beyond the grid.
 ///
 /// @family sdf_repeat_limited_mirrored
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn sdf_repeat_limited_mirrored_vec2f(
+public fn sdf_repeat_limited_mirrored_2d(
     point: vec2f,
     cell: vec2f,
     count: vec2u,
-) -> SdfRepeatCell_vec2f {
+) -> SdfRepeatCell_2d {
     // Change the sign of the offset along axes with an odd cell index.
-    let repeated = sdf_repeat_limited_vec2f(point, cell, count);
+    let repeated = sdf_repeat_limited_2d(point, cell, count);
     let odd = (repeated.index & vec2i(1)) != vec2i(0);
-    return SdfRepeatCell_vec2f(select(repeated.local, -repeated.local, odd), repeated.index);
+    return SdfRepeatCell_2d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns `point` reflected onto the side of a line that `normal`
@@ -616,8 +616,8 @@ public fn sdf_repeat_limited_mirrored_vec2f(
 /// In that case, the distance is a bound.
 ///
 /// @family sdf_mirror
-/// @variant type=vec2f
-@must_use public fn sdf_mirror_vec2f(point: vec2f, normal: vec2f, offset: f32) -> vec2f {
+/// @variant dim=2d
+@must_use public fn sdf_mirror_2d(point: vec2f, normal: vec2f, offset: f32) -> vec2f {
     // Reflect points behind the line by moving twice the distance to it.
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
@@ -626,8 +626,8 @@ public fn sdf_repeat_limited_mirrored_vec2f(
 /// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
-/// @variant type=vec3f
-public struct SdfRepeatCell_vec3f {
+/// @variant dim=3d
+public struct SdfRepeatCell_3d {
     /// Point coordinates measured from the selected cell's centre. Evaluate
     /// the shape's distance at these coordinates to repeat it in this cell.
     local: vec3f,
@@ -676,10 +676,10 @@ public struct SdfRepeatCell_vec3f {
 /// than the selected copy, so distances may be too large.
 ///
 /// @family sdf_repeat
-/// @variant type=vec3f
-@must_use public fn sdf_repeat_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_vec3f {
+/// @variant dim=3d
+@must_use public fn sdf_repeat_3d(point: vec3f, cell: vec3f) -> SdfRepeatCell_3d {
     let centre = round(point / cell);
-    return SdfRepeatCell_vec3f(point - cell * centre, vec3i(centre));
+    return SdfRepeatCell_3d(point - cell * centre, vec3i(centre));
 }
 
 /// Returns the selected cell in an infinite grid and `point`'s coordinates
@@ -730,12 +730,12 @@ public struct SdfRepeatCell_vec3f {
 /// mirror images remain. In that case, the distance is a bound.
 ///
 /// @family sdf_repeat_mirrored
-/// @variant type=vec3f
-@must_use public fn sdf_repeat_mirrored_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_vec3f {
+/// @variant dim=3d
+@must_use public fn sdf_repeat_mirrored_3d(point: vec3f, cell: vec3f) -> SdfRepeatCell_3d {
     // Change the sign of the offset along axes with an odd cell index.
-    let repeated = sdf_repeat_vec3f(point, cell);
+    let repeated = sdf_repeat_3d(point, cell);
     let odd = (repeated.index & vec3i(1)) != vec3i(0);
-    return SdfRepeatCell_vec3f(select(repeated.local, -repeated.local, odd), repeated.index);
+    return SdfRepeatCell_3d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -782,9 +782,9 @@ public struct SdfRepeatCell_vec3f {
 /// than the selected copy, so distances may be too large.
 ///
 /// @family sdf_repeat_limited
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> SdfRepeatCell_vec3f {
+public fn sdf_repeat_limited_3d(point: vec3f, cell: vec3f, count: vec3u) -> SdfRepeatCell_3d {
     // Measure centres from the grid midpoint in units of `cell`. Centres
     // are whole numbers for odd counts and halfway between whole numbers
     // for even counts. Round here to preserve precision near the origin
@@ -796,7 +796,7 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
     // Shift to indices starting at zero. Both terms are integers or
     // half-integers with magnitude below 2^24, and their sum is an exactly
     // representable integer in 0..count - 1.
-    return SdfRepeatCell_vec3f(point - cell * centre, vec3i(centre + middle));
+    return SdfRepeatCell_3d(point - cell * centre, vec3i(centre + middle));
 }
 
 /// Returns the nearest cell in a finite grid and `point`'s coordinates
@@ -851,17 +851,17 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
 /// so edge copies keep any part that extends beyond the grid.
 ///
 /// @family sdf_repeat_limited_mirrored
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn sdf_repeat_limited_mirrored_vec3f(
+public fn sdf_repeat_limited_mirrored_3d(
     point: vec3f,
     cell: vec3f,
     count: vec3u,
-) -> SdfRepeatCell_vec3f {
+) -> SdfRepeatCell_3d {
     // Change the sign of the offset along axes with an odd cell index.
-    let repeated = sdf_repeat_limited_vec3f(point, cell, count);
+    let repeated = sdf_repeat_limited_3d(point, cell, count);
     let odd = (repeated.index & vec3i(1)) != vec3i(0);
-    return SdfRepeatCell_vec3f(select(repeated.local, -repeated.local, odd), repeated.index);
+    return SdfRepeatCell_3d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
 /// Returns `point` reflected onto the side of a plane that `normal`
@@ -888,17 +888,15 @@ public fn sdf_repeat_limited_mirrored_vec3f(
 /// In that case, the distance is a bound.
 ///
 /// @family sdf_mirror
-/// @variant type=vec3f
-@must_use public fn sdf_mirror_vec3f(point: vec3f, normal: vec3f, offset: f32) -> vec3f {
+/// @variant dim=3d
+@must_use public fn sdf_mirror_3d(point: vec3f, normal: vec3f, offset: f32) -> vec3f {
     // Reflect points behind the plane by moving twice the distance to it.
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 
-/// The result from [`sdf_repeat_polar_vec2f`], identifying the selected
+/// The result from [`sdf_repeat_polar`], identifying the selected
 /// sector and locating the point within it.
-/// @family SdfRepeatPolarCell
-/// @variant type=vec2f
-public struct SdfRepeatPolarCell_vec2f {
+public struct SdfRepeatPolarCell {
     /// Point coordinates rotated into sector 0, which is centred on the
     /// positive x axis. Evaluate the shape's distance at these coordinates
     /// to repeat it in this sector.
@@ -957,10 +955,7 @@ public struct SdfRepeatPolarCell_vec2f {
 /// near a sector boundary may then get a different `index`, with `local` in
 /// the matching sector. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
-///
-/// @family sdf_repeat_polar
-/// @variant type=vec2f
-@must_use public fn sdf_repeat_polar_vec2f(point: vec2f, count: u32) -> SdfRepeatPolarCell_vec2f {
+@must_use public fn sdf_repeat_polar(point: vec2f, count: u32) -> SdfRepeatPolarCell {
     // Round the angle to the nearest sector centre. Angles from -π to π give
     // sectors from about -count / 2 to count / 2; wrap negative sectors, and
     // a sector of `count` reached by rounding, into 0..count - 1.
@@ -971,7 +966,7 @@ public struct SdfRepeatPolarCell_vec2f {
 
     // Rotate back by the sector's angle: multiply by the conjugate root of unity.
     let turn = complex_conj_vec2f(complex_root_of_unity(index, count));
-    return SdfRepeatPolarCell_vec2f(complex_mul_vec2f(turn, point), index);
+    return SdfRepeatPolarCell(complex_mul_vec2f(turn, point), index);
 }
 
 // Returns `angle` minus the nearest whole number of turns, within [-π, π],
@@ -1032,10 +1027,7 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// It grows with the number of turns. When the terms of the dot product
 /// cancel, it can exceed the angle itself, so a steep twist far from the
 /// origin may leave a point nearly unrotated.
-///
-/// @family sdf_twist
-/// @variant type=vec3f
-@must_use public fn sdf_twist_vec3f(point: vec3f, axis: vec3f, rate: f32) -> vec3f {
+@must_use public fn sdf_twist(point: vec3f, axis: vec3f, rate: f32) -> vec3f {
     // Undo the slice's turn: rotate the point back by `rate * h`.
     let angle = -sdf_reduce_angle(rate * dot(point, axis));
 
@@ -1085,8 +1077,8 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// $`2^{-22} \cdot |k\,x|`$ radians of error.
 ///
 /// @family sdf_bend
-/// @variant type=vec2f
-@must_use public fn sdf_bend_vec2f(point: vec2f, rate: f32) -> vec2f {
+/// @variant dim=2d
+@must_use public fn sdf_bend_2d(point: vec2f, rate: f32) -> vec2f {
     // Undo the turn the shape receives at this x coordinate.
     let angle = sdf_reduce_angle(rate * point.x);
     return rotate_2d(point, -angle);
@@ -1136,8 +1128,8 @@ fn sdf_reduce_angle(angle: f32) -> f32 {
 /// $`2^{-22} \cdot |k\,x|`$ radians of error.
 ///
 /// @family sdf_bend
-/// @variant type=vec3f
-@must_use public fn sdf_bend_vec3f(point: vec3f, rate: f32) -> vec3f {
+/// @variant dim=3d
+@must_use public fn sdf_bend_3d(point: vec3f, rate: f32) -> vec3f {
     // Undo the turn the shape receives at this x coordinate.
     let angle = sdf_reduce_angle(rate * point.x);
     return vec3f(rotate_2d(point.xy, -angle), point.z);

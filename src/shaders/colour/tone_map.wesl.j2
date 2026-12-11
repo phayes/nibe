@@ -42,7 +42,7 @@
 //! }
 //! ```
 
-import nibe_gpu::colour::luminance::luminance_vec3f;
+import nibe_gpu::colour::luminance::luminance;
 
 // Hable's filmic curve, with the constants and white point of 11.2 from John
 // Hable's GDC 2010 talk "Uncharted 2: HDR Lighting" and his 2010 blog post
@@ -178,7 +178,7 @@ public fn tone_map_reinhard_luminance_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.
     {% if t.lanes == 4 %}
     return vec4f(tone_map_reinhard_luminance_vec3f(value.rgb), value.a);
     {% else %}
-    return value / (1.0 + luminance_vec3f(value));
+    return value / (1.0 + luminance(value));
     {% endif %}
 }
 {% endfor %}
@@ -220,7 +220,7 @@ public fn tone_map_reinhard_extended_luminance_{{ t.name }}(value: {{ t.wgsl }},
     return vec4f(tone_map_reinhard_extended_luminance_vec3f(value.rgb, white), value.a);
     {% else %}
     // The scale is finite at zero luminance, so black needs no special case.
-    let level = luminance_vec3f(value);
+    let level = luminance(value);
     return value * ((1.0 + level / (white * white)) / (1.0 + level));
     {% endif %}
 }

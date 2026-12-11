@@ -1,9 +1,9 @@
 // Generated from src/shaders/geom/insphere.test.wesl.j2. Do not edit.
-// Tests for `insphere_grid_i32`. Small cases are checked by hand against the sphere's centre and
+// Tests for `insphere_grid`. Small cases are checked by hand against the sphere's centre and
 // radius. Large cases sit at the edge of the documented span, 2^31 - 1 grid steps, with negative
 // coordinates; their signs were computed on the host with Python's arbitrary-precision integers,
 // and the sign convention was checked against an exact circumcentre on 3000 random cases.
-import nibe_gpu::geom::predicates::{insphere_grid_i32, orient3d_grid_i32};
+import nibe_gpu::geom::predicates::{insphere_grid, orient3d_grid};
 
 const low = -1073741824i;
 const span = 2147483647i;
@@ -19,19 +19,19 @@ fn test_insphere_grid_small() -> vec3<bool> {
     let c = vec3i(0i, 4i, 0i);
     let d = vec3i(0i, 0i, 4i);
     let positive = vec3i(
-            insphere_grid_i32(a, b, c, d, vec3i(1i)),
-            insphere_grid_i32(a, b, c, d, vec3i(4i, 4i, 0i)),
-            insphere_grid_i32(a, b, c, d, vec3i(9i)),
+            insphere_grid(a, b, c, d, vec3i(1i)),
+            insphere_grid(a, b, c, d, vec3i(4i, 4i, 0i)),
+            insphere_grid(a, b, c, d, vec3i(9i)),
         );
     let negative = vec3i(
-            insphere_grid_i32(a, c, b, d, vec3i(1i)),
-            insphere_grid_i32(a, c, b, d, vec3i(4i, 4i, 0i)),
-            insphere_grid_i32(a, c, b, d, vec3i(9i)),
+            insphere_grid(a, c, b, d, vec3i(1i)),
+            insphere_grid(a, c, b, d, vec3i(4i, 4i, 0i)),
+            insphere_grid(a, c, b, d, vec3i(9i)),
         );
     return vec3(
             all(positive == vec3i(1i, 0i, -1i)),
             all(negative == vec3i(-1i, 0i, 1i)),
-            orient3d_grid_i32(a, b, c, d) == 1i,
+            orient3d_grid(a, b, c, d) == 1i,
         );
 }
 
@@ -48,14 +48,14 @@ fn test_insphere_grid_large_cospherical() -> vec2<bool> {
     let d = base + vec3i(0i, 0i, side);
     let far = base + vec3i(side);
     let results = vec3i(
-            insphere_grid_i32(a, b, c, d, far),
-            insphere_grid_i32(a, b, c, d, far - vec3i(1i, 0i, 0i)),
-            insphere_grid_i32(a, b, c, d, far + vec3i(1i, 0i, 0i)),
+            insphere_grid(a, b, c, d, far),
+            insphere_grid(a, b, c, d, far - vec3i(1i, 0i, 0i)),
+            insphere_grid(a, b, c, d, far + vec3i(1i, 0i, 0i)),
         );
     let swapped = vec3i(
-            insphere_grid_i32(a, c, b, d, far),
-            insphere_grid_i32(a, c, b, d, far - vec3i(1i, 0i, 0i)),
-            insphere_grid_i32(a, c, b, d, far + vec3i(1i, 0i, 0i)),
+            insphere_grid(a, c, b, d, far),
+            insphere_grid(a, c, b, d, far - vec3i(1i, 0i, 0i)),
+            insphere_grid(a, c, b, d, far + vec3i(1i, 0i, 0i)),
         );
     return vec2(all(results == vec3i(0i, 1i, -1i)), all(swapped == vec3i(0i, -1i, 1i)));
 }
@@ -70,8 +70,8 @@ fn test_insphere_grid_large_determinant() -> vec2i {
     let far = vec3i(low + span);
     let x_corner = vec3i(low + span, low, low);
     return vec2i(
-            insphere_grid_i32(centre, y_corner, z_corner, far, x_corner),
-            insphere_grid_i32(y_corner, centre, z_corner, far, x_corner),
+            insphere_grid(centre, y_corner, z_corner, far, x_corner),
+            insphere_grid(y_corner, centre, z_corner, far, x_corner),
         );
 }
 
@@ -83,9 +83,9 @@ fn test_insphere_grid_degenerate() -> vec3i {
     let b = vec3i(4i, 0i, 0i);
     let c = vec3i(0i, 4i, 0i);
     return vec3i(
-            insphere_grid_i32(a, b, c, vec3i(4i, 4i, 0i), vec3i(1i, 3i, 0i)),
-            insphere_grid_i32(a, a, c, vec3i(0i, 0i, 4i), vec3i(1i, 2i, 3i)),
-            insphere_grid_i32(a, b, c, vec3i(4i, 4i, 0i), vec3i(1i, 1i, 5i)),
+            insphere_grid(a, b, c, vec3i(4i, 4i, 0i), vec3i(1i, 3i, 0i)),
+            insphere_grid(a, a, c, vec3i(0i, 0i, 4i), vec3i(1i, 2i, 3i)),
+            insphere_grid(a, b, c, vec3i(4i, 4i, 0i), vec3i(1i, 1i, 5i)),
         );
 }
 
@@ -99,8 +99,5 @@ fn test_insphere_grid_largest_term() -> vec2i {
     let b = origin + vec3i(span, span, 0i);
     let c = origin + vec3i(span, 0i, span);
     let d = origin + vec3i(0i, span, span);
-    return vec2i(
-            insphere_grid_i32(a, b, c, d, origin),
-            insphere_grid_i32(a, b, c, d, origin + vec3i(1i)),
-        );
+    return vec2i(insphere_grid(a, b, c, d, origin), insphere_grid(a, b, c, d, origin + vec3i(1i)));
 }

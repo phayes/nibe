@@ -133,7 +133,7 @@
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("sobel_gradient", type="vec2f") }}
+{{ variant("sobel_gradient", dim="2d") }}
 @must_use
 public fn sobel_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3f, spacing: vec2f) -> vec2f {
     // Difference each opposite pair first, so nearby samples cancel exactly.
@@ -162,7 +162,7 @@ public fn sobel_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3f
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("scharr_gradient", type="vec2f") }}
+{{ variant("scharr_gradient", dim="2d") }}
 @must_use
 public fn scharr_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3f, spacing: vec2f) -> vec2f {
     // Difference each opposite pair first, so nearby samples cancel exactly.
@@ -190,8 +190,6 @@ public fn scharr_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3
 /// Divide a threshold for that response by `6 * spacing` to use it here.
 ///
 /// Every component of `spacing` must be positive.
-///
-{{ variant("prewitt_gradient", type="vec2f") }}
 @must_use
 public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec3f, spacing: vec2f) -> vec2f {
     // Difference each opposite pair first, so nearby samples cancel exactly.
@@ -252,7 +250,7 @@ fn separable_gradient_3d(slice_minus: array<vec3f, 3>, slice_centre: array<vec3f
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("sobel_gradient", type="vec3f") }}
+{{ variant("sobel_gradient", dim="3d") }}
 @must_use
 public fn sobel_gradient_3d(slice_minus: array<vec3f, 3>, slice_centre: array<vec3f, 3>, slice_plus: array<vec3f, 3>, spacing: vec3f) -> vec3f {
     return separable_gradient_3d(slice_minus, slice_centre, slice_plus, vec3f(1.0, 2.0, 1.0)) / (32.0 * spacing);
@@ -281,7 +279,7 @@ public fn sobel_gradient_3d(slice_minus: array<vec3f, 3>, slice_centre: array<ve
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("scharr_gradient", type="vec3f") }}
+{{ variant("scharr_gradient", dim="3d") }}
 @must_use
 public fn scharr_gradient_3d(slice_minus: array<vec3f, 3>, slice_centre: array<vec3f, 3>, slice_plus: array<vec3f, 3>, spacing: vec3f) -> vec3f {
     return separable_gradient_3d(slice_minus, slice_centre, slice_plus, vec3f(3.0, 10.0, 3.0)) / (512.0 * spacing);

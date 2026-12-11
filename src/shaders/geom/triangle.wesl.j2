@@ -2,7 +2,7 @@
 //! corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.
 //!
 //! [`triangle_segment_intersection`] is the segment version of the ray test.
-//! [`triangle_segment_crossing_grid_i32`] decides exactly, on integer grid
+//! [`triangle_segment_crossing_grid`] decides exactly, on integer grid
 //! coordinates, whether a segment crosses a triangle, only touches it, or
 //! misses it, so triangles that share an edge or corner always agree.
 //!
@@ -16,13 +16,13 @@
 //! or texture coordinates, at that point:
 //!
 //! ```wesl
-//! import nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f;
+//! import nibe_gpu::geom::triangle::triangle_ray_intersection;
 //! import nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f;
 //!
 //! // Blends the corner normals at a hit with t in [0, 100], then normalizes
 //! // the result. The blended normal must be nonzero. Returns zero on a miss.
 //! fn shading_normal(a: vec3f, b: vec3f, c: vec3f, normals: array<vec3f, 3>, origin: vec3f, direction: vec3f) -> vec3f {
-//!     let hit = triangle_ray_intersection_vec3f(a, b, c, origin, direction, 0.0, 100.0);
+//!     let hit = triangle_ray_intersection(a, b, c, origin, direction, 0.0, 100.0);
 //!     if (!hit.hit) {
 //!         return vec3f(0.0);
 //!     }
@@ -43,11 +43,11 @@
 //! corners, rounding can make the computed area vector zero or point the wrong
 //! way.
 
-import nibe_gpu::math::vector::{normalize_or_zero_vec3f, angle_between_vec2f, angle_between_vec3f, cross_vec2f};
+import nibe_gpu::math::vector::{normalize_or_zero_vec3f, angle_between_vec2f, angle_between_vec3f, cross_2d};
 import nibe_gpu::math::float::reciprocal::div_or_f32;
 import nibe_gpu::math::consts::sqrt_3;
-import nibe_gpu::geom::segment::{segment_closest_parameter_vec2f, segment_closest_parameter_vec3f, segments_intersect_grid_i32};
-import nibe_gpu::geom::predicates::{orient2d_grid_i32, orient3d_grid_i32};
+import nibe_gpu::geom::segment::{segment_closest_parameter_2d, segment_closest_parameter_3d, segments_intersect_grid};
+import nibe_gpu::geom::predicates::{orient2d_grid, orient3d_grid};
 
 // Provenance: original Nibe implementations written from memory of published
 // algorithms. The ray test follows Woop, Benthin and Wald, "Watertight
@@ -79,9 +79,9 @@ const min_normal = 1.1754943508222875e-38;
 /// can then give an infinite result. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
-{{ variant("triangle_centroid", type=v) }}
+{{ variant("triangle_centroid", dim=v.dim) }}
 @must_use
-public fn triangle_centroid_{{ v.name }}(a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> {{ v.wgsl }} {
+public fn triangle_centroid_{{ v.dim }}(a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> {{ v.wgsl }} {
     // Divide before adding so the sum cannot overflow.
     return a / 3.0 + b / 3.0 + c / 3.0;
 }
@@ -89,10 +89,8 @@ public fn triangle_centroid_{{ v.name }}(a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{
 
 /// Returns the area vector `cross(b - a, c - a)`: perpendicular to the triangle,
 /// with length twice its area. A zero-area triangle gives the zero vector.
-///
-{{ variant("triangle_area_vector", type=t) }}
 @must_use
-public fn triangle_area_vector_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
+public fn triangle_area_vector(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
     return cross(b - a, c - a);
 }
 
@@ -107,11 +105,9 @@ public fn triangle_area_vector_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c:
 /// Requires a computed area vector whose length is below about 1.8e19. Large,
 /// nearly cancelling edge products can push it there even when the triangle's
 /// true area is small or zero.
-///
-{{ variant("triangle_normal", type=t) }}
 @must_use
-public fn triangle_normal_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    return normalize_or_zero_{{ t.name }}(triangle_area_vector_{{ t.name }}(a, b, c));
+public fn triangle_normal(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    return normalize_or_zero_{{ t.name }}(triangle_area_vector(a, b, c));
 }
 
 /// Returns the triangle's area, which is never negative and does not depend on
@@ -125,10 +121,10 @@ public fn triangle_normal_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t
 /// twice the area is at least 2^-51. Smaller areas lose accuracy
 /// as squares underflow, and may compute as zero.
 ///
-{{ variant("triangle_area", type=t) }}
+{{ variant("triangle_area", dim=t.dim) }}
 @must_use
-public fn triangle_area_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> f32 {
-    return 0.5 * length(triangle_area_vector_{{ t.name }}(a, b, c));
+public fn triangle_area_{{ t.dim }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> f32 {
+    return 0.5 * length(triangle_area_vector(a, b, c));
 }
 {% set v2 = named_types.vec2f %}
 {% for k in [v2, t] %}
@@ -156,9 +152,9 @@ public fn triangle_area_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.w
 ///
 {{ corner_accuracy_domain() }}
 ///
-{{ variant("triangle_corner_angle", type=k) }}
+{{ variant("triangle_corner_angle", dim=k.dim) }}
 @must_use
-public fn triangle_corner_angle_{{ k.name }}(corner: {{ k.wgsl }}, p: {{ k.wgsl }}, q: {{ k.wgsl }}) -> f32 {
+public fn triangle_corner_angle_{{ k.dim }}(corner: {{ k.wgsl }}, p: {{ k.wgsl }}, q: {{ k.wgsl }}) -> f32 {
     return angle_between_{{ k.name }}(p - corner, q - corner);
 }
 
@@ -186,37 +182,35 @@ public fn triangle_corner_angle_{{ k.name }}(corner: {{ k.wgsl }}, p: {{ k.wgsl 
 ///
 {{ corner_accuracy_domain() }}
 ///
-{{ variant("triangle_corner_cotangent", type=k) }}
+{{ variant("triangle_corner_cotangent", dim=k.dim) }}
 @must_use
-public fn triangle_corner_cotangent_{{ k.name }}(corner: {{ k.wgsl }}, p: {{ k.wgsl }}, q: {{ k.wgsl }}) -> f32 {
+public fn triangle_corner_cotangent_{{ k.dim }}(corner: {{ k.wgsl }}, p: {{ k.wgsl }}, q: {{ k.wgsl }}) -> f32 {
     let u = p - corner;
     let v = q - corner;
     {% if k.lanes == 3 -%}
     return div_or_f32(dot(u, v), length(cross(u, v)), 0.0);
     {%- else -%}
-    return div_or_f32(dot(u, v), abs(cross_vec2f(u, v)), 0.0);
+    return div_or_f32(dot(u, v), abs(cross_2d(u, v)), 0.0);
     {%- endif %}
 }
 {% endfor %}
 
-/// Returns the signed area of the triangle `a`, `b`, `c`: positive when the
+/// Returns the signed area of the 2D triangle `a`, `b`, `c`: positive when the
 /// corners are counter-clockwise, negative when they are clockwise, and zero
 /// when they are collinear or coincide.
 ///
 /// To get the signed area of a simple polygon with corners `v[0]` to
-/// `v[n - 1]`, sum `triangle_signed_area_vec2f(v[0], v[i], v[i + 1])` for `i`
+/// `v[n - 1]`, sum `triangle_signed_area(v[0], v[i], v[i + 1])` for `i`
 /// from 1 to `n - 2`. The polygon need not be convex.
 ///
 /// For nearly collinear corners, rounding can give the wrong sign or zero; use
-/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// [`orient2d_grid`](nibe_gpu::geom::predicates::orient2d_grid) from
 /// `nibe_gpu::geom::predicates` when the sign must be exact.
-///
-{{ variant("triangle_signed_area", type=v2) }}
 @must_use
-public fn triangle_signed_area_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
+public fn triangle_signed_area(a: vec2f, b: vec2f, c: vec2f) -> f32 {
     let ab = b - a;
     let ac = c - a;
-    return 0.5 * cross_vec2f(ab, ac);
+    return 0.5 * cross_2d(ab, ac);
 }
 
 /// Returns the nonnegative area of the triangle with corners `a`, `b`, and
@@ -226,10 +220,10 @@ public fn triangle_signed_area_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
 /// The area is exact for small integer coordinates. When the corners are
 /// nearly on a straight line, rounding can give zero or a small nonzero area.
 ///
-{{ variant("triangle_area", type=v2) }}
+{{ variant("triangle_area", dim=v2.dim) }}
 @must_use
-public fn triangle_area_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
-    return abs(triangle_signed_area_vec2f(a, b, c));
+public fn triangle_area_2d(a: vec2f, b: vec2f, c: vec2f) -> f32 {
+    return abs(triangle_signed_area(a, b, c));
 }
 {% for q in [v2, t] %}
 
@@ -255,15 +249,15 @@ public fn triangle_area_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
 /// differences stay normal and their sums stay finite.
 {%- endif %}
 ///
-{{ variant("triangle_quality", type=q) }}
+{{ variant("triangle_quality", dim=q.dim) }}
 @must_use
-public fn triangle_quality_{{ q.name }}(a: {{ q.wgsl }}, b: {{ q.wgsl }}, c: {{ q.wgsl }}) -> f32 {
+public fn triangle_quality_{{ q.dim }}(a: {{ q.wgsl }}, b: {{ q.wgsl }}, c: {{ q.wgsl }}) -> f32 {
     let ab = b - a;
     let bc = c - b;
     let ca = a - c;
     // Degenerate or underflowing triangles first.
     {% if q.lanes == 2 %}
-    let doubled_area = abs(cross_vec2f(ab, bc));
+    let doubled_area = abs(cross_2d(ab, bc));
     if (doubled_area < min_normal) {
         return 0.0;
     }
@@ -335,10 +329,9 @@ fn edge_function(p: vec2f, q: vec2f) -> f32 {
     return select(area, -area, swapped);
 }
 
-/// The hit or miss result from [`triangle_ray_intersection_vec3f`], including
+/// The hit or miss result from [`triangle_ray_intersection`], including
 /// the hit location and which face was hit.
-{{ variant("TriangleRayHit", type="vec3f") }}
-public struct TriangleRayHit_vec3f {
+public struct TriangleRayHit {
     /// Whether the ray hit the triangle between `t_min` and `t_max`, inclusive.
     hit: bool,
 
@@ -424,10 +417,8 @@ public struct TriangleRayHit_vec3f {
 /// within a few ULP of an edge. It can also evaluate a shared edge differently
 /// for the two triangles, so the watertight guarantee is not promised there. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
-///
-{{ variant("triangle_ray_intersection", type="vec3f") }}
 @must_use
-public fn triangle_ray_intersection_vec3f(
+public fn triangle_ray_intersection(
     a: vec3f,
     b: vec3f,
     c: vec3f,
@@ -435,14 +426,14 @@ public fn triangle_ray_intersection_vec3f(
     direction: vec3f,
     t_min: f32,
     t_max: f32,
-) -> TriangleRayHit_vec3f {
-    let miss = TriangleRayHit_vec3f(false, 0.0, vec3f(0.0), false);
+) -> TriangleRayHit {
+    let miss = TriangleRayHit(false, 0.0, vec3f(0.0), false);
 
     // Check for zero area before changing coordinates, since rounding in that
     // change can make a line appear to have area. Check equal corners directly:
     // a fused multiply-add can give even these a tiny nonzero cross product.
     let coincident = all(a == b) || all(b == c) || all(c == a);
-    let area_vector = triangle_area_vector_vec3f(a, b, c);
+    let area_vector = triangle_area_vector(a, b, c);
     if (coincident || dot(area_vector, area_vector) < min_normal) {
         return miss;
     }
@@ -469,13 +460,13 @@ public fn triangle_ray_intersection_vec3f(
     if (!(t >= t_min && t <= t_max)) {
         return miss;
     }
-    return TriangleRayHit_vec3f(true, t, weights, determinant > 0.0);
+    return TriangleRayHit(true, t, weights, determinant > 0.0);
 }
 
 /// Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
 ///
 /// The result is that of
-/// [`triangle_ray_intersection_vec3f(a, b, c, p0, p1 - p0, 0.0, 1.0)`](nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f):
+/// [`triangle_ray_intersection(a, b, c, p0, p1 - p0, 0.0, 1.0)`](nibe_gpu::geom::triangle::triangle_ray_intersection):
 ///
 /// - `t` runs from 0 at `p0` to 1 at `p1`, and `p0 + t * (p1 - p0)` locates
 ///   the hit. Both endpoints are included.
@@ -496,7 +487,7 @@ public fn triangle_ray_intersection_vec3f(
 ///   Rounding can still give a segment lying exactly in the plane a nonzero
 ///   projected area, so it can hit, with an arbitrary `t`. A segment nearly
 ///   parallel to the plane can also hit, with errors in `t` and `weights` that
-///   grow as it turns edge-on. Use [`triangle_segment_crossing_grid_i32`] for
+///   grow as it turns edge-on. Use [`triangle_segment_crossing_grid`] for
 ///   exact handling of segments in the triangle's plane.
 /// - **Zero-length segment**: `p0 == p1` always misses, even when the point
 ///   lies on the triangle.
@@ -510,7 +501,7 @@ public fn triangle_ray_intersection_vec3f(
 /// does not cover an endpoint within rounding of the triangles near the shared
 /// edge: each triangle computes its own `t`, so all of them can reject it.
 ///
-/// Use `triangle_segment_crossing_grid_i32` when the answer must be exact,
+/// Use `triangle_segment_crossing_grid` when the answer must be exact,
 /// including touching and coplanar segments, and consistent across every
 /// triangle sharing an edge or corner. Woop, Benthin and Wald's watertight
 /// test recomputes edge values that come out exactly zero in double precision;
@@ -524,16 +515,14 @@ public fn triangle_ray_intersection_vec3f(
 /// Known issue: on Metal through wgpu, fast math can change `hit` for segments
 /// within a few ULP of an edge, and the watertight guarantee is not promised
 /// there. See [known issues](../known_issues.md#fast-math-on-metal).
-///
-{{ variant("triangle_segment_intersection", type="vec3f") }}
 @must_use
-public fn triangle_segment_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f) -> TriangleRayHit_vec3f {
+public fn triangle_segment_intersection(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f) -> TriangleRayHit {
     // The ray test needs a nonzero direction.
     let direction = p1 - p0;
     if (all(direction == vec3f(0.0))) {
-        return TriangleRayHit_vec3f(false, 0.0, vec3f(0.0), false);
+        return TriangleRayHit(false, 0.0, vec3f(0.0), false);
     }
-    return triangle_ray_intersection_vec3f(a, b, c, p0, direction, 0.0, 1.0);
+    return triangle_ray_intersection(a, b, c, p0, direction, 0.0, 1.0);
 }
 
 // Returns `v` without the coordinate on `axis`, keeping the other two in
@@ -558,14 +547,14 @@ fn coplanar_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p
     // Drop the first axis whose projection keeps the triangle's area. The
     // projected orientation is that component of `cross(b - a, c - a)`.
     var axis = 0u;
-    var turn = orient2d_grid_i32(a.yz, b.yz, c.yz);
+    var turn = orient2d_grid(a.yz, b.yz, c.yz);
     if (turn == 0i) {
         axis = 1u;
-        turn = orient2d_grid_i32(a.zx, b.zx, c.zx);
+        turn = orient2d_grid(a.zx, b.zx, c.zx);
     }
     if (turn == 0i) {
         axis = 2u;
-        turn = orient2d_grid_i32(a.xy, b.xy, c.xy);
+        turn = orient2d_grid(a.xy, b.xy, c.xy);
     }
     if (turn == 0i) {
         return -1i;
@@ -579,13 +568,13 @@ fn coplanar_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p
     // The segment meets the triangle when `q0` is inside or on it, or when
     // the segment meets an edge. A segment that starts outside and ends inside
     // must cross an edge.
-    let inside = turn * orient2d_grid_i32(pa, pb, q0) >= 0i
-        && turn * orient2d_grid_i32(pb, pc, q0) >= 0i
-        && turn * orient2d_grid_i32(pc, pa, q0) >= 0i;
+    let inside = turn * orient2d_grid(pa, pb, q0) >= 0i
+        && turn * orient2d_grid(pb, pc, q0) >= 0i
+        && turn * orient2d_grid(pc, pa, q0) >= 0i;
     let meets = inside
-        || segments_intersect_grid_i32(q0, q1, pa, pb)
-        || segments_intersect_grid_i32(q0, q1, pb, pc)
-        || segments_intersect_grid_i32(q0, q1, pc, pa);
+        || segments_intersect_grid(q0, q1, pa, pb)
+        || segments_intersect_grid(q0, q1, pb, pc)
+        || segments_intersect_grid(q0, q1, pc, pa);
     return select(-1i, 0i, meets);
 }
 
@@ -624,10 +613,10 @@ fn coplanar_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p
 /// coordinates.
 ///
 @must_use
-public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p1: vec3i) -> i32 {
+public fn triangle_segment_crossing_grid(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p1: vec3i) -> i32 {
     // Find which side of the triangle's plane each endpoint lies on.
-    let side0 = orient3d_grid_i32(a, b, c, p0);
-    let side1 = orient3d_grid_i32(a, b, c, p1);
+    let side0 = orient3d_grid(a, b, c, p0);
+    let side1 = orient3d_grid(a, b, c, p1);
     if (side0 * side1 > 0i) {
         return -1i;
     }
@@ -639,9 +628,9 @@ public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: v
     // with respect to the line says which side of that edge the point lies
     // on: mixed signs put it outside, and a zero puts it on the edge's line.
     let edges = vec3i(
-        orient3d_grid_i32(p0, p1, a, b),
-        orient3d_grid_i32(p0, p1, b, c),
-        orient3d_grid_i32(p0, p1, c, a),
+        orient3d_grid(p0, p1, a, b),
+        orient3d_grid(p0, p1, b, c),
+        orient3d_grid(p0, p1, c, a),
     );
     if (any(edges < vec3i(0i)) && any(edges > vec3i(0i))) {
         return -1i;
@@ -668,10 +657,10 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 }
 {% for v in types(kind="float") if v.lanes in [2, 3] %}
 
-/// The result of [`triangle_closest_point_{{ v.name }}`]: corner weights locating
+/// The result of [`triangle_closest_point_{{ v.dim }}`]: corner weights locating
 /// the nearest point on the triangle, and its squared distance from the query.
-{{ variant("TriangleClosestPoint", type=v) }}
-public struct TriangleClosestPoint_{{ v.name }} {
+{{ variant("TriangleClosestPoint", dim=v.dim) }}
+public struct TriangleClosestPoint_{{ v.dim }} {
     /// Weights in `(a, b, c)` order, locating `weights.x * a + weights.y * b
     /// + weights.z * c`. Each lies in `[0, 1]`; they sum to 1 up to rounding.
     weights: vec3f,
@@ -685,9 +674,9 @@ public struct TriangleClosestPoint_{{ v.name }} {
 // corner weights. Equal computed distances favour `a b`, then `b c`, then
 // `c a`. This also handles triangles collapsed to a line or a point.
 fn closest_edge_weights_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> vec3f {
-    let t_ab = segment_closest_parameter_{{ v.name }}(p, a, b);
-    let t_bc = segment_closest_parameter_{{ v.name }}(p, b, c);
-    let t_ca = segment_closest_parameter_{{ v.name }}(p, c, a);
+    let t_ab = segment_closest_parameter_{{ v.dim }}(p, a, b);
+    let t_bc = segment_closest_parameter_{{ v.dim }}(p, b, c);
+    let t_ca = segment_closest_parameter_{{ v.dim }}(p, c, a);
     let off_ab = (p - a) - (b - a) * t_ab;
     let off_bc = (p - b) - (c - b) * t_bc;
     let off_ca = (p - c) - (a - c) * t_ca;
@@ -708,18 +697,18 @@ fn closest_edge_weights_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.w
 
 // Returns the given corner weights and the squared distance from `p` to
 // the point they describe.
-fn weighted_result_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}, weights: vec3f) -> TriangleClosestPoint_{{ v.name }} {
+fn weighted_result_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}, weights: vec3f) -> TriangleClosestPoint_{{ v.dim }} {
     // Subtract `a` first to preserve small distances when the triangle and
     // query are far from the coordinate origin.
     let offset = (p - a) - (b - a) * weights.y - (c - a) * weights.z;
-    return TriangleClosestPoint_{{ v.name }}(weights, dot(offset, offset));
+    return TriangleClosestPoint_{{ v.dim }}(weights, dot(offset, offset));
 }
 
 // Returns the nearest point's corner weights and squared distance from `p`.
 // Checks corners first, then edges, then the interior. Measuring each region
 // from `a` avoids inconsistent rounding that could select the wrong region
 // for a distant query.
-fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> TriangleClosestPoint_{{ v.name }} {
+fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> TriangleClosestPoint_{{ v.dim }} {
     let ab = b - a;
     let ac = c - a;
     let bc = c - b;
@@ -731,7 +720,7 @@ fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }},
     let ab_ab = dot(ab, ab);
     let ac_ac = dot(ac, ac);
     let bc_bc = dot(bc, bc);
-    {% set cross_fn = "cross" if v.lanes == 3 else "cross_vec2f" %}
+    {% set cross_fn = "cross" if v.lanes == 3 else "cross_2d" %}
     var normal = {{ cross_fn }}(ab, ac);
     if (ab_ab >= ac_ac && ab_ab >= bc_bc) {
         normal = {{ cross_fn }}(ac, bc);
@@ -780,8 +769,8 @@ fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }},
     let vc = dot(normal, cross(ab, ap));
     let vb = dot(normal, cross(ap, ac));
     {% else %}
-    let vc = normal * cross_vec2f(ab, ap);
-    let vb = normal * cross_vec2f(ap, ac);
+    let vc = normal * cross_2d(ab, ap);
+    let vb = normal * cross_2d(ap, ac);
     {% endif %}
     let va = area_squared - vb - vc;
 
@@ -813,9 +802,9 @@ fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }},
     // is zero; in 3D the distance is the perpendicular height above the plane.
     {% if v.lanes == 3 %}
     let height = dot(ap, normal) / sqrt(area_squared);
-    return TriangleClosestPoint_{{ v.name }}(face / total, height * height);
+    return TriangleClosestPoint_{{ v.dim }}(face / total, height * height);
     {% else %}
-    return TriangleClosestPoint_{{ v.name }}(face / total, 0.0);
+    return TriangleClosestPoint_{{ v.dim }}(face / total, 0.0);
     {% endif %}
 }
 
@@ -871,9 +860,9 @@ fn closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }},
 /// magnitude from 2^-31 to 2^30.
 /// This keeps products of four differences normal and their sums finite.
 ///
-{{ variant("triangle_closest_point", type=v) }}
+{{ variant("triangle_closest_point", dim=v.dim) }}
 @must_use
-public fn triangle_closest_point_{{ v.name }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> TriangleClosestPoint_{{ v.name }} {
+public fn triangle_closest_point_{{ v.dim }}(p: {{ v.wgsl }}, a: {{ v.wgsl }}, b: {{ v.wgsl }}, c: {{ v.wgsl }}) -> TriangleClosestPoint_{{ v.dim }} {
     return closest_point_{{ v.name }}(p, a, b, c);
 }
 {% endfor %}

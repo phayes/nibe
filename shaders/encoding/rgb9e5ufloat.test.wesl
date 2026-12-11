@@ -1,5 +1,5 @@
 // Generated from src/shaders/encoding/rgb9e5ufloat.test.wesl.j2. Do not edit.
-import nibe_gpu::encoding::texture_format::{pack_rgb9e5ufloat_vec3f, unpack_rgb9e5ufloat_vec3f};
+import nibe_gpu::encoding::texture_format::{pack_rgb9e5ufloat, unpack_rgb9e5ufloat};
 
 // Expected words are worked out by hand. A channel with mantissa m and shared
 // exponent e stands for m * 2^(e - 24); the exponent is the smallest at which the
@@ -10,10 +10,10 @@ import nibe_gpu::encoding::texture_format::{pack_rgb9e5ufloat_vec3f, unpack_rgb9
 @expects(vec4u(0x80000100u, 0x80020000u, 0x84000000u, 0x84020100u))
 fn test_pack_rgb9e5ufloat_channels() -> vec4u {
     return vec4u(
-            pack_rgb9e5ufloat_vec3f(vec3f(1.0, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(0.0, 1.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(0.0, 0.0, 1.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.0)),
+            pack_rgb9e5ufloat(vec3f(1.0, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(0.0, 1.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(0.0, 0.0, 1.0)),
+            pack_rgb9e5ufloat(vec3f(1.0)),
         );
 }
 
@@ -26,11 +26,11 @@ fn test_pack_rgb9e5ufloat_channels() -> vec4u {
 @expects(array<u32, 5>(0u, 0u, 0x88020000u, 0x94004040u, 0xC80005F4u))
 fn test_pack_rgb9e5ufloat_mixed() -> array<u32, 5> {
     return array<u32, 5>(
-            pack_rgb9e5ufloat_vec3f(vec3f(0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(-0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(-5.0, 2.0, -0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.0, 0.5, 4.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1000.0, 3.14159, 0.001)),
+            pack_rgb9e5ufloat(vec3f(0.0)),
+            pack_rgb9e5ufloat(vec3f(-0.0)),
+            pack_rgb9e5ufloat(vec3f(-5.0, 2.0, -0.0)),
+            pack_rgb9e5ufloat(vec3f(1.0, 0.5, 4.0)),
+            pack_rgb9e5ufloat(vec3f(1000.0, 3.14159, 0.001)),
         );
 }
 
@@ -41,10 +41,10 @@ fn test_pack_rgb9e5ufloat_mixed() -> array<u32, 5> {
 @expects(vec4u(0xFFFFFFFFu, 0xF80001FFu, 0xF80001FFu, 0xF80003FFu))
 fn test_pack_rgb9e5ufloat_largest() -> vec4u {
     return vec4u(
-            pack_rgb9e5ufloat_vec3f(vec3f(65408.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1000000.0, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1000000.0, 0.5, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(65408.0, 64.0, 63.0)),
+            pack_rgb9e5ufloat(vec3f(65408.0)),
+            pack_rgb9e5ufloat(vec3f(1000000.0, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1000000.0, 0.5, 0.0)),
+            pack_rgb9e5ufloat(vec3f(65408.0, 64.0, 63.0)),
         );
 }
 
@@ -54,8 +54,8 @@ fn test_pack_rgb9e5ufloat_largest() -> vec4u {
 @expects(vec2u(0x82090300u, 0x800001FFu))
 fn test_pack_rgb9e5ufloat_ties_up() -> vec2u {
     return vec2u(
-            pack_rgb9e5ufloat_vec3f(vec3f(1.0, 0.501953125, 0.505859375)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.994140625, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.0, 0.501953125, 0.505859375)),
+            pack_rgb9e5ufloat(vec3f(1.994140625, 0.0, 0.0)),
         );
 }
 
@@ -69,9 +69,9 @@ fn test_pack_rgb9e5ufloat_ties_up() -> vec2u {
 @expects(vec3u(0x88008100u, 0x88000100u, 0x88008300u))
 fn test_pack_rgb9e5ufloat_exponent_carry() -> vec3u {
     return vec3u(
-            pack_rgb9e5ufloat_vec3f(vec3f(1.999, 0.501953125, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.998046875, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.999, 0.50390625, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.999, 0.501953125, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.998046875, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.999, 0.50390625, 0.0)),
         );
 }
 
@@ -84,13 +84,11 @@ fn test_pack_rgb9e5ufloat_exponent_carry() -> vec3u {
 @expects(array<u32, 5>(1u, 3u, 0x680u, 0u, 0u))
 fn test_pack_rgb9e5ufloat_small() -> array<u32, 5> {
     return array<u32, 5>(
-            pack_rgb9e5ufloat_vec3f(vec3f(5.9604644775390625e-8, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.490116119384765625e-7, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(7.62939453125e-6, 1.78813934326171875e-7, 0.0)),
-            pack_rgb9e5ufloat_vec3f(vec3f(1.490116119384765625e-8, 0.0, 0.0)),
-            pack_rgb9e5ufloat_vec3f(
-                vec3f(2.98023206113384730997495353221893310546875e-8, 0.0, 0.0),
-            ),
+            pack_rgb9e5ufloat(vec3f(5.9604644775390625e-8, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.490116119384765625e-7, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(7.62939453125e-6, 1.78813934326171875e-7, 0.0)),
+            pack_rgb9e5ufloat(vec3f(1.490116119384765625e-8, 0.0, 0.0)),
+            pack_rgb9e5ufloat(vec3f(2.98023206113384730997495353221893310546875e-8, 0.0, 0.0)),
         );
 }
 
@@ -111,11 +109,11 @@ fn test_pack_rgb9e5ufloat_small() -> array<u32, 5> {
     ),
 )
 fn test_unpack_rgb9e5ufloat_words() -> array<f32, 12> {
-    let mixed = unpack_rgb9e5ufloat_vec3f(0x82090100u);
-    let largest = unpack_rgb9e5ufloat_vec3f(0xFFFFFFFFu);
-    let smallest = unpack_rgb9e5ufloat_vec3f(1u);
+    let mixed = unpack_rgb9e5ufloat(0x82090100u);
+    let largest = unpack_rgb9e5ufloat(0xFFFFFFFFu);
+    let smallest = unpack_rgb9e5ufloat(1u);
     // Mantissa 16 at exponent 20 is a non-canonical spelling of 1.0.
-    let spread = unpack_rgb9e5ufloat_vec3f(0xA0000010u);
+    let spread = unpack_rgb9e5ufloat(0xA0000010u);
     return array<f32, 12>(
             mixed.x,
             mixed.y,
@@ -144,11 +142,7 @@ fn test_rgb9e5ufloat_canonical_round_trip() -> u32 {
             let green = (red * 7u) % 512u;
             let blue = (red * 13u + exponent) % 512u;
             let word = red | (green << 9u) | (blue << 18u) | (exponent << 27u);
-            mismatches += select(
-                    0u,
-                    1u,
-                    pack_rgb9e5ufloat_vec3f(unpack_rgb9e5ufloat_vec3f(word)) != word,
-                );
+            mismatches += select(0u, 1u, pack_rgb9e5ufloat(unpack_rgb9e5ufloat(word)) != word);
         }
     }
     return mismatches;

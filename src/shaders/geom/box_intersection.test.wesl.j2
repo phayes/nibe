@@ -1,7 +1,7 @@
 // Test the shared bounds of overlapping, touching, separated and empty boxes
 // for every supported box type, including coordinates at the type limits.
 {% for t in types() if t.lanes in [2, 3] %}
-import nibe_gpu::geom::box::{Box_{{ t.name }}, box_empty_{{ t.name }}, box_intersection_{{ t.name }}, box_is_empty_{{ t.name }}};
+import nibe_gpu::geom::box::{Box_{{ t.dim }}_{{ t.scalar }}, box_empty_{{ t.dim }}_{{ t.scalar }}, box_intersection_{{ t.dim }}_{{ t.scalar }}, box_is_empty_{{ t.dim }}_{{ t.scalar }}};
 {% endfor %}
 {% for t in types() if t.lanes in [2, 3] %}
 {% set n = t.lanes %}
@@ -10,24 +10,24 @@ import nibe_gpu::geom::box::{Box_{{ t.name }}, box_empty_{{ t.name }}, box_inter
 
 // Returns a sample box from (0, 3) to (4, 8) in 2D, or from
 // (0, 3, 5) to (4, 8, 9) in 3D.
-fn sample_{{ t.name }}() -> Box_{{ t.name }} {
-    return Box_{{ t.name }}({{ literal(t, [0, 3, 5][:n]) }}, {{ literal(t, [4, 8, 9][:n]) }});
+fn sample_{{ t.name }}() -> Box_{{ t.dim }}_{{ t.scalar }} {
+    return Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [0, 3, 5][:n]) }}, {{ literal(t, [4, 8, 9][:n]) }});
 }
 
 // Check the shared region and the case where one box's high coordinate
 // equals the other's low coordinate. That intersection has zero thickness
 // for float boxes and one cell of thickness for integer boxes.
 @expects(vec4<bool>(true))
-fn test_box_intersection_overlap_and_touch_{{ t.name }}() -> vec4<bool> {
-    let other = Box_{{ t.name }}({{ literal(t, [2, 1, 6][:n]) }}, {{ literal(t, [7, 5, 12][:n]) }});
-    let overlap = box_intersection_{{ t.name }}(sample_{{ t.name }}(), other);
-    let face = Box_{{ t.name }}({{ literal(t, [4, 0, 0][:n]) }}, {{ literal(t, [6, 20, 20][:n]) }});
-    let flat = box_intersection_{{ t.name }}(face, sample_{{ t.name }}());
+fn test_box_intersection_overlap_and_touch_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    let other = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [2, 1, 6][:n]) }}, {{ literal(t, [7, 5, 12][:n]) }});
+    let overlap = box_intersection_{{ t.dim }}_{{ t.scalar }}(sample_{{ t.name }}(), other);
+    let face = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [4, 0, 0][:n]) }}, {{ literal(t, [6, 20, 20][:n]) }});
+    let flat = box_intersection_{{ t.dim }}_{{ t.scalar }}(face, sample_{{ t.name }}());
     return vec4(
         all(overlap.low == {{ literal(t, [2, 3, 6][:n]) }}),
         all(overlap.high == {{ literal(t, [4, 5, 9][:n]) }}),
         all(flat.low == {{ literal(t, [4, 3, 5][:n]) }}),
-        all(flat.high == {{ literal(t, [4, 8, 9][:n]) }}) && !box_is_empty_{{ t.name }}(flat),
+        all(flat.high == {{ literal(t, [4, 8, 9][:n]) }}) && !box_is_empty_{{ t.dim }}_{{ t.scalar }}(flat),
     );
 }
 
@@ -35,25 +35,25 @@ fn test_box_intersection_overlap_and_touch_{{ t.name }}() -> vec4<bool> {
 // argument order. An empty input also makes the result empty, even when only
 // one axis has `low` greater than `high`.
 @expects(vec4<bool>(true))
-fn test_box_intersection_empty_{{ t.name }}() -> vec4<bool> {
-    let everything = Box_{{ t.name }}({{ lowest }}, {{ highest }});
-    let apart = Box_{{ t.name }}({{ literal(t, [5, 0, 0][:n]) }}, {{ literal(t, [6, 20, 20][:n]) }});
-    let inverted = Box_{{ t.name }}({{ literal(t, [1, 9, 1][:n]) }}, {{ literal(t, [5, 2, 5][:n]) }});
+fn test_box_intersection_empty_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    let everything = Box_{{ t.dim }}_{{ t.scalar }}({{ lowest }}, {{ highest }});
+    let apart = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [5, 0, 0][:n]) }}, {{ literal(t, [6, 20, 20][:n]) }});
+    let inverted = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [1, 9, 1][:n]) }}, {{ literal(t, [5, 2, 5][:n]) }});
     return vec4(
-        box_is_empty_{{ t.name }}(box_intersection_{{ t.name }}(sample_{{ t.name }}(), apart)),
-        box_is_empty_{{ t.name }}(box_intersection_{{ t.name }}(apart, sample_{{ t.name }}())),
-        box_is_empty_{{ t.name }}(box_intersection_{{ t.name }}(box_empty_{{ t.name }}(), everything)),
-        box_is_empty_{{ t.name }}(box_intersection_{{ t.name }}(everything, inverted)),
+        box_is_empty_{{ t.dim }}_{{ t.scalar }}(box_intersection_{{ t.dim }}_{{ t.scalar }}(sample_{{ t.name }}(), apart)),
+        box_is_empty_{{ t.dim }}_{{ t.scalar }}(box_intersection_{{ t.dim }}_{{ t.scalar }}(apart, sample_{{ t.name }}())),
+        box_is_empty_{{ t.dim }}_{{ t.scalar }}(box_intersection_{{ t.dim }}_{{ t.scalar }}(box_empty_{{ t.dim }}_{{ t.scalar }}(), everything)),
+        box_is_empty_{{ t.dim }}_{{ t.scalar }}(box_intersection_{{ t.dim }}_{{ t.scalar }}(everything, inverted)),
     );
 }
 
 // Intersecting with a box that spans the type's coordinate range preserves
 // the other box, including when both boxes span that full range.
 @expects(vec4<bool>(true))
-fn test_box_intersection_full_range_{{ t.name }}() -> vec4<bool> {
-    let everything = Box_{{ t.name }}({{ lowest }}, {{ highest }});
-    let same = box_intersection_{{ t.name }}(everything, everything);
-    let clipped = box_intersection_{{ t.name }}(everything, sample_{{ t.name }}());
+fn test_box_intersection_full_range_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    let everything = Box_{{ t.dim }}_{{ t.scalar }}({{ lowest }}, {{ highest }});
+    let same = box_intersection_{{ t.dim }}_{{ t.scalar }}(everything, everything);
+    let clipped = box_intersection_{{ t.dim }}_{{ t.scalar }}(everything, sample_{{ t.name }}());
     return vec4(
         all(same.low == {{ lowest }}),
         all(same.high == {{ highest }}),

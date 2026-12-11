@@ -1,4 +1,4 @@
-import nibe_gpu::geom::triangle::{triangle_corner_angle_vec3f, triangle_corner_cotangent_vec3f};
+import nibe_gpu::geom::triangle::{triangle_corner_angle_3d, triangle_corner_cotangent_3d};
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32};
 
 // Angle tolerances follow the documented bound: 4096 ULP of the distance to the
@@ -33,9 +33,9 @@ const right_c = vec3f(1.0, 6.0, 3.0);
 @expects(vec3<bool>(true))
 fn test_triangle_corner_angle_right_vec3f() -> vec3<bool> {
     return vec3(
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(right_a, right_b, right_c), 1.5707963267948966, at_axis_tol),
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(right_b, right_c, right_a), 0.9272952180016123, wide_tol),
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(right_c, right_a, right_b), 0.6435011087932844, wide_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(right_a, right_b, right_c), 1.5707963267948966, at_axis_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(right_b, right_c, right_a), 0.9272952180016123, wide_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(right_c, right_a, right_b), 0.6435011087932844, wide_tol),
     );
 }
 
@@ -46,16 +46,16 @@ fn test_triangle_corner_angle_needle_vec3f() -> vec2<bool> {
     let corner = vec3f(5.0, -3.0, 2.0);
     let p = vec3f(6.0, -3.0, 2.0);
     return vec2(
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(corner, p, vec3f(6.0, -2.999755859375, 2.0)), 0.00024414062014936177, small_tol),
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(corner, p, vec3f(4.0, -2.9990234375, 2.0)), 3.1406160914002337, near_pi_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(corner, p, vec3f(6.0, -2.999755859375, 2.0)), 0.00024414062014936177, small_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(corner, p, vec3f(4.0, -2.9990234375, 2.0)), 3.1406160914002337, near_pi_tol),
     );
 }
 
 @expects(vec2f(0.0))
 fn test_triangle_corner_angle_coincident_vec3f() -> vec2f {
     return vec2f(
-        triangle_corner_angle_vec3f(right_a, right_a, right_c),
-        triangle_corner_angle_vec3f(right_b, right_c, right_b),
+        triangle_corner_angle_3d(right_a, right_a, right_c),
+        triangle_corner_angle_3d(right_b, right_c, right_b),
     );
 }
 
@@ -65,9 +65,9 @@ fn test_triangle_corner_angle_coincident_vec3f() -> vec2f {
 fn test_triangle_corner_cotangent_right_vec3f() -> vec3<bool> {
     // cot(pi/2) = 0, cot(acos(0.6)) = 0.6 / 0.8, cot(acos(0.8)) = 0.8 / 0.6.
     return vec3(
-        triangle_corner_cotangent_vec3f(right_a, right_b, right_c) == 0.0,
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(right_b, right_c, right_a), 0.75, cot_tol),
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(right_c, right_a, right_b), 1.3333333333333333, cot_tol),
+        triangle_corner_cotangent_3d(right_a, right_b, right_c) == 0.0,
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(right_b, right_c, right_a), 0.75, cot_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(right_c, right_a, right_b), 1.3333333333333333, cot_tol),
     );
 }
 
@@ -78,8 +78,8 @@ fn test_triangle_corner_cotangent_tilted_and_obtuse_vec3f() -> vec2<bool> {
     // dot product of -1 and a cross product of length 2.
     let corner = vec3f(5.0, -3.0, 2.0);
     return vec2(
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(vec3f(2.0, 7.0, 2.0), vec3f(-1.0, 5.0, 2.0), vec3f(-13.0, 23.0, 15.0)), 0.14285714285714285, cot_tol),
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(corner, vec3f(6.0, -3.0, 2.0), vec3f(4.0, -1.0, 2.0)), -0.5, cot_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(vec3f(2.0, 7.0, 2.0), vec3f(-1.0, 5.0, 2.0), vec3f(-13.0, 23.0, 15.0)), 0.14285714285714285, cot_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(corner, vec3f(6.0, -3.0, 2.0), vec3f(4.0, -1.0, 2.0)), -0.5, cot_tol),
     );
 }
 
@@ -92,8 +92,8 @@ fn test_triangle_corner_cotangent_scale_vec3f() -> vec2<bool> {
     let big = 268435456.0;
     let tiny = 0.00000095367431640625;
     return vec2(
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(vec3f(3.0 * big, 0.0, 0.0), vec3f(0.0), vec3f(0.0, 4.0 * big, 0.0)), 0.75, cot_tol),
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(vec3f(3.0 * tiny, 0.0, 0.0), vec3f(0.0), vec3f(0.0, 4.0 * tiny, 0.0)), 0.75, cot_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(vec3f(3.0 * big, 0.0, 0.0), vec3f(0.0), vec3f(0.0, 4.0 * big, 0.0)), 0.75, cot_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(vec3f(3.0 * tiny, 0.0, 0.0), vec3f(0.0), vec3f(0.0, 4.0 * tiny, 0.0)), 0.75, cot_tol),
     );
 }
 
@@ -108,11 +108,11 @@ fn test_triangle_corner_small_components_vec3f() -> vec4<bool> {
     let diagonal = vec3f(1048576.0, 1048576.0, 0.0);
     let tiny = vec3f(3.3881317890172014e-21, 0.0, 0.0);
     let huge = vec3f(2147483648.0, 2147483648.0, 0.0);
-    let angle = triangle_corner_angle_vec3f(o, tiny, huge);
-    let cotangent = triangle_corner_cotangent_vec3f(o, tiny, huge);
+    let angle = triangle_corner_angle_3d(o, tiny, huge);
+    let cotangent = triangle_corner_cotangent_3d(o, tiny, huge);
     return vec4(
-        approx_eq_abs_f32(triangle_corner_angle_vec3f(o, small, diagonal), 0.7853981633974483, wide_tol),
-        approx_eq_rel_f32(triangle_corner_cotangent_vec3f(o, small, diagonal), 1.0, cot_tol),
+        approx_eq_abs_f32(triangle_corner_angle_3d(o, small, diagonal), 0.7853981633974483, wide_tol),
+        approx_eq_rel_f32(triangle_corner_cotangent_3d(o, small, diagonal), 1.0, cot_tol),
         approx_eq_abs_f32(angle, 0.7853981633974483, wide_tol) || approx_eq_abs_f32(angle, 0.0, at_axis_tol),
         approx_eq_rel_f32(cotangent, 1.0, cot_tol) || cotangent == 0.0,
     );
@@ -126,8 +126,8 @@ fn test_triangle_corner_cotangent_degenerate_vec3f() -> vec3f {
     let b = vec3f(2.0, 3.0, 4.0);
     let c = vec3f(3.0, 5.0, 7.0);
     return vec3f(
-        triangle_corner_cotangent_vec3f(b, a, c),
-        triangle_corner_cotangent_vec3f(a, b, c),
-        triangle_corner_cotangent_vec3f(a, a, c),
+        triangle_corner_cotangent_3d(b, a, c),
+        triangle_corner_cotangent_3d(a, b, c),
+        triangle_corner_cotangent_3d(a, a, c),
     );
 }

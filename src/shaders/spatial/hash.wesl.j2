@@ -78,7 +78,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// device gives the same result. Changing one coordinate always changes the
 /// hash, but distinct cells can still share a hash.
 ///
-{{ variant("cell_hash", type=s) }}
+{{ variant("cell_hash", dim=s.dim) }}
 @must_use
 public fn cell_hash_{{ lanes }}d(cell: {{ s.wgsl }}) -> u32 {
     return hash_{{ u.name }}(bitcast<{{ u.wgsl }}>(cell));
@@ -96,7 +96,7 @@ public fn cell_hash_{{ lanes }}d(cell: {{ s.wgsl }}) -> u32 {
 ///
 /// Requires `bucket_count` of at least `1`.
 ///
-{{ variant("cell_bucket", type=s) }}
+{{ variant("cell_bucket", dim=s.dim) }}
 @must_use
 public fn cell_bucket_{{ lanes }}d(cell: {{ s.wgsl }}, bucket_count: u32) -> u32 {
     // The high word of hash * bucket_count is below bucket_count.

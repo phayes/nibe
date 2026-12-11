@@ -314,11 +314,11 @@
 //! too expensive. Clearing the old table alone would discard its live keys.
 //!
 //! By default, operations hash keys with
-//! [`lowbias32_u32`](nibe_gpu::hash::integer::lowbias32_u32) from
+//! [`lowbias32`](nibe_gpu::hash::integer::lowbias32) from
 //! `nibe_gpu::hash::integer`. Each `_hashed` variant accepts a hash you supply
 //! alongside the original key. Use the same hash for a given key in every
 //! insert, lookup, and erase. Mix default and `_hashed` calls only when the
-//! supplied hash equals `lowbias32_u32(key)`.
+//! supplied hash equals `lowbias32(key)`.
 //!
 //! The low bits of the hash select the first entry: `hash & (capacity - 1u)`.
 //! Collisions advance one entry at a time, wrapping to entry zero. If the host
@@ -337,7 +337,7 @@ import nibe_gpu::collections::hash_probe::{
     probe_first,
     probe_next
 };
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 /// Buffer offset, entry capacity, and entry size of a hash table stored in
 /// `u32` words. Defines the region occupied by the table, allowing several
@@ -398,7 +398,7 @@ public const hash_map_missing: u32 = 0xffffffffu;
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
 /// returns its entry. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see
 /// [`hash_map_insert_if_absent_hashed`] to pass your own.
 ///
@@ -419,7 +419,7 @@ public fn hash_map_insert_if_absent(
     map: RawDeviceHashMap,
     key: u32,
 ) -> RawDeviceHashMapInsert {
-    return hash_map_insert_if_absent_hashed(buffer, map, key, lowbias32_u32(key));
+    return hash_map_insert_if_absent_hashed(buffer, map, key, lowbias32(key));
 }
 
 /// Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
@@ -466,7 +466,7 @@ public fn hash_map_insert_if_absent_hashed(
 
 /// Adds `key` to the table `map` in `buffer` unless it is already there, and
 /// returns its entry, reusing an erased entry where it can. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see [`hash_map_insert_exclusive_hashed`]
 /// to pass your own.
 ///
@@ -489,7 +489,7 @@ public fn hash_map_insert_exclusive(
     map: RawDeviceHashMap,
     key: u32,
 ) -> RawDeviceHashMapInsert {
-    return hash_map_insert_exclusive_hashed(buffer, map, key, lowbias32_u32(key));
+    return hash_map_insert_exclusive_hashed(buffer, map, key, lowbias32(key));
 }
 
 /// Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
@@ -560,7 +560,7 @@ public fn hash_map_insert_exclusive_hashed(
 
 /// Returns the buffer index of the key word of `key`'s entry in the table
 /// `map` in `buffer`, or [`hash_map_missing`] if the key isn't there. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see [`hash_map_find_hashed`] to pass your
 /// own.
 ///
@@ -579,7 +579,7 @@ public fn hash_map_find(
     map: RawDeviceHashMap,
     key: u32,
 ) -> u32 {
-    return hash_map_find_hashed(buffer, map, key, lowbias32_u32(key));
+    return hash_map_find_hashed(buffer, map, key, lowbias32(key));
 }
 
 /// Returns the buffer index of the key word of `key`'s entry, whose hash is
@@ -611,7 +611,7 @@ public fn hash_map_find_hashed(
 }
 
 /// Returns true if `key` is in the table `map` in `buffer`. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see [`hash_map_contains_hashed`] to pass
 /// your own.
 ///
@@ -629,7 +629,7 @@ public fn hash_map_contains(
     map: RawDeviceHashMap,
     key: u32,
 ) -> bool {
-    return hash_map_find_hashed(buffer, map, key, lowbias32_u32(key)) != hash_map_missing;
+    return hash_map_find_hashed(buffer, map, key, lowbias32(key)) != hash_map_missing;
 }
 
 /// Returns true if `key`, whose hash is `hash`, is in the table `map` in
@@ -650,7 +650,7 @@ public fn hash_map_contains_hashed(
 /// Removes `key` from the table `map` in `buffer`, sets each of its entry's
 /// value words to `default_value`, and returns the entry's key word index.
 /// Returns [`hash_map_missing`] if the key isn't there. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see [`hash_map_erase_hashed`] to pass your
 /// own.
 ///
@@ -670,7 +670,7 @@ public fn hash_map_erase(
     key: u32,
     default_value: u32,
 ) -> u32 {
-    return hash_map_erase_hashed(buffer, map, key, lowbias32_u32(key), default_value);
+    return hash_map_erase_hashed(buffer, map, key, lowbias32(key), default_value);
 }
 
 /// Removes `key`, whose hash is `hash`, from the table `map` in `buffer`, sets
@@ -750,7 +750,7 @@ public fn hash_map_clear(
 /// Returns the buffer index of the key word of `key`'s entry in the table
 /// `map` in a read-only `buffer`, or [`hash_map_missing`] if the key isn't
 /// there. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the hash;
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the hash;
 /// see
 /// [`hash_map_find_read_only_hashed`] to pass your own.
 ///
@@ -768,7 +768,7 @@ public fn hash_map_find_read_only(
     map: RawDeviceHashMap,
     key: u32,
 ) -> u32 {
-    return hash_map_find_read_only_hashed(buffer, map, key, lowbias32_u32(key));
+    return hash_map_find_read_only_hashed(buffer, map, key, lowbias32(key));
 }
 
 /// Returns the buffer index of the key word of `key`'s entry, whose hash is

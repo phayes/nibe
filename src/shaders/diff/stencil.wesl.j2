@@ -85,7 +85,7 @@
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_gradient", type="vec2f") }}
+{{ variant("central_gradient", dim="2d") }}
 @must_use
 public fn central_gradient_2d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, spacing: vec2f) -> vec2f {
     return (vec2f(x_plus, y_plus) - vec2f(x_minus, y_minus)) / (2.0 * spacing);
@@ -97,7 +97,7 @@ public fn central_gradient_2d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_gradient", type="vec3f") }}
+{{ variant("central_gradient", dim="3d") }}
 @must_use
 public fn central_gradient_3d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, z_minus: f32, z_plus: f32, spacing: vec3f) -> vec3f {
     return (vec3f(x_plus, y_plus, z_plus) - vec3f(x_minus, y_minus, z_minus)) / (2.0 * spacing);
@@ -112,7 +112,7 @@ public fn central_gradient_3d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f
 /// Each axis's term, and their sum, must stay finite. Dividing by `spacing²`
 /// can overflow when the spacing is tiny and the samples differ greatly.
 ///
-{{ variant("central_laplacian", type="vec2f") }}
+{{ variant("central_laplacian", dim="2d") }}
 @must_use
 public fn central_laplacian_2d(centre: f32, x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, spacing: vec2f) -> f32 {
     // Differences from the centre cancel exactly when samples are close.
@@ -131,7 +131,7 @@ public fn central_laplacian_2d(centre: f32, x_minus: f32, x_plus: f32, y_minus: 
 /// Each axis's term, and their sum, must stay finite. Dividing by `spacing²`
 /// can overflow when the spacing is tiny and the samples differ greatly.
 ///
-{{ variant("central_laplacian", type="vec3f") }}
+{{ variant("central_laplacian", dim="3d") }}
 @must_use
 public fn central_laplacian_3d(centre: f32, x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, z_minus: f32, z_plus: f32, spacing: vec3f) -> f32 {
     // Differences from the centre cancel exactly when samples are close.
@@ -149,7 +149,7 @@ public fn central_laplacian_3d(centre: f32, x_minus: f32, x_plus: f32, y_minus: 
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_divergence", type="vec2f") }}
+{{ variant("central_divergence", dim="2d") }}
 @must_use
 public fn central_divergence_2d(x_minus: vec2f, x_plus: vec2f, y_minus: vec2f, y_plus: vec2f, spacing: vec2f) -> f32 {
     let d = (vec2f(x_plus.x, y_plus.y) - vec2f(x_minus.x, y_minus.y)) / (2.0 * spacing);
@@ -164,7 +164,7 @@ public fn central_divergence_2d(x_minus: vec2f, x_plus: vec2f, y_minus: vec2f, y
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_divergence", type="vec3f") }}
+{{ variant("central_divergence", dim="3d") }}
 @must_use
 public fn central_divergence_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y_plus: vec3f, z_minus: vec3f, z_plus: vec3f, spacing: vec3f) -> f32 {
     let d = (vec3f(x_plus.x, y_plus.y, z_plus.z) - vec3f(x_minus.x, y_minus.y, z_minus.z)) / (2.0 * spacing);
@@ -179,7 +179,7 @@ public fn central_divergence_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_curl", type="vec2f") }}
+{{ variant("central_curl", dim="2d") }}
 @must_use
 public fn central_curl_2d(x_minus: vec2f, x_plus: vec2f, y_minus: vec2f, y_plus: vec2f, spacing: vec2f) -> f32 {
     // Derivatives of the whole field along each axis.
@@ -194,7 +194,7 @@ public fn central_curl_2d(x_minus: vec2f, x_plus: vec2f, y_minus: vec2f, y_plus:
 ///
 /// Every component of `spacing` must be positive.
 ///
-{{ variant("central_curl", type="vec3f") }}
+{{ variant("central_curl", dim="3d") }}
 @must_use
 public fn central_curl_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y_plus: vec3f, z_minus: vec3f, z_plus: vec3f, spacing: vec3f) -> vec3f {
     // Derivatives of the whole field along each axis.

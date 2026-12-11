@@ -15,7 +15,7 @@
 // can't call them; `tests/shaders/sdf_draw_fragment.wesl` compiles them.
 
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
-import nibe_gpu::sdf::draw::{sdf_fill_coverage_f32, sdf_stroke_coverage_f32};
+import nibe_gpu::sdf::draw::{sdf_fill_coverage, sdf_stroke_coverage};
 
 // Returns whether `value` is between `low` and `high`, inclusive. It compares
 // order-preserving integer keys from `encode_ordered`, so the comparison itself
@@ -38,10 +38,10 @@ const tol = 0.000001;
 @expects(vec4f(1.0, 1.0, 0.0, 0.0))
 fn test_sdf_fill_coverage_beyond_edge_f32() -> vec4f {
     return vec4f(
-            sdf_fill_coverage_f32(-10.0, 4.0),
-            sdf_fill_coverage_f32(-2.0, 4.0),
-            sdf_fill_coverage_f32(2.0, 4.0),
-            sdf_fill_coverage_f32(10.0, 4.0),
+            sdf_fill_coverage(-10.0, 4.0),
+            sdf_fill_coverage(-2.0, 4.0),
+            sdf_fill_coverage(2.0, 4.0),
+            sdf_fill_coverage(10.0, 4.0),
         );
 }
 
@@ -49,9 +49,9 @@ fn test_sdf_fill_coverage_beyond_edge_f32() -> vec4f {
 @expects(vec3<bool>(true))
 fn test_sdf_fill_coverage_edge_f32() -> vec3<bool> {
     return vec3(
-            near(sdf_fill_coverage_f32(-1.0, 4.0), 0.84375, tol),
-            near(sdf_fill_coverage_f32(0.0, 4.0), 0.5, tol),
-            near(sdf_fill_coverage_f32(1.0, 4.0), 0.15625, tol),
+            near(sdf_fill_coverage(-1.0, 4.0), 0.84375, tol),
+            near(sdf_fill_coverage(0.0, 4.0), 0.5, tol),
+            near(sdf_fill_coverage(1.0, 4.0), 0.15625, tol),
         );
 }
 
@@ -60,9 +60,9 @@ fn test_sdf_fill_coverage_edge_f32() -> vec3<bool> {
 @expects(vec3<bool>(true))
 fn test_sdf_fill_coverage_scales_with_smoothing_f32() -> vec3<bool> {
     return vec3(
-            sdf_fill_coverage_f32(0.25, 0.5) == 0.0,
-            sdf_fill_coverage_f32(-0.25, 0.5) == 1.0,
-            near(sdf_fill_coverage_f32(-0.125, 0.5), 0.84375, tol),
+            sdf_fill_coverage(0.25, 0.5) == 0.0,
+            sdf_fill_coverage(-0.25, 0.5) == 1.0,
+            near(sdf_fill_coverage(-0.125, 0.5), 0.84375, tol),
         );
 }
 
@@ -73,10 +73,10 @@ fn test_sdf_fill_coverage_scales_with_smoothing_f32() -> vec3<bool> {
 @expects(vec4<bool>(true))
 fn test_sdf_fill_coverage_symmetric_f32() -> vec4<bool> {
     return vec4(
-            near(sdf_fill_coverage_f32(0.3, 4.0) + sdf_fill_coverage_f32(-0.3, 4.0), 1.0, tol),
-            near(sdf_fill_coverage_f32(1.7, 4.0) + sdf_fill_coverage_f32(-1.7, 4.0), 1.0, tol),
-            near(sdf_fill_coverage_f32(0.01, 0.1) + sdf_fill_coverage_f32(-0.01, 0.1), 1.0, tol),
-            near(sdf_fill_coverage_f32(0.049, 0.1) + sdf_fill_coverage_f32(-0.049, 0.1), 1.0, tol),
+            near(sdf_fill_coverage(0.3, 4.0) + sdf_fill_coverage(-0.3, 4.0), 1.0, tol),
+            near(sdf_fill_coverage(1.7, 4.0) + sdf_fill_coverage(-1.7, 4.0), 1.0, tol),
+            near(sdf_fill_coverage(0.01, 0.1) + sdf_fill_coverage(-0.01, 0.1), 1.0, tol),
+            near(sdf_fill_coverage(0.049, 0.1) + sdf_fill_coverage(-0.049, 0.1), 1.0, tol),
         );
 }
 
@@ -86,12 +86,12 @@ fn test_sdf_fill_coverage_symmetric_f32() -> vec4<bool> {
 @expects(array<f32, 6>(1.0, 1.0, 1.0, 0.0, 0.0, 0.0))
 fn test_sdf_stroke_coverage_beyond_edges_f32() -> array<f32, 6> {
     return array<f32, 6>(
-            sdf_stroke_coverage_f32(0.0, 3.0, 4.0),
-            sdf_stroke_coverage_f32(1.0, 3.0, 4.0),
-            sdf_stroke_coverage_f32(-1.0, 3.0, 4.0),
-            sdf_stroke_coverage_f32(5.0, 3.0, 4.0),
-            sdf_stroke_coverage_f32(-5.0, 3.0, 4.0),
-            sdf_stroke_coverage_f32(20.0, 3.0, 4.0),
+            sdf_stroke_coverage(0.0, 3.0, 4.0),
+            sdf_stroke_coverage(1.0, 3.0, 4.0),
+            sdf_stroke_coverage(-1.0, 3.0, 4.0),
+            sdf_stroke_coverage(5.0, 3.0, 4.0),
+            sdf_stroke_coverage(-5.0, 3.0, 4.0),
+            sdf_stroke_coverage(20.0, 3.0, 4.0),
         );
 }
 
@@ -100,12 +100,12 @@ fn test_sdf_stroke_coverage_beyond_edges_f32() -> array<f32, 6> {
 @expects(array<bool, 6>(true, true, true, true, true, true))
 fn test_sdf_stroke_coverage_edges_f32() -> array<bool, 6> {
     return array<bool, 6>(
-            near(sdf_stroke_coverage_f32(2.0, 3.0, 4.0), 0.84375, tol),
-            near(sdf_stroke_coverage_f32(3.0, 3.0, 4.0), 0.5, tol),
-            near(sdf_stroke_coverage_f32(4.0, 3.0, 4.0), 0.15625, tol),
-            near(sdf_stroke_coverage_f32(-2.0, 3.0, 4.0), 0.84375, tol),
-            near(sdf_stroke_coverage_f32(-3.0, 3.0, 4.0), 0.5, tol),
-            near(sdf_stroke_coverage_f32(-4.0, 3.0, 4.0), 0.15625, tol),
+            near(sdf_stroke_coverage(2.0, 3.0, 4.0), 0.84375, tol),
+            near(sdf_stroke_coverage(3.0, 3.0, 4.0), 0.5, tol),
+            near(sdf_stroke_coverage(4.0, 3.0, 4.0), 0.15625, tol),
+            near(sdf_stroke_coverage(-2.0, 3.0, 4.0), 0.84375, tol),
+            near(sdf_stroke_coverage(-3.0, 3.0, 4.0), 0.5, tol),
+            near(sdf_stroke_coverage(-4.0, 3.0, 4.0), 0.15625, tol),
         );
 }
 
@@ -113,9 +113,9 @@ fn test_sdf_stroke_coverage_edges_f32() -> array<bool, 6> {
 @expects(vec3f(0.0))
 fn test_sdf_stroke_coverage_zero_width_f32() -> vec3f {
     return vec3f(
-            sdf_stroke_coverage_f32(0.0, 0.0, 4.0),
-            sdf_stroke_coverage_f32(1.0, 0.0, 4.0),
-            sdf_stroke_coverage_f32(-1.0, 0.0, 4.0),
+            sdf_stroke_coverage(0.0, 0.0, 4.0),
+            sdf_stroke_coverage(1.0, 0.0, 4.0),
+            sdf_stroke_coverage(-1.0, 0.0, 4.0),
         );
 }
 
@@ -128,7 +128,7 @@ fn test_sdf_stroke_coverage_thin_line_nonnegative_f32() -> bool {
     for(var i = 0u; i < 4096u; i++) {
         let distance = (f32(i) / 4096.0 - 0.5) * 3.9;
         let half_width = bitcast<f32>(0x33000000u + (i % 64u));
-        lowest = min(lowest, sdf_stroke_coverage_f32(distance, half_width, 4.0));
+        lowest = min(lowest, sdf_stroke_coverage(distance, half_width, 4.0));
     }
     return lowest >= 0.0;
 }
@@ -141,8 +141,8 @@ fn test_sdf_stroke_coverage_thin_line_nonnegative_f32() -> bool {
 @expects(vec3<bool>(true))
 fn test_sdf_stroke_coverage_thin_line_f32() -> vec3<bool> {
     return vec3(
-            near(sdf_stroke_coverage_f32(0.0, 1.0, 4.0), 0.6875, tol),
-            near(sdf_stroke_coverage_f32(-1.0, 1.0, 4.0), 0.5, tol),
-            near(sdf_stroke_coverage_f32(2.0, 1.0, 4.0), 0.15625, tol),
+            near(sdf_stroke_coverage(0.0, 1.0, 4.0), 0.6875, tol),
+            near(sdf_stroke_coverage(-1.0, 1.0, 4.0), 0.5, tol),
+            near(sdf_stroke_coverage(2.0, 1.0, 4.0), 0.15625, tol),
         );
 }

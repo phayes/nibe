@@ -711,6 +711,54 @@ public const first = 1u;
 }
 
 #[test]
+fn dimension_families_render_dim_panels_in_dimension_order() {
+    let repo = fixture(
+        "/// Shared description.\n/// @family cell_64\n/// @variant dim=3d\n\
+         public fn cell_3d_64(point: vec3f) -> vec3u { return vec3u(point); }\n\
+         /// Shared description.\n/// @family cell_64\n/// @variant dim=2d\n\
+         public fn cell_2d_64(point: vec2f) -> vec2u { return vec2u(point); }",
+    );
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    assert!(page.contains("data-family=\"cell_64\" data-axes=\"dim\""));
+    assert!(page.contains(
+        "<div class=\"nibe-variant\" id=\"math-example--fn-cell_2d_64\" data-dim=\"2d\" \
+         data-qualified-name=\"nibe_gpu::math::example::cell_2d_64\">"
+    ));
+    assert!(page.find("data-dim=\"2d\"").unwrap() < page.find("data-dim=\"3d\"").unwrap());
+    assert!(!page.contains("data-type"));
+    assert_eq!(page.matches("Shared description.").count(), 1);
+}
+
+#[test]
+fn two_axis_families_render_both_values_in_dimension_then_type_order() {
+    let version = |dim: &str, ty: &str| {
+        format!(
+            "/// Shared description.\n/// @family Cell\n/// @variant dim={dim} type={ty}\n\
+             public struct Cell_{dim}_{ty} {{ low: {ty} }}\n"
+        )
+    };
+    // Declared out of order: by type first, and 3D before 2D.
+    let source = [("3d", "u32"), ("2d", "u32"), ("3d", "f32"), ("2d", "f32")]
+        .map(|(dim, ty)| version(dim, ty))
+        .concat();
+    let repo = fixture(&source);
+    success(run(repo.path(), "doc"));
+    let page = fs::read_to_string(repo.path().join("docs/lib/math.md")).unwrap();
+    assert!(page.contains("data-family=\"Cell\" data-axes=\"dim type\""));
+    assert!(page.contains(
+        "<div class=\"nibe-variant\" id=\"math-example--struct-cell_3d_u32\" \
+         data-dim=\"3d\" data-type=\"u32\" \
+         data-qualified-name=\"nibe_gpu::math::example::Cell_3d_u32\">"
+    ));
+    let order: Vec<_> = ["Cell_2d_f32", "Cell_2d_u32", "Cell_3d_f32", "Cell_3d_u32"]
+        .map(|name| page.find(&format!("example::{name}\">")).unwrap())
+        .into();
+    assert!(order.is_sorted(), "{order:?}");
+    assert_eq!(page.matches("Shared description.").count(), 1);
+}
+
+#[test]
 fn family_conflicts_name_the_module_and_both_declarations() {
     let repo = fixture("public fn alpha() {}");
     let other = repo.path().join("src/shaders/math/other.wesl.j2");
@@ -732,8 +780,71 @@ fn family_conflicts_name_the_module_and_both_declarations() {
         ),
         (
             "public fn sample() {}\n/// @family sample\n/// @variant type=u32\npublic fn f() {}",
-            "math/example: family sample mixes typed and untyped variants: \
+            "math/example: family sample mixes untagged and type variants: \
              functions sample and f",
+        ),
+        (
+            "/// @family sample\n/// @variant type=vec2f\npublic fn f() {}\n\
+             /// @family sample\n/// @variant dim=3d\npublic fn g() {}",
+            "math/example: family sample mixes type and dim variants: functions f and g",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=2d\npublic fn f() {}\n\
+             /// @family sample\n/// @variant dim=2d\npublic fn g() {}",
+            "math/example: functions f and g are both the 2d variant of family sample",
+        ),
+        (
+            "/// @family sample\n/// @variant type=u32\npublic fn sample_u32() {}",
+            "math/example: function sample_u32 is the only version of family sample; \
+             remove its @family and @variant tags and name it without `_u32`",
+        ),
+        (
+            "/// @family sample\n/// @variant type=u32\npublic fn sample_u32() {}\n\
+             /// @family sample\n/// @variant type=i32\npublic fn sample_int() {}",
+            "math/example: function sample_int is the i32 version of family sample, \
+             so its name must contain `_i32`",
+        ),
+        (
+            "/// @family cell\n/// @variant dim=2d\npublic struct Cell_2d { a: u32 }\n\
+             /// @family cell\n/// @variant dim=3d\npublic struct Cell_3dx { a: u32 }",
+            "math/example: struct Cell_3dx is the 3d version of family cell, \
+             so its name must contain `_3d`",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=2d type=f32\npublic fn sample_2d_f32() {}\n\
+             /// @family sample\n/// @variant dim=3d type=f32\npublic fn sample_3d_f32() {}",
+            "math/example: every version of family sample has type f32; tag only \
+             what differs between them and name them without `_f32`",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=2d type=f32\npublic fn sample_2d_f32() {}\n\
+             /// @family sample\n/// @variant dim=2d type=u32\npublic fn sample_2d_u32() {}",
+            "math/example: every version of family sample has dim 2d; tag only \
+             what differs between them and name them without `_2d`",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=2d type=f32\npublic fn sample_2d_f32() {}\n\
+             /// @family sample\n/// @variant dim=3d type=u32\npublic fn sample_3d() {}",
+            "math/example: function sample_3d is the 3d u32 version of family sample, \
+             so its name must contain `_u32`",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=2d type=f32\npublic fn sample_2d_f32() {}\n\
+             /// @family sample\n/// @variant dim=3d\npublic fn sample_3d() {}",
+            "math/example: family sample mixes dim type and dim variants: \
+             functions sample_2d_f32 and sample_3d",
+        ),
+        (
+            "/// @family sample\n/// @variant type=f32 dim=2d\npublic fn f() {}",
+            "f: expected @variant type=NAME, @variant dim=Nd, or @variant dim=Nd type=NAME",
+        ),
+        (
+            "/// @family sample\n/// @variant dim=5d\npublic fn f() {}",
+            "f: unknown variant dimension \"5d\"; use 1d, 2d, 3d or 4d",
+        ),
+        (
+            "/// @family sample\n/// @variant lanes=2\npublic fn f() {}",
+            "f: expected @variant type=NAME, @variant dim=Nd, or @variant dim=Nd type=NAME",
         ),
     ] {
         fs::write(
@@ -968,28 +1079,16 @@ fn identical_names_in_different_modules_link_to_their_own_module() {
 
 #[test]
 fn a_singleton_family_and_its_declaration_are_one_target() {
-    let repo = fixture(
-        r#"/// Pairs with [`single`] and [`typed`].
-public fn single() {}
-/// Only for `u32`.
-{{ variant("typed", type="u32") }}
-public fn typed() {}
-"#,
-    );
+    let repo = fixture("/// Pairs with [`single`].\npublic fn single() {}\n");
     success(run(repo.path(), "doc"));
     let math = page(&repo, "math.md");
-    assert!(math.contains(
-        "Pairs with [`single`](math.md#math-example--fn-single) \
-         and [`typed`](math.md#math-example--fn-typed)."
-    ));
+    assert!(math.contains("Pairs with [`single`](math.md#math-example--fn-single)."));
     // The anchor is at the heading; the panel needs none of its own.
     assert!(math.contains("<div id=\"math-example--fn-single\"></div>\n\n### single\n"));
-    assert!(math.contains("<div id=\"math-example--fn-typed\"></div>\n\n### typed\n"));
     assert!(math.contains(
-        "<div class=\"nibe-variant\" data-type=\"u32\" \
-         data-qualified-name=\"nibe_gpu::math::example::typed\">"
+        "<div class=\"nibe-variant\" data-qualified-name=\"nibe_gpu::math::example::single\">"
     ));
-    assert_eq!(math.matches("id=\"math-example--fn-typed\"").count(), 1);
+    assert_eq!(math.matches("id=\"math-example--fn-single\"").count(), 1);
 }
 
 #[test]
@@ -1097,7 +1196,8 @@ fn broken_links_fail_doc_and_check_and_leave_output_untouched() {
              math/example",
         ),
         (
-            "/// Uses [`sample`].\n{{ variant('sample', type='u32') }}\npublic fn f() {}\n\
+            "/// Uses [`sample`].\n{{ variant('sample', type='u32') }}\npublic fn f_u32() {}\n\
+             {{ variant('sample', type='i32') }}\npublic fn f_i32() {}\n\
              public const sample = 1u;",
             "cannot resolve `sample`: sample is ambiguous in module math/example: \
              it names a constant and a function family",

@@ -8,9 +8,9 @@
 // the slab arithmetic puts the computed entry after the computed exit, or past
 // `t_max` or before `t_min`; only the widening turns those into hits.
 
-import nibe_gpu::geom::box::{Box_vec2f, box_empty_vec2f, box_ray_interval_conservative_vec2f};
+import nibe_gpu::geom::box::{Box_2d_f32, box_empty_2d_f32, box_ray_interval_conservative_2d};
 
-import nibe_gpu::geom::box::{Box_vec3f, box_empty_vec3f, box_ray_interval_conservative_vec3f};
+import nibe_gpu::geom::box::{Box_3d_f32, box_empty_3d_f32, box_ray_interval_conservative_3d};
 
 import nibe_gpu::math::float::comparison::approx_eq_vec2f;
 
@@ -22,16 +22,16 @@ fn encloses(span: vec2f, enter: f32, exit: f32) -> bool {
 }
 
 // 3D box from (1, 2, 3) to (5, 6, 7).
-fn box_3d() -> Box_vec3f {
-    return Box_vec3f(vec3f(1.0, 2.0, 3.0), vec3f(5.0, 6.0, 7.0));
+fn box_3d() -> Box_3d_f32 {
+    return Box_3d_f32(vec3f(1.0, 2.0, 3.0), vec3f(5.0, 6.0, 7.0));
 }
 
 // Rays against `box_3d` with exact intervals. Rows give a test name, origin,
 // direction, t_min, t_max, and the exact entry and exit.
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_along_x() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_along_x() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(-1.0, 4.0, 5.0),
             vec3f(2.0, 0.0, 0.0),
@@ -42,8 +42,8 @@ fn test_box_ray_interval_conservative_vec3f_along_x() -> bool {
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_negative_direction() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_negative_direction() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(10.0, 4.0, 5.0),
             vec3f(-1.0, 0.0, 0.0),
@@ -54,8 +54,8 @@ fn test_box_ray_interval_conservative_vec3f_negative_direction() -> bool {
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_diagonal() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_diagonal() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(0.0, 0.0, 0.0),
             vec3f(1.0, 1.0, 1.0),
@@ -66,8 +66,8 @@ fn test_box_ray_interval_conservative_vec3f_diagonal() -> bool {
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_both_ends_negative() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_both_ends_negative() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(10.0, 4.0, 5.0),
             vec3f(1.0, 0.0, 0.0),
@@ -78,8 +78,8 @@ fn test_box_ray_interval_conservative_vec3f_both_ends_negative() -> bool {
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_starting_inside_negative_t_min() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_starting_inside_negative_t_min() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(3.0, 4.0, 5.0),
             vec3f(1.0, 1.0, 1.0),
@@ -90,8 +90,8 @@ fn test_box_ray_interval_conservative_vec3f_starting_inside_negative_t_min() -> 
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_starting_inside_clipped_by_t_min() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_starting_inside_clipped_by_t_min() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(3.0, 4.0, 5.0),
             vec3f(1.0, 1.0, 1.0),
@@ -102,8 +102,8 @@ fn test_box_ray_interval_conservative_vec3f_starting_inside_clipped_by_t_min() -
 }
 
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_clipped_by_t_max() -> bool {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_clipped_by_t_max() -> bool {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(-1.0, 4.0, 5.0),
             vec3f(2.0, 0.0, 0.0),
@@ -116,8 +116,8 @@ fn test_box_ray_interval_conservative_vec3f_clipped_by_t_max() -> bool {
 // The ends 1/3 and 5/3 are not `f32` values. The nearest `f32` to 1/3 is above
 // it and the nearest to 5/3 is below it, so the result must reach past both.
 @expects(vec3<bool>(true))
-fn test_box_ray_interval_conservative_vec3f_inexact_ends() -> vec3<bool> {
-    let span = box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_inexact_ends() -> vec3<bool> {
+    let span = box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(0.0, 4.0, 5.0),
             vec3f(3.0, 0.0, 0.0),
@@ -136,20 +136,20 @@ fn test_box_ray_interval_conservative_vec3f_inexact_ends() -> vec3<bool> {
 // Rounded to `f32`, the x exit is 1 - 2^-24 and the y entry is 1, so an
 // unwidened test misses.
 @expects(true)
-fn test_box_ray_interval_conservative_vec2f_corner_graze_hits() -> bool {
-    let box = Box_vec2f(vec2f(-1.0, 3.0), vec2f(1.0, 10.0));
+fn test_box_ray_interval_conservative_2d_corner_graze_hits() -> bool {
+    let box = Box_2d_f32(vec2f(-1.0, 3.0), vec2f(1.0, 10.0));
     let origin = vec2f(3.725290298461914e-08, 1.1175870895385742e-07);
-    let span = box_ray_interval_conservative_vec2f(box, origin, vec2f(1.0, 3.0), 0.0, 100.0);
+    let span = box_ray_interval_conservative_2d(box, origin, vec2f(1.0, 3.0), 0.0, 100.0);
     let contains = span.x <= 0.99999994 && 1.0 <= span.y;
     return contains && approx_eq_vec2f(span, vec2f(1.0), 3.814697265625e-06, 0.0);
 }
 
 // The same corner graze in 3D, with the ray inside the z slab throughout.
 @expects(true)
-fn test_box_ray_interval_conservative_vec3f_edge_graze_hits() -> bool {
-    let box = Box_vec3f(vec3f(-1.0, 3.0, -8.0), vec3f(1.0, 10.0, 8.0));
+fn test_box_ray_interval_conservative_3d_edge_graze_hits() -> bool {
+    let box = Box_3d_f32(vec3f(-1.0, 3.0, -8.0), vec3f(1.0, 10.0, 8.0));
     let origin = vec3f(3.725290298461914e-08, 1.1175870895385742e-07, 0.0);
-    let span = box_ray_interval_conservative_vec3f(box, origin, vec3f(1.0, 3.0, 2.0), 0.0, 100.0);
+    let span = box_ray_interval_conservative_3d(box, origin, vec3f(1.0, 3.0, 2.0), 0.0, 100.0);
     let contains = span.x <= 0.99999994 && 1.0 <= span.y;
     return contains && approx_eq_vec2f(span, vec2f(1.0), 3.814697265625e-06, 0.0);
 }
@@ -158,26 +158,26 @@ fn test_box_ray_interval_conservative_vec3f_edge_graze_hits() -> bool {
 // the direction component across it is zero. The boundary counts as inside,
 // so each ray hits along the face, from t = 1 to t = 5.
 @expects(vec4<bool>(true))
-fn test_box_ray_interval_conservative_vec3f_ray_in_face_plane_hits() -> vec4<bool> {
+fn test_box_ray_interval_conservative_3d_ray_in_face_plane_hits() -> vec4<bool> {
     let x = vec3f(1.0, 0.0, 0.0);
     return vec4(
             encloses(
-                box_ray_interval_conservative_vec3f(box_3d(), vec3f(0.0, 6.0, 5.0), x, 0.0, 100.0),
+                box_ray_interval_conservative_3d(box_3d(), vec3f(0.0, 6.0, 5.0), x, 0.0, 100.0),
                 1.0,
                 5.0,
             ),
             encloses(
-                box_ray_interval_conservative_vec3f(box_3d(), vec3f(0.0, 2.0, 5.0), x, 0.0, 100.0),
+                box_ray_interval_conservative_3d(box_3d(), vec3f(0.0, 2.0, 5.0), x, 0.0, 100.0),
                 1.0,
                 5.0,
             ),
             encloses(
-                box_ray_interval_conservative_vec3f(box_3d(), vec3f(0.0, 6.0, 7.0), x, 0.0, 100.0),
+                box_ray_interval_conservative_3d(box_3d(), vec3f(0.0, 6.0, 7.0), x, 0.0, 100.0),
                 1.0,
                 5.0,
             ),
             encloses(
-                box_ray_interval_conservative_vec3f(box_3d(), vec3f(6.0, 2.0, 3.0), -x, 0.0, 100.0),
+                box_ray_interval_conservative_3d(box_3d(), vec3f(6.0, 2.0, 3.0), -x, 0.0, 100.0),
                 1.0,
                 5.0,
             ),
@@ -201,10 +201,10 @@ fn corner_graze_misses_vec2f(exit_x_first: bool, mirror: vec2f) -> u32 {
                 let y_slab = select(vec2f(-1.0, m), vec2f(m, m + 7.0), exit_x_first);
                 let low = vec2f(x_slab.x, y_slab.x) * mirror;
                 let high = vec2f(x_slab.y, y_slab.y) * mirror;
-                let box = Box_vec2f(min(low, high), max(low, high));
+                let box = Box_2d_f32(min(low, high), max(low, high));
                 let origin = vec2f(s, m * s) * mirror;
                 let direction = vec2f(1.0, m) * mirror;
-                let span = box_ray_interval_conservative_vec2f(box, origin, direction, 0.0, 100.0);
+                let span = box_ray_interval_conservative_2d(box, origin, direction, 0.0, 100.0);
                 if !(span.x <= span.y) {
                     misses++;
                 }
@@ -215,7 +215,7 @@ fn corner_graze_misses_vec2f(exit_x_first: bool, mirror: vec2f) -> u32 {
 }
 
 @expects(vec4u(0u))
-fn test_box_ray_interval_conservative_vec2f_corner_graze_sweep_exit_x_first() -> vec4u {
+fn test_box_ray_interval_conservative_2d_corner_graze_sweep_exit_x_first() -> vec4u {
     return vec4u(
             corner_graze_misses_vec2f(true, vec2f(1.0, 1.0)),
             corner_graze_misses_vec2f(true, vec2f(-1.0, 1.0)),
@@ -225,7 +225,7 @@ fn test_box_ray_interval_conservative_vec2f_corner_graze_sweep_exit_x_first() ->
 }
 
 @expects(vec4u(0u))
-fn test_box_ray_interval_conservative_vec2f_corner_graze_sweep_enter_x_last() -> vec4u {
+fn test_box_ray_interval_conservative_2d_corner_graze_sweep_enter_x_last() -> vec4u {
     return vec4u(
             corner_graze_misses_vec2f(false, vec2f(1.0, 1.0)),
             corner_graze_misses_vec2f(false, vec2f(-1.0, 1.0)),
@@ -238,7 +238,7 @@ fn test_box_ray_interval_conservative_vec2f_corner_graze_sweep_enter_x_last() ->
 // inside the z slab. Returns the number of misses for each mirroring of x
 // and y, with the exit-x-first boxes.
 @expects(vec4u(0u))
-fn test_box_ray_interval_conservative_vec3f_edge_graze_sweep() -> vec4u {
+fn test_box_ray_interval_conservative_3d_edge_graze_sweep() -> vec4u {
     var misses = vec4u(0u);
     let mirrors = array(vec2f(1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(-1.0, -1.0));
     for(var i = 0; i < 4; i++) {
@@ -249,16 +249,10 @@ fn test_box_ray_interval_conservative_vec3f_edge_graze_sweep() -> vec4u {
                     let s = ldexp(a, -k);
                     let low = vec3f(-1.0, m, -8.0) * mirror;
                     let high = vec3f(1.0, m + 7.0, 8.0) * mirror;
-                    let box = Box_vec3f(min(low, high), max(low, high));
+                    let box = Box_3d_f32(min(low, high), max(low, high));
                     let origin = vec3f(s, m * s, 0.0) * mirror;
                     let direction = vec3f(1.0, m, 2.0) * mirror;
-                    let span = box_ray_interval_conservative_vec3f(
-                            box,
-                            origin,
-                            direction,
-                            0.0,
-                            100.0,
-                        );
+                    let span = box_ray_interval_conservative_3d(box, origin, direction, 0.0, 100.0);
                     if !(span.x <= span.y) {
                         misses[i]++;
                     }
@@ -273,11 +267,11 @@ fn test_box_ray_interval_conservative_vec3f_edge_graze_sweep() -> vec4u {
 // `f32` 0.9999995827674866, and `t_max` is that same value. The rounded entry
 // is one ULP later, past `t_max`. The result must be a hit ending at `t_max`.
 @expects(vec3<bool>(true))
-fn test_box_ray_interval_conservative_vec2f_touch_at_t_max_hits() -> vec3<bool> {
-    let box = Box_vec2f(vec2f(0.0, 5.0), vec2f(10.0, 20.0));
+fn test_box_ray_interval_conservative_2d_touch_at_t_max_hits() -> vec3<bool> {
+    let box = Box_2d_f32(vec2f(0.0, 5.0), vec2f(10.0, 20.0));
     let origin = vec2f(3.0, 2.086162567138672e-06);
     let t_max = 0.9999995827674866;
-    let span = box_ray_interval_conservative_vec2f(box, origin, vec2f(0.0, 5.0), 0.0, t_max);
+    let span = box_ray_interval_conservative_2d(box, origin, vec2f(0.0, 5.0), 0.0, t_max);
     return vec3(span.x <= t_max, span.y == t_max, span.x >= 0.999997);
 }
 
@@ -286,11 +280,11 @@ fn test_box_ray_interval_conservative_vec2f_touch_at_t_max_hits() -> vec3<bool> 
 // is one ULP earlier, before `t_min`. The result must be a hit starting at
 // `t_min`.
 @expects(vec3<bool>(true))
-fn test_box_ray_interval_conservative_vec2f_touch_at_t_min_hits() -> vec3<bool> {
-    let box = Box_vec2f(vec2f(0.0, -10.0), vec2f(10.0, 10.0));
+fn test_box_ray_interval_conservative_2d_touch_at_t_min_hits() -> vec3<bool> {
+    let box = Box_2d_f32(vec2f(0.0, -10.0), vec2f(10.0, 10.0));
     let origin = vec2f(3.0, 5.960464477539063e-07);
     let t_min = 1.9999998807907104;
-    let span = box_ray_interval_conservative_vec2f(box, origin, vec2f(0.0, 5.0), t_min, 100.0);
+    let span = box_ray_interval_conservative_2d(box, origin, vec2f(0.0, 5.0), t_min, 100.0);
     return vec3(span.x == t_min, span.y >= t_min, span.y <= 2.00001);
 }
 
@@ -298,8 +292,8 @@ fn test_box_ray_interval_conservative_vec2f_touch_at_t_min_hits() -> vec3<bool> 
 // name, origin, direction, t_min and t_max.
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_beside_box() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_beside_box() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(0.0, 0.0, 5.0),
             vec3f(1.0, -1.0, 0.0),
@@ -309,8 +303,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_beside_box() -> vec2f {
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_parallel_outside_slab() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_parallel_outside_slab() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(-1.0, 7.0, 5.0),
             vec3f(1.0, 0.0, 0.0),
@@ -320,8 +314,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_parallel_outside_slab() -> vec2
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_behind_origin() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_behind_origin() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(10.0, 4.0, 5.0),
             vec3f(1.0, 0.0, 0.0),
@@ -331,8 +325,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_behind_origin() -> vec2f {
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_before_t_min() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_before_t_min() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(-1.0, 4.0, 5.0),
             vec3f(2.0, 0.0, 0.0),
@@ -342,8 +336,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_before_t_min() -> vec2f {
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_after_t_max() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_after_t_max() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(-1.0, 4.0, 5.0),
             vec3f(2.0, 0.0, 0.0),
@@ -353,8 +347,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_after_t_max() -> vec2f {
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_inverted_t_range() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_inverted_t_range() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(3.0, 4.0, 5.0),
             vec3f(1.0, 0.0, 0.0),
@@ -364,8 +358,8 @@ fn test_box_ray_interval_conservative_vec3f_miss_inverted_t_range() -> vec2f {
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_t_min_one_ulp_above_t_max() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
+fn test_box_ray_interval_conservative_3d_miss_t_min_one_ulp_above_t_max() -> vec2f {
+    return box_ray_interval_conservative_3d(
             box_3d(),
             vec3f(3.0, 4.0, 5.0),
             vec3f(1.0, 0.0, 0.0),
@@ -375,9 +369,9 @@ fn test_box_ray_interval_conservative_vec3f_miss_t_min_one_ulp_above_t_max() -> 
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec3f_miss_empty_box() -> vec2f {
-    return box_ray_interval_conservative_vec3f(
-            box_empty_vec3f(),
+fn test_box_ray_interval_conservative_3d_miss_empty_box() -> vec2f {
+    return box_ray_interval_conservative_3d(
+            box_empty_3d_f32(),
             vec3f(0.0),
             vec3f(1.0, 0.0, 0.0),
             -100.0,
@@ -388,15 +382,15 @@ fn test_box_ray_interval_conservative_vec3f_miss_empty_box() -> vec2f {
 // The ray leaves the x slab at t = 1 and enters the y slab at t = 1.00001, a
 // gap of about 10^-5, more than twice the widening of both ends together.
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec2f_miss_by_more_than_margin() -> vec2f {
-    let box = Box_vec2f(vec2f(-1.0, 1.00001), vec2f(1.0, 10.0));
-    return box_ray_interval_conservative_vec2f(box, vec2f(0.0), vec2f(1.0), 0.0, 100.0);
+fn test_box_ray_interval_conservative_2d_miss_by_more_than_margin() -> vec2f {
+    let box = Box_2d_f32(vec2f(-1.0, 1.00001), vec2f(1.0, 10.0));
+    return box_ray_interval_conservative_2d(box, vec2f(0.0), vec2f(1.0), 0.0, 100.0);
 }
 
 @expects(vec2f(1.0, 0.0))
-fn test_box_ray_interval_conservative_vec2f_miss_empty_box() -> vec2f {
-    return box_ray_interval_conservative_vec2f(
-            box_empty_vec2f(),
+fn test_box_ray_interval_conservative_2d_miss_empty_box() -> vec2f {
+    return box_ray_interval_conservative_2d(
+            box_empty_2d_f32(),
             vec2f(0.0),
             vec2f(1.0, 0.0),
             -100.0,

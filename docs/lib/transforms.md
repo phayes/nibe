@@ -533,7 +533,7 @@ it toward +x. Subtract π/2 from such an azimuth, and wrap the result into
 Angles are in [radians](https://en.wikipedia.org/wiki/Radian). The spherical azimuth equals the cylindrical one for
 the same point. Conventions with the pole on +z, such as the textbook
 formulas or
-[`sphere_direction_vec3f`](rand.md#rand-sample--fn-sphere_direction_vec3f)
+[`sphere_direction`](rand.md#rand-sample--fn-sphere_direction)
 in `nibe_gpu::rand::sample`, need their
 points rotated first, as the [geometry conventions](../contributing/writing_shaders.md#follow-the-geometry-conventions)
 describe.
@@ -1805,7 +1805,7 @@ WGSL's bound for angles from -π to π, and have no bound outside that range.
 Returns `v` rotated counter-clockwise by `angle` radians.
 
 A quarter turn, `angle` = π/2, matches
-[`perp_vec2f`](math.md#math-vector--fn-perp_vec2f) from
+[`perp_2d`](math.md#math-vector--fn-perp_2d) from
 `nibe_gpu::math::vector` up to rounding of `sin` and `cos`. Treating `v` as a
 complex number, this matches
 [`complex_mul_vec2f(complex_from_angle(angle), v)`](math.md#math-complex--fn-complex_mul_vec2f)

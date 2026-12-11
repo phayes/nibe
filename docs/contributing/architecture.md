@@ -59,7 +59,7 @@ or concurrent generators. Template and output trees cannot contain symlinks.
 `nibe doc` renders the current library templates and parses the WESL to
 extract public constants, pipeline overrides, type aliases, struct
 declarations, and function signatures. It
-combines source `///` and `//!` comments with family/type metadata emitted by
+combines source `///` and `//!` comments with family and type or dimension metadata emitted by
 the `variant()` template helper, then writes a deterministic Markdown reference
 under `docs/lib/`. Each module lists its constants, pipeline overrides and type
 aliases, then its structs, then its functions. Common paragraphs appear once per family; type-specific paragraphs
@@ -80,7 +80,7 @@ lowercase anchor made from its module path, kind, and name, such as
 declaration order or the "(unstable)" label, and anchors that would collide
 are rejected. Families, constants, overrides and aliases have their anchor in
 an empty `<div>` before the heading. A version's anchor is the `id` of its
-variant panel, so the book's script can open the right type tab. Anchors are
+variant panel, so the book's script can open the right type or dimension tab. Anchors are
 lowercase because GitHub lowercases ids when it renders Markdown, and adds a
 `user-content-` prefix to them.
 
@@ -100,7 +100,7 @@ math are left as they are.
 
 `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
 `target/book/`. The assets in `docs/assets/` typeset math, show a number's
-decimal value when a reader hovers over it, add progressive type
+decimal value when a reader hovers over it, add progressive type and dimension
 tabs and move source links into their headings as icons, without changing the
 Markdown output. When changing these assets, check keyboard navigation, fragment
 links, and the copy and source controls in a browser. All

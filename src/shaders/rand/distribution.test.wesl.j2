@@ -12,7 +12,7 @@ import nibe_gpu::rand::distribution::{
     exponential_vec2f,
     exponential_vec3f,
     exponential_vec4f,
-    normal_pair_vec2f,
+    normal_pair,
     truncated_exponential_cdf_f32,
     truncated_exponential_cdf_vec2f,
     truncated_exponential_cdf_vec3f,
@@ -151,7 +151,7 @@ fn test_uniform_range_components_vec4f() -> vec4f {
 // For `u = 0.5` and angle `0`, the reference pair is about (1.17741002, 0).
 @expects(vec2<bool>(true))
 fn test_normal_pair_half_unit_zero_angle() -> vec2<bool> {
-    let z = normal_pair_vec2f(vec2u(0x80000000u, 0x80000000u));
+    let z = normal_pair(vec2u(0x80000000u, 0x80000000u));
     return vec2(bits_within(z.x, 0x3f96a27au, 0x3f96c844u), magnitude_within(z.y, 0x3a16b56eu));
 }
 
@@ -159,7 +159,7 @@ fn test_normal_pair_half_unit_zero_angle() -> vec2<bool> {
 // (1.3e-7, 1.66510922).
 @expects(vec2<bool>(true))
 fn test_normal_pair_quarter_unit_quarter_turn() -> vec2<bool> {
-    let z = normal_pair_vec2f(vec2u(0xc0000000u, 0xc0000000u));
+    let z = normal_pair(vec2u(0xc0000000u, 0xc0000000u));
     return vec2(magnitude_within(z.x, 0x3a553fbau), bits_within(z.y, 0x3fd50794u, 0x3fd53d05u));
 }
 
@@ -169,7 +169,7 @@ fn test_normal_pair_quarter_unit_quarter_turn() -> vec2<bool> {
 // the cutoff.
 @expects(vec2<bool>(true))
 fn test_normal_pair_largest_distance() -> vec2<bool> {
-    let z = normal_pair_vec2f(vec2u(0xffffffffu, 0u));
+    let z = normal_pair(vec2u(0xffffffffu, 0u));
     return vec2(bits_within(z.x, 0xc0b87d30u, 0xc0b8ab7du), magnitude_within(z.y, 0x3b38c741u));
 }
 
@@ -177,7 +177,7 @@ fn test_normal_pair_largest_distance() -> vec2<bool> {
 // up to about 0.000977 because `log(1.0)` may have an error of 2^-21.
 @expects(vec2<bool>(true))
 fn test_normal_pair_unit_one_gives_near_zero() -> vec2<bool> {
-    let z = normal_pair_vec2f(vec2u(0u, 0x40000000u));
+    let z = normal_pair(vec2u(0u, 0x40000000u));
     return vec2(magnitude_within(z.x, 0x3a80100bu), magnitude_within(z.y, 0x3a80100bu));
 }
 

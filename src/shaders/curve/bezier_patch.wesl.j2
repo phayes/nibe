@@ -16,11 +16,11 @@
 //! runs along it in reverse, the points match only to within rounding.
 //!
 //! ```wesl
-//! import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal_vec3f, bicubic_bezier_patch_point_vec3f};
+//! import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal, bicubic_bezier_patch_point_vec3f};
 //!
 //! // Moves the point of `surface` at `uv` outward by `offset` along its normal.
 //! fn displaced(surface: BicubicBezierPatch_vec3f, uv: vec2f, offset: f32) -> vec3f {
-//!     return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal_vec3f(surface, uv);
+//!     return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal(surface, uv);
 //! }
 //! ```
 
@@ -376,10 +376,8 @@ fn surface_normal(du: vec3f, dv: vec3f, duv: vec3f, uv: vec2f, c00: vec3f, c10: 
 {{ normal_contract("p00", "p10", "p01", "p11", true, 59) }}
 ///
 {{ uv_domain() }}
-///
-{{ variant("bilinear_patch_normal", type=named_types.vec3f) }}
 @must_use
-public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
+public fn bilinear_patch_normal(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
     let du = bilinear_patch_derivative_u_vec3f(surface, uv);
     let dv = bilinear_patch_derivative_v_vec3f(surface, uv);
     let duv = bilinear_patch_second_derivative_uv_vec3f(surface);
@@ -391,10 +389,8 @@ public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -
 {{ normal_contract("row0.p0", "row0.p3", "row3.p0", "row3.p3", false, 55) }}
 ///
 {{ uv_domain() }}
-///
-{{ variant("bicubic_bezier_patch_normal", type=named_types.vec3f) }}
 @must_use
-public fn bicubic_bezier_patch_normal_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f {
+public fn bicubic_bezier_patch_normal(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f {
     // Evaluate each row and its derivative at `u` once, for all three
     // derivatives.
     let points = CubicBezier_vec3f(

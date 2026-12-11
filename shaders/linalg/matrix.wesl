@@ -321,10 +321,7 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 ///
 /// The matrix is skew-symmetric: `transpose(k)` is `-k`, so `w * k` equals
 /// `cross(w, v)`.
-///
-/// @family cross_matrix
-/// @variant type=vec3f
-@must_use public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f {
+@must_use public fn cross_matrix(v: vec3f) -> mat3x3f {
     return mat3x3f(
             vec3f(0.0, v.z, -v.y),
             vec3f(-v.z, 0.0, v.x),

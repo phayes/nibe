@@ -19,13 +19,13 @@
 //!
 //! ```wesl
 //! import nibe_gpu::math::vector::normalize_or_zero_vec3f;
-//! import nibe_gpu::sdf::gradient::{sdf_smooth_subtraction_grad_vec4f, sdf_sphere_grad_vec3f};
+//! import nibe_gpu::sdf::gradient::{sdf_smooth_subtraction_grad_3d, sdf_sphere_grad};
 //!
 //! // Returns the distance in `x` and the unit surface normal in `yzw`.
 //! fn dented_ball(point: vec3f) -> vec4f {
-//!     let ball = sdf_sphere_grad_vec3f(point, 1.0);
-//!     let cutter = sdf_sphere_grad_vec3f(point - vec3f(1.0, 0.0, 0.0), 0.5);
-//!     let shape = sdf_smooth_subtraction_grad_vec4f(ball, cutter, 0.2);
+//!     let ball = sdf_sphere_grad(point, 1.0);
+//!     let cutter = sdf_sphere_grad(point - vec3f(1.0, 0.0, 0.0), 0.5);
+//!     let shape = sdf_smooth_subtraction_grad_3d(ball, cutter, 0.2);
 //!     return vec4f(shape.x, normalize_or_zero_vec3f(shape.yzw));
 //! }
 //! ```
@@ -37,19 +37,14 @@ import nibe_gpu::math::vector::{
     normalize_or_zero_vec3f
 };
 import nibe_gpu::sdf::operators::{
-    sdf_smooth_intersection_blend_f32,
-    sdf_smooth_intersection_f32,
-    sdf_smooth_subtraction_blend_f32,
-    sdf_smooth_subtraction_f32,
-    sdf_smooth_union_blend_f32,
-    sdf_smooth_union_f32
+    sdf_smooth_intersection,
+    sdf_smooth_intersection_blend,
+    sdf_smooth_subtraction,
+    sdf_smooth_subtraction_blend,
+    sdf_smooth_union,
+    sdf_smooth_union_blend
 };
-import nibe_gpu::sdf::primitives::{
-    sdf_circle_vec2f,
-    sdf_rounded_box_vec2f,
-    sdf_rounded_box_vec3f,
-    sdf_sphere_vec3f
-};
+import nibe_gpu::sdf::primitives::{sdf_circle, sdf_rounded_box_2d, sdf_rounded_box_3d, sdf_sphere};
 
 /// Returns the signed distance from `point` to a circle with the given
 /// `radius`, centred on the origin, with its gradient:
@@ -64,11 +59,8 @@ import nibe_gpu::sdf::primitives::{
 /// zero. This also happens for points closer to the centre than about
 /// 4.4e-16, the threshold of
 /// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
-///
-/// @family sdf_circle_grad
-/// @variant type=vec2f
-@must_use public fn sdf_circle_grad_vec2f(point: vec2f, radius: f32) -> vec3f {
-    return vec3f(sdf_circle_vec2f(point, radius), normalize_or_zero_vec2f(point));
+@must_use public fn sdf_circle_grad(point: vec2f, radius: f32) -> vec3f {
+    return vec3f(sdf_circle(point, radius), normalize_or_zero_vec2f(point));
 }
 
 /// Returns the signed distance from `point` to a box with rounded corners,
@@ -99,9 +91,9 @@ import nibe_gpu::sdf::primitives::{
 /// of the surface.
 ///
 /// @family sdf_rounded_box_grad
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: f32) -> vec3f {
+public fn sdf_rounded_box_grad_2d(point: vec2f, half_extents: vec2f, radius: f32) -> vec3f {
     // Measure against the box the rounding shrinks to: its gaps say how far
     // `point` extends past each face, mirrored into the positive quadrant.
     let side = select(vec2f(-1.0), vec2f(1.0), point >= vec2f(0.0));
@@ -114,7 +106,7 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
     // Outside the shrunken box, point away from its nearest point; when no
     // gap is positive, the vector is zero and the face normal is used.
     let normal = normalize_or_vec2f(side * max(gap, vec2f(0.0)), face);
-    return vec3f(sdf_rounded_box_vec2f(point, half_extents, radius), normal);
+    return vec3f(sdf_rounded_box_2d(point, half_extents, radius), normal);
 }
 
 /// Returns the signed distance from `point` to a sphere with the given
@@ -130,11 +122,8 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
 /// zero. This also happens for points closer to the centre than about
 /// 4.4e-16, the threshold of
 /// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
-///
-/// @family sdf_sphere_grad
-/// @variant type=vec3f
-@must_use public fn sdf_sphere_grad_vec3f(point: vec3f, radius: f32) -> vec4f {
-    return vec4f(sdf_sphere_vec3f(point, radius), normalize_or_zero_vec3f(point));
+@must_use public fn sdf_sphere_grad(point: vec3f, radius: f32) -> vec4f {
+    return vec4f(sdf_sphere(point, radius), normalize_or_zero_vec3f(point));
 }
 
 /// Returns the signed distance from `point` to a box with rounded edges and corners,
@@ -165,9 +154,9 @@ public fn sdf_rounded_box_grad_vec2f(point: vec2f, half_extents: vec2f, radius: 
 /// of the surface.
 ///
 /// @family sdf_rounded_box_grad
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: f32) -> vec4f {
+public fn sdf_rounded_box_grad_3d(point: vec3f, half_extents: vec3f, radius: f32) -> vec4f {
     // Measure against the box the rounding shrinks to: its gaps say how far
     // `point` extends past each face, mirrored into the positive quadrant.
     let side = select(vec3f(-1.0), vec3f(1.0), point >= vec3f(0.0));
@@ -181,12 +170,12 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
     // Outside the shrunken box, point away from its nearest point; when no
     // gap is positive, the vector is zero and the face normal is used.
     let normal = normalize_or_vec3f(side * max(gap, vec3f(0.0)), face);
-    return vec4f(sdf_rounded_box_vec3f(point, half_extents, radius), normal);
+    return vec4f(sdf_rounded_box_3d(point, half_extents, radius), normal);
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
 /// its gradient. The distance is the same as
-/// [`sdf_smooth_union_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_f32)
+/// [`sdf_smooth_union`](nibe_gpu::sdf::operators::sdf_smooth_union)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
@@ -200,7 +189,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, b.yz, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_union_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_blend_f32) gives for the
+/// that [`sdf_smooth_union_blend`](nibe_gpu::sdf::operators::sdf_smooth_union_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -211,17 +200,17 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_union_grad
-/// @variant type=vec3f
-@must_use public fn sdf_smooth_union_grad_vec3f(a: vec3f, b: vec3f, width: f32) -> vec3f {
+/// @variant dim=2d
+@must_use public fn sdf_smooth_union_grad_2d(a: vec3f, b: vec3f, width: f32) -> vec3f {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_union_blend_f32(a.x, b.x, width);
-    return vec3f(sdf_smooth_union_f32(a.x, b.x, width), mix(a.yz, b.yz, weight));
+    let weight = sdf_smooth_union_blend(a.x, b.x, width);
+    return vec3f(sdf_smooth_union(a.x, b.x, width), mix(a.yz, b.yz, weight));
 }
 
 /// Returns a distance bound for the region shared by two shapes, with a
 /// smooth blend along their join, and its gradient. The distance is the
 /// same as
-/// [`sdf_smooth_intersection_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_f32)
+/// [`sdf_smooth_intersection`](nibe_gpu::sdf::operators::sdf_smooth_intersection)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
@@ -235,7 +224,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, b.yz, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_intersection_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend_f32) gives for the
+/// that [`sdf_smooth_intersection_blend`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -246,17 +235,17 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_intersection_grad
-/// @variant type=vec3f
-@must_use public fn sdf_smooth_intersection_grad_vec3f(a: vec3f, b: vec3f, width: f32) -> vec3f {
+/// @variant dim=2d
+@must_use public fn sdf_smooth_intersection_grad_2d(a: vec3f, b: vec3f, width: f32) -> vec3f {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_intersection_blend_f32(a.x, b.x, width);
-    return vec3f(sdf_smooth_intersection_f32(a.x, b.x, width), mix(a.yz, b.yz, weight));
+    let weight = sdf_smooth_intersection_blend(a.x, b.x, width);
+    return vec3f(sdf_smooth_intersection(a.x, b.x, width), mix(a.yz, b.yz, weight));
 }
 
 /// Returns a distance bound for a shape with another shape cut out of it,
 /// with a smooth blend along the cut, and its gradient. `a` is the shape to
 /// keep and `b` the shape to remove. The distance is the same as
-/// [`sdf_smooth_subtraction_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_f32)
+/// [`sdf_smooth_subtraction`](nibe_gpu::sdf::operators::sdf_smooth_subtraction)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 2D signed distance in `x` and its gradient in
@@ -271,7 +260,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yz, -b.yz, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_subtraction_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend_f32) gives for the
+/// that [`sdf_smooth_subtraction_blend`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -282,16 +271,16 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_subtraction_grad
-/// @variant type=vec3f
-@must_use public fn sdf_smooth_subtraction_grad_vec3f(a: vec3f, b: vec3f, width: f32) -> vec3f {
+/// @variant dim=2d
+@must_use public fn sdf_smooth_subtraction_grad_2d(a: vec3f, b: vec3f, width: f32) -> vec3f {
     // The blend factor is the weight of the cut, whose gradient is `-b`'s.
-    let weight = sdf_smooth_subtraction_blend_f32(a.x, b.x, width);
-    return vec3f(sdf_smooth_subtraction_f32(a.x, b.x, width), mix(a.yz, -b.yz, weight));
+    let weight = sdf_smooth_subtraction_blend(a.x, b.x, width);
+    return vec3f(sdf_smooth_subtraction(a.x, b.x, width), mix(a.yz, -b.yz, weight));
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
 /// its gradient. The distance is the same as
-/// [`sdf_smooth_union_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_f32)
+/// [`sdf_smooth_union`](nibe_gpu::sdf::operators::sdf_smooth_union)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
@@ -305,7 +294,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, b.yzw, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_union_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_blend_f32) gives for the
+/// that [`sdf_smooth_union_blend`](nibe_gpu::sdf::operators::sdf_smooth_union_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -316,17 +305,17 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_union_grad
-/// @variant type=vec4f
-@must_use public fn sdf_smooth_union_grad_vec4f(a: vec4f, b: vec4f, width: f32) -> vec4f {
+/// @variant dim=3d
+@must_use public fn sdf_smooth_union_grad_3d(a: vec4f, b: vec4f, width: f32) -> vec4f {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_union_blend_f32(a.x, b.x, width);
-    return vec4f(sdf_smooth_union_f32(a.x, b.x, width), mix(a.yzw, b.yzw, weight));
+    let weight = sdf_smooth_union_blend(a.x, b.x, width);
+    return vec4f(sdf_smooth_union(a.x, b.x, width), mix(a.yzw, b.yzw, weight));
 }
 
 /// Returns a distance bound for the region shared by two shapes, with a
 /// smooth blend along their join, and its gradient. The distance is the
 /// same as
-/// [`sdf_smooth_intersection_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_f32)
+/// [`sdf_smooth_intersection`](nibe_gpu::sdf::operators::sdf_smooth_intersection)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
@@ -340,7 +329,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, b.yzw, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_intersection_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend_f32) gives for the
+/// that [`sdf_smooth_intersection_blend`](nibe_gpu::sdf::operators::sdf_smooth_intersection_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -351,17 +340,17 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_intersection_grad
-/// @variant type=vec4f
-@must_use public fn sdf_smooth_intersection_grad_vec4f(a: vec4f, b: vec4f, width: f32) -> vec4f {
+/// @variant dim=3d
+@must_use public fn sdf_smooth_intersection_grad_3d(a: vec4f, b: vec4f, width: f32) -> vec4f {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_intersection_blend_f32(a.x, b.x, width);
-    return vec4f(sdf_smooth_intersection_f32(a.x, b.x, width), mix(a.yzw, b.yzw, weight));
+    let weight = sdf_smooth_intersection_blend(a.x, b.x, width);
+    return vec4f(sdf_smooth_intersection(a.x, b.x, width), mix(a.yzw, b.yzw, weight));
 }
 
 /// Returns a distance bound for a shape with another shape cut out of it,
 /// with a smooth blend along the cut, and its gradient. `a` is the shape to
 /// keep and `b` the shape to remove. The distance is the same as
-/// [`sdf_smooth_subtraction_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_f32)
+/// [`sdf_smooth_subtraction`](nibe_gpu::sdf::operators::sdf_smooth_subtraction)
 /// gives for `a.x` and `b.x`.
 ///
 /// `a` and `b` each hold a 3D signed distance in `x` and its gradient in
@@ -376,7 +365,7 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// The gradient is that of the returned distance, assuming the input
 /// gradients are those of the input distances. It is
 /// `mix(a.yzw, -b.yzw, blend)`, where `blend` is the factor
-/// that [`sdf_smooth_subtraction_blend_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend_f32) gives for the
+/// that [`sdf_smooth_subtraction_blend`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend) gives for the
 /// same distances and `width`. A material mixed with that factor follows the
 /// same weights.
 ///
@@ -387,9 +376,9 @@ public fn sdf_rounded_box_grad_vec3f(point: vec3f, half_extents: vec3f, radius: 
 /// a surface normal from it.
 ///
 /// @family sdf_smooth_subtraction_grad
-/// @variant type=vec4f
-@must_use public fn sdf_smooth_subtraction_grad_vec4f(a: vec4f, b: vec4f, width: f32) -> vec4f {
+/// @variant dim=3d
+@must_use public fn sdf_smooth_subtraction_grad_3d(a: vec4f, b: vec4f, width: f32) -> vec4f {
     // The blend factor is the weight of the cut, whose gradient is `-b`'s.
-    let weight = sdf_smooth_subtraction_blend_f32(a.x, b.x, width);
-    return vec4f(sdf_smooth_subtraction_f32(a.x, b.x, width), mix(a.yzw, -b.yzw, weight));
+    let weight = sdf_smooth_subtraction_blend(a.x, b.x, width);
+    return vec4f(sdf_smooth_subtraction(a.x, b.x, width), mix(a.yzw, -b.yzw, weight));
 }

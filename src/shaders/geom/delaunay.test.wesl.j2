@@ -1,4 +1,4 @@
-import nibe_gpu::geom::delaunay::delaunay_flip_needed_vec3f;
+import nibe_gpu::geom::delaunay::delaunay_flip_needed;
 
 // Most cases use the edge from (-1, 0, 0) to (1, 0, 0) with opposite corners
 // (0, h, 0) and (0, -k, 0). The opposite angles sum to more than pi exactly when
@@ -8,7 +8,7 @@ const a = vec3f(-1.0, 0.0, 0.0);
 const b = vec3f(1.0, 0.0, 0.0);
 
 fn flip_across(h: f32, k: f32, tan_tolerance: f32) -> bool {
-    return delaunay_flip_needed_vec3f(a, b, vec3f(0.0, h, 0.0), vec3f(0.0, -k, 0.0), tan_tolerance);
+    return delaunay_flip_needed(a, b, vec3f(0.0, h, 0.0), vec3f(0.0, -k, 0.0), tan_tolerance);
 }
 
 @expects(vec4<bool>(true, false, false, true))
@@ -74,10 +74,10 @@ fn test_delaunay_flip_needed_non_planar_vec3f() -> vec4<bool> {
     let c = vec3f(0.25, 0.75, 0.5);
     let d = vec3f(-0.5, -0.5, 0.75);
     return vec4(
-        delaunay_flip_needed_vec3f(a, b, vec3f(0.0, 0.5, 0.0), vec3f(0.0, 0.0, -0.5), 0.0),
-        delaunay_flip_needed_vec3f(a, b, vec3f(0.0, 2.0, 0.0), vec3f(0.0, 0.0, -2.0), 0.0),
-        delaunay_flip_needed_vec3f(a, b, c, d, 0.001),
-        delaunay_flip_needed_vec3f(a, b, vec3f(0.25, 1.5, 0.5), vec3f(-0.5, -1.25, 0.75), 0.001),
+        delaunay_flip_needed(a, b, vec3f(0.0, 0.5, 0.0), vec3f(0.0, 0.0, -0.5), 0.0),
+        delaunay_flip_needed(a, b, vec3f(0.0, 2.0, 0.0), vec3f(0.0, 0.0, -2.0), 0.0),
+        delaunay_flip_needed(a, b, c, d, 0.001),
+        delaunay_flip_needed(a, b, vec3f(0.25, 1.5, 0.5), vec3f(-0.5, -1.25, 0.75), 0.001),
     );
 }
 
@@ -88,10 +88,10 @@ fn test_delaunay_flip_needed_order_vec3f() -> vec4<bool> {
     let c = vec3f(0.25, 0.75, 0.5);
     let d = vec3f(-0.5, -0.5, 0.75);
     return vec4(
-        delaunay_flip_needed_vec3f(b, a, c, d, 0.0),
-        delaunay_flip_needed_vec3f(a, b, d, c, 0.0),
-        delaunay_flip_needed_vec3f(b, a, d, c, 0.0),
-        delaunay_flip_needed_vec3f(b, a, d, c, 0.25),
+        delaunay_flip_needed(b, a, c, d, 0.0),
+        delaunay_flip_needed(a, b, d, c, 0.0),
+        delaunay_flip_needed(b, a, d, c, 0.0),
+        delaunay_flip_needed(b, a, d, c, 0.25),
     );
 }
 
@@ -103,9 +103,9 @@ fn test_delaunay_flip_needed_degenerate_vec3f() -> vec4<bool> {
     // to 2pi, documented as `false`.
     return vec4(
         flip_across(0.0, 1.0, 0.25),
-        delaunay_flip_needed_vec3f(a, b, a, vec3f(0.0, -0.5, 0.0), 0.0),
-        delaunay_flip_needed_vec3f(a, b, vec3f(0.0, 0.5, 0.0), b, 0.0),
-        delaunay_flip_needed_vec3f(a, b, vec3f(-0.5, 0.0, 0.0), vec3f(0.5, 0.0, 0.0), 0.0),
+        delaunay_flip_needed(a, b, a, vec3f(0.0, -0.5, 0.0), 0.0),
+        delaunay_flip_needed(a, b, vec3f(0.0, 0.5, 0.0), b, 0.0),
+        delaunay_flip_needed(a, b, vec3f(-0.5, 0.0, 0.0), vec3f(0.5, 0.0, 0.0), 0.0),
     );
 }
 
@@ -118,7 +118,7 @@ fn test_delaunay_flip_needed_unequal_lengths_vec3f() -> bool {
     let big = 1073741824.0;
     let far_a = vec3f(small, 0.0, 0.0);
     let far_b = vec3f(big, big, 0.0);
-    return delaunay_flip_needed_vec3f(far_a, far_b, vec3f(0.0), vec3f(0.5 * big, 0.5 * big, 0.0), 0.001);
+    return delaunay_flip_needed(far_a, far_b, vec3f(0.0), vec3f(0.5 * big, 0.5 * big, 0.0), 0.001);
 }
 
 @expects(true)
@@ -127,11 +127,11 @@ fn test_delaunay_flip_needed_small_component_vec3f() -> bool {
     // 5pi/4.
     let far_a = vec3f(2.3283064365386963e-10, 0.0, 0.0);
     let far_b = vec3f(1048576.0, 1048576.0, 0.0);
-    return delaunay_flip_needed_vec3f(far_a, far_b, vec3f(0.0), vec3f(524288.0, 524288.0, 0.0), 0.1);
+    return delaunay_flip_needed(far_a, far_b, vec3f(0.0), vec3f(524288.0, 524288.0, 0.0), 0.1);
 }
 
 fn flip_across_scaled(h: f32, k: f32, scale: f32) -> bool {
-    return delaunay_flip_needed_vec3f(a * scale, b * scale, vec3f(0.0, h * scale, 0.0), vec3f(0.0, -k * scale, 0.0), 0.0);
+    return delaunay_flip_needed(a * scale, b * scale, vec3f(0.0, h * scale, 0.0), vec3f(0.0, -k * scale, 0.0), 0.0);
 }
 
 @expects(vec4<bool>(true, false, true, false))

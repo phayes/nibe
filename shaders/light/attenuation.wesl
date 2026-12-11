@@ -19,12 +19,12 @@
 //! physically based renderer, to get the illuminance at the point.
 //!
 //! ```wesl
-//! import nibe_gpu::light::attenuation::windowed_inverse_square_attenuation_f32;
+//! import nibe_gpu::light::attenuation::windowed_inverse_square_attenuation;
 //!
 //! fn point_light_illuminance(light_position: vec3f, intensity: f32, range: f32, position: vec3f) -> f32 {
 //!     let offset = light_position - position;
 //!     let distance_squared = dot(offset, offset);
-//!     return intensity * windowed_inverse_square_attenuation_f32(distance_squared, range, 0.01);
+//!     return intensity * windowed_inverse_square_attenuation(distance_squared, range, 0.01);
 //! }
 //! ```
 
@@ -47,11 +47,7 @@
 /// The falloff never reaches zero. Use
 /// [`windowed_inverse_square_attenuation`] to fade a light out at a limited
 /// range.
-///
-/// @family inverse_square_attenuation
-/// @variant type=f32
-@must_use
-public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f32) -> f32 {
+@must_use public fn inverse_square_attenuation(distance_squared: f32, min_distance: f32) -> f32 {
     return 1.0 / max(distance_squared, min_distance * min_distance);
 }
 
@@ -74,10 +70,7 @@ public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f3
 /// falloff little there, and it reaches 0 with zero slope, so a light's edge
 /// leaves no visible ring. Use it to limit a light's influence, for example to
 /// cull it from tiles or clusters beyond its range.
-///
-/// @family range_falloff_window
-/// @variant type=f32
-@must_use public fn range_falloff_window_f32(distance_squared: f32, range: f32) -> f32 {
+@must_use public fn range_falloff_window(distance_squared: f32, range: f32) -> f32 {
     // Limiting the squared distance first keeps the ratio at most 1, so a
     // point far beyond a short range cannot overflow when squared.
     let range_squared = range * range;
@@ -100,15 +93,12 @@ public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f3
 ///   positive.
 /// - `min_distance` is the distance within which the falloff stops growing,
 ///   to keep the result finite at the light. It must be positive.
-///
-/// @family windowed_inverse_square_attenuation
-/// @variant type=f32
 @must_use
-public fn windowed_inverse_square_attenuation_f32(
+public fn windowed_inverse_square_attenuation(
     distance_squared: f32,
     range: f32,
     min_distance: f32,
 ) -> f32 {
-    return inverse_square_attenuation_f32(distance_squared, min_distance)
-        * range_falloff_window_f32(distance_squared, range);
+    return inverse_square_attenuation(distance_squared, min_distance)
+        * range_falloff_window(distance_squared, range);
 }

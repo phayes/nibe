@@ -23,7 +23,7 @@
 //! Angles are in [radians](https://en.wikipedia.org/wiki/Radian). The spherical azimuth equals the cylindrical one for
 //! the same point. Conventions with the pole on +z, such as the textbook
 //! formulas or
-//! [`sphere_direction_vec3f`](nibe_gpu::rand::sample::sphere_direction_vec3f)
+//! [`sphere_direction`](nibe_gpu::rand::sample::sphere_direction)
 //! in `nibe_gpu::rand::sample`, need their
 //! points rotated first, as the [geometry conventions](../contributing/writing_shaders.md#follow-the-geometry-conventions)
 //! describe.

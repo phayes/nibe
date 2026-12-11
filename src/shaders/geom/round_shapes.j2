@@ -54,7 +54,7 @@
 //! rejected.
 //!
 //! For example, compare `rank / weight` with
-//! [`cmp_ratio_u32`](nibe_gpu::math::integer::order::cmp_ratio_u32) from
+//! [`cmp_ratio`](nibe_gpu::math::integer::order::cmp_ratio) from
 //! `nibe_gpu::math::integer::order`, giving the smaller ratio priority. When
 //! ratios are equal, use
 //! [`cmp_lexicographic_{{ v }}`](nibe_gpu::math::integer::order::cmp_lexicographic_{{ v }})
@@ -70,8 +70,8 @@
 //! two zero weights tie on ratio and are ordered by cell.
 //!
 //! ```wesl
-//! import nibe_gpu::geom::{{ one }}::{{ many }}_overlap_{{ v }};
-//! import nibe_gpu::math::integer::order::{cmp_lexicographic_{{ v }}, cmp_ratio_u32};
+//! import nibe_gpu::geom::{{ one }}::{{ many }}_overlap_i32;
+//! import nibe_gpu::math::integer::order::{cmp_lexicographic_{{ v }}, cmp_ratio};
 //!
 //! struct Candidate {
 //!     centre: {{ v }},
@@ -84,14 +84,14 @@
 //! // Returns `-1` when `a` has priority, `1` when `b` has priority, or `0`
 //! // when both the ratios and cells match.
 //! fn cmp_candidates(a: Candidate, b: Candidate) -> i32 {
-//!     let order = cmp_ratio_u32(a.rank, a.weight, b.rank, b.weight);
+//!     let order = cmp_ratio(a.rank, a.weight, b.rank, b.weight);
 //!     return select(cmp_lexicographic_{{ v }}(a.cell, b.cell), order, order != 0i);
 //! }
 //!
 //! // Returns whether `b` would block `a` if `b` is kept.
 //! fn blocks(a: Candidate, b: Candidate) -> bool {
 //!     let b_first = cmp_candidates(b, a) < 0i;
-//!     return b_first && {{ many }}_overlap_{{ v }}(a.centre, a.radius, b.centre, b.radius);
+//!     return b_first && {{ many }}_overlap_i32(a.centre, a.radius, b.centre, b.radius);
 //! }
 //! ```
 {%- endmacro %}
@@ -102,10 +102,10 @@
 {%- set Many = many | capitalize -%}
 {%- set vi = "vec2i" if n == 2 else "vec3i" -%}
 {% for t in types(signed=true) if t.lanes == n %}
-import nibe_gpu::geom::box::{Box_{{ t.name }}, box_is_empty_{{ t.name }}{% if t.kind == "float" %}, box_distance_squared_{{ t.name }}{% endif %}};
+import nibe_gpu::geom::box::{Box_{{ t.dim }}_{{ t.scalar }}, box_is_empty_{{ t.dim }}_{{ t.scalar }}{% if t.kind == "float" %}, box_distance_squared_{{ t.dim }}{% endif %}};
 {% endfor %}
 import nibe_gpu::math::integer::arith::abs_diff_{{ vi }};
-import nibe_gpu::math::integer::wide::{add_u128, add_wide_u32, cmp_u128, mul_wide_u32, mul_wide_u64, U128, u128_from_u64};
+import nibe_gpu::math::integer::wide::{add_u128, add_wide, cmp_u128, mul_wide_u32, mul_wide_u64, U128, u128_from_u64};
 {% for t in types(signed=true) if t.lanes == n %}
 {% set axes = "xyz"[:n] %}
 {% set u = types(kind="integer", signed=false, lanes=n)[0] %}
@@ -130,19 +130,17 @@ fn distance_squared_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> U128 {
 ///
 /// The gap is the distance between `centre_a` and `centre_b`, minus
 /// `radius_a + radius_b`; only its sign is returned. Use
-/// `{{ many }}_gap_sign_{{ t.name }}(...) <= 0i` to count touching as overlap, or
-/// [`{{ many }}_overlap_{{ t.name }}`] to exclude it. Two {{ many }} of radius `0` at the
+/// `{{ many }}_gap_sign(...) <= 0i` to count touching as overlap, or
+/// [`{{ many }}_overlap_{{ t.scalar }}`] to exclude it. Two {{ many }} of radius `0` at the
 /// same centre touch.
 ///
 /// The result is exact for every input, including centres at opposite ends of
 /// the `i32` range and radii whose sum exceeds the `u32` range.
-///
-{{ variant(many ~ "_gap_sign", type=t) }}
 @must_use
-public fn {{ many }}_gap_sign_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: u32, centre_b: {{ t.wgsl }}, radius_b: u32) -> i32 {
+public fn {{ many }}_gap_sign(centre_a: {{ t.wgsl }}, radius_a: u32, centre_b: {{ t.wgsl }}, radius_b: u32) -> i32 {
     // The radius sum is below 2^33 and its square below 2^66. Squaring keeps
     // the comparison because both sides are nonnegative.
-    let reach = add_wide_u32(radius_a, radius_b);
+    let reach = add_wide(radius_a, radius_b);
     let reach2 = mul_wide_u64(reach, reach);
     return cmp_u128(distance_squared_{{ t.name }}(centre_a, centre_b), reach2);
 }
@@ -150,16 +148,14 @@ public fn {{ many }}_gap_sign_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: u32
 /// Returns `-1` if `point` is strictly inside the {{ one }} with the given
 /// `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
 ///
-/// Use `{{ one }}_point_side_{{ t.name }}(...) <= 0i` to count the edge as inside,
-/// or [`{{ one }}_contains_point_{{ t.name }}`] to exclude it. With a radius of `0`,
+/// Use `{{ one }}_point_side(...) <= 0i` to count the edge as inside,
+/// or [`{{ one }}_contains_point_{{ t.scalar }}`] to exclude it. With a radius of `0`,
 /// the centre is on the edge and every other point is outside.
 ///
 /// The result is exact for every input.
-///
-{{ variant(one ~ "_point_side", type=t) }}
 @must_use
-public fn {{ one }}_point_side_{{ t.name }}(centre: {{ t.wgsl }}, radius: u32, point: {{ t.wgsl }}) -> i32 {
-    return {{ many }}_gap_sign_{{ t.name }}(centre, radius, point, 0u);
+public fn {{ one }}_point_side(centre: {{ t.wgsl }}, radius: u32, point: {{ t.wgsl }}) -> i32 {
+    return {{ many }}_gap_sign(centre, radius, point, 0u);
 }
 {% endif %}
 
@@ -168,18 +164,18 @@ public fn {{ one }}_point_side_{{ t.name }}(centre: {{ t.wgsl }}, radius: u32, p
 /// only touch do not overlap, so two {{ many }} of radius `0` never do.
 ///
 {% if integer -%}
-/// The result is exact for every input. Use [`{{ many }}_gap_sign_{{ t.name }}`] to tell
+/// The result is exact for every input. Use [`{{ many }}_gap_sign`] to tell
 /// touching {{ many }} from separated ones.
 {%- else -%}
 /// Requires radii that are not negative. {{ Many }} that touch, or nearly touch,
 /// may be reported either way.
 {%- endif %}
 ///
-{{ variant(many ~ "_overlap", type=t) }}
+{{ variant(many ~ "_overlap", type=t.scalar) }}
 @must_use
-public fn {{ many }}_overlap_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: {{ r }}, centre_b: {{ t.wgsl }}, radius_b: {{ r }}) -> bool {
+public fn {{ many }}_overlap_{{ t.scalar }}(centre_a: {{ t.wgsl }}, radius_a: {{ r }}, centre_b: {{ t.wgsl }}, radius_b: {{ r }}) -> bool {
     {% if integer -%}
-    return {{ many }}_gap_sign_{{ t.name }}(centre_a, radius_a, centre_b, radius_b) < 0i;
+    return {{ many }}_gap_sign(centre_a, radius_a, centre_b, radius_b) < 0i;
     {%- else -%}
     let offset = centre_b - centre_a;
     let reach = radius_a + radius_b;
@@ -192,7 +188,7 @@ public fn {{ many }}_overlap_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: {{ r
 /// of `0` contains no point.
 ///
 {% if integer -%}
-/// The result is exact for every input. Use [`{{ one }}_point_side_{{ t.name }}`] to tell
+/// The result is exact for every input. Use [`{{ one }}_point_side`] to tell
 /// points on the edge from points outside.
 {%- else -%}
 /// Requires a radius that is not negative. Points on or near the edge may be
@@ -202,11 +198,11 @@ public fn {{ many }}_overlap_{{ t.name }}(centre_a: {{ t.wgsl }}, radius_a: {{ r
 /// To check whether two points are closer than a distance `d`, pass one as
 /// `centre` with radius `d`.
 ///
-{{ variant(one ~ "_contains_point", type=t) }}
+{{ variant(one ~ "_contains_point", type=t.scalar) }}
 @must_use
-public fn {{ one }}_contains_point_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}, point: {{ t.wgsl }}) -> bool {
+public fn {{ one }}_contains_point_{{ t.scalar }}(centre: {{ t.wgsl }}, radius: {{ r }}, point: {{ t.wgsl }}) -> bool {
     {% if integer -%}
-    return {{ one }}_point_side_{{ t.name }}(centre, radius, point) < 0i;
+    return {{ one }}_point_side(centre, radius, point) < 0i;
     {%- else -%}
     let offset = point - centre;
     return dot(offset, offset) < radius * radius;
@@ -227,10 +223,10 @@ public fn {{ one }}_contains_point_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{
 /// touches, the box may be reported either way.
 {%- endif %}
 ///
-{{ variant(one ~ "_overlaps_box", type=t) }}
+{{ variant(one ~ "_overlaps_box", type=t.scalar) }}
 @must_use
-public fn {{ one }}_overlaps_box_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}, box: Box_{{ t.name }}) -> bool {
-    if (box_is_empty_{{ t.name }}(box)) {
+public fn {{ one }}_overlaps_box_{{ t.scalar }}(centre: {{ t.wgsl }}, radius: {{ r }}, box: Box_{{ t.dim }}_{{ t.scalar }}) -> bool {
+    if (box_is_empty_{{ t.dim }}_{{ t.scalar }}(box)) {
         return false;
     }
     {% if integer -%}
@@ -240,7 +236,7 @@ public fn {{ one }}_overlaps_box_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r
     let radius2 = u128_from_u64(mul_wide_u32(radius, radius));
     return cmp_u128(distance_squared_{{ t.name }}(centre, nearest), radius2) < 0i;
     {%- else -%}
-    return box_distance_squared_{{ t.name }}(box, centre) < radius * radius;
+    return box_distance_squared_{{ t.dim }}(box, centre) < radius * radius;
     {%- endif %}
 }
 
@@ -262,9 +258,9 @@ public fn {{ one }}_overlaps_box_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r
 /// in `nibe_gpu::spatial::grid` to find the grid cells the {{ one }} touches.
 {%- endif %}
 ///
-{{ variant(one ~ "_bounds", type=t) }}
+{{ variant(one ~ "_bounds", type=t.scalar) }}
 @must_use
-public fn {{ one }}_bounds_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}) -> Box_{{ t.name }} {
+public fn {{ one }}_bounds_{{ t.scalar }}(centre: {{ t.wgsl }}, radius: {{ r }}) -> Box_{{ t.dim }}_{{ t.scalar }} {
     {% if integer -%}
     // Offset each coordinate by 2^31 so it becomes its distance above the
     // smallest `i32`. Then limit each step so it stays within the `u32` range.
@@ -274,9 +270,9 @@ public fn {{ one }}_bounds_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}) -
     let up = min({{ u.wgsl }}(radius), ~biased);
     let low = bitcast<{{ t.wgsl }}>((biased - down) ^ sign_bit);
     let high = bitcast<{{ t.wgsl }}>((biased + up) ^ sign_bit);
-    return Box_{{ t.name }}(low, high);
+    return Box_{{ t.dim }}_{{ t.scalar }}(low, high);
     {%- else -%}
-    return Box_{{ t.name }}(centre - radius, centre + radius);
+    return Box_{{ t.dim }}_{{ t.scalar }}(centre - radius, centre + radius);
     {%- endif %}
 }
 {% if not integer %}
@@ -301,10 +297,8 @@ public fn {{ one }}_bounds_{{ t.name }}(centre: {{ t.wgsl }}, radius: {{ r }}) -
 /// - If `t_min` is above `t_max`, the ray misses.
 ///
 /// Requires a radius that is not negative.
-///
-{{ variant(one ~ "_ray_interval", type=t) }}
 @must_use
-public fn {{ one }}_ray_interval_{{ t.name }}(centre: {{ t.wgsl }}, radius: f32, origin: {{ t.wgsl }}, direction: {{ t.wgsl }}, t_min: f32, t_max: f32) -> vec2f {
+public fn {{ one }}_ray_interval(centre: {{ t.wgsl }}, radius: f32, origin: {{ t.wgsl }}, direction: {{ t.wgsl }}, t_min: f32, t_max: f32) -> vec2f {
     let miss = vec2f(1.0, 0.0);
     let from_centre = origin - centre;
     let radius2 = radius * radius;

@@ -82,7 +82,7 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32 {
 /// of the taps selected by `valid`.
 ///
 /// Bit `k` of `valid` selects tap `k`; bits above 6 are ignored. A full mask
-/// gives 64. Together with [`binomial7_sum_u32`], this gives integer callers
+/// gives 64. Together with [`binomial7_sum`], this gives integer callers
 /// the exact numerator and denominator of the renormalized filter.
 ///
 @must_use
@@ -113,10 +113,8 @@ public fn binomial7_weight_total(valid: u32) -> u32 {
 /// weight totals. This needs every sample to be at most `1048575` (`2^20 - 1`).
 /// The same bound lets a caller multiply a one-pass sum by 64 before dividing,
 /// to keep the scale of a full filter.
-///
-{{ variant("binomial7_sum", type="u32") }}
 @must_use
-public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32 {
+public fn binomial7_sum(samples: array<u32, 7>, valid: u32) -> u32 {
     // Zero the unselected samples, then add symmetric pairs before weighting.
     let s0 = select(0u, samples[0], (valid & 0x01u) != 0u);
     let s1 = select(0u, samples[1], (valid & 0x02u) != 0u);

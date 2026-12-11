@@ -4,37 +4,37 @@
 // at the coordinate and shape sizes used here.
 import nibe_gpu::math::float::comparison::{approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
 import nibe_gpu::sdf::operators::{
-    SdfRepeatPolarCell_vec2f,
-    sdf_bend_vec2f,
-    sdf_bend_vec3f,
-    sdf_chamfer_intersection_f32,
-    sdf_chamfer_subtraction_f32,
-    sdf_chamfer_union_f32,
-    sdf_fillet_intersection_f32,
-    sdf_fillet_subtraction_f32,
-    sdf_fillet_union_f32,
-    sdf_mirror_vec2f,
-    sdf_mirror_vec3f,
-    sdf_repeat_limited_mirrored_vec2f,
-    sdf_repeat_limited_mirrored_vec3f,
-    sdf_repeat_limited_vec2f,
-    sdf_repeat_limited_vec3f,
-    sdf_repeat_mirrored_vec2f,
-    sdf_repeat_mirrored_vec3f,
-    sdf_repeat_polar_vec2f,
-    sdf_repeat_vec2f,
-    sdf_repeat_vec3f,
-    sdf_round_f32,
-    sdf_shell_f32,
-    sdf_smooth_intersection_blend_f32,
-    sdf_smooth_intersection_f32,
-    sdf_smooth_subtraction_blend_f32,
-    sdf_smooth_subtraction_f32,
-    sdf_smooth_union_blend_f32,
-    sdf_smooth_union_f32,
-    sdf_twist_vec3f,
+    SdfRepeatPolarCell,
+    sdf_bend_2d,
+    sdf_bend_3d,
+    sdf_chamfer_intersection,
+    sdf_chamfer_subtraction,
+    sdf_chamfer_union,
+    sdf_fillet_intersection,
+    sdf_fillet_subtraction,
+    sdf_fillet_union,
+    sdf_mirror_2d,
+    sdf_mirror_3d,
+    sdf_repeat_limited_mirrored_2d,
+    sdf_repeat_limited_mirrored_3d,
+    sdf_repeat_limited_2d,
+    sdf_repeat_limited_3d,
+    sdf_repeat_mirrored_2d,
+    sdf_repeat_mirrored_3d,
+    sdf_repeat_polar,
+    sdf_repeat_2d,
+    sdf_repeat_3d,
+    sdf_round,
+    sdf_shell,
+    sdf_smooth_intersection_blend,
+    sdf_smooth_intersection,
+    sdf_smooth_subtraction_blend,
+    sdf_smooth_subtraction,
+    sdf_smooth_union_blend,
+    sdf_smooth_union,
+    sdf_twist,
 };
-import nibe_gpu::sdf::primitives::{sdf_box_vec2f, sdf_circle_vec2f, sdf_sphere_vec3f};
+import nibe_gpu::sdf::primitives::{sdf_box_2d, sdf_circle, sdf_sphere};
 
 const tolerance = 0.00001;
 
@@ -44,12 +44,12 @@ const tolerance = 0.00001;
 // 0.125 for inputs one unit apart, in either order. Width 4 gives a
 // larger reduction of 0.5625 for the final pair.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_union_f32_blend() -> vec4<bool> {
+fn test_sdf_smooth_union_inside_blend() -> vec4<bool> {
     let result = vec4f(
-        sdf_smooth_union_f32(1.0, 1.0, 2.0),
-        sdf_smooth_union_f32(0.0, 1.0, 2.0),
-        sdf_smooth_union_f32(1.0, 0.0, 2.0),
-        sdf_smooth_union_f32(-1.0, -2.0, 4.0),
+        sdf_smooth_union(1.0, 1.0, 2.0),
+        sdf_smooth_union(0.0, 1.0, 2.0),
+        sdf_smooth_union(1.0, 0.0, 2.0),
+        sdf_smooth_union(-1.0, -2.0, 4.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.5, -0.125, -0.125, -2.5625), tolerance, 0.0);
 }
@@ -57,12 +57,12 @@ fn test_sdf_smooth_union_f32_blend() -> vec4<bool> {
 // At or beyond the blend width, union returns the smaller distance.
 // Check cases where either argument is smaller, including negative inputs.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_union_f32_outside_blend() -> vec4<bool> {
+fn test_sdf_smooth_union_outside_blend() -> vec4<bool> {
     return vec4(
-        sdf_smooth_union_f32(0.0, 2.0, 2.0) == 0.0,
-        sdf_smooth_union_f32(3.0, 0.5, 2.0) == 0.5,
-        sdf_smooth_union_f32(-4.0, 1.0, 2.0) == -4.0,
-        sdf_smooth_union_f32(7.0, -1.0, 0.5) == -1.0,
+        sdf_smooth_union(0.0, 2.0, 2.0) == 0.0,
+        sdf_smooth_union(3.0, 0.5, 2.0) == 0.5,
+        sdf_smooth_union(-4.0, 1.0, 2.0) == -4.0,
+        sdf_smooth_union(7.0, -1.0, 0.5) == -1.0,
     );
 }
 
@@ -70,12 +70,12 @@ fn test_sdf_smooth_union_f32_outside_blend() -> vec4<bool> {
 // 0.125 for inputs one unit apart, in either order. Width 4 raises the
 // final pair's larger distance by 0.5625.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_intersection_f32_blend() -> vec4<bool> {
+fn test_sdf_smooth_intersection_inside_blend() -> vec4<bool> {
     let result = vec4f(
-        sdf_smooth_intersection_f32(1.0, 1.0, 2.0),
-        sdf_smooth_intersection_f32(0.0, 1.0, 2.0),
-        sdf_smooth_intersection_f32(1.0, 0.0, 2.0),
-        sdf_smooth_intersection_f32(-1.0, -2.0, 4.0),
+        sdf_smooth_intersection(1.0, 1.0, 2.0),
+        sdf_smooth_intersection(0.0, 1.0, 2.0),
+        sdf_smooth_intersection(1.0, 0.0, 2.0),
+        sdf_smooth_intersection(-1.0, -2.0, 4.0),
     );
     return approx_eq_each_vec4f(result, vec4f(1.5, 1.125, 1.125, -0.4375), tolerance, 0.0);
 }
@@ -83,12 +83,12 @@ fn test_sdf_smooth_intersection_f32_blend() -> vec4<bool> {
 // At or beyond the blend width, intersection returns the larger distance.
 // Check cases where either argument is larger, including negative inputs.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_intersection_f32_outside_blend() -> vec4<bool> {
+fn test_sdf_smooth_intersection_outside_blend() -> vec4<bool> {
     return vec4(
-        sdf_smooth_intersection_f32(0.0, 2.0, 2.0) == 2.0,
-        sdf_smooth_intersection_f32(3.0, 0.5, 2.0) == 3.0,
-        sdf_smooth_intersection_f32(-4.0, 1.0, 2.0) == 1.0,
-        sdf_smooth_intersection_f32(7.0, -1.0, 0.5) == 7.0,
+        sdf_smooth_intersection(0.0, 2.0, 2.0) == 2.0,
+        sdf_smooth_intersection(3.0, 0.5, 2.0) == 3.0,
+        sdf_smooth_intersection(-4.0, 1.0, 2.0) == 1.0,
+        sdf_smooth_intersection(7.0, -1.0, 0.5) == 7.0,
     );
 }
 
@@ -97,12 +97,12 @@ fn test_sdf_smooth_intersection_f32_outside_blend() -> vec4<bool> {
 // check the blend at equal distances to `a` and the outside of `b`, and
 // at distances one unit apart: the increases are 0.5 and 0.125.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_subtraction_f32() -> vec4<bool> {
+fn test_sdf_smooth_subtraction() -> vec4<bool> {
     let result = vec4f(
-        sdf_smooth_subtraction_f32(-3.0, 5.0, 2.0),
-        sdf_smooth_subtraction_f32(5.0, -3.0, 2.0),
-        sdf_smooth_subtraction_f32(1.0, -1.0, 2.0),
-        sdf_smooth_subtraction_f32(-2.0, 1.0, 2.0),
+        sdf_smooth_subtraction(-3.0, 5.0, 2.0),
+        sdf_smooth_subtraction(5.0, -3.0, 2.0),
+        sdf_smooth_subtraction(1.0, -1.0, 2.0),
+        sdf_smooth_subtraction(-2.0, 1.0, 2.0),
     );
     return approx_eq_each_vec4f(result, vec4f(-3.0, 5.0, 1.5, -0.875), tolerance, 0.0);
 }
@@ -113,12 +113,12 @@ fn test_sdf_smooth_subtraction_f32() -> vec4<bool> {
 // Check a point 1/√2 outside the bevel, a point on it, a point 0.2 from
 // the face y = 0, and a point 1 inside the face x = 0.
 @expects(vec4<bool>(true))
-fn test_sdf_chamfer_union_f32_right_angle() -> vec4<bool> {
+fn test_sdf_chamfer_union_right_angle() -> vec4<bool> {
     let result = vec4f(
-        sdf_chamfer_union_f32(1.0, 1.0, 1.0),
-        sdf_chamfer_union_f32(0.5, 0.5, 1.0),
-        sdf_chamfer_union_f32(3.0, 0.2, 1.0),
-        sdf_chamfer_union_f32(-1.0, 2.0, 1.0),
+        sdf_chamfer_union(1.0, 1.0, 1.0),
+        sdf_chamfer_union(0.5, 0.5, 1.0),
+        sdf_chamfer_union(3.0, 0.2, 1.0),
+        sdf_chamfer_union(-1.0, 2.0, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.70710678, 0.0, 0.2, -1.0), tolerance, 0.0);
 }
@@ -128,10 +128,10 @@ fn test_sdf_chamfer_union_f32_right_angle() -> vec4<bool> {
 // 0.25 inside, but the operator returns ±0.25√2: too large in magnitude
 // by the documented factor of √2.
 @expects(vec2<bool>(true))
-fn test_sdf_chamfer_union_f32_parallel() -> vec2<bool> {
+fn test_sdf_chamfer_union_parallel() -> vec2<bool> {
     let result = vec2f(
-        sdf_chamfer_union_f32(0.75, 0.75, 1.0),
-        sdf_chamfer_union_f32(0.25, 0.25, 1.0),
+        sdf_chamfer_union(0.75, 0.75, 1.0),
+        sdf_chamfer_union(0.25, 0.25, 1.0),
     );
     return approx_eq_each_vec2f(result, vec2f(0.35355339, -0.35355339), tolerance, 0.0);
 }
@@ -141,12 +141,12 @@ fn test_sdf_chamfer_union_f32_parallel() -> vec2<bool> {
 // it, and 5 outside the face x = 0. These probes have exact distances,
 // even though the operator promises only a bound in general.
 @expects(vec4<bool>(true))
-fn test_sdf_chamfer_intersection_f32_right_angle() -> vec4<bool> {
+fn test_sdf_chamfer_intersection_right_angle() -> vec4<bool> {
     let result = vec4f(
-        sdf_chamfer_intersection_f32(5.0, 5.0, 1.0),
-        sdf_chamfer_intersection_f32(-0.5, -0.5, 1.0),
-        sdf_chamfer_intersection_f32(-1.0, -1.0, 1.0),
-        sdf_chamfer_intersection_f32(5.0, -3.0, 1.0),
+        sdf_chamfer_intersection(5.0, 5.0, 1.0),
+        sdf_chamfer_intersection(-0.5, -0.5, 1.0),
+        sdf_chamfer_intersection(-1.0, -1.0, 1.0),
+        sdf_chamfer_intersection(5.0, -3.0, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(7.7781746, 0.0, -0.70710678, 5.0), tolerance, 0.0);
 }
@@ -156,12 +156,12 @@ fn test_sdf_chamfer_intersection_f32_right_angle() -> vec4<bool> {
 // The middle probes check argument order: (-3, 4) gives -3, whereas
 // (4, -3) gives 8/√2.
 @expects(vec4<bool>(true))
-fn test_sdf_chamfer_subtraction_f32() -> vec4<bool> {
+fn test_sdf_chamfer_subtraction() -> vec4<bool> {
     let result = vec4f(
-        sdf_chamfer_subtraction_f32(5.0, -5.0, 1.0),
-        sdf_chamfer_subtraction_f32(-3.0, 4.0, 1.0),
-        sdf_chamfer_subtraction_f32(4.0, -3.0, 1.0),
-        sdf_chamfer_subtraction_f32(-1.0, 1.0, 1.0),
+        sdf_chamfer_subtraction(5.0, -5.0, 1.0),
+        sdf_chamfer_subtraction(-3.0, 4.0, 1.0),
+        sdf_chamfer_subtraction(4.0, -3.0, 1.0),
+        sdf_chamfer_subtraction(-1.0, 1.0, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(7.7781746, -3.0, 5.6568542, -0.70710678), tolerance, 0.0);
 }
@@ -172,12 +172,12 @@ fn test_sdf_chamfer_subtraction_f32() -> vec4<bool> {
 // with radius 0.5 gives -1.5. A point at the radius becomes a surface
 // point, and radius zero leaves the distance unchanged.
 @expects(vec4<bool>(true))
-fn test_sdf_round_f32() -> vec4<bool> {
+fn test_sdf_round() -> vec4<bool> {
     let result = vec4f(
-        sdf_round_f32(3.0, 1.0),
-        sdf_round_f32(-1.0, 0.5),
-        sdf_round_f32(0.25, 0.25),
-        sdf_round_f32(2.0, 0.0),
+        sdf_round(3.0, 1.0),
+        sdf_round(-1.0, 0.5),
+        sdf_round(0.25, 0.25),
+        sdf_round(2.0, 0.0),
     );
     return approx_eq_each_vec4f(result, vec4f(2.0, -1.5, 0.0, 2.0), tolerance, 0.0);
 }
@@ -187,13 +187,13 @@ fn test_sdf_round_f32() -> vec4<bool> {
 // √17 - 3. At the origin, the result is -2, but the joined shape's boundary
 // is √8 ≈ 2.83 away. The inside result is a distance bound.
 @expects(vec2<bool>(true))
-fn test_sdf_round_f32_two_points() -> vec2<bool> {
+fn test_sdf_round_two_points() -> vec2<bool> {
     let left = vec2f(-1.0, 0.0);
     let right = vec2f(1.0, 0.0);
     let outside = vec2f(0.0, 4.0);
-    let points_outside = min(sdf_circle_vec2f(outside - left, 0.0), sdf_circle_vec2f(outside - right, 0.0));
-    let points_middle = min(sdf_circle_vec2f(-left, 0.0), sdf_circle_vec2f(-right, 0.0));
-    let result = vec2f(sdf_round_f32(points_outside, 3.0), sdf_round_f32(points_middle, 3.0));
+    let points_outside = min(sdf_circle(outside - left, 0.0), sdf_circle(outside - right, 0.0));
+    let points_middle = min(sdf_circle(-left, 0.0), sdf_circle(-right, 0.0));
+    let result = vec2f(sdf_round(points_outside, 3.0), sdf_round(points_middle, 3.0));
     return approx_eq_each_vec2f(result, vec2f(1.1231056, -2.0), tolerance, 0.0);
 }
 
@@ -201,12 +201,12 @@ fn test_sdf_round_f32_two_points() -> vec2<bool> {
 // Inputs 3 and -3 are both 2 outside the wall; inputs 0 and -0.5 give
 // wall distances -1 and -0.5.
 @expects(vec4<bool>(true))
-fn test_sdf_shell_f32() -> vec4<bool> {
+fn test_sdf_shell() -> vec4<bool> {
     let result = vec4f(
-        sdf_shell_f32(3.0, 1.0),
-        sdf_shell_f32(-3.0, 1.0),
-        sdf_shell_f32(0.0, 1.0),
-        sdf_shell_f32(-0.5, 1.0),
+        sdf_shell(3.0, 1.0),
+        sdf_shell(-3.0, 1.0),
+        sdf_shell(0.0, 1.0),
+        sdf_shell(-0.5, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, -1.0, -0.5), tolerance, 0.0);
 }
@@ -217,11 +217,11 @@ fn test_sdf_shell_f32() -> vec4<bool> {
 // For cell widths (2, 3), the first point uses centre (6, -3), giving
 // local coordinates (-0.8, -1). The second uses the origin and stays unchanged.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_vec2f() -> vec4<bool> {
+fn test_sdf_repeat_2d() -> vec4<bool> {
     let cell = vec2f(2.0, 3.0);
     let result = vec4f(
-        sdf_repeat_vec2f(vec2f(5.2, -4.0), cell).local,
-        sdf_repeat_vec2f(vec2f(0.4, 1.0), cell).local,
+        sdf_repeat_2d(vec2f(5.2, -4.0), cell).local,
+        sdf_repeat_2d(vec2f(0.4, 1.0), cell).local,
     );
     return approx_eq_each_vec4f(result, vec4f(-0.8, -1.0, 0.4, 1.0), tolerance, 0.0);
 }
@@ -229,18 +229,18 @@ fn test_sdf_repeat_vec2f() -> vec4<bool> {
 // A negative x spacing still selects centre (6, -3), giving the same
 // local coordinates (-0.8, -1) as positive spacing.
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_vec2f_negative_cell() -> vec2<bool> {
-    let result = sdf_repeat_vec2f(vec2f(5.2, -4.0), vec2f(-2.0, 3.0)).local;
+fn test_sdf_repeat_2d_negative_cell() -> vec2<bool> {
+    let result = sdf_repeat_2d(vec2f(5.2, -4.0), vec2f(-2.0, 3.0)).local;
     return approx_eq_each_vec2f(result, vec2f(-0.8, -1.0), tolerance, 0.0);
 }
 
 // For cell widths (1, 2, 4), the points use centres (0, 4, -8) and
 // (-8, 0, 12). Subtracting those centres gives the expected local coordinates.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_vec3f() -> vec3<bool> {
+fn test_sdf_repeat_3d() -> vec3<bool> {
     let cell = vec3f(1.0, 2.0, 4.0);
-    let first = sdf_repeat_vec3f(vec3f(0.3, 3.5, -9.0), cell).local;
-    let second = sdf_repeat_vec3f(vec3f(-7.6, 0.2, 13.0), cell).local;
+    let first = sdf_repeat_3d(vec3f(0.3, 3.5, -9.0), cell).local;
+    let second = sdf_repeat_3d(vec3f(-7.6, 0.2, 13.0), cell).local;
     return approx_eq_each_vec3f(first, vec3f(0.3, -0.5, -1.0), tolerance, 0.0)
         & approx_eq_each_vec3f(second, vec3f(0.4, 0.2, 1.0), tolerance, 0.0);
 }
@@ -249,11 +249,11 @@ fn test_sdf_repeat_vec3f() -> vec3<bool> {
 // centre (4, 0, -4), so it is 0.5 outside the sphere. The second is 0.1
 // from centre (-2, 2, 0), so its signed distance is -0.4.
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_vec3f_spheres() -> vec2<bool> {
+fn test_sdf_repeat_3d_spheres() -> vec2<bool> {
     let cell = vec3f(2.0);
     let result = vec2f(
-        sdf_sphere_vec3f(sdf_repeat_vec3f(vec3f(4.6, 0.0, -3.2), cell).local, 0.5),
-        sdf_sphere_vec3f(sdf_repeat_vec3f(vec3f(-2.0, 2.1, 0.0), cell).local, 0.5),
+        sdf_sphere(sdf_repeat_3d(vec3f(4.6, 0.0, -3.2), cell).local, 0.5),
+        sdf_sphere(sdf_repeat_3d(vec3f(-2.0, 2.1, 0.0), cell).local, 0.5),
     );
     return approx_eq_each_vec2f(result, vec2f(0.5, -0.4), tolerance, 0.0);
 }
@@ -264,14 +264,14 @@ fn test_sdf_repeat_vec3f_spheres() -> vec2<bool> {
 // to zero; probes beyond the grid remain 2.1 from the end centres.
 // These probes distinguish two copies from three.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_vec2f_even_count() -> vec4<bool> {
+fn test_sdf_repeat_limited_2d_even_count() -> vec4<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(2u, 1u);
     let result = vec4f(
-        sdf_repeat_limited_vec2f(vec2f(-3.1, 0.0), cell, count).local.x,
-        sdf_repeat_limited_vec2f(vec2f(-1.0, 0.0), cell, count).local.x,
-        sdf_repeat_limited_vec2f(vec2f(1.0, 0.0), cell, count).local.x,
-        sdf_repeat_limited_vec2f(vec2f(3.1, 0.0), cell, count).local.x,
+        sdf_repeat_limited_2d(vec2f(-3.1, 0.0), cell, count).local.x,
+        sdf_repeat_limited_2d(vec2f(-1.0, 0.0), cell, count).local.x,
+        sdf_repeat_limited_2d(vec2f(1.0, 0.0), cell, count).local.x,
+        sdf_repeat_limited_2d(vec2f(3.1, 0.0), cell, count).local.x,
     );
     return approx_eq_each_vec4f(result, vec4f(-2.1, 0.0, 0.0, 2.1), tolerance, 0.0);
 }
@@ -280,14 +280,14 @@ fn test_sdf_repeat_limited_vec2f_even_count() -> vec4<bool> {
 // map to zero; the probe above the grid remains 2.1 from the top centre.
 // These probes distinguish three copies from four.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_vec2f_odd_count() -> vec4<bool> {
+fn test_sdf_repeat_limited_2d_odd_count() -> vec4<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(1u, 3u);
     let result = vec4f(
-        sdf_repeat_limited_vec2f(vec2f(0.0, -2.0), cell, count).local.y,
-        sdf_repeat_limited_vec2f(vec2f(0.0, 0.0), cell, count).local.y,
-        sdf_repeat_limited_vec2f(vec2f(0.0, 2.0), cell, count).local.y,
-        sdf_repeat_limited_vec2f(vec2f(0.0, 4.1), cell, count).local.y,
+        sdf_repeat_limited_2d(vec2f(0.0, -2.0), cell, count).local.y,
+        sdf_repeat_limited_2d(vec2f(0.0, 0.0), cell, count).local.y,
+        sdf_repeat_limited_2d(vec2f(0.0, 2.0), cell, count).local.y,
+        sdf_repeat_limited_2d(vec2f(0.0, 4.1), cell, count).local.y,
     );
     return approx_eq_each_vec4f(result, vec4f(0.0, 0.0, 0.0, 2.1), tolerance, 0.0);
 }
@@ -296,11 +296,11 @@ fn test_sdf_repeat_limited_vec2f_odd_count() -> vec4<bool> {
 // -2, 0, and 2. The probes beyond its edges use centres (1, 0) and
 // (-1, -2). Negative x spacing must preserve the first result.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_vec2f() -> vec3<bool> {
+fn test_sdf_repeat_limited_2d() -> vec3<bool> {
     let count = vec2u(2u, 3u);
-    let beyond = sdf_repeat_limited_vec2f(vec2f(10.2, 0.4), vec2f(2.0), count).local;
-    let below = sdf_repeat_limited_vec2f(vec2f(-0.6, -5.2), vec2f(2.0), count).local;
-    let flipped = sdf_repeat_limited_vec2f(vec2f(10.2, 0.4), vec2f(-2.0, 2.0), count).local;
+    let beyond = sdf_repeat_limited_2d(vec2f(10.2, 0.4), vec2f(2.0), count).local;
+    let below = sdf_repeat_limited_2d(vec2f(-0.6, -5.2), vec2f(2.0), count).local;
+    let flipped = sdf_repeat_limited_2d(vec2f(10.2, 0.4), vec2f(-2.0, 2.0), count).local;
     return vec3(
         all(approx_eq_each_vec2f(beyond, vec2f(9.2, 0.4), tolerance, 0.0)),
         all(approx_eq_each_vec2f(below, vec2f(0.4, -3.2), tolerance, 0.0)),
@@ -313,12 +313,12 @@ fn test_sdf_repeat_limited_vec2f() -> vec3<bool> {
 // aligned with cell centres in x and z. With one cell on every axis,
 // all coordinates stay unchanged.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_vec3f() -> vec3<bool> {
+fn test_sdf_repeat_limited_3d() -> vec3<bool> {
     let cell = vec3f(2.0);
     let count = vec3u(3u, 1u, 4u);
-    let corner = sdf_repeat_limited_vec3f(vec3f(4.1, 5.0, 5.1), cell, count).local;
-    let centre = sdf_repeat_limited_vec3f(vec3f(-2.0, -0.3, -1.0), cell, count).local;
-    let single = sdf_repeat_limited_vec3f(vec3f(7.0, -8.0, 9.0), cell, vec3u(1u)).local;
+    let corner = sdf_repeat_limited_3d(vec3f(4.1, 5.0, 5.1), cell, count).local;
+    let centre = sdf_repeat_limited_3d(vec3f(-2.0, -0.3, -1.0), cell, count).local;
+    let single = sdf_repeat_limited_3d(vec3f(7.0, -8.0, 9.0), cell, vec3u(1u)).local;
     return vec3(
         all(approx_eq_each_vec3f(corner, vec3f(2.1, 5.0, 2.1), tolerance, 0.0)),
         all(approx_eq_each_vec3f(centre, vec3f(0.0, -0.3, 0.0), tolerance, 0.0)),
@@ -333,15 +333,15 @@ fn test_sdf_repeat_limited_vec3f() -> vec3<bool> {
 // (-3, -4) becomes (3, 4), and (-1, 0.5) becomes (-0.76, 0.82).
 // Points in front of the line or on it stay unchanged.
 @expects(vec4<bool>(true))
-fn test_sdf_mirror_vec2f() -> vec4<bool> {
+fn test_sdf_mirror_2d() -> vec4<bool> {
     let normal = vec2f(0.6, 0.8);
     let behind = vec4f(
-        sdf_mirror_vec2f(vec2f(-3.0, -4.0), normal, 0.0),
-        sdf_mirror_vec2f(vec2f(-1.0, 0.5), normal, 0.0),
+        sdf_mirror_2d(vec2f(-3.0, -4.0), normal, 0.0),
+        sdf_mirror_2d(vec2f(-1.0, 0.5), normal, 0.0),
     );
     let unchanged = vec4f(
-        sdf_mirror_vec2f(vec2f(3.0, 4.0), normal, 0.0),
-        sdf_mirror_vec2f(vec2f(4.0, -3.0), normal, 0.0),
+        sdf_mirror_2d(vec2f(3.0, 4.0), normal, 0.0),
+        sdf_mirror_2d(vec2f(4.0, -3.0), normal, 0.0),
     );
     return approx_eq_each_vec4f(behind, vec4f(3.0, 4.0, -0.76, 0.82), tolerance, 0.0)
         & approx_eq_each_vec4f(unchanged, vec4f(3.0, 4.0, 4.0, -3.0), tolerance, 0.0);
@@ -351,10 +351,10 @@ fn test_sdf_mirror_vec2f() -> vec4<bool> {
 // The point behind it becomes (1, 3, 4); the point in front stays at
 // (2, 3, 4). The x coordinate is unaffected.
 @expects(vec3<bool>(true))
-fn test_sdf_mirror_vec3f() -> vec3<bool> {
+fn test_sdf_mirror_3d() -> vec3<bool> {
     let normal = vec3f(0.0, 0.6, 0.8);
-    let behind = sdf_mirror_vec3f(vec3f(1.0, -3.0, -4.0), normal, 0.0);
-    let in_front = sdf_mirror_vec3f(vec3f(2.0, 3.0, 4.0), normal, 0.0);
+    let behind = sdf_mirror_3d(vec3f(1.0, -3.0, -4.0), normal, 0.0);
+    let in_front = sdf_mirror_3d(vec3f(2.0, 3.0, 4.0), normal, 0.0);
     return approx_eq_each_vec3f(behind, vec3f(1.0, 3.0, 4.0), tolerance, 0.0)
         & approx_eq_each_vec3f(in_front, vec3f(2.0, 3.0, 4.0), tolerance, 0.0);
 }
@@ -370,10 +370,10 @@ fn test_sdf_mirror_shapes() -> vec4<bool> {
     let circle_centre = vec2f(2.0, 0.0);
     let sphere_centre = vec3f(0.0, 0.0, 2.0);
     let result = vec4f(
-        sdf_circle_vec2f(sdf_mirror_vec2f(vec2f(-2.0, 0.0), line_normal, 0.0) - circle_centre, 1.0),
-        sdf_circle_vec2f(sdf_mirror_vec2f(vec2f(-0.5, 0.0), line_normal, 0.0) - circle_centre, 1.0),
-        sdf_sphere_vec3f(sdf_mirror_vec3f(vec3f(0.0, 0.0, -2.0), plane_normal, 0.0) - sphere_centre, 1.0),
-        sdf_sphere_vec3f(sdf_mirror_vec3f(vec3f(0.0, 0.0, -0.5), plane_normal, 0.0) - sphere_centre, 1.0),
+        sdf_circle(sdf_mirror_2d(vec2f(-2.0, 0.0), line_normal, 0.0) - circle_centre, 1.0),
+        sdf_circle(sdf_mirror_2d(vec2f(-0.5, 0.0), line_normal, 0.0) - circle_centre, 1.0),
+        sdf_sphere(sdf_mirror_3d(vec3f(0.0, 0.0, -2.0), plane_normal, 0.0) - sphere_centre, 1.0),
+        sdf_sphere(sdf_mirror_3d(vec3f(0.0, 0.0, -0.5), plane_normal, 0.0) - sphere_centre, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(-1.0, 0.5, -1.0, 0.5), tolerance, 0.0);
 }
@@ -387,13 +387,13 @@ fn test_sdf_mirror_shapes() -> vec4<bool> {
 @expects(vec4<bool>(true))
 fn test_sdf_mirror_offset() -> vec4<bool> {
     let line = vec4f(
-        sdf_mirror_vec2f(vec2f(0.0, 1.0), vec2f(1.0, 0.0), -2.0),
-        sdf_mirror_vec2f(vec2f(3.0, 5.0), vec2f(1.0, 0.0), -2.0),
+        sdf_mirror_2d(vec2f(0.0, 1.0), vec2f(1.0, 0.0), -2.0),
+        sdf_mirror_2d(vec2f(3.0, 5.0), vec2f(1.0, 0.0), -2.0),
     );
     let normal = vec3f(0.0, 0.6, 0.8);
-    let on_plane = sdf_mirror_vec3f(vec3f(1.0, -3.0, -4.0), normal, 5.0);
-    let in_front = sdf_mirror_vec3f(vec3f(2.0, 0.0, 0.0), normal, 5.0);
-    let behind = sdf_mirror_vec3f(vec3f(0.0, -6.0, -8.0), normal, 5.0);
+    let on_plane = sdf_mirror_3d(vec3f(1.0, -3.0, -4.0), normal, 5.0);
+    let in_front = sdf_mirror_3d(vec3f(2.0, 0.0, 0.0), normal, 5.0);
+    let behind = sdf_mirror_3d(vec3f(0.0, -6.0, -8.0), normal, 5.0);
     return vec4(
         all(approx_eq_each_vec4f(line, vec4f(4.0, 1.0, 3.0, 5.0), tolerance, 0.0)),
         all(approx_eq_each_vec3f(on_plane, vec3f(1.0, -3.0, -4.0), tolerance, 0.0)),
@@ -410,13 +410,13 @@ fn test_sdf_mirror_offset() -> vec4<bool> {
 // meet: the result is 0 even though the nearest outer edge is 1 away.
 // At (-0.5, 3), the result is the exact outside distance of 2.
 @expects(vec2<bool>(true))
-fn test_sdf_mirror_vec2f_touching() -> vec2<bool> {
+fn test_sdf_mirror_2d_touching() -> vec2<bool> {
     let normal = vec2f(1.0, 0.0);
     let centre = vec2f(1.0, 0.0);
     let half_extents = vec2f(1.0, 1.0);
     let result = vec2f(
-        sdf_box_vec2f(sdf_mirror_vec2f(vec2f(0.0, 0.0), normal, 0.0) - centre, half_extents),
-        sdf_box_vec2f(sdf_mirror_vec2f(vec2f(-0.5, 3.0), normal, 0.0) - centre, half_extents),
+        sdf_box_2d(sdf_mirror_2d(vec2f(0.0, 0.0), normal, 0.0) - centre, half_extents),
+        sdf_box_2d(sdf_mirror_2d(vec2f(-0.5, 3.0), normal, 0.0) - centre, half_extents),
     );
     return approx_eq_each_vec2f(result, vec2f(0.0, 2.0), tolerance, 0.0);
 }
@@ -427,13 +427,13 @@ fn test_sdf_mirror_vec2f_touching() -> vec2<bool> {
 // -0.1. Both points are actually 0.5 inside the stripe. At (0.9, 0.8),
 // the result is the exact outside distance of 0.3.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_vec2f_touching() -> vec3<bool> {
+fn test_sdf_repeat_2d_touching() -> vec3<bool> {
     let cell = vec2f(2.0);
     let half_extents = vec2f(1.0, 0.5);
     let result = vec3f(
-        sdf_box_vec2f(sdf_repeat_vec2f(vec2f(1.0, 0.0), cell).local, half_extents),
-        sdf_box_vec2f(sdf_repeat_vec2f(vec2f(0.9, 0.0), cell).local, half_extents),
-        sdf_box_vec2f(sdf_repeat_vec2f(vec2f(0.9, 0.8), cell).local, half_extents),
+        sdf_box_2d(sdf_repeat_2d(vec2f(1.0, 0.0), cell).local, half_extents),
+        sdf_box_2d(sdf_repeat_2d(vec2f(0.9, 0.0), cell).local, half_extents),
+        sdf_box_2d(sdf_repeat_2d(vec2f(0.9, 0.8), cell).local, half_extents),
     );
     return approx_eq_each_vec3f(result, vec3f(0.0, -0.1, 0.3), tolerance, 0.0);
 }
@@ -445,13 +445,13 @@ fn test_sdf_repeat_vec2f_touching() -> vec3<bool> {
 // at ±8388607. Points near zero retain their small offsets from a centre;
 // points beyond either end use the nearest end cell.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_vec2f_largest_counts() -> vec4<bool> {
+fn test_sdf_repeat_limited_2d_largest_counts() -> vec4<bool> {
     let cell = vec2f(1.0);
     let count = vec2u(16777216u, 16777215u);
-    let near_a = sdf_repeat_limited_vec2f(vec2f(-0.125, 0.3), cell, count).local;
-    let near_b = sdf_repeat_limited_vec2f(vec2f(0.3, -0.125), cell, count).local;
-    let beyond_a = sdf_repeat_limited_vec2f(vec2f(9000000.0, -9000000.0), cell, count).local;
-    let beyond_b = sdf_repeat_limited_vec2f(vec2f(-9000000.0, 9000000.0), cell, count).local;
+    let near_a = sdf_repeat_limited_2d(vec2f(-0.125, 0.3), cell, count).local;
+    let near_b = sdf_repeat_limited_2d(vec2f(0.3, -0.125), cell, count).local;
+    let beyond_a = sdf_repeat_limited_2d(vec2f(9000000.0, -9000000.0), cell, count).local;
+    let beyond_b = sdf_repeat_limited_2d(vec2f(-9000000.0, 9000000.0), cell, count).local;
     return vec4(
         all(approx_eq_each_vec2f(near_a, vec2f(0.375, 0.3), tolerance, 0.0)),
         all(approx_eq_each_vec2f(near_b, vec2f(-0.2, -0.125), tolerance, 0.0)),
@@ -465,9 +465,9 @@ fn test_sdf_repeat_limited_vec2f_largest_counts() -> vec4<bool> {
 // (-0.125, 0.3, 0.3) uses centre (-0.5, 0, 0.5), giving local coordinates
 // (0.375, 0.3, -0.2).
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_vec3f_largest_counts() -> vec3<bool> {
+fn test_sdf_repeat_limited_3d_largest_counts() -> vec3<bool> {
     let count = vec3u(16777216u, 16777215u, 2u);
-    let result = sdf_repeat_limited_vec3f(vec3f(-0.125, 0.3, 0.3), vec3f(1.0), count).local;
+    let result = sdf_repeat_limited_3d(vec3f(-0.125, 0.3, 0.3), vec3f(1.0), count).local;
     return approx_eq_each_vec3f(result, vec3f(0.375, 0.3, -0.2), tolerance, 0.0);
 }
 
@@ -510,10 +510,10 @@ fn test_sdf_repeat_limited_large_coordinates() -> vec4<bool> {
     let cell3 = vec3f(3.0, 1.0, 1.0);
     let count3 = vec3u(16777216u, 1u, 1u);
 
-    let even_cell = sdf_repeat_limited_vec2f(point, cell, even);
-    let flipped_cell = sdf_repeat_limited_vec2f(point, flipped, even);
-    let odd_cell = sdf_repeat_limited_vec2f(point_odd, cell, odd);
-    let cell3_result = sdf_repeat_limited_vec3f(point3, cell3, count3);
+    let even_cell = sdf_repeat_limited_2d(point, cell, even);
+    let flipped_cell = sdf_repeat_limited_2d(point, flipped, even);
+    let odd_cell = sdf_repeat_limited_2d(point_odd, cell, odd);
+    let cell3_result = sdf_repeat_limited_3d(point3, cell3, count3);
     let even_index = even_cell.index.x;
     let even_local = even_cell.local.x;
     let flipped_index = flipped_cell.index.x;
@@ -545,10 +545,10 @@ fn test_sdf_repeat_limited_large_coordinates() -> vec4<bool> {
 fn test_sdf_repeat_index_vec2f() -> vec4<bool> {
     let cell = vec2f(2.0, 3.0);
     return vec4(
-        all(sdf_repeat_vec2f(vec2f(5.2, -4.0), cell).index == vec2i(3, -1)),
-        all(sdf_repeat_vec2f(vec2f(5.2, -4.0), vec2f(-2.0, 3.0)).index == vec2i(-3, -1)),
-        all(sdf_repeat_vec2f(vec2f(0.4, 1.0), cell).index == vec2i(0, 0)),
-        all(sdf_repeat_vec2f(vec2f(-7.6, 7.9), cell).index == vec2i(-4, 3)),
+        all(sdf_repeat_2d(vec2f(5.2, -4.0), cell).index == vec2i(3, -1)),
+        all(sdf_repeat_2d(vec2f(5.2, -4.0), vec2f(-2.0, 3.0)).index == vec2i(-3, -1)),
+        all(sdf_repeat_2d(vec2f(0.4, 1.0), cell).index == vec2i(0, 0)),
+        all(sdf_repeat_2d(vec2f(-7.6, 7.9), cell).index == vec2i(-4, 3)),
     );
 }
 
@@ -560,9 +560,9 @@ fn test_sdf_repeat_index_vec2f() -> vec4<bool> {
 fn test_sdf_repeat_index_vec3f() -> vec3<bool> {
     let cell = vec3f(1.0, 2.0, 4.0);
     return vec3(
-        all(sdf_repeat_vec3f(vec3f(0.3, 3.5, -9.0), cell).index == vec3i(0, 2, -2)),
-        all(sdf_repeat_vec3f(vec3f(-7.6, 0.2, 13.0), cell).index == vec3i(-8, 0, 3)),
-        all(sdf_repeat_vec3f(vec3f(0.3, 3.5, -9.0), vec3f(1.0, -2.0, 4.0)).index == vec3i(0, -2, -2)),
+        all(sdf_repeat_3d(vec3f(0.3, 3.5, -9.0), cell).index == vec3i(0, 2, -2)),
+        all(sdf_repeat_3d(vec3f(-7.6, 0.2, 13.0), cell).index == vec3i(-8, 0, 3)),
+        all(sdf_repeat_3d(vec3f(0.3, 3.5, -9.0), vec3f(1.0, -2.0, 4.0)).index == vec3i(0, -2, -2)),
     );
 }
 
@@ -575,10 +575,10 @@ fn test_sdf_repeat_limited_index_vec2f() -> vec4<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(2u, 3u);
     return vec4(
-        all(sdf_repeat_limited_vec2f(vec2f(10.2, 0.4), cell, count).index == vec2i(1, 1)),
-        all(sdf_repeat_limited_vec2f(vec2f(-0.6, -5.2), cell, count).index == vec2i(0, 0)),
-        all(sdf_repeat_limited_vec2f(vec2f(-3.1, 4.1), cell, count).index == vec2i(0, 2)),
-        all(sdf_repeat_limited_vec2f(vec2f(10.2, 0.4), vec2f(-2.0, 2.0), count).index == vec2i(0, 1)),
+        all(sdf_repeat_limited_2d(vec2f(10.2, 0.4), cell, count).index == vec2i(1, 1)),
+        all(sdf_repeat_limited_2d(vec2f(-0.6, -5.2), cell, count).index == vec2i(0, 0)),
+        all(sdf_repeat_limited_2d(vec2f(-3.1, 4.1), cell, count).index == vec2i(0, 2)),
+        all(sdf_repeat_limited_2d(vec2f(10.2, 0.4), vec2f(-2.0, 2.0), count).index == vec2i(0, 1)),
     );
 }
 
@@ -593,11 +593,11 @@ fn test_sdf_repeat_limited_index_vec3f() -> vec4<bool> {
     let count = vec3u(3u, 1u, 4u);
     let largest = vec3u(16777216u, 16777215u, 2u);
     return vec4(
-        all(sdf_repeat_limited_vec3f(vec3f(4.1, 5.0, 5.1), cell, count).index == vec3i(2, 0, 3))
-            && all(sdf_repeat_limited_vec3f(vec3f(4.1, 5.0, 5.1), vec3f(2.0, 2.0, -2.0), count).index == vec3i(2, 0, 0)),
-        all(sdf_repeat_limited_vec3f(vec3f(-2.0, -0.3, -1.0), cell, count).index == vec3i(0, 0, 1)),
-        all(sdf_repeat_limited_vec3f(vec3f(-0.125, 0.3, 0.3), vec3f(1.0), largest).index == vec3i(8388607, 8388607, 1)),
-        all(sdf_repeat_limited_vec3f(vec3f(9000000.0, -9000000.0, -5.0), vec3f(1.0), largest).index == vec3i(16777215, 0, 0)),
+        all(sdf_repeat_limited_3d(vec3f(4.1, 5.0, 5.1), cell, count).index == vec3i(2, 0, 3))
+            && all(sdf_repeat_limited_3d(vec3f(4.1, 5.0, 5.1), vec3f(2.0, 2.0, -2.0), count).index == vec3i(2, 0, 0)),
+        all(sdf_repeat_limited_3d(vec3f(-2.0, -0.3, -1.0), cell, count).index == vec3i(0, 0, 1)),
+        all(sdf_repeat_limited_3d(vec3f(-0.125, 0.3, 0.3), vec3f(1.0), largest).index == vec3i(8388607, 8388607, 1)),
+        all(sdf_repeat_limited_3d(vec3f(9000000.0, -9000000.0, -5.0), vec3f(1.0), largest).index == vec3i(16777215, 0, 0)),
     );
 }
 
@@ -607,12 +607,12 @@ fn test_sdf_repeat_limited_index_vec3f() -> vec4<bool> {
 // distances one unit apart give weights 0.25 and 0.75 for `b`. Increasing
 // the width to 4 brings the weight closer to 0.5: (-1, -2) gives 0.625.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_union_blend_f32() -> vec4<bool> {
+fn test_sdf_smooth_union_blend() -> vec4<bool> {
     let result = vec4f(
-        sdf_smooth_union_blend_f32(1.0, 1.0, 2.0),
-        sdf_smooth_union_blend_f32(0.0, 1.0, 2.0),
-        sdf_smooth_union_blend_f32(1.0, 0.0, 2.0),
-        sdf_smooth_union_blend_f32(-1.0, -2.0, 4.0),
+        sdf_smooth_union_blend(1.0, 1.0, 2.0),
+        sdf_smooth_union_blend(0.0, 1.0, 2.0),
+        sdf_smooth_union_blend(1.0, 0.0, 2.0),
+        sdf_smooth_union_blend(-1.0, -2.0, 4.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.5, 0.25, 0.75, 0.625), tolerance, 0.0);
 }
@@ -620,12 +620,12 @@ fn test_sdf_smooth_union_blend_f32() -> vec4<bool> {
 // When the distance gap reaches or exceeds the blend width, select only
 // the material of the smaller distance: 0 for `a`, 1 for `b`.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_union_blend_f32_outside_blend() -> vec4<bool> {
+fn test_sdf_smooth_union_blend_outside_blend() -> vec4<bool> {
     return vec4(
-        sdf_smooth_union_blend_f32(0.0, 2.0, 2.0) == 0.0,
-        sdf_smooth_union_blend_f32(0.0, 3.0, 2.0) == 0.0,
-        sdf_smooth_union_blend_f32(2.0, 0.0, 2.0) == 1.0,
-        sdf_smooth_union_blend_f32(7.0, -1.0, 0.5) == 1.0,
+        sdf_smooth_union_blend(0.0, 2.0, 2.0) == 0.0,
+        sdf_smooth_union_blend(0.0, 3.0, 2.0) == 0.0,
+        sdf_smooth_union_blend(2.0, 0.0, 2.0) == 1.0,
+        sdf_smooth_union_blend(7.0, -1.0, 0.5) == 1.0,
     );
 }
 
@@ -636,13 +636,13 @@ fn test_sdf_smooth_union_blend_f32_outside_blend() -> vec4<bool> {
 @expects(vec3<bool>(true))
 fn test_sdf_smooth_blend_f32_slope() -> vec3<bool> {
     let step = 0.015625;
-    let union_slope = (sdf_smooth_union_f32(0.0, 1.0 + step, 2.0) - sdf_smooth_union_f32(0.0, 1.0 - step, 2.0)) / (2.0 * step);
-    let wide_slope = (sdf_smooth_union_f32(-1.0, -2.0 + step, 4.0) - sdf_smooth_union_f32(-1.0, -2.0 - step, 4.0)) / (2.0 * step);
-    let intersection_slope = (sdf_smooth_intersection_f32(0.0, 1.0 + step, 2.0) - sdf_smooth_intersection_f32(0.0, 1.0 - step, 2.0)) / (2.0 * step);
+    let union_slope = (sdf_smooth_union(0.0, 1.0 + step, 2.0) - sdf_smooth_union(0.0, 1.0 - step, 2.0)) / (2.0 * step);
+    let wide_slope = (sdf_smooth_union(-1.0, -2.0 + step, 4.0) - sdf_smooth_union(-1.0, -2.0 - step, 4.0)) / (2.0 * step);
+    let intersection_slope = (sdf_smooth_intersection(0.0, 1.0 + step, 2.0) - sdf_smooth_intersection(0.0, 1.0 - step, 2.0)) / (2.0 * step);
     let result = vec3f(
-        sdf_smooth_union_blend_f32(0.0, 1.0, 2.0) - union_slope,
-        sdf_smooth_union_blend_f32(-1.0, -2.0, 4.0) - wide_slope,
-        sdf_smooth_intersection_blend_f32(0.0, 1.0, 2.0) - intersection_slope,
+        sdf_smooth_union_blend(0.0, 1.0, 2.0) - union_slope,
+        sdf_smooth_union_blend(-1.0, -2.0, 4.0) - wide_slope,
+        sdf_smooth_intersection_blend(0.0, 1.0, 2.0) - intersection_slope,
     );
     return abs(result) <= vec3f(0.0001);
 }
@@ -651,17 +651,17 @@ fn test_sdf_smooth_blend_f32_slope() -> vec3<bool> {
 // give 0.5, while a one-unit gap gives 0.75 or 0.25 for `b`. Beyond
 // the blend width, select only `a` (0) or only `b` (1).
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_intersection_blend_f32() -> vec4<bool> {
+fn test_sdf_smooth_intersection_blend() -> vec4<bool> {
     let blended = vec3f(
-        sdf_smooth_intersection_blend_f32(1.0, 1.0, 2.0),
-        sdf_smooth_intersection_blend_f32(0.0, 1.0, 2.0),
-        sdf_smooth_intersection_blend_f32(1.0, 0.0, 2.0),
+        sdf_smooth_intersection_blend(1.0, 1.0, 2.0),
+        sdf_smooth_intersection_blend(0.0, 1.0, 2.0),
+        sdf_smooth_intersection_blend(1.0, 0.0, 2.0),
     );
     return vec4(
         all(approx_eq_each_vec3f(blended, vec3f(0.5, 0.75, 0.25), tolerance, 0.0)),
-        sdf_smooth_intersection_blend_f32(0.0, 3.0, 2.0) == 1.0,
-        sdf_smooth_intersection_blend_f32(3.0, 0.0, 2.0) == 0.0,
-        sdf_smooth_intersection_blend_f32(-4.0, 1.0, 2.0) == 1.0,
+        sdf_smooth_intersection_blend(0.0, 3.0, 2.0) == 1.0,
+        sdf_smooth_intersection_blend(3.0, 0.0, 2.0) == 0.0,
+        sdf_smooth_intersection_blend(-4.0, 1.0, 2.0) == 1.0,
     );
 }
 
@@ -669,12 +669,12 @@ fn test_sdf_smooth_intersection_blend_f32() -> vec4<bool> {
 // cut material (1). Equal `a` and `-b` give 0.5. With width 2,
 // `a = -2` and `b = 1` give 0.75; `a = -5` and `b = 3` reach 1.
 @expects(vec4<bool>(true))
-fn test_sdf_smooth_subtraction_blend_f32() -> vec4<bool> {
+fn test_sdf_smooth_subtraction_blend() -> vec4<bool> {
     let result = vec4f(
-        sdf_smooth_subtraction_blend_f32(-3.0, 5.0, 2.0),
-        sdf_smooth_subtraction_blend_f32(1.0, -1.0, 2.0),
-        sdf_smooth_subtraction_blend_f32(-2.0, 1.0, 2.0),
-        sdf_smooth_subtraction_blend_f32(-5.0, 3.0, 2.0),
+        sdf_smooth_subtraction_blend(-3.0, 5.0, 2.0),
+        sdf_smooth_subtraction_blend(1.0, -1.0, 2.0),
+        sdf_smooth_subtraction_blend(-2.0, 1.0, 2.0),
+        sdf_smooth_subtraction_blend(-5.0, 3.0, 2.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.0, 0.5, 0.75, 1.0), tolerance, 0.0);
 }
@@ -686,13 +686,13 @@ fn test_sdf_smooth_subtraction_blend_f32() -> vec4<bool> {
 // the fillet, at the old corner, deep inside both shapes, and on the arc.
 // Each result is 1 minus the distance to (1, 1).
 @expects(vec4<bool>(true))
-fn test_sdf_fillet_union_f32_right_angle() -> vec4<bool> {
+fn test_sdf_fillet_union_right_angle() -> vec4<bool> {
     let on_arc = 0.29289322;
     let result = vec4f(
-        sdf_fillet_union_f32(0.5, 0.5, 1.0),
-        sdf_fillet_union_f32(0.0, 0.0, 1.0),
-        sdf_fillet_union_f32(-1.0, -1.0, 1.0),
-        sdf_fillet_union_f32(on_arc, on_arc, 1.0),
+        sdf_fillet_union(0.5, 0.5, 1.0),
+        sdf_fillet_union(0.0, 0.0, 1.0),
+        sdf_fillet_union(-1.0, -1.0, 1.0),
+        sdf_fillet_union(on_arc, on_arc, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.29289322, -0.41421356, -1.8284271, 0.0), tolerance, 0.0);
 }
@@ -701,12 +701,12 @@ fn test_sdf_fillet_union_f32_right_angle() -> vec4<bool> {
 // distance, including a point inside one shape and a point at the circle's
 // centre (1, 1), whose nearest surface points are all 1 away.
 @expects(vec4<bool>(true))
-fn test_sdf_fillet_union_f32_away_from_corner() -> vec4<bool> {
+fn test_sdf_fillet_union_away_from_corner() -> vec4<bool> {
     let result = vec4f(
-        sdf_fillet_union_f32(3.0, 0.2, 1.0),
-        sdf_fillet_union_f32(1.0, 4.0, 1.0),
-        sdf_fillet_union_f32(5.0, -3.0, 1.0),
-        sdf_fillet_union_f32(1.0, 1.0, 1.0),
+        sdf_fillet_union(3.0, 0.2, 1.0),
+        sdf_fillet_union(1.0, 4.0, 1.0),
+        sdf_fillet_union(5.0, -3.0, 1.0),
+        sdf_fillet_union(1.0, 1.0, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.2, 1.0, -3.0, 1.0), tolerance, 0.0);
 }
@@ -717,11 +717,11 @@ fn test_sdf_fillet_union_f32_away_from_corner() -> vec4<bool> {
 // √2 times that true distance: too large in magnitude by the documented
 // factor.
 @expects(vec3<bool>(true))
-fn test_sdf_fillet_union_f32_parallel() -> vec3<bool> {
+fn test_sdf_fillet_union_parallel() -> vec3<bool> {
     let result = vec3f(
-        sdf_fillet_union_f32(0.75, 0.75, 1.0),
-        sdf_fillet_union_f32(0.25, 0.25, 1.0),
-        sdf_fillet_union_f32(-0.5, -0.5, 1.0),
+        sdf_fillet_union(0.75, 0.75, 1.0),
+        sdf_fillet_union(0.25, 0.25, 1.0),
+        sdf_fillet_union(-0.5, -0.5, 1.0),
     );
     return approx_eq_each_vec3f(result, vec3f(0.64644661, -0.06066017, -1.1213203), tolerance, 0.0);
 }
@@ -731,11 +731,11 @@ fn test_sdf_fillet_union_f32_parallel() -> vec3<bool> {
 // whereas `min(a, b)` would give -1. Away from the corner, the result is
 // the nearer face.
 @expects(vec3<bool>(true))
-fn test_sdf_fillet_union_f32_zero_radius() -> vec3<bool> {
+fn test_sdf_fillet_union_zero_radius() -> vec3<bool> {
     let result = vec3f(
-        sdf_fillet_union_f32(-1.0, -1.0, 0.0),
-        sdf_fillet_union_f32(2.0, -1.0, 0.0),
-        sdf_fillet_union_f32(2.0, 3.0, 0.0),
+        sdf_fillet_union(-1.0, -1.0, 0.0),
+        sdf_fillet_union(2.0, -1.0, 0.0),
+        sdf_fillet_union(2.0, 3.0, 0.0),
     );
     return approx_eq_each_vec3f(result, vec3f(-1.4142136, -1.0, 2.0), tolerance, 0.0);
 }
@@ -797,7 +797,7 @@ fn fillet_wedge_within(normal_a: vec2f, normal_b: vec2f, factor: f32) -> vec2<bo
     var bounded = true;
     for (var i = 0u; i < 6u; i++) {
         let point = wedge_point(normal_a, normal_b, probes[i].x, probes[i].y);
-        let result = sdf_fillet_union_f32(dot(point, normal_a), dot(point, normal_b), 1.0);
+        let result = sdf_fillet_union(dot(point, normal_a), dot(point, normal_b), 1.0);
         let inside = i < 3u;
         signs = signs && (result < 0.0) == inside;
         bounded = bounded && abs(result) <= factor * fillet_wedge_distance(point, normal_a, normal_b) + 0.0001;
@@ -808,14 +808,14 @@ fn fillet_wedge_within(normal_a: vec2f, normal_b: vec2f, factor: f32) -> vec2<bo
 // Surfaces crossing at 60 degrees, with the 60-degree angle as the gap:
 // the result is a bound, never larger than the true distance.
 @expects(vec2<bool>(true))
-fn test_sdf_fillet_union_f32_narrow_gap() -> vec2<bool> {
+fn test_sdf_fillet_union_narrow_gap() -> vec2<bool> {
     return fillet_wedge_within(vec2f(0.5, -0.8660254), vec2f(0.5, 0.8660254), 1.0);
 }
 
 // Surfaces crossing at 60 degrees, with the 120-degree angle as the gap:
 // the result is within the documented factor of √2 of the true distance.
 @expects(vec2<bool>(true))
-fn test_sdf_fillet_union_f32_wide_gap() -> vec2<bool> {
+fn test_sdf_fillet_union_wide_gap() -> vec2<bool> {
     return fillet_wedge_within(vec2f(0.8660254, -0.5), vec2f(0.8660254, 0.5), 1.4142136);
 }
 
@@ -825,13 +825,13 @@ fn test_sdf_fillet_union_f32_wide_gap() -> vec2<bool> {
 // fillet, far outside, and on the arc. Each result is the distance to
 // (-1, -1) minus 1.
 @expects(vec4<bool>(true))
-fn test_sdf_fillet_intersection_f32_right_angle() -> vec4<bool> {
+fn test_sdf_fillet_intersection_right_angle() -> vec4<bool> {
     let on_arc = -0.29289322;
     let result = vec4f(
-        sdf_fillet_intersection_f32(0.0, 0.0, 1.0),
-        sdf_fillet_intersection_f32(-0.5, -0.5, 1.0),
-        sdf_fillet_intersection_f32(1.0, 1.0, 1.0),
-        sdf_fillet_intersection_f32(on_arc, on_arc, 1.0),
+        sdf_fillet_intersection(0.0, 0.0, 1.0),
+        sdf_fillet_intersection(-0.5, -0.5, 1.0),
+        sdf_fillet_intersection(1.0, 1.0, 1.0),
+        sdf_fillet_intersection(on_arc, on_arc, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.41421356, -0.29289322, 1.8284271, 0.0), tolerance, 0.0);
 }
@@ -841,12 +841,12 @@ fn test_sdf_fillet_intersection_f32_right_angle() -> vec4<bool> {
 // the face y = 0, and at the circle's centre (-1, -1), whose nearest
 // surface points are all 1 away.
 @expects(vec4<bool>(true))
-fn test_sdf_fillet_intersection_f32_away_from_edge() -> vec4<bool> {
+fn test_sdf_fillet_intersection_away_from_edge() -> vec4<bool> {
     let result = vec4f(
-        sdf_fillet_intersection_f32(-3.0, 0.2, 1.0),
-        sdf_fillet_intersection_f32(-1.0, -4.0, 1.0),
-        sdf_fillet_intersection_f32(-5.0, 3.0, 1.0),
-        sdf_fillet_intersection_f32(-1.0, -1.0, 1.0),
+        sdf_fillet_intersection(-3.0, 0.2, 1.0),
+        sdf_fillet_intersection(-1.0, -4.0, 1.0),
+        sdf_fillet_intersection(-5.0, 3.0, 1.0),
+        sdf_fillet_intersection(-1.0, -1.0, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.2, -1.0, 3.0, -1.0), tolerance, 0.0);
 }
@@ -857,11 +857,11 @@ fn test_sdf_fillet_intersection_f32_away_from_edge() -> vec4<bool> {
 // √2 times that true distance: too large in magnitude by the documented
 // factor.
 @expects(vec3<bool>(true))
-fn test_sdf_fillet_intersection_f32_parallel() -> vec3<bool> {
+fn test_sdf_fillet_intersection_parallel() -> vec3<bool> {
     let result = vec3f(
-        sdf_fillet_intersection_f32(-0.75, -0.75, 1.0),
-        sdf_fillet_intersection_f32(-0.25, -0.25, 1.0),
-        sdf_fillet_intersection_f32(0.5, 0.5, 1.0),
+        sdf_fillet_intersection(-0.75, -0.75, 1.0),
+        sdf_fillet_intersection(-0.25, -0.25, 1.0),
+        sdf_fillet_intersection(0.5, 0.5, 1.0),
     );
     return approx_eq_each_vec3f(result, vec3f(-0.64644661, 0.06066017, 1.1213203), tolerance, 0.0);
 }
@@ -871,11 +871,11 @@ fn test_sdf_fillet_intersection_f32_parallel() -> vec3<bool> {
 // √2 away, whereas `max(a, b)` would give 1. Elsewhere, the result is the
 // farther face.
 @expects(vec3<bool>(true))
-fn test_sdf_fillet_intersection_f32_zero_radius() -> vec3<bool> {
+fn test_sdf_fillet_intersection_zero_radius() -> vec3<bool> {
     let result = vec3f(
-        sdf_fillet_intersection_f32(1.0, 1.0, 0.0),
-        sdf_fillet_intersection_f32(-2.0, 1.0, 0.0),
-        sdf_fillet_intersection_f32(-2.0, -3.0, 0.0),
+        sdf_fillet_intersection(1.0, 1.0, 0.0),
+        sdf_fillet_intersection(-2.0, 1.0, 0.0),
+        sdf_fillet_intersection(-2.0, -3.0, 0.0),
     );
     return approx_eq_each_vec3f(result, vec3f(1.4142136, 1.0, -2.0), tolerance, 0.0);
 }
@@ -899,7 +899,7 @@ fn fillet_wedge_intersection_within(normal_a: vec2f, normal_b: vec2f, factor: f3
     var bounded = true;
     for (var i = 0u; i < 6u; i++) {
         let point = wedge_point(normal_a, normal_b, probes[i].x, probes[i].y);
-        let result = sdf_fillet_intersection_f32(dot(point, normal_a), dot(point, normal_b), 1.0);
+        let result = sdf_fillet_intersection(dot(point, normal_a), dot(point, normal_b), 1.0);
         let inside = i < 3u;
         signs = signs && (result < 0.0) == inside;
         bounded = bounded && abs(result) <= factor * fillet_wedge_distance(point, -normal_a, -normal_b) + 0.0001;
@@ -910,7 +910,7 @@ fn fillet_wedge_intersection_within(normal_a: vec2f, normal_b: vec2f, factor: f3
 // Surfaces crossing at 60 degrees, with the shared region's edge 60
 // degrees wide: the result is a bound, never larger than the true distance.
 @expects(vec2<bool>(true))
-fn test_sdf_fillet_intersection_f32_sharp_edge() -> vec2<bool> {
+fn test_sdf_fillet_intersection_sharp_edge() -> vec2<bool> {
     return fillet_wedge_intersection_within(vec2f(0.5, -0.8660254), vec2f(0.5, 0.8660254), 1.0);
 }
 
@@ -918,7 +918,7 @@ fn test_sdf_fillet_intersection_f32_sharp_edge() -> vec2<bool> {
 // degrees wide: the result is within the documented factor of √2 of the
 // true distance.
 @expects(vec2<bool>(true))
-fn test_sdf_fillet_intersection_f32_blunt_edge() -> vec2<bool> {
+fn test_sdf_fillet_intersection_blunt_edge() -> vec2<bool> {
     return fillet_wedge_intersection_within(vec2f(0.8660254, -0.5), vec2f(0.8660254, 0.5), 1.4142136);
 }
 
@@ -926,7 +926,7 @@ fn test_sdf_fillet_intersection_f32_blunt_edge() -> vec2<bool> {
 // degrees wide, closer to the parallel worst case: the result is still
 // within the documented factor of √2 of the true distance.
 @expects(vec2<bool>(true))
-fn test_sdf_fillet_intersection_f32_nearly_flat_edge() -> vec2<bool> {
+fn test_sdf_fillet_intersection_nearly_flat_edge() -> vec2<bool> {
     return fillet_wedge_intersection_within(vec2f(0.9659258, -0.2588190), vec2f(0.9659258, 0.2588190), 1.4142136);
 }
 
@@ -936,12 +936,12 @@ fn test_sdf_fillet_intersection_f32_nearly_flat_edge() -> vec2<bool> {
 // (-0.5, -0.5) inside the fillet, the point (1, 1) outside, and the point
 // (-3, 0.2), 0.2 into the removed shape and away from the fillet.
 @expects(vec4<bool>(true))
-fn test_sdf_fillet_subtraction_f32() -> vec4<bool> {
+fn test_sdf_fillet_subtraction() -> vec4<bool> {
     let result = vec4f(
-        sdf_fillet_subtraction_f32(0.0, 0.0, 1.0),
-        sdf_fillet_subtraction_f32(-0.5, 0.5, 1.0),
-        sdf_fillet_subtraction_f32(1.0, -1.0, 1.0),
-        sdf_fillet_subtraction_f32(-3.0, -0.2, 1.0),
+        sdf_fillet_subtraction(0.0, 0.0, 1.0),
+        sdf_fillet_subtraction(-0.5, 0.5, 1.0),
+        sdf_fillet_subtraction(1.0, -1.0, 1.0),
+        sdf_fillet_subtraction(-3.0, -0.2, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(0.41421356, -0.29289322, 1.8284271, 0.2), tolerance, 0.0);
 }
@@ -953,12 +953,12 @@ fn test_sdf_fillet_subtraction_f32() -> vec4<bool> {
 // (1, 0); (-2, -3) with index (-1, -1); (4, 6) with index (2, 2), which
 // stays unchanged; and (0, 3) with index (0, 1).
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_mirrored_vec2f() -> vec4<bool> {
+fn test_sdf_repeat_mirrored_2d() -> vec4<bool> {
     let cell = vec2f(2.0, 3.0);
-    let first = sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.4), cell);
-    let second = sdf_repeat_mirrored_vec2f(vec2f(-2.5, -4.0), cell);
-    let third = sdf_repeat_mirrored_vec2f(vec2f(4.3, 6.5), cell);
-    let fourth = sdf_repeat_mirrored_vec2f(vec2f(-0.7, 2.0), cell);
+    let first = sdf_repeat_mirrored_2d(vec2f(1.5, 0.4), cell);
+    let second = sdf_repeat_mirrored_2d(vec2f(-2.5, -4.0), cell);
+    let third = sdf_repeat_mirrored_2d(vec2f(4.3, 6.5), cell);
+    let fourth = sdf_repeat_mirrored_2d(vec2f(-0.7, 2.0), cell);
     return vec4(
         all(approx_eq_each_vec2f(first.local, vec2f(0.5, 0.4), tolerance, 0.0)) && all(first.index == vec2i(1, 0)),
         all(approx_eq_each_vec2f(second.local, vec2f(0.5, 1.0), tolerance, 0.0)) && all(second.index == vec2i(-1, -1)),
@@ -970,8 +970,8 @@ fn test_sdf_repeat_mirrored_vec2f() -> vec4<bool> {
 // Negative x spacing reverses the numbering, giving index (-1, 0), but keeps
 // the mirrored local coordinates (0.5, 0.4).
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_mirrored_vec2f_negative_cell() -> vec2<bool> {
-    let result = sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.4), vec2f(-2.0, 3.0));
+fn test_sdf_repeat_mirrored_2d_negative_cell() -> vec2<bool> {
+    let result = sdf_repeat_mirrored_2d(vec2f(1.5, 0.4), vec2f(-2.0, 3.0));
     return vec2(
         all(approx_eq_each_vec2f(result.local, vec2f(0.5, 0.4), tolerance, 0.0)),
         all(result.index == vec2i(-1, 0)),
@@ -982,10 +982,10 @@ fn test_sdf_repeat_mirrored_vec2f_negative_cell() -> vec2<bool> {
 // all indices odd, so every offset changes sign. The second uses centre
 // (-8, 0, 12): only the z index, 3, is odd.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_mirrored_vec3f() -> vec4<bool> {
+fn test_sdf_repeat_mirrored_3d() -> vec4<bool> {
     let cell = vec3f(1.0, 2.0, 4.0);
-    let first = sdf_repeat_mirrored_vec3f(vec3f(1.2, 2.5, -5.0), cell);
-    let second = sdf_repeat_mirrored_vec3f(vec3f(-7.6, 0.2, 13.0), cell);
+    let first = sdf_repeat_mirrored_3d(vec3f(1.2, 2.5, -5.0), cell);
+    let second = sdf_repeat_mirrored_3d(vec3f(-7.6, 0.2, 13.0), cell);
     return vec4(
         all(approx_eq_each_vec3f(first.local, vec3f(-0.2, -0.5, 1.0), tolerance, 0.0)),
         all(first.index == vec3i(1, 1, -1)),
@@ -1000,15 +1000,15 @@ fn test_sdf_repeat_mirrored_vec3f() -> vec4<bool> {
 // y = -1 separates cells 0 and -1. Exactly on x = 1 and y = -1, either
 // neighbouring cell is allowed, and both give the same `local`.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_mirrored_vec2f_boundaries() -> vec4<bool> {
+fn test_sdf_repeat_mirrored_2d_boundaries() -> vec4<bool> {
     let cell = vec2f(2.0);
-    let x_before = sdf_repeat_mirrored_vec2f(vec2f(0.999, 0.4), cell);
-    let x_after = sdf_repeat_mirrored_vec2f(vec2f(1.001, 0.4), cell);
-    let neg_before = sdf_repeat_mirrored_vec2f(vec2f(-2.999, 0.4), cell);
-    let neg_after = sdf_repeat_mirrored_vec2f(vec2f(-3.001, 0.4), cell);
-    let y_before = sdf_repeat_mirrored_vec2f(vec2f(0.3, -0.999), cell);
-    let y_after = sdf_repeat_mirrored_vec2f(vec2f(0.3, -1.001), cell);
-    let tie = sdf_repeat_mirrored_vec2f(vec2f(1.0, -1.0), cell);
+    let x_before = sdf_repeat_mirrored_2d(vec2f(0.999, 0.4), cell);
+    let x_after = sdf_repeat_mirrored_2d(vec2f(1.001, 0.4), cell);
+    let neg_before = sdf_repeat_mirrored_2d(vec2f(-2.999, 0.4), cell);
+    let neg_after = sdf_repeat_mirrored_2d(vec2f(-3.001, 0.4), cell);
+    let y_before = sdf_repeat_mirrored_2d(vec2f(0.3, -0.999), cell);
+    let y_after = sdf_repeat_mirrored_2d(vec2f(0.3, -1.001), cell);
+    let tie = sdf_repeat_mirrored_2d(vec2f(1.0, -1.0), cell);
     let expected_x = vec2f(0.999, 0.4);
     let expected_y = vec2f(0.3, -0.999);
     return vec4(
@@ -1027,11 +1027,11 @@ fn test_sdf_repeat_mirrored_vec2f_boundaries() -> vec4<bool> {
 // cells 0 and 1; z = -6 separates cells -1 and -2. On both boundaries at
 // once, either neighbouring cell is allowed along each axis.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_mirrored_vec3f_boundaries() -> vec3<bool> {
+fn test_sdf_repeat_mirrored_3d_boundaries() -> vec3<bool> {
     let cell = vec3f(1.0, 2.0, 4.0);
-    let before = sdf_repeat_mirrored_vec3f(vec3f(0.499, 0.2, -5.999), cell);
-    let after = sdf_repeat_mirrored_vec3f(vec3f(0.501, 0.2, -6.001), cell);
-    let tie = sdf_repeat_mirrored_vec3f(vec3f(0.5, 0.2, -6.0), cell);
+    let before = sdf_repeat_mirrored_3d(vec3f(0.499, 0.2, -5.999), cell);
+    let after = sdf_repeat_mirrored_3d(vec3f(0.501, 0.2, -6.001), cell);
+    let tie = sdf_repeat_mirrored_3d(vec3f(0.5, 0.2, -6.0), cell);
     let expected = vec3f(0.499, 0.2, 1.999);
     return vec3(
         all(approx_eq_each_vec3f(before.local, expected, tolerance, 0.0)) && all(before.index == vec3i(0, 0, -1)),
@@ -1048,13 +1048,13 @@ fn test_sdf_repeat_mirrored_vec3f_boundaries() -> vec3<bool> {
 // is 0.4 away and the one in cell 1 is 0.6 away. Without mirroring, the
 // first two results would be positive.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_mirrored_vec2f_asymmetric() -> vec3<bool> {
+fn test_sdf_repeat_mirrored_2d_asymmetric() -> vec3<bool> {
     let cell = vec2f(2.0);
     let centre = vec2f(0.5, 0.0);
     let result = vec3f(
-        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(1.5, 0.0), cell).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(-2.6, 0.1), cell).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_mirrored_vec2f(vec2f(0.9, 0.0), cell).local - centre, 0.25),
+        sdf_circle(sdf_repeat_mirrored_2d(vec2f(1.5, 0.0), cell).local - centre, 0.25),
+        sdf_circle(sdf_repeat_mirrored_2d(vec2f(-2.6, 0.1), cell).local - centre, 0.25),
+        sdf_circle(sdf_repeat_mirrored_2d(vec2f(0.9, 0.0), cell).local - centre, 0.25),
     );
     return approx_eq_each_vec3f(result, vec3f(-0.25, -0.10857864, 0.15), tolerance, 0.0);
 }
@@ -1064,12 +1064,12 @@ fn test_sdf_repeat_mirrored_vec2f_asymmetric() -> vec3<bool> {
 // at z = -3 is 2 from that copy and 4 from the copy at z = 1 in cell 0.
 // The point (0.2, 0, -5) is 0.2 from the mirrored copy's centre.
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_mirrored_vec3f_asymmetric() -> vec2<bool> {
+fn test_sdf_repeat_mirrored_3d_asymmetric() -> vec2<bool> {
     let cell = vec3f(4.0);
     let centre = vec3f(0.0, 0.0, 1.0);
     let result = vec2f(
-        sdf_sphere_vec3f(sdf_repeat_mirrored_vec3f(vec3f(0.0, 0.0, -3.0), cell).local - centre, 0.5),
-        sdf_sphere_vec3f(sdf_repeat_mirrored_vec3f(vec3f(0.2, 0.0, -5.0), cell).local - centre, 0.5),
+        sdf_sphere(sdf_repeat_mirrored_3d(vec3f(0.0, 0.0, -3.0), cell).local - centre, 0.5),
+        sdf_sphere(sdf_repeat_mirrored_3d(vec3f(0.2, 0.0, -5.0), cell).local - centre, 0.5),
     );
     return approx_eq_each_vec2f(result, vec2f(1.5, -0.3), tolerance, 0.0);
 }
@@ -1085,13 +1085,13 @@ fn test_sdf_repeat_mirrored_vec3f_asymmetric() -> vec2<bool> {
 // - (7, 5.5): beyond the grid, edge cell (3, 2), offset (4, 2.5).
 // - (-6.5, -4): beyond the grid, edge cell (0, 0), offset (-3.5, -1).
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f() -> vec4<bool> {
+fn test_sdf_repeat_limited_mirrored_2d() -> vec4<bool> {
     let cell = vec2f(2.0, 3.0);
     let count = vec2u(4u, 3u);
-    let first = sdf_repeat_limited_mirrored_vec2f(vec2f(1.5, 0.4), cell, count);
-    let second = sdf_repeat_limited_mirrored_vec2f(vec2f(-1.2, 3.9), cell, count);
-    let third = sdf_repeat_limited_mirrored_vec2f(vec2f(7.0, 5.5), cell, count);
-    let fourth = sdf_repeat_limited_mirrored_vec2f(vec2f(-6.5, -4.0), cell, count);
+    let first = sdf_repeat_limited_mirrored_2d(vec2f(1.5, 0.4), cell, count);
+    let second = sdf_repeat_limited_mirrored_2d(vec2f(-1.2, 3.9), cell, count);
+    let third = sdf_repeat_limited_mirrored_2d(vec2f(7.0, 5.5), cell, count);
+    let fourth = sdf_repeat_limited_mirrored_2d(vec2f(-6.5, -4.0), cell, count);
     return vec4(
         all(approx_eq_each_vec2f(first.local, vec2f(0.5, -0.4), tolerance, 0.0)) && all(first.index == vec2i(2, 1)),
         all(approx_eq_each_vec2f(second.local, vec2f(0.2, 0.9), tolerance, 0.0)) && all(second.index == vec2i(1, 2)),
@@ -1105,8 +1105,8 @@ fn test_sdf_repeat_limited_mirrored_vec2f() -> vec4<bool> {
 // changes sign. With y count 3, the cell at the origin stays cell 1, so
 // the y offset changes sign as with positive spacing.
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_negative_cell() -> vec2<bool> {
-    let result = sdf_repeat_limited_mirrored_vec2f(vec2f(1.5, 0.4), vec2f(-2.0, -3.0), vec2u(4u, 3u));
+fn test_sdf_repeat_limited_mirrored_2d_negative_cell() -> vec2<bool> {
+    let result = sdf_repeat_limited_mirrored_2d(vec2f(1.5, 0.4), vec2f(-2.0, -3.0), vec2u(4u, 3u));
     return vec2(
         all(approx_eq_each_vec2f(result.local, vec2f(-0.5, -0.4), tolerance, 0.0)),
         all(result.index == vec2i(1, 1)),
@@ -1118,13 +1118,13 @@ fn test_sdf_repeat_limited_mirrored_vec2f_negative_cell() -> vec2<bool> {
 // cells 1 and 2, and x = 2 separates cells 2 and 3. The y count of 1 makes
 // every y the single cell's offset, including y = ±7 beyond it.
 @expects(vec2<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_boundaries() -> vec2<bool> {
+fn test_sdf_repeat_limited_mirrored_2d_boundaries() -> vec2<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(4u, 1u);
-    let zero_before = sdf_repeat_limited_mirrored_vec2f(vec2f(-0.001, 0.4), cell, count);
-    let zero_after = sdf_repeat_limited_mirrored_vec2f(vec2f(0.001, 0.4), cell, count);
-    let two_before = sdf_repeat_limited_mirrored_vec2f(vec2f(1.999, 7.0), cell, count);
-    let two_after = sdf_repeat_limited_mirrored_vec2f(vec2f(2.001, -7.0), cell, count);
+    let zero_before = sdf_repeat_limited_mirrored_2d(vec2f(-0.001, 0.4), cell, count);
+    let zero_after = sdf_repeat_limited_mirrored_2d(vec2f(0.001, 0.4), cell, count);
+    let two_before = sdf_repeat_limited_mirrored_2d(vec2f(1.999, 7.0), cell, count);
+    let two_after = sdf_repeat_limited_mirrored_2d(vec2f(2.001, -7.0), cell, count);
     return vec2(
         all(approx_eq_each_vec2f(zero_before.local, vec2f(-0.999, 0.4), tolerance, 0.0)) && all(zero_before.index == vec2i(1, 0))
             && all(approx_eq_each_vec2f(zero_after.local, vec2f(-0.999, 0.4), tolerance, 0.0)) && all(zero_after.index == vec2i(2, 0)),
@@ -1141,12 +1141,12 @@ fn test_sdf_repeat_limited_mirrored_vec2f_boundaries() -> vec2<bool> {
 //   (-2.5, 3, 3.5), none mirrored.
 // - (0.2, -2.5, 0.6): cell (1, 0, 2), offset (-0.3, -0.5, 0.6), x mirrored.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec3f() -> vec3<bool> {
+fn test_sdf_repeat_limited_mirrored_3d() -> vec3<bool> {
     let cell = vec3f(1.0, 2.0, 4.0);
     let count = vec3u(2u, 3u, 5u);
-    let first = sdf_repeat_limited_mirrored_vec3f(vec3f(0.7, 0.3, -3.0), cell, count);
-    let second = sdf_repeat_limited_mirrored_vec3f(vec3f(-3.0, 5.0, 11.5), cell, count);
-    let third = sdf_repeat_limited_mirrored_vec3f(vec3f(0.2, -2.5, 0.6), cell, count);
+    let first = sdf_repeat_limited_mirrored_3d(vec3f(0.7, 0.3, -3.0), cell, count);
+    let second = sdf_repeat_limited_mirrored_3d(vec3f(-3.0, 5.0, 11.5), cell, count);
+    let third = sdf_repeat_limited_mirrored_3d(vec3f(0.2, -2.5, 0.6), cell, count);
     return vec3(
         all(approx_eq_each_vec3f(first.local, vec3f(-0.2, -0.3, -1.0), tolerance, 0.0)) && all(first.index == vec3i(1, 1, 1)),
         all(approx_eq_each_vec3f(second.local, vec3f(-2.5, 3.0, 3.5), tolerance, 0.0)) && all(second.index == vec3i(0, 2, 4)),
@@ -1163,15 +1163,15 @@ fn test_sdf_repeat_limited_mirrored_vec3f() -> vec3<bool> {
 // - (0.6, 3), beyond the single y cell: √9.01 from the copy at 0.5.
 // - (0.5, 0.1): 0.1 from the centre of the copy at 0.5, inside it.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_asymmetric() -> vec4<bool> {
+fn test_sdf_repeat_limited_mirrored_2d_asymmetric() -> vec4<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(2u, 1u);
     let centre = vec2f(0.5, 0.0);
     let result = vec4f(
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(2.0, 0.0), cell, count).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(-2.0, 0.3), cell, count).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(0.6, 3.0), cell, count).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(0.5, 0.1), cell, count).local - centre, 0.25),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(2.0, 0.0), cell, count).local - centre, 0.25),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(-2.0, 0.3), cell, count).local - centre, 0.25),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(0.6, 3.0), cell, count).local - centre, 0.25),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(0.5, 0.1), cell, count).local - centre, 0.25),
     );
     return approx_eq_each_vec4f(result, vec4f(1.25, 1.2797059, 2.7516662, -0.15), tolerance, 0.0);
 }
@@ -1198,7 +1198,7 @@ fn limited_mirrored_search(point: vec2f) -> f32 {
 // The circle fits strictly inside its cell, so the distances are exact
 // inside the grid, beyond each outer face, and beyond each corner.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_search() -> vec3<bool> {
+fn test_sdf_repeat_limited_mirrored_2d_search() -> vec3<bool> {
     let probes = array<vec2f, 12>(
         vec2f(0.5, 1.0), vec2f(-1.7, -2.2), vec2f(2.6, 0.3), vec2f(-0.2, -0.1),
         vec2f(5.0, 0.4), vec2f(-6.0, -1.0), vec2f(0.9, 7.0), vec2f(-1.3, -8.0),
@@ -1206,7 +1206,7 @@ fn test_sdf_repeat_limited_mirrored_vec2f_search() -> vec3<bool> {
     );
     var matches = vec3<bool>(true);
     for (var k = 0u; k < 12u; k++) {
-        let local = sdf_repeat_limited_mirrored_vec2f(probes[k], vec2f(2.0, 3.0), vec2u(3u, 2u)).local;
+        let local = sdf_repeat_limited_mirrored_2d(probes[k], vec2f(2.0, 3.0), vec2u(3u, 2u)).local;
         let result = length(local - vec2f(0.4, 0.5)) - 0.3;
         matches[k / 4u] = matches[k / 4u] && abs(result - limited_mirrored_search(probes[k])) <= tolerance;
     }
@@ -1220,14 +1220,14 @@ fn test_sdf_repeat_limited_mirrored_vec2f_search() -> vec3<bool> {
 // (-2.9, 0) are 2 and 1.9 from the nearest copy. The single y cell keeps
 // the circle whole along y: (1, 1.2) is 1.2 from the copy at 1.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_outer_faces() -> vec4<bool> {
+fn test_sdf_repeat_limited_mirrored_2d_outer_faces() -> vec4<bool> {
     let cell = vec2f(2.0);
     let count = vec2u(2u, 1u);
     let result = vec4f(
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(2.3, 0.0), cell, count).local, 1.5),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(3.0, 0.0), cell, count).local, 1.5),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(-2.9, 0.0), cell, count).local, 1.5),
-        sdf_circle_vec2f(sdf_repeat_limited_mirrored_vec2f(vec2f(1.0, 1.2), cell, count).local, 1.5),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(2.3, 0.0), cell, count).local, 1.5),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(3.0, 0.0), cell, count).local, 1.5),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(-2.9, 0.0), cell, count).local, 1.5),
+        sdf_circle(sdf_repeat_limited_mirrored_2d(vec2f(1.0, 1.2), cell, count).local, 1.5),
     );
     return approx_eq_each_vec4f(result, vec4f(-0.2, 0.5, 0.4, -0.3), tolerance, 0.0);
 }
@@ -1237,12 +1237,12 @@ fn test_sdf_repeat_limited_mirrored_vec2f_outer_faces() -> vec4<bool> {
 // either side of the origin get the same offset. Far beyond the grid, the
 // odd edge cell 16777215 is centred at 8388607.5.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_limited_mirrored_vec2f_largest_counts() -> vec3<bool> {
+fn test_sdf_repeat_limited_mirrored_2d_largest_counts() -> vec3<bool> {
     let cell = vec2f(1.0);
     let count = vec2u(16777216u, 1u);
-    let left = sdf_repeat_limited_mirrored_vec2f(vec2f(-0.3, 0.0), cell, count);
-    let right = sdf_repeat_limited_mirrored_vec2f(vec2f(0.3, 0.0), cell, count);
-    let beyond = sdf_repeat_limited_mirrored_vec2f(vec2f(9000000.0, 0.0), cell, count);
+    let left = sdf_repeat_limited_mirrored_2d(vec2f(-0.3, 0.0), cell, count);
+    let right = sdf_repeat_limited_mirrored_2d(vec2f(0.3, 0.0), cell, count);
+    let beyond = sdf_repeat_limited_mirrored_2d(vec2f(9000000.0, 0.0), cell, count);
     return vec3(
         all(approx_eq_each_vec2f(left.local, vec2f(-0.2, 0.0), tolerance, 0.0)) && all(left.index == vec2i(8388607, 0)),
         all(approx_eq_each_vec2f(right.local, vec2f(-0.2, 0.0), tolerance, 0.0)) && all(right.index == vec2i(8388608, 0)),
@@ -1259,11 +1259,11 @@ const polar_tolerance = 0.002;
 // Four sectors centred on the axes: rotating each probe back by its
 // sector's quarter turns places it near the positive x axis.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_polar_vec2f_quarters() -> vec4<bool> {
-    let up = sdf_repeat_polar_vec2f(vec2f(0.0, 2.0), 4u);
-    let left = sdf_repeat_polar_vec2f(vec2f(-3.0, 0.1), 4u);
-    let down = sdf_repeat_polar_vec2f(vec2f(0.5, -1.0), 4u);
-    let right = sdf_repeat_polar_vec2f(vec2f(1.0, 0.2), 4u);
+fn test_sdf_repeat_polar_quarters() -> vec4<bool> {
+    let up = sdf_repeat_polar(vec2f(0.0, 2.0), 4u);
+    let left = sdf_repeat_polar(vec2f(-3.0, 0.1), 4u);
+    let down = sdf_repeat_polar(vec2f(0.5, -1.0), 4u);
+    let right = sdf_repeat_polar(vec2f(1.0, 0.2), 4u);
     return vec4(
         up.index == 1u && all(approx_eq_each_vec2f(up.local, vec2f(2.0, 0.0), tolerance, 0.0)),
         left.index == 2u && all(approx_eq_each_vec2f(left.local, vec2f(3.0, -0.1), tolerance, 0.0)),
@@ -1277,10 +1277,10 @@ fn test_sdf_repeat_polar_vec2f_quarters() -> vec4<bool> {
 // is in sector 4, centred at 240 degrees, and rotates to 20 degrees.
 // Five sectors: a unit point at -144 degrees is the centre of sector 3.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_polar_vec2f_sectors() -> vec3<bool> {
-    let first = sdf_repeat_polar_vec2f(vec2f(0.68404029, 1.8793852), 6u);
-    let second = sdf_repeat_polar_vec2f(vec2f(-0.17364818, -0.98480775), 6u);
-    let third = sdf_repeat_polar_vec2f(vec2f(-0.80901699, -0.58778525), 5u);
+fn test_sdf_repeat_polar_sectors() -> vec3<bool> {
+    let first = sdf_repeat_polar(vec2f(0.68404029, 1.8793852), 6u);
+    let second = sdf_repeat_polar(vec2f(-0.17364818, -0.98480775), 6u);
+    let third = sdf_repeat_polar(vec2f(-0.80901699, -0.58778525), 5u);
     return vec3(
         first.index == 1u && all(approx_eq_each_vec2f(first.local, vec2f(1.9696155, 0.34729636), polar_tolerance, 0.0)),
         second.index == 4u && all(approx_eq_each_vec2f(second.local, vec2f(0.93969262, 0.34202014), polar_tolerance, 0.0)),
@@ -1293,11 +1293,11 @@ fn test_sdf_repeat_polar_vec2f_sectors() -> vec3<bool> {
 // way, and either must wrap back to sector 0.
 // The origin selects sector 0 for any count.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_polar_vec2f_single_and_origin() -> vec4<bool> {
-    let single = sdf_repeat_polar_vec2f(vec2f(-2.0, -0.5), 1u);
-    let half_turn = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), 1u);
-    let origin = sdf_repeat_polar_vec2f(vec2f(0.0), 7u);
-    let origin_single = sdf_repeat_polar_vec2f(vec2f(0.0), 1u);
+fn test_sdf_repeat_polar_single_and_origin() -> vec4<bool> {
+    let single = sdf_repeat_polar(vec2f(-2.0, -0.5), 1u);
+    let half_turn = sdf_repeat_polar(vec2f(-1.0, 0.0), 1u);
+    let origin = sdf_repeat_polar(vec2f(0.0), 7u);
+    let origin_single = sdf_repeat_polar(vec2f(0.0), 1u);
     return vec4(
         single.index == 0u && all(single.local == vec2f(-2.0, -0.5)),
         half_turn.index == 0u && all(half_turn.local == vec2f(-1.0, 0.0)),
@@ -1314,11 +1314,11 @@ fn test_sdf_repeat_polar_vec2f_single_and_origin() -> vec4<bool> {
 // The point below the axis has a negative angle, which wraps from sector
 // -1 to sector 2. Just below the positive x axis is still sector 0.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_polar_vec2f_seam() -> vec4<bool> {
-    let above = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.01), 3u);
-    let below = sdf_repeat_polar_vec2f(vec2f(-1.0, -0.01), 3u);
-    let on_seam = sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), 3u);
-    let wrapped = sdf_repeat_polar_vec2f(vec2f(1.0, -0.01), 3u);
+fn test_sdf_repeat_polar_seam() -> vec4<bool> {
+    let above = sdf_repeat_polar(vec2f(-1.0, 0.01), 3u);
+    let below = sdf_repeat_polar(vec2f(-1.0, -0.01), 3u);
+    let on_seam = sdf_repeat_polar(vec2f(-1.0, 0.0), 3u);
+    let wrapped = sdf_repeat_polar(vec2f(1.0, -0.01), 3u);
     let seam_upper = on_seam.index == 1u && all(approx_eq_each_vec2f(on_seam.local, vec2f(0.5, 0.8660254), polar_tolerance, 0.0));
     let seam_lower = on_seam.index == 2u && all(approx_eq_each_vec2f(on_seam.local, vec2f(0.5, -0.8660254), polar_tolerance, 0.0));
     return vec4(
@@ -1338,13 +1338,13 @@ fn test_sdf_repeat_polar_vec2f_seam() -> vec4<bool> {
 //   Unit probes at -90.5 and -89.5 degrees map to ±29.5 degrees.
 // Exactly on a boundary, either sector is allowed, with matching `local`.
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_polar_vec2f_boundaries() -> vec4<bool> {
-    let before_45 = sdf_repeat_polar_vec2f(vec2f(1.4265009, 1.4018185), 4u);
-    let after_45 = sdf_repeat_polar_vec2f(vec2f(1.4018185, 1.4265009), 4u);
-    let before_90 = sdf_repeat_polar_vec2f(vec2f(-0.0087265355, -0.99996192), 6u);
-    let after_90 = sdf_repeat_polar_vec2f(vec2f(0.0087265355, -0.99996192), 6u);
-    let tie_45 = sdf_repeat_polar_vec2f(vec2f(1.0, 1.0), 4u);
-    let tie_90 = sdf_repeat_polar_vec2f(vec2f(0.0, -1.0), 6u);
+fn test_sdf_repeat_polar_boundaries() -> vec4<bool> {
+    let before_45 = sdf_repeat_polar(vec2f(1.4265009, 1.4018185), 4u);
+    let after_45 = sdf_repeat_polar(vec2f(1.4018185, 1.4265009), 4u);
+    let before_90 = sdf_repeat_polar(vec2f(-0.0087265355, -0.99996192), 6u);
+    let after_90 = sdf_repeat_polar(vec2f(0.0087265355, -0.99996192), 6u);
+    let tie_45 = sdf_repeat_polar(vec2f(1.0, 1.0), 4u);
+    let tie_90 = sdf_repeat_polar(vec2f(0.0, -1.0), 6u);
     return vec4(
         before_45.index == 0u && all(approx_eq_each_vec2f(before_45.local, vec2f(1.4265009, 1.4018185), tolerance, 0.0))
             && after_45.index == 1u && all(approx_eq_each_vec2f(after_45.local, vec2f(1.4265009, -1.4018185), tolerance, 0.0)),
@@ -1363,7 +1363,7 @@ fn test_sdf_repeat_polar_vec2f_boundaries() -> vec4<bool> {
 // within 1000 of count / 2. Rotating back by any such sector's angle
 // leaves `local` within 4e-4 of (1, 0), inside `polar_tolerance`; a sector
 // on the wrong side of the circle would leave it near (-1, 0).
-fn polar_half_turn_near(cell: SdfRepeatPolarCell_vec2f, count: u32) -> bool {
+fn polar_half_turn_near(cell: SdfRepeatPolarCell, count: u32) -> bool {
     let offset = f32(cell.index) - 0.5 * f32(count);
     return abs(offset) <= 1000.0 && all(approx_eq_each_vec2f(cell.local, vec2f(1.0, 0.0), polar_tolerance, 0.0));
 }
@@ -1375,15 +1375,15 @@ fn polar_half_turn_near(cell: SdfRepeatPolarCell_vec2f, count: u32) -> bool {
 // helper above, and that (0, -2) selects a sector near 3/4 of the count
 // and maps near (2, 0).
 @expects(vec4<bool>(true))
-fn test_sdf_repeat_polar_vec2f_largest_counts() -> vec4<bool> {
+fn test_sdf_repeat_polar_largest_counts() -> vec4<bool> {
     let even = 16777216u;
     let odd = 16777215u;
-    let right = sdf_repeat_polar_vec2f(vec2f(3.0, 0.0), even);
-    let down = sdf_repeat_polar_vec2f(vec2f(0.0, -2.0), even);
+    let right = sdf_repeat_polar(vec2f(3.0, 0.0), even);
+    let down = sdf_repeat_polar(vec2f(0.0, -2.0), even);
     return vec4(
         right.index == 0u && all(right.local == vec2f(3.0, 0.0)),
-        polar_half_turn_near(sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), even), even),
-        polar_half_turn_near(sdf_repeat_polar_vec2f(vec2f(-1.0, 0.0), odd), odd),
+        polar_half_turn_near(sdf_repeat_polar(vec2f(-1.0, 0.0), even), even),
+        polar_half_turn_near(sdf_repeat_polar(vec2f(-1.0, 0.0), odd), odd),
         abs(f32(down.index) - 12582912.0) <= 1000.0 && all(approx_eq_each_vec2f(down.local, vec2f(2.0, 0.0), polar_tolerance, 0.0)),
     );
 }
@@ -1393,12 +1393,12 @@ fn test_sdf_repeat_polar_vec2f_largest_counts() -> vec4<bool> {
 // the copy. (0, -1) is the centre of the copy in sector 6. Every copy is
 // 1 from the origin, so the origin is 0.75 outside.
 @expects(vec3<bool>(true))
-fn test_sdf_repeat_polar_vec2f_circles() -> vec3<bool> {
+fn test_sdf_repeat_polar_circles() -> vec3<bool> {
     let centre = vec2f(1.0, 0.0);
     let result = vec3f(
-        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(-1.0606602, 1.0606602), 8u).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(0.0, -1.0), 8u).local - centre, 0.25),
-        sdf_circle_vec2f(sdf_repeat_polar_vec2f(vec2f(0.0), 8u).local - centre, 0.25),
+        sdf_circle(sdf_repeat_polar(vec2f(-1.0606602, 1.0606602), 8u).local - centre, 0.25),
+        sdf_circle(sdf_repeat_polar(vec2f(0.0, -1.0), 8u).local - centre, 0.25),
+        sdf_circle(sdf_repeat_polar(vec2f(0.0), 8u).local - centre, 0.25),
     );
     return approx_eq_each_vec3f(result, vec3f(0.25, -0.25, 0.75), polar_tolerance, 0.0);
 }
@@ -1414,13 +1414,13 @@ const quarter_turn_rate = 0.78539816;
 // clockwise: (1, 0) maps to (0, -1). At z = -2 it turns the other way,
 // and at z = 4 by half a turn. The slice through the origin is unchanged.
 @expects(vec4<bool>(true))
-fn test_sdf_twist_vec3f_turns() -> vec4<bool> {
+fn test_sdf_twist_turns() -> vec4<bool> {
     let axis = vec3f(0.0, 0.0, 1.0);
     return vec4(
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 2.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 2.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(0.0, 2.0, -2.0), axis, quarter_turn_rate), vec3f(-2.0, 0.0, -2.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 1.0, 4.0), axis, quarter_turn_rate), vec3f(-1.0, -1.0, 4.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.5, -0.5, 0.0), axis, quarter_turn_rate), vec3f(1.5, -0.5, 0.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 0.0, 2.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(0.0, 2.0, -2.0), axis, quarter_turn_rate), vec3f(-2.0, 0.0, -2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 1.0, 4.0), axis, quarter_turn_rate), vec3f(-1.0, -1.0, 4.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.5, -0.5, 0.0), axis, quarter_turn_rate), vec3f(1.5, -0.5, 0.0), turn_tolerance, 0.0)),
     );
 }
 
@@ -1430,11 +1430,11 @@ fn test_sdf_twist_vec3f_turns() -> vec4<bool> {
 // at x = -2 turns a quarter turn from z toward y, so (-2, 0, 3) maps to
 // (-2, -3, 0).
 @expects(vec3<bool>(true))
-fn test_sdf_twist_vec3f_direction_and_axes() -> vec3<bool> {
+fn test_sdf_twist_direction_and_axes() -> vec3<bool> {
     return vec3(
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 2.0), vec3f(0.0, 0.0, 1.0), -quarter_turn_rate), vec3f(0.0, 1.0, 2.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 2.0, 0.0), vec3f(0.0, 1.0, 0.0), quarter_turn_rate), vec3f(0.0, 2.0, 1.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(-2.0, 0.0, 3.0), vec3f(1.0, 0.0, 0.0), quarter_turn_rate), vec3f(-2.0, -3.0, 0.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 0.0, 2.0), vec3f(0.0, 0.0, 1.0), -quarter_turn_rate), vec3f(0.0, 1.0, 2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 2.0, 0.0), vec3f(0.0, 1.0, 0.0), quarter_turn_rate), vec3f(0.0, 2.0, 1.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(-2.0, 0.0, 3.0), vec3f(1.0, 0.0, 0.0), quarter_turn_rate), vec3f(-2.0, -3.0, 0.0), turn_tolerance, 0.0)),
     );
 }
 
@@ -1443,13 +1443,13 @@ fn test_sdf_twist_vec3f_direction_and_axes() -> vec3<bool> {
 // zero, so the result is exactly `point`. On a diagonal axis, rounding in
 // the cross products leaves the point unchanged within `tolerance`.
 @expects(vec4<bool>(true))
-fn test_sdf_twist_vec3f_on_axis() -> vec4<bool> {
+fn test_sdf_twist_on_axis() -> vec4<bool> {
     let diagonal = vec3f(0.57735027);
     return vec4(
-        all(sdf_twist_vec3f(vec3f(0.0, 0.0, 5.0), vec3f(0.0, 0.0, 1.0), 3.0) == vec3f(0.0, 0.0, 5.0)),
-        all(sdf_twist_vec3f(vec3f(0.0, -7.0, 0.0), vec3f(0.0, 1.0, 0.0), 40.0) == vec3f(0.0, -7.0, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(2.0 * diagonal, diagonal, 2.0), 2.0 * diagonal, tolerance, 0.0)),
-        all(sdf_twist_vec3f(vec3f(0.0), diagonal, 100.0) == vec3f(0.0)),
+        all(sdf_twist(vec3f(0.0, 0.0, 5.0), vec3f(0.0, 0.0, 1.0), 3.0) == vec3f(0.0, 0.0, 5.0)),
+        all(sdf_twist(vec3f(0.0, -7.0, 0.0), vec3f(0.0, 1.0, 0.0), 40.0) == vec3f(0.0, -7.0, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(2.0 * diagonal, diagonal, 2.0), 2.0 * diagonal, tolerance, 0.0)),
+        all(sdf_twist(vec3f(0.0), diagonal, 100.0) == vec3f(0.0)),
     );
 }
 
@@ -1459,12 +1459,12 @@ fn test_sdf_twist_vec3f_on_axis() -> vec4<bool> {
 // (0, 0, 3). The slice through (0, -3, 0), at height -√3, turns the other
 // way, so the point turns to (0, 0, -3).
 @expects(vec2<bool>(true))
-fn test_sdf_twist_vec3f_oblique_axis() -> vec2<bool> {
+fn test_sdf_twist_oblique_axis() -> vec2<bool> {
     let diagonal = vec3f(0.57735027);
     let rate = 1.2091996;
     return vec2(
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(3.0, 0.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, 3.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(0.0, -3.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, -3.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(3.0, 0.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, 3.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(0.0, -3.0, 0.0), diagonal, rate), vec3f(0.0, 0.0, -3.0), turn_tolerance, 0.0)),
     );
 }
 
@@ -1472,11 +1472,11 @@ fn test_sdf_twist_vec3f_oblique_axis() -> vec2<bool> {
 // turn. The angle's rounding, about 2^-22 · 787 radians, is far inside
 // `turn_tolerance` at distance 1 from the axis.
 @expects(vec2<bool>(true))
-fn test_sdf_twist_vec3f_many_turns() -> vec2<bool> {
+fn test_sdf_twist_many_turns() -> vec2<bool> {
     let axis = vec3f(0.0, 0.0, 1.0);
     return vec2(
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, 1002.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 1002.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_twist_vec3f(vec3f(1.0, 0.0, -1002.0), axis, quarter_turn_rate), vec3f(0.0, 1.0, -1002.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 0.0, 1002.0), axis, quarter_turn_rate), vec3f(0.0, -1.0, 1002.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_twist(vec3f(1.0, 0.0, -1002.0), axis, quarter_turn_rate), vec3f(0.0, 1.0, -1002.0), turn_tolerance, 0.0)),
     );
 }
 
@@ -1487,11 +1487,11 @@ fn test_sdf_twist_vec3f_many_turns() -> vec2<bool> {
 // pair's distance from the axis, but exceeds sqrt(1 + r^2), about 1.423,
 // so the transform does stretch beyond that smaller factor.
 @expects(vec2<bool>(true))
-fn test_sdf_twist_vec3f_lipschitz() -> vec2<bool> {
+fn test_sdf_twist_lipschitz() -> vec2<bool> {
     let axis = vec3f(0.0, 0.0, 1.0);
     let p = vec3f(1.0, -0.15771933, 0.25519524);
     let q = vec3f(1.0, 0.15771933, -0.25519524);
-    let ratio = length(sdf_twist_vec3f(p, axis, 1.0) - sdf_twist_vec3f(q, axis, 1.0)) / length(p - q);
+    let ratio = length(sdf_twist(p, axis, 1.0) - sdf_twist(q, axis, 1.0)) / length(p - q);
     let r = length(p.xy);
     let factor = (r + sqrt(r * r + 4.0)) * 0.5;
     return vec2(ratio <= factor, ratio > sqrt(1.0 + r * r));
@@ -1501,24 +1501,24 @@ fn test_sdf_twist_vec3f_lipschitz() -> vec2<bool> {
 // by a quarter turn to (0, -2); (1, 1) turns back by an eighth to (√2, 0).
 // A point with x = 0 is unchanged. A negative rate bends the other way.
 @expects(vec4<bool>(true))
-fn test_sdf_bend_vec2f_turns() -> vec4<bool> {
+fn test_sdf_bend_2d_turns() -> vec4<bool> {
     return vec4(
-        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0))
-            && all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(-2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(1.0, 1.0), quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(0.0, 3.0), quarter_turn_rate), vec2f(0.0, 3.0), tolerance, 0.0)),
-        all(approx_eq_each_vec2f(sdf_bend_vec2f(vec2f(1.0, -1.0), -quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_2d(vec2f(2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0))
+            && all(approx_eq_each_vec2f(sdf_bend_2d(vec2f(-2.0, 0.0), quarter_turn_rate), vec2f(0.0, -2.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_2d(vec2f(1.0, 1.0), quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_2d(vec2f(0.0, 3.0), quarter_turn_rate), vec2f(0.0, 3.0), tolerance, 0.0)),
+        all(approx_eq_each_vec2f(sdf_bend_2d(vec2f(1.0, -1.0), -quarter_turn_rate), vec2f(1.4142136, 0.0), turn_tolerance, 0.0)),
     );
 }
 
 // The same turns in 3D leave z unchanged.
 @expects(vec4<bool>(true))
-fn test_sdf_bend_vec3f_turns() -> vec4<bool> {
+fn test_sdf_bend_3d_turns() -> vec4<bool> {
     return vec4(
-        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(2.0, 0.0, 5.0), quarter_turn_rate), vec3f(0.0, -2.0, 5.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(1.0, 1.0, -7.0), quarter_turn_rate), vec3f(1.4142136, 0.0, -7.0), turn_tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(0.0, 3.0, 2.0), quarter_turn_rate), vec3f(0.0, 3.0, 2.0), tolerance, 0.0)),
-        all(approx_eq_each_vec3f(sdf_bend_vec3f(vec3f(1.0, -1.0, 0.5), -quarter_turn_rate), vec3f(1.4142136, 0.0, 0.5), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_3d(vec3f(2.0, 0.0, 5.0), quarter_turn_rate), vec3f(0.0, -2.0, 5.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_3d(vec3f(1.0, 1.0, -7.0), quarter_turn_rate), vec3f(1.4142136, 0.0, -7.0), turn_tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_3d(vec3f(0.0, 3.0, 2.0), quarter_turn_rate), vec3f(0.0, 3.0, 2.0), tolerance, 0.0)),
+        all(approx_eq_each_vec3f(sdf_bend_3d(vec3f(1.0, -1.0, 0.5), -quarter_turn_rate), vec3f(1.4142136, 0.0, 0.5), turn_tolerance, 0.0)),
     );
 }
 
@@ -1529,10 +1529,10 @@ fn test_sdf_bend_vec3f_turns() -> vec4<bool> {
 @expects(vec4<bool>(true))
 fn test_sdf_bend_curve() -> vec4<bool> {
     let result = vec4f(
-        sdf_bend_vec2f(vec2f(1.0, 0.10033467), 0.1).y,
-        sdf_bend_vec2f(vec2f(-1.0, 0.10033467), 0.1).y,
-        sdf_bend_vec2f(vec2f(1.0, -0.10033467), -0.1).y,
-        sdf_bend_vec3f(vec3f(-1.0, 0.10033467, 4.0), 0.1).y,
+        sdf_bend_2d(vec2f(1.0, 0.10033467), 0.1).y,
+        sdf_bend_2d(vec2f(-1.0, 0.10033467), 0.1).y,
+        sdf_bend_2d(vec2f(1.0, -0.10033467), -0.1).y,
+        sdf_bend_3d(vec3f(-1.0, 0.10033467, 4.0), 0.1).y,
     );
     return approx_eq_each_vec4f(result, vec4f(0.0), 0.001, 0.0);
 }
@@ -1545,8 +1545,8 @@ fn test_sdf_bend_curve() -> vec4<bool> {
 fn test_sdf_bend_lipschitz() -> vec4<bool> {
     let p = vec2f(-0.3, 1.0);
     let q = vec2f(0.3, 1.0);
-    let ratio = length(sdf_bend_vec2f(p, 1.0) - sdf_bend_vec2f(q, 1.0)) / length(p - q);
-    let ratio_3d = length(sdf_bend_vec3f(vec3f(p, 0.5), 1.0) - sdf_bend_vec3f(vec3f(q, 0.5), 1.0)) / length(p - q);
+    let ratio = length(sdf_bend_2d(p, 1.0) - sdf_bend_2d(q, 1.0)) / length(p - q);
+    let ratio_3d = length(sdf_bend_3d(vec3f(p, 0.5), 1.0) - sdf_bend_3d(vec3f(q, 0.5), 1.0)) / length(p - q);
     let r = length(p);
     let twist_factor = (r + sqrt(r * r + 4.0)) * 0.5;
     return vec4(ratio <= 1.0 + r, ratio > twist_factor, ratio_3d <= 1.0 + r, ratio_3d > twist_factor);

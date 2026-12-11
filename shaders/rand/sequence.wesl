@@ -3,11 +3,11 @@
 //! patterns, jitter and [numerical integration](https://en.wikipedia.org/wiki/Quasi-Monte_Carlo_method). Each sample index gives a repeatable point.
 //!
 //! - [`van_der_corput`]: one dimension, base 2 (`0`, `0.5`, `0.25`, `0.75`, ...).
-//! - [`radical_inverse_base3`](nibe_gpu::rand::sequence::radical_inverse_base3_f32):
+//! - [`radical_inverse_base3`](nibe_gpu::rand::sequence::radical_inverse_base3):
 //!   one dimension, base 3.
-//! - [`radical_inverse_base5`](nibe_gpu::rand::sequence::radical_inverse_base5_f32):
+//! - [`radical_inverse_base5`](nibe_gpu::rand::sequence::radical_inverse_base5):
 //!   one dimension, base 5.
-//! - [`radical_inverse_base7`](nibe_gpu::rand::sequence::radical_inverse_base7_f32):
+//! - [`radical_inverse_base7`](nibe_gpu::rand::sequence::radical_inverse_base7):
 //!   one dimension, base 7.
 //! - [`halton`]: two to four dimensions, one prime base per component.
 //! - [`kronecker`]: a starting point plus a fixed step per index, wrapping at one.
@@ -43,10 +43,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// - The result is an exact multiple of 2^-24 in [0, 1).
 /// - Only the low 24 bits of `index` are used, so the sequence repeats every 2^24
 ///   indices. Indices below 2^24 give exact, distinct values.
-///
-/// @family van_der_corput
-/// @variant type=f32
-@must_use public fn van_der_corput_f32(index: u32) -> f32 {
+@must_use public fn van_der_corput(index: u32) -> f32 {
     return hash_to_unit_f32(reverseBits(index));
 }
 
@@ -60,7 +57,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///   value of those digits when evaluated in source order. A result that would round
 ///   to `1.0` is returned as `0.99999994`.
 ///
-@must_use public fn radical_inverse_base3_f32(index: u32) -> f32 {
+@must_use public fn radical_inverse_base3(index: u32) -> f32 {
     // Store the reversed digits in `mirrored` and their scale in `denominator`,
     // a power of 3. Both are at most 3486784401, which fits in a `u32`.
     var remaining = index % 3486784401u;
@@ -84,7 +81,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///   value of those digits when evaluated in source order. A result that would round
 ///   to `1.0` is returned as `0.99999994`.
 ///
-@must_use public fn radical_inverse_base5_f32(index: u32) -> f32 {
+@must_use public fn radical_inverse_base5(index: u32) -> f32 {
     // Store the reversed digits in `mirrored` and their scale in `denominator`,
     // a power of 5. Both are at most 1220703125, which fits in a `u32`.
     var remaining = index % 1220703125u;
@@ -108,7 +105,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///   value of those digits when evaluated in source order. A result that would round
 ///   to `1.0` is returned as `0.99999994`.
 ///
-@must_use public fn radical_inverse_base7_f32(index: u32) -> f32 {
+@must_use public fn radical_inverse_base7(index: u32) -> f32 {
     // Store the reversed digits in `mirrored` and their scale in `denominator`,
     // a power of 7. Both are at most 1977326743, which fits in a `u32`.
     var remaining = index % 1977326743u;
@@ -125,51 +122,47 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns sample `index` of the 2-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
 /// 2, 3 for the components in order.
 ///
-/// Component `x` is [`van_der_corput_f32(index)`](nibe_gpu::rand::sequence::van_der_corput_f32)
+/// Component `x` is [`van_der_corput(index)`](nibe_gpu::rand::sequence::van_der_corput)
 /// and the others are the matching `radical_inverse_base*` results, with the same
 /// ranges, accuracy and periods.
 /// Component `x` repeats soonest, every 2^24 indices.
 ///
 /// @family halton
-/// @variant type=vec2f
-@must_use public fn halton_vec2f(index: u32) -> vec2f {
-    return vec2f(van_der_corput_f32(index), radical_inverse_base3_f32(index));
+/// @variant dim=2d
+@must_use public fn halton_2d(index: u32) -> vec2f {
+    return vec2f(van_der_corput(index), radical_inverse_base3(index));
 }
 
 /// Returns sample `index` of the 3-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
 /// 2, 3, 5 for the components in order.
 ///
-/// Component `x` is [`van_der_corput_f32(index)`](nibe_gpu::rand::sequence::van_der_corput_f32)
+/// Component `x` is [`van_der_corput(index)`](nibe_gpu::rand::sequence::van_der_corput)
 /// and the others are the matching `radical_inverse_base*` results, with the same
 /// ranges, accuracy and periods.
 /// Component `x` repeats soonest, every 2^24 indices.
 ///
 /// @family halton
-/// @variant type=vec3f
-@must_use public fn halton_vec3f(index: u32) -> vec3f {
-    return vec3f(
-            van_der_corput_f32(index),
-            radical_inverse_base3_f32(index),
-            radical_inverse_base5_f32(index),
-        );
+/// @variant dim=3d
+@must_use public fn halton_3d(index: u32) -> vec3f {
+    return vec3f(van_der_corput(index), radical_inverse_base3(index), radical_inverse_base5(index));
 }
 
 /// Returns sample `index` of the 4-dimensional [Halton sequence](https://en.wikipedia.org/wiki/Halton_sequence), using bases
 /// 2, 3, 5, 7 for the components in order.
 ///
-/// Component `x` is [`van_der_corput_f32(index)`](nibe_gpu::rand::sequence::van_der_corput_f32)
+/// Component `x` is [`van_der_corput(index)`](nibe_gpu::rand::sequence::van_der_corput)
 /// and the others are the matching `radical_inverse_base*` results, with the same
 /// ranges, accuracy and periods.
 /// Component `x` repeats soonest, every 2^24 indices.
 ///
 /// @family halton
-/// @variant type=vec4f
-@must_use public fn halton_vec4f(index: u32) -> vec4f {
+/// @variant dim=4d
+@must_use public fn halton_4d(index: u32) -> vec4f {
     return vec4f(
-            van_der_corput_f32(index),
-            radical_inverse_base3_f32(index),
-            radical_inverse_base5_f32(index),
-            radical_inverse_base7_f32(index),
+            van_der_corput(index),
+            radical_inverse_base3(index),
+            radical_inverse_base5(index),
+            radical_inverse_base7(index),
         );
 }
 
@@ -181,8 +174,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// - The result is that fraction rounded down to a multiple of 2^-24, in [0, 1). The
 ///   sequence repeats after at most 2^32 indices.
 /// - Points spread evenly only for a good `step`, such as the golden ratio's
-///   fractional part. Vector components need unrelated steps. [`r1_f32`] and
-///   [`r2_vec2f`] use good steps.
+///   fractional part. Vector components need unrelated steps. [`r1`] and
+///   [`r2`] use good steps.
 /// - A random `offset` gives an independent-looking copy of the sequence.
 ///
 /// @family kronecker
@@ -201,8 +194,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// - The result is that fraction rounded down to a multiple of 2^-24, in [0, 1). The
 ///   sequence repeats after at most 2^32 indices.
 /// - Points spread evenly only for a good `step`, such as the golden ratio's
-///   fractional part. Vector components need unrelated steps. [`r1_f32`] and
-///   [`r2_vec2f`] use good steps.
+///   fractional part. Vector components need unrelated steps. [`r1`] and
+///   [`r2`] use good steps.
 /// - A random `offset` gives an independent-looking copy of the sequence.
 ///
 /// @family kronecker
@@ -221,8 +214,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// - The result is that fraction rounded down to a multiple of 2^-24, in [0, 1). The
 ///   sequence repeats after at most 2^32 indices.
 /// - Points spread evenly only for a good `step`, such as the golden ratio's
-///   fractional part. Vector components need unrelated steps. [`r1_f32`] and
-///   [`r2_vec2f`] use good steps.
+///   fractional part. Vector components need unrelated steps. [`r1`] and
+///   [`r2`] use good steps.
 /// - A random `offset` gives an independent-looking copy of the sequence.
 ///
 /// @family kronecker
@@ -241,8 +234,8 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// - The result is that fraction rounded down to a multiple of 2^-24, in [0, 1). The
 ///   sequence repeats after at most 2^32 indices.
 /// - Points spread evenly only for a good `step`, such as the golden ratio's
-///   fractional part. Vector components need unrelated steps. [`r1_f32`] and
-///   [`r2_vec2f`] use good steps.
+///   fractional part. Vector components need unrelated steps. [`r1`] and
+///   [`r2`] use good steps.
 /// - A random `offset` gives an independent-looking copy of the sequence.
 ///
 /// @family kronecker
@@ -254,10 +247,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 /// Returns sample `index` of the R1 sequence:
 /// [`kronecker_f32(index, 0x9e3779b9u, 0u)`](nibe_gpu::rand::sequence::kronecker_f32),
 /// whose step is the [golden ratio](https://en.wikipedia.org/wiki/Golden_ratio)'s fractional part, about 0.618034.
-///
-/// @family r1
-/// @variant type=f32
-@must_use public fn r1_f32(index: u32) -> f32 {
+@must_use public fn r1(index: u32) -> f32 {
     return kronecker_f32(index, 0x9e3779b9u, 0u);
 }
 
@@ -266,10 +256,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///
 /// R2 covers the unit square evenly for any number of samples, so you don't need to
 /// choose a sample count in advance. Its steps are about 0.754878 and 0.569840.
-///
-/// @family r2
-/// @variant type=vec2f
-@must_use public fn r2_vec2f(index: u32) -> vec2f {
+@must_use public fn r2(index: u32) -> vec2f {
     return kronecker_vec2f(index, vec2u(0xc13fa9a9u, 0x91e10da6u), vec2u(0u));
 }
 
@@ -286,10 +273,7 @@ import nibe_gpu::math::consts::below_pi_f32;
 ///   `sin`.
 /// - From `index = 2^23`, `2 * index + 1` is rounded to an `f32`, so neighbouring
 ///   indices can share a height. The directions still have unit length.
-///
-/// @family fibonacci_sphere
-/// @variant type=vec3f
-@must_use public fn fibonacci_sphere_vec3f(index: u32, count: u32) -> vec3f {
+@must_use public fn fibonacci_sphere(index: u32, count: u32) -> vec3f {
     // `t = 1 - z` runs from near 0 to near 2. The ring radius sqrt(1 - z^2) is
     // written as sqrt(t * (2 - t)), which avoids cancellation near the poles.
     let t = (2.0 * f32(index) + 1.0) / f32(count);

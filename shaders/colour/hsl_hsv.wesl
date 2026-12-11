@@ -58,10 +58,7 @@ const min_divisor = 1e-30;
 /// of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small
 /// when you need smooth changes. From a magnitude of 2^23, every hue is
 /// a whole number of turns and gives red.
-///
-/// @family hue_to_rgb
-/// @variant type=vec3f
-@must_use public fn hue_to_rgb_vec3f(hue: f32) -> vec3f {
+@must_use public fn hue_to_rgb(hue: f32) -> vec3f {
     // Each channel is a periodic trapezoid of the hue: `1` for the sixth of a
     // turn either side of its primary, `0` over the opposite third, and
     // linear between. Reducing the hue to one turn before adding the channel
@@ -152,7 +149,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
     // avoids cancellation near black, so the smallest component of a fully
     // saturated colour is exactly `0` and never negative.
     let chroma = 2.0 * min(hsl.z, 1.0 - hsl.z) * hsl.y;
-    return hsl.z + chroma * (hue_to_rgb_vec3f(hsl.x) - 0.5);
+    return hsl.z + chroma * (hue_to_rgb(hsl.x) - 0.5);
 }
 
 /// Returns the HSV colour of `rgb` as hue, saturation, and value.
@@ -196,7 +193,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// @variant type=vec3f
 @must_use public fn hsv_to_rgb_vec3f(hsv: vec3f) -> vec3f {
     // Fade the pure hue toward white by the saturation, then scale by value.
-    return hsv.z * mix(vec3f(1.0), hue_to_rgb_vec3f(hsv.x), hsv.y);
+    return hsv.z * mix(vec3f(1.0), hue_to_rgb(hsv.x), hsv.y);
 }
 
 /// Returns `rgb` with its hue turned by `turns` around the colour wheel,
@@ -231,7 +228,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
     let lo = min(rgb.r, min(rgb.g, rgb.b));
     let chroma = hi - lo;
     let hue = rgb_hue(rgb, hi, chroma) + fract(turns);
-    return lo + chroma * hue_to_rgb_vec3f(hue);
+    return lo + chroma * hue_to_rgb(hue);
 }
 
 /// Returns the HSL colour of `rgb` as hue, saturation, and lightness.
@@ -395,10 +392,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// the hues as passed, measured around the wheel: a hue just below `1` may
 /// come back as `0`. Hues of large magnitude hold fewer bits of their
 /// fraction of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$.
-///
-/// @family mix_hue
-/// @variant type=f32
-@must_use public fn mix_hue_f32(a: f32, b: f32, t: f32) -> f32 {
+@must_use public fn mix_hue(a: f32, b: f32, t: f32) -> f32 {
     // Reduce both hues to one turn, then reduce their difference to the
     // signed shorter arc, in [-0.5, 0.5]. Comparing the difference directly
     // avoids the rounding of `difference + 0.5` just below half a turn, and
@@ -431,11 +425,7 @@ fn mix_hue_colour(
     let hue_b = select(b.x, a.x, hue_hidden.y && !hue_hidden.x);
     let saturation_a = select(a.y, b.y, saturation_hidden.x && !saturation_hidden.y);
     let saturation_b = select(b.y, a.y, saturation_hidden.y && !saturation_hidden.x);
-    return vec3f(
-            mix_hue_f32(hue_a, hue_b, t),
-            mix(saturation_a, saturation_b, t),
-            mix(a.z, b.z, t),
-        );
+    return vec3f(mix_hue(hue_a, hue_b, t), mix(saturation_a, saturation_b, t), mix(a.z, b.z, t));
 }
 
 /// Returns the HSL colour a fraction `t` of the way from `a` to `b`, blending
@@ -460,10 +450,7 @@ fn mix_hue_colour(
 ///
 /// For `t` in [0, 1], the hue has the accuracy of `mix_hue`, and saturation
 /// and lightness that of the WGSL `mix` builtin.
-///
-/// @family mix_hsl
-/// @variant type=vec3f
-@must_use public fn mix_hsl_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f {
+@must_use public fn mix_hsl(a: vec3f, b: vec3f, t: f32) -> vec3f {
     let saturation_hidden = vec2(a.z == 0.0 || a.z == 1.0, b.z == 0.0 || b.z == 1.0);
     let hue_hidden = saturation_hidden | vec2(a.y == 0.0, b.y == 0.0);
     return mix_hue_colour(a, b, t, hue_hidden, saturation_hidden);
@@ -491,10 +478,7 @@ fn mix_hue_colour(
 ///
 /// For `t` in [0, 1], the hue has the accuracy of `mix_hue`, and saturation
 /// and value that of the WGSL `mix` builtin.
-///
-/// @family mix_hsv
-/// @variant type=vec3f
-@must_use public fn mix_hsv_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f {
+@must_use public fn mix_hsv(a: vec3f, b: vec3f, t: f32) -> vec3f {
     let saturation_hidden = vec2(a.z == 0.0, b.z == 0.0);
     let hue_hidden = saturation_hidden | vec2(a.y == 0.0, b.y == 0.0);
     return mix_hue_colour(a, b, t, hue_hidden, saturation_hidden);

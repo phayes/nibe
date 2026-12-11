@@ -5,7 +5,7 @@ import nibe_gpu::bits::float::ordered::{
     encode_ordered_vec3f
 };
 import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
-import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::hash::integer::pcg3d;
 import nibe_gpu::math::integer::wide::U64;
 import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
 import nibe_gpu::rand::sample::{
@@ -15,12 +15,12 @@ import nibe_gpu::rand::sample::{
     categorical_vec2f,
     categorical_vec3f,
     categorical_vec4f,
-    disk_point_vec2f,
-    sphere_direction_vec3f,
-    stratified_f32,
-    triangle_point_vec2f,
-    triangle_point_vec3f,
-    triangle_weights_vec3f
+    disk_point,
+    sphere_direction,
+    stratified,
+    triangle_point_2d,
+    triangle_point_3d,
+    triangle_weights
 };
 
 // Returns whether the bits of `value` are between `lowest` and `highest`,
@@ -84,29 +84,29 @@ fn grid_input(i: u32, j: u32) -> vec2f {
 // `u.x < u.y`: `wa = 0.25 / 2 = 0.125`, `wb = 0.75 - 0.125 = 0.625`.
 @expects(vec3f(0.125, 0.625, 0.25))
 fn test_triangle_weights_x_below_y() -> vec3f {
-    return triangle_weights_vec3f(vec2f(0.25, 0.75));
+    return triangle_weights(vec2f(0.25, 0.75));
 }
 
 // `u.x >= u.y`: `wb = 0.25 / 2 = 0.125`, `wa = 0.75 - 0.125 = 0.625`.
 @expects(vec3f(0.625, 0.125, 0.25))
 fn test_triangle_weights_x_above_y() -> vec3f {
-    return triangle_weights_vec3f(vec2f(0.75, 0.25));
+    return triangle_weights(vec2f(0.75, 0.25));
 }
 
 // On the diagonal both branches give `wa = wb = u / 2`: (0.25, 0.25, 0.5).
 @expects(vec3f(0.25, 0.25, 0.5))
 fn test_triangle_weights_diagonal() -> vec3f {
-    return triangle_weights_vec3f(vec2f(0.5));
+    return triangle_weights(vec2f(0.5));
 }
 
 // The input square's corners map to `c`, `a`, `b` and the midpoint of `ab`.
 @expects(vec4<bool>(true))
 fn test_triangle_weights_square_corners() -> vec4<bool> {
     return vec4(
-            all(triangle_weights_vec3f(vec2f(0.0, 0.0)) == vec3f(0.0, 0.0, 1.0)),
-            all(triangle_weights_vec3f(vec2f(1.0, 0.0)) == vec3f(1.0, 0.0, 0.0)),
-            all(triangle_weights_vec3f(vec2f(0.0, 1.0)) == vec3f(0.0, 1.0, 0.0)),
-            all(triangle_weights_vec3f(vec2f(1.0, 1.0)) == vec3f(0.5, 0.5, 0.0)),
+            all(triangle_weights(vec2f(0.0, 0.0)) == vec3f(0.0, 0.0, 1.0)),
+            all(triangle_weights(vec2f(1.0, 0.0)) == vec3f(1.0, 0.0, 0.0)),
+            all(triangle_weights(vec2f(0.0, 1.0)) == vec3f(0.0, 1.0, 0.0)),
+            all(triangle_weights(vec2f(1.0, 1.0)) == vec3f(0.5, 0.5, 0.0)),
         );
 }
 
@@ -116,11 +116,11 @@ fn test_triangle_weights_square_corners() -> vec4<bool> {
 fn test_triangle_weights_near_one() -> vec2<bool> {
     return vec2(
             all(
-                triangle_weights_vec3f(vec2f(below_one, 0.0))
+                triangle_weights(vec2f(below_one, 0.0))
                 == vec3f(below_one, 0.0, 5.9604644775390625e-8),
             ),
             all(
-                triangle_weights_vec3f(vec2f(below_one))
+                triangle_weights(vec2f(below_one))
                 == vec3f(0.49999997, 0.49999997, 5.9604644775390625e-8),
             ),
         );
@@ -134,7 +134,7 @@ fn test_triangle_weights_grid_in_range() -> vec2<bool> {
     var in_range = true;
     for(var i = 0u; i < grid; i++) {
         for(var j = 0u; j < grid; j++) {
-            let w = triangle_weights_vec3f(grid_input(i, j));
+            let w = triangle_weights(grid_input(i, j));
             sums_ok = sums_ok && w.x + w.y + w.z == 1.0;
             in_range = in_range && all(w >= vec3f(0.0)) && all(w <= vec3f(1.0));
         }
@@ -151,7 +151,7 @@ fn test_triangle_weights_grid_mean() -> vec3f {
     var total = vec3f(0.0);
     for(var i = 0u; i < grid; i++) {
         for(var j = 0u; j < grid; j++) {
-            total += triangle_weights_vec3f(grid_input(i, j));
+            total += triangle_weights(grid_input(i, j));
         }
     }
     return total * 0.00390625;
@@ -163,25 +163,25 @@ fn test_triangle_weights_grid_mean() -> vec3f {
 // With `u = (0.25, 0.75)` the weights are (0.125, 0.625, 0.25), so the point is
 // `0.125 * a + 0.625 * b + 0.25 * c` = (3, 3). With `u = (1, 0)` it is corner `a`.
 @expects(vec4f(3.0, 3.0, -2.0, 1.0))
-fn test_triangle_point_vec2f() -> vec4f {
+fn test_triangle_point_2d() -> vec4f {
     let a = vec2f(-2.0, 1.0);
     let b = vec2f(6.0, 1.0);
     let c = vec2f(-2.0, 9.0);
     return vec4f(
-            triangle_point_vec2f(vec2f(0.25, 0.75), a, b, c),
-            triangle_point_vec2f(vec2f(1.0, 0.0), a, b, c),
+            triangle_point_2d(vec2f(0.25, 0.75), a, b, c),
+            triangle_point_2d(vec2f(1.0, 0.0), a, b, c),
         );
 }
 
 // With `u = (0.75, 0.25)` the weights are (0.625, 0.125, 0.25), giving
 // (0.625, 0.5, -2). `u = (1, 1)` lands at the midpoint of edge `ab`, (0.5, 2, 0).
 @expects(vec2<bool>(true))
-fn test_triangle_point_vec3f() -> vec2<bool> {
+fn test_triangle_point_3d() -> vec2<bool> {
     let a = vec3f(1.0, 0.0, 0.0);
     let b = vec3f(0.0, 4.0, 0.0);
     let c = vec3f(0.0, 0.0, -8.0);
-    let inner = triangle_point_vec3f(vec2f(0.75, 0.25), a, b, c);
-    let edge = triangle_point_vec3f(vec2f(1.0), a, b, c);
+    let inner = triangle_point_3d(vec2f(0.75, 0.25), a, b, c);
+    let edge = triangle_point_3d(vec2f(1.0), a, b, c);
     return vec2(all(inner == vec3f(0.625, 0.5, -2.0)), all(edge == vec3f(0.5, 2.0, 0.0)));
 }
 
@@ -190,7 +190,7 @@ fn test_triangle_point_vec3f() -> vec2<bool> {
 // The centre maps to the origin exactly; it has no angle to compute.
 @expects(vec2f(0.0, 0.0))
 fn test_disk_point_centre() -> vec2f {
-    return disk_point_vec2f(vec2f(0.5));
+    return disk_point(vec2f(0.5));
 }
 
 // Edge midpoints of the input square map to the matching points on the circle,
@@ -198,10 +198,10 @@ fn test_disk_point_centre() -> vec2f {
 @expects(vec4<bool>(true))
 fn test_disk_point_square_edges_and_corner() -> vec4<bool> {
     return vec4(
-            near_vec2f(disk_point_vec2f(vec2f(1.0, 0.5)), vec2f(1.0, 0.0)),
-            near_vec2f(disk_point_vec2f(vec2f(0.5, 1.0)), vec2f(0.0, 1.0)),
-            near_vec2f(disk_point_vec2f(vec2f(0.5, 0.0)), vec2f(0.0, -1.0)),
-            near_vec2f(disk_point_vec2f(vec2f(0.0)), vec2f(-0.707107, -0.707107)),
+            near_vec2f(disk_point(vec2f(1.0, 0.5)), vec2f(1.0, 0.0)),
+            near_vec2f(disk_point(vec2f(0.5, 1.0)), vec2f(0.0, 1.0)),
+            near_vec2f(disk_point(vec2f(0.5, 0.0)), vec2f(0.0, -1.0)),
+            near_vec2f(disk_point(vec2f(0.0)), vec2f(-0.707107, -0.707107)),
         );
 }
 
@@ -211,8 +211,8 @@ fn test_disk_point_square_edges_and_corner() -> vec4<bool> {
 @expects(vec2<bool>(true))
 fn test_disk_point_interior() -> vec2<bool> {
     return vec2(
-            near_vec2f(disk_point_vec2f(vec2f(0.75, 0.6)), vec2f(0.475528, 0.154508)),
-            near_vec2f(disk_point_vec2f(vec2f(0.1, 0.8)), vec2f(-0.665176, 0.444456)),
+            near_vec2f(disk_point(vec2f(0.75, 0.6)), vec2f(0.475528, 0.154508)),
+            near_vec2f(disk_point(vec2f(0.1, 0.8)), vec2f(-0.665176, 0.444456)),
         );
 }
 
@@ -227,7 +227,7 @@ fn test_disk_point_grid_is_area_uniform() -> vec3<bool> {
     var in_disk = true;
     for(var i = 0u; i < grid; i++) {
         for(var j = 0u; j < grid; j++) {
-            let radius = length(disk_point_vec2f(grid_input(i, j)));
+            let radius = length(disk_point(grid_input(i, j)));
             inside_half += select(0u, 1u, within(radius, 0.0, 0.5));
             inside_three_quarters += select(0u, 1u, within(radius, 0.0, 0.75));
             in_disk = in_disk && within(radius, 0.0, 1.001);
@@ -244,10 +244,10 @@ fn test_disk_point_grid_is_area_uniform() -> vec3<bool> {
 // `u.y = 0.75` a quarter turn on, the `+y` side.
 @expects(vec4<bool>(true))
 fn test_sphere_direction_literals() -> vec4<bool> {
-    let pole = sphere_direction_vec3f(vec2f(0.0, 0.5));
-    let east = sphere_direction_vec3f(vec2f(0.5, 0.5));
-    let north = sphere_direction_vec3f(vec2f(0.5, 0.75));
-    let high = sphere_direction_vec3f(vec2f(0.25, 0.5));
+    let pole = sphere_direction(vec2f(0.0, 0.5));
+    let east = sphere_direction(vec2f(0.5, 0.5));
+    let north = sphere_direction(vec2f(0.5, 0.75));
+    let high = sphere_direction(vec2f(0.25, 0.5));
     return vec4(
             near_vec2f(pole.xy, vec2f(0.0, 0.0)) && pole.z == 1.0,
             near_vec2f(east.xy, vec2f(1.0, 0.0)) && east.z == 0.0,
@@ -260,7 +260,7 @@ fn test_sphere_direction_literals() -> vec4<bool> {
 // -0.99999988, and the ring radius is about 0.00049.
 @expects(true)
 fn test_sphere_direction_near_one() -> bool {
-    let d = sphere_direction_vec3f(vec2f(below_one));
+    let d = sphere_direction(vec2f(below_one));
     return near_vec2f(d.xy, vec2f(0.0, 0.0)) && d.z == -0.99999988;
 }
 
@@ -273,7 +273,7 @@ fn test_sphere_direction_grid_is_uniform() -> vec2<bool> {
     var in_cap = 0u;
     for(var i = 0u; i < grid; i++) {
         for(var j = 0u; j < grid; j++) {
-            let d = sphere_direction_vec3f(grid_input(i, j));
+            let d = sphere_direction(grid_input(i, j));
             unit = unit && within(length(d), 0.999, 1.001);
             in_cap += select(0u, 1u, within(d.z, 0.5, 1.0));
         }
@@ -289,7 +289,7 @@ fn test_sphere_direction_grid_mean_squares() -> vec2<bool> {
     var squares = vec3f(0.0);
     for(var i = 0u; i < grid; i++) {
         for(var j = 0u; j < grid; j++) {
-            let d = sphere_direction_vec3f(grid_input(i, j));
+            let d = sphere_direction(grid_input(i, j));
             squares += d * d;
         }
     }
@@ -305,8 +305,8 @@ fn test_sphere_direction_grid_mean_squares() -> vec2<bool> {
 @expects(vec2<bool>(true))
 fn test_stratified_values() -> vec2<bool> {
     return vec2(
-            bits_within(stratified_f32(2u, 4u, 0.5), 0x3f1ffffdu, 0x3f200003u),
-            bits_within(stratified_f32(2u, 4u, 0.0), 0x3efffffau, 0x3f000003u),
+            bits_within(stratified(2u, 4u, 0.5), 0x3f1ffffdu, 0x3f200003u),
+            bits_within(stratified(2u, 4u, 0.0), 0x3efffffau, 0x3f000003u),
         );
 }
 
@@ -314,7 +314,7 @@ fn test_stratified_values() -> vec2<bool> {
 // `1.0`; the result must still be below one and above 0.9999.
 @expects(true)
 fn test_stratified_top() -> bool {
-    return within(stratified_f32(3u, 4u, below_one), 0.9999, below_one);
+    return within(stratified(3u, 4u, below_one), 0.9999, below_one);
 }
 
 // Every slice of 7 keeps its values between `index / 7` and `(index + 1) / 7`,
@@ -325,7 +325,7 @@ fn test_stratified_stays_in_slice() -> bool {
     var ok = true;
     for(var index = 0u; index < 7u; index++) {
         for(var k = 0u; k <= 4u; k++) {
-            let value = stratified_f32(index, 7u, min(f32(k) * 0.25, below_one));
+            let value = stratified(index, 7u, min(f32(k) * 0.25, below_one));
             ok = ok && within(value, edges[index] - 0.000002, edges[index + 1u] + 0.000002);
         }
     }
@@ -468,10 +468,10 @@ fn test_categorical_conditional_vec2f() -> vec2u {
 fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
     var rng = pcg32_from_seed(U64(vec2u(seed, index)));
     let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
-    let point = triangle_point_vec3f(u, a, b, c);
+    let point = triangle_point_3d(u, a, b, c);
 
-    let bits = pcg3d_vec3u(vec3u(index, seed, 0u));
-    let direction = sphere_direction_vec3f(hash_to_unit_vec2f(bits.xy));
+    let bits = pcg3d(vec3u(index, seed, 0u));
+    let direction = sphere_direction(hash_to_unit_vec2f(bits.xy));
     return point + 0.1 * hash_to_unit_f32(bits.z) * direction;
 }
 

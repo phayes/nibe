@@ -7,8 +7,8 @@
 //! [convex hulls](https://en.wikipedia.org/wiki/Convex_hull). A wrong answer there can corrupt a mesh, so the module offers
 //! two kinds of function:
 //!
-//! - **Exact tests on grid coordinates**: [`orient2d_grid_i32`],
-//!   [`incircle_grid_i32`], [`orient3d_grid_i32`] and [`insphere_grid_i32`]
+//! - **Exact tests on grid coordinates**: [`orient2d_grid`],
+//!   [`incircle_grid`], [`orient3d_grid`] and [`insphere_grid`]
 //!   take integer coordinates and return `-1`, `0` or `1`. The answer is always
 //!   correct, including `0` for exactly [collinear](https://en.wikipedia.org/wiki/Collinearity), [cocircular](https://en.wikipedia.org/wiki/Concyclic_points), [coplanar](https://en.wikipedia.org/wiki/Coplanarity) or
 //!   cospherical points.
@@ -79,7 +79,7 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// The result is exact. Requires, on each axis, the largest and smallest
 /// coordinate among `a`, `b` and `c` to differ by at most 2^31 - 1.
 ///
-@must_use public fn orient2d_grid_i32(a: vec2i, b: vec2i, c: vec2i) -> i32 {
+@must_use public fn orient2d_grid(a: vec2i, b: vec2i, c: vec2i) -> i32 {
     // Each product is below 2^62 in magnitude, so the difference fits in 64 bits.
     return sign_i64(cross_i64(b - a, c - a));
 }
@@ -89,7 +89,7 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// circle. This holds when `a`, `b`, `c` are counter-clockwise; when they are
 /// clockwise, the signs swap.
 ///
-/// Check the orientation of `a`, `b`, `c` with [`orient2d_grid_i32`] first:
+/// Check the orientation of `a`, `b`, `c` with [`orient2d_grid`] first:
 ///
 /// - When `a`, `b`, `c` are collinear and distinct, the result is `0` for `d`
 ///   on their line. Otherwise it is nonzero, with inside/outside classification
@@ -103,7 +103,7 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// The result is exact. Requires, on each axis, the largest and smallest
 /// coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
 ///
-@must_use public fn incircle_grid_i32(a: vec2i, b: vec2i, c: vec2i, d: vec2i) -> i32 {
+@must_use public fn incircle_grid(a: vec2i, b: vec2i, c: vec2i, d: vec2i) -> i32 {
     // Lift each point, relative to `d`, onto the paraboloid z = x^2 + y^2. The
     // lifts are below 2^63 and fit a signed 64-bit number.
     let ad = a - d;
@@ -145,7 +145,7 @@ fn triple_product_i128(u: vec3i, v: vec3i, w: vec3i) -> I128 {
 /// The result is exact. Requires, on each axis, the largest and smallest
 /// coordinate among `a`, `b`, `c` and `d` to differ by at most 2^31 - 1.
 ///
-@must_use public fn orient3d_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32 {
+@must_use public fn orient3d_grid(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32 {
     // The determinant is at most 2 * L^3 in magnitude for a span of L grid
     // steps, below 2^94.
     return sign_i128(triple_product_i128(b - a, c - a, d - a));
@@ -161,10 +161,10 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// Returns `1` when `e` lies strictly inside the sphere through `a`, `b`, `c`
 /// and `d`, `-1` when it lies strictly outside, and `0` when it lies on the
 /// sphere. This holds when
-/// [`orient3d_grid_i32(a, b, c, d)`](nibe_gpu::geom::predicates::orient3d_grid_i32)
+/// [`orient3d_grid(a, b, c, d)`](nibe_gpu::geom::predicates::orient3d_grid)
 /// is `1`; when it is `-1`, the signs swap.
 ///
-/// Check the orientation of `a`, `b`, `c`, `d` with [`orient3d_grid_i32`]
+/// Check the orientation of `a`, `b`, `c`, `d` with [`orient3d_grid`]
 /// first:
 ///
 /// - When `a`, `b`, `c`, `d` are coplanar, the result is `0` for `e` in their
@@ -179,7 +179,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// The result is exact. Requires, on each axis, the largest and smallest
 /// coordinate among `a`, `b`, `c`, `d` and `e` to differ by at most 2^31 - 1.
 ///
-@must_use public fn insphere_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i, e: vec3i) -> i32 {
+@must_use public fn insphere_grid(a: vec3i, b: vec3i, c: vec3i, d: vec3i, e: vec3i) -> i32 {
     // Lift each point, relative to `e`, by its squared distance
     // x^2 + y^2 + z^2. A lift can reach 3 * L^2, above 2^63, so keep it as x^2
     // and y^2 + z^2, each of which fits a signed 64-bit number.
@@ -220,11 +220,8 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// when they are clockwise, and near zero when they are nearly collinear.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// [`orient2d_grid_i32`] when the decision must be exact.
-///
-/// @family orient2d_estimate
-/// @variant type=vec2f
-@must_use public fn orient2d_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
+/// [`orient2d_grid`] when the decision must be exact.
+@must_use public fn orient2d_estimate(a: vec2f, b: vec2f, c: vec2f) -> f32 {
     let u = b - a;
     let v = c - a;
     return u.x * v.y - u.y * v.x;
@@ -240,11 +237,8 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// within the `f32` range, below about 1e9.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// [`incircle_grid_i32`] when the decision must be exact.
-///
-/// @family incircle_estimate
-/// @variant type=vec2f
-@must_use public fn incircle_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f, d: vec2f) -> f32 {
+/// [`incircle_grid`] when the decision must be exact.
+@must_use public fn incircle_estimate(a: vec2f, b: vec2f, c: vec2f, d: vec2f) -> f32 {
     let ad = a - d;
     let bd = b - d;
     let cd = c - d;
@@ -263,10 +257,7 @@ fn lifted_term(lift_x: I64, lift_yz: I64, minor: I128) -> I192 {
 /// in magnitude, so products of three of them stay finite.
 ///
 /// No error bound is promised, so the sign of a small result can be wrong. Use
-/// [`orient3d_grid_i32`] when the decision must be exact.
-///
-/// @family orient3d_estimate
-/// @variant type=vec3f
-@must_use public fn orient3d_estimate_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32 {
+/// [`orient3d_grid`] when the decision must be exact.
+@must_use public fn orient3d_estimate(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32 {
     return dot(cross(b - a, c - a), d - a);
 }

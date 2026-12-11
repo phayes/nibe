@@ -198,10 +198,10 @@ from `nibe_gpu::collectives::broadcast` before branching on it around more
 collectives.
 
 For the running sum through each lane, use
-[`inclusive_scan_sum_total_u32`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total_u32)
+[`inclusive_scan_sum_total`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total)
 in `nibe_gpu::collectives::scan`.
 
-Cost: that of `inclusive_scan_sum_total_u32`.
+Cost: that of `inclusive_scan_sum_total`.
 
 With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 which counts as 16 bytes toward the device's workgroup storage limit.
@@ -4259,7 +4259,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32
 [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 Each invocation (lane) receives the running value at its own position.
 
-Vectors scan each component separately. [`inclusive_scan_sum_total_u32`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total_u32)
+Vectors scan each component separately. [`inclusive_scan_sum_total`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total)
 also returns the workgroup's total. An inclusive scan includes the lane's
 own value; an exclusive scan stops just before it. For inputs `3`, `1`, `4`, `1`,
 the inclusive sums are `3`, `4`, `8`, `9` and the exclusive sums are `0`, `3`,
@@ -4304,7 +4304,7 @@ Usage notes:
   in `nibe_gpu::collectives::reduce`.
 - For `u32` offsets and their total from one call, use
   [`allocate_ranges_ordered`](collectives.md#collectives-allocate--fn-allocate_ranges_ordered)
-  in `nibe_gpu::collectives::allocate`, or [`inclusive_scan_sum_total_u32`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total_u32).
+  in `nibe_gpu::collectives::allocate`, or [`inclusive_scan_sum_total`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total).
 
 <div id="collectives-scan--struct-scantotal"></div>
 
@@ -4312,7 +4312,7 @@ Usage notes:
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L57" title="View the first implementation of ScanTotal on GitHub">Source</a></p>
 
-One lane's result from [`inclusive_scan_sum_total_u32`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total_u32).
+One lane's result from [`inclusive_scan_sum_total`](collectives.md#collectives-scan--fn-inclusive_scan_sum_total).
 
 <div class="nibe-variants" data-family="ScanTotal" data-axes="">
 
@@ -6477,11 +6477,11 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div id="collectives-scan--fn-inclusive_scan_sum_total_u32"></div>
+<div id="collectives-scan--fn-inclusive_scan_sum_total"></div>
 
-### inclusive_scan_sum_total_u32
+### inclusive_scan_sum_total
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View the first implementation of inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View the first implementation of inclusive_scan_sum_total on GitHub">Source</a></p>
 
 Returns the sum of `value` over this lane and every lane before it in
 `ctx.index` order, and the sum over every lane.
@@ -6515,16 +6515,16 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="inclusive_scan_sum_total_u32" data-axes="">
+<div class="nibe-variants" data-family="inclusive_scan_sum_total" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_total">
 
-#### `nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32`
+#### `nibe_gpu::collectives::scan::inclusive_scan_sum_total`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L10537" title="View inclusive_scan_sum_total on GitHub">Source</a></p>
 
 ```wgsl
-public fn inclusive_scan_sum_total_u32(value: u32, ctx: WorkgroupContext) -> ScanTotal
+public fn inclusive_scan_sum_total(value: u32, ctx: WorkgroupContext) -> ScanTotal
 ```
 
 </div>
@@ -6934,7 +6934,7 @@ For values `3`, `1`, `4`, `1`, `5` with segment starts at lanes `0` and `2`:
 - [`segmented_exclusive_scan_sum`](collectives.md#collectives-segmented--fn-family-segmented_exclusive_scan_sum) gives `0`, `3`, `0`, `4`, `5`;
 - [`segmented_reduce_sum`](collectives.md#collectives-segmented--fn-family-segmented_reduce_sum) gives `4`, `4`, `10`, `10`, `10`.
 
-[`segmented_inclusive_scan_sum_total_u32`](collectives.md#collectives-segmented--fn-segmented_inclusive_scan_sum_total_u32) returns both the running sum and
+[`segmented_inclusive_scan_sum_total`](collectives.md#collectives-segmented--fn-segmented_inclusive_scan_sum_total) returns both the running sum and
 the segment's total.
 
 This example sums each row of entries stored row by row, where
@@ -6986,7 +6986,7 @@ Usage notes:
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L68" title="View the first implementation of SegmentScanTotal on GitHub">Source</a></p>
 
-One lane's result from [`segmented_inclusive_scan_sum_total_u32`](collectives.md#collectives-segmented--fn-segmented_inclusive_scan_sum_total_u32).
+One lane's result from [`segmented_inclusive_scan_sum_total`](collectives.md#collectives-segmented--fn-segmented_inclusive_scan_sum_total).
 
 <div class="nibe-variants" data-family="SegmentScanTotal" data-axes="">
 
@@ -7587,11 +7587,11 @@ Integer sums wrap modulo $`2^{32}`$.
 
 </div>
 
-<div id="collectives-segmented--fn-segmented_inclusive_scan_sum_total_u32"></div>
+<div id="collectives-segmented--fn-segmented_inclusive_scan_sum_total"></div>
 
-### segmented_inclusive_scan_sum_total_u32
+### segmented_inclusive_scan_sum_total
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4357" title="View the first implementation of segmented_inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4357" title="View the first implementation of segmented_inclusive_scan_sum_total on GitHub">Source</a></p>
 
 Returns the sum of `value` over this lane and every earlier lane of its
 segment, and the sum over every lane of its segment.
@@ -7622,16 +7622,16 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="segmented_inclusive_scan_sum_total_u32" data-axes="">
+<div class="nibe-variants" data-family="segmented_inclusive_scan_sum_total" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total">
 
-#### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32`
+#### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4357" title="View segmented_inclusive_scan_sum_total_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L4357" title="View segmented_inclusive_scan_sum_total on GitHub">Source</a></p>
 
 ```wgsl
-public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> SegmentScanTotal
+public fn segmented_inclusive_scan_sum_total(value: u32, starts_segment: bool, ctx: WorkgroupContext) -> SegmentScanTotal
 ```
 
 </div>
@@ -7930,8 +7930,8 @@ Two families compute the same kinds of rank at different costs.
 
 Radix functions sort one key bit per round:
 
-- [`sort_rank_u32`](collectives.md#collectives-sort--fn-sort_rank_u32): the lane's position when every lane's `u32` key is sorted.
-- [`sort_rank_bits_u32`](collectives.md#collectives-sort--fn-sort_rank_bits_u32): the same, comparing only a key's low bits, for keys
+- [`sort_rank`](collectives.md#collectives-sort--fn-sort_rank): the lane's position when every lane's `u32` key is sorted.
+- [`sort_rank_bits`](collectives.md#collectives-sort--fn-sort_rank_bits): the same, comparing only a key's low bits, for keys
   known to be small.
 - [`bucket_rank`](collectives.md#collectives-sort--fn-bucket_rank): for keys below a bucket count, where the key's bucket starts
   and the lane's rank among lanes with the same key, as a [`BucketRank`](collectives.md#collectives-sort--struct-bucketrank). It
@@ -7940,11 +7940,11 @@ Radix functions sort one key bit per round:
 
 Counting functions compare every pair of keys:
 
-- [`count_sort_rank_u32`](collectives.md#collectives-sort--fn-count_sort_rank_u32): the same position as [`sort_rank_u32`](collectives.md#collectives-sort--fn-sort_rank_u32).
-- [`count_bucket_rank_u32`](collectives.md#collectives-sort--fn-count_bucket_rank_u32): a [`BucketRank`](collectives.md#collectives-sort--struct-bucketrank) for any `u32` key, with each
+- [`count_sort_rank`](collectives.md#collectives-sort--fn-count_sort_rank): the same position as [`sort_rank`](collectives.md#collectives-sort--fn-sort_rank).
+- [`count_bucket_rank`](collectives.md#collectives-sort--fn-count_bucket_rank): a [`BucketRank`](collectives.md#collectives-sort--struct-bucketrank) for any `u32` key, with each
   distinct key as its own bucket.
 
-To sort more keys than the workgroup has lanes, [`sort_segment_u32`](collectives.md#collectives-sort--fn-sort_segment_u32) sorts a
+To sort more keys than the workgroup has lanes, [`sort_segment`](collectives.md#collectives-sort--fn-sort_segment) sorts a
 segment of a storage buffer into another buffer. It takes pointers to the
 caller's buffers.
 
@@ -7996,7 +7996,7 @@ fn main(ctx: WorkgroupContext) {
   point's `ctx`.
 - `start + rank` is the lane's position when the workgroup's keys are sorted.
 - To sort a workgroup's keys, write each to its rank:
-  `sorted[sort_rank_u32(key, ctx)] = key`. Lanes without a key pass
+  `sorted[sort_rank(key, ctx)] = key`. Lanes without a key pass
   `4294967295u` and skip the write. When they come after every lane with a
   key, as at the end of the input, they rank last.
 
@@ -8103,11 +8103,11 @@ public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZ
 
 </div>
 
-<div id="collectives-sort--fn-count_bucket_rank_u32"></div>
+<div id="collectives-sort--fn-count_bucket_rank"></div>
 
-### count_bucket_rank_u32
+### count_bucket_rank
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View the first implementation of count_bucket_rank_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View the first implementation of count_bucket_rank on GitHub">Source</a></p>
 
 Returns where this lane's `key` falls when the workgroup's keys are sorted,
 with every distinct key as its own bucket and lanes with equal keys in
@@ -8125,7 +8125,7 @@ The result's fields:
 - `start` is the number of lanes with a smaller key.
 - `rank` is the number of lanes before this one in `ctx.index` order with an
   equal key.
-- `start + rank` is the position [`count_sort_rank_u32`](collectives.md#collectives-sort--fn-count_sort_rank_u32) returns with
+- `start + rank` is the position [`count_sort_rank`](collectives.md#collectives-sort--fn-count_sort_rank) returns with
   `distinct_keys` as `false`.
 
 Any `u32` key works. [`bucket_rank`](collectives.md#collectives-sort--fn-bucket_rank) returns the same result for keys below
@@ -8145,32 +8145,32 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="count_bucket_rank_u32" data-axes="">
+<div class="nibe-variants" data-family="count_bucket_rank" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::count_bucket_rank_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::count_bucket_rank">
 
-#### `nibe_gpu::collectives::sort::count_bucket_rank_u32`
+#### `nibe_gpu::collectives::sort::count_bucket_rank`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View count_bucket_rank_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View count_bucket_rank on GitHub">Source</a></p>
 
 ```wgsl
-public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank
+public fn count_bucket_rank(key: u32, ctx: WorkgroupContext) -> BucketRank
 ```
 
 </div>
 
 </div>
 
-<div id="collectives-sort--fn-count_sort_rank_u32"></div>
+<div id="collectives-sort--fn-count_sort_rank"></div>
 
-### count_sort_rank_u32
+### count_sort_rank
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View the first implementation of count_sort_rank_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View the first implementation of count_sort_rank on GitHub">Source</a></p>
 
 Returns this lane's position when every lane's `key` is sorted in ascending
 order, keeping lanes with equal keys in `ctx.index` order. Gives the same
-result as [`sort_rank_u32`](collectives.md#collectives-sort--fn-sort_rank_u32), at a cost that suits small workgroups. For large
-workgroups use `sort_rank_u32`, or [`sort_rank_bits_u32`](collectives.md#collectives-sort--fn-sort_rank_bits_u32) for keys that fit in
+result as [`sort_rank`](collectives.md#collectives-sort--fn-sort_rank), at a cost that suits small workgroups. For large
+workgroups use `sort_rank`, or [`sort_rank_bits`](collectives.md#collectives-sort--fn-sort_rank_bits) for keys that fit in
 a few bits; see the module introduction.
 Workgroup collective; compute stage only.
 
@@ -8198,31 +8198,76 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="count_sort_rank_u32" data-axes="">
+<div class="nibe-variants" data-family="count_sort_rank" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::count_sort_rank_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::count_sort_rank">
 
-#### `nibe_gpu::collectives::sort::count_sort_rank_u32`
+#### `nibe_gpu::collectives::sort::count_sort_rank`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View count_sort_rank_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View count_sort_rank on GitHub">Source</a></p>
 
 ```wgsl
-public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> u32
+public fn count_sort_rank(key: u32, distinct_keys: bool, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="collectives-sort--fn-sort_rank_bits_u32"></div>
+<div id="collectives-sort--fn-sort_rank"></div>
 
-### sort_rank_bits_u32
+### sort_rank
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View the first implementation of sort_rank_bits_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View the first implementation of sort_rank on GitHub">Source</a></p>
+
+Returns this lane's position when every lane's `key` is sorted in ascending
+order, keeping lanes with equal keys in `ctx.index` order.
+Workgroup collective; compute stage only.
+
+The caller must:
+
+- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
+- call from every lane, in workgroup-uniform control flow and in the same order;
+- pass the entry point's `WorkgroupContext` unchanged as `ctx`.
+
+Inactive lanes still call it. Pass `4294967295u` from them and skip their
+writes; when they follow every active lane, they rank last.
+
+Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
+Results are not workgroup-uniform.
+
+With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
+which counts as 16 bytes toward the device's workgroup storage limit.
+
+Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
+On exhaustion, records the shortfall without accessing the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+<div class="nibe-variants" data-family="sort_rank" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_rank">
+
+#### `nibe_gpu::collectives::sort::sort_rank`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View sort_rank on GitHub">Source</a></p>
+
+```wgsl
+public fn sort_rank(key: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collectives-sort--fn-sort_rank_bits"></div>
+
+### sort_rank_bits
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View the first implementation of sort_rank_bits on GitHub">Source</a></p>
 
 Returns this lane's position when every lane's `key` is sorted in ascending
 order of its low `bits` bits, keeping lanes with equal low bits in `ctx.index`
-order. Use it in place of [`sort_rank_u32`](collectives.md#collectives-sort--fn-sort_rank_u32) when keys are known to fit in
+order. Use it in place of [`sort_rank`](collectives.md#collectives-sort--fn-sort_rank) when keys are known to fit in
 fewer bits; its cost grows with `bits`.
 Workgroup collective; compute stage only.
 
@@ -8252,77 +8297,32 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall without accessing the failed region.
 Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="sort_rank_bits_u32" data-axes="">
+<div class="nibe-variants" data-family="sort_rank_bits" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_rank_bits_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_rank_bits">
 
-#### `nibe_gpu::collectives::sort::sort_rank_bits_u32`
+#### `nibe_gpu::collectives::sort::sort_rank_bits`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View sort_rank_bits_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L290" title="View sort_rank_bits on GitHub">Source</a></p>
 
 ```wgsl
-public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32
+public fn sort_rank_bits(key: u32, bits: u32, ctx: WorkgroupContext) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="collectives-sort--fn-sort_rank_u32"></div>
+<div id="collectives-sort--fn-sort_segment"></div>
 
-### sort_rank_u32
+### sort_segment
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View the first implementation of sort_rank_u32 on GitHub">Source</a></p>
-
-Returns this lane's position when every lane's `key` is sorted in ascending
-order, keeping lanes with equal keys in `ctx.index` order.
-Workgroup collective; compute stage only.
-
-The caller must:
-
-- set `WORKGROUP_SIZE` to the entry point's total invocations (any positive size);
-- call from every lane, in workgroup-uniform control flow and in the same order;
-- pass the entry point's `WorkgroupContext` unchanged as `ctx`.
-
-Inactive lanes still call it. Pass `4294967295u` from them and skip their
-writes; when they follow every active lane, they rank last.
-
-Every lane gets a different position from `0` to `WORKGROUP_SIZE - 1`.
-Results are not workgroup-uniform.
-
-With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
-which counts as 16 bytes toward the device's workgroup storage limit.
-
-Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch words.
-On exhaustion, records the shortfall without accessing the failed region.
-Discard the result if `scratch_max_missing(ctx)` is nonzero.
-
-<div class="nibe-variants" data-family="sort_rank_u32" data-axes="">
-
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_rank_u32">
-
-#### `nibe_gpu::collectives::sort::sort_rank_u32`
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View sort_rank_u32 on GitHub">Source</a></p>
-
-```wgsl
-public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32
-```
-
-</div>
-
-</div>
-
-<div id="collectives-sort--fn-sort_segment_u32"></div>
-
-### sort_segment_u32
-
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L494" title="View the first implementation of sort_segment_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L494" title="View the first implementation of sort_segment on GitHub">Source</a></p>
 
 Writes the `length` keys of `src` starting at `src_first` to `dst` starting at
 `dst_first`, sorted in ascending order. Use it for rows longer than the
-workgroup; for one key per lane, [`sort_rank_u32`](collectives.md#collectives-sort--fn-sort_rank_u32) and
-[`count_sort_rank_u32`](collectives.md#collectives-sort--fn-count_sort_rank_u32) return each lane's position instead.
+workgroup; for one key per lane, [`sort_rank`](collectives.md#collectives-sort--fn-sort_rank) and
+[`count_sort_rank`](collectives.md#collectives-sort--fn-count_sort_rank) return each lane's position instead.
 Workgroup collective; compute stage only.
 
 The caller must:
@@ -8376,16 +8376,16 @@ Successful computation requires at least `WORKGROUP_SIZE` free ordinary scratch 
 On exhaustion, records the shortfall and returns without accessing either
 segment. Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
-<div class="nibe-variants" data-family="sort_segment_u32" data-axes="">
+<div class="nibe-variants" data-family="sort_segment" data-axes="">
 
-<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_segment_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::sort::sort_segment">
 
-#### `nibe_gpu::collectives::sort::sort_segment_u32`
+#### `nibe_gpu::collectives::sort::sort_segment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L494" title="View sort_segment_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L494" title="View sort_segment on GitHub">Source</a></p>
 
 ```wgsl
-public fn sort_segment_u32(src: ptr<storage, array<u32>, read_write>, src_first: u32, dst: ptr<storage, array<u32>, read_write>, dst_first: u32, length: u32, ctx: WorkgroupContext)
+public fn sort_segment(src: ptr<storage, array<u32>, read_write>, src_first: u32, dst: ptr<storage, array<u32>, read_write>, dst_first: u32, length: u32, ctx: WorkgroupContext)
 ```
 
 </div>

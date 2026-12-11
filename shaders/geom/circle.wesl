@@ -31,7 +31,7 @@
 //! rejected.
 //!
 //! For example, compare `rank / weight` with
-//! [`cmp_ratio_u32`](nibe_gpu::math::integer::order::cmp_ratio_u32) from
+//! [`cmp_ratio`](nibe_gpu::math::integer::order::cmp_ratio) from
 //! `nibe_gpu::math::integer::order`, giving the smaller ratio priority. When
 //! ratios are equal, use
 //! [`cmp_lexicographic_vec2i`](nibe_gpu::math::integer::order::cmp_lexicographic_vec2i)
@@ -47,8 +47,8 @@
 //! two zero weights tie on ratio and are ordered by cell.
 //!
 //! ```wesl
-//! import nibe_gpu::geom::circle::circles_overlap_vec2i;
-//! import nibe_gpu::math::integer::order::{cmp_lexicographic_vec2i, cmp_ratio_u32};
+//! import nibe_gpu::geom::circle::circles_overlap_i32;
+//! import nibe_gpu::math::integer::order::{cmp_lexicographic_vec2i, cmp_ratio};
 //!
 //! struct Candidate {
 //!     centre: vec2i,
@@ -61,14 +61,14 @@
 //! // Returns `-1` when `a` has priority, `1` when `b` has priority, or `0`
 //! // when both the ratios and cells match.
 //! fn cmp_candidates(a: Candidate, b: Candidate) -> i32 {
-//!     let order = cmp_ratio_u32(a.rank, a.weight, b.rank, b.weight);
+//!     let order = cmp_ratio(a.rank, a.weight, b.rank, b.weight);
 //!     return select(cmp_lexicographic_vec2i(a.cell, b.cell), order, order != 0i);
 //! }
 //!
 //! // Returns whether `b` would block `a` if `b` is kept.
 //! fn blocks(a: Candidate, b: Candidate) -> bool {
 //!     let b_first = cmp_candidates(b, a) < 0i;
-//!     return b_first && circles_overlap_vec2i(a.centre, a.radius, b.centre, b.radius);
+//!     return b_first && circles_overlap_i32(a.centre, a.radius, b.centre, b.radius);
 //! }
 //! ```
 
@@ -76,15 +76,15 @@
 // arithmetic; the ray test is the standard quadratic solution, solved for a
 // unit direction to avoid overflow.
 
-import nibe_gpu::geom::box::{Box_vec2f, box_distance_squared_vec2f, box_is_empty_vec2f};
+import nibe_gpu::geom::box::{Box_2d_f32, box_distance_squared_2d, box_is_empty_2d_f32};
 
-import nibe_gpu::geom::box::{Box_vec2i, box_is_empty_vec2i};
+import nibe_gpu::geom::box::{Box_2d_i32, box_is_empty_2d_i32};
 
 import nibe_gpu::math::integer::arith::abs_diff_vec2i;
 import nibe_gpu::math::integer::wide::{
     U128,
     add_u128,
-    add_wide_u32,
+    add_wide,
     cmp_u128,
     mul_wide_u32,
     mul_wide_u64,
@@ -99,9 +99,9 @@ import nibe_gpu::math::integer::wide::{
 /// may be reported either way.
 ///
 /// @family circles_overlap
-/// @variant type=vec2f
+/// @variant type=f32
 @must_use
-public fn circles_overlap_vec2f(
+public fn circles_overlap_f32(
     centre_a: vec2f,
     radius_a: f32,
     centre_b: vec2f,
@@ -123,8 +123,8 @@ public fn circles_overlap_vec2f(
 /// `centre` with radius `d`.
 ///
 /// @family circle_contains_point
-/// @variant type=vec2f
-@must_use public fn circle_contains_point_vec2f(centre: vec2f, radius: f32, point: vec2f) -> bool {
+/// @variant type=f32
+@must_use public fn circle_contains_point_f32(centre: vec2f, radius: f32, point: vec2f) -> bool {
     let offset = point - centre;
     return dot(offset, offset) < radius * radius;
 }
@@ -140,12 +140,12 @@ public fn circles_overlap_vec2f(
 /// touches, the box may be reported either way.
 ///
 /// @family circle_overlaps_box
-/// @variant type=vec2f
-@must_use public fn circle_overlaps_box_vec2f(centre: vec2f, radius: f32, box: Box_vec2f) -> bool {
-    if box_is_empty_vec2f(box) {
+/// @variant type=f32
+@must_use public fn circle_overlaps_box_f32(centre: vec2f, radius: f32, box: Box_2d_f32) -> bool {
+    if box_is_empty_2d_f32(box) {
         return false;
     }
-    return box_distance_squared_vec2f(box, centre) < radius * radius;
+    return box_distance_squared_2d(box, centre) < radius * radius;
 }
 
 /// Returns the smallest box containing the circle with the given `centre`
@@ -160,9 +160,9 @@ public fn circles_overlap_vec2f(
 /// in `nibe_gpu::spatial::grid` to find the grid cells the circle touches.
 ///
 /// @family circle_bounds
-/// @variant type=vec2f
-@must_use public fn circle_bounds_vec2f(centre: vec2f, radius: f32) -> Box_vec2f {
-    return Box_vec2f(centre - radius, centre + radius);
+/// @variant type=f32
+@must_use public fn circle_bounds_f32(centre: vec2f, radius: f32) -> Box_2d_f32 {
+    return Box_2d_f32(centre - radius, centre + radius);
 }
 
 /// Returns the interval of `t`, as `vec2f(t_enter, t_exit)`, for which the ray
@@ -185,11 +185,8 @@ public fn circles_overlap_vec2f(
 /// - If `t_min` is above `t_max`, the ray misses.
 ///
 /// Requires a radius that is not negative.
-///
-/// @family circle_ray_interval
-/// @variant type=vec2f
 @must_use
-public fn circle_ray_interval_vec2f(
+public fn circle_ray_interval(
     centre: vec2f,
     radius: f32,
     origin: vec2f,
@@ -262,25 +259,17 @@ fn distance_squared_vec2i(a: vec2i, b: vec2i) -> U128 {
 ///
 /// The gap is the distance between `centre_a` and `centre_b`, minus
 /// `radius_a + radius_b`; only its sign is returned. Use
-/// `circles_gap_sign_vec2i(...) <= 0i` to count touching as overlap, or
-/// [`circles_overlap_vec2i`] to exclude it. Two circles of radius `0` at the
+/// `circles_gap_sign(...) <= 0i` to count touching as overlap, or
+/// [`circles_overlap_i32`] to exclude it. Two circles of radius `0` at the
 /// same centre touch.
 ///
 /// The result is exact for every input, including centres at opposite ends of
 /// the `i32` range and radii whose sum exceeds the `u32` range.
-///
-/// @family circles_gap_sign
-/// @variant type=vec2i
 @must_use
-public fn circles_gap_sign_vec2i(
-    centre_a: vec2i,
-    radius_a: u32,
-    centre_b: vec2i,
-    radius_b: u32,
-) -> i32 {
+public fn circles_gap_sign(centre_a: vec2i, radius_a: u32, centre_b: vec2i, radius_b: u32) -> i32 {
     // The radius sum is below 2^33 and its square below 2^66. Squaring keeps
     // the comparison because both sides are nonnegative.
-    let reach = add_wide_u32(radius_a, radius_b);
+    let reach = add_wide(radius_a, radius_b);
     let reach2 = mul_wide_u64(reach, reach);
     return cmp_u128(distance_squared_vec2i(centre_a, centre_b), reach2);
 }
@@ -288,51 +277,48 @@ public fn circles_gap_sign_vec2i(
 /// Returns `-1` if `point` is strictly inside the circle with the given
 /// `centre` and `radius`, `0` if it is on the edge, or `1` if it is outside.
 ///
-/// Use `circle_point_side_vec2i(...) <= 0i` to count the edge as inside,
-/// or [`circle_contains_point_vec2i`] to exclude it. With a radius of `0`,
+/// Use `circle_point_side(...) <= 0i` to count the edge as inside,
+/// or [`circle_contains_point_i32`] to exclude it. With a radius of `0`,
 /// the centre is on the edge and every other point is outside.
 ///
 /// The result is exact for every input.
-///
-/// @family circle_point_side
-/// @variant type=vec2i
-@must_use public fn circle_point_side_vec2i(centre: vec2i, radius: u32, point: vec2i) -> i32 {
-    return circles_gap_sign_vec2i(centre, radius, point, 0u);
+@must_use public fn circle_point_side(centre: vec2i, radius: u32, point: vec2i) -> i32 {
+    return circles_gap_sign(centre, radius, point, 0u);
 }
 
 /// Returns whether two circles overlap: whether the distance between
 /// `centre_a` and `centre_b` is less than `radius_a + radius_b`. Circles that
 /// only touch do not overlap, so two circles of radius `0` never do.
 ///
-/// The result is exact for every input. Use [`circles_gap_sign_vec2i`] to tell
+/// The result is exact for every input. Use [`circles_gap_sign`] to tell
 /// touching circles from separated ones.
 ///
 /// @family circles_overlap
-/// @variant type=vec2i
+/// @variant type=i32
 @must_use
-public fn circles_overlap_vec2i(
+public fn circles_overlap_i32(
     centre_a: vec2i,
     radius_a: u32,
     centre_b: vec2i,
     radius_b: u32,
 ) -> bool {
-    return circles_gap_sign_vec2i(centre_a, radius_a, centre_b, radius_b) < 0i;
+    return circles_gap_sign(centre_a, radius_a, centre_b, radius_b) < 0i;
 }
 
 /// Returns whether `point` is strictly inside the circle with the given
 /// `centre` and `radius`. Points on the edge are not contained, and a radius
 /// of `0` contains no point.
 ///
-/// The result is exact for every input. Use [`circle_point_side_vec2i`] to tell
+/// The result is exact for every input. Use [`circle_point_side`] to tell
 /// points on the edge from points outside.
 ///
 /// To check whether two points are closer than a distance `d`, pass one as
 /// `centre` with radius `d`.
 ///
 /// @family circle_contains_point
-/// @variant type=vec2i
-@must_use public fn circle_contains_point_vec2i(centre: vec2i, radius: u32, point: vec2i) -> bool {
-    return circle_point_side_vec2i(centre, radius, point) < 0i;
+/// @variant type=i32
+@must_use public fn circle_contains_point_i32(centre: vec2i, radius: u32, point: vec2i) -> bool {
+    return circle_point_side(centre, radius, point) < 0i;
 }
 
 /// Returns whether the circle with the given `centre` and `radius`
@@ -345,9 +331,9 @@ public fn circles_overlap_vec2i(
 /// The result is exact for every input.
 ///
 /// @family circle_overlaps_box
-/// @variant type=vec2i
-@must_use public fn circle_overlaps_box_vec2i(centre: vec2i, radius: u32, box: Box_vec2i) -> bool {
-    if box_is_empty_vec2i(box) {
+/// @variant type=i32
+@must_use public fn circle_overlaps_box_i32(centre: vec2i, radius: u32, box: Box_2d_i32) -> bool {
+    if box_is_empty_2d_i32(box) {
         return false;
     }
     // Compare the squared distance to the nearest point of the box with the
@@ -364,8 +350,8 @@ public fn circles_overlap_vec2i(
 /// every grid point of the circle.
 ///
 /// @family circle_bounds
-/// @variant type=vec2i
-@must_use public fn circle_bounds_vec2i(centre: vec2i, radius: u32) -> Box_vec2i {
+/// @variant type=i32
+@must_use public fn circle_bounds_i32(centre: vec2i, radius: u32) -> Box_2d_i32 {
     // Offset each coordinate by 2^31 so it becomes its distance above the
     // smallest `i32`. Then limit each step so it stays within the `u32` range.
     let sign_bit = vec2u(0x80000000u);
@@ -374,5 +360,5 @@ public fn circles_overlap_vec2i(
     let up = min(vec2u(radius), ~biased);
     let low = bitcast<vec2i>((biased - down) ^ sign_bit);
     let high = bitcast<vec2i>((biased + up) ^ sign_bit);
-    return Box_vec2i(low, high);
+    return Box_2d_i32(low, high);
 }

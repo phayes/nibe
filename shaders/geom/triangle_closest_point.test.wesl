@@ -7,23 +7,23 @@
 // In 3D it lies at `z = 0`; queries lie at `z = 3`, adding 9 to the
 // squared distances compared with the 2D cases.
 
-import nibe_gpu::geom::triangle::{TriangleClosestPoint_vec2f, triangle_closest_point_vec2f};
-import nibe_gpu::geom::segment::segment_distance_squared_vec2f;
+import nibe_gpu::geom::triangle::{TriangleClosestPoint_2d, triangle_closest_point_2d};
+import nibe_gpu::geom::segment::segment_distance_squared_2d;
 
-import nibe_gpu::geom::triangle::{TriangleClosestPoint_vec3f, triangle_closest_point_vec3f};
-import nibe_gpu::geom::segment::segment_distance_squared_vec3f;
+import nibe_gpu::geom::triangle::{TriangleClosestPoint_3d, triangle_closest_point_3d};
+import nibe_gpu::geom::segment::segment_distance_squared_3d;
 
-import nibe_gpu::geom::barycentric::point_in_triangle_vec2f;
+import nibe_gpu::geom::barycentric::point_in_triangle;
 import nibe_gpu::math::float::comparison::approx_eq_f32;
 
 // Returns `(weight_a, weight_b, weight_c, distance_squared)` for comparison.
-fn packed_vec2f(result: TriangleClosestPoint_vec2f) -> vec4f {
+fn packed_vec2f(result: TriangleClosestPoint_2d) -> vec4f {
     return vec4f(result.weights, result.distance_squared);
 }
 
 fn closest_vec2f(p: vec2f) -> vec4f {
     return packed_vec2f(
-            triangle_closest_point_vec2f(p, vec2f(0.0, 0.0), vec2f(4.0, 0.0), vec2f(0.0, 4.0)),
+            triangle_closest_point_2d(p, vec2f(0.0, 0.0), vec2f(4.0, 0.0), vec2f(0.0, 4.0)),
         );
 }
 
@@ -74,7 +74,7 @@ fn test_triangle_closest_face_vec2f() -> vec4f {
 @expects(vec4f(0.625, 0.125, 0.25, 0.0))
 fn test_triangle_closest_face_reversed_vec2f() -> vec4f {
     return packed_vec2f(
-            triangle_closest_point_vec2f(
+            triangle_closest_point_2d(
                 vec2f(1.0, 0.5),
                 vec2f(0.0, 0.0),
                 vec2f(0.0, 4.0),
@@ -100,7 +100,7 @@ fn test_triangle_closest_on_edge_bc_vec2f() -> vec4f {
 @expects(vec4f(0.75, 0.25, 0.0, 9.0))
 fn test_triangle_closest_collinear_vec2f() -> vec4f {
     return packed_vec2f(
-            triangle_closest_point_vec2f(
+            triangle_closest_point_2d(
                 vec2f(1.0, 3.0),
                 vec2f(0.0, 0.0),
                 vec2f(4.0, 0.0),
@@ -115,7 +115,7 @@ fn test_triangle_closest_collinear_vec2f() -> vec4f {
 @expects(vec4f(0.0, 0.75, 0.25, 4.0))
 fn test_triangle_closest_coincident_corners_vec2f() -> vec4f {
     return packed_vec2f(
-            triangle_closest_point_vec2f(
+            triangle_closest_point_2d(
                 vec2f(2.0, 1.0),
                 vec2f(0.0, 0.0),
                 vec2f(0.0, 0.0),
@@ -129,7 +129,7 @@ fn test_triangle_closest_coincident_corners_vec2f() -> vec4f {
 @expects(vec4f(1.0, 0.0, 0.0, 25.0))
 fn test_triangle_closest_single_point_vec2f() -> vec4f {
     return packed_vec2f(
-            triangle_closest_point_vec2f(
+            triangle_closest_point_2d(
                 vec2f(4.0, 5.0),
                 vec2f(1.0, 1.0),
                 vec2f(1.0, 1.0),
@@ -146,7 +146,7 @@ fn test_triangle_closest_single_point_vec2f() -> vec4f {
 // allows a relative error of 2^-20 for the distance calculation.
 @expects(vec4<bool>(true))
 fn test_triangle_closest_far_query_vec2f() -> vec4<bool> {
-    let result = triangle_closest_point_vec2f(
+    let result = triangle_closest_point_2d(
             vec2f(536870900.0, 536870900.0),
             vec2f(0.0, 0.0),
             vec2f(1.0, 0.0),
@@ -170,9 +170,9 @@ fn test_triangle_closest_far_from_origin_vec2f() -> vec3<bool> {
     let a = shift + vec2f(0.0, 0.0);
     let b = shift + vec2f(4.0, 0.0);
     let c = shift + vec2f(0.0, 4.0);
-    let face = packed_vec2f(triangle_closest_point_vec2f(shift + vec2f(1.0, 0.5), a, b, c));
-    let edge = packed_vec2f(triangle_closest_point_vec2f(shift + vec2f(5.0, 3.0), a, b, c));
-    let corner = packed_vec2f(triangle_closest_point_vec2f(shift + vec2f(6.0, -1.0), a, b, c));
+    let face = packed_vec2f(triangle_closest_point_2d(shift + vec2f(1.0, 0.5), a, b, c));
+    let edge = packed_vec2f(triangle_closest_point_2d(shift + vec2f(5.0, 3.0), a, b, c));
+    let corner = packed_vec2f(triangle_closest_point_2d(shift + vec2f(6.0, -1.0), a, b, c));
     return vec3(
             all(face == vec4f(0.625, 0.25, 0.125, 0.0)),
             all(edge == vec4f(0.0, 0.75, 0.25, 8.0)),
@@ -186,11 +186,11 @@ fn test_triangle_closest_far_from_origin_vec2f() -> vec3<bool> {
 // the nearest point is on an edge, so use the smallest distance to an edge.
 fn reference_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f32 {
     let to_edges = min(
-            segment_distance_squared_vec2f(p, a, b),
-            min(segment_distance_squared_vec2f(p, b, c), segment_distance_squared_vec2f(p, c, a)),
+            segment_distance_squared_2d(p, a, b),
+            min(segment_distance_squared_2d(p, b, c), segment_distance_squared_2d(p, c, a)),
         );
 
-    if point_in_triangle_vec2f(p, a, b, c) {
+    if point_in_triangle(p, a, b, c) {
         return 0.0;
     }
     return to_edges;
@@ -202,7 +202,7 @@ fn reference_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f
 // distance from `p` to the farthest corner. This allows the documented few
 // multiples of $`2^{-24} D`$ plus comparable rounding in the reference.
 fn mismatches_reference_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> bool {
-    let result = triangle_closest_point_vec2f(p, a, b, c);
+    let result = triangle_closest_point_2d(p, a, b, c);
     let w = result.weights;
     let weights_ok = all(w >= vec3f(0.0)) && all(w <= vec3f(1.0))
         && abs(w.x + w.y + w.z - 1.0) <= 1e-6;
@@ -290,13 +290,13 @@ fn test_triangle_closest_matches_reference_vec2f() -> u32 {
 }
 
 // Returns `(weight_a, weight_b, weight_c, distance_squared)` for comparison.
-fn packed_vec3f(result: TriangleClosestPoint_vec3f) -> vec4f {
+fn packed_vec3f(result: TriangleClosestPoint_3d) -> vec4f {
     return vec4f(result.weights, result.distance_squared);
 }
 
 fn closest_vec3f(p: vec3f) -> vec4f {
     return packed_vec3f(
-            triangle_closest_point_vec3f(
+            triangle_closest_point_3d(
                 p,
                 vec3f(0.0, 0.0, 0.0),
                 vec3f(4.0, 0.0, 0.0),
@@ -352,7 +352,7 @@ fn test_triangle_closest_face_vec3f() -> vec4f {
 @expects(vec4f(0.625, 0.125, 0.25, 9.0))
 fn test_triangle_closest_face_reversed_vec3f() -> vec4f {
     return packed_vec3f(
-            triangle_closest_point_vec3f(
+            triangle_closest_point_3d(
                 vec3f(1.0, 0.5, 3.0),
                 vec3f(0.0, 0.0, 0.0),
                 vec3f(0.0, 4.0, 0.0),
@@ -378,7 +378,7 @@ fn test_triangle_closest_on_edge_bc_vec3f() -> vec4f {
 @expects(vec4f(0.75, 0.25, 0.0, 18.0))
 fn test_triangle_closest_collinear_vec3f() -> vec4f {
     return packed_vec3f(
-            triangle_closest_point_vec3f(
+            triangle_closest_point_3d(
                 vec3f(1.0, 3.0, 3.0),
                 vec3f(0.0, 0.0, 0.0),
                 vec3f(4.0, 0.0, 0.0),
@@ -393,7 +393,7 @@ fn test_triangle_closest_collinear_vec3f() -> vec4f {
 @expects(vec4f(0.0, 0.75, 0.25, 13.0))
 fn test_triangle_closest_coincident_corners_vec3f() -> vec4f {
     return packed_vec3f(
-            triangle_closest_point_vec3f(
+            triangle_closest_point_3d(
                 vec3f(2.0, 1.0, 3.0),
                 vec3f(0.0, 0.0, 0.0),
                 vec3f(0.0, 0.0, 0.0),
@@ -407,7 +407,7 @@ fn test_triangle_closest_coincident_corners_vec3f() -> vec4f {
 @expects(vec4f(1.0, 0.0, 0.0, 34.0))
 fn test_triangle_closest_single_point_vec3f() -> vec4f {
     return packed_vec3f(
-            triangle_closest_point_vec3f(
+            triangle_closest_point_3d(
                 vec3f(4.0, 5.0, 3.0),
                 vec3f(1.0, 1.0, 0.0),
                 vec3f(1.0, 1.0, 0.0),
@@ -424,7 +424,7 @@ fn test_triangle_closest_single_point_vec3f() -> vec4f {
 // allows a relative error of 2^-20 for the distance calculation.
 @expects(vec4<bool>(true))
 fn test_triangle_closest_far_query_vec3f() -> vec4<bool> {
-    let result = triangle_closest_point_vec3f(
+    let result = triangle_closest_point_3d(
             vec3f(536870900.0, 536870900.0, 0.0),
             vec3f(0.0, 0.0, 0.0),
             vec3f(1.0, 0.0, 0.0),
@@ -448,9 +448,9 @@ fn test_triangle_closest_far_from_origin_vec3f() -> vec3<bool> {
     let a = shift + vec3f(0.0, 0.0, 0.0);
     let b = shift + vec3f(4.0, 0.0, 0.0);
     let c = shift + vec3f(0.0, 4.0, 0.0);
-    let face = packed_vec3f(triangle_closest_point_vec3f(shift + vec3f(1.0, 0.5, 3.0), a, b, c));
-    let edge = packed_vec3f(triangle_closest_point_vec3f(shift + vec3f(5.0, 3.0, 3.0), a, b, c));
-    let corner = packed_vec3f(triangle_closest_point_vec3f(shift + vec3f(6.0, -1.0, 3.0), a, b, c));
+    let face = packed_vec3f(triangle_closest_point_3d(shift + vec3f(1.0, 0.5, 3.0), a, b, c));
+    let edge = packed_vec3f(triangle_closest_point_3d(shift + vec3f(5.0, 3.0, 3.0), a, b, c));
+    let corner = packed_vec3f(triangle_closest_point_3d(shift + vec3f(6.0, -1.0, 3.0), a, b, c));
     return vec3(
             all(face == vec4f(0.625, 0.25, 0.125, 9.0)),
             all(edge == vec4f(0.0, 0.75, 0.25, 17.0)),
@@ -464,8 +464,8 @@ fn test_triangle_closest_far_from_origin_vec3f() -> vec3<bool> {
 // the nearest point is on an edge, so use the smallest distance to an edge.
 fn reference_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> f32 {
     let to_edges = min(
-            segment_distance_squared_vec3f(p, a, b),
-            min(segment_distance_squared_vec3f(p, b, c), segment_distance_squared_vec3f(p, c, a)),
+            segment_distance_squared_3d(p, a, b),
+            min(segment_distance_squared_3d(p, b, c), segment_distance_squared_3d(p, c, a)),
         );
 
     // The normal is perpendicular to the triangle's plane. Form it at the
@@ -499,7 +499,7 @@ fn reference_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> f
 // distance from `p` to the farthest corner. This allows the documented few
 // multiples of $`2^{-24} D`$ plus comparable rounding in the reference.
 fn mismatches_reference_vec3f(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> bool {
-    let result = triangle_closest_point_vec3f(p, a, b, c);
+    let result = triangle_closest_point_3d(p, a, b, c);
     let w = result.weights;
     let weights_ok = all(w >= vec3f(0.0)) && all(w <= vec3f(1.0))
         && abs(w.x + w.y + w.z - 1.0) <= 1e-6;
@@ -611,7 +611,7 @@ fn test_triangle_closest_sliver_vec3f() -> vec2<bool> {
     let b = vec3f(3.0602286, 2.0238605, 4.7441745);
     let c = vec3f(1.5301187, 1.0119257, 2.372075);
     let p = vec3f(1.1226516, 1.2238781, 1.5968075);
-    let result = triangle_closest_point_vec3f(p, a, b, c);
+    let result = triangle_closest_point_3d(p, a, b, c);
     let w = result.weights;
     let weights_ok = all(w >= vec3f(0.0)) && all(w <= vec3f(1.0))
         && abs(w.x + w.y + w.z - 1.0) <= 1e-6;

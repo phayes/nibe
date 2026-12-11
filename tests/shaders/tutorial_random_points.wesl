@@ -1,5 +1,5 @@
 import nibe_gpu::math::integer::wide::u64_from_u32;
-import nibe_gpu::rand::pcg::{pcg32_from_seed_stream, pcg32_next_range_f32};
+import nibe_gpu::rand::pcg::{pcg32_from_seed_stream, pcg32_next_range};
 
 @group(0) @binding(0) var<storage, read_write> points: array<vec2f>;
 
@@ -15,8 +15,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         if slot >= arrayLength(&points) {
             return;
         }
-        let x = pcg32_next_range_f32(&rng, -1.0, 1.0);
-        let y = pcg32_next_range_f32(&rng, -1.0, 1.0);
+        let x = pcg32_next_range(&rng, -1.0, 1.0);
+        let y = pcg32_next_range(&rng, -1.0, 1.0);
         points[slot] = vec2f(x, y);
     }
 }

@@ -321,7 +321,7 @@ fn test_capacity_one_insert_exclusive_reuses_entry() -> vec4u {
 // ---------------------------------------------------------------------------
 // One invocation, the default hash
 
-// A 16-entry table of one-word entries in words 0 to 15. `lowbias32_u32` puts
+// A 16-entry table of one-word entries in words 0 to 15. `lowbias32` puts
 // keys 1, 2, 4 and 3 at entries 0, 1, 1 and 13, so key 4 moves on to entry 2.
 const sixteen = RawDeviceHashMap(0u, 16u, 1u);
 
@@ -357,7 +357,7 @@ fn test_default_hash_erase_and_contains() -> vec4<bool> {
 }
 
 // The buffer format, pinned for tables built or read by other code. A table
-// of 16 two-word entries at word 3: `lowbias32_u32` sends keys 1, 2, 4 and 3
+// of 16 two-word entries at word 3: `lowbias32` sends keys 1, 2, 4 and 3
 // to entries 0, 1, 1 and 13, so key 4 moves on to entry 2, and the key words
 // are words 3, 5, 7 and 29.
 const pinned = RawDeviceHashMap(3u, 16u, 2u);

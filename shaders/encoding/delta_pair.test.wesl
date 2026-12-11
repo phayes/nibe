@@ -1,6 +1,6 @@
 // Generated from src/shaders/encoding/delta_pair.test.wesl.j2. Do not edit.
-import nibe_gpu::encoding::pack::{pack_delta_pair_unorm_f32, unpack_delta_pair_unorm_f32};
-import nibe_gpu::encoding::pack::{pack_delta_pair_snorm_f32, unpack_delta_pair_snorm_f32};
+import nibe_gpu::encoding::pack::{pack_delta_pair_unorm, unpack_delta_pair_unorm};
+import nibe_gpu::encoding::pack::{pack_delta_pair_snorm, unpack_delta_pair_snorm};
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f};
 
 // Returns whether `value` is between `low` and `high`, inclusive. It compares
@@ -45,12 +45,12 @@ fn near_vec2f(value: vec2f, expected: vec2f, tolerance: f32) -> bool {
 fn test_pack_delta_pair_unorm_words() -> array<u32, 6> {
     let step = 1.0 / 128.0;
     return array<u32, 6>(
-            pack_delta_pair_unorm_f32(0.25, 0.2734375, 12u, 4u, step),
-            pack_delta_pair_unorm_f32(0.25, 0.2, 12u, 4u, step),
-            pack_delta_pair_unorm_f32(0.25, 0.5, 12u, 4u, step),
-            pack_delta_pair_unorm_f32(0.25, 0.0, 12u, 4u, step),
-            pack_delta_pair_unorm_f32(0.25, 2.0, 12u, 4u, step),
-            pack_delta_pair_unorm_f32(0.25, -1.0, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, 0.2734375, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, 0.2, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, 0.5, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, 0.0, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, 2.0, 12u, 4u, step),
+            pack_delta_pair_unorm(0.25, -1.0, 12u, 4u, step),
         );
 }
 
@@ -61,8 +61,8 @@ fn test_pack_delta_pair_unorm_words() -> array<u32, 6> {
 @expects(vec2u(0xD70AFFFFu, 5u))
 fn test_pack_delta_pair_unorm_widths() -> vec2u {
     return vec2u(
-            pack_delta_pair_unorm_f32(1.0, 0.99, 16u, 16u, 0.00000095367431640625),
-            pack_delta_pair_unorm_f32(0.75, 0.6, 1u, 2u, 0.25),
+            pack_delta_pair_unorm(1.0, 0.99, 16u, 16u, 0.00000095367431640625),
+            pack_delta_pair_unorm(0.75, 0.6, 1u, 2u, 0.25),
         );
 }
 
@@ -71,24 +71,24 @@ fn test_unpack_delta_pair_unorm_words() -> vec4<bool> {
     let step = 1.0 / 128.0;
     return vec4(
             near_vec2f(
-                unpack_delta_pair_unorm_f32(0x3400u, 12u, 4u, step),
+                unpack_delta_pair_unorm(0x3400u, 12u, 4u, step),
                 vec2f(0.2500611, 0.2734986),
                 0.000001,
             ),
             near_vec2f(
-                unpack_delta_pair_unorm_f32(0x8400u, 12u, 4u, step),
+                unpack_delta_pair_unorm(0x8400u, 12u, 4u, step),
                 vec2f(0.2500611, 0.1875611),
                 0.000001,
             ),
             // Bits above the two fields are ignored.
             near_vec2f(
-                unpack_delta_pair_unorm_f32(0xFFFF3400u, 12u, 4u, step),
+                unpack_delta_pair_unorm(0xFFFF3400u, 12u, 4u, step),
                 vec2f(0.2500611, 0.2734986),
                 0.000001,
             ),
             // A negative 16-bit step count sign-extends: 1.0 - 10486 / 2^20.
             near_vec2f(
-                unpack_delta_pair_unorm_f32(0xD70AFFFFu, 16u, 16u, 0.00000095367431640625),
+                unpack_delta_pair_unorm(0xD70AFFFFu, 16u, 16u, 0.00000095367431640625),
                 vec2f(1.0, 0.98999977),
                 0.0000001,
             ),
@@ -100,8 +100,8 @@ fn test_unpack_delta_pair_unorm_words() -> vec4<bool> {
 @expects(array<f32, 4>(1.0, 1.0, 0.0, 0.0))
 fn test_unpack_delta_pair_unorm_clamps() -> array<f32, 4> {
     let step = 1.0 / 128.0;
-    let high = unpack_delta_pair_unorm_f32(0x7FFFu, 12u, 4u, step);
-    let low = unpack_delta_pair_unorm_f32(0x8000u, 12u, 4u, step);
+    let high = unpack_delta_pair_unorm(0x7FFFu, 12u, 4u, step);
+    let low = unpack_delta_pair_unorm(0x8000u, 12u, 4u, step);
     return array<f32, 4>(high.x, high.y, low.x, low.y);
 }
 
@@ -116,11 +116,11 @@ fn test_unpack_delta_pair_unorm_clamps() -> array<f32, 4> {
 fn test_pack_delta_pair_snorm_words() -> array<u32, 5> {
     let step = 1.0 / 128.0;
     return array<u32, 5>(
-            pack_delta_pair_snorm_f32(-0.25, -0.234375, 12u, 4u, step),
-            pack_delta_pair_snorm_f32(-0.25, -0.3, 12u, 4u, step),
-            pack_delta_pair_snorm_f32(-0.25, -1.0, 12u, 4u, step),
-            pack_delta_pair_snorm_f32(-0.25, 1.0, 12u, 4u, step),
-            pack_delta_pair_snorm_f32(0.25, 0.2734375, 12u, 4u, step),
+            pack_delta_pair_snorm(-0.25, -0.234375, 12u, 4u, step),
+            pack_delta_pair_snorm(-0.25, -0.3, 12u, 4u, step),
+            pack_delta_pair_snorm(-0.25, -1.0, 12u, 4u, step),
+            pack_delta_pair_snorm(-0.25, 1.0, 12u, 4u, step),
+            pack_delta_pair_snorm(0.25, 0.2734375, 12u, 4u, step),
         );
 }
 
@@ -134,9 +134,9 @@ fn test_pack_delta_pair_snorm_words() -> array<u32, 5> {
 @expects(vec3u(0x28F68001u, 7u, 8u))
 fn test_pack_delta_pair_snorm_widths() -> vec3u {
     return vec3u(
-            pack_delta_pair_snorm_f32(-1.0, -0.99, 16u, 16u, 0.00000095367431640625),
-            pack_delta_pair_snorm_f32(-1.0, 0.0, 2u, 2u, 0.5),
-            pack_delta_pair_snorm_f32(0.4, 0.45, 2u, 4u, 0.25),
+            pack_delta_pair_snorm(-1.0, -0.99, 16u, 16u, 0.00000095367431640625),
+            pack_delta_pair_snorm(-1.0, 0.0, 2u, 2u, 0.5),
+            pack_delta_pair_snorm(0.4, 0.45, 2u, 4u, 0.25),
         );
 }
 
@@ -145,18 +145,18 @@ fn test_unpack_delta_pair_snorm_words() -> vec3<bool> {
     let step = 1.0 / 128.0;
     return vec3(
             near_vec2f(
-                unpack_delta_pair_snorm_f32(0x8E00u, 12u, 4u, step),
+                unpack_delta_pair_snorm(0x8E00u, 12u, 4u, step),
                 vec2f(-0.2501221, -0.3126221),
                 0.000001,
             ),
             // Bits above the two fields are ignored.
             near_vec2f(
-                unpack_delta_pair_snorm_f32(0xFFFF2E00u, 12u, 4u, step),
+                unpack_delta_pair_snorm(0xFFFF2E00u, 12u, 4u, step),
                 vec2f(-0.2501221, -0.2344971),
                 0.000001,
             ),
             near_vec2f(
-                unpack_delta_pair_snorm_f32(0x28F68001u, 16u, 16u, 0.00000095367431640625),
+                unpack_delta_pair_snorm(0x28F68001u, 16u, 16u, 0.00000095367431640625),
                 vec2f(-1.0, -0.98999977),
                 0.0000001,
             ),
@@ -170,9 +170,9 @@ fn test_unpack_delta_pair_snorm_words() -> vec3<bool> {
 @expects(array<f32, 6>(-1.0, -1.0, -1.0, -0.9453125, -1.0, -1.0))
 fn test_unpack_delta_pair_snorm_endpoints() -> array<f32, 6> {
     let step = 1.0 / 128.0;
-    let clamped = unpack_delta_pair_snorm_f32(0x8801u, 12u, 4u, step);
-    let raised = unpack_delta_pair_snorm_f32(0x7801u, 12u, 4u, step);
-    let extra = unpack_delta_pair_snorm_f32(0x0800u, 12u, 4u, step);
+    let clamped = unpack_delta_pair_snorm(0x8801u, 12u, 4u, step);
+    let raised = unpack_delta_pair_snorm(0x7801u, 12u, 4u, step);
+    let extra = unpack_delta_pair_snorm(0x0800u, 12u, 4u, step);
     return array<f32, 6>(clamped.x, clamped.y, raised.x, raised.y, extra.x, extra.y);
 }
 
@@ -187,8 +187,8 @@ fn test_delta_pair_round_trip() -> vec2<bool> {
         for(var k = 0u; k < 27u; k++) {
             let offset = (f32(k) * 0.5 - 6.9) * step;
             let unorm_value = 0.1 + f32(i) * 0.0079;
-            let unorm_pair = unpack_delta_pair_unorm_f32(
-                    pack_delta_pair_unorm_f32(unorm_value, unorm_value + offset, 12u, 4u, step),
+            let unorm_pair = unpack_delta_pair_unorm(
+                    pack_delta_pair_unorm(unorm_value, unorm_value + offset, 12u, 4u, step),
                     12u,
                     4u,
                     step,
@@ -197,8 +197,8 @@ fn test_delta_pair_round_trip() -> vec2<bool> {
             unorm_ok = unorm_ok && near(unorm_pair.y, unorm_value + offset, 0.5 * step + 0.000001);
 
             let snorm_value = -0.8 + f32(i) * 0.0161;
-            let snorm_pair = unpack_delta_pair_snorm_f32(
-                    pack_delta_pair_snorm_f32(snorm_value, snorm_value + offset, 12u, 4u, step),
+            let snorm_pair = unpack_delta_pair_snorm(
+                    pack_delta_pair_snorm(snorm_value, snorm_value + offset, 12u, 4u, step),
                     12u,
                     4u,
                     step,

@@ -19,29 +19,29 @@ import nibe_gpu::math::float::comparison::{
     approx_eq_abs_vec4f
 };
 import nibe_gpu::noise::simplex::{
-    SimplexGrad_vec4f,
-    simplex_noise_grad_vec2f,
-    simplex_noise_grad_vec3f,
-    simplex_noise_grad_vec4f,
-    simplex_noise_vec2f,
-    simplex_noise_vec3f,
-    simplex_noise_vec4f
+    SimplexGrad,
+    simplex_noise_2d,
+    simplex_noise_3d,
+    simplex_noise_4d,
+    simplex_noise_grad_2d,
+    simplex_noise_grad_3d,
+    simplex_noise_grad_4d
 };
 
 const value_tol = 0.00003;
 const grad_tol = 0.0003;
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_vec2f() -> vec3<bool> {
+fn test_simplex_noise_2d() -> vec3<bool> {
     return vec3(
-            approx_eq_abs_f32(simplex_noise_vec2f(vec2f(0.3, 0.7), 7u), 0.846295353, value_tol),
+            approx_eq_abs_f32(simplex_noise_2d(vec2f(0.3, 0.7), 7u), 0.846295353, value_tol),
             approx_eq_abs_f32(
-                simplex_noise_vec2f(vec2f(-12.25, 5.6875), 1234u),
+                simplex_noise_2d(vec2f(-12.25, 5.6875), 1234u),
                 -0.951011999,
                 value_tol,
             ),
             approx_eq_abs_f32(
-                simplex_noise_vec2f(vec2f(3.1, -7.9), 0xdeadbeefu),
+                simplex_noise_2d(vec2f(3.1, -7.9), 0xdeadbeefu),
                 -0.769212798,
                 value_tol,
             ),
@@ -49,20 +49,20 @@ fn test_simplex_noise_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_grad_vec2f() -> vec3<bool> {
+fn test_simplex_noise_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                simplex_noise_grad_vec2f(vec2f(0.3, 0.7), 7u),
+                simplex_noise_grad_2d(vec2f(0.3, 0.7), 7u),
                 vec3f(0.846295353, 0.103621625, -1.40823369),
                 grad_tol,
             ),
             approx_eq_abs_vec3f(
-                simplex_noise_grad_vec2f(vec2f(-12.25, 5.6875), 1234u),
+                simplex_noise_grad_2d(vec2f(-12.25, 5.6875), 1234u),
                 vec3f(-0.951011999, 0.133982875, -0.984832881),
                 grad_tol,
             ),
             approx_eq_abs_vec3f(
-                simplex_noise_grad_vec2f(vec2f(3.1, -7.9), 0xdeadbeefu),
+                simplex_noise_grad_2d(vec2f(3.1, -7.9), 0xdeadbeefu),
                 vec3f(-0.769212798, 0.558446208, 2.51682013),
                 grad_tol,
             ),
@@ -70,20 +70,16 @@ fn test_simplex_noise_grad_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_vec3f() -> vec3<bool> {
+fn test_simplex_noise_3d() -> vec3<bool> {
     return vec3(
+            approx_eq_abs_f32(simplex_noise_3d(vec3f(0.3, 0.7, 1.1), 9u), -0.0479055582, value_tol),
             approx_eq_abs_f32(
-                simplex_noise_vec3f(vec3f(0.3, 0.7, 1.1), 9u),
-                -0.0479055582,
-                value_tol,
-            ),
-            approx_eq_abs_f32(
-                simplex_noise_vec3f(vec3f(-12.25, 5.6875, 3.375), 42u),
+                simplex_noise_3d(vec3f(-12.25, 5.6875, 3.375), 42u),
                 -0.271187237,
                 value_tol,
             ),
             approx_eq_abs_f32(
-                simplex_noise_vec3f(vec3f(-1.25, 2.375, 0.5), 0xdeadbeefu),
+                simplex_noise_3d(vec3f(-1.25, 2.375, 0.5), 0xdeadbeefu),
                 0.599787581,
                 value_tol,
             ),
@@ -91,20 +87,20 @@ fn test_simplex_noise_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_grad_vec3f() -> vec3<bool> {
+fn test_simplex_noise_grad_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec4f(
-                simplex_noise_grad_vec3f(vec3f(0.3, 0.7, 1.1), 9u),
+                simplex_noise_grad_3d(vec3f(0.3, 0.7, 1.1), 9u),
                 vec4f(-0.0479055582, -0.0185733717, 3.41080427, 0.176779648),
                 grad_tol,
             ),
             approx_eq_abs_vec4f(
-                simplex_noise_grad_vec3f(vec3f(-12.25, 5.6875, 3.375), 42u),
+                simplex_noise_grad_3d(vec3f(-12.25, 5.6875, 3.375), 42u),
                 vec4f(-0.271187237, -0.725945707, -0.729580458, -0.425489391),
                 grad_tol,
             ),
             approx_eq_abs_vec4f(
-                simplex_noise_grad_vec3f(vec3f(-1.25, 2.375, 0.5), 0xdeadbeefu),
+                simplex_noise_grad_3d(vec3f(-1.25, 2.375, 0.5), 0xdeadbeefu),
                 vec4f(0.599787581, -0.544290528, 1.4570674, -2.40396176),
                 grad_tol,
             ),
@@ -118,12 +114,12 @@ fn test_simplex_noise_grad_vec3f() -> vec3<bool> {
 // 2^-22 there, so its value is near zero within `value_tol`.
 @expects(vec2f(0.0))
 fn test_simplex_noise_zero_at_origin() -> vec2f {
-    return vec2f(simplex_noise_vec2f(vec2f(0.0), 5u), simplex_noise_vec3f(vec3f(0.0), 5u));
+    return vec2f(simplex_noise_2d(vec2f(0.0), 5u), simplex_noise_3d(vec3f(0.0), 5u));
 }
 
 @expects(true)
 fn test_simplex_noise_near_zero_at_lattice_point_vec3f() -> bool {
-    return approx_eq_abs_f32(simplex_noise_vec3f(vec3f(1.0, 2.0, 3.0), 5u), 0.0, value_tol);
+    return approx_eq_abs_f32(simplex_noise_3d(vec3f(1.0, 2.0, 3.0), 5u), 0.0, value_tol);
 }
 
 // Continuity checks compare two samples `e = 2^-20` apart, or less, on either
@@ -136,15 +132,15 @@ const edge_value_tol = 0.00005;
 const edge_grad_tol = 0.0005;
 
 fn continuous_vec2f(a: vec2f, b: vec2f, seed: u32) -> bool {
-    let p = simplex_noise_grad_vec2f(a, seed);
-    let q = simplex_noise_grad_vec2f(b, seed);
+    let p = simplex_noise_grad_2d(a, seed);
+    let q = simplex_noise_grad_2d(b, seed);
     return approx_eq_abs_f32(p.x, q.x, edge_value_tol)
         && approx_eq_abs_vec2f(p.yz, q.yz, edge_grad_tol);
 }
 
 fn continuous_vec3f(a: vec3f, b: vec3f, seed: u32) -> bool {
-    let p = simplex_noise_grad_vec3f(a, seed);
-    let q = simplex_noise_grad_vec3f(b, seed);
+    let p = simplex_noise_grad_3d(a, seed);
+    let q = simplex_noise_grad_3d(b, seed);
     return approx_eq_abs_f32(p.x, q.x, edge_value_tol)
         && approx_eq_abs_vec3f(p.yzw, q.yzw, edge_grad_tol);
 }
@@ -197,7 +193,7 @@ fn central_grad_vec2f(p: vec2f, seed: u32) -> vec2f {
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = h;
-        g[k] = simplex_noise_vec2f(p + e, seed) - simplex_noise_vec2f(p + -e, seed);
+        g[k] = simplex_noise_2d(p + e, seed) - simplex_noise_2d(p + -e, seed);
     }
     return g / (2.0 * h);
 }
@@ -207,7 +203,7 @@ fn central_grad_vec3f(p: vec3f, seed: u32) -> vec3f {
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = h;
-        g[k] = simplex_noise_vec3f(p + e, seed) - simplex_noise_vec3f(p + -e, seed);
+        g[k] = simplex_noise_3d(p + e, seed) - simplex_noise_3d(p + -e, seed);
     }
     return g / (2.0 * h);
 }
@@ -217,7 +213,7 @@ fn central_grad_vec4f(p: vec4f, seed: u32) -> vec4f {
     for(var k = 0u; k < 4u; k++) {
         var e = vec4f(0.0);
         e[k] = h;
-        g[k] = simplex_noise_vec4f(p + e, seed) - simplex_noise_vec4f(p + -e, seed);
+        g[k] = simplex_noise_4d(p + e, seed) - simplex_noise_4d(p + -e, seed);
     }
     return g / (2.0 * h);
 }
@@ -229,23 +225,15 @@ fn test_simplex_noise_grad_matches_differences() -> vec4<bool> {
     let a3 = vec3f(0.3, 0.7, 1.1);
     let b3 = vec3f(-1.25, 2.375, 0.5);
     return vec4(
-            approx_eq_abs_vec2f(
-                simplex_noise_grad_vec2f(a2, 7u).yz,
-                central_grad_vec2f(a2, 7u),
-                0.01,
-            ),
-            approx_eq_abs_vec2f(
-                simplex_noise_grad_vec2f(b2, 9u).yz,
-                central_grad_vec2f(b2, 9u),
-                0.01,
-            ),
+            approx_eq_abs_vec2f(simplex_noise_grad_2d(a2, 7u).yz, central_grad_vec2f(a2, 7u), 0.01),
+            approx_eq_abs_vec2f(simplex_noise_grad_2d(b2, 9u).yz, central_grad_vec2f(b2, 9u), 0.01),
             approx_eq_abs_vec3f(
-                simplex_noise_grad_vec3f(a3, 9u).yzw,
+                simplex_noise_grad_3d(a3, 9u).yzw,
                 central_grad_vec3f(a3, 9u),
                 0.01,
             ),
             approx_eq_abs_vec3f(
-                simplex_noise_grad_vec3f(b3, 0xdeadbeefu).yzw,
+                simplex_noise_grad_3d(b3, 0xdeadbeefu).yzw,
                 central_grad_vec3f(b3, 0xdeadbeefu),
                 0.01,
             ),
@@ -254,30 +242,30 @@ fn test_simplex_noise_grad_matches_differences() -> vec4<bool> {
 
 // 4D, from a Python reference of the same design: skew `(sqrt(5) - 1) / 4`,
 // corners ranked with `x0[i] >= x0[j]` for `i < j`, gradients written out as
-// the documented 32-direction table, `hash_cell_vec4i` as documented, squared
+// the documented 32-direction table, `hash_cell_4d` as documented, squared
 // radius 0.5 and scale 108.5. The tolerances above apply: slopes stay below 7
 // and second derivatives below 60 here too.
 
-fn matches_vec4f(s: SimplexGrad_vec4f, value: f32, gradient: vec4f) -> bool {
+fn matches_vec4f(s: SimplexGrad, value: f32, gradient: vec4f) -> bool {
     return approx_eq_abs_f32(s.value, value, value_tol)
         && approx_eq_abs_vec4f(s.gradient, gradient, grad_tol);
 }
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_vec4f() -> vec3<bool> {
+fn test_simplex_noise_4d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                simplex_noise_vec4f(vec4f(0.3, 0.7, 1.1, -0.4), 9u),
+                simplex_noise_4d(vec4f(0.3, 0.7, 1.1, -0.4), 9u),
                 0.0345373538,
                 value_tol,
             ),
             approx_eq_abs_f32(
-                simplex_noise_vec4f(vec4f(-12.25, 5.6875, 3.375, 0.5), 42u),
+                simplex_noise_4d(vec4f(-12.25, 5.6875, 3.375, 0.5), 42u),
                 -0.193835152,
                 value_tol,
             ),
             approx_eq_abs_f32(
-                simplex_noise_vec4f(vec4f(-1.25, 2.375, 0.5, 7.75), 0xdeadbeefu),
+                simplex_noise_4d(vec4f(-1.25, 2.375, 0.5, 7.75), 0xdeadbeefu),
                 0.0268183351,
                 value_tol,
             ),
@@ -285,20 +273,20 @@ fn test_simplex_noise_vec4f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_simplex_noise_grad_vec4f() -> vec3<bool> {
+fn test_simplex_noise_grad_4d() -> vec3<bool> {
     return vec3(
             matches_vec4f(
-                simplex_noise_grad_vec4f(vec4f(0.3, 0.7, 1.1, -0.4), 9u),
+                simplex_noise_grad_4d(vec4f(0.3, 0.7, 1.1, -0.4), 9u),
                 0.0345373538,
                 vec4f(0.328597817, 0.115808775, 0.122371099, 0.210250656),
             ),
             matches_vec4f(
-                simplex_noise_grad_vec4f(vec4f(-12.25, 5.6875, 3.375, 0.5), 42u),
+                simplex_noise_grad_4d(vec4f(-12.25, 5.6875, 3.375, 0.5), 42u),
                 -0.193835152,
                 vec4f(-0.797044914, -0.0120234477, -0.317517667, -1.869071),
             ),
             matches_vec4f(
-                simplex_noise_grad_vec4f(vec4f(-1.25, 2.375, 0.5, 7.75), 0xdeadbeefu),
+                simplex_noise_grad_4d(vec4f(-1.25, 2.375, 0.5, 7.75), 0xdeadbeefu),
                 0.0268183351,
                 vec4f(-0.177175799, 0.255917266, 0.155682234, 0.0307733777),
             ),
@@ -307,12 +295,12 @@ fn test_simplex_noise_grad_vec4f() -> vec3<bool> {
 
 @expects(0.0)
 fn test_simplex_noise_zero_at_origin_vec4f() -> f32 {
-    return simplex_noise_vec4f(vec4f(0.0), 5u);
+    return simplex_noise_4d(vec4f(0.0), 5u);
 }
 
 fn continuous_vec4f(a: vec4f, b: vec4f, seed: u32) -> bool {
-    let p = simplex_noise_grad_vec4f(a, seed);
-    let q = simplex_noise_grad_vec4f(b, seed);
+    let p = simplex_noise_grad_4d(a, seed);
+    let q = simplex_noise_grad_4d(b, seed);
     return approx_eq_abs_f32(p.value, q.value, edge_value_tol)
         && approx_eq_abs_vec4f(p.gradient, q.gradient, edge_grad_tol);
 }
@@ -372,12 +360,12 @@ fn test_simplex_noise_grad_matches_differences_vec4f() -> vec2<bool> {
     let b = vec4f(-1.25, 2.375, 0.5, 7.75);
     return vec2(
             approx_eq_abs_vec4f(
-                simplex_noise_grad_vec4f(a, 9u).gradient,
+                simplex_noise_grad_4d(a, 9u).gradient,
                 central_grad_vec4f(a, 9u),
                 0.01,
             ),
             approx_eq_abs_vec4f(
-                simplex_noise_grad_vec4f(b, 0xdeadbeefu).gradient,
+                simplex_noise_grad_4d(b, 0xdeadbeefu).gradient,
                 central_grad_vec4f(b, 0xdeadbeefu),
                 0.01,
             ),

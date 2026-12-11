@@ -17,11 +17,11 @@
 //! runs along it in reverse, the points match only to within rounding.
 //!
 //! ```wesl
-//! import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal_vec3f, bicubic_bezier_patch_point_vec3f};
+//! import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal, bicubic_bezier_patch_point_vec3f};
 //!
 //! // Moves the point of `surface` at `uv` outward by `offset` along its normal.
 //! fn displaced(surface: BicubicBezierPatch_vec3f, uv: vec2f, offset: f32) -> vec3f {
-//!     return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal_vec3f(surface, uv);
+//!     return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal(surface, uv);
 //! }
 //! ```
 
@@ -1248,10 +1248,7 @@ fn surface_normal(
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
 /// the polynomial is extrapolated, with no accuracy bound.
-///
-/// @family bilinear_patch_normal
-/// @variant type=vec3f
-@must_use public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
+@must_use public fn bilinear_patch_normal(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f {
     let du = bilinear_patch_derivative_u_vec3f(surface, uv);
     let dv = bilinear_patch_derivative_v_vec3f(surface, uv);
     let duv = bilinear_patch_second_derivative_uv_vec3f(surface);
@@ -1296,11 +1293,8 @@ fn surface_normal(
 ///
 /// Requires `uv` in the unit square: both components from 0 to 1. Outside it
 /// the polynomial is extrapolated, with no accuracy bound.
-///
-/// @family bicubic_bezier_patch_normal
-/// @variant type=vec3f
 @must_use
-public fn bicubic_bezier_patch_normal_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f {
+public fn bicubic_bezier_patch_normal(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f {
     // Evaluate each row and its derivative at `u` once, for all three
     // derivatives.
     let points = CubicBezier_vec3f(

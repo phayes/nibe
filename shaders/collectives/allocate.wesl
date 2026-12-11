@@ -67,7 +67,7 @@
 //! ```
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
-import nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32;
+import nibe_gpu::collectives::scan::inclusive_scan_sum_total;
 
 // The next free slot. Zero between calls: workgroup memory starts zeroed, and
 // every call resets it before returning.
@@ -174,10 +174,10 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation 
 /// collectives.
 ///
 /// For the running sum through each lane, use
-/// [`inclusive_scan_sum_total_u32`](nibe_gpu::collectives::scan::inclusive_scan_sum_total_u32)
+/// [`inclusive_scan_sum_total`](nibe_gpu::collectives::scan::inclusive_scan_sum_total)
 /// in `nibe_gpu::collectives::scan`.
 ///
-/// Cost: that of `inclusive_scan_sum_total_u32`.
+/// Cost: that of `inclusive_scan_sum_total`.
 ///
 /// With `subgroups`, also uses the workgroup scans' 4-byte workgroup variable,
 /// which counts as 16 bytes toward the device's workgroup storage limit.
@@ -189,6 +189,6 @@ public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAll
     require_workgroup_config();
     // The running sum through this lane ends this lane's range. Subtraction is
     // exact modulo 2^32.
-    let sums = inclusive_scan_sum_total_u32(count, ctx);
+    let sums = inclusive_scan_sum_total(count, ctx);
     return RangeAllocation(sums.through - count, sums.total);
 }

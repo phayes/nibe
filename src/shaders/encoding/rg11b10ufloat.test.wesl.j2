@@ -1,4 +1,4 @@
-import nibe_gpu::encoding::texture_format::{pack_rg11b10ufloat_vec3f, unpack_rg11b10ufloat_vec3f};
+import nibe_gpu::encoding::texture_format::{pack_rg11b10ufloat, unpack_rg11b10ufloat};
 
 // Expected words are worked out by hand. Each field is a 5-bit exponent with bias
 // 15 above 6 mantissa bits (red, green) or 5 (blue); exponent 0 is denormal, with
@@ -9,10 +9,10 @@ import nibe_gpu::encoding::texture_format::{pack_rg11b10ufloat_vec3f, unpack_rg1
 @expects(vec4u(0x3C0u, 0x1E0000u, 0x78000000u, 0x781E03C0u))
 fn test_pack_rg11b10ufloat_channels() -> vec4u {
     return vec4u(
-        pack_rg11b10ufloat_vec3f(vec3f(1.0, 0.0, 0.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(0.0, 1.0, 0.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(0.0, 0.0, 1.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(1.0)),
+        pack_rg11b10ufloat(vec3f(1.0, 0.0, 0.0)),
+        pack_rg11b10ufloat(vec3f(0.0, 1.0, 0.0)),
+        pack_rg11b10ufloat(vec3f(0.0, 0.0, 1.0)),
+        pack_rg11b10ufloat(vec3f(1.0)),
     );
 }
 
@@ -23,10 +23,10 @@ fn test_pack_rg11b10ufloat_channels() -> vec4u {
 @expects(vec4u(0x881C03C0u, 0u, 0xF7FDFFBFu, 0xF7FDFFBFu))
 fn test_pack_rg11b10ufloat_range() -> vec4u {
     return vec4u(
-        pack_rg11b10ufloat_vec3f(vec3f(1.0, 0.5, 4.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(-1.0, -0.0, -65024.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(65024.0, 65024.0, 64512.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(1000000.0, 1000000.0, 65024.0)),
+        pack_rg11b10ufloat(vec3f(1.0, 0.5, 4.0)),
+        pack_rg11b10ufloat(vec3f(-1.0, -0.0, -65024.0)),
+        pack_rg11b10ufloat(vec3f(65024.0, 65024.0, 64512.0)),
+        pack_rg11b10ufloat(vec3f(1000000.0, 1000000.0, 65024.0)),
     );
 }
 
@@ -39,8 +39,8 @@ fn test_pack_rg11b10ufloat_range() -> vec4u {
 @expects(vec2u(0x789E03C2u, 0x785E03C1u))
 fn test_pack_rg11b10ufloat_rounding() -> vec2u {
     return vec2u(
-        pack_rg11b10ufloat_vec3f(vec3f(1.0234375, 1.0078125, 1.046875)),
-        pack_rg11b10ufloat_vec3f(vec3f(1.01171875, 0.99609375, 1.0234375)),
+        pack_rg11b10ufloat(vec3f(1.0234375, 1.0078125, 1.046875)),
+        pack_rg11b10ufloat(vec3f(1.01171875, 0.99609375, 1.0234375)),
     );
 }
 
@@ -56,11 +56,11 @@ fn test_pack_rg11b10ufloat_rounding() -> vec2u {
 @expects(array<u32, 5>(0x00400801u, 0x00400040u, 0x40u, 0x00800002u, 0x00400001u))
 fn test_pack_rg11b10ufloat_denormal() -> array<u32, 5> {
     return array<u32, 5>(
-        pack_rg11b10ufloat_vec3f(vec3f(9.5367431640625e-7, 9.5367431640625e-7, 1.9073486328125e-6)),
-        pack_rg11b10ufloat_vec3f(vec3f(6.07967376708984375e-5, 4.76837158203125e-7, 1.430511474609375e-6)),
-        pack_rg11b10ufloat_vec3f(vec3f(6.103515625e-5, 0.0, 0.0)),
-        pack_rg11b10ufloat_vec3f(vec3f(1.430511474609375e-6, 0.0, 2.86102294921875e-6)),
-        pack_rg11b10ufloat_vec3f(vec3f(4.768380676978267729282379150390625e-7, 0.0, 9.53676135395653545856475830078125e-7)),
+        pack_rg11b10ufloat(vec3f(9.5367431640625e-7, 9.5367431640625e-7, 1.9073486328125e-6)),
+        pack_rg11b10ufloat(vec3f(6.07967376708984375e-5, 4.76837158203125e-7, 1.430511474609375e-6)),
+        pack_rg11b10ufloat(vec3f(6.103515625e-5, 0.0, 0.0)),
+        pack_rg11b10ufloat(vec3f(1.430511474609375e-6, 0.0, 2.86102294921875e-6)),
+        pack_rg11b10ufloat(vec3f(4.768380676978267729282379150390625e-7, 0.0, 9.53676135395653545856475830078125e-7)),
     );
 }
 
@@ -71,11 +71,11 @@ fn test_pack_rg11b10ufloat_denormal() -> array<u32, 5> {
     6.008148193359375e-5, 6.103515625e-5, 0.0,
 ))
 fn test_unpack_rg11b10ufloat_words() -> array<f32, 12> {
-    let mixed = unpack_rg11b10ufloat_vec3f(0x881C03C0u);
-    let largest = unpack_rg11b10ufloat_vec3f(0xF7FDFFBFu);
-    let smallest = unpack_rg11b10ufloat_vec3f(0x00400801u);
+    let mixed = unpack_rg11b10ufloat(0x881C03C0u);
+    let largest = unpack_rg11b10ufloat(0xF7FDFFBFu);
+    let smallest = unpack_rg11b10ufloat(0x00400801u);
     // The largest denormal red, 63 * 2^-20, and the smallest normal green.
-    let boundary = unpack_rg11b10ufloat_vec3f(0x3Fu | (0x40u << 11u));
+    let boundary = unpack_rg11b10ufloat(0x3Fu | (0x40u << 11u));
     return array<f32, 12>(
         mixed.x, mixed.y, mixed.z,
         largest.x, largest.y, largest.z,
@@ -92,7 +92,7 @@ fn test_rg11b10ufloat_round_trip() -> u32 {
     var mismatches = 0u;
     for (var code = 0u; code < 1984u; code++) {
         let word = code | ((1983u - code) << 11u) | ((code % 992u) << 22u);
-        mismatches += select(0u, 1u, pack_rg11b10ufloat_vec3f(unpack_rg11b10ufloat_vec3f(word)) != word);
+        mismatches += select(0u, 1u, pack_rg11b10ufloat(unpack_rg11b10ufloat(word)) != word);
     }
     return mismatches;
 }

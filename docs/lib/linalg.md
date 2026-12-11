@@ -133,11 +133,11 @@ every product of 3 entries and its sums stay finite.
 
 </div>
 
-<div id="linalg-matrix--fn-family-cross_matrix"></div>
+<div id="linalg-matrix--fn-cross_matrix"></div>
 
 ### cross_matrix
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L327" title="View the first implementation of cross_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L324" title="View the first implementation of cross_matrix on GitHub">Source</a></p>
 
 Returns the cross-product matrix of `v`: the matrix `k` with `k * w` equal
 to `cross(v, w)` for every `w`.
@@ -145,17 +145,17 @@ to `cross(v, w)` for every `w`.
 The matrix is skew-symmetric: `transpose(k)` is `-k`, so `w * k` equals
 `cross(w, v)`.
 
-<div class="nibe-variants" data-family="cross_matrix" data-axes="type">
+<div class="nibe-variants" data-family="cross_matrix" data-axes="">
 
-<div class="nibe-variant" id="linalg-matrix--fn-cross_matrix_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::linalg::matrix::cross_matrix_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::matrix::cross_matrix">
 
-#### `nibe_gpu::linalg::matrix::cross_matrix_vec3f`
+#### `nibe_gpu::linalg::matrix::cross_matrix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L327" title="View cross_matrix_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L324" title="View cross_matrix on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f
+public fn cross_matrix(v: vec3f) -> mat3x3f
 ```
 
 </div>

@@ -46,7 +46,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// of every later axis zero.
 ///
 /// @family strides
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn strides_2d(dims: vec2u) -> vec2u {
     return vec2u(1u, dims.x);
 }
@@ -64,7 +64,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// of every later axis zero.
 ///
 /// @family strides
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn strides_3d(dims: vec3u) -> vec3u {
     return vec3u(1u, dims.x, dims.x * dims.y);
 }
@@ -82,7 +82,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// of every later axis zero.
 ///
 /// @family strides
-/// @variant type=vec4u
+/// @variant dim=4d
 @must_use public fn strides_4d(dims: vec4u) -> vec4u {
     let plane = dims.x * dims.y;
     return vec4u(1u, dims.x, plane, plane * dims.z);
@@ -98,7 +98,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family wrap_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn wrap_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // For nonnegative components of `coord`, the unsigned remainder gives
     // the wrapped coordinate directly.
@@ -122,7 +122,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family wrap_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn wrap_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // For nonnegative components of `coord`, the unsigned remainder gives
     // the wrapped coordinate directly.
@@ -145,7 +145,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range.
 ///
 /// @family clamp_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     let nonnegative = bitcast<vec2u>(max(coord, vec2i(0i)));
     return min(nonnegative, dims - vec2u(1u));
@@ -160,7 +160,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range.
 ///
 /// @family clamp_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     let nonnegative = bitcast<vec3u>(max(coord, vec3i(0i)));
     return min(nonnegative, dims - vec3u(1u));
@@ -188,7 +188,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family mirror_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
     // components onto nonnegative ones. The complement gives `-1 - coord`
@@ -224,7 +224,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family mirror_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn mirror_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
     // components onto nonnegative ones. The complement gives `-1 - coord`
@@ -260,7 +260,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family reflect_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // Indices `-k` and `k` land on the same element, so fold negative
     // components onto their magnitude, which is 2^31 for the minimum `i32`.
@@ -299,7 +299,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
 /// @family reflect_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn reflect_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // Indices `-k` and `k` land on the same element, so fold negative
     // components onto their magnitude, which is 2^31 for the minimum `i32`.
@@ -336,7 +336,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range.
 ///
 /// @family mirror_clamp_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn mirror_clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
     // components onto nonnegative ones. The complement gives `-1 - coord`
@@ -365,7 +365,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// `i32` range.
 ///
 /// @family mirror_clamp_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn mirror_clamp_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
     // components onto nonnegative ones. The complement gives `-1 - coord`
@@ -404,7 +404,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 /// `i32` range.
 ///
 /// @family border_index
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn border_index_2d(coord: vec2i, dims: vec2u) -> vec2u {
     // Negative components need their own test: reinterpreted as unsigned they
     // can still fall below a `dims` component above the `i32` range.
@@ -438,7 +438,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 /// `i32` range.
 ///
 /// @family border_index
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn border_index_3d(coord: vec3i, dims: vec3u) -> vec3u {
     // Negative components need their own test: reinterpreted as unsigned they
     // can still fall below a `dims` component above the `i32` range.

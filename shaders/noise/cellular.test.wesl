@@ -14,30 +14,30 @@
 // cell or hash word is off by more than 0.01.
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d};
 import nibe_gpu::math::float::comparison::{
     approx_eq_abs_f32,
     approx_eq_abs_vec2f,
     approx_eq_abs_vec3f
 };
 import nibe_gpu::noise::cellular::{
-    Cellular_vec2f,
-    Cellular_vec3f,
-    cellular_noise_split_vec2f,
-    cellular_noise_split_vec3f,
-    cellular_noise_vec2f,
-    cellular_noise_vec3f
+    Cellular_2d,
+    Cellular_3d,
+    cellular_noise_2d,
+    cellular_noise_3d,
+    cellular_noise_split_2d,
+    cellular_noise_split_3d
 };
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d};
 
 const tol = 0.000001;
 
-fn matches_vec2f(c: Cellular_vec2f, f1: f32, f2: f32, offset: vec2f, cell: vec2i, id: u32) -> bool {
+fn matches_vec2f(c: Cellular_2d, f1: f32, f2: f32, offset: vec2f, cell: vec2i, id: u32) -> bool {
     return approx_eq_abs_f32(c.f1, f1, tol) && approx_eq_abs_f32(c.f2, f2, tol)
         && approx_eq_abs_vec2f(c.offset, offset, tol) && all(c.cell == cell) && c.id == id;
 }
 
-fn matches_vec3f(c: Cellular_vec3f, f1: f32, f2: f32, offset: vec3f, cell: vec3i, id: u32) -> bool {
+fn matches_vec3f(c: Cellular_3d, f1: f32, f2: f32, offset: vec3f, cell: vec3i, id: u32) -> bool {
     return approx_eq_abs_f32(c.f1, f1, tol) && approx_eq_abs_f32(c.f2, f2, tol)
         && approx_eq_abs_vec3f(c.offset, offset, tol) && all(c.cell == cell) && c.id == id;
 }
@@ -48,9 +48,9 @@ fn matches_vec3f(c: Cellular_vec3f, f1: f32, f2: f32, offset: vec3f, cell: vec3i
 
 @expects(vec2<bool>(true))
 fn test_cellular_noise_split_grid() -> vec2<bool> {
-    let c2 = cellular_noise_split_vec2f(Split_vec2f(vec2i(3i, -2i), vec2f(0.25, 0.375)), 5u, 0.0);
-    let c3 = cellular_noise_split_vec3f(
-            Split_vec3f(vec3i(3i, -2i, 1i), vec3f(0.25, 0.375, 0.5)),
+    let c2 = cellular_noise_split_2d(Split_2d(vec2i(3i, -2i), vec2f(0.25, 0.375)), 5u, 0.0);
+    let c3 = cellular_noise_split_3d(
+            Split_3d(vec3i(3i, -2i, 1i), vec3f(0.25, 0.375, 0.5)),
             5u,
             0.0,
         );
@@ -79,9 +79,9 @@ fn test_cellular_noise_split_grid() -> vec2<bool> {
 
 @expects(vec2<bool>(true))
 fn test_cellular_noise_split_jitter_vec2f() -> vec2<bool> {
-    let a = cellular_noise_split_vec2f(Split_vec2f(vec2i(3i, -2i), vec2f(0.25, 0.375)), 5u, 1.0);
-    let b = cellular_noise_split_vec2f(
-            Split_vec2f(vec2i(-1000i, 2000000000i), vec2f(0.8125, 0.0625)),
+    let a = cellular_noise_split_2d(Split_2d(vec2i(3i, -2i), vec2f(0.25, 0.375)), 5u, 1.0);
+    let b = cellular_noise_split_2d(
+            Split_2d(vec2i(-1000i, 2000000000i), vec2f(0.8125, 0.0625)),
             77u,
             0.5,
         );
@@ -107,13 +107,13 @@ fn test_cellular_noise_split_jitter_vec2f() -> vec2<bool> {
 
 @expects(vec2<bool>(true))
 fn test_cellular_noise_split_jitter_vec3f() -> vec2<bool> {
-    let a = cellular_noise_split_vec3f(
-            Split_vec3f(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875)),
+    let a = cellular_noise_split_3d(
+            Split_3d(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875)),
             9u,
             1.0,
         );
-    let b = cellular_noise_split_vec3f(
-            Split_vec3f(vec3i(-7i, 0i, 2000000000i), vec3f(0.5, 0.125, 0.375)),
+    let b = cellular_noise_split_3d(
+            Split_3d(vec3i(-7i, 0i, 2000000000i), vec3f(0.5, 0.125, 0.375)),
             42u,
             0.4,
         );
@@ -142,8 +142,8 @@ fn test_cellular_noise_split_jitter_vec3f() -> vec2<bool> {
 
 @expects(vec2<bool>(true))
 fn test_cellular_noise_position() -> vec2<bool> {
-    let c2 = cellular_noise_vec2f(vec2f(3.25, -1.625), 5u, 1.0);
-    let c3 = cellular_noise_vec3f(vec3f(3.25, -1.625, 1.5), 5u, 0.0);
+    let c2 = cellular_noise_2d(vec2f(3.25, -1.625), 5u, 1.0);
+    let c3 = cellular_noise_3d(vec3f(3.25, -1.625, 1.5), 5u, 0.0);
     return vec2(
             matches_vec2f(
                 c2,
@@ -174,13 +174,13 @@ fn test_cellular_noise_position() -> vec2<bool> {
 
 // The two smallest distances to feature points within two cells, as
 // `vec2f(f1, f2)`.
-fn wide_search_vec2f(p: Split_vec2f, seed: u32, jitter: f32) -> vec2f {
+fn wide_search_vec2f(p: Split_2d, seed: u32, jitter: f32) -> vec2f {
     var d1 = 1e30;
     var d2 = 1e30;
     for(var dy = -2i; dy <= 2i; dy++) {
         for(var dx = -2i; dx <= 2i; dx++) {
             let step = vec2i(dx, dy);
-            let h = hash_cell_vec2i(p.cell + step, seed);
+            let h = hash_cell_2d(p.cell + step, seed);
             let offset = vec2f(step) + 0.5 + jitter * (hash_to_unit_vec2f(h.xy) - 0.5) - p.fraction;
             let d = dot(offset, offset);
             if d < d1 {
@@ -194,14 +194,14 @@ fn wide_search_vec2f(p: Split_vec2f, seed: u32, jitter: f32) -> vec2f {
     return sqrt(vec2f(d1, d2));
 }
 
-fn wide_search_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> vec2f {
+fn wide_search_vec3f(p: Split_3d, seed: u32, jitter: f32) -> vec2f {
     var d1 = 1e30;
     var d2 = 1e30;
     for(var dz = -2i; dz <= 2i; dz++) {
         for(var dy = -2i; dy <= 2i; dy++) {
             for(var dx = -2i; dx <= 2i; dx++) {
                 let step = vec3i(dx, dy, dz);
-                let h = hash_cell_vec3i(p.cell + step, seed);
+                let h = hash_cell_3d(p.cell + step, seed);
                 let offset = vec3f(step) + 0.5 + jitter * (hash_to_unit_vec3f(h.xyz) - 0.5)
                     - p.fraction;
                 let d = dot(offset, offset);
@@ -224,14 +224,14 @@ fn test_cellular_noise_search_limits_vec2f() -> vec2<bool> {
     for(var k = 0u; k < 256u; k++) {
         // 8 x 8 fractions in each of four cells.
         let cell = vec2i(i32(k >> 6u) - 2i, i32(k >> 7u) * 3i);
-        let p = Split_vec2f(cell, (vec2f(f32(k & 7u), f32((k >> 3u) & 7u)) + 0.5) / 8.0);
+        let p = Split_2d(cell, (vec2f(f32(k & 7u), f32((k >> 3u) & 7u)) + 0.5) / 8.0);
         f1_ok = f1_ok && approx_eq_abs_f32(
-                cellular_noise_split_vec2f(p, 13u, 0.657).f1,
+                cellular_noise_split_2d(p, 13u, 0.657).f1,
                 wide_search_vec2f(p, 13u, 0.657).x,
                 tol,
             );
         f2_ok = f2_ok && approx_eq_abs_f32(
-                cellular_noise_split_vec2f(p, 13u, 0.325).f2,
+                cellular_noise_split_2d(p, 13u, 0.325).f2,
                 wide_search_vec2f(p, 13u, 0.325).y,
                 tol,
             );
@@ -246,17 +246,17 @@ fn test_cellular_noise_search_limits_vec3f() -> vec2<bool> {
     for(var k = 0u; k < 256u; k++) {
         // 4 x 4 x 4 fractions in each of four cells.
         let cell = vec3i(i32(k >> 6u) - 2i, 1i, -i32(k >> 7u));
-        let p = Split_vec3f(
+        let p = Split_3d(
                 cell,
                 (vec3f(f32(k & 3u), f32((k >> 2u) & 3u), f32((k >> 4u) & 3u)) + 0.5) / 4.0,
             );
         f1_ok = f1_ok && approx_eq_abs_f32(
-                cellular_noise_split_vec3f(p, 13u, 0.464).f1,
+                cellular_noise_split_3d(p, 13u, 0.464).f1,
                 wide_search_vec3f(p, 13u, 0.464).x,
                 tol,
             );
         f2_ok = f2_ok && approx_eq_abs_f32(
-                cellular_noise_split_vec3f(p, 13u, 0.208).f2,
+                cellular_noise_split_3d(p, 13u, 0.208).f2,
                 wide_search_vec3f(p, 13u, 0.208).y,
                 tol,
             );

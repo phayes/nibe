@@ -3,7 +3,7 @@ import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import workgroup::scratch::{scratch, scratch_acquire, scratch_release};
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import nibe_gpu::collectives::scan::inclusive_scan_sum_u32;
-import nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total_u32;
+import nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_total;
 
 import nibe_gpu::collectives::segmented::{
     segmented_exclusive_scan_sum_f32,
@@ -874,7 +874,7 @@ fn test_segmented_sum_total_u32(ctx: WorkgroupContext) -> vec2<bool> {
     // Segments of 1, 2, 3, ... lanes give each lane its own expected values.
     let lane = ctx.index;
     let value = value_sum_u32(0u, lane);
-    let result = segmented_inclusive_scan_sum_total_u32(value, starts(GROWING, lane), ctx);
+    let result = segmented_inclusive_scan_sum_total(value, starts(GROWING, lane), ctx);
     let first = first_lane(GROWING, lane);
     return vec2(
             result.through == expected_sum_u32(0u, first, lane + 1u),
@@ -914,7 +914,7 @@ fn test_segmented_sum_wraps_u32(ctx: WorkgroupContext) -> vec4<bool> {
     let inclusive = segmented_inclusive_scan_sum_u32(value, !second, ctx);
     let exclusive = segmented_exclusive_scan_sum_u32(value, !second, ctx);
     let total = segmented_reduce_sum_u32(value, !second, ctx);
-    let both = segmented_inclusive_scan_sum_total_u32(value, !second, ctx);
+    let both = segmented_inclusive_scan_sum_total(value, !second, ctx);
     let expected_through = select(4294967295u, 1u, second);
     let expected_total = select(1u, 4294967295u, alone);
     return vec4(

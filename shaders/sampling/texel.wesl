@@ -111,7 +111,7 @@ const below_one = 0.99999994;
 /// `dims` is converted to `f32` first, which is exact up to 2^24.
 ///
 /// @family uv_to_texel
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn uv_to_texel_1d(uv: f32, dims: u32) -> f32 {
     return uv * f32(dims);
 }
@@ -123,7 +123,7 @@ const below_one = 0.99999994;
 /// which is exact up to 2^24.
 ///
 /// @family texel_to_uv
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn texel_to_uv_1d(texel: f32, dims: u32) -> f32 {
     return texel / f32(dims);
 }
@@ -138,7 +138,7 @@ const below_one = 0.99999994;
 /// [`nearest_texel_1d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn texel_centre_uv_1d(index: u32, dims: u32) -> f32 {
     return (f32(index) + 0.5) / f32(dims);
 }
@@ -158,7 +158,7 @@ const below_one = 0.99999994;
 /// texels may give either of them.
 ///
 /// @family nearest_texel
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn nearest_texel_1d(uv: f32, dims: u32) -> i32 {
     return i32(floor(uv * f32(dims)));
 }
@@ -181,7 +181,7 @@ const below_one = 0.99999994;
 /// `nearest_texel_1d` instead.
 ///
 /// @family repeat_uv
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn repeat_uv_1d(uv: f32) -> f32 {
     // The subtraction can round up to exactly one for a small negative `uv`;
     // keep the result below one so that it stays inside the texture.
@@ -208,7 +208,7 @@ const below_one = 0.99999994;
 /// from `nearest_texel_1d` instead.
 ///
 /// @family mirror_repeat_uv
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn mirror_repeat_uv_1d(uv: f32) -> f32 {
     // Position within one forward-and-back period, from zero to two.
     let period = uv - 2.0 * floor(uv * 0.5);
@@ -229,7 +229,7 @@ const below_one = 0.99999994;
 /// axis, [`nearest_texel_1d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
-/// @variant type=f32
+/// @variant dim=1d
 @must_use public fn clamp_to_edge_uv_1d(uv: f32, dims: u32) -> f32 {
     let half_texel = 0.5 / f32(dims);
     return clamp(uv, half_texel, 1.0 - half_texel);
@@ -244,7 +244,7 @@ const below_one = 0.99999994;
 /// [`mip_count_1d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
-/// @variant type=u32
+/// @variant dim=1d
 @must_use public fn mip_level_dims_1d(dims: u32, level: u32) -> u32 {
     return max(dims >> u32(level), 1u);
 }
@@ -257,7 +257,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive.
 ///
 /// @family mip_count
-/// @variant type=u32
+/// @variant dim=1d
 @must_use public fn mip_count_1d(dims: u32) -> u32 {
     let largest = dims;
 
@@ -270,7 +270,7 @@ const below_one = 0.99999994;
 /// `dims` is converted to `f32` first, which is exact up to 2^24.
 ///
 /// @family uv_to_texel
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn uv_to_texel_2d(uv: vec2f, dims: vec2u) -> vec2f {
     return uv * vec2f(dims);
 }
@@ -282,7 +282,7 @@ const below_one = 0.99999994;
 /// which is exact up to 2^24.
 ///
 /// @family texel_to_uv
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn texel_to_uv_2d(texel: vec2f, dims: vec2u) -> vec2f {
     return texel / vec2f(dims);
 }
@@ -297,7 +297,7 @@ const below_one = 0.99999994;
 /// [`nearest_texel_2d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn texel_centre_uv_2d(index: vec2u, dims: vec2u) -> vec2f {
     return (vec2f(index) + 0.5) / vec2f(dims);
 }
@@ -317,7 +317,7 @@ const below_one = 0.99999994;
 /// texels may give either of them.
 ///
 /// @family nearest_texel
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn nearest_texel_2d(uv: vec2f, dims: vec2u) -> vec2i {
     return vec2i(floor(uv * vec2f(dims)));
 }
@@ -340,7 +340,7 @@ const below_one = 0.99999994;
 /// `nearest_texel_2d` instead.
 ///
 /// @family repeat_uv
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn repeat_uv_2d(uv: vec2f) -> vec2f {
     // The subtraction can round up to exactly one for a small negative `uv`;
     // keep the result below one so that it stays inside the texture.
@@ -367,7 +367,7 @@ const below_one = 0.99999994;
 /// from `nearest_texel_2d` instead.
 ///
 /// @family mirror_repeat_uv
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn mirror_repeat_uv_2d(uv: vec2f) -> vec2f {
     // Position within one forward-and-back period, from zero to two.
     let period = uv - 2.0 * floor(uv * 0.5);
@@ -388,7 +388,7 @@ const below_one = 0.99999994;
 /// axis, [`nearest_texel_2d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn clamp_to_edge_uv_2d(uv: vec2f, dims: vec2u) -> vec2f {
     let half_texel = 0.5 / vec2f(dims);
     return clamp(uv, half_texel, 1.0 - half_texel);
@@ -403,7 +403,7 @@ const below_one = 0.99999994;
 /// [`mip_count_2d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn mip_level_dims_2d(dims: vec2u, level: u32) -> vec2u {
     return max(dims >> vec2u(level), vec2u(1u));
 }
@@ -416,7 +416,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive.
 ///
 /// @family mip_count
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn mip_count_2d(dims: vec2u) -> u32 {
     let largest = max(dims.x, dims.y);
 
@@ -429,7 +429,7 @@ const below_one = 0.99999994;
 /// `dims` is converted to `f32` first, which is exact up to 2^24.
 ///
 /// @family uv_to_texel
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn uv_to_texel_3d(uv: vec3f, dims: vec3u) -> vec3f {
     return uv * vec3f(dims);
 }
@@ -441,7 +441,7 @@ const below_one = 0.99999994;
 /// which is exact up to 2^24.
 ///
 /// @family texel_to_uv
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn texel_to_uv_3d(texel: vec3f, dims: vec3u) -> vec3f {
     return texel / vec3f(dims);
 }
@@ -456,7 +456,7 @@ const below_one = 0.99999994;
 /// [`nearest_texel_3d`] maps the result back to `index`.
 ///
 /// @family texel_centre_uv
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn texel_centre_uv_3d(index: vec3u, dims: vec3u) -> vec3f {
     return (vec3f(index) + 0.5) / vec3f(dims);
 }
@@ -476,7 +476,7 @@ const below_one = 0.99999994;
 /// texels may give either of them.
 ///
 /// @family nearest_texel
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn nearest_texel_3d(uv: vec3f, dims: vec3u) -> vec3i {
     return vec3i(floor(uv * vec3f(dims)));
 }
@@ -499,7 +499,7 @@ const below_one = 0.99999994;
 /// `nearest_texel_3d` instead.
 ///
 /// @family repeat_uv
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn repeat_uv_3d(uv: vec3f) -> vec3f {
     // The subtraction can round up to exactly one for a small negative `uv`;
     // keep the result below one so that it stays inside the texture.
@@ -526,7 +526,7 @@ const below_one = 0.99999994;
 /// from `nearest_texel_3d` instead.
 ///
 /// @family mirror_repeat_uv
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn mirror_repeat_uv_3d(uv: vec3f) -> vec3f {
     // Position within one forward-and-back period, from zero to two.
     let period = uv - 2.0 * floor(uv * 0.5);
@@ -547,7 +547,7 @@ const below_one = 0.99999994;
 /// axis, [`nearest_texel_3d`] of the result is inside the texture.
 ///
 /// @family clamp_to_edge_uv
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn clamp_to_edge_uv_3d(uv: vec3f, dims: vec3u) -> vec3f {
     let half_texel = 0.5 / vec3f(dims);
     return clamp(uv, half_texel, 1.0 - half_texel);
@@ -562,7 +562,7 @@ const below_one = 0.99999994;
 /// [`mip_count_3d`] counts it, give one texel on every axis.
 ///
 /// @family mip_level_dims
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn mip_level_dims_3d(dims: vec3u, level: u32) -> vec3u {
     return max(dims >> vec3u(level), vec3u(1u));
 }
@@ -575,7 +575,7 @@ const below_one = 0.99999994;
 /// Every component of `dims` must be positive.
 ///
 /// @family mip_count
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn mip_count_3d(dims: vec3u) -> u32 {
     let largest = max(max(dims.x, dims.y), dims.z);
 

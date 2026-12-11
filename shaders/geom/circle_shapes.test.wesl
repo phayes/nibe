@@ -5,46 +5,46 @@
 // `sphere.test` covers the corresponding functions for 3D spheres.
 
 import nibe_gpu::geom::circle::{
-    circle_bounds_vec2f,
-    circle_contains_point_vec2f,
-    circle_overlaps_box_vec2f,
-    circles_overlap_vec2f
+    circle_bounds_f32,
+    circle_contains_point_f32,
+    circle_overlaps_box_f32,
+    circles_overlap_f32
 };
-import nibe_gpu::geom::box::{Box_vec2f, box_empty_vec2f};
+import nibe_gpu::geom::box::{Box_2d_f32, box_empty_2d_f32};
 
 import nibe_gpu::geom::circle::{
-    circle_bounds_vec2i,
-    circle_contains_point_vec2i,
-    circle_overlaps_box_vec2i,
-    circles_overlap_vec2i
+    circle_bounds_i32,
+    circle_contains_point_i32,
+    circle_overlaps_box_i32,
+    circles_overlap_i32
 };
-import nibe_gpu::geom::box::{Box_vec2i, box_empty_vec2i};
+import nibe_gpu::geom::box::{Box_2d_i32, box_empty_2d_i32};
 
-import nibe_gpu::geom::circle::circle_ray_interval_vec2f;
+import nibe_gpu::geom::circle::circle_ray_interval;
 import nibe_gpu::math::float::comparison::approx_eq_vec2f;
 
 // Centres 5 apart, along `(3, 4)`: radius sums of 5, 6, and 4 touch, overlap,
 // and leave a gap. Touching is not overlap.
 @expects(vec3<bool>(false, true, false))
-fn test_circles_overlap_vec2f() -> vec3<bool> {
+fn test_circles_overlap_f32() -> vec3<bool> {
     let a = vec2f(1.0, -1.0);
     let b = vec2f(4.0, 3.0);
     return vec3(
-            circles_overlap_vec2f(a, 2.0, b, 3.0),
-            circles_overlap_vec2f(b, 3.0, a, 3.0),
-            circles_overlap_vec2f(a, 2.0, b, 2.0),
+            circles_overlap_f32(a, 2.0, b, 3.0),
+            circles_overlap_f32(b, 3.0, a, 3.0),
+            circles_overlap_f32(a, 2.0, b, 2.0),
         );
 }
 
 // With radius 5, offset `(3, 4)` is on the edge and `(3, 3)` is inside. A
 // radius of 0 contains no point.
 @expects(vec3<bool>(false, true, false))
-fn test_circle_contains_point_vec2f() -> vec3<bool> {
+fn test_circle_contains_point_f32() -> vec3<bool> {
     let centre = vec2f(-2.0, 1.0);
     return vec3(
-            circle_contains_point_vec2f(centre, 5.0, centre + vec2f(3.0, 4.0)),
-            circle_contains_point_vec2f(centre, 5.0, centre + vec2f(3.0, 3.0)),
-            circle_contains_point_vec2f(centre, 0.0, centre),
+            circle_contains_point_f32(centre, 5.0, centre + vec2f(3.0, 4.0)),
+            circle_contains_point_f32(centre, 5.0, centre + vec2f(3.0, 3.0)),
+            circle_contains_point_f32(centre, 0.0, centre),
         );
 }
 
@@ -55,28 +55,27 @@ fn test_circle_contains_point_vec2f() -> vec3<bool> {
 // overlaps
 // nothing, even with the centre between its bounds and within reach of both.
 @expects(vec4<bool>(false, true, true, false))
-fn test_circle_overlaps_box_vec2f() -> vec4<bool> {
-    let box = Box_vec2f(vec2f(0.0), vec2f(4.0));
+fn test_circle_overlaps_box_f32() -> vec4<bool> {
+    let box = Box_2d_f32(vec2f(0.0), vec2f(4.0));
     let outside = vec2f(7.0, 8.0);
     let inside = vec2f(2.0);
-    let inverted = Box_vec2f(vec2f(6.0, 0.0), vec2f(2.0, 4.0));
+    let inverted = Box_2d_f32(vec2f(6.0, 0.0), vec2f(2.0, 4.0));
     return vec4(
-            circle_overlaps_box_vec2f(outside, 5.0, box),
-            circle_overlaps_box_vec2f(outside, 6.0, box),
-            circle_overlaps_box_vec2f(inside, 1.0, box)
-            && !circle_overlaps_box_vec2f(inside, 0.0, box),
-            circle_overlaps_box_vec2f(vec2f(4.0, 2.0), 3.0, inverted)
-            || circle_overlaps_box_vec2f(inside, 1000.0, box_empty_vec2f()),
+            circle_overlaps_box_f32(outside, 5.0, box),
+            circle_overlaps_box_f32(outside, 6.0, box),
+            circle_overlaps_box_f32(inside, 1.0, box) && !circle_overlaps_box_f32(inside, 0.0, box),
+            circle_overlaps_box_f32(vec2f(4.0, 2.0), 3.0, inverted)
+            || circle_overlaps_box_f32(inside, 1000.0, box_empty_2d_f32()),
         );
 }
 
 // The box spans `radius` either side of the centre on every axis; radius 0
 // gives the single-point box at the centre.
 @expects(vec4<bool>(true))
-fn test_circle_bounds_vec2f() -> vec4<bool> {
+fn test_circle_bounds_f32() -> vec4<bool> {
     let centre = vec2f(5.0, -5.0);
-    let box = circle_bounds_vec2f(centre, 3.0);
-    let point = circle_bounds_vec2f(centre, 0.0);
+    let box = circle_bounds_f32(centre, 3.0);
+    let point = circle_bounds_f32(centre, 0.0);
     return vec4(
             all(box.low == vec2f(2.0, -8.0)),
             all(box.high == vec2f(8.0, -2.0)),
@@ -88,25 +87,25 @@ fn test_circle_bounds_vec2f() -> vec4<bool> {
 // Centres 5 apart, along `(3, 4)`: radius sums of 5, 6, and 4 touch, overlap,
 // and leave a gap. Touching is not overlap.
 @expects(vec3<bool>(false, true, false))
-fn test_circles_overlap_vec2i() -> vec3<bool> {
+fn test_circles_overlap_i32() -> vec3<bool> {
     let a = vec2i(1i, -1i);
     let b = vec2i(4i, 3i);
     return vec3(
-            circles_overlap_vec2i(a, 2u, b, 3u),
-            circles_overlap_vec2i(b, 3u, a, 3u),
-            circles_overlap_vec2i(a, 2u, b, 2u),
+            circles_overlap_i32(a, 2u, b, 3u),
+            circles_overlap_i32(b, 3u, a, 3u),
+            circles_overlap_i32(a, 2u, b, 2u),
         );
 }
 
 // With radius 5, offset `(3, 4)` is on the edge and `(3, 3)` is inside. A
 // radius of 0 contains no point.
 @expects(vec3<bool>(false, true, false))
-fn test_circle_contains_point_vec2i() -> vec3<bool> {
+fn test_circle_contains_point_i32() -> vec3<bool> {
     let centre = vec2i(-2i, 1i);
     return vec3(
-            circle_contains_point_vec2i(centre, 5u, centre + vec2i(3i, 4i)),
-            circle_contains_point_vec2i(centre, 5u, centre + vec2i(3i, 3i)),
-            circle_contains_point_vec2i(centre, 0u, centre),
+            circle_contains_point_i32(centre, 5u, centre + vec2i(3i, 4i)),
+            circle_contains_point_i32(centre, 5u, centre + vec2i(3i, 3i)),
+            circle_contains_point_i32(centre, 0u, centre),
         );
 }
 
@@ -117,28 +116,27 @@ fn test_circle_contains_point_vec2i() -> vec3<bool> {
 // overlaps
 // nothing, even with the centre between its bounds and within reach of both.
 @expects(vec4<bool>(false, true, true, false))
-fn test_circle_overlaps_box_vec2i() -> vec4<bool> {
-    let box = Box_vec2i(vec2i(0i), vec2i(4i));
+fn test_circle_overlaps_box_i32() -> vec4<bool> {
+    let box = Box_2d_i32(vec2i(0i), vec2i(4i));
     let outside = vec2i(7i, 8i);
     let inside = vec2i(2i);
-    let inverted = Box_vec2i(vec2i(6i, 0i), vec2i(2i, 4i));
+    let inverted = Box_2d_i32(vec2i(6i, 0i), vec2i(2i, 4i));
     return vec4(
-            circle_overlaps_box_vec2i(outside, 5u, box),
-            circle_overlaps_box_vec2i(outside, 6u, box),
-            circle_overlaps_box_vec2i(inside, 1u, box)
-            && !circle_overlaps_box_vec2i(inside, 0u, box),
-            circle_overlaps_box_vec2i(vec2i(4i, 2i), 3u, inverted)
-            || circle_overlaps_box_vec2i(inside, 1000u, box_empty_vec2i()),
+            circle_overlaps_box_i32(outside, 5u, box),
+            circle_overlaps_box_i32(outside, 6u, box),
+            circle_overlaps_box_i32(inside, 1u, box) && !circle_overlaps_box_i32(inside, 0u, box),
+            circle_overlaps_box_i32(vec2i(4i, 2i), 3u, inverted)
+            || circle_overlaps_box_i32(inside, 1000u, box_empty_2d_i32()),
         );
 }
 
 // The box spans `radius` either side of the centre on every axis; radius 0
 // gives the single-point box at the centre.
 @expects(vec4<bool>(true))
-fn test_circle_bounds_vec2i() -> vec4<bool> {
+fn test_circle_bounds_i32() -> vec4<bool> {
     let centre = vec2i(5i, -5i);
-    let box = circle_bounds_vec2i(centre, 3u);
-    let point = circle_bounds_vec2i(centre, 0u);
+    let box = circle_bounds_i32(centre, 3u);
+    let point = circle_bounds_i32(centre, 0u);
     return vec4(
             all(box.low == vec2i(2i, -8i)),
             all(box.high == vec2i(8i, -2i)),
@@ -151,21 +149,21 @@ fn test_circle_bounds_vec2i() -> vec4<bool> {
 // smallest `x` only touches a single-point box at the largest `x`, and
 // overlaps one a unit closer.
 @expects(vec2<bool>(false, true))
-fn test_circle_overlaps_box_vec2i_range_extremes() -> vec2<bool> {
+fn test_circle_overlaps_box_i32_range_extremes() -> vec2<bool> {
     let centre = vec2i(-2147483647i - 1i, 0i);
     let far = vec2i(2147483647i, 0i);
     let closer = vec2i(2147483646i, 0i);
     return vec2(
-            circle_overlaps_box_vec2i(centre, 0xffffffffu, Box_vec2i(far, far)),
-            circle_overlaps_box_vec2i(centre, 0xffffffffu, Box_vec2i(closer, closer)),
+            circle_overlaps_box_i32(centre, 0xffffffffu, Box_2d_i32(far, far)),
+            circle_overlaps_box_i32(centre, 0xffffffffu, Box_2d_i32(closer, closer)),
         );
 }
 
 // Bounding box coordinates outside the `i32` range stop at its limits.
 // Here, only the upper limit is reached.
 @expects(vec2<bool>(true))
-fn test_circle_bounds_vec2i_clamps_to_range() -> vec2<bool> {
-    let near_top = circle_bounds_vec2i(vec2i(2147483645i, -7i), 5u);
+fn test_circle_bounds_i32_clamps_to_range() -> vec2<bool> {
+    let near_top = circle_bounds_i32(vec2i(2147483645i, -7i), 5u);
     return vec2(
             all(near_top.low == vec2i(2147483640i, -12i)),
             all(near_top.high == vec2i(2147483647i, -2i)),
@@ -178,8 +176,8 @@ fn test_circle_bounds_vec2i_clamps_to_range() -> vec2<bool> {
 // away and travels along `(3, 4)`. It enters and leaves at ray parameter
 // `t = 2^22 ± 4096 / 5`.
 @expects(true)
-fn test_circle_ray_interval_vec2f_distant_origin() -> bool {
-    let flat = circle_ray_interval_vec2f(
+fn test_circle_ray_interval_distant_origin() -> bool {
+    let flat = circle_ray_interval(
             vec2f(0.0),
             4096.0,
             vec2f(-12582912.0, -16777216.0),
@@ -193,8 +191,8 @@ fn test_circle_ray_interval_vec2f_distant_origin() -> bool {
 // A circle at `(1, 2)` with radius 5, crossed along a chord 3 from the
 // centre, and missed by a ray beside it.
 @expects(vec2<bool>(true))
-fn test_circle_ray_interval_vec2f() -> vec2<bool> {
-    let chord = circle_ray_interval_vec2f(
+fn test_circle_ray_interval() -> vec2<bool> {
+    let chord = circle_ray_interval(
             vec2f(1.0, 2.0),
             5.0,
             vec2f(-9.0, 5.0),
@@ -202,7 +200,7 @@ fn test_circle_ray_interval_vec2f() -> vec2<bool> {
             0.0,
             100.0,
         );
-    let miss = circle_ray_interval_vec2f(
+    let miss = circle_ray_interval(
             vec2f(1.0, 2.0),
             5.0,
             vec2f(-9.0, 8.0),

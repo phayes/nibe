@@ -1,5 +1,5 @@
 // Generated from src/shaders/colour/mix_hue.test.wesl.j2. Do not edit.
-import nibe_gpu::colour::hsl_hsv::{mix_hsl_vec3f, mix_hsv_vec3f, mix_hue_f32};
+import nibe_gpu::colour::hsl_hsv::{mix_hsl, mix_hsv, mix_hue};
 import nibe_gpu::math::float::comparison::approx_eq_vec2f;
 
 // Expected values were worked out by hand from the decimal inputs. The hue
@@ -28,10 +28,10 @@ fn test_mix_hue_shorter_arc_f32() -> vec4<bool> {
     // Hues 0.1 apart blend directly. From 0.9 to 0.2 the shorter way crosses
     // red, upward through 1; from 0.1 to 0.8 it crosses red downward.
     return vec4(
-            hue_near(mix_hue_f32(0.1, 0.3, 0.5), 0.2, hue_tol),
-            hue_near(mix_hue_f32(0.9, 0.2, 0.25), 0.975, hue_tol),
-            hue_near(mix_hue_f32(0.9, 0.2, 0.75), 0.125, hue_tol),
-            hue_near(mix_hue_f32(0.1, 0.8, 0.5), 0.95, hue_tol),
+            hue_near(mix_hue(0.1, 0.3, 0.5), 0.2, hue_tol),
+            hue_near(mix_hue(0.9, 0.2, 0.25), 0.975, hue_tol),
+            hue_near(mix_hue(0.9, 0.2, 0.75), 0.125, hue_tol),
+            hue_near(mix_hue(0.1, 0.8, 0.5), 0.95, hue_tol),
         );
 }
 
@@ -41,10 +41,10 @@ fn test_mix_hue_half_turn_goes_directly_f32() -> vec4<bool> {
     // does: upward from 0.125 to 0.625 and downward from 0.625 to 0.125. Both
     // pass 0.375 halfway, and a quarter of the way along shows the direction.
     return vec4(
-            hue_near(mix_hue_f32(0.125, 0.625, 0.5), 0.375, hue_tol),
-            hue_near(mix_hue_f32(0.625, 0.125, 0.5), 0.375, hue_tol),
-            hue_near(mix_hue_f32(0.125, 0.625, 0.25), 0.25, hue_tol),
-            hue_near(mix_hue_f32(0.625, 0.125, 0.25), 0.5, hue_tol),
+            hue_near(mix_hue(0.125, 0.625, 0.5), 0.375, hue_tol),
+            hue_near(mix_hue(0.625, 0.125, 0.5), 0.375, hue_tol),
+            hue_near(mix_hue(0.125, 0.625, 0.25), 0.25, hue_tol),
+            hue_near(mix_hue(0.625, 0.125, 0.25), 0.5, hue_tol),
         );
 }
 
@@ -58,10 +58,10 @@ fn test_mix_hue_either_side_of_half_turn_f32() -> vec4<bool> {
     let below = 0.4999999701976776;
     let above = 0.5000000596046448;
     return vec4(
-            hue_near(mix_hue_f32(0.0, below, 0.5), 0.2499999850988388, hue_tol),
-            hue_near(mix_hue_f32(0.0, above, 0.5), 0.7500000298023224, hue_tol),
-            hue_near(mix_hue_f32(below, 0.0, 0.5), 0.2499999850988388, hue_tol),
-            hue_near(mix_hue_f32(above, 0.0, 0.5), 0.7500000298023224, hue_tol),
+            hue_near(mix_hue(0.0, below, 0.5), 0.2499999850988388, hue_tol),
+            hue_near(mix_hue(0.0, above, 0.5), 0.7500000298023224, hue_tol),
+            hue_near(mix_hue(below, 0.0, 0.5), 0.2499999850988388, hue_tol),
+            hue_near(mix_hue(above, 0.0, 0.5), 0.7500000298023224, hue_tol),
         );
 }
 
@@ -71,9 +71,9 @@ fn test_mix_hue_reduces_hues_f32() -> vec3<bool> {
     // `t = 1` gives `b`, both reduced. -0.1 and 2.3 are 0.9 and 0.3, whose
     // shorter arc crosses red.
     return vec3(
-            hue_near(mix_hue_f32(1.25, 0.5, 0.0), 0.25, hue_tol),
-            hue_near(mix_hue_f32(0.25, -1.5, 1.0), 0.5, hue_tol),
-            hue_near(mix_hue_f32(-0.1, 2.3, 0.5), 0.1, hue_tol),
+            hue_near(mix_hue(1.25, 0.5, 0.0), 0.25, hue_tol),
+            hue_near(mix_hue(0.25, -1.5, 1.0), 0.5, hue_tol),
+            hue_near(mix_hue(-0.1, 2.3, 0.5), 0.1, hue_tol),
         );
 }
 
@@ -82,8 +82,8 @@ fn test_mix_hue_extrapolates_f32() -> vec2<bool> {
     // `t` outside [0, 1] continues along the same arc. The documented bound
     // covers only [0, 1]; these cases allow twice the usual tolerance.
     return vec2(
-            hue_near(mix_hue_f32(0.1, 0.3, 2.0), 0.5, 2.0 * hue_tol),
-            hue_near(mix_hue_f32(0.1, 0.3, -1.0), 0.9, 2.0 * hue_tol),
+            hue_near(mix_hue(0.1, 0.3, 2.0), 0.5, 2.0 * hue_tol),
+            hue_near(mix_hue(0.1, 0.3, -1.0), 0.9, 2.0 * hue_tol),
         );
 }
 
@@ -93,7 +93,7 @@ fn test_mix_hue_stays_below_one_turn_f32() -> bool {
     // shorter arc goes down by about 6e-8, so a hundredth of the way along is
     // about -6e-10. Reducing that to one turn rounds to exactly 1, which must
     // come back as 0, red.
-    return hue_near(mix_hue_f32(0.0, 0.99999994039535522, 0.01), 0.0, hue_tol);
+    return hue_near(mix_hue(0.0, 0.99999994039535522, 0.01), 0.0, hue_tol);
 }
 
 @expects(true)
@@ -101,7 +101,7 @@ fn test_mix_hsl_blends_components_vec3f() -> bool {
     // Hue takes the shorter arc from 0.9 to 0.1, through red; saturation and
     // lightness blend linearly.
     return colour_near(
-            mix_hsl_vec3f(vec3f(0.9, 0.4, 0.2), vec3f(0.1, 0.8, 0.6), 0.25),
+            mix_hsl(vec3f(0.9, 0.4, 0.2), vec3f(0.1, 0.8, 0.6), 0.25),
             vec3f(0.95, 0.5, 0.3),
         );
 }
@@ -115,10 +115,10 @@ fn test_mix_hsl_black_and_white_take_other_colour_vec3f() -> vec4<bool> {
     // the other side, at a quarter of the way.
     let blue = vec3f(0.6, 1.0, 0.5);
     return vec4(
-            colour_near(mix_hsl_vec3f(vec3f(0.0, 0.0, 1.0), blue, 0.5), vec3f(0.6, 1.0, 0.75)),
-            colour_near(mix_hsl_vec3f(vec3f(0.0, 0.7, 1.0), blue, 0.5), vec3f(0.6, 1.0, 0.75)),
-            colour_near(mix_hsl_vec3f(vec3f(0.0, 0.7, 0.0), blue, 0.5), vec3f(0.6, 1.0, 0.25)),
-            colour_near(mix_hsl_vec3f(blue, vec3f(0.3, 0.2, 0.0), 0.25), vec3f(0.6, 1.0, 0.375)),
+            colour_near(mix_hsl(vec3f(0.0, 0.0, 1.0), blue, 0.5), vec3f(0.6, 1.0, 0.75)),
+            colour_near(mix_hsl(vec3f(0.0, 0.7, 1.0), blue, 0.5), vec3f(0.6, 1.0, 0.75)),
+            colour_near(mix_hsl(vec3f(0.0, 0.7, 0.0), blue, 0.5), vec3f(0.6, 1.0, 0.25)),
+            colour_near(mix_hsl(blue, vec3f(0.3, 0.2, 0.0), 0.25), vec3f(0.6, 1.0, 0.375)),
         );
 }
 
@@ -132,19 +132,19 @@ fn test_mix_hsl_grey_takes_other_hue_vec3f() -> vec4<bool> {
     // not grey, so its hue 0 blends with 0.6 the shorter way, giving 0.8.
     return vec4(
             colour_near(
-                mix_hsl_vec3f(vec3f(0.6, 1.0, 0.5), vec3f(0.0, 0.0, 0.5), 0.5),
+                mix_hsl(vec3f(0.6, 1.0, 0.5), vec3f(0.0, 0.0, 0.5), 0.5),
                 vec3f(0.6, 0.5, 0.5),
             ),
             colour_near(
-                mix_hsl_vec3f(vec3f(0.1, 0.0, 0.2), vec3f(0.3, 0.0, 0.8), 0.25),
+                mix_hsl(vec3f(0.1, 0.0, 0.2), vec3f(0.3, 0.0, 0.8), 0.25),
                 vec3f(0.15, 0.0, 0.35),
             ),
             colour_near(
-                mix_hsl_vec3f(vec3f(0.1, 0.4, 0.0), vec3f(0.3, 0.8, 1.0), 0.25),
+                mix_hsl(vec3f(0.1, 0.4, 0.0), vec3f(0.3, 0.8, 1.0), 0.25),
                 vec3f(0.15, 0.5, 0.25),
             ),
             colour_near(
-                mix_hsl_vec3f(vec3f(0.0, 1e-6, 0.5), vec3f(0.6, 1.0, 0.5), 0.5),
+                mix_hsl(vec3f(0.0, 1e-6, 0.5), vec3f(0.6, 1.0, 0.5), 0.5),
                 vec3f(0.8, 0.5000005, 0.5),
             ),
         );
@@ -158,11 +158,11 @@ fn test_mix_hsv_grey_takes_other_hue_vec3f() -> vec4<bool> {
     // blacks blend their hues and saturations as given.
     let blue = vec3f(0.6, 1.0, 1.0);
     return vec4(
-            colour_near(mix_hsv_vec3f(vec3f(0.0), blue, 0.5), vec3f(0.6, 1.0, 0.5)),
-            colour_near(mix_hsv_vec3f(vec3f(0.0, 0.8, 0.0), blue, 0.5), vec3f(0.6, 1.0, 0.5)),
-            colour_near(mix_hsv_vec3f(blue, vec3f(0.0, 0.0, 0.5), 0.25), vec3f(0.6, 0.75, 0.875)),
+            colour_near(mix_hsv(vec3f(0.0), blue, 0.5), vec3f(0.6, 1.0, 0.5)),
+            colour_near(mix_hsv(vec3f(0.0, 0.8, 0.0), blue, 0.5), vec3f(0.6, 1.0, 0.5)),
+            colour_near(mix_hsv(blue, vec3f(0.0, 0.0, 0.5), 0.25), vec3f(0.6, 0.75, 0.875)),
             colour_near(
-                mix_hsv_vec3f(vec3f(0.1, 0.4, 0.0), vec3f(0.3, 0.8, 0.0), 0.25),
+                mix_hsv(vec3f(0.1, 0.4, 0.0), vec3f(0.3, 0.8, 0.0), 0.25),
                 vec3f(0.15, 0.5, 0.0),
             ),
         );
@@ -175,11 +175,11 @@ fn test_mix_hsv_bright_colours_vec3f() -> vec2<bool> {
     // and the hue crosses red from 0.9 to 0.2.
     return vec2(
             colour_near(
-                mix_hsv_vec3f(vec3f(0.0, 0.7, 1.0), vec3f(0.6, 1.0, 0.5), 0.5),
+                mix_hsv(vec3f(0.0, 0.7, 1.0), vec3f(0.6, 1.0, 0.5), 0.5),
                 vec3f(0.8, 0.85, 0.75),
             ),
             colour_near(
-                mix_hsv_vec3f(vec3f(0.9, 0.5, 4.0), vec3f(0.2, 0.5, 2.0), 0.5),
+                mix_hsv(vec3f(0.9, 0.5, 4.0), vec3f(0.2, 0.5, 2.0), 0.5),
                 vec3f(0.05, 0.5, 3.0),
             ),
         );

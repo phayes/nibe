@@ -3,8 +3,8 @@
 //!
 //! Pass well-mixed bits, such as a hash from `nibe_gpu::hash::integer`. To draw
 //! from a [`Pcg32`](nibe_gpu::rand::pcg::Pcg32) generator instead, use
-//! [`pcg32_next_range_f32`](nibe_gpu::rand::pcg::pcg32_next_range_f32) and
-//! [`pcg32_next_normal_pair_vec2f`](nibe_gpu::rand::pcg::pcg32_next_normal_pair_vec2f)
+//! [`pcg32_next_range`](nibe_gpu::rand::pcg::pcg32_next_range) and
+//! [`pcg32_next_normal_pair`](nibe_gpu::rand::pcg::pcg32_next_normal_pair)
 //! in `nibe_gpu::rand::pcg`.
 //! For a value in [0, 1), use
 //! [`nibe_gpu::hash::float::hash_to_unit`](nibe_gpu::hash::float::hash_to_unit).
@@ -157,10 +157,7 @@ import nibe_gpu::math::float::stable::{
 ///   probability about 8e-9.
 /// - When the top 24 bits of `bits.x` are zero, both components are within about
 ///   0.001 of zero.
-///
-/// @family normal_pair
-/// @variant type=vec2f
-@must_use public fn normal_pair_vec2f(bits: vec2u) -> vec2f {
+@must_use public fn normal_pair(bits: vec2u) -> vec2f {
     // These transformations are exact: `u` is in [2^-24, 1] and `angle_unit` is
     // in [-1, 1 - 2^-23]. Both are multiples of 2^-24.
     let unit = hash_to_unit_vec2f(bits);

@@ -159,9 +159,7 @@ public fn outer_product_{{ m.name }}(a: {{ m.column.wgsl }}, b: vec{{ m.columns 
 ///
 /// The matrix is skew-symmetric: `transpose(k)` is `-k`, so `w * k` equals
 /// `cross(w, v)`.
-///
-{{ variant("cross_matrix", type=named_types.vec3f) }}
 @must_use
-public fn cross_matrix_vec3f(v: vec3f) -> mat3x3f {
+public fn cross_matrix(v: vec3f) -> mat3x3f {
     return mat3x3f(vec3f(0.0, v.z, -v.y), vec3f(-v.z, 0.0, v.x), vec3f(v.y, -v.x, 0.0));
 }

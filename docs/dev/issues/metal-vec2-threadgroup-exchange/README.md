@@ -16,7 +16,7 @@ this is a defect in Apple's compiler.
 - **Last reproduced:** 2026-12-01, Apple M1 Max, macOS 26.7.3 (25G342).
 - **Fix version:** none known.
 - **Reported:** not yet, to Apple or upstream.
-- **Effect on Nibe:** `bucket_rank_*` and `sort_rank_u32` in
+- **Effect on Nibe:** `bucket_rank_*` and `sort_rank` in
   `collectives::sort` exchange each lane's key and original lane between
   passes. They exchange them one word at
   a time through an unaffected one-word bank (see
@@ -139,7 +139,7 @@ slot. Nibe's baseline sizes include only one size in the affected range, 31.
 ## Workaround
 
 Exchange two-word values one word at a time through one-word workgroup arrays.
-Nibe's `bucket_rank_*` and `sort_rank_u32` exchange the key, then the original
+Nibe's `bucket_rank_*` and `sort_rank` exchange the key, then the original
 lane, through `scratch_1a`, at the cost of two more barriers per pass. To retire the
 workaround, run both reproductions above on a new macOS release; if they pass,
 `collectives::sort` can go back to one `scratch_2a` exchange, and the

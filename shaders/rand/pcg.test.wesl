@@ -1,15 +1,15 @@
 // Generated from src/shaders/rand/pcg.test.wesl.j2. Do not edit.
-import nibe_gpu::hash::integer::hash_combine_u32;
+import nibe_gpu::hash::integer::hash_combine;
 import nibe_gpu::math::integer::wide::{U64, u64_from_u32};
 import nibe_gpu::rand::pcg::{
     Pcg32,
     pcg32_advance,
     pcg32_from_seed,
     pcg32_from_seed_stream,
-    pcg32_next_bounded_u32,
+    pcg32_next_bounded,
     pcg32_next_f32,
-    pcg32_next_normal_pair_vec2f,
-    pcg32_next_range_f32,
+    pcg32_next_normal_pair,
+    pcg32_next_range,
     pcg32_next_u32
 };
 
@@ -192,37 +192,37 @@ fn test_pcg32_advance_then_next() -> u32 {
 // - `bound = 0xA0000001`: rejects the first two draws and uses the third.
 
 @expects(vec2u(2707161782u, 0x8766bb05u))
-fn test_pcg32_next_bounded_u32_max() -> vec2u {
+fn test_pcg32_next_bounded_max() -> vec2u {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_bounded_u32(&rng, 0xffffffffu);
+    let value = pcg32_next_bounded(&rng, 0xffffffffu);
     return vec2u(value, rng.state.words.x);
 }
 
 @expects(vec2u(0u, 0x8766bb05u))
-fn test_pcg32_next_bounded_u32_one() -> vec2u {
+fn test_pcg32_next_bounded_one() -> vec2u {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_bounded_u32(&rng, 1u);
+    let value = pcg32_next_bounded(&rng, 1u);
     return vec2u(value, rng.state.words.x);
 }
 
 @expects(vec2u(1034156548u, 0x19bf5b4eu))
-fn test_pcg32_next_bounded_u32_one_rejection() -> vec2u {
+fn test_pcg32_next_bounded_one_rejection() -> vec2u {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_bounded_u32(&rng, 0x80000001u);
+    let value = pcg32_next_bounded(&rng, 0x80000001u);
     return vec2u(value, rng.state.words.x);
 }
 
 @expects(vec2u(3u, 0x8766bb05u))
-fn test_pcg32_next_bounded_u32_six() -> vec2u {
+fn test_pcg32_next_bounded_six() -> vec2u {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_bounded_u32(&rng, 6u);
+    let value = pcg32_next_bounded(&rng, 6u);
     return vec2u(value, rng.state.words.x);
 }
 
 @expects(vec2u(1951547390u, 0xc154bf23u))
-fn test_pcg32_next_bounded_u32_two_rejections() -> vec2u {
+fn test_pcg32_next_bounded_two_rejections() -> vec2u {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_bounded_u32(&rng, 0xa0000001u);
+    let value = pcg32_next_bounded(&rng, 0xa0000001u);
     return vec2u(value, rng.state.words.x);
 }
 
@@ -230,9 +230,9 @@ fn test_pcg32_next_bounded_u32_two_rejections() -> vec2u {
 // -1 + 2 * `0xa15c02` * 2^-24 in [-1, 1], exactly `0.2606203556060791015625`.
 // One step leaves the state's low word at `0x8766bb05`.
 @expects(vec2<bool>(true))
-fn test_pcg32_next_range_f32_demo() -> vec2<bool> {
+fn test_pcg32_next_range_demo() -> vec2<bool> {
     var rng = demo_rng(42u, 54u);
-    let value = pcg32_next_range_f32(&rng, -1.0, 1.0);
+    let value = pcg32_next_range(&rng, -1.0, 1.0);
     return vec2(value == 0.2606203556060791015625, rng.state.words.x == 0x8766bb05u);
 }
 
@@ -242,9 +242,9 @@ fn test_pcg32_next_range_f32_demo() -> vec2<bool> {
 // other order would give about (0.78303178, 0.83710746), outside both ranges. Two
 // steps leave the state's low word at `0x19bf5b4e`.
 @expects(vec3<bool>(true))
-fn test_pcg32_next_normal_pair_vec2f_demo() -> vec3<bool> {
+fn test_pcg32_next_normal_pair_demo() -> vec3<bool> {
     var rng = demo_rng(42u, 54u);
-    let z = pcg32_next_normal_pair_vec2f(&rng);
+    let z = pcg32_next_normal_pair(&rng);
     let x = bitcast<u32>(z.x);
     let y = bitcast<u32>(z.y);
     return vec3(
@@ -260,10 +260,10 @@ fn test_pcg32_next_normal_pair_vec2f_demo() -> vec3<bool> {
 // `0x49ff7397`. The normal pair's ranges come from the same WGSL accuracy rules as
 // the `normal_pair` tests; its exact value is (0.55432988, -2.21350424).
 fn sample(index: u32, user_seed: u32) -> vec4f {
-    var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
+    var rng = pcg32_from_seed(u64_from_u32(hash_combine(user_seed, index)));
     let id = pcg32_next_u32(&rng);
-    let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
-    let offset = pcg32_next_normal_pair_vec2f(&rng);
+    let height = pcg32_next_range(&rng, -1.0, 1.0);
+    let offset = pcg32_next_normal_pair(&rng);
     return vec4f(f32(id & 0xffu), height, offset);
 }
 

@@ -10,12 +10,12 @@
 //! 2^-63. It is the single point at its start, with parameter 0. Every
 //! function applies this rule before anything else.
 //!
-//! [`segments_intersect_grid_i32`] decides exactly whether two
+//! [`segments_intersect_grid`] decides exactly whether two
 //! segments on integer grid coordinates meet; see `nibe_gpu::geom::predicates`
 //! for the grid contract.
 
-import nibe_gpu::geom::predicates::orient2d_grid_i32;
-import nibe_gpu::math::vector::cross_vec2f;
+import nibe_gpu::geom::predicates::orient2d_grid;
+import nibe_gpu::math::vector::cross_2d;
 
 // The smallest normal `f32`, 2^-126. Squared lengths and determinants below it
 // count as zero.
@@ -40,8 +40,8 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// Returns 0 for a zero-length segment, as the module defines it.
 ///
 /// @family segment_closest_parameter
-/// @variant type=vec2f
-@must_use public fn segment_closest_parameter_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+/// @variant dim=2d
+@must_use public fn segment_closest_parameter_2d(p: vec2f, a: vec2f, b: vec2f) -> f32 {
     let ab = b - a;
     let length_squared = dot(ab, ab);
     if length_squared < min_normal {
@@ -55,9 +55,9 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// Returns `a` for a zero-length segment, as the module defines it.
 ///
 /// @family segment_closest_point
-/// @variant type=vec2f
-@must_use public fn segment_closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f) -> vec2f {
-    return a + (b - a) * segment_closest_parameter_vec2f(p, a, b);
+/// @variant dim=2d
+@must_use public fn segment_closest_point_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f {
+    return a + (b - a) * segment_closest_parameter_2d(p, a, b);
 }
 
 /// Returns the squared distance from `p` to the closest point on the segment
@@ -67,10 +67,10 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// segment without a square root.
 ///
 /// @family segment_distance_squared
-/// @variant type=vec2f
-@must_use public fn segment_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+/// @variant dim=2d
+@must_use public fn segment_distance_squared_2d(p: vec2f, a: vec2f, b: vec2f) -> f32 {
     // Measure from `a`, so the residual keeps its bits far from the origin.
-    let offset = (p - a) - (b - a) * segment_closest_parameter_vec2f(p, a, b);
+    let offset = (p - a) - (b - a) * segment_closest_parameter_2d(p, a, b);
     return dot(offset, offset);
 }
 
@@ -82,9 +82,9 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// so may the result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that bound.
 ///
 /// @family segment_distance
-/// @variant type=vec2f
-@must_use public fn segment_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32 {
-    return sqrt(segment_distance_squared_vec2f(p, a, b));
+/// @variant dim=2d
+@must_use public fn segment_distance_2d(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+    return sqrt(segment_distance_squared_2d(p, a, b));
 }
 
 /// Returns the parameters `vec2f(s, t)` of the closest points between the
@@ -103,16 +103,16 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
 /// the pair may not be the closest.
 ///
 /// Crossing segments give the parameters of their intersection, up to
-/// rounding. Use [`segment_intersection_vec2f`] to test whether they cross.
+/// rounding. Use [`segment_intersection`] to test whether they cross.
 ///
 /// Requires each nonzero coordinate difference between `p0`, `p1`, `q0` and
 /// `q1` to be from 2^-31 to 2^30 in magnitude, so
 /// products of four differences stay normal and their sums stay finite.
 ///
 /// @family segment_closest_parameters
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> vec2f {
+public fn segment_closest_parameters_2d(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> vec2f {
     // Ericson, Real-Time Collision Detection, section 5.1.9, with every
     // clamped quotient formed only inside [0, 1].
     let d1 = p1 - p0;
@@ -159,8 +159,8 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// Returns 0 for a zero-length segment, as the module defines it.
 ///
 /// @family segment_closest_parameter
-/// @variant type=vec3f
-@must_use public fn segment_closest_parameter_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32 {
+/// @variant dim=3d
+@must_use public fn segment_closest_parameter_3d(p: vec3f, a: vec3f, b: vec3f) -> f32 {
     let ab = b - a;
     let length_squared = dot(ab, ab);
     if length_squared < min_normal {
@@ -174,9 +174,9 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// Returns `a` for a zero-length segment, as the module defines it.
 ///
 /// @family segment_closest_point
-/// @variant type=vec3f
-@must_use public fn segment_closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f) -> vec3f {
-    return a + (b - a) * segment_closest_parameter_vec3f(p, a, b);
+/// @variant dim=3d
+@must_use public fn segment_closest_point_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f {
+    return a + (b - a) * segment_closest_parameter_3d(p, a, b);
 }
 
 /// Returns the squared distance from `p` to the closest point on the segment
@@ -186,10 +186,10 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// segment without a square root.
 ///
 /// @family segment_distance_squared
-/// @variant type=vec3f
-@must_use public fn segment_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32 {
+/// @variant dim=3d
+@must_use public fn segment_distance_squared_3d(p: vec3f, a: vec3f, b: vec3f) -> f32 {
     // Measure from `a`, so the residual keeps its bits far from the origin.
-    let offset = (p - a) - (b - a) * segment_closest_parameter_vec3f(p, a, b);
+    let offset = (p - a) - (b - a) * segment_closest_parameter_3d(p, a, b);
     return dot(offset, offset);
 }
 
@@ -201,9 +201,9 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// so may the result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that bound.
 ///
 /// @family segment_distance
-/// @variant type=vec3f
-@must_use public fn segment_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32 {
-    return sqrt(segment_distance_squared_vec3f(p, a, b));
+/// @variant dim=3d
+@must_use public fn segment_distance_3d(p: vec3f, a: vec3f, b: vec3f) -> f32 {
+    return sqrt(segment_distance_squared_3d(p, a, b));
 }
 
 /// Returns the parameters `vec2f(s, t)` of the closest points between the
@@ -226,9 +226,9 @@ public fn segment_closest_parameters_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: 
 /// products of four differences stay normal and their sums stay finite.
 ///
 /// @family segment_closest_parameters
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: vec3f) -> vec2f {
+public fn segment_closest_parameters_3d(p0: vec3f, p1: vec3f, q0: vec3f, q1: vec3f) -> vec2f {
     // Ericson, Real-Time Collision Detection, section 5.1.9, with every
     // clamped quotient formed only inside [0, 1].
     let d1 = p1 - p0;
@@ -269,15 +269,13 @@ public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: 
 }
 
 /// Intersection status and segment parameters returned by
-/// [`segment_intersection_vec2f`].
+/// [`segment_intersection`].
 ///
 /// When `hit` is true, `t` and `u` lie in `[0, 1]` and locate the shared point
 /// along each segment. Reconstruct it as `p0 + t * (p1 - p0)`. For overlapping
 /// collinear segments, the result identifies the shared point closest to
 /// `p0`; when `hit` is false, both parameters are zero.
-/// @family SegmentIntersection
-/// @variant type=vec2f
-public struct SegmentIntersection_vec2f {
+public struct SegmentIntersection {
     /// Whether the segments share at least one point.
     hit: bool,
 
@@ -290,7 +288,7 @@ public struct SegmentIntersection_vec2f {
     u: f32,
 }
 
-/// Returns where the segment from `p0` to `p1` meets the segment from `q0` to
+/// Returns where the 2D segment from `p0` to `p1` meets the segment from `q0` to
 /// `q1`.
 ///
 /// - **Crossing or touching**, including at an endpoint: `hit` is `true`, and
@@ -309,22 +307,14 @@ public struct SegmentIntersection_vec2f {
 /// as collinear only when the computed cross products that measure their
 /// offset are exactly zero. Rounding can also change the result for nearly
 /// parallel segments and for crossings within a few ULP of an endpoint. Use
-/// [`segments_intersect_grid_i32`] when the decision must be exact.
+/// [`segments_intersect_grid`] when the decision must be exact.
 ///
 /// Known issue: on Metal through wgpu, fast math can change `hit` for nearly
 /// parallel segments and for crossings near an endpoint, so two backends may
 /// disagree there. See [known issues](../known_issues.md#fast-math-on-metal).
-///
-/// @family segment_intersection
-/// @variant type=vec2f
 @must_use
-public fn segment_intersection_vec2f(
-    p0: vec2f,
-    p1: vec2f,
-    q0: vec2f,
-    q1: vec2f,
-) -> SegmentIntersection_vec2f {
-    let miss = SegmentIntersection_vec2f(false, 0.0, 0.0);
+public fn segment_intersection(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> SegmentIntersection {
+    let miss = SegmentIntersection(false, 0.0, 0.0);
     let r = p1 - p0;
     let s = q1 - q0;
     let w = q0 - p0;
@@ -333,39 +323,39 @@ public fn segment_intersection_vec2f(
 
     // Zero-length segments first. Two points meet only when they are equal.
     if r_length < min_normal && s_length < min_normal {
-        return SegmentIntersection_vec2f(all(q0 == p0), 0.0, 0.0);
+        return SegmentIntersection(all(q0 == p0), 0.0, 0.0);
     }
 
     // `p0` alone, against the second segment.
     if r_length < min_normal {
         let u_numerator = -dot(w, s);
-        if cross_vec2f(w, s) != 0.0 || u_numerator < 0.0 || u_numerator > s_length {
+        if cross_2d(w, s) != 0.0 || u_numerator < 0.0 || u_numerator > s_length {
             return miss;
         }
-        return SegmentIntersection_vec2f(true, 0.0, u_numerator / s_length);
+        return SegmentIntersection(true, 0.0, u_numerator / s_length);
     }
 
     // `q0` alone, against the first segment.
     if s_length < min_normal {
         let t_numerator = dot(w, r);
-        if cross_vec2f(w, r) != 0.0 || t_numerator < 0.0 || t_numerator > r_length {
+        if cross_2d(w, r) != 0.0 || t_numerator < 0.0 || t_numerator > r_length {
             return miss;
         }
-        return SegmentIntersection_vec2f(true, t_numerator / r_length, 0.0);
+        return SegmentIntersection(true, t_numerator / r_length, 0.0);
     }
 
     // Lines that cross: solve `p0 + t * r = q0 + u * s`, comparing numerators
     // with the denominator so no quotient leaves [0, 1].
-    let denominator = cross_vec2f(r, s);
+    let denominator = cross_2d(r, s);
     if abs(denominator) >= min_normal {
         let flip = sign(denominator);
-        let t_numerator = cross_vec2f(w, s) * flip;
-        let u_numerator = cross_vec2f(w, r) * flip;
+        let t_numerator = cross_2d(w, s) * flip;
+        let u_numerator = cross_2d(w, r) * flip;
         let size = abs(denominator);
         if t_numerator < 0.0 || t_numerator > size || u_numerator < 0.0 || u_numerator > size {
             return miss;
         }
-        return SegmentIntersection_vec2f(
+        return SegmentIntersection(
                 true,
                 min(t_numerator / size, 1.0),
                 min(u_numerator / size, 1.0),
@@ -373,7 +363,7 @@ public fn segment_intersection_vec2f(
     }
 
     // Parallel lines meet only when they are the same line.
-    if cross_vec2f(w, r) != 0.0 || cross_vec2f(w, s) != 0.0 {
+    if cross_2d(w, r) != 0.0 || cross_2d(w, s) != 0.0 {
         return miss;
     }
 
@@ -388,7 +378,7 @@ public fn segment_intersection_vec2f(
     }
     let t = low / r_length;
     let u = clamped_ratio(dot(r * t - w, s), s_length);
-    return SegmentIntersection_vec2f(true, t, u);
+    return SegmentIntersection(true, t, u);
 }
 
 // Returns whether `p`, known to be collinear with `a` and `b`, lies between
@@ -407,17 +397,16 @@ fn in_span_i32(p: vec2i, a: vec2i, b: vec2i) -> bool {
 /// The result is exact. Requires, on each axis, the largest and smallest
 /// coordinate among the four points to differ by at most 2^31 - 1.
 ///
-@must_use
-public fn segments_intersect_grid_i32(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i) -> bool {
+@must_use public fn segments_intersect_grid(p0: vec2i, p1: vec2i, q0: vec2i, q1: vec2i) -> bool {
     // Compute each endpoint's orientation relative to the other segment's
     // directed line. Opposite signs for both endpoint pairs indicate a proper
     // crossing. Zero identifies an endpoint on the other line, which needs a
     // separate bounds check to distinguish touching from disjoint collinear
     // segments.
-    let q0_side = orient2d_grid_i32(p0, p1, q0);
-    let q1_side = orient2d_grid_i32(p0, p1, q1);
-    let p0_side = orient2d_grid_i32(q0, q1, p0);
-    let p1_side = orient2d_grid_i32(q0, q1, p1);
+    let q0_side = orient2d_grid(p0, p1, q0);
+    let q1_side = orient2d_grid(p0, p1, q1);
+    let p0_side = orient2d_grid(q0, q1, p0);
+    let p1_side = orient2d_grid(q0, q1, p1);
 
     // Proper crossing: each segment has endpoints strictly on both sides of
     // the other's line.

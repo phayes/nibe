@@ -457,19 +457,19 @@ fn strongest_push(cell: u32) -> vec2f {
 <h3 id="encoding-pack-storing-a-value-with-its-earlier-value">Storing a value with its earlier value</h3>
 
 
-[`pack_delta_pair_unorm`](encoding.md#encoding-pack--fn-family-pack_delta_pair_unorm) and [`pack_delta_pair_snorm`](encoding.md#encoding-pack--fn-family-pack_delta_pair_snorm) store a normalized value
+[`pack_delta_pair_unorm`](encoding.md#encoding-pack--fn-pack_delta_pair_unorm) and [`pack_delta_pair_snorm`](encoding.md#encoding-pack--fn-pack_delta_pair_snorm) store a normalized value
 and a second, nearby value, such as the same quantity one frame earlier for
 motion vectors. The second value is stored as a small signed number of
 `step`s away from the first, which takes fewer bits than storing it in full.
 
 ```wesl
-import nibe_gpu::encoding::pack::{pack_delta_pair_snorm_f32, unpack_delta_pair_snorm_f32};
+import nibe_gpu::encoding::pack::{pack_delta_pair_snorm, unpack_delta_pair_snorm};
 
 fn bend_round_trip(bend: f32, previous_bend: f32) -> vec2f {
     // A bend of 0.25 with an earlier bend of 0.2734375 is stored in 16 bits
     // as 0x3200u. It reads back as about vec2f(0.25012, 0.27356).
-    let packed = pack_delta_pair_snorm_f32(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
-    return unpack_delta_pair_snorm_f32(packed, 12u, 4u, 1.0 / 128.0);
+    let packed = pack_delta_pair_snorm(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
+    return unpack_delta_pair_snorm(packed, 12u, 4u, 1.0 / 128.0);
 }
 ```
 
@@ -478,11 +478,11 @@ To store two independent values in one word, use
 [`pack_snorm_vec2f`](encoding.md#encoding-quantize--fn-pack_snorm_vec2f) from
 `nibe_gpu::encoding::quantize`.
 
-<div id="encoding-pack--fn-family-pack_delta_pair_snorm"></div>
+<div id="encoding-pack--fn-pack_delta_pair_snorm"></div>
 
 ### pack_delta_pair_snorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L342" title="View the first implementation of pack_delta_pair_snorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L333" title="View the first implementation of pack_delta_pair_snorm on GitHub">Source</a></p>
 
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
@@ -492,7 +492,7 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 - `step` is the size of one step, in the same units as `value`; it must be
   positive.
 - Other widths give unspecified results. Pass the same widths and `step` to
-  [`unpack_delta_pair_snorm_f32`](encoding.md#encoding-pack--fn-unpack_delta_pair_snorm_f32).
+  [`unpack_delta_pair_snorm`](encoding.md#encoding-pack--fn-unpack_delta_pair_snorm).
 
 `value` is stored as
 [`quantize_snorm`](encoding.md#encoding-quantize--fn-family-quantize_snorm)
@@ -508,28 +508,28 @@ directly above it as a `delta_bits`-bit two's complement field, and higher
 bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 16-bit pairs can share one `u32`.
 
-<div class="nibe-variants" data-family="pack_delta_pair_snorm" data-axes="type">
+<div class="nibe-variants" data-family="pack_delta_pair_snorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-pack--fn-pack_delta_pair_snorm_f32" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_snorm">
 
-#### `nibe_gpu::encoding::pack::pack_delta_pair_snorm_f32`
+#### `nibe_gpu::encoding::pack::pack_delta_pair_snorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L342" title="View pack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L333" title="View pack_delta_pair_snorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_delta_pair_snorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
+public fn pack_delta_pair_snorm(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-pack--fn-family-pack_delta_pair_unorm"></div>
+<div id="encoding-pack--fn-pack_delta_pair_unorm"></div>
 
 ### pack_delta_pair_unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L260" title="View the first implementation of pack_delta_pair_unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L257" title="View the first implementation of pack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `value` and a nearby `previous` value packed into the low bits of one
 `u32`, with `previous` stored as a signed number of `step`s from `value`.
@@ -539,7 +539,7 @@ Returns `value` and a nearby `previous` value packed into the low bits of one
 - `step` is the size of one step, in the same units as `value`; it must be
   positive.
 - Other widths give unspecified results. Pass the same widths and `step` to
-  [`unpack_delta_pair_unorm_f32`](encoding.md#encoding-pack--fn-unpack_delta_pair_unorm_f32).
+  [`unpack_delta_pair_unorm`](encoding.md#encoding-pack--fn-unpack_delta_pair_unorm).
 
 `value` is stored as
 [`quantize_unorm`](encoding.md#encoding-quantize--fn-family-quantize_unorm)
@@ -555,17 +555,17 @@ directly above it as a `delta_bits`-bit two's complement field, and higher
 bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 16-bit pairs can share one `u32`.
 
-<div class="nibe-variants" data-family="pack_delta_pair_unorm" data-axes="type">
+<div class="nibe-variants" data-family="pack_delta_pair_unorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-pack--fn-pack_delta_pair_unorm_f32" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::pack::pack_delta_pair_unorm">
 
-#### `nibe_gpu::encoding::pack::pack_delta_pair_unorm_f32`
+#### `nibe_gpu::encoding::pack::pack_delta_pair_unorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L260" title="View pack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L257" title="View pack_delta_pair_unorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_delta_pair_unorm_f32(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
+public fn pack_delta_pair_unorm(value: f32, previous: f32, value_bits: u32, delta_bits: u32, step: f32) -> u32
 ```
 
 </div>
@@ -649,14 +649,14 @@ when two candidate codes decode to nearly equally accurate directions. See
 
 </div>
 
-<div id="encoding-pack--fn-family-unpack_delta_pair_snorm"></div>
+<div id="encoding-pack--fn-unpack_delta_pair_snorm"></div>
 
 ### unpack_delta_pair_snorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L384" title="View the first implementation of unpack_delta_pair_snorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L372" title="View the first implementation of unpack_delta_pair_snorm on GitHub">Source</a></p>
 
 Returns `vec2f(value, previous)` from a word packed by
-[`pack_delta_pair_snorm_f32`](encoding.md#encoding-pack--fn-pack_delta_pair_snorm_f32).
+[`pack_delta_pair_snorm`](encoding.md#encoding-pack--fn-pack_delta_pair_snorm).
 
 Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 arguments give unspecified results. Bits above the two fields are ignored.
@@ -672,31 +672,31 @@ directly above it as a `delta_bits`-bit two's complement field, and higher
 bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 16-bit pairs can share one `u32`.
 
-<div class="nibe-variants" data-family="unpack_delta_pair_snorm" data-axes="type">
+<div class="nibe-variants" data-family="unpack_delta_pair_snorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-pack--fn-unpack_delta_pair_snorm_f32" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_snorm">
 
-#### `nibe_gpu::encoding::pack::unpack_delta_pair_snorm_f32`
+#### `nibe_gpu::encoding::pack::unpack_delta_pair_snorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L384" title="View unpack_delta_pair_snorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L372" title="View unpack_delta_pair_snorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_delta_pair_snorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
+public fn unpack_delta_pair_snorm(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-pack--fn-family-unpack_delta_pair_unorm"></div>
+<div id="encoding-pack--fn-unpack_delta_pair_unorm"></div>
 
 ### unpack_delta_pair_unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L302" title="View the first implementation of unpack_delta_pair_unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L296" title="View the first implementation of unpack_delta_pair_unorm on GitHub">Source</a></p>
 
 Returns `vec2f(value, previous)` from a word packed by
-[`pack_delta_pair_unorm_f32`](encoding.md#encoding-pack--fn-pack_delta_pair_unorm_f32).
+[`pack_delta_pair_unorm`](encoding.md#encoding-pack--fn-pack_delta_pair_unorm).
 
 Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 arguments give unspecified results. Bits above the two fields are ignored.
@@ -712,17 +712,17 @@ directly above it as a `delta_bits`-bit two's complement field, and higher
 bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 16-bit pairs can share one `u32`.
 
-<div class="nibe-variants" data-family="unpack_delta_pair_unorm" data-axes="type">
+<div class="nibe-variants" data-family="unpack_delta_pair_unorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-pack--fn-unpack_delta_pair_unorm_f32" data-type="f32" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::pack::unpack_delta_pair_unorm">
 
-#### `nibe_gpu::encoding::pack::unpack_delta_pair_unorm_f32`
+#### `nibe_gpu::encoding::pack::unpack_delta_pair_unorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L302" title="View unpack_delta_pair_unorm_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/pack.wesl#L296" title="View unpack_delta_pair_unorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_delta_pair_unorm_f32(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
+public fn unpack_delta_pair_unorm(packed: u32, value_bits: u32, delta_bits: u32, step: f32) -> vec2f
 ```
 
 </div>
@@ -1492,18 +1492,18 @@ This example stores HDR colours in a buffer of words:
 
 ```wesl
 import nibe_gpu::encoding::texture_format::{
-    pack_rg11b10ufloat_vec3f, unpack_rg11b10ufloat_vec3f,
+    pack_rg11b10ufloat, unpack_rg11b10ufloat,
 };
 
 @group(0) @binding(0) var<storage, read_write> radiance: array<u32>;
 
 fn store_radiance(index: u32, colour: vec3f) {
     // vec3f(1.0, 0.5, 4.0) is stored as 0x881C03C0u and reads back exactly.
-    radiance[index] = pack_rg11b10ufloat_vec3f(colour);
+    radiance[index] = pack_rg11b10ufloat(colour);
 }
 
 fn load_radiance(index: u32) -> vec3f {
-    return unpack_rg11b10ufloat_vec3f(radiance[index]);
+    return unpack_rg11b10ufloat(radiance[index]);
 }
 ```
 
@@ -1511,11 +1511,11 @@ For other unorm layouts, use
 [`pack_unorm_vec4f`](encoding.md#encoding-quantize--fn-pack_unorm_vec4f) from
 `nibe_gpu::encoding::quantize`, or WGSL's `pack4x8unorm` for `rgba8unorm`.
 
-<div id="encoding-texture_format--fn-family-pack_rg11b10ufloat"></div>
+<div id="encoding-texture_format--fn-pack_rg11b10ufloat"></div>
 
 ### pack_rg11b10ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L176" title="View the first implementation of pack_rg11b10ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L167" title="View the first implementation of pack_rg11b10ufloat on GitHub">Source</a></p>
 
 Returns the non-negative `value` as an `rg11b10ufloat` word: three unsigned
 floats, each with its own 5-bit exponent.
@@ -1536,32 +1536,32 @@ to even. Rounding is exact and doesn't depend on the GPU or compiler settings.
   `0`.
 
 For example, `vec3f(1.0)` gives `0x781E03C0u`. Use
-[`unpack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-unpack_rg11b10ufloat_vec3f) to convert the word back, and
-[`pack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat_vec3f) for more precision when the channels have similar
+[`unpack_rg11b10ufloat`](encoding.md#encoding-texture_format--fn-unpack_rg11b10ufloat) to convert the word back, and
+[`pack_rgb9e5ufloat`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat) for more precision when the channels have similar
 sizes.
 
-<div class="nibe-variants" data-family="pack_rg11b10ufloat" data-axes="type">
+<div class="nibe-variants" data-family="pack_rg11b10ufloat" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-pack_rg11b10ufloat_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rg11b10ufloat_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rg11b10ufloat">
 
-#### `nibe_gpu::encoding::texture_format::pack_rg11b10ufloat_vec3f`
+#### `nibe_gpu::encoding::texture_format::pack_rg11b10ufloat`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L176" title="View pack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L167" title="View pack_rg11b10ufloat on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_rg11b10ufloat_vec3f(value: vec3f) -> u32
+public fn pack_rg11b10ufloat(value: vec3f) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-texture_format--fn-family-pack_rgb10a2unorm"></div>
+<div id="encoding-texture_format--fn-pack_rgb10a2unorm"></div>
 
 ### pack_rgb10a2unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L219" title="View the first implementation of pack_rgb10a2unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L204" title="View the first implementation of pack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns `value` as an `rgb10a2unorm` word: 10-bit red, green and blue codes
 and a 2-bit alpha code.
@@ -1577,30 +1577,30 @@ in steps of `1 / 3`. This is
 from `nibe_gpu::encoding::quantize`.
 
 For example, `vec4f(1.0, 0.0, 0.5, 1.0)` gives `0xE00003FFu`. Use
-[`unpack_rgb10a2unorm_vec4f`](encoding.md#encoding-texture_format--fn-unpack_rgb10a2unorm_vec4f) to convert the word back.
+[`unpack_rgb10a2unorm`](encoding.md#encoding-texture_format--fn-unpack_rgb10a2unorm) to convert the word back.
 
-<div class="nibe-variants" data-family="pack_rgb10a2unorm" data-axes="type">
+<div class="nibe-variants" data-family="pack_rgb10a2unorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-pack_rgb10a2unorm_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rgb10a2unorm_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rgb10a2unorm">
 
-#### `nibe_gpu::encoding::texture_format::pack_rgb10a2unorm_vec4f`
+#### `nibe_gpu::encoding::texture_format::pack_rgb10a2unorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L219" title="View pack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L204" title="View pack_rgb10a2unorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_rgb10a2unorm_vec4f(value: vec4f) -> u32
+public fn pack_rgb10a2unorm(value: vec4f) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-texture_format--fn-family-pack_rgb9e5ufloat"></div>
+<div id="encoding-texture_format--fn-pack_rgb9e5ufloat"></div>
 
 ### pack_rgb9e5ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L78" title="View the first implementation of pack_rgb9e5ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L75" title="View the first implementation of pack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the non-negative `value` as an `rgb9e5ufloat` word: three 9-bit
 mantissas that share one 5-bit exponent.
@@ -1623,70 +1623,70 @@ largest clamped channel. A channel below half the shared step, $`2^{e - 25}`$,
 gives `0`, and one exactly half a step gives `1`.
 
 For example, `vec3f(1.0)` gives `0x84020100u`. Use
-[`unpack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-unpack_rgb9e5ufloat_vec3f) to convert the word back; for channels whose
-sizes differ widely, [`pack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat_vec3f) keeps more precision.
+[`unpack_rgb9e5ufloat`](encoding.md#encoding-texture_format--fn-unpack_rgb9e5ufloat) to convert the word back; for channels whose
+sizes differ widely, [`pack_rg11b10ufloat`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat) keeps more precision.
 
-<div class="nibe-variants" data-family="pack_rgb9e5ufloat" data-axes="type">
+<div class="nibe-variants" data-family="pack_rgb9e5ufloat" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-pack_rgb9e5ufloat_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat">
 
-#### `nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat_vec3f`
+#### `nibe_gpu::encoding::texture_format::pack_rgb9e5ufloat`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L78" title="View pack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L75" title="View pack_rgb9e5ufloat on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_rgb9e5ufloat_vec3f(value: vec3f) -> u32
+public fn pack_rgb9e5ufloat(value: vec3f) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-texture_format--fn-family-unpack_rg11b10ufloat"></div>
+<div id="encoding-texture_format--fn-unpack_rg11b10ufloat"></div>
 
 ### unpack_rg11b10ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L196" title="View the first implementation of unpack_rg11b10ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L184" title="View the first implementation of unpack_rg11b10ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rg11b10ufloat` word `packed`.
 
-Reads the layout that [`pack_rg11b10ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat_vec3f) writes: red in bits 0 to 10,
+Reads the layout that [`pack_rg11b10ufloat`](encoding.md#encoding-texture_format--fn-pack_rg11b10ufloat) writes: red in bits 0 to 10,
 green in bits 11 to 21, and blue in bits 22 to 31, each a 5-bit exponent with
 bias 15 above its 6, 6 or 5 mantissa bits.
 
 Channels whose exponent field is below 31 decode exactly, from `0.0` to
 `65024.0` for red and green and to `64512.0` for blue. An exponent field of
 31 stands for infinity or NaN in the format, and gives an unspecified result
-here; `pack_rg11b10ufloat_vec3f` never writes it. Packing the result of any
+here; `pack_rg11b10ufloat` never writes it. Packing the result of any
 other word returns that word.
 
-<div class="nibe-variants" data-family="unpack_rg11b10ufloat" data-axes="type">
+<div class="nibe-variants" data-family="unpack_rg11b10ufloat" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-unpack_rg11b10ufloat_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat">
 
-#### `nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat_vec3f`
+#### `nibe_gpu::encoding::texture_format::unpack_rg11b10ufloat`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L196" title="View unpack_rg11b10ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L184" title="View unpack_rg11b10ufloat on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_rg11b10ufloat_vec3f(packed: u32) -> vec3f
+public fn unpack_rg11b10ufloat(packed: u32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-texture_format--fn-family-unpack_rgb10a2unorm"></div>
+<div id="encoding-texture_format--fn-unpack_rgb10a2unorm"></div>
 
 ### unpack_rgb10a2unorm
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L236" title="View the first implementation of unpack_rgb10a2unorm on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L218" title="View the first implementation of unpack_rgb10a2unorm on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb10a2unorm` word `packed`.
 
-Reads the layout that [`pack_rgb10a2unorm_vec4f`](encoding.md#encoding-texture_format--fn-pack_rgb10a2unorm_vec4f) writes: red in bits 0 to 9,
+Reads the layout that [`pack_rgb10a2unorm`](encoding.md#encoding-texture_format--fn-pack_rgb10a2unorm) writes: red in bits 0 to 9,
 green in bits 10 to 19, blue in bits 20 to 29, and alpha in bits 30 and 31.
 
 Red, green and blue codes are divided by 1023 and the alpha code by 3, as
@@ -1695,49 +1695,49 @@ code `0` gives exactly `0.0`, the largest code gives exactly `1.0`, and other
 codes are within 2.5 ULP of the exact quotient.
 Packing the result returns `packed`.
 
-<div class="nibe-variants" data-family="unpack_rgb10a2unorm" data-axes="type">
+<div class="nibe-variants" data-family="unpack_rgb10a2unorm" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-unpack_rgb10a2unorm_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm">
 
-#### `nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm_vec4f`
+#### `nibe_gpu::encoding::texture_format::unpack_rgb10a2unorm`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L236" title="View unpack_rgb10a2unorm_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L218" title="View unpack_rgb10a2unorm on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_rgb10a2unorm_vec4f(packed: u32) -> vec4f
+public fn unpack_rgb10a2unorm(packed: u32) -> vec4f
 ```
 
 </div>
 
 </div>
 
-<div id="encoding-texture_format--fn-family-unpack_rgb9e5ufloat"></div>
+<div id="encoding-texture_format--fn-unpack_rgb9e5ufloat"></div>
 
 ### unpack_rgb9e5ufloat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L110" title="View the first implementation of unpack_rgb9e5ufloat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L104" title="View the first implementation of unpack_rgb9e5ufloat on GitHub">Source</a></p>
 
 Returns the colour stored in the `rgb9e5ufloat` word `packed`.
 
-Reads the layout that [`pack_rgb9e5ufloat_vec3f`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat_vec3f) writes: red in bits 0 to 8,
+Reads the layout that [`pack_rgb9e5ufloat`](encoding.md#encoding-texture_format--fn-pack_rgb9e5ufloat) writes: red in bits 0 to 8,
 green in bits 9 to 17, blue in bits 18 to 26, and the shared exponent `e` in
 bits 27 to 31. Each channel is its mantissa times $`2^{e - 24}`$.
 
 Every word is valid, and the result is exact: from `0.0` to `65408.0`, with
 the smallest nonzero channel $`2^{-24}`$.
 
-<div class="nibe-variants" data-family="unpack_rgb9e5ufloat" data-axes="type">
+<div class="nibe-variants" data-family="unpack_rgb9e5ufloat" data-axes="">
 
-<div class="nibe-variant" id="encoding-texture_format--fn-unpack_rgb9e5ufloat_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat">
 
-#### `nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat_vec3f`
+#### `nibe_gpu::encoding::texture_format::unpack_rgb9e5ufloat`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L110" title="View unpack_rgb9e5ufloat_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/encoding/texture_format.wesl#L104" title="View unpack_rgb9e5ufloat on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_rgb9e5ufloat_vec3f(packed: u32) -> vec3f
+public fn unpack_rgb9e5ufloat(packed: u32) -> vec3f
 ```
 
 </div>

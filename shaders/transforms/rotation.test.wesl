@@ -32,7 +32,7 @@ const diagonal = vec3f(0.5773502691896258, 0.5773502691896258, 0.577350269189625
 
 @expects(vec3<bool>(true))
 fn test_rotate_2d() -> vec3<bool> {
-    // A quarter turn matches `perp_vec2f`: (3, -2) becomes (2, 3). The length of
+    // A quarter turn matches `perp_2d`: (3, -2) becomes (2, 3). The length of
     // (3, -2) is about 3.6, so its tolerance is scaled by 4.
     return vec3(
             approx_eq_abs_vec2f(rotate_2d(vec2f(1.0, 0.0), 0.5 * pi), vec2f(0.0, 1.0), tol_2d),

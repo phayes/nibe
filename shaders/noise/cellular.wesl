@@ -17,13 +17,13 @@
 //! which is exact for small enough jitter; each function gives the limit.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::cellular::cellular_noise_vec2f;
+//! import nibe_gpu::noise::cellular::cellular_noise_2d;
 //!
 //! // Returns a cobblestone pattern at `position`, in metres, with stones about
 //! // 0.4 metres across: 1 inside each stone, falling to 0 in the joints, and a
 //! // shade from 0.8 to 1 that varies from stone to stone.
 //! fn cobbles(position: vec2f, seed: u32) -> vec2f {
-//!     let c = cellular_noise_vec2f(position / 0.4, seed, 0.3);
+//!     let c = cellular_noise_2d(position / 0.4, seed, 0.3);
 //!     let stone = smoothstep(0.0, 0.1, c.f2 - c.f1);
 //!     let shade = 0.8 + 0.2 * f32(c.id >> 8u) / 16777216.0;
 //!     return vec2f(stone, shade);
@@ -52,14 +52,14 @@
 //   `a <= (sqrt(220) - 14) / 4` in 3D.
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d};
+import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 /// Cellular noise at one position: the distances to the nearest and second
 /// nearest feature points, and which feature is nearest.
 /// @family Cellular
-/// @variant type=vec2f
-public struct Cellular_vec2f {
+/// @variant dim=2d
+public struct Cellular_2d {
     /// The distance to the nearest feature point, in cells.
     f1: f32,
 
@@ -86,8 +86,8 @@ public struct Cellular_vec2f {
 /// Cellular noise at one position: the distances to the nearest and second
 /// nearest feature points, and which feature is nearest.
 /// @family Cellular
-/// @variant type=vec3f
-public struct Cellular_vec3f {
+/// @variant dim=3d
+public struct Cellular_3d {
     /// The distance to the nearest feature point, in cells.
     f1: f32,
 
@@ -132,17 +132,16 @@ public struct Cellular_vec3f {
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family cellular_noise_split
-/// @variant type=vec2f
-@must_use
-public fn cellular_noise_split_vec2f(p: Split_vec2f, seed: u32, jitter: f32) -> Cellular_vec2f {
-    var best = Cellular_vec2f(0.0, 0.0, vec2f(0.0), vec2i(0), 0u);
+/// @variant dim=2d
+@must_use public fn cellular_noise_split_2d(p: Split_2d, seed: u32, jitter: f32) -> Cellular_2d {
+    var best = Cellular_2d(0.0, 0.0, vec2f(0.0), vec2i(0), 0u);
     var d1 = 1e30;
     var d2 = 1e30;
     for(var dy = -1i; dy <= 1i; dy++) {
         for(var dx = -1i; dx <= 1i; dx++) {
             // This neighbour's feature point, relative to the position.
             let step = vec2i(dx, dy);
-            let h = hash_cell_vec2i(p.cell + step, seed);
+            let h = hash_cell_2d(p.cell + step, seed);
             let feature = vec2f(step) + 0.5 + jitter * (hash_to_unit_vec2f(h.xy) - 0.5);
             let offset = feature - p.fraction;
             let d = dot(offset, offset);
@@ -185,10 +184,9 @@ public fn cellular_noise_split_vec2f(p: Split_vec2f, seed: u32, jitter: f32) -> 
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family cellular_noise_split
-/// @variant type=vec3f
-@must_use
-public fn cellular_noise_split_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> Cellular_vec3f {
-    var best = Cellular_vec3f(0.0, 0.0, vec3f(0.0), vec3i(0), 0u);
+/// @variant dim=3d
+@must_use public fn cellular_noise_split_3d(p: Split_3d, seed: u32, jitter: f32) -> Cellular_3d {
+    var best = Cellular_3d(0.0, 0.0, vec3f(0.0), vec3i(0), 0u);
     var d1 = 1e30;
     var d2 = 1e30;
     for(var dz = -1i; dz <= 1i; dz++) {
@@ -196,7 +194,7 @@ public fn cellular_noise_split_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> 
             for(var dx = -1i; dx <= 1i; dx++) {
                 // This neighbour's feature point, relative to the position.
                 let step = vec3i(dx, dy, dz);
-                let h = hash_cell_vec3i(p.cell + step, seed);
+                let h = hash_cell_3d(p.cell + step, seed);
                 let feature = vec3f(step) + 0.5 + jitter * (hash_to_unit_vec3f(h.xyz) - 0.5);
                 let offset = feature - p.fraction;
                 let d = dot(offset, offset);
@@ -237,10 +235,9 @@ public fn cellular_noise_split_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> 
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family cellular_noise
-/// @variant type=vec2f
-@must_use
-public fn cellular_noise_vec2f(position: vec2f, seed: u32, jitter: f32) -> Cellular_vec2f {
-    return cellular_noise_split_vec2f(split_from_vec2f(position), seed, jitter);
+/// @variant dim=2d
+@must_use public fn cellular_noise_2d(position: vec2f, seed: u32, jitter: f32) -> Cellular_2d {
+    return cellular_noise_split_2d(split_from_2d(position), seed, jitter);
 }
 
 /// Returns 3D cellular noise at `position` for `seed`, with feature
@@ -261,8 +258,7 @@ public fn cellular_noise_vec2f(position: vec2f, seed: u32, jitter: f32) -> Cellu
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family cellular_noise
-/// @variant type=vec3f
-@must_use
-public fn cellular_noise_vec3f(position: vec3f, seed: u32, jitter: f32) -> Cellular_vec3f {
-    return cellular_noise_split_vec3f(split_from_vec3f(position), seed, jitter);
+/// @variant dim=3d
+@must_use public fn cellular_noise_3d(position: vec3f, seed: u32, jitter: f32) -> Cellular_3d {
+    return cellular_noise_split_3d(split_from_3d(position), seed, jitter);
 }

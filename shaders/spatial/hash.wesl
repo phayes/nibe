@@ -77,7 +77,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// hash, but distinct cells can still share a hash.
 ///
 /// @family cell_hash
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn cell_hash_2d(cell: vec2i) -> u32 {
     return hash_vec2u(bitcast<vec2u>(cell));
 }
@@ -95,7 +95,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// Requires `bucket_count` of at least `1`.
 ///
 /// @family cell_bucket
-/// @variant type=vec2i
+/// @variant dim=2d
 @must_use public fn cell_bucket_2d(cell: vec2i, bucket_count: u32) -> u32 {
     // The high word of hash * bucket_count is below bucket_count.
     return mul_hi_u32(cell_hash_2d(cell), bucket_count);
@@ -110,7 +110,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// hash, but distinct cells can still share a hash.
 ///
 /// @family cell_hash
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn cell_hash_3d(cell: vec3i) -> u32 {
     return hash_vec3u(bitcast<vec3u>(cell));
 }
@@ -128,7 +128,7 @@ import nibe_gpu::math::integer::wide::mul_hi_u32;
 /// Requires `bucket_count` of at least `1`.
 ///
 /// @family cell_bucket
-/// @variant type=vec3i
+/// @variant dim=3d
 @must_use public fn cell_bucket_3d(cell: vec3i, bucket_count: u32) -> u32 {
     // The high word of hash * bucket_count is below bucket_count.
     return mul_hi_u32(cell_hash_3d(cell), bucket_count);

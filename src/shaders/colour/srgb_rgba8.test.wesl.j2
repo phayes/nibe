@@ -1,5 +1,5 @@
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
-import nibe_gpu::colour::transfer::{pack_srgb_rgba8_vec4f, unpack_srgb_rgba8_vec4f};
+import nibe_gpu::colour::transfer::{pack_srgb_rgba8, unpack_srgb_rgba8};
 
 {% from "testing/f32_bits.j2" import define_within %}
 {% from "testing/srgb_codes.j2" import srgb_code_inputs %}
@@ -19,7 +19,7 @@ fn test_pack_srgb_rgba8_channels_vec4f() -> u32 {
     //   code 8 (0x08); linear packing gives 1.
     // - Blue 0.8 encodes to 0.906332 and code 231 (0xe7); linear packing gives 204.
     // - Alpha 0.6 stays linear: code 153 (0x99). Encoding it would give 203.
-    return pack_srgb_rgba8_vec4f(vec4f(0.1, 0.0025, 0.8, 0.6));
+    return pack_srgb_rgba8(vec4f(0.1, 0.0025, 0.8, 0.6));
 }
 
 @expects(vec2u(0x00ffff00u, 0xff000000u))
@@ -27,8 +27,8 @@ fn test_pack_srgb_rgba8_clamps_vec4f() -> vec2u {
     // Negative values give code 0 and values above 1 give code 255, in every
     // channel including alpha. Exactly 0 and 1 give the end codes too.
     return vec2u(
-        pack_srgb_rgba8_vec4f(vec4f(-0.5, 2.0, 1.0, -0.25)),
-        pack_srgb_rgba8_vec4f(vec4f(0.0, 0.0, -1.0, 1.5)),
+        pack_srgb_rgba8(vec4f(-0.5, 2.0, 1.0, -0.25)),
+        pack_srgb_rgba8(vec4f(0.0, 0.0, -1.0, 1.5)),
     );
 }
 
@@ -38,8 +38,8 @@ fn test_pack_srgb_rgba8_rounds_to_nearest_vec4f() -> vec4u {
     // codes: 3.4 and 3.6 in the linear part of the curve, and 100.4 and 100.6
     // in the power part. Incorrectly rounding down returns 3 and 100
     // for both.
-    let low = pack_srgb_rgba8_vec4f(vec4f(0.0010319917928427458, 0.00109269714448601, 0.0, 0.0));
-    let high = pack_srgb_rgba8_vec4f(vec4f(0.12851324677467346, 0.129052996635437, 0.0, 0.0));
+    let low = pack_srgb_rgba8(vec4f(0.0010319917928427458, 0.00109269714448601, 0.0, 0.0));
+    let high = pack_srgb_rgba8(vec4f(0.12851324677467346, 0.129052996635437, 0.0, 0.0));
     return vec4u(
         extractBits(low, 0u, 8u),
         extractBits(low, 8u, 8u),
@@ -56,7 +56,7 @@ fn test_unpack_srgb_rgba8_channels_vec4f() -> vec4<bool> {
     // - Green 16 decodes to about 0.00518152; reading it linearly gives 0.0627.
     // - Blue 224 decodes to about 0.745404.
     // - Alpha 64 stays linear: 64 / 255 = 0.250980. Decoding it would give 0.0513.
-    let colour = unpack_srgb_rgba8_vec4f(0x40e01080u);
+    let colour = unpack_srgb_rgba8(0x40e01080u);
     return vec4(
         within(colour.x, 0.2158583402633667, 0.21586266160011292),
         within(colour.y, 0.005181464832276106, 0.0051815686747431755),
@@ -73,7 +73,7 @@ fn test_unpack_srgb_rgba8_linear_part_vec4f() -> vec4<bool> {
     // part would give about 0.00173 and 0.00303452, both outside the accepted
     // ranges, and gamma 2.2 about 0.00018 and 0.00080. The accepted ranges allow
     // the relative decoding error of 1e-5.
-    let colour = unpack_srgb_rgba8_vec4f(0x00000a05u);
+    let colour = unpack_srgb_rgba8(0x00000a05u);
     return vec4(
         within(colour.x, 0.0015176197048276663, 0.0015176500892266631),
         within(colour.y, 0.0030352394096553326, 0.0030353001784533262),
@@ -86,9 +86,9 @@ fn test_unpack_srgb_rgba8_linear_part_vec4f() -> vec4<bool> {
 fn test_unpack_srgb_rgba8_end_codes_vec4f() -> vec4<bool> {
     // Code 0 gives exactly 0 and code 255 gives 1, within the decoding error
     // for colour channels. The last word sets only red and alpha.
-    let low = unpack_srgb_rgba8_vec4f(0x00000000u);
-    let high = unpack_srgb_rgba8_vec4f(0xffffffffu);
-    let red = unpack_srgb_rgba8_vec4f(0xff0000ffu);
+    let low = unpack_srgb_rgba8(0x00000000u);
+    let high = unpack_srgb_rgba8(0xffffffffu);
+    let red = unpack_srgb_rgba8(0xff0000ffu);
     return vec4(
         all(low == vec4f(0.0)),
         within(high.x, 0.99999, 1.00001) && within(high.y, 0.99999, 1.00001) && within(high.z, 0.99999, 1.00001),
@@ -109,7 +109,7 @@ fn test_srgb_rgba8_round_trip_every_code_vec4f() -> u32 {
         let blue = (code * 37u + 11u) & 0xffu;
         let alpha = (code * 101u + 7u) & 0xffu;
         let word = red | (green << 8u) | (blue << 16u) | (alpha << 24u);
-        if pack_srgb_rgba8_vec4f(unpack_srgb_rgba8_vec4f(word)) != word {
+        if pack_srgb_rgba8(unpack_srgb_rgba8(word)) != word {
             failures++;
         }
     }
@@ -139,8 +139,8 @@ fn test_pack_srgb_rgba8_rounds_every_code_vec4f() -> u32 {
     for (var k = 0u; k < 255u; k++) {
         let low_alpha = (f32(k) + 0.25) / 255.0;
         let high_alpha = (f32(k) + 0.75) / 255.0;
-        let first = pack_srgb_rgba8_vec4f(vec4f(below[k], above[k], below[k], low_alpha));
-        let second = pack_srgb_rgba8_vec4f(vec4f(above[k], below[k], above[k], high_alpha));
+        let first = pack_srgb_rgba8(vec4f(below[k], above[k], below[k], low_alpha));
+        let second = pack_srgb_rgba8(vec4f(above[k], below[k], above[k], high_alpha));
         let first_expected = vec4u(k, k + 1u, k, k);
         let second_expected = vec4u(k + 1u, k, k + 1u, k + 1u);
         for (var channel = 0u; channel < 4u; channel++) {

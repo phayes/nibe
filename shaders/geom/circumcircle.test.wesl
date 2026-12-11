@@ -4,10 +4,10 @@
 // compared within 5e-5, a few ULP of values up to 28. Tests at the edges of the documented
 // domain divide the result by the scale factor, a power of two, first.
 import nibe_gpu::geom::circumcircle::{
-    circumcentre_vec2f,
-    circumcentre_vec3f,
-    circumradius_vec2f,
-    circumradius_vec3f
+    circumcentre_2d,
+    circumcentre_3d,
+    circumradius_2d,
+    circumradius_3d
 };
 import nibe_gpu::math::float::comparison::{
     approx_eq_abs_f32,
@@ -24,8 +24,8 @@ fn test_circumcircle_vec2f_right() -> vec2<bool> {
     let b = vec2f(16.0, 20.0);
     let c = vec2f(10.0, 28.0);
     return vec2(
-            approx_eq_abs_vec2f(circumcentre_vec2f(a, b, c), vec2f(13.0, 24.0), tol),
-            approx_eq_abs_f32(circumradius_vec2f(a, b, c), 5.0, tol),
+            approx_eq_abs_vec2f(circumcentre_2d(a, b, c), vec2f(13.0, 24.0), tol),
+            approx_eq_abs_f32(circumradius_2d(a, b, c), 5.0, tol),
         );
 }
 
@@ -37,10 +37,10 @@ fn test_circumcircle_vec2f_obtuse() -> vec4<bool> {
     let b = vec2f(4.0, 0.0);
     let c = vec2f(0.0, 2.0);
     return vec4(
-            approx_eq_abs_vec2f(circumcentre_vec2f(a, b, c), vec2f(0.0, -3.0), tol),
-            approx_eq_abs_f32(circumradius_vec2f(a, b, c), 5.0, tol),
-            approx_eq_abs_vec2f(circumcentre_vec2f(a, c, b), vec2f(0.0, -3.0), tol),
-            approx_eq_abs_f32(circumradius_vec2f(c, b, a), 5.0, tol),
+            approx_eq_abs_vec2f(circumcentre_2d(a, b, c), vec2f(0.0, -3.0), tol),
+            approx_eq_abs_f32(circumradius_2d(a, b, c), 5.0, tol),
+            approx_eq_abs_vec2f(circumcentre_2d(a, c, b), vec2f(0.0, -3.0), tol),
+            approx_eq_abs_f32(circumradius_2d(c, b, a), 5.0, tol),
         );
 }
 
@@ -55,17 +55,17 @@ fn test_circumcircle_vec2f_domain_edges() -> vec4<bool> {
     let c = vec2f(0.0, 2.0);
     return vec4(
             approx_eq_abs_vec2f(
-                circumcentre_vec2f(a * tiny, b * tiny, c * tiny) / tiny,
+                circumcentre_2d(a * tiny, b * tiny, c * tiny) / tiny,
                 vec2f(0.0, -3.0),
                 tol,
             ),
-            approx_eq_abs_f32(circumradius_vec2f(a * tiny, b * tiny, c * tiny) / tiny, 5.0, tol),
+            approx_eq_abs_f32(circumradius_2d(a * tiny, b * tiny, c * tiny) / tiny, 5.0, tol),
             approx_eq_abs_vec2f(
-                circumcentre_vec2f(a * huge, b * huge, c * huge) / huge,
+                circumcentre_2d(a * huge, b * huge, c * huge) / huge,
                 vec2f(0.0, -3.0),
                 tol,
             ),
-            approx_eq_abs_f32(circumradius_vec2f(a * huge, b * huge, c * huge) / huge, 5.0, tol),
+            approx_eq_abs_f32(circumradius_2d(a * huge, b * huge, c * huge) / huge, 5.0, tol),
         );
 }
 
@@ -82,17 +82,17 @@ fn test_circumcircle_vec2f_degenerate() -> vec3<bool> {
     let r = vec2f(1.0, 2.0);
     return vec3(
             approx_eq_abs_vec3f(
-                vec3f(circumcentre_vec2f(a, b, c), circumradius_vec2f(a, b, c)),
+                vec3f(circumcentre_2d(a, b, c), circumradius_2d(a, b, c)),
                 vec3f(3.0, 0.0, 3.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                vec3f(circumcentre_vec2f(p, p, q), circumradius_vec2f(p, p, q)),
+                vec3f(circumcentre_2d(p, p, q), circumradius_2d(p, p, q)),
                 vec3f(3.0, 1.0, 2.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                vec3f(circumcentre_vec2f(r, r, r), circumradius_vec2f(r, r, r)),
+                vec3f(circumcentre_2d(r, r, r), circumradius_2d(r, r, r)),
                 vec3f(1.0, 2.0, 0.0),
                 tol,
             ),
@@ -107,8 +107,8 @@ fn test_circumcircle_vec3f_tilted() -> vec2<bool> {
     let b = a + vec3f(4.0, 2.0, 4.0);
     let c = a + vec3f(6.0, -6.0, -3.0);
     return vec2(
-            approx_eq_abs_vec3f(circumcentre_vec3f(a, b, c), vec3f(6.0, 0.0, 3.5), tol),
-            approx_eq_abs_f32(circumradius_vec3f(a, b, c), 5.408326913195984, tol),
+            approx_eq_abs_vec3f(circumcentre_3d(a, b, c), vec3f(6.0, 0.0, 3.5), tol),
+            approx_eq_abs_f32(circumradius_3d(a, b, c), 5.408326913195984, tol),
         );
 }
 
@@ -124,17 +124,17 @@ fn test_circumcircle_vec3f_domain_edges() -> vec4<bool> {
     let c = vec3f(7.0, 0.0, 2.0);
     return vec4(
             approx_eq_abs_vec3f(
-                circumcentre_vec3f(a * tiny, b * tiny, c * tiny) / tiny,
+                circumcentre_3d(a * tiny, b * tiny, c * tiny) / tiny,
                 vec3f(7.0, 0.0, -3.0),
                 tol,
             ),
-            approx_eq_abs_f32(circumradius_vec3f(a * tiny, b * tiny, c * tiny) / tiny, 5.0, tol),
+            approx_eq_abs_f32(circumradius_3d(a * tiny, b * tiny, c * tiny) / tiny, 5.0, tol),
             approx_eq_abs_vec3f(
-                circumcentre_vec3f(a * huge, b * huge, c * huge) / huge,
+                circumcentre_3d(a * huge, b * huge, c * huge) / huge,
                 vec3f(7.0, 0.0, -3.0),
                 tol,
             ),
-            approx_eq_abs_f32(circumradius_vec3f(a * huge, b * huge, c * huge) / huge, 5.0, tol),
+            approx_eq_abs_f32(circumradius_3d(a * huge, b * huge, c * huge) / huge, 5.0, tol),
         );
 }
 
@@ -145,7 +145,7 @@ fn test_circumcircle_vec3f_degenerate() -> vec2<bool> {
     let b = vec3f(6.0);
     let c = vec3f(0.0);
     return vec2(
-            approx_eq_abs_vec3f(circumcentre_vec3f(a, b, c), vec3f(3.0), tol),
-            approx_eq_abs_f32(circumradius_vec3f(a, b, c), 5.196152422706632, tol),
+            approx_eq_abs_vec3f(circumcentre_3d(a, b, c), vec3f(3.0), tol),
+            approx_eq_abs_f32(circumradius_3d(a, b, c), 5.196152422706632, tol),
         );
 }

@@ -4,7 +4,7 @@
 //! `var` and pass `&rng` to draw or skip values.
 //!
 //! The same seed and stream always give the same sequence. For one or a few values
-//! derived from an index, use [`pcg_u32`](nibe_gpu::hash::integer::pcg_u32) in
+//! derived from an index, use [`pcg`](nibe_gpu::hash::integer::pcg) in
 //! `nibe_gpu::hash::integer`. Neither is
 //! cryptographic. To transform existing random bits into these distributions, use
 //! `nibe_gpu::rand::distribution`.
@@ -14,20 +14,20 @@
 //! of normal values:
 //!
 //! ```wesl
-//! import nibe_gpu::hash::integer::hash_combine_u32;
+//! import nibe_gpu::hash::integer::hash_combine;
 //! import nibe_gpu::math::integer::wide::u64_from_u32;
 //! import nibe_gpu::rand::pcg::{
 //!     pcg32_from_seed,
-//!     pcg32_next_normal_pair_vec2f,
-//!     pcg32_next_range_f32,
+//!     pcg32_next_normal_pair,
+//!     pcg32_next_range,
 //!     pcg32_next_u32,
 //! };
 //!
 //! fn sample(index: u32, user_seed: u32) -> vec4f {
-//!     var rng = pcg32_from_seed(u64_from_u32(hash_combine_u32(user_seed, index)));
+//!     var rng = pcg32_from_seed(u64_from_u32(hash_combine(user_seed, index)));
 //!     let id = pcg32_next_u32(&rng);
-//!     let height = pcg32_next_range_f32(&rng, -1.0, 1.0);
-//!     let offset = pcg32_next_normal_pair_vec2f(&rng);
+//!     let height = pcg32_next_range(&rng, -1.0, 1.0);
+//!     let offset = pcg32_next_normal_pair(&rng);
 //!     return vec4f(f32(id & 0xffu), height, offset);
 //! }
 //! ```
@@ -47,7 +47,7 @@
 //                       and the PCG Project contributors.
 //   SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //
-// `pcg32_next_bounded_u32` implements Daniel Lemire's multiply-shift method,
+// `pcg32_next_bounded` implements Daniel Lemire's multiply-shift method,
 // rejecting draws that would bias the result. It is written from the description
 // in "Fast Random Integer Generation in an Interval", ACM Transactions on
 // Modeling and Computer Simulation 29(1), 2019, https://arxiv.org/abs/1805.10941.
@@ -55,7 +55,7 @@
 import nibe_gpu::bits::mask::rotate_right_u32;
 import nibe_gpu::hash::float::hash_to_unit_f32;
 import nibe_gpu::math::integer::wide::{U64, add_u64, mul_u64, mul_wide_u32};
-import nibe_gpu::rand::distribution::{normal_pair_vec2f, uniform_range_f32};
+import nibe_gpu::rand::distribution::{normal_pair, uniform_range_f32};
 
 /// A PCG32 generator. Create it with [`pcg32_from_seed`] or
 /// [`pcg32_from_seed_stream`], keep it in a function-scope `var`, and pass `&rng`
@@ -120,6 +120,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// `rng` must point to a generator created by [`pcg32_from_seed`] or
 /// [`pcg32_from_seed_stream`].
 ///
+/// @family pcg32_next
+/// @variant type=u32
 @must_use public fn pcg32_next_u32(rng: ptr<function, Pcg32>) -> u32 {
     let old = (*rng).state.words;
     (*rng).state = pcg32_step((*rng).state, (*rng).increment);
@@ -139,6 +141,8 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// The result is a multiple of 2^-24, and each of the 2^24 possible values is equally
 /// likely. The largest is `0.99999994`.
 ///
+/// @family pcg32_next
+/// @variant type=f32
 @must_use public fn pcg32_next_f32(rng: ptr<function, Pcg32>) -> f32 {
     return hash_to_unit_f32(pcg32_next_u32(rng));
 }
@@ -153,7 +157,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// with the same preconditions and guarantees, including when it can return `high` and how it
 /// treats subnormal endpoints.
 ///
-@must_use public fn pcg32_next_range_f32(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f32 {
+@must_use public fn pcg32_next_range(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f32 {
     return uniform_range_f32(pcg32_next_u32(rng), low, high);
 }
 
@@ -163,13 +167,13 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// `rng` must point to a generator created by [`pcg32_from_seed`] or
 /// [`pcg32_from_seed_stream`].
 ///
-/// Uses [`normal_pair_vec2f`](nibe_gpu::rand::distribution::normal_pair_vec2f):
+/// Uses [`normal_pair`](nibe_gpu::rand::distribution::normal_pair):
 /// first draw as `x`, second as `y`, with the same guarantees and error bound.
 ///
-@must_use public fn pcg32_next_normal_pair_vec2f(rng: ptr<function, Pcg32>) -> vec2f {
+@must_use public fn pcg32_next_normal_pair(rng: ptr<function, Pcg32>) -> vec2f {
     let first = pcg32_next_u32(rng);
     let second = pcg32_next_u32(rng);
-    return normal_pair_vec2f(vec2u(first, second));
+    return normal_pair(vec2u(first, second));
 }
 
 /// Returns a value from `0` to `bound - 1` from `rng`, each value equally likely.
@@ -185,7 +189,7 @@ fn pcg32_step(state: U64, increment: U64) -> U64 {
 /// below `bound / 2^32`, and below one half for any `bound`. Invocations can
 /// therefore end up at different points in their sequences.
 ///
-@must_use public fn pcg32_next_bounded_u32(rng: ptr<function, Pcg32>, bound: u32) -> u32 {
+@must_use public fn pcg32_next_bounded(rng: ptr<function, Pcg32>, bound: u32) -> u32 {
     // The high word of the 64-bit product selects a value from `0` to `bound - 1`.
     // The low word determines whether that draw needs to be rejected.
     var product = mul_wide_u32(pcg32_next_u32(rng), bound).words;

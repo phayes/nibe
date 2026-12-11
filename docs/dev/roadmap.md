@@ -174,7 +174,7 @@ Decisions to revisit. None blocks the work above.
   [known issues](../known_issues.md#hexadecimal-float-literals-in-wesl)). The
   [draft upstream issue](issues/wesl-hex-float-upstream.md) is not yet posted.
 - [ ] **Workgroup sort speed-ups already ruled out.** Follow-ups to
-  `sort_segment_u32` (MOPMesh adoption F) should not revisit these. Several keys per
+  `sort_segment` (MOPMesh adoption F) should not revisit these. Several keys per
   invocation was considered and dropped: its speed benefit was too small to
   justify the extra workgroup memory. Tried and dropped on M1 Max: 4-bit digit
   passes with
@@ -331,7 +331,7 @@ E. **Storage-pointer collections** (need
      `atomicOr`, a claim batched across a subgroup, deferred release for hot
      words, and summary levels for large, nearly full bitsets.
 
-F. **Sorting rows longer than the workgroup.** Done: `sort_segment_u32` in
+F. **Sorting rows longer than the workgroup.** Done: `sort_segment` in
    `collectives::sort` sorts a segment of a storage buffer of any length
    into another buffer (see the
    [long-row sort note](ideas/long-row-sort/README.md)). Follow-ups, each
@@ -349,7 +349,7 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 
 | MOPMesh | Nibe |
 | --- | --- |
-| `map_hash` | `hash::integer` `lowbias32_u32` (same constants) |
+| `map_hash` | `hash::integer` `lowbias32` (same constants) |
 | `order_bits`, `unorder_bits` | `bits::float::ordered` `encode_ordered_f32`, `decode_ordered` |
 | `exclusive_scan_64` (prefix and total) | `collectives::allocate` `allocate_ranges_ordered` |
 | `broadcast` (`flip_pass`, `cavity_migrate`) | `collectives::broadcast` `broadcast` |
@@ -363,15 +363,15 @@ Once A lands, MOPMesh can replace these helpers with existing Nibe functions
 | `same_coordinate`, `same_position` | `bits::float::compare` `same_value_bits` |
 | `mask_word`, `mask_test`, `mask_words` | `collections::bitset` |
 | `free_bit` (`flip.wesl`) | `collections::bitset` `bitset_first_clear` |
-| `flip_priority` | `hash::integer` `lowbias32_u32(index ^ seed)` |
+| `flip_priority` | `hash::integer` `lowbias32(index ^ seed)` |
 | `is_finite_position` | `all(is_finite_bits_vec3u(bits))` from `bits::float::classify` |
 | `vv_clear`, `vv_count_edge`, `vv_plan`, `vv_scatter_edge` (`local_query.wesl`) | `collectives::histogram` (or `collectives::raw::histogram` for caller-placed storage) `histogram_begin`, `_add`, `_finish`, `_read`, `_claim_start`, `_claim` with 256 bins (needs the `unrestricted_pointer_parameters` flag) |
 | `CsrRow`, `row_from_count`, `row_length` | `collections::csr` |
 | `map_find`, `map_set`, `map_claim`, `map_erase`, `map_clear` (`patch_map.wesl`) | `collections::device::hash_map` `hash_map_find`, `hash_map_insert_exclusive`, `hash_map_insert_if_absent`, `hash_map_erase`, `hash_map_clear`, keeping MOPMesh's header, erase counter and `map_take` (needs the flag) |
 | Atomic claim loops on bitset words (`flip.wesl`, `cavity_migrate.wesl`) | `collections::device::bitset` `bitset_try_set`, `bitset_try_clear`, `bitset_claim` (needs the flag) |
 | `count_digits` (`radix_sort.wesl`) | `collectives::histogram` `histogram` with 16 bins (needs the flag) |
-| `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank_u32` up to 64 lanes, `bucket_rank` with 16 buckets above (needs the flag) |
-| `sort_rows` (`build_patch_rows.wesl`) | `collectives::sort` `sort_segment_u32` for rows of any length (needs the flag); for rows that fit one workgroup, also `count_sort_rank_u32` or the radix ranks |
+| `scatter` rank (`radix_sort.wesl`) | `collectives::sort` `count_bucket_rank` up to 64 lanes, `bucket_rank` with 16 buckets above (needs the flag) |
+| `sort_rows` (`build_patch_rows.wesl`) | `collectives::sort` `sort_segment` for rows of any length (needs the flag); for rows that fit one workgroup, also `count_sort_rank` or the radix ranks |
 | The opposite-angle rule in `examples/shaders/delaunay.wesl` | `geom::delaunay` `delaunay_flip_needed` (takes tan of the tolerance) |
 
 Handles, `edge_group`, and the patch, flip and cavity topology code are
@@ -468,11 +468,11 @@ mesh-specific and stay in MOPMesh.
     keys (`collectives::search`), broadcast, vote predicates (`all_true`, `any_true`, `count_true`), range
     allocation in any order (`allocate_ranges`) and in lane order
     (`allocate_ranges_ordered`), a sum scan with its total
-    (`inclusive_scan_sum_total_u32`), histograms with 16, 256 or
+    (`inclusive_scan_sum_total`), histograms with 16, 256 or
     `WORKGROUP_SIZE` bins (one-shot, or accumulated in steps with `_claim` to
-    fill per-bin lists), bucket rank, the radix sort ranks (`sort_rank_u32`,
-    `sort_rank_bits_u32`), the counting ranks (`count_sort_rank_u32`,
-    `count_bucket_rank_u32`), and `sort_segment_u32` for rows longer than the
+    fill per-bin lists), bucket rank, the radix sort ranks (`sort_rank`,
+    `sort_rank_bits`), the counting ranks (`count_sort_rank`,
+    `count_bucket_rank`), and `sort_segment` for rows longer than the
     workgroup. Under `subgroups`, scans, segmented scans,
     histogram totals, reductions and argmin/argmax have subgroup paths, checked
     against the lane layout where order matters.
@@ -576,7 +576,7 @@ mesh-specific and stay in MOPMesh.
     - geom — Ray–triangle follow-ups: an exact fallback when an edge value
       rounds to zero (Woop et al. recompute in double precision, which WGSL
       lacks; for segments on integer grid coordinates, the exact grid test
-      `triangle_segment_crossing_grid_i32` in `geom::triangle` already serves),
+      `triangle_segment_crossing_grid` in `geom::triangle` already serves),
       and an error bound on `t` so secondary rays can avoid hitting the
       surface they start on.
     - collections — Queues and sparse arrays. A hash set is

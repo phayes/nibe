@@ -73,6 +73,8 @@
 ///
 /// Requires `k` below `9`.
 ///
+/// @family neighbour_offset
+/// @variant dim=2d
 @must_use public fn neighbour_offset_2d(k: u32) -> vec2i {
     return vec2i(i32(k % 3u), i32(k / 3u)) - vec2i(1i);
 }
@@ -83,6 +85,8 @@
 ///
 /// Requires `k` below `27`.
 ///
+/// @family neighbour_offset
+/// @variant dim=3d
 @must_use public fn neighbour_offset_3d(k: u32) -> vec3i {
     return vec3i(i32(k % 3u), i32((k / 3u) % 3u), i32(k / 9u)) - vec3i(1i);
 }

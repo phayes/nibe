@@ -16,9 +16,6 @@
 /// [`srgb_decode`](nibe_gpu::colour::transfer::srgb_decode) from
 /// `colour::transfer`. Applying these weights directly to encoded values
 /// gives luma, a brightness measure based on encoded colour components.
-///
-/// @family luminance
-/// @variant type=vec3f
-@must_use public fn luminance_vec3f(rgb: vec3f) -> f32 {
+@must_use public fn luminance(rgb: vec3f) -> f32 {
     return dot(rgb, vec3f(0.2126, 0.7152, 0.0722));
 }

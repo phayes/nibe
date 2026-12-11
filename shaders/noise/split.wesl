@@ -16,16 +16,16 @@
 //! - Convert back with [`split_to`], which rounds to `f32`.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::split::{Split_vec2f, split_double_vec2f, split_from_parts_vec2f, split_translate_vec2f};
+//! import nibe_gpu::noise::split::{Split_2d, split_double_2d, split_from_parts_2d, split_translate_2d};
 //!
 //! // World chunks are 256 cells square.
 //! const cells_per_chunk = 256i;
 //!
 //! // Returns the position `local` cells into chunk `chunk`, at twice the
 //! // frequency and shifted by half a cell.
-//! fn next_octave(chunk: vec2i, local: vec2f) -> Split_vec2f {
-//!     let p = split_from_parts_vec2f(chunk * cells_per_chunk, local);
-//!     return split_translate_vec2f(split_double_vec2f(p), vec2f(0.5));
+//! fn next_octave(chunk: vec2i, local: vec2f) -> Split_2d {
+//!     let p = split_from_parts_2d(chunk * cells_per_chunk, local);
+//!     return split_translate_2d(split_double_2d(p), vec2f(0.5));
 //! }
 //! ```
 //!
@@ -38,8 +38,8 @@
 /// A position split into the integer lattice cell holding it and the fraction
 /// of the way through that cell. The position is `cell + fraction`.
 /// @family Split
-/// @variant type=vec2f
-public struct Split_vec2f {
+/// @variant dim=2d
+public struct Split_2d {
     /// The lattice cell: the floor of the position.
     cell: vec2i,
 
@@ -61,8 +61,8 @@ public struct Split_vec2f {
 /// fraction of `0`.
 ///
 /// @family split_from_parts
-/// @variant type=vec2f
-@must_use public fn split_from_parts_vec2f(cell: vec2i, offset: vec2f) -> Split_vec2f {
+/// @variant dim=2d
+@must_use public fn split_from_parts_2d(cell: vec2i, offset: vec2f) -> Split_2d {
     let whole = floor(offset);
     // Rounding, reassociation or flushing can leave `offset - whole` slightly
     // outside [0, 1): just below 0, or exactly 1 for a tiny negative offset.
@@ -70,7 +70,7 @@ public struct Split_vec2f {
     // that rounding.
     let fraction = max(offset - whole, vec2f(0.0));
     let wrap = fraction >= vec2f(1.0);
-    return Split_vec2f(
+    return Split_2d(
             cell + vec2i(whole) + select(vec2i(0i), vec2i(1i), wrap),
             select(fraction, vec2f(0.0), wrap),
         );
@@ -87,9 +87,9 @@ public struct Split_vec2f {
 /// `split_from_parts`.
 ///
 /// @family split_from
-/// @variant type=vec2f
-@must_use public fn split_from_vec2f(position: vec2f) -> Split_vec2f {
-    return split_from_parts_vec2f(vec2i(0i), position);
+/// @variant dim=2d
+@must_use public fn split_from_2d(position: vec2f) -> Split_2d {
+    return split_from_parts_2d(vec2i(0i), position);
 }
 
 /// Returns `split` as an `f32` position, `cell + fraction`, rounded to `f32`.
@@ -98,8 +98,8 @@ public struct Split_vec2f {
 /// fraction at all.
 ///
 /// @family split_to
-/// @variant type=vec2f
-@must_use public fn split_to_vec2f(split: Split_vec2f) -> vec2f {
+/// @variant dim=2d
+@must_use public fn split_to_2d(split: Split_2d) -> vec2f {
     return vec2f(split.cell) + split.fraction;
 }
 
@@ -115,13 +115,13 @@ public struct Split_vec2f {
 /// require cells within `-2^(31 - n)` to `2^(31 - n) - 1`.
 ///
 /// @family split_double
-/// @variant type=vec2f
-@must_use public fn split_double_vec2f(split: Split_vec2f) -> Split_vec2f {
+/// @variant dim=2d
+@must_use public fn split_double_2d(split: Split_2d) -> Split_2d {
     // For a normal fraction below 1, doubling is exact and stays below 2, and
     // subtracting a carry of 1 from a value in [1, 2) is exact.
     let doubled = 2.0 * split.fraction;
     let carry = floor(doubled);
-    return Split_vec2f(2 * split.cell + vec2i(carry), doubled - carry);
+    return Split_2d(2 * split.cell + vec2i(carry), doubled - carry);
 }
 
 /// Returns `split` moved by `offset`.
@@ -135,11 +135,11 @@ public struct Split_vec2f {
 /// the cell is from the origin.
 ///
 /// @family split_translate
-/// @variant type=vec2f
-@must_use public fn split_translate_vec2f(split: Split_vec2f, offset: vec2f) -> Split_vec2f {
+/// @variant dim=2d
+@must_use public fn split_translate_2d(split: Split_2d, offset: vec2f) -> Split_2d {
     // Split the offset first, so the sum of the two fractions stays in [0, 2).
-    let moved = split_from_parts_vec2f(split.cell, offset);
-    return split_from_parts_vec2f(moved.cell, split.fraction + moved.fraction);
+    let moved = split_from_parts_2d(split.cell, offset);
+    return split_from_parts_2d(moved.cell, split.fraction + moved.fraction);
 }
 
 /// Returns the split coordinate of `-(cell + fraction)`.
@@ -153,17 +153,17 @@ public struct Split_vec2f {
 /// Requires every cell component above the `i32` minimum.
 ///
 /// @family split_negate
-/// @variant type=vec2f
-@must_use public fn split_negate_vec2f(split: Split_vec2f) -> Split_vec2f {
+/// @variant dim=2d
+@must_use public fn split_negate_2d(split: Split_2d) -> Split_2d {
     // `~cell` is `-cell - 1` with no overflow; a fraction of `1 - 0` then wraps.
-    return split_from_parts_vec2f(~split.cell, vec2f(1.0) - split.fraction);
+    return split_from_parts_2d(~split.cell, vec2f(1.0) - split.fraction);
 }
 
 /// A position split into the integer lattice cell holding it and the fraction
 /// of the way through that cell. The position is `cell + fraction`.
 /// @family Split
-/// @variant type=vec3f
-public struct Split_vec3f {
+/// @variant dim=3d
+public struct Split_3d {
     /// The lattice cell: the floor of the position.
     cell: vec3i,
 
@@ -185,8 +185,8 @@ public struct Split_vec3f {
 /// fraction of `0`.
 ///
 /// @family split_from_parts
-/// @variant type=vec3f
-@must_use public fn split_from_parts_vec3f(cell: vec3i, offset: vec3f) -> Split_vec3f {
+/// @variant dim=3d
+@must_use public fn split_from_parts_3d(cell: vec3i, offset: vec3f) -> Split_3d {
     let whole = floor(offset);
     // Rounding, reassociation or flushing can leave `offset - whole` slightly
     // outside [0, 1): just below 0, or exactly 1 for a tiny negative offset.
@@ -194,7 +194,7 @@ public struct Split_vec3f {
     // that rounding.
     let fraction = max(offset - whole, vec3f(0.0));
     let wrap = fraction >= vec3f(1.0);
-    return Split_vec3f(
+    return Split_3d(
             cell + vec3i(whole) + select(vec3i(0i), vec3i(1i), wrap),
             select(fraction, vec3f(0.0), wrap),
         );
@@ -211,9 +211,9 @@ public struct Split_vec3f {
 /// `split_from_parts`.
 ///
 /// @family split_from
-/// @variant type=vec3f
-@must_use public fn split_from_vec3f(position: vec3f) -> Split_vec3f {
-    return split_from_parts_vec3f(vec3i(0i), position);
+/// @variant dim=3d
+@must_use public fn split_from_3d(position: vec3f) -> Split_3d {
+    return split_from_parts_3d(vec3i(0i), position);
 }
 
 /// Returns `split` as an `f32` position, `cell + fraction`, rounded to `f32`.
@@ -222,8 +222,8 @@ public struct Split_vec3f {
 /// fraction at all.
 ///
 /// @family split_to
-/// @variant type=vec3f
-@must_use public fn split_to_vec3f(split: Split_vec3f) -> vec3f {
+/// @variant dim=3d
+@must_use public fn split_to_3d(split: Split_3d) -> vec3f {
     return vec3f(split.cell) + split.fraction;
 }
 
@@ -239,13 +239,13 @@ public struct Split_vec3f {
 /// require cells within `-2^(31 - n)` to `2^(31 - n) - 1`.
 ///
 /// @family split_double
-/// @variant type=vec3f
-@must_use public fn split_double_vec3f(split: Split_vec3f) -> Split_vec3f {
+/// @variant dim=3d
+@must_use public fn split_double_3d(split: Split_3d) -> Split_3d {
     // For a normal fraction below 1, doubling is exact and stays below 2, and
     // subtracting a carry of 1 from a value in [1, 2) is exact.
     let doubled = 2.0 * split.fraction;
     let carry = floor(doubled);
-    return Split_vec3f(2 * split.cell + vec3i(carry), doubled - carry);
+    return Split_3d(2 * split.cell + vec3i(carry), doubled - carry);
 }
 
 /// Returns `split` moved by `offset`.
@@ -259,11 +259,11 @@ public struct Split_vec3f {
 /// the cell is from the origin.
 ///
 /// @family split_translate
-/// @variant type=vec3f
-@must_use public fn split_translate_vec3f(split: Split_vec3f, offset: vec3f) -> Split_vec3f {
+/// @variant dim=3d
+@must_use public fn split_translate_3d(split: Split_3d, offset: vec3f) -> Split_3d {
     // Split the offset first, so the sum of the two fractions stays in [0, 2).
-    let moved = split_from_parts_vec3f(split.cell, offset);
-    return split_from_parts_vec3f(moved.cell, split.fraction + moved.fraction);
+    let moved = split_from_parts_3d(split.cell, offset);
+    return split_from_parts_3d(moved.cell, split.fraction + moved.fraction);
 }
 
 /// Returns the split coordinate of `-(cell + fraction)`.
@@ -277,8 +277,8 @@ public struct Split_vec3f {
 /// Requires every cell component above the `i32` minimum.
 ///
 /// @family split_negate
-/// @variant type=vec3f
-@must_use public fn split_negate_vec3f(split: Split_vec3f) -> Split_vec3f {
+/// @variant dim=3d
+@must_use public fn split_negate_3d(split: Split_3d) -> Split_3d {
     // `~cell` is `-cell - 1` with no overflow; a fraction of `1 - 0` then wraps.
-    return split_from_parts_vec3f(~split.cell, vec3f(1.0) - split.fraction);
+    return split_from_parts_3d(~split.cell, vec3f(1.0) - split.fraction);
 }

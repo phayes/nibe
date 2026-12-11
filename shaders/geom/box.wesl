@@ -10,14 +10,14 @@
 //! boxes with [`box_union`]:
 //!
 //! ```wesl
-//! import nibe_gpu::geom::box::{box_empty_vec3f, box_expand_vec3f, box_ray_interval_vec3f};
+//! import nibe_gpu::geom::box::{box_empty_3d_f32, box_expand_3d_f32, box_ray_interval_3d};
 //!
-//! var bounds = box_empty_vec3f();
-//! bounds = box_expand_vec3f(bounds, a);
-//! bounds = box_expand_vec3f(bounds, b);
+//! var bounds = box_empty_3d_f32();
+//! bounds = box_expand_3d_f32(bounds, a);
+//! bounds = box_expand_3d_f32(bounds, b);
 //!
 //! // The part of the ray, from t = 0 to t = 100, that lies inside the box.
-//! let span = box_ray_interval_vec3f(bounds, origin, direction, 0.0, 100.0);
+//! let span = box_ray_interval_3d(bounds, origin, direction, 0.0, 100.0);
 //! let hit = span.x <= span.y;
 //! ```
 //!
@@ -46,8 +46,8 @@ import nibe_gpu::bits::float::ulp::{ulp_step_vec2f, ulp_step_vec3f};
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec2f
-public struct Box_vec2f {
+/// @variant dim=2d type=f32
+public struct Box_2d_f32 {
     /// The corner with the smallest coordinates.
     low: vec2f,
 
@@ -63,42 +63,42 @@ public struct Box_vec2f {
 /// `high` is the most negative finite `f32`.
 ///
 /// @family box_empty
-/// @variant type=vec2f
-@must_use public fn box_empty_vec2f() -> Box_vec2f {
-    return Box_vec2f(vec2f(bitcast<f32>(0x7f7fffffu)), vec2f(-bitcast<f32>(0x7f7fffffu)));
+/// @variant dim=2d type=f32
+@must_use public fn box_empty_2d_f32() -> Box_2d_f32 {
+    return Box_2d_f32(vec2f(bitcast<f32>(0x7f7fffffu)), vec2f(-bitcast<f32>(0x7f7fffffu)));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec2f
-@must_use public fn box_from_point_vec2f(point: vec2f) -> Box_vec2f {
-    return Box_vec2f(point, point);
+/// @variant dim=2d type=f32
+@must_use public fn box_from_point_2d_f32(point: vec2f) -> Box_2d_f32 {
+    return Box_2d_f32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec2f
-@must_use public fn box_expand_vec2f(box: Box_vec2f, point: vec2f) -> Box_vec2f {
-    let empty = box_is_empty_vec2f(box);
+/// @variant dim=2d type=f32
+@must_use public fn box_expand_2d_f32(box: Box_2d_f32, point: vec2f) -> Box_2d_f32 {
+    let empty = box_is_empty_2d_f32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec2f(low, high);
+    return Box_2d_f32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec2f
-@must_use public fn box_union_vec2f(a: Box_vec2f, b: Box_vec2f) -> Box_vec2f {
-    let both = Box_vec2f(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec2f(a) {
+/// @variant dim=2d type=f32
+@must_use public fn box_union_2d_f32(a: Box_2d_f32, b: Box_2d_f32) -> Box_2d_f32 {
+    let both = Box_2d_f32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_2d_f32(a) {
         return b;
     }
-    if box_is_empty_vec2f(b) {
+    if box_is_empty_2d_f32(b) {
         return a;
     }
     return both;
@@ -107,20 +107,20 @@ public struct Box_vec2f {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec2f
-@must_use public fn box_is_empty_vec2f(box: Box_vec2f) -> bool {
+/// @variant dim=2d type=f32
+@must_use public fn box_is_empty_2d_f32(box: Box_2d_f32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec2f`] to tell a point on the boundary from one
+/// Use [`box_point_side_2d_f32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec2f
-@must_use public fn box_contains_point_vec2f(box: Box_vec2f, point: vec2f) -> bool {
+/// @variant dim=2d type=f32
+@must_use public fn box_contains_point_2d_f32(box: Box_2d_f32, point: vec2f) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -134,13 +134,13 @@ public struct Box_vec2f {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec2f(...) < 0i` to accept only points strictly
+/// Use `box_point_side_2d_f32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec2f
-@must_use public fn box_point_side_vec2f(box: Box_vec2f, point: vec2f) -> i32 {
-    let covered = box_contains_point_vec2f(box, point);
+/// @variant dim=2d type=f32
+@must_use public fn box_point_side_2d_f32(box: Box_2d_f32, point: vec2f) -> i32 {
+    let covered = box_contains_point_2d_f32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -149,10 +149,10 @@ public struct Box_vec2f {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec2f
-@must_use public fn box_overlaps_vec2f(a: Box_vec2f, b: Box_vec2f) -> bool {
+/// @variant dim=2d type=f32
+@must_use public fn box_overlaps_2d_f32(a: Box_2d_f32, b: Box_2d_f32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec2f(a) && !box_is_empty_vec2f(b);
+    return touching && !box_is_empty_2d_f32(a) && !box_is_empty_2d_f32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -160,7 +160,7 @@ public struct Box_vec2f {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec2f(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2f)
+/// [`box_overlaps_2d_f32(a, b)`](nibe_gpu::geom::box::box_overlaps_2d_f32)
 /// returns `false`.
 ///
 /// Boxes that only touch return their shared boundary as a non-empty box.
@@ -168,11 +168,11 @@ public struct Box_vec2f {
 /// `all(max(a.low, b.low) < min(a.high, b.high))` instead.
 ///
 /// @family box_intersection
-/// @variant type=vec2f
-@must_use public fn box_intersection_vec2f(a: Box_vec2f, b: Box_vec2f) -> Box_vec2f {
+/// @variant dim=2d type=f32
+@must_use public fn box_intersection_2d_f32(a: Box_2d_f32, b: Box_2d_f32) -> Box_2d_f32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec2f(max(a.low, b.low), min(a.high, b.high));
+    return Box_2d_f32(max(a.low, b.low), min(a.high, b.high));
 }
 
 /// Returns the midpoint between the `low` and `high` corners of `box`.
@@ -182,8 +182,8 @@ public struct Box_vec2f {
 /// Requires a non-empty box.
 ///
 /// @family box_centre
-/// @variant type=vec2f
-@must_use public fn box_centre_vec2f(box: Box_vec2f) -> vec2f {
+/// @variant dim=2d
+@must_use public fn box_centre_2d(box: Box_2d_f32) -> vec2f {
     return (box.low + box.high) * 0.5;
 }
 
@@ -191,15 +191,15 @@ public struct Box_vec2f {
 /// axis, also called its half-extents.
 ///
 /// Rounding to `f32` means that rebuilding the box with
-/// [`box_from_centre_half_extents_vec2f`] may not preserve its corners.
-/// To keep every original point inside, use [`box_pad_vec2f`] on the
+/// [`box_from_centre_half_extents_2d`] may not preserve its corners.
+/// To keep every original point inside, use [`box_pad_2d`] on the
 /// rebuilt box with a margin large enough to cover the rounding error.
 ///
 /// Requires a non-empty box.
 ///
 /// @family box_half_extents
-/// @variant type=vec2f
-@must_use public fn box_half_extents_vec2f(box: Box_vec2f) -> vec2f {
+/// @variant dim=2d
+@must_use public fn box_half_extents_2d(box: Box_2d_f32) -> vec2f {
     return (box.high - box.low) * 0.5;
 }
 
@@ -208,17 +208,17 @@ public struct Box_vec2f {
 /// `centre - half_extents` and `centre + half_extents`.
 ///
 /// A zero half-extent makes a nonempty box flat along that axis.
-/// Use [`box_empty_vec2f`] for a box containing no points.
+/// Use [`box_empty_2d_f32`] for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.
 ///
 /// Requires every component of `half_extents` to be nonnegative.
 ///
 /// @family box_from_centre_half_extents
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f) -> Box_vec2f {
-    return Box_vec2f(centre - half_extents, centre + half_extents);
+public fn box_from_centre_half_extents_2d(centre: vec2f, half_extents: vec2f) -> Box_2d_f32 {
+    return Box_2d_f32(centre - half_extents, centre + half_extents);
 }
 
 /// Returns a box with corners `low - margin` and `high + margin`, moving
@@ -231,12 +231,12 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 /// margin may leave a coordinate unchanged.
 ///
 /// @family box_pad
-/// @variant type=vec2f
-@must_use public fn box_pad_vec2f(box: Box_vec2f, margin: vec2f) -> Box_vec2f {
-    if box_is_empty_vec2f(box) {
+/// @variant dim=2d
+@must_use public fn box_pad_2d(box: Box_2d_f32, margin: vec2f) -> Box_2d_f32 {
+    if box_is_empty_2d_f32(box) {
         return box;
     }
-    return Box_vec2f(box.low - margin, box.high + margin);
+    return Box_2d_f32(box.low - margin, box.high + margin);
 }
 
 /// Returns `box` expanded outward by `ulps` floating-point steps on every
@@ -261,25 +261,25 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// Choose `ulps` to cover the rounding error in the calculation that produced
 /// the box; this function does not estimate that error. Use
-/// [`box_pad_vec2f`] to expand by a distance instead.
+/// [`box_pad_2d`] to expand by a distance instead.
 ///
 /// A ULP count only covers error that is small relative to the coordinate
 /// itself. When the terms that produced a coordinate nearly cancel, as in
-/// [`box_transform_vec2f`] with a large translation, the error scales
+/// [`box_transform_2d`] with a large translation, the error scales
 /// with those terms and can far exceed a few ULPs of the result. Pad by a
-/// distance with `box_pad_vec2f` in that case.
+/// distance with `box_pad_2d` in that case.
 ///
 /// Requires every padded coordinate to remain finite: no side may move
 /// beyond the largest finite `f32` in either direction.
 ///
 /// @family box_pad_ulp
-/// @variant type=vec2f
-@must_use public fn box_pad_ulp_vec2f(box: Box_vec2f, ulps: u32) -> Box_vec2f {
-    if box_is_empty_vec2f(box) {
+/// @variant dim=2d
+@must_use public fn box_pad_ulp_2d(box: Box_2d_f32, ulps: u32) -> Box_2d_f32 {
+    if box_is_empty_2d_f32(box) {
         return box;
     }
     let steps = vec2i(i32(ulps));
-    return Box_vec2f(ulp_step_vec2f(box.low, -steps), ulp_step_vec2f(box.high, steps));
+    return Box_2d_f32(ulp_step_vec2f(box.low, -steps), ulp_step_vec2f(box.high, steps));
 }
 
 /// Returns the bounds of `box` after applying `linear * point + translation`
@@ -288,7 +288,7 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// `linear` rotates, scales or shears (slants) the box; `translation` then
 /// moves it. To bound a rotated box, pass
-/// [`box_from_centre_half_extents_vec2f(vec2f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_vec2f),
+/// [`box_from_centre_half_extents_2d(vec2f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_2d),
 /// its rotation matrix as `linear`, and its centre as `translation`.
 ///
 /// An empty input returns an empty box.
@@ -300,16 +300,16 @@ public fn box_from_centre_half_extents_vec2f(centre: vec2f, half_extents: vec2f)
 ///
 /// Otherwise, the bounds are the smallest enclosing box apart from rounding
 /// error. Rounding can leave some transformed points just outside the result.
-/// To include them all, use [`box_pad_vec2f`] with a margin large enough
+/// To include them all, use [`box_pad_2d`] with a margin large enough
 /// to cover that error.
 ///
 /// @family box_transform
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn box_transform_vec2f(box: Box_vec2f, linear: mat2x2f, translation: vec2f) -> Box_vec2f {
+public fn box_transform_2d(box: Box_2d_f32, linear: mat2x2f, translation: vec2f) -> Box_2d_f32 {
     // Use zero corners to avoid calculations with an empty box's extreme
     // bounds. Return an empty box after the calculations.
-    let empty = box_is_empty_vec2f(box);
+    let empty = box_is_empty_2d_f32(box);
     let low = select(box.low, vec2f(0.0), empty);
     let high = select(box.high, vec2f(0.0), empty);
 
@@ -328,9 +328,9 @@ public fn box_transform_vec2f(box: Box_vec2f, linear: mat2x2f, translation: vec2
     new_high += max(from_low_y, from_high_y);
 
     if empty {
-        return box_empty_vec2f();
+        return box_empty_2d_f32();
     }
-    return Box_vec2f(new_low, new_high);
+    return Box_2d_f32(new_low, new_high);
 }
 
 /// Returns the squared distance from `point` to the nearest point of `box`:
@@ -341,8 +341,8 @@ public fn box_transform_vec2f(box: Box_vec2f, linear: mat2x2f, translation: vec2
 /// Requires a non-empty box.
 ///
 /// @family box_distance_squared
-/// @variant type=vec2f
-@must_use public fn box_distance_squared_vec2f(box: Box_vec2f, point: vec2f) -> f32 {
+/// @variant dim=2d
+@must_use public fn box_distance_squared_2d(box: Box_2d_f32, point: vec2f) -> f32 {
     let gap = max(max(box.low - point, point - box.high), vec2f(0.0));
     return dot(gap, gap);
 }
@@ -361,10 +361,10 @@ public fn box_transform_vec2f(box: Box_vec2f, linear: mat2x2f, translation: vec2
 /// - If `t_min` is above `t_max`, the ray misses.
 ///
 /// @family box_ray_interval
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn box_ray_interval_vec2f(
-    box: Box_vec2f,
+public fn box_ray_interval_2d(
+    box: Box_2d_f32,
     origin: vec2f,
     direction: vec2f,
     t_min: f32,
@@ -372,7 +372,7 @@ public fn box_ray_interval_vec2f(
 ) -> vec2f {
     // Use a box at the origin when `box` is empty, so its corners can't
     // overflow; the result is a miss either way.
-    let empty = box_is_empty_vec2f(box);
+    let empty = box_is_empty_2d_f32(box);
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
@@ -399,7 +399,7 @@ public fn box_ray_interval_vec2f(
 /// Use it where a false miss is worse than a false hit, such as when walking
 /// a tree of bounding boxes, where a missed box hides everything inside it.
 ///
-/// The parameters and results are those of [`box_ray_interval_vec2f`]:
+/// The parameters and results are those of [`box_ray_interval_2d`]:
 /// the ray hits when `t_enter <= t_exit`, and every miss returns
 /// `vec2f(1.0, 0.0)`. The differences are in rounding:
 ///
@@ -417,7 +417,7 @@ public fn box_ray_interval_vec2f(
 /// `origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
 /// from earlier rounded calculations, widen them first so they cover that
 /// error, or the ray can still miss. For example, pad a box from
-/// [`box_transform_vec2f`] with [`box_pad_vec2f`]. Similarly,
+/// [`box_transform_2d`] with [`box_pad_2d`]. Similarly,
 /// raise a `t_max` taken from an earlier hit by that hit test's error bound.
 ///
 /// The guarantee also needs every `t` at which the ray crosses a face plane
@@ -431,10 +431,10 @@ public fn box_ray_interval_vec2f(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family box_ray_interval_conservative
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
-public fn box_ray_interval_conservative_vec2f(
-    box: Box_vec2f,
+public fn box_ray_interval_conservative_2d(
+    box: Box_2d_f32,
     origin: vec2f,
     direction: vec2f,
     t_min: f32,
@@ -442,7 +442,7 @@ public fn box_ray_interval_conservative_vec2f(
 ) -> vec2f {
     // Use a box at the origin when `box` is empty, so its corners can't
     // overflow; the result is a miss either way.
-    let empty = box_is_empty_vec2f(box);
+    let empty = box_is_empty_2d_f32(box);
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
@@ -481,8 +481,8 @@ public fn box_ray_interval_conservative_vec2f(
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec2i
-public struct Box_vec2i {
+/// @variant dim=2d type=i32
+public struct Box_2d_i32 {
     /// The corner with the smallest coordinates.
     low: vec2i,
 
@@ -498,42 +498,42 @@ public struct Box_vec2i {
 /// of `high` is the smallest.
 ///
 /// @family box_empty
-/// @variant type=vec2i
-@must_use public fn box_empty_vec2i() -> Box_vec2i {
-    return Box_vec2i(vec2i(2147483647i), vec2i((-2147483647i - 1i)));
+/// @variant dim=2d type=i32
+@must_use public fn box_empty_2d_i32() -> Box_2d_i32 {
+    return Box_2d_i32(vec2i(2147483647i), vec2i((-2147483647i - 1i)));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec2i
-@must_use public fn box_from_point_vec2i(point: vec2i) -> Box_vec2i {
-    return Box_vec2i(point, point);
+/// @variant dim=2d type=i32
+@must_use public fn box_from_point_2d_i32(point: vec2i) -> Box_2d_i32 {
+    return Box_2d_i32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec2i
-@must_use public fn box_expand_vec2i(box: Box_vec2i, point: vec2i) -> Box_vec2i {
-    let empty = box_is_empty_vec2i(box);
+/// @variant dim=2d type=i32
+@must_use public fn box_expand_2d_i32(box: Box_2d_i32, point: vec2i) -> Box_2d_i32 {
+    let empty = box_is_empty_2d_i32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec2i(low, high);
+    return Box_2d_i32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec2i
-@must_use public fn box_union_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i {
-    let both = Box_vec2i(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec2i(a) {
+/// @variant dim=2d type=i32
+@must_use public fn box_union_2d_i32(a: Box_2d_i32, b: Box_2d_i32) -> Box_2d_i32 {
+    let both = Box_2d_i32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_2d_i32(a) {
         return b;
     }
-    if box_is_empty_vec2i(b) {
+    if box_is_empty_2d_i32(b) {
         return a;
     }
     return both;
@@ -542,20 +542,20 @@ public struct Box_vec2i {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec2i
-@must_use public fn box_is_empty_vec2i(box: Box_vec2i) -> bool {
+/// @variant dim=2d type=i32
+@must_use public fn box_is_empty_2d_i32(box: Box_2d_i32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec2i`] to tell a point on the boundary from one
+/// Use [`box_point_side_2d_i32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec2i
-@must_use public fn box_contains_point_vec2i(box: Box_vec2i, point: vec2i) -> bool {
+/// @variant dim=2d type=i32
+@must_use public fn box_contains_point_2d_i32(box: Box_2d_i32, point: vec2i) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -568,13 +568,13 @@ public struct Box_vec2i {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec2i(...) < 0i` to accept only points strictly
+/// Use `box_point_side_2d_i32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec2i
-@must_use public fn box_point_side_vec2i(box: Box_vec2i, point: vec2i) -> i32 {
-    let covered = box_contains_point_vec2i(box, point);
+/// @variant dim=2d type=i32
+@must_use public fn box_point_side_2d_i32(box: Box_2d_i32, point: vec2i) -> i32 {
+    let covered = box_contains_point_2d_i32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -583,10 +583,10 @@ public struct Box_vec2i {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec2i
-@must_use public fn box_overlaps_vec2i(a: Box_vec2i, b: Box_vec2i) -> bool {
+/// @variant dim=2d type=i32
+@must_use public fn box_overlaps_2d_i32(a: Box_2d_i32, b: Box_2d_i32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec2i(a) && !box_is_empty_vec2i(b);
+    return touching && !box_is_empty_2d_i32(a) && !box_is_empty_2d_i32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -594,25 +594,25 @@ public struct Box_vec2i {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec2i(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2i)
+/// [`box_overlaps_2d_i32(a, b)`](nibe_gpu::geom::box::box_overlaps_2d_i32)
 /// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
 ///
 /// @family box_intersection
-/// @variant type=vec2i
-@must_use public fn box_intersection_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i {
+/// @variant dim=2d type=i32
+@must_use public fn box_intersection_2d_i32(a: Box_2d_i32, b: Box_2d_i32) -> Box_2d_i32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec2i(max(a.low, b.low), min(a.high, b.high));
+    return Box_2d_i32(max(a.low, b.low), min(a.high, b.high));
 }
 
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec2u
-public struct Box_vec2u {
+/// @variant dim=2d type=u32
+public struct Box_2d_u32 {
     /// The corner with the smallest coordinates.
     low: vec2u,
 
@@ -628,42 +628,42 @@ public struct Box_vec2u {
 /// of `high` is the smallest.
 ///
 /// @family box_empty
-/// @variant type=vec2u
-@must_use public fn box_empty_vec2u() -> Box_vec2u {
-    return Box_vec2u(vec2u(4294967295u), vec2u(0u));
+/// @variant dim=2d type=u32
+@must_use public fn box_empty_2d_u32() -> Box_2d_u32 {
+    return Box_2d_u32(vec2u(4294967295u), vec2u(0u));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec2u
-@must_use public fn box_from_point_vec2u(point: vec2u) -> Box_vec2u {
-    return Box_vec2u(point, point);
+/// @variant dim=2d type=u32
+@must_use public fn box_from_point_2d_u32(point: vec2u) -> Box_2d_u32 {
+    return Box_2d_u32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec2u
-@must_use public fn box_expand_vec2u(box: Box_vec2u, point: vec2u) -> Box_vec2u {
-    let empty = box_is_empty_vec2u(box);
+/// @variant dim=2d type=u32
+@must_use public fn box_expand_2d_u32(box: Box_2d_u32, point: vec2u) -> Box_2d_u32 {
+    let empty = box_is_empty_2d_u32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec2u(low, high);
+    return Box_2d_u32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec2u
-@must_use public fn box_union_vec2u(a: Box_vec2u, b: Box_vec2u) -> Box_vec2u {
-    let both = Box_vec2u(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec2u(a) {
+/// @variant dim=2d type=u32
+@must_use public fn box_union_2d_u32(a: Box_2d_u32, b: Box_2d_u32) -> Box_2d_u32 {
+    let both = Box_2d_u32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_2d_u32(a) {
         return b;
     }
-    if box_is_empty_vec2u(b) {
+    if box_is_empty_2d_u32(b) {
         return a;
     }
     return both;
@@ -672,20 +672,20 @@ public struct Box_vec2u {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec2u
-@must_use public fn box_is_empty_vec2u(box: Box_vec2u) -> bool {
+/// @variant dim=2d type=u32
+@must_use public fn box_is_empty_2d_u32(box: Box_2d_u32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec2u`] to tell a point on the boundary from one
+/// Use [`box_point_side_2d_u32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec2u
-@must_use public fn box_contains_point_vec2u(box: Box_vec2u, point: vec2u) -> bool {
+/// @variant dim=2d type=u32
+@must_use public fn box_contains_point_2d_u32(box: Box_2d_u32, point: vec2u) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -698,13 +698,13 @@ public struct Box_vec2u {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec2u(...) < 0i` to accept only points strictly
+/// Use `box_point_side_2d_u32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec2u
-@must_use public fn box_point_side_vec2u(box: Box_vec2u, point: vec2u) -> i32 {
-    let covered = box_contains_point_vec2u(box, point);
+/// @variant dim=2d type=u32
+@must_use public fn box_point_side_2d_u32(box: Box_2d_u32, point: vec2u) -> i32 {
+    let covered = box_contains_point_2d_u32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -713,10 +713,10 @@ public struct Box_vec2u {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec2u
-@must_use public fn box_overlaps_vec2u(a: Box_vec2u, b: Box_vec2u) -> bool {
+/// @variant dim=2d type=u32
+@must_use public fn box_overlaps_2d_u32(a: Box_2d_u32, b: Box_2d_u32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec2u(a) && !box_is_empty_vec2u(b);
+    return touching && !box_is_empty_2d_u32(a) && !box_is_empty_2d_u32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -724,25 +724,25 @@ public struct Box_vec2u {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec2u(a, b)`](nibe_gpu::geom::box::box_overlaps_vec2u)
+/// [`box_overlaps_2d_u32(a, b)`](nibe_gpu::geom::box::box_overlaps_2d_u32)
 /// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
 ///
 /// @family box_intersection
-/// @variant type=vec2u
-@must_use public fn box_intersection_vec2u(a: Box_vec2u, b: Box_vec2u) -> Box_vec2u {
+/// @variant dim=2d type=u32
+@must_use public fn box_intersection_2d_u32(a: Box_2d_u32, b: Box_2d_u32) -> Box_2d_u32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec2u(max(a.low, b.low), min(a.high, b.high));
+    return Box_2d_u32(max(a.low, b.low), min(a.high, b.high));
 }
 
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec3f
-public struct Box_vec3f {
+/// @variant dim=3d type=f32
+public struct Box_3d_f32 {
     /// The corner with the smallest coordinates.
     low: vec3f,
 
@@ -758,42 +758,42 @@ public struct Box_vec3f {
 /// `high` is the most negative finite `f32`.
 ///
 /// @family box_empty
-/// @variant type=vec3f
-@must_use public fn box_empty_vec3f() -> Box_vec3f {
-    return Box_vec3f(vec3f(bitcast<f32>(0x7f7fffffu)), vec3f(-bitcast<f32>(0x7f7fffffu)));
+/// @variant dim=3d type=f32
+@must_use public fn box_empty_3d_f32() -> Box_3d_f32 {
+    return Box_3d_f32(vec3f(bitcast<f32>(0x7f7fffffu)), vec3f(-bitcast<f32>(0x7f7fffffu)));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec3f
-@must_use public fn box_from_point_vec3f(point: vec3f) -> Box_vec3f {
-    return Box_vec3f(point, point);
+/// @variant dim=3d type=f32
+@must_use public fn box_from_point_3d_f32(point: vec3f) -> Box_3d_f32 {
+    return Box_3d_f32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec3f
-@must_use public fn box_expand_vec3f(box: Box_vec3f, point: vec3f) -> Box_vec3f {
-    let empty = box_is_empty_vec3f(box);
+/// @variant dim=3d type=f32
+@must_use public fn box_expand_3d_f32(box: Box_3d_f32, point: vec3f) -> Box_3d_f32 {
+    let empty = box_is_empty_3d_f32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec3f(low, high);
+    return Box_3d_f32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec3f
-@must_use public fn box_union_vec3f(a: Box_vec3f, b: Box_vec3f) -> Box_vec3f {
-    let both = Box_vec3f(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec3f(a) {
+/// @variant dim=3d type=f32
+@must_use public fn box_union_3d_f32(a: Box_3d_f32, b: Box_3d_f32) -> Box_3d_f32 {
+    let both = Box_3d_f32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_3d_f32(a) {
         return b;
     }
-    if box_is_empty_vec3f(b) {
+    if box_is_empty_3d_f32(b) {
         return a;
     }
     return both;
@@ -802,20 +802,20 @@ public struct Box_vec3f {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec3f
-@must_use public fn box_is_empty_vec3f(box: Box_vec3f) -> bool {
+/// @variant dim=3d type=f32
+@must_use public fn box_is_empty_3d_f32(box: Box_3d_f32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec3f`] to tell a point on the boundary from one
+/// Use [`box_point_side_3d_f32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec3f
-@must_use public fn box_contains_point_vec3f(box: Box_vec3f, point: vec3f) -> bool {
+/// @variant dim=3d type=f32
+@must_use public fn box_contains_point_3d_f32(box: Box_3d_f32, point: vec3f) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -829,13 +829,13 @@ public struct Box_vec3f {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec3f(...) < 0i` to accept only points strictly
+/// Use `box_point_side_3d_f32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec3f
-@must_use public fn box_point_side_vec3f(box: Box_vec3f, point: vec3f) -> i32 {
-    let covered = box_contains_point_vec3f(box, point);
+/// @variant dim=3d type=f32
+@must_use public fn box_point_side_3d_f32(box: Box_3d_f32, point: vec3f) -> i32 {
+    let covered = box_contains_point_3d_f32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -844,10 +844,10 @@ public struct Box_vec3f {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec3f
-@must_use public fn box_overlaps_vec3f(a: Box_vec3f, b: Box_vec3f) -> bool {
+/// @variant dim=3d type=f32
+@must_use public fn box_overlaps_3d_f32(a: Box_3d_f32, b: Box_3d_f32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec3f(a) && !box_is_empty_vec3f(b);
+    return touching && !box_is_empty_3d_f32(a) && !box_is_empty_3d_f32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -855,7 +855,7 @@ public struct Box_vec3f {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec3f(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3f)
+/// [`box_overlaps_3d_f32(a, b)`](nibe_gpu::geom::box::box_overlaps_3d_f32)
 /// returns `false`.
 ///
 /// Boxes that only touch return their shared boundary as a non-empty box.
@@ -863,11 +863,11 @@ public struct Box_vec3f {
 /// `all(max(a.low, b.low) < min(a.high, b.high))` instead.
 ///
 /// @family box_intersection
-/// @variant type=vec3f
-@must_use public fn box_intersection_vec3f(a: Box_vec3f, b: Box_vec3f) -> Box_vec3f {
+/// @variant dim=3d type=f32
+@must_use public fn box_intersection_3d_f32(a: Box_3d_f32, b: Box_3d_f32) -> Box_3d_f32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec3f(max(a.low, b.low), min(a.high, b.high));
+    return Box_3d_f32(max(a.low, b.low), min(a.high, b.high));
 }
 
 /// Returns the midpoint between the `low` and `high` corners of `box`.
@@ -877,8 +877,8 @@ public struct Box_vec3f {
 /// Requires a non-empty box.
 ///
 /// @family box_centre
-/// @variant type=vec3f
-@must_use public fn box_centre_vec3f(box: Box_vec3f) -> vec3f {
+/// @variant dim=3d
+@must_use public fn box_centre_3d(box: Box_3d_f32) -> vec3f {
     return (box.low + box.high) * 0.5;
 }
 
@@ -886,15 +886,15 @@ public struct Box_vec3f {
 /// axis, also called its half-extents.
 ///
 /// Rounding to `f32` means that rebuilding the box with
-/// [`box_from_centre_half_extents_vec3f`] may not preserve its corners.
-/// To keep every original point inside, use [`box_pad_vec3f`] on the
+/// [`box_from_centre_half_extents_3d`] may not preserve its corners.
+/// To keep every original point inside, use [`box_pad_3d`] on the
 /// rebuilt box with a margin large enough to cover the rounding error.
 ///
 /// Requires a non-empty box.
 ///
 /// @family box_half_extents
-/// @variant type=vec3f
-@must_use public fn box_half_extents_vec3f(box: Box_vec3f) -> vec3f {
+/// @variant dim=3d
+@must_use public fn box_half_extents_3d(box: Box_3d_f32) -> vec3f {
     return (box.high - box.low) * 0.5;
 }
 
@@ -903,17 +903,17 @@ public struct Box_vec3f {
 /// `centre - half_extents` and `centre + half_extents`.
 ///
 /// A zero half-extent makes a nonempty box flat along that axis.
-/// Use [`box_empty_vec3f`] for a box containing no points.
+/// Use [`box_empty_3d_f32`] for a box containing no points.
 ///
 /// The corners are rounded to `f32` precision.
 ///
 /// Requires every component of `half_extents` to be nonnegative.
 ///
 /// @family box_from_centre_half_extents
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f) -> Box_vec3f {
-    return Box_vec3f(centre - half_extents, centre + half_extents);
+public fn box_from_centre_half_extents_3d(centre: vec3f, half_extents: vec3f) -> Box_3d_f32 {
+    return Box_3d_f32(centre - half_extents, centre + half_extents);
 }
 
 /// Returns a box with corners `low - margin` and `high + margin`, moving
@@ -926,12 +926,12 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 /// margin may leave a coordinate unchanged.
 ///
 /// @family box_pad
-/// @variant type=vec3f
-@must_use public fn box_pad_vec3f(box: Box_vec3f, margin: vec3f) -> Box_vec3f {
-    if box_is_empty_vec3f(box) {
+/// @variant dim=3d
+@must_use public fn box_pad_3d(box: Box_3d_f32, margin: vec3f) -> Box_3d_f32 {
+    if box_is_empty_3d_f32(box) {
         return box;
     }
-    return Box_vec3f(box.low - margin, box.high + margin);
+    return Box_3d_f32(box.low - margin, box.high + margin);
 }
 
 /// Returns `box` expanded outward by `ulps` floating-point steps on every
@@ -956,25 +956,25 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// Choose `ulps` to cover the rounding error in the calculation that produced
 /// the box; this function does not estimate that error. Use
-/// [`box_pad_vec3f`] to expand by a distance instead.
+/// [`box_pad_3d`] to expand by a distance instead.
 ///
 /// A ULP count only covers error that is small relative to the coordinate
 /// itself. When the terms that produced a coordinate nearly cancel, as in
-/// [`box_transform_vec3f`] with a large translation, the error scales
+/// [`box_transform_3d`] with a large translation, the error scales
 /// with those terms and can far exceed a few ULPs of the result. Pad by a
-/// distance with `box_pad_vec3f` in that case.
+/// distance with `box_pad_3d` in that case.
 ///
 /// Requires every padded coordinate to remain finite: no side may move
 /// beyond the largest finite `f32` in either direction.
 ///
 /// @family box_pad_ulp
-/// @variant type=vec3f
-@must_use public fn box_pad_ulp_vec3f(box: Box_vec3f, ulps: u32) -> Box_vec3f {
-    if box_is_empty_vec3f(box) {
+/// @variant dim=3d
+@must_use public fn box_pad_ulp_3d(box: Box_3d_f32, ulps: u32) -> Box_3d_f32 {
+    if box_is_empty_3d_f32(box) {
         return box;
     }
     let steps = vec3i(i32(ulps));
-    return Box_vec3f(ulp_step_vec3f(box.low, -steps), ulp_step_vec3f(box.high, steps));
+    return Box_3d_f32(ulp_step_vec3f(box.low, -steps), ulp_step_vec3f(box.high, steps));
 }
 
 /// Returns the bounds of `box` after applying `linear * point + translation`
@@ -983,7 +983,7 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// `linear` rotates, scales or shears (slants) the box; `translation` then
 /// moves it. To bound a rotated box, pass
-/// [`box_from_centre_half_extents_vec3f(vec3f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_vec3f),
+/// [`box_from_centre_half_extents_3d(vec3f(0.0), half_extents)`](nibe_gpu::geom::box::box_from_centre_half_extents_3d),
 /// its rotation matrix as `linear`, and its centre as `translation`.
 ///
 /// An empty input returns an empty box.
@@ -995,16 +995,16 @@ public fn box_from_centre_half_extents_vec3f(centre: vec3f, half_extents: vec3f)
 ///
 /// Otherwise, the bounds are the smallest enclosing box apart from rounding
 /// error. Rounding can leave some transformed points just outside the result.
-/// To include them all, use [`box_pad_vec3f`] with a margin large enough
+/// To include them all, use [`box_pad_3d`] with a margin large enough
 /// to cover that error.
 ///
 /// @family box_transform
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn box_transform_vec3f(box: Box_vec3f, linear: mat3x3f, translation: vec3f) -> Box_vec3f {
+public fn box_transform_3d(box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> Box_3d_f32 {
     // Use zero corners to avoid calculations with an empty box's extreme
     // bounds. Return an empty box after the calculations.
-    let empty = box_is_empty_vec3f(box);
+    let empty = box_is_empty_3d_f32(box);
     let low = select(box.low, vec3f(0.0), empty);
     let high = select(box.high, vec3f(0.0), empty);
 
@@ -1027,9 +1027,9 @@ public fn box_transform_vec3f(box: Box_vec3f, linear: mat3x3f, translation: vec3
     new_high += max(from_low_z, from_high_z);
 
     if empty {
-        return box_empty_vec3f();
+        return box_empty_3d_f32();
     }
-    return Box_vec3f(new_low, new_high);
+    return Box_3d_f32(new_low, new_high);
 }
 
 /// Returns the squared distance from `point` to the nearest point of `box`:
@@ -1040,8 +1040,8 @@ public fn box_transform_vec3f(box: Box_vec3f, linear: mat3x3f, translation: vec3
 /// Requires a non-empty box.
 ///
 /// @family box_distance_squared
-/// @variant type=vec3f
-@must_use public fn box_distance_squared_vec3f(box: Box_vec3f, point: vec3f) -> f32 {
+/// @variant dim=3d
+@must_use public fn box_distance_squared_3d(box: Box_3d_f32, point: vec3f) -> f32 {
     let gap = max(max(box.low - point, point - box.high), vec3f(0.0));
     return dot(gap, gap);
 }
@@ -1060,10 +1060,10 @@ public fn box_transform_vec3f(box: Box_vec3f, linear: mat3x3f, translation: vec3
 /// - If `t_min` is above `t_max`, the ray misses.
 ///
 /// @family box_ray_interval
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn box_ray_interval_vec3f(
-    box: Box_vec3f,
+public fn box_ray_interval_3d(
+    box: Box_3d_f32,
     origin: vec3f,
     direction: vec3f,
     t_min: f32,
@@ -1071,7 +1071,7 @@ public fn box_ray_interval_vec3f(
 ) -> vec2f {
     // Use a box at the origin when `box` is empty, so its corners can't
     // overflow; the result is a miss either way.
-    let empty = box_is_empty_vec3f(box);
+    let empty = box_is_empty_3d_f32(box);
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
@@ -1098,7 +1098,7 @@ public fn box_ray_interval_vec3f(
 /// Use it where a false miss is worse than a false hit, such as when walking
 /// a tree of bounding boxes, where a missed box hides everything inside it.
 ///
-/// The parameters and results are those of [`box_ray_interval_vec3f`]:
+/// The parameters and results are those of [`box_ray_interval_3d`]:
 /// the ray hits when `t_enter <= t_exit`, and every miss returns
 /// `vec2f(1.0, 0.0)`. The differences are in rounding:
 ///
@@ -1116,7 +1116,7 @@ public fn box_ray_interval_vec3f(
 /// `origin`, `direction`, `t_min` and `t_max` are taken as exact. If they come
 /// from earlier rounded calculations, widen them first so they cover that
 /// error, or the ray can still miss. For example, pad a box from
-/// [`box_transform_vec3f`] with [`box_pad_vec3f`]. Similarly,
+/// [`box_transform_3d`] with [`box_pad_3d`]. Similarly,
 /// raise a `t_max` taken from an earlier hit by that hit test's error bound.
 ///
 /// The guarantee also needs every `t` at which the ray crosses a face plane
@@ -1130,10 +1130,10 @@ public fn box_ray_interval_vec3f(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family box_ray_interval_conservative
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
-public fn box_ray_interval_conservative_vec3f(
-    box: Box_vec3f,
+public fn box_ray_interval_conservative_3d(
+    box: Box_3d_f32,
     origin: vec3f,
     direction: vec3f,
     t_min: f32,
@@ -1141,7 +1141,7 @@ public fn box_ray_interval_conservative_vec3f(
 ) -> vec2f {
     // Use a box at the origin when `box` is empty, so its corners can't
     // overflow; the result is a miss either way.
-    let empty = box_is_empty_vec3f(box);
+    let empty = box_is_empty_3d_f32(box);
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
@@ -1180,8 +1180,8 @@ public fn box_ray_interval_conservative_vec3f(
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec3i
-public struct Box_vec3i {
+/// @variant dim=3d type=i32
+public struct Box_3d_i32 {
     /// The corner with the smallest coordinates.
     low: vec3i,
 
@@ -1197,42 +1197,42 @@ public struct Box_vec3i {
 /// of `high` is the smallest.
 ///
 /// @family box_empty
-/// @variant type=vec3i
-@must_use public fn box_empty_vec3i() -> Box_vec3i {
-    return Box_vec3i(vec3i(2147483647i), vec3i((-2147483647i - 1i)));
+/// @variant dim=3d type=i32
+@must_use public fn box_empty_3d_i32() -> Box_3d_i32 {
+    return Box_3d_i32(vec3i(2147483647i), vec3i((-2147483647i - 1i)));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec3i
-@must_use public fn box_from_point_vec3i(point: vec3i) -> Box_vec3i {
-    return Box_vec3i(point, point);
+/// @variant dim=3d type=i32
+@must_use public fn box_from_point_3d_i32(point: vec3i) -> Box_3d_i32 {
+    return Box_3d_i32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec3i
-@must_use public fn box_expand_vec3i(box: Box_vec3i, point: vec3i) -> Box_vec3i {
-    let empty = box_is_empty_vec3i(box);
+/// @variant dim=3d type=i32
+@must_use public fn box_expand_3d_i32(box: Box_3d_i32, point: vec3i) -> Box_3d_i32 {
+    let empty = box_is_empty_3d_i32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec3i(low, high);
+    return Box_3d_i32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec3i
-@must_use public fn box_union_vec3i(a: Box_vec3i, b: Box_vec3i) -> Box_vec3i {
-    let both = Box_vec3i(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec3i(a) {
+/// @variant dim=3d type=i32
+@must_use public fn box_union_3d_i32(a: Box_3d_i32, b: Box_3d_i32) -> Box_3d_i32 {
+    let both = Box_3d_i32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_3d_i32(a) {
         return b;
     }
-    if box_is_empty_vec3i(b) {
+    if box_is_empty_3d_i32(b) {
         return a;
     }
     return both;
@@ -1241,20 +1241,20 @@ public struct Box_vec3i {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec3i
-@must_use public fn box_is_empty_vec3i(box: Box_vec3i) -> bool {
+/// @variant dim=3d type=i32
+@must_use public fn box_is_empty_3d_i32(box: Box_3d_i32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec3i`] to tell a point on the boundary from one
+/// Use [`box_point_side_3d_i32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec3i
-@must_use public fn box_contains_point_vec3i(box: Box_vec3i, point: vec3i) -> bool {
+/// @variant dim=3d type=i32
+@must_use public fn box_contains_point_3d_i32(box: Box_3d_i32, point: vec3i) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -1267,13 +1267,13 @@ public struct Box_vec3i {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec3i(...) < 0i` to accept only points strictly
+/// Use `box_point_side_3d_i32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec3i
-@must_use public fn box_point_side_vec3i(box: Box_vec3i, point: vec3i) -> i32 {
-    let covered = box_contains_point_vec3i(box, point);
+/// @variant dim=3d type=i32
+@must_use public fn box_point_side_3d_i32(box: Box_3d_i32, point: vec3i) -> i32 {
+    let covered = box_contains_point_3d_i32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -1282,10 +1282,10 @@ public struct Box_vec3i {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec3i
-@must_use public fn box_overlaps_vec3i(a: Box_vec3i, b: Box_vec3i) -> bool {
+/// @variant dim=3d type=i32
+@must_use public fn box_overlaps_3d_i32(a: Box_3d_i32, b: Box_3d_i32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec3i(a) && !box_is_empty_vec3i(b);
+    return touching && !box_is_empty_3d_i32(a) && !box_is_empty_3d_i32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -1293,25 +1293,25 @@ public struct Box_vec3i {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec3i(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3i)
+/// [`box_overlaps_3d_i32(a, b)`](nibe_gpu::geom::box::box_overlaps_3d_i32)
 /// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
 ///
 /// @family box_intersection
-/// @variant type=vec3i
-@must_use public fn box_intersection_vec3i(a: Box_vec3i, b: Box_vec3i) -> Box_vec3i {
+/// @variant dim=3d type=i32
+@must_use public fn box_intersection_3d_i32(a: Box_3d_i32, b: Box_3d_i32) -> Box_3d_i32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec3i(max(a.low, b.low), min(a.high, b.high));
+    return Box_3d_i32(max(a.low, b.low), min(a.high, b.high));
 }
 
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
 /// The box is empty when `low` is above `high` in any component.
 /// @family Box
-/// @variant type=vec3u
-public struct Box_vec3u {
+/// @variant dim=3d type=u32
+public struct Box_3d_u32 {
     /// The corner with the smallest coordinates.
     low: vec3u,
 
@@ -1327,42 +1327,42 @@ public struct Box_vec3u {
 /// of `high` is the smallest.
 ///
 /// @family box_empty
-/// @variant type=vec3u
-@must_use public fn box_empty_vec3u() -> Box_vec3u {
-    return Box_vec3u(vec3u(4294967295u), vec3u(0u));
+/// @variant dim=3d type=u32
+@must_use public fn box_empty_3d_u32() -> Box_3d_u32 {
+    return Box_3d_u32(vec3u(4294967295u), vec3u(0u));
 }
 
 /// Returns the box containing only `point`.
 ///
 /// @family box_from_point
-/// @variant type=vec3u
-@must_use public fn box_from_point_vec3u(point: vec3u) -> Box_vec3u {
-    return Box_vec3u(point, point);
+/// @variant dim=3d type=u32
+@must_use public fn box_from_point_3d_u32(point: vec3u) -> Box_3d_u32 {
+    return Box_3d_u32(point, point);
 }
 
 /// Returns the smallest box containing `box` and `point`. Expanding any empty
 /// box gives the box containing only `point`.
 ///
 /// @family box_expand
-/// @variant type=vec3u
-@must_use public fn box_expand_vec3u(box: Box_vec3u, point: vec3u) -> Box_vec3u {
-    let empty = box_is_empty_vec3u(box);
+/// @variant dim=3d type=u32
+@must_use public fn box_expand_3d_u32(box: Box_3d_u32, point: vec3u) -> Box_3d_u32 {
+    let empty = box_is_empty_3d_u32(box);
     let low = select(min(box.low, point), point, empty);
     let high = select(max(box.high, point), point, empty);
-    return Box_vec3u(low, high);
+    return Box_3d_u32(low, high);
 }
 
 /// Returns the smallest box containing both `a` and `b`. Any empty box adds
 /// nothing, and uniting two empty boxes gives an empty box.
 ///
 /// @family box_union
-/// @variant type=vec3u
-@must_use public fn box_union_vec3u(a: Box_vec3u, b: Box_vec3u) -> Box_vec3u {
-    let both = Box_vec3u(min(a.low, b.low), max(a.high, b.high));
-    if box_is_empty_vec3u(a) {
+/// @variant dim=3d type=u32
+@must_use public fn box_union_3d_u32(a: Box_3d_u32, b: Box_3d_u32) -> Box_3d_u32 {
+    let both = Box_3d_u32(min(a.low, b.low), max(a.high, b.high));
+    if box_is_empty_3d_u32(a) {
         return b;
     }
-    if box_is_empty_vec3u(b) {
+    if box_is_empty_3d_u32(b) {
         return a;
     }
     return both;
@@ -1371,20 +1371,20 @@ public struct Box_vec3u {
 /// Returns whether `box` is empty: `low` is above `high` in some component.
 ///
 /// @family box_is_empty
-/// @variant type=vec3u
-@must_use public fn box_is_empty_vec3u(box: Box_vec3u) -> bool {
+/// @variant dim=3d type=u32
+@must_use public fn box_is_empty_3d_u32(box: Box_3d_u32) -> bool {
     return any(box.low > box.high);
 }
 
 /// Returns whether `point` lies inside `box` or on its boundary. Returns
 /// `false` for every point when the box is empty.
 ///
-/// Use [`box_point_side_vec3u`] to tell a point on the boundary from one
+/// Use [`box_point_side_3d_u32`] to tell a point on the boundary from one
 /// strictly inside.
 ///
 /// @family box_contains_point
-/// @variant type=vec3u
-@must_use public fn box_contains_point_vec3u(box: Box_vec3u, point: vec3u) -> bool {
+/// @variant dim=3d type=u32
+@must_use public fn box_contains_point_3d_u32(box: Box_3d_u32, point: vec3u) -> bool {
     return all(box.low <= point) && all(point <= box.high);
 }
 
@@ -1397,13 +1397,13 @@ public struct Box_vec3u {
 /// such as a box holding a single point, has no strict interior: every point
 /// it contains gives `0`.
 ///
-/// Use `box_point_side_vec3u(...) < 0i` to accept only points strictly
+/// Use `box_point_side_3d_u32(...) < 0i` to accept only points strictly
 /// inside the box, excluding its boundary.
 ///
 /// @family box_point_side
-/// @variant type=vec3u
-@must_use public fn box_point_side_vec3u(box: Box_vec3u, point: vec3u) -> i32 {
-    let covered = box_contains_point_vec3u(box, point);
+/// @variant dim=3d type=u32
+@must_use public fn box_point_side_3d_u32(box: Box_3d_u32, point: vec3u) -> i32 {
+    let covered = box_contains_point_3d_u32(box, point);
     let inside = all(box.low < point) && all(point < box.high);
     return select(1i, select(0i, -1i, inside), covered);
 }
@@ -1412,10 +1412,10 @@ public struct Box_vec3u {
 /// touch on their boundaries overlap. An empty box overlaps nothing.
 ///
 /// @family box_overlaps
-/// @variant type=vec3u
-@must_use public fn box_overlaps_vec3u(a: Box_vec3u, b: Box_vec3u) -> bool {
+/// @variant dim=3d type=u32
+@must_use public fn box_overlaps_3d_u32(a: Box_3d_u32, b: Box_3d_u32) -> bool {
     let touching = all(a.low <= b.high) && all(b.low <= a.high);
-    return touching && !box_is_empty_vec3u(a) && !box_is_empty_vec3u(b);
+    return touching && !box_is_empty_3d_u32(a) && !box_is_empty_3d_u32(b);
 }
 
 /// Returns the box containing only the region shared by `a` and `b`.
@@ -1423,16 +1423,16 @@ public struct Box_vec3u {
 ///
 /// If the boxes share nothing or either is empty, the result is empty,
 /// just as
-/// [`box_overlaps_vec3u(a, b)`](nibe_gpu::geom::box::box_overlaps_vec3u)
+/// [`box_overlaps_3d_u32(a, b)`](nibe_gpu::geom::box::box_overlaps_3d_u32)
 /// returns `false`.
 ///
 /// The result includes the cells at both corners. If the boxes share only
 /// one layer of cells, the result is one cell thick along that axis.
 ///
 /// @family box_intersection
-/// @variant type=vec3u
-@must_use public fn box_intersection_vec3u(a: Box_vec3u, b: Box_vec3u) -> Box_vec3u {
+/// @variant dim=3d type=u32
+@must_use public fn box_intersection_3d_u32(a: Box_3d_u32, b: Box_3d_u32) -> Box_3d_u32 {
     // If either input has `low > high` on an axis, these bounds keep
     // that axis empty.
-    return Box_vec3u(max(a.low, b.low), min(a.high, b.high));
+    return Box_3d_u32(max(a.low, b.low), min(a.high, b.high));
 }

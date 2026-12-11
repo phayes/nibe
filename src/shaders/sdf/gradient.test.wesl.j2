@@ -16,19 +16,19 @@
 // both.
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec2f, encode_ordered_vec3f, encode_ordered_vec4f};
 import nibe_gpu::sdf::gradient::{
-    sdf_circle_grad_vec2f,
-    sdf_rounded_box_grad_vec2f,
-    sdf_rounded_box_grad_vec3f,
-    sdf_smooth_intersection_grad_vec3f,
-    sdf_smooth_intersection_grad_vec4f,
-    sdf_smooth_subtraction_grad_vec3f,
-    sdf_smooth_subtraction_grad_vec4f,
-    sdf_smooth_union_grad_vec3f,
-    sdf_smooth_union_grad_vec4f,
-    sdf_sphere_grad_vec3f,
+    sdf_circle_grad,
+    sdf_rounded_box_grad_2d,
+    sdf_rounded_box_grad_3d,
+    sdf_smooth_intersection_grad_2d,
+    sdf_smooth_intersection_grad_3d,
+    sdf_smooth_subtraction_grad_2d,
+    sdf_smooth_subtraction_grad_3d,
+    sdf_smooth_union_grad_2d,
+    sdf_smooth_union_grad_3d,
+    sdf_sphere_grad,
 };
-import nibe_gpu::sdf::operators::{sdf_smooth_intersection_f32, sdf_smooth_subtraction_f32, sdf_smooth_union_f32};
-import nibe_gpu::sdf::primitives::{sdf_circle_vec2f, sdf_rounded_box_vec2f, sdf_rounded_box_vec3f, sdf_sphere_vec3f};
+import nibe_gpu::sdf::operators::{sdf_smooth_intersection, sdf_smooth_subtraction, sdf_smooth_union};
+import nibe_gpu::sdf::primitives::{sdf_circle, sdf_rounded_box_2d, sdf_rounded_box_3d, sdf_sphere};
 
 {% from "testing/f32_bits.j2" import define_within, define_within_for, define_near, define_near_for %}
 {{ define_within() }}
@@ -46,65 +46,65 @@ const difference_tolerance = 0.001;
 
 // Check a circle from outside, inside, and from a negative-coordinate side.
 @expects(vec3<bool>(true))
-fn test_sdf_circle_grad_vec2f() -> vec3<bool> {
+fn test_sdf_circle_grad() -> vec3<bool> {
     return vec3(
-        near_vec3f(sdf_circle_grad_vec2f(vec2f(3.0, 4.0), 2.0), vec3f(3.0, 0.6, 0.8), tolerance),
-        near_vec3f(sdf_circle_grad_vec2f(vec2f(-0.3, 0.4), 1.0), vec3f(-0.5, -0.6, 0.8), tolerance),
-        near_vec3f(sdf_circle_grad_vec2f(vec2f(-5.0, -12.0), 1.0), vec3f(12.0, -5.0 / 13.0, -12.0 / 13.0), tolerance),
+        near_vec3f(sdf_circle_grad(vec2f(3.0, 4.0), 2.0), vec3f(3.0, 0.6, 0.8), tolerance),
+        near_vec3f(sdf_circle_grad(vec2f(-0.3, 0.4), 1.0), vec3f(-0.5, -0.6, 0.8), tolerance),
+        near_vec3f(sdf_circle_grad(vec2f(-5.0, -12.0), 1.0), vec3f(12.0, -5.0 / 13.0, -12.0 / 13.0), tolerance),
     );
 }
 
 // At the centre, the gradient is zero.
 @expects(vec3f(-2.0, 0.0, 0.0))
 fn test_sdf_circle_grad_centre_vec2f() -> vec3f {
-    return sdf_circle_grad_vec2f(vec2f(0.0), 2.0);
+    return sdf_circle_grad(vec2f(0.0), 2.0);
 }
 
 // Check a sphere from outside, inside, and from negative coordinates.
 @expects(vec3<bool>(true))
-fn test_sdf_sphere_grad_vec3f() -> vec3<bool> {
+fn test_sdf_sphere_grad() -> vec3<bool> {
     return vec3(
-        near_vec4f(sdf_sphere_grad_vec3f(vec3f(2.0, 3.0, 6.0), 1.0), vec4f(6.0, 2.0 / 7.0, 3.0 / 7.0, 6.0 / 7.0), tolerance),
-        near_vec4f(sdf_sphere_grad_vec3f(vec3f(0.0, 0.0, 0.5), 1.0), vec4f(-0.5, 0.0, 0.0, 1.0), tolerance),
-        near_vec4f(sdf_sphere_grad_vec3f(vec3f(-0.6, 0.0, -0.8), 2.0), vec4f(-1.0, -0.6, 0.0, -0.8), tolerance),
+        near_vec4f(sdf_sphere_grad(vec3f(2.0, 3.0, 6.0), 1.0), vec4f(6.0, 2.0 / 7.0, 3.0 / 7.0, 6.0 / 7.0), tolerance),
+        near_vec4f(sdf_sphere_grad(vec3f(0.0, 0.0, 0.5), 1.0), vec4f(-0.5, 0.0, 0.0, 1.0), tolerance),
+        near_vec4f(sdf_sphere_grad(vec3f(-0.6, 0.0, -0.8), 2.0), vec4f(-1.0, -0.6, 0.0, -0.8), tolerance),
     );
 }
 
 // At the centre, the gradient is zero.
 @expects(vec4f(-1.0, 0.0, 0.0, 0.0))
 fn test_sdf_sphere_grad_centre_vec3f() -> vec4f {
-    return sdf_sphere_grad_vec3f(vec3f(0.0), 1.0);
+    return sdf_sphere_grad(vec3f(0.0), 1.0);
 }
 
 // A point 1e-17 from the centre is below the 4.4e-16 cutoff and gets a zero
 // gradient, exactly.
 @expects(vec4f(-1.0, 0.0, 0.0, 0.0))
 fn test_sdf_sphere_grad_below_cutoff_vec3f() -> vec4f {
-    return sdf_sphere_grad_vec3f(vec3f(0.00000000000000001, 0.0, 0.0), 1.0);
+    return sdf_sphere_grad(vec3f(0.00000000000000001, 0.0, 0.0), 1.0);
 }
 
 // A point 1e-12 from the centre is above the cutoff and gets a unit gradient.
 @expects(true)
 fn test_sdf_sphere_grad_above_cutoff_vec3f() -> bool {
-    return near_vec4f(sdf_sphere_grad_vec3f(vec3f(0.0, -0.000000000001, 0.0), 1.0), vec4f(-1.0, 0.0, -1.0, 0.0), tolerance);
+    return near_vec4f(sdf_sphere_grad(vec3f(0.0, -0.000000000001, 0.0), 1.0), vec4f(-1.0, 0.0, -1.0, 0.0), tolerance);
 }
 
-// Central differences of `sdf_sphere_vec3f` at a point off the axes.
+// Central differences of `sdf_sphere` at a point off the axes.
 fn sphere_difference(p: vec3f) -> vec3f {
     let dx = vec3f(fd_step, 0.0, 0.0);
     let dy = vec3f(0.0, fd_step, 0.0);
     let dz = vec3f(0.0, 0.0, fd_step);
     return vec3f(
-        sdf_sphere_vec3f(p + dx, 1.0) - sdf_sphere_vec3f(p - dx, 1.0),
-        sdf_sphere_vec3f(p + dy, 1.0) - sdf_sphere_vec3f(p - dy, 1.0),
-        sdf_sphere_vec3f(p + dz, 1.0) - sdf_sphere_vec3f(p - dz, 1.0),
+        sdf_sphere(p + dx, 1.0) - sdf_sphere(p - dx, 1.0),
+        sdf_sphere(p + dy, 1.0) - sdf_sphere(p - dy, 1.0),
+        sdf_sphere(p + dz, 1.0) - sdf_sphere(p - dz, 1.0),
     ) / (2.0 * fd_step);
 }
 
 @expects(true)
 fn test_sdf_sphere_grad_matches_differences_vec3f() -> bool {
     let p = vec3f(0.7, -1.3, 0.4);
-    return near_vec3f(sdf_sphere_grad_vec3f(p, 1.0).yzw, sphere_difference(p), difference_tolerance);
+    return near_vec3f(sdf_sphere_grad(p, 1.0).yzw, sphere_difference(p), difference_tolerance);
 }
 
 // 2D rounded boxes. Most tests use half extents (2, 1) and radius 0.25, so
@@ -116,9 +116,9 @@ fn test_sdf_sphere_grad_matches_differences_vec3f() -> bool {
 fn test_sdf_rounded_box_grad_outside_vec2f() -> vec3<bool> {
     let half_extents = vec2f(2.0, 1.0);
     return vec3(
-        near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(3.0, 0.2), half_extents, 0.25), vec3f(1.0, 1.0, 0.0), tolerance),
-        near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(2.35, 1.55), half_extents, 0.25), vec3f(0.75, 0.6, 0.8), tolerance),
-        near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(-2.35, -1.55), half_extents, 0.25), vec3f(0.75, -0.6, -0.8), tolerance),
+        near_vec3f(sdf_rounded_box_grad_2d(vec2f(3.0, 0.2), half_extents, 0.25), vec3f(1.0, 1.0, 0.0), tolerance),
+        near_vec3f(sdf_rounded_box_grad_2d(vec2f(2.35, 1.55), half_extents, 0.25), vec3f(0.75, 0.6, 0.8), tolerance),
+        near_vec3f(sdf_rounded_box_grad_2d(vec2f(-2.35, -1.55), half_extents, 0.25), vec3f(0.75, -0.6, -0.8), tolerance),
     );
 }
 
@@ -127,8 +127,8 @@ fn test_sdf_rounded_box_grad_outside_vec2f() -> vec3<bool> {
 @expects(array<f32, 4>(1.0, 0.0, 0.0, -1.0))
 fn test_sdf_rounded_box_grad_inside_normals_vec2f() -> array<f32, 4> {
     let half_extents = vec2f(2.0, 1.0);
-    let near_x = sdf_rounded_box_grad_vec2f(vec2f(1.5, 0.1), half_extents, 0.25);
-    let near_negative_y = sdf_rounded_box_grad_vec2f(vec2f(0.3, -0.6), half_extents, 0.25);
+    let near_x = sdf_rounded_box_grad_2d(vec2f(1.5, 0.1), half_extents, 0.25);
+    let near_negative_y = sdf_rounded_box_grad_2d(vec2f(0.3, -0.6), half_extents, 0.25);
     return array<f32, 4>(near_x.y, near_x.z, near_negative_y.y, near_negative_y.z);
 }
 
@@ -137,8 +137,8 @@ fn test_sdf_rounded_box_grad_inside_normals_vec2f() -> array<f32, 4> {
 fn test_sdf_rounded_box_grad_inside_distances_vec2f() -> vec2<bool> {
     let half_extents = vec2f(2.0, 1.0);
     return vec2(
-        near(sdf_rounded_box_grad_vec2f(vec2f(1.5, 0.1), half_extents, 0.25).x, -0.5, tolerance),
-        near(sdf_rounded_box_grad_vec2f(vec2f(0.3, -0.6), half_extents, 0.25).x, -0.4, tolerance),
+        near(sdf_rounded_box_grad_2d(vec2f(1.5, 0.1), half_extents, 0.25).x, -0.5, tolerance),
+        near(sdf_rounded_box_grad_2d(vec2f(0.3, -0.6), half_extents, 0.25).x, -0.4, tolerance),
     );
 }
 
@@ -147,7 +147,7 @@ fn test_sdf_rounded_box_grad_inside_distances_vec2f() -> vec2<bool> {
 // towards the nearest surface point.
 @expects(true)
 fn test_sdf_rounded_box_grad_inside_corner_vec2f() -> bool {
-    return near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(1.61, 0.73), vec2f(2.0, 1.0), 0.75), vec3f(-0.15, 0.6, 0.8), tolerance);
+    return near_vec3f(sdf_rounded_box_grad_2d(vec2f(1.61, 0.73), vec2f(2.0, 1.0), 0.75), vec3f(-0.15, 0.6, 0.8), tolerance);
 }
 
 // At the centre, the y faces are nearest and the zero x coordinate counts
@@ -156,9 +156,9 @@ fn test_sdf_rounded_box_grad_inside_corner_vec2f() -> bool {
 @expects(array<f32, 9>(-1.0, 0.0, 1.0, -1.0, 1.0, 0.0, -0.75, -1.0, 0.0))
 fn test_sdf_rounded_box_grad_ties_vec2f() -> array<f32, 9> {
     let half_extents = vec2f(2.0, 1.0);
-    let centre = sdf_rounded_box_grad_vec2f(vec2f(0.0), half_extents, 0.25);
-    let on_axis = sdf_rounded_box_grad_vec2f(vec2f(1.0, 0.0), half_extents, 0.25);
-    let diagonal = sdf_rounded_box_grad_vec2f(vec2f(-1.25, 0.25), half_extents, 0.25);
+    let centre = sdf_rounded_box_grad_2d(vec2f(0.0), half_extents, 0.25);
+    let on_axis = sdf_rounded_box_grad_2d(vec2f(1.0, 0.0), half_extents, 0.25);
+    let diagonal = sdf_rounded_box_grad_2d(vec2f(-1.25, 0.25), half_extents, 0.25);
     return array<f32, 9>(centre.x, centre.y, centre.z, on_axis.x, on_axis.y, on_axis.z, diagonal.x, diagonal.y, diagonal.z);
 }
 
@@ -166,7 +166,7 @@ fn test_sdf_rounded_box_grad_ties_vec2f() -> array<f32, 9> {
 // corner points away from it.
 @expects(true)
 fn test_sdf_rounded_box_grad_zero_radius_vec2f() -> bool {
-    return near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(-5.0, 5.0), vec2f(2.0, 1.0), 0.0), vec3f(5.0, -0.6, 0.8), tolerance);
+    return near_vec3f(sdf_rounded_box_grad_2d(vec2f(-5.0, 5.0), vec2f(2.0, 1.0), 0.0), vec3f(5.0, -0.6, 0.8), tolerance);
 }
 
 // With the largest radius the shrunken box is a segment along x, and the
@@ -176,8 +176,8 @@ fn test_sdf_rounded_box_grad_zero_radius_vec2f() -> bool {
 fn test_sdf_rounded_box_grad_largest_radius_vec2f() -> vec2<bool> {
     let half_extents = vec2f(2.0, 1.0);
     return vec2(
-        near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(0.5, -0.3), half_extents, 1.0), vec3f(-0.7, 0.0, -1.0), tolerance),
-        near_vec3f(sdf_rounded_box_grad_vec2f(vec2f(1.3, 0.4), half_extents, 1.0), vec3f(-0.5, 0.6, 0.8), tolerance),
+        near_vec3f(sdf_rounded_box_grad_2d(vec2f(0.5, -0.3), half_extents, 1.0), vec3f(-0.7, 0.0, -1.0), tolerance),
+        near_vec3f(sdf_rounded_box_grad_2d(vec2f(1.3, 0.4), half_extents, 1.0), vec3f(-0.5, 0.6, 0.8), tolerance),
     );
 }
 
@@ -187,12 +187,12 @@ fn test_sdf_rounded_box_grad_largest_radius_vec2f() -> vec2<bool> {
 // threshold, it gets the corner direction.
 @expects(vec2f(0.0, 1.0))
 fn test_sdf_rounded_box_grad_below_cutoff_vec2f() -> vec2f {
-    return sdf_rounded_box_grad_vec2f(vec2f(0.00000000000000004, 0.00000000000000005), vec2f(0.00000000000000001), 0.0).yz;
+    return sdf_rounded_box_grad_2d(vec2f(0.00000000000000004, 0.00000000000000005), vec2f(0.00000000000000001), 0.0).yz;
 }
 
 @expects(true)
 fn test_sdf_rounded_box_grad_above_cutoff_vec2f() -> bool {
-    return near_vec2f(sdf_rounded_box_grad_vec2f(vec2f(0.000000000000003, 0.000000000000004), vec2f(0.0), 0.0).yz, vec2f(0.6, 0.8), tolerance);
+    return near_vec2f(sdf_rounded_box_grad_2d(vec2f(0.000000000000003, 0.000000000000004), vec2f(0.0), 0.0).yz, vec2f(0.6, 0.8), tolerance);
 }
 
 // Central differences of a rounded box with half extents (2, 1).
@@ -201,8 +201,8 @@ fn rounded_box_difference_vec2f(p: vec2f, radius: f32) -> vec2f {
     let dx = vec2f(fd_step, 0.0);
     let dy = vec2f(0.0, fd_step);
     return vec2f(
-        sdf_rounded_box_vec2f(p + dx, half_extents, radius) - sdf_rounded_box_vec2f(p - dx, half_extents, radius),
-        sdf_rounded_box_vec2f(p + dy, half_extents, radius) - sdf_rounded_box_vec2f(p - dy, half_extents, radius),
+        sdf_rounded_box_2d(p + dx, half_extents, radius) - sdf_rounded_box_2d(p - dx, half_extents, radius),
+        sdf_rounded_box_2d(p + dy, half_extents, radius) - sdf_rounded_box_2d(p - dy, half_extents, radius),
     ) / (2.0 * fd_step);
 }
 
@@ -215,9 +215,9 @@ fn test_sdf_rounded_box_grad_matches_differences_vec2f() -> vec3<bool> {
     let inside = vec2f(-1.2, 0.1);
     let inside_corner = vec2f(-1.61, 0.73);
     return vec3(
-        near_vec2f(sdf_rounded_box_grad_vec2f(corner, half_extents, 0.25).yz, rounded_box_difference_vec2f(corner, 0.25), difference_tolerance),
-        near_vec2f(sdf_rounded_box_grad_vec2f(inside, half_extents, 0.25).yz, rounded_box_difference_vec2f(inside, 0.25), difference_tolerance),
-        near_vec2f(sdf_rounded_box_grad_vec2f(inside_corner, half_extents, 0.75).yz, rounded_box_difference_vec2f(inside_corner, 0.75), difference_tolerance),
+        near_vec2f(sdf_rounded_box_grad_2d(corner, half_extents, 0.25).yz, rounded_box_difference_vec2f(corner, 0.25), difference_tolerance),
+        near_vec2f(sdf_rounded_box_grad_2d(inside, half_extents, 0.25).yz, rounded_box_difference_vec2f(inside, 0.25), difference_tolerance),
+        near_vec2f(sdf_rounded_box_grad_2d(inside_corner, half_extents, 0.75).yz, rounded_box_difference_vec2f(inside_corner, 0.75), difference_tolerance),
     );
 }
 
@@ -229,8 +229,8 @@ fn test_sdf_rounded_box_grad_matches_differences_vec2f() -> vec3<bool> {
 fn test_sdf_rounded_box_grad_outside_vec3f() -> vec2<bool> {
     let half_extents = vec3f(2.0, 1.0, 1.5);
     return vec2(
-        near_vec4f(sdf_rounded_box_grad_vec3f(vec3f(2.35, 0.2, 2.05), half_extents, 0.25), vec4f(0.75, 0.6, 0.0, 0.8), tolerance),
-        near_vec4f(sdf_rounded_box_grad_vec3f(vec3f(-2.23, 1.35, -1.89), half_extents, 0.25), vec4f(0.75, -0.48, 0.6, -0.64), tolerance),
+        near_vec4f(sdf_rounded_box_grad_3d(vec3f(2.35, 0.2, 2.05), half_extents, 0.25), vec4f(0.75, 0.6, 0.0, 0.8), tolerance),
+        near_vec4f(sdf_rounded_box_grad_3d(vec3f(-2.23, 1.35, -1.89), half_extents, 0.25), vec4f(0.75, -0.48, 0.6, -0.64), tolerance),
     );
 }
 
@@ -241,11 +241,11 @@ fn test_sdf_rounded_box_grad_outside_vec3f() -> vec2<bool> {
 @expects(array<f32, 15>(0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1.0))
 fn test_sdf_rounded_box_grad_faces_vec3f() -> array<f32, 15> {
     let half_extents = vec3f(2.0, 1.0, 1.5);
-    let centre = sdf_rounded_box_grad_vec3f(vec3f(0.0), half_extents, 0.25).yzw;
-    let x_y = sdf_rounded_box_grad_vec3f(vec3f(-1.0, 0.0, 0.0), half_extents, 0.25).yzw;
-    let x_y_z = sdf_rounded_box_grad_vec3f(vec3f(1.0, 0.0, 0.5), half_extents, 0.25).yzw;
-    let y_z = sdf_rounded_box_grad_vec3f(vec3f(0.5, 0.0, 0.5), half_extents, 0.25).yzw;
-    let z = sdf_rounded_box_grad_vec3f(vec3f(0.0, 0.0, -1.0), half_extents, 0.25).yzw;
+    let centre = sdf_rounded_box_grad_3d(vec3f(0.0), half_extents, 0.25).yzw;
+    let x_y = sdf_rounded_box_grad_3d(vec3f(-1.0, 0.0, 0.0), half_extents, 0.25).yzw;
+    let x_y_z = sdf_rounded_box_grad_3d(vec3f(1.0, 0.0, 0.5), half_extents, 0.25).yzw;
+    let y_z = sdf_rounded_box_grad_3d(vec3f(0.5, 0.0, 0.5), half_extents, 0.25).yzw;
+    let z = sdf_rounded_box_grad_3d(vec3f(0.0, 0.0, -1.0), half_extents, 0.25).yzw;
     return array<f32, 15>(
         centre.x, centre.y, centre.z,
         x_y.x, x_y.y, x_y.z,
@@ -261,9 +261,9 @@ fn test_sdf_rounded_box_grad_faces_vec3f() -> array<f32, 15> {
 fn test_sdf_rounded_box_grad_inside_distances_vec3f() -> vec3f {
     let half_extents = vec3f(2.0, 1.0, 1.5);
     return vec3f(
-        sdf_rounded_box_grad_vec3f(vec3f(0.0), half_extents, 0.25).x,
-        sdf_rounded_box_grad_vec3f(vec3f(1.0, 0.0, 0.5), half_extents, 0.25).x,
-        sdf_rounded_box_grad_vec3f(vec3f(0.0, 0.0, -1.0), half_extents, 0.25).x,
+        sdf_rounded_box_grad_3d(vec3f(0.0), half_extents, 0.25).x,
+        sdf_rounded_box_grad_3d(vec3f(1.0, 0.0, 0.5), half_extents, 0.25).x,
+        sdf_rounded_box_grad_3d(vec3f(0.0, 0.0, -1.0), half_extents, 0.25).x,
     );
 }
 
@@ -272,20 +272,20 @@ fn test_sdf_rounded_box_grad_inside_distances_vec3f() -> vec3f {
 // towards the nearest surface point.
 @expects(true)
 fn test_sdf_rounded_box_grad_inside_edge_vec3f() -> bool {
-    return near_vec4f(sdf_rounded_box_grad_vec3f(vec3f(1.61, -0.73, 0.55), vec3f(2.0, 1.0, 1.5), 0.75), vec4f(-0.15, 0.6, -0.8, 0.0), tolerance);
+    return near_vec4f(sdf_rounded_box_grad_3d(vec3f(1.61, -0.73, 0.55), vec3f(2.0, 1.0, 1.5), 0.75), vec4f(-0.15, 0.6, -0.8, 0.0), tolerance);
 }
 
 // With zero radius, beyond a sharp corner.
 @expects(true)
 fn test_sdf_rounded_box_grad_zero_radius_vec3f() -> bool {
-    return near_vec4f(sdf_rounded_box_grad_vec3f(vec3f(4.0, -3.0, 2.5), vec3f(2.0, 1.0, 1.5), 0.0), vec4f(3.0, 2.0 / 3.0, -2.0 / 3.0, 1.0 / 3.0), tolerance);
+    return near_vec4f(sdf_rounded_box_grad_3d(vec3f(4.0, -3.0, 2.5), vec3f(2.0, 1.0, 1.5), 0.0), vec4f(3.0, 2.0 / 3.0, -2.0 / 3.0, 1.0 / 3.0), tolerance);
 }
 
 // With the largest radius the shrunken box is a rectangle in the xz plane.
 // Above it the gradient is the y normal.
 @expects(true)
 fn test_sdf_rounded_box_grad_largest_radius_vec3f() -> bool {
-    return near_vec4f(sdf_rounded_box_grad_vec3f(vec3f(0.5, 0.3, -0.2), vec3f(2.0, 1.0, 1.5), 1.0), vec4f(-0.7, 0.0, 1.0, 0.0), tolerance);
+    return near_vec4f(sdf_rounded_box_grad_3d(vec3f(0.5, 0.3, -0.2), vec3f(2.0, 1.0, 1.5), 1.0), vec4f(-0.7, 0.0, 1.0, 0.0), tolerance);
 }
 
 // Central differences of a rounded box with half extents (2, 1, 1.5).
@@ -295,9 +295,9 @@ fn rounded_box_difference_vec3f(p: vec3f, radius: f32) -> vec3f {
     let dy = vec3f(0.0, fd_step, 0.0);
     let dz = vec3f(0.0, 0.0, fd_step);
     return vec3f(
-        sdf_rounded_box_vec3f(p + dx, half_extents, radius) - sdf_rounded_box_vec3f(p - dx, half_extents, radius),
-        sdf_rounded_box_vec3f(p + dy, half_extents, radius) - sdf_rounded_box_vec3f(p - dy, half_extents, radius),
-        sdf_rounded_box_vec3f(p + dz, half_extents, radius) - sdf_rounded_box_vec3f(p - dz, half_extents, radius),
+        sdf_rounded_box_3d(p + dx, half_extents, radius) - sdf_rounded_box_3d(p - dx, half_extents, radius),
+        sdf_rounded_box_3d(p + dy, half_extents, radius) - sdf_rounded_box_3d(p - dy, half_extents, radius),
+        sdf_rounded_box_3d(p + dz, half_extents, radius) - sdf_rounded_box_3d(p - dz, half_extents, radius),
     ) / (2.0 * fd_step);
 }
 
@@ -310,9 +310,9 @@ fn test_sdf_rounded_box_grad_matches_differences_vec3f() -> vec3<bool> {
     let inside = vec3f(0.3, 0.1, 1.0);
     let inside_edge = vec3f(1.61, -0.73, -0.55);
     return vec3(
-        near_vec3f(sdf_rounded_box_grad_vec3f(edge, half_extents, 0.25).yzw, rounded_box_difference_vec3f(edge, 0.25), difference_tolerance),
-        near_vec3f(sdf_rounded_box_grad_vec3f(inside, half_extents, 0.25).yzw, rounded_box_difference_vec3f(inside, 0.25), difference_tolerance),
-        near_vec3f(sdf_rounded_box_grad_vec3f(inside_edge, half_extents, 0.75).yzw, rounded_box_difference_vec3f(inside_edge, 0.75), difference_tolerance),
+        near_vec3f(sdf_rounded_box_grad_3d(edge, half_extents, 0.25).yzw, rounded_box_difference_vec3f(edge, 0.25), difference_tolerance),
+        near_vec3f(sdf_rounded_box_grad_3d(inside, half_extents, 0.25).yzw, rounded_box_difference_vec3f(inside, 0.25), difference_tolerance),
+        near_vec3f(sdf_rounded_box_grad_3d(inside_edge, half_extents, 0.75).yzw, rounded_box_difference_vec3f(inside_edge, 0.75), difference_tolerance),
     );
 }
 
@@ -325,48 +325,48 @@ fn test_sdf_rounded_box_grad_matches_differences_vec3f() -> vec3<bool> {
 // Outside the blend each union returns the nearer input unchanged; inside it
 // mixes the gradients 1:3 towards the nearer shape.
 @expects(vec3<bool>(true))
-fn test_sdf_smooth_union_grad_vec4f() -> vec3<bool> {
+fn test_sdf_smooth_union_grad_3d() -> vec3<bool> {
     let a = vec4f(0.2, 1.0, 0.0, 0.0);
     let b = vec4f(2.0, 0.0, 1.0, 0.0);
     return vec3(
-        near_vec4f(sdf_smooth_union_grad_vec4f(a, b, 1.0), a, tolerance),
-        near_vec4f(sdf_smooth_union_grad_vec4f(b, a, 1.0), a, tolerance),
-        near_vec4f(sdf_smooth_union_grad_vec4f(vec4f(0.5, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 1.0, 0.0), 1.0), vec4f(-0.0625, 0.25, 0.75, 0.0), tolerance),
+        near_vec4f(sdf_smooth_union_grad_3d(a, b, 1.0), a, tolerance),
+        near_vec4f(sdf_smooth_union_grad_3d(b, a, 1.0), a, tolerance),
+        near_vec4f(sdf_smooth_union_grad_3d(vec4f(0.5, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 1.0, 0.0), 1.0), vec4f(-0.0625, 0.25, 0.75, 0.0), tolerance),
     );
 }
 
 // Equal distances with opposite gradients blend to a zero gradient.
 @expects(vec3<bool>(true))
-fn test_sdf_smooth_union_grad_vec3f() -> vec3<bool> {
+fn test_sdf_smooth_union_grad_2d() -> vec3<bool> {
     let a = vec3f(0.2, 0.6, 0.8);
     let b = vec3f(2.0, 0.0, -1.0);
     return vec3(
-        near_vec3f(sdf_smooth_union_grad_vec3f(a, b, 1.0), a, tolerance),
-        near_vec3f(sdf_smooth_union_grad_vec3f(vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), 1.0), vec3f(-0.0625, 0.25, 0.75), tolerance),
-        near_vec3f(sdf_smooth_union_grad_vec3f(vec3f(0.3, 1.0, 0.0), vec3f(0.3, -1.0, 0.0), 1.0), vec3f(0.05, 0.0, 0.0), tolerance),
+        near_vec3f(sdf_smooth_union_grad_2d(a, b, 1.0), a, tolerance),
+        near_vec3f(sdf_smooth_union_grad_2d(vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), 1.0), vec3f(-0.0625, 0.25, 0.75), tolerance),
+        near_vec3f(sdf_smooth_union_grad_2d(vec3f(0.3, 1.0, 0.0), vec3f(0.3, -1.0, 0.0), 1.0), vec3f(0.05, 0.0, 0.0), tolerance),
     );
 }
 
 // Outside the blend each intersection returns the farther input unchanged;
 // inside it mixes the gradients 3:1 towards the farther shape.
 @expects(vec3<bool>(true))
-fn test_sdf_smooth_intersection_grad_vec4f() -> vec3<bool> {
+fn test_sdf_smooth_intersection_grad_3d() -> vec3<bool> {
     let a = vec4f(0.2, 1.0, 0.0, 0.0);
     let b = vec4f(2.0, 0.0, 1.0, 0.0);
     return vec3(
-        near_vec4f(sdf_smooth_intersection_grad_vec4f(a, b, 1.0), b, tolerance),
-        near_vec4f(sdf_smooth_intersection_grad_vec4f(b, a, 1.0), b, tolerance),
-        near_vec4f(sdf_smooth_intersection_grad_vec4f(vec4f(0.5, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 0.0, 1.0), 1.0), vec4f(0.5625, 0.75, 0.0, 0.25), tolerance),
+        near_vec4f(sdf_smooth_intersection_grad_3d(a, b, 1.0), b, tolerance),
+        near_vec4f(sdf_smooth_intersection_grad_3d(b, a, 1.0), b, tolerance),
+        near_vec4f(sdf_smooth_intersection_grad_3d(vec4f(0.5, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 0.0, 1.0), 1.0), vec4f(0.5625, 0.75, 0.0, 0.25), tolerance),
     );
 }
 
 @expects(vec2<bool>(true))
-fn test_sdf_smooth_intersection_grad_vec3f() -> vec2<bool> {
+fn test_sdf_smooth_intersection_grad_2d() -> vec2<bool> {
     let a = vec3f(0.2, 0.6, 0.8);
     let b = vec3f(2.0, 0.0, -1.0);
     return vec2(
-        near_vec3f(sdf_smooth_intersection_grad_vec3f(a, b, 1.0), b, tolerance),
-        near_vec3f(sdf_smooth_intersection_grad_vec3f(vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), 1.0), vec3f(0.5625, 0.75, 0.25), tolerance),
+        near_vec3f(sdf_smooth_intersection_grad_2d(a, b, 1.0), b, tolerance),
+        near_vec3f(sdf_smooth_intersection_grad_2d(vec3f(0.5, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), 1.0), vec3f(0.5625, 0.75, 0.25), tolerance),
     );
 }
 
@@ -374,22 +374,22 @@ fn test_sdf_smooth_intersection_grad_vec3f() -> vec2<bool> {
 // returns `b` with its distance and gradient negated. In the blend it mixes
 // `a`'s gradient 3:1 with the negated gradient of `b`.
 @expects(vec3<bool>(true))
-fn test_sdf_smooth_subtraction_grad_vec4f() -> vec3<bool> {
+fn test_sdf_smooth_subtraction_grad_3d() -> vec3<bool> {
     let a = vec4f(0.5, 1.0, 0.0, 0.0);
     return vec3(
-        near_vec4f(sdf_smooth_subtraction_grad_vec4f(a, vec4f(3.0, 0.0, 1.0, 0.0), 1.0), a, tolerance),
-        near_vec4f(sdf_smooth_subtraction_grad_vec4f(a, vec4f(-2.0, 0.0, 1.0, 0.0), 1.0), vec4f(2.0, 0.0, -1.0, 0.0), tolerance),
-        near_vec4f(sdf_smooth_subtraction_grad_vec4f(a, vec4f(0.0, 0.0, 1.0, 0.0), 1.0), vec4f(0.5625, 0.75, -0.25, 0.0), tolerance),
+        near_vec4f(sdf_smooth_subtraction_grad_3d(a, vec4f(3.0, 0.0, 1.0, 0.0), 1.0), a, tolerance),
+        near_vec4f(sdf_smooth_subtraction_grad_3d(a, vec4f(-2.0, 0.0, 1.0, 0.0), 1.0), vec4f(2.0, 0.0, -1.0, 0.0), tolerance),
+        near_vec4f(sdf_smooth_subtraction_grad_3d(a, vec4f(0.0, 0.0, 1.0, 0.0), 1.0), vec4f(0.5625, 0.75, -0.25, 0.0), tolerance),
     );
 }
 
 @expects(vec3<bool>(true))
-fn test_sdf_smooth_subtraction_grad_vec3f() -> vec3<bool> {
+fn test_sdf_smooth_subtraction_grad_2d() -> vec3<bool> {
     let a = vec3f(0.5, 0.6, 0.8);
     return vec3(
-        near_vec3f(sdf_smooth_subtraction_grad_vec3f(a, vec3f(3.0, 0.0, 1.0), 1.0), a, tolerance),
-        near_vec3f(sdf_smooth_subtraction_grad_vec3f(a, vec3f(-2.0, 0.0, 1.0), 1.0), vec3f(2.0, 0.0, -1.0), tolerance),
-        near_vec3f(sdf_smooth_subtraction_grad_vec3f(a, vec3f(0.0, 0.0, 1.0), 1.0), vec3f(0.5625, 0.45, 0.35), tolerance),
+        near_vec3f(sdf_smooth_subtraction_grad_2d(a, vec3f(3.0, 0.0, 1.0), 1.0), a, tolerance),
+        near_vec3f(sdf_smooth_subtraction_grad_2d(a, vec3f(-2.0, 0.0, 1.0), 1.0), vec3f(2.0, 0.0, -1.0), tolerance),
+        near_vec3f(sdf_smooth_subtraction_grad_2d(a, vec3f(0.0, 0.0, 1.0), 1.0), vec3f(0.5625, 0.45, 0.35), tolerance),
     );
 }
 
@@ -398,15 +398,15 @@ fn test_sdf_smooth_subtraction_grad_vec3f() -> vec3<bool> {
 
 // A unit circle joined with a circle of radius 0.6 at (1.2, 0), width 0.5.
 fn union_scene(p: vec2f) -> f32 {
-    return sdf_smooth_union_f32(sdf_circle_vec2f(p, 1.0), sdf_circle_vec2f(p - vec2f(1.2, 0.0), 0.6), 0.5);
+    return sdf_smooth_union(sdf_circle(p, 1.0), sdf_circle(p - vec2f(1.2, 0.0), 0.6), 0.5);
 }
 
 fn union_scene_grad(p: vec2f) -> vec3f {
-    return sdf_smooth_union_grad_vec3f(sdf_circle_grad_vec2f(p, 1.0), sdf_circle_grad_vec2f(p - vec2f(1.2, 0.0), 0.6), 0.5);
+    return sdf_smooth_union_grad_2d(sdf_circle_grad(p, 1.0), sdf_circle_grad(p - vec2f(1.2, 0.0), 0.6), 0.5);
 }
 
 @expects(true)
-fn test_sdf_smooth_union_grad_matches_differences_vec3f() -> bool {
+fn test_sdf_smooth_union_grad_matches_differences_2d() -> bool {
     let p = vec2f(0.9, 0.7);
     let dx = vec2f(fd_step, 0.0);
     let dy = vec2f(0.0, fd_step);
@@ -416,13 +416,13 @@ fn test_sdf_smooth_union_grad_matches_differences_vec3f() -> bool {
 
 // A unit sphere intersected with a sphere of radius 0.7 at (0.8, 0.3, 0), width 0.3.
 fn intersection_scene(p: vec3f) -> f32 {
-    return sdf_smooth_intersection_f32(sdf_sphere_vec3f(p, 1.0), sdf_sphere_vec3f(p - vec3f(0.8, 0.3, 0.0), 0.7), 0.3);
+    return sdf_smooth_intersection(sdf_sphere(p, 1.0), sdf_sphere(p - vec3f(0.8, 0.3, 0.0), 0.7), 0.3);
 }
 
 @expects(true)
-fn test_sdf_smooth_intersection_grad_matches_differences_vec4f() -> bool {
+fn test_sdf_smooth_intersection_grad_matches_differences_3d() -> bool {
     let p = vec3f(0.5, 0.6, 0.3);
-    let common_part = sdf_smooth_intersection_grad_vec4f(sdf_sphere_grad_vec3f(p, 1.0), sdf_sphere_grad_vec3f(p - vec3f(0.8, 0.3, 0.0), 0.7), 0.3);
+    let common_part = sdf_smooth_intersection_grad_3d(sdf_sphere_grad(p, 1.0), sdf_sphere_grad(p - vec3f(0.8, 0.3, 0.0), 0.7), 0.3);
     let dx = vec3f(fd_step, 0.0, 0.0);
     let dy = vec3f(0.0, fd_step, 0.0);
     let dz = vec3f(0.0, 0.0, fd_step);
@@ -436,15 +436,15 @@ fn test_sdf_smooth_intersection_grad_matches_differences_vec4f() -> bool {
 
 // A unit sphere with a sphere of radius 0.5 at (1, 0, 0) cut out, width 0.4.
 fn subtraction_scene(p: vec3f) -> f32 {
-    return sdf_smooth_subtraction_f32(sdf_sphere_vec3f(p, 1.0), sdf_sphere_vec3f(p - vec3f(1.0, 0.0, 0.0), 0.5), 0.4);
+    return sdf_smooth_subtraction(sdf_sphere(p, 1.0), sdf_sphere(p - vec3f(1.0, 0.0, 0.0), 0.5), 0.4);
 }
 
 fn subtraction_scene_grad(p: vec3f) -> vec4f {
-    return sdf_smooth_subtraction_grad_vec4f(sdf_sphere_grad_vec3f(p, 1.0), sdf_sphere_grad_vec3f(p - vec3f(1.0, 0.0, 0.0), 0.5), 0.4);
+    return sdf_smooth_subtraction_grad_3d(sdf_sphere_grad(p, 1.0), sdf_sphere_grad(p - vec3f(1.0, 0.0, 0.0), 0.5), 0.4);
 }
 
 @expects(true)
-fn test_sdf_smooth_subtraction_grad_matches_differences_vec4f() -> bool {
+fn test_sdf_smooth_subtraction_grad_matches_differences_3d() -> bool {
     let p = vec3f(0.6, 0.55, 0.1);
     let dx = vec3f(fd_step, 0.0, 0.0);
     let dy = vec3f(0.0, fd_step, 0.0);

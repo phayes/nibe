@@ -13,7 +13,7 @@
 //! This includes coincident corners. Every function applies this rule before
 //! anything else. Near that area, rounding decides which way a triangle counts.
 
-import nibe_gpu::math::vector::cross_vec2f;
+import nibe_gpu::math::vector::cross_2d;
 
 // 2^-63. A computed doubled area below it counts as zero.
 const min_doubled_area = 1.0842021724855044e-19;
@@ -21,7 +21,7 @@ const min_doubled_area = 1.0842021724855044e-19;
 // Returns the computed doubled area of the triangle with edge vectors `ab`
 // and `ac`.
 fn doubled_area_vec2f(ab: vec2f, ac: vec2f) -> f32 {
-    return abs(cross_vec2f(ab, ac));
+    return abs(cross_2d(ab, ac));
 }
 
 // Returns the midpoint of a longest edge of a degenerate triangle, measured
@@ -52,8 +52,8 @@ fn fallback_offset_vec2f(ab: vec2f, ac: vec2f) -> vec2f {
 /// away.
 ///
 /// @family circumcentre
-/// @variant type=vec2f
-@must_use public fn circumcentre_vec2f(a: vec2f, b: vec2f, c: vec2f) -> vec2f {
+/// @variant dim=2d
+@must_use public fn circumcentre_2d(a: vec2f, b: vec2f, c: vec2f) -> vec2f {
     let ab = b - a;
     let ac = c - a;
 
@@ -70,7 +70,7 @@ fn fallback_offset_vec2f(ab: vec2f, ac: vec2f) -> vec2f {
             ac.y * ab_squared - ab.y * ac_squared,
             ab.x * ac_squared - ac.x * ab_squared,
         );
-    return a + numerator / (2.0 * cross_vec2f(ab, ac));
+    return a + numerator / (2.0 * cross_2d(ab, ac));
 }
 
 /// Returns the radius of the circle through the corners `a`, `b` and `c`.
@@ -85,8 +85,8 @@ fn fallback_offset_vec2f(ab: vec2f, ac: vec2f) -> vec2f {
 /// large.
 ///
 /// @family circumradius
-/// @variant type=vec2f
-@must_use public fn circumradius_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32 {
+/// @variant dim=2d
+@must_use public fn circumradius_2d(a: vec2f, b: vec2f, c: vec2f) -> f32 {
     let ab = b - a;
     let ac = c - a;
     let bc = c - b;
@@ -135,8 +135,8 @@ fn fallback_offset_vec3f(ab: vec3f, ac: vec3f) -> vec3f {
 /// away.
 ///
 /// @family circumcentre
-/// @variant type=vec3f
-@must_use public fn circumcentre_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f {
+/// @variant dim=3d
+@must_use public fn circumcentre_3d(a: vec3f, b: vec3f, c: vec3f) -> vec3f {
     let ab = b - a;
     let ac = c - a;
 
@@ -166,8 +166,8 @@ fn fallback_offset_vec3f(ab: vec3f, ac: vec3f) -> vec3f {
 /// large.
 ///
 /// @family circumradius
-/// @variant type=vec3f
-@must_use public fn circumradius_vec3f(a: vec3f, b: vec3f, c: vec3f) -> f32 {
+/// @variant dim=3d
+@must_use public fn circumradius_3d(a: vec3f, b: vec3f, c: vec3f) -> f32 {
     let ab = b - a;
     let ac = c - a;
     let bc = c - b;

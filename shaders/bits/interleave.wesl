@@ -45,6 +45,9 @@ import nibe_gpu::math::integer::wide::U64;
 /// Only even output bits (`0`, `2`, ..., `30`) can be set.
 /// This places the bits at component `x`'s positions in a two-component value,
 /// where `x` owns the least significant bit and `y` owns the next bit.
+///
+/// @family spread_bits
+/// @variant dim=2d
 @must_use public fn spread_bits_2d(value: u32) -> u32 {
     // Discard unused input bits, then shift and mask to leave one zero between bits.
     var bits = value & 0x0000FFFFu;
@@ -65,6 +68,9 @@ import nibe_gpu::math::integer::wide::U64;
 ///
 /// Compacting a value returned by [`spread_bits_2d`] recovers the original low
 /// 16 bits. Spreading a compacted value preserves only the original even bits.
+///
+/// @family compact_bits
+/// @variant dim=2d
 @must_use public fn compact_bits_2d(value: u32) -> u32 {
     // Keep the even input bits, then shift and mask to bring them together.
     var bits = value & 0x55555555u;
@@ -82,6 +88,9 @@ import nibe_gpu::math::integer::wide::U64;
 /// Only output bits `0`, `3`, ..., `27` can be set.
 /// This places the bits at component `x`'s positions in a three-component value,
 /// where `x` owns the least significant bit, followed by `y`, then `z`.
+///
+/// @family spread_bits
+/// @variant dim=3d
 @must_use public fn spread_bits_3d(value: u32) -> u32 {
     // Discard unused input bits, then shift and mask to leave two zeros between bits.
     var bits = value & 0x000003FFu;
@@ -103,6 +112,9 @@ import nibe_gpu::math::integer::wide::U64;
 /// Compacting a value returned by [`spread_bits_3d`] recovers the original low
 /// 10 bits. Spreading a compacted value preserves only the original bits
 /// `0`, `3`, ..., `27`.
+///
+/// @family compact_bits
+/// @variant dim=3d
 @must_use public fn compact_bits_3d(value: u32) -> u32 {
     // Keep input bits `0`, `3`, ..., `27`, then shift and mask to bring them together.
     var bits = value & 0x09249249u;
@@ -122,7 +134,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// Any of the 32 output bits can be set.
 ///
 /// @family interleave
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn interleave_2d(value: vec2u) -> u32 {
     return spread_bits_2d(value.x) | (spread_bits_2d(value.y) << 1u);
 }
@@ -137,7 +149,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// are always zero.
 ///
 /// @family interleave
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn interleave_3d(value: vec3u) -> u32 {
     return spread_bits_3d(value.x) | (spread_bits_3d(value.y) << 1u)
         | (spread_bits_3d(value.z) << 2u);
@@ -156,7 +168,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// recovers `value` unchanged.
 ///
 /// @family deinterleave
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn deinterleave_2d(value: u32) -> vec2u {
     return vec2u(compact_bits_2d(value), compact_bits_2d(value >> 1u));
 }
@@ -174,7 +186,7 @@ import nibe_gpu::math::integer::wide::U64;
 /// recovers only bits `0` to `29` of `value`.
 ///
 /// @family deinterleave
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn deinterleave_3d(value: u32) -> vec3u {
     return vec3u(
             compact_bits_3d(value),
@@ -202,6 +214,9 @@ fn shift_right_64(value: vec2u, amount: u32) -> vec2u {
 ///
 /// Only bits `0`, `2`, ..., `62` can be set. These are the positions used for
 /// `x` by [`interleave_2d_64`]. Use [`compact_bits_2d_64`] to recover `value`.
+///
+/// @family spread_bits_64
+/// @variant dim=2d
 @must_use public fn spread_bits_2d_64(value: u32) -> U64 {
     // Spread each 16-bit half into its own 32-bit word.
     return U64(vec2u(spread_bits_2d(value), spread_bits_2d(value >> 16u)));
@@ -216,6 +231,9 @@ fn shift_right_64(value: vec2u, amount: u32) -> vec2u {
 /// This extracts the `x` component of an [`interleave_2d_64`] result.
 /// It also reverses [`spread_bits_2d_64`], recovering all 32 original
 /// bits.
+///
+/// @family compact_bits_64
+/// @variant dim=2d
 @must_use public fn compact_bits_2d_64(value: U64) -> u32 {
     // Pack 16 even bits from each word, then join the two halves.
     return compact_bits_2d(value.words.x) | (compact_bits_2d(value.words.y) << 16u);
@@ -253,6 +271,9 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// result are used. These are the positions used for `x` by
 /// [`interleave_3d_64`]. Use [`compact_bits_3d_64`] to recover the original
 /// low 21 bits.
+///
+/// @family spread_bits_64
+/// @variant dim=3d
 @must_use public fn spread_bits_3d_64(value: u32) -> U64 {
     return U64(spread_bits_3d_words(value));
 }
@@ -267,6 +288,9 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// This extracts the `x` component of an [`interleave_3d_64`] result.
 /// It also reverses [`spread_bits_3d_64`], recovering the original low
 /// 21 bits.
+///
+/// @family compact_bits_64
+/// @variant dim=3d
 @must_use public fn compact_bits_3d_64(value: U64) -> u32 {
     return compact_bits_3d_words(value.words);
 }
@@ -280,7 +304,7 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// Use [`deinterleave_2d_64`] to recover both original components.
 ///
 /// @family interleave_64
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn interleave_2d_64(value: vec2u) -> U64 {
     // Interleave the low halves into one word and the high halves into another.
     return U64(vec2u(interleave_2d(value), interleave_2d(value >> vec2u(16u))));
@@ -297,7 +321,7 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// Use [`deinterleave_3d_64`] to recover the low 21 bits of each component.
 ///
 /// @family interleave_64
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn interleave_3d_64(value: vec3u) -> U64 {
     let x_bits = spread_bits_3d_words(value.x);
     let y_bits = shift_left_64(spread_bits_3d_words(value.y), 1u);
@@ -317,7 +341,7 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// Calling `interleave_2d_64` on this result recovers `value` unchanged.
 ///
 /// @family deinterleave_64
-/// @variant type=vec2u
+/// @variant dim=2d
 @must_use public fn deinterleave_2d_64(value: U64) -> vec2u {
     // Recover each component's low and high halves from the corresponding words.
     return deinterleave_2d(value.words.x) | (deinterleave_2d(value.words.y) << vec2u(16u));
@@ -336,7 +360,7 @@ fn compact_bits_3d_words(value: vec2u) -> u32 {
 /// bits `0` to `62` of `value`, with bit `63` cleared.
 ///
 /// @family deinterleave_64
-/// @variant type=vec3u
+/// @variant dim=3d
 @must_use public fn deinterleave_3d_64(value: U64) -> vec3u {
     let words = value.words;
     return vec3u(

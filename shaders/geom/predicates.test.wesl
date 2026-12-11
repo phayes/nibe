@@ -4,27 +4,27 @@
 // the documented span, 2^31 - 1 grid steps, and use negative coordinates; their products are
 // near 2^62 (orient2d), 2^124 (incircle) or 2^93 (orient3d) and cancel to small results.
 import nibe_gpu::geom::predicates::{
-    incircle_estimate_vec2f,
-    incircle_grid_i32,
-    orient2d_estimate_vec2f,
-    orient2d_grid_i32,
-    orient3d_estimate_vec3f,
-    orient3d_grid_i32
+    incircle_estimate,
+    incircle_grid,
+    orient2d_estimate,
+    orient2d_grid,
+    orient3d_estimate,
+    orient3d_grid
 };
 
 // The lowest coordinate used by large cases, and the largest span, 2^31 - 1.
 const low = -1073741824i;
 const span = 2147483647i;
 
-// `orient2d_grid_i32`
+// `orient2d_grid`
 
 @expects(vec4i(1i, -1i, 0i, 0i))
 fn test_orient2d_grid_small() -> vec4i {
     return vec4i(
-            orient2d_grid_i32(vec2i(0i, 0i), vec2i(1i, 0i), vec2i(0i, 1i)),
-            orient2d_grid_i32(vec2i(0i, 0i), vec2i(0i, 1i), vec2i(1i, 0i)),
-            orient2d_grid_i32(vec2i(0i, 0i), vec2i(2i, 2i), vec2i(5i, 5i)),
-            orient2d_grid_i32(vec2i(3i, -4i), vec2i(3i, -4i), vec2i(5i, 7i)),
+            orient2d_grid(vec2i(0i, 0i), vec2i(1i, 0i), vec2i(0i, 1i)),
+            orient2d_grid(vec2i(0i, 0i), vec2i(0i, 1i), vec2i(1i, 0i)),
+            orient2d_grid(vec2i(0i, 0i), vec2i(2i, 2i), vec2i(5i, 5i)),
+            orient2d_grid(vec2i(3i, -4i), vec2i(3i, -4i), vec2i(5i, 7i)),
         );
 }
 
@@ -37,13 +37,13 @@ fn test_orient2d_grid_large_near_collinear() -> vec3i {
     let b = a + vec2i(span, span - 1i);
     let c = a + vec2i(span - 1i, span - 2i);
     return vec3i(
-            orient2d_grid_i32(a, b, c),
-            orient2d_grid_i32(a, c, b),
-            orient2d_grid_i32(a, a + vec2i(span), a + vec2i(span - 1i)),
+            orient2d_grid(a, b, c),
+            orient2d_grid(a, c, b),
+            orient2d_grid(a, a + vec2i(span), a + vec2i(span - 1i)),
         );
 }
 
-// `incircle_grid_i32`
+// `incircle_grid`
 
 // The circle through `(1, 0)`, `(0, 1)` and `(-1, 0)` is the unit circle. Lanes: the centre,
 // a point on the circle, and a point outside; then the same with clockwise corners.
@@ -53,14 +53,14 @@ fn test_incircle_grid_unit_circle() -> vec2<bool> {
     let b = vec2i(0i, 1i);
     let c = vec2i(-1i, 0i);
     let ccw = vec3i(
-            incircle_grid_i32(a, b, c, vec2i(0i, 0i)),
-            incircle_grid_i32(a, b, c, vec2i(0i, -1i)),
-            incircle_grid_i32(a, b, c, vec2i(2i, 0i)),
+            incircle_grid(a, b, c, vec2i(0i, 0i)),
+            incircle_grid(a, b, c, vec2i(0i, -1i)),
+            incircle_grid(a, b, c, vec2i(2i, 0i)),
         );
     let cw = vec3i(
-            incircle_grid_i32(a, c, b, vec2i(0i, 0i)),
-            incircle_grid_i32(a, c, b, vec2i(0i, -1i)),
-            incircle_grid_i32(a, c, b, vec2i(2i, 0i)),
+            incircle_grid(a, c, b, vec2i(0i, 0i)),
+            incircle_grid(a, c, b, vec2i(0i, -1i)),
+            incircle_grid(a, c, b, vec2i(2i, 0i)),
         );
     return vec2(all(ccw == vec3i(1i, 0i, -1i)), all(cw == vec3i(-1i, 0i, 1i)));
 }
@@ -73,9 +73,9 @@ fn test_incircle_grid_large_cocircular() -> vec3i {
     let b = vec2i(low + span - 1i, low + 1i);
     let c = vec2i(low + span - 1i, low + span - 1i);
     return vec3i(
-            incircle_grid_i32(a, b, c, vec2i(low + 1i, low + span - 1i)),
-            incircle_grid_i32(a, b, c, vec2i(low, low + span - 1i)),
-            incircle_grid_i32(a, b, c, vec2i(low + 2i, low + span - 1i)),
+            incircle_grid(a, b, c, vec2i(low + 1i, low + span - 1i)),
+            incircle_grid(a, b, c, vec2i(low, low + span - 1i)),
+            incircle_grid(a, b, c, vec2i(low + 2i, low + span - 1i)),
         );
 }
 
@@ -87,7 +87,7 @@ fn test_incircle_grid_large_determinant() -> vec2i {
     let b = vec2i(low, low + span);
     let c = vec2i(low + span / 2i);
     let d = vec2i(low + span, low);
-    return vec2i(incircle_grid_i32(a, b, c, d), incircle_grid_i32(a, c, b, d));
+    return vec2i(incircle_grid(a, b, c, d), incircle_grid(a, c, b, d));
 }
 
 // Lanes: `d` on the line through collinear `a`, `b`, `c`; `a` and `b` coincide; `d` off the
@@ -95,13 +95,13 @@ fn test_incircle_grid_large_determinant() -> vec2i {
 @expects(vec3i(0i, 0i, 1i))
 fn test_incircle_grid_degenerate() -> vec3i {
     return vec3i(
-            incircle_grid_i32(vec2i(0i, 0i), vec2i(1i, 1i), vec2i(3i, 3i), vec2i(7i, 7i)),
-            incircle_grid_i32(vec2i(0i, 0i), vec2i(0i, 0i), vec2i(3i, 1i), vec2i(7i, 2i)),
-            incircle_grid_i32(vec2i(0i, 0i), vec2i(1i, 0i), vec2i(2i, 0i), vec2i(0i, 1i)),
+            incircle_grid(vec2i(0i, 0i), vec2i(1i, 1i), vec2i(3i, 3i), vec2i(7i, 7i)),
+            incircle_grid(vec2i(0i, 0i), vec2i(0i, 0i), vec2i(3i, 1i), vec2i(7i, 2i)),
+            incircle_grid(vec2i(0i, 0i), vec2i(1i, 0i), vec2i(2i, 0i), vec2i(0i, 1i)),
         );
 }
 
-// `orient3d_grid_i32`
+// `orient3d_grid`
 
 // Lanes: `d` above, below and on the plane z = 0 through counter-clockwise `a`, `b`, `c`.
 @expects(vec3i(1i, -1i, 0i))
@@ -110,9 +110,9 @@ fn test_orient3d_grid_small() -> vec3i {
     let b = vec3i(1i, 0i, 0i);
     let c = vec3i(0i, 1i, 0i);
     return vec3i(
-            orient3d_grid_i32(a, b, c, vec3i(0i, 0i, 1i)),
-            orient3d_grid_i32(a, b, c, vec3i(0i, 0i, -1i)),
-            orient3d_grid_i32(a, b, c, vec3i(1i, 1i, 0i)),
+            orient3d_grid(a, b, c, vec3i(0i, 0i, 1i)),
+            orient3d_grid(a, b, c, vec3i(0i, 0i, -1i)),
+            orient3d_grid(a, b, c, vec3i(1i, 1i, 0i)),
         );
 }
 
@@ -124,9 +124,9 @@ fn test_orient3d_grid_large_near_coplanar() -> vec3i {
     let b = a + vec3i(span, span - 1i, span - 2i);
     let c = a + vec3i(span - 1i, span - 2i, span - 3i);
     return vec3i(
-            orient3d_grid_i32(a, b, c, a + vec3i(span, span - 1i, span - 3i)),
-            orient3d_grid_i32(a, b, c, a + vec3i(span, span - 1i, span - 2i)),
-            orient3d_grid_i32(a, b, c, a + vec3i(span, span - 1i, span - 1i)),
+            orient3d_grid(a, b, c, a + vec3i(span, span - 1i, span - 3i)),
+            orient3d_grid(a, b, c, a + vec3i(span, span - 1i, span - 2i)),
+            orient3d_grid(a, b, c, a + vec3i(span, span - 1i, span - 1i)),
         );
 }
 
@@ -137,7 +137,7 @@ fn test_orient3d_grid_large_determinant() -> vec2i {
     let x = a + vec3i(span, 0i, 0i);
     let y = a + vec3i(0i, span, 0i);
     let z = a + vec3i(0i, 0i, span);
-    return vec2i(orient3d_grid_i32(a, x, y, z), orient3d_grid_i32(a, y, x, z));
+    return vec2i(orient3d_grid(a, x, y, z), orient3d_grid(a, y, x, z));
 }
 
 // Estimates. Small integer inputs keep every intermediate exact, so the results are exact.
@@ -145,8 +145,8 @@ fn test_orient3d_grid_large_determinant() -> vec2i {
 @expects(vec2f(6.0, -12.0))
 fn test_orient2d_estimate() -> vec2f {
     return vec2f(
-            orient2d_estimate_vec2f(vec2f(0.0), vec2f(2.0, 0.0), vec2f(0.0, 3.0)),
-            orient2d_estimate_vec2f(vec2f(1.0), vec2f(1.0, 5.0), vec2f(4.0, 1.0)),
+            orient2d_estimate(vec2f(0.0), vec2f(2.0, 0.0), vec2f(0.0, 3.0)),
+            orient2d_estimate(vec2f(1.0), vec2f(1.0, 5.0), vec2f(4.0, 1.0)),
         );
 }
 
@@ -158,9 +158,9 @@ fn test_incircle_estimate() -> vec3f {
     let b = vec2f(0.0, 1.0);
     let c = vec2f(-1.0, 0.0);
     return vec3f(
-            incircle_estimate_vec2f(a, b, c, vec2f(0.0)),
-            incircle_estimate_vec2f(a, b, c, vec2f(0.0, -1.0)),
-            incircle_estimate_vec2f(a, b, c, vec2f(2.0, 0.0)),
+            incircle_estimate(a, b, c, vec2f(0.0)),
+            incircle_estimate(a, b, c, vec2f(0.0, -1.0)),
+            incircle_estimate(a, b, c, vec2f(2.0, 0.0)),
         );
 }
 
@@ -171,5 +171,5 @@ fn test_orient3d_estimate() -> vec2f {
     let b = a + vec3f(2.0, 0.0, 0.0);
     let c = a + vec3f(0.0, 3.0, 0.0);
     let d = a + vec3f(1.0, 1.0, 4.0);
-    return vec2f(orient3d_estimate_vec3f(a, b, c, d), orient3d_estimate_vec3f(a, c, b, d));
+    return vec2f(orient3d_estimate(a, b, c, d), orient3d_estimate(a, c, b, d));
 }

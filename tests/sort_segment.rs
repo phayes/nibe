@@ -1,4 +1,4 @@
-//! GPU tests for `collectives::sort::sort_segment_u32` that the shader-test
+//! GPU tests for `collectives::sort::sort_segment` that the shader-test
 //! harness can't express: many workgroups sorting rows of mixed lengths in one
 //! dispatch, with random keys checked against a CPU sort. Run through the
 //! `tests/shaders/sort_segment.wesl` fixture. Run-boundary lengths, duplicates

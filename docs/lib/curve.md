@@ -1249,11 +1249,11 @@ same direction, with the same control points in the same order. Where one
 runs along it in reverse, the points match only to within rounding.
 
 ```wesl
-import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal_vec3f, bicubic_bezier_patch_point_vec3f};
+import nibe_gpu::curve::bezier_patch::{BicubicBezierPatch_vec3f, bicubic_bezier_patch_normal, bicubic_bezier_patch_point_vec3f};
 
 // Moves the point of `surface` at `uv` outward by `offset` along its normal.
 fn displaced(surface: BicubicBezierPatch_vec3f, uv: vec2f, offset: f32) -> vec3f {
-    return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal_vec3f(surface, uv);
+    return bicubic_bezier_patch_point_vec3f(surface, uv) + offset * bicubic_bezier_patch_normal(surface, uv);
 }
 ```
 
@@ -1714,11 +1714,11 @@ public fn bicubic_bezier_patch_derivative_v_vec4f(surface: BicubicBezierPatch_ve
 
 </div>
 
-<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_normal"></div>
+<div id="curve-bezier_patch--fn-bicubic_bezier_patch_normal"></div>
 
 ### bicubic_bezier_patch_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1302" title="View the first implementation of bicubic_bezier_patch_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1296" title="View the first implementation of bicubic_bezier_patch_normal on GitHub">Source</a></p>
 
 Returns the unit normal of `surface` at `uv`.
 
@@ -1759,17 +1759,17 @@ A nonzero result has length within a few ULP of 1.
 Requires `uv` in the unit square: both components from 0 to 1. Outside it
 the polynomial is extrapolated, with no accuracy bound.
 
-<div class="nibe-variants" data-family="bicubic_bezier_patch_normal" data-axes="type">
+<div class="nibe-variants" data-family="bicubic_bezier_patch_normal" data-axes="">
 
-<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal">
 
-#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f`
+#### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1302" title="View bicubic_bezier_patch_normal_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1296" title="View bicubic_bezier_patch_normal on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn bicubic_bezier_patch_normal_vec3f(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f
+public fn bicubic_bezier_patch_normal(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> vec3f
 ```
 
 </div>
@@ -2203,11 +2203,11 @@ public fn bilinear_patch_derivative_v_vec4f(surface: BilinearPatch_vec4f, uv: ve
 
 </div>
 
-<div id="curve-bezier_patch--fn-family-bilinear_patch_normal"></div>
+<div id="curve-bezier_patch--fn-bilinear_patch_normal"></div>
 
 ### bilinear_patch_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1254" title="View the first implementation of bilinear_patch_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1251" title="View the first implementation of bilinear_patch_normal on GitHub">Source</a></p>
 
 Returns the unit normal of `surface` at `uv`.
 
@@ -2249,17 +2249,17 @@ A nonzero result has length within a few ULP of 1.
 Requires `uv` in the unit square: both components from 0 to 1. Outside it
 the polynomial is extrapolated, with no accuracy bound.
 
-<div class="nibe-variants" data-family="bilinear_patch_normal" data-axes="type">
+<div class="nibe-variants" data-family="bilinear_patch_normal" data-axes="">
 
-<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_normal">
 
-#### `nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f`
+#### `nibe_gpu::curve::bezier_patch::bilinear_patch_normal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1254" title="View bilinear_patch_normal_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L1251" title="View bilinear_patch_normal on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f
+public fn bilinear_patch_normal(surface: BilinearPatch_vec3f, uv: vec2f) -> vec3f
 ```
 
 </div>

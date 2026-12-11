@@ -1,5 +1,5 @@
 // Generated from src/shaders/encoding/rgb10a2unorm.test.wesl.j2. Do not edit.
-import nibe_gpu::encoding::texture_format::{pack_rgb10a2unorm_vec4f, unpack_rgb10a2unorm_vec4f};
+import nibe_gpu::encoding::texture_format::{pack_rgb10a2unorm, unpack_rgb10a2unorm};
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec4f};
 
 // Returns whether `value` is between `low` and `high`, inclusive. It compares
@@ -31,10 +31,10 @@ fn near_vec4f(value: vec4f, expected: vec4f, tolerance: f32) -> bool {
 @expects(vec4u(0x3FFu, 0xFFC00u, 0x3FF00000u, 0xC0000000u))
 fn test_pack_rgb10a2unorm_channels() -> vec4u {
     return vec4u(
-            pack_rgb10a2unorm_vec4f(vec4f(1.0, 0.0, 0.0, 0.0)),
-            pack_rgb10a2unorm_vec4f(vec4f(0.0, 1.0, 0.0, 0.0)),
-            pack_rgb10a2unorm_vec4f(vec4f(0.0, 0.0, 1.0, 0.0)),
-            pack_rgb10a2unorm_vec4f(vec4f(0.0, 0.0, 0.0, 1.0)),
+            pack_rgb10a2unorm(vec4f(1.0, 0.0, 0.0, 0.0)),
+            pack_rgb10a2unorm(vec4f(0.0, 1.0, 0.0, 0.0)),
+            pack_rgb10a2unorm(vec4f(0.0, 0.0, 1.0, 0.0)),
+            pack_rgb10a2unorm(vec4f(0.0, 0.0, 0.0, 1.0)),
         );
 }
 
@@ -45,24 +45,24 @@ fn test_pack_rgb10a2unorm_channels() -> vec4u {
 @expects(vec3u(0xE00003FFu, 0xA00FFC00u, 0x40000000u))
 fn test_pack_rgb10a2unorm_rounding() -> vec3u {
     return vec3u(
-            pack_rgb10a2unorm_vec4f(vec4f(1.0, 0.0, 0.5, 1.0)),
-            pack_rgb10a2unorm_vec4f(vec4f(-1.0, 2.0, 0.5, 0.5)),
-            pack_rgb10a2unorm_vec4f(vec4f(0.0, 0.0, 0.0, 1.0 / 3.0)),
+            pack_rgb10a2unorm(vec4f(1.0, 0.0, 0.5, 1.0)),
+            pack_rgb10a2unorm(vec4f(-1.0, 2.0, 0.5, 0.5)),
+            pack_rgb10a2unorm(vec4f(0.0, 0.0, 0.0, 1.0 / 3.0)),
         );
 }
 
 @expects(vec4<bool>(true))
 fn test_unpack_rgb10a2unorm_words() -> vec4<bool> {
     return vec4(
-            all(unpack_rgb10a2unorm_vec4f(0u) == vec4f(0.0)),
-            all(unpack_rgb10a2unorm_vec4f(0xFFFFFFFFu) == vec4f(1.0)),
+            all(unpack_rgb10a2unorm(0u) == vec4f(0.0)),
+            all(unpack_rgb10a2unorm(0xFFFFFFFFu) == vec4f(1.0)),
             near_vec4f(
-                unpack_rgb10a2unorm_vec4f(0xE00003FFu),
+                unpack_rgb10a2unorm(0xE00003FFu),
                 vec4f(1.0, 0.0, 0.50048876, 1.0),
                 0.0000003,
             ),
             near_vec4f(
-                unpack_rgb10a2unorm_vec4f(0x40000801u),
+                unpack_rgb10a2unorm(0x40000801u),
                 vec4f(0.00097751711, 0.0019550342, 0.0, 0.33333334),
                 0.0000003,
             ),
@@ -77,11 +77,7 @@ fn test_rgb10a2unorm_round_trip() -> u32 {
     for(var code = 0u; code < 1024u; code++) {
         let word = code | ((1023u - code) << 10u) | (((code * 7u) % 1024u) << 20u)
             | ((code & 3u) << 30u);
-        mismatches += select(
-                0u,
-                1u,
-                pack_rgb10a2unorm_vec4f(unpack_rgb10a2unorm_vec4f(word)) != word,
-            );
+        mismatches += select(0u, 1u, pack_rgb10a2unorm(unpack_rgb10a2unorm(word)) != word);
     }
     return mismatches;
 }

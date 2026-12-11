@@ -3,7 +3,7 @@
 {% for t in types(kind="integer") if t.lanes > 1 %}
 import nibe_gpu::math::integer::order::cmp_lexicographic_{{ t.name }};
 {% endfor %}
-import nibe_gpu::hash::integer::hash_combine_xor_u32;
+import nibe_gpu::hash::integer::hash_combine_xor;
 {% for t in types(kind="integer") if t.lanes > 1 %}
 {% set n = t.lanes %}
 
@@ -54,8 +54,8 @@ fn test_cmp_lexicographic_signed_vec2i() -> vec2i {
 // a direct comparison that gives priority to `x`, then `y`, then `z`.
 @expects(vec2<bool>(true))
 fn test_cmp_lexicographic_properties_vec3i(lane: u32) -> vec2<bool> {
-    let a = vec3i(vec3u(hash_combine_xor_u32(1u, lane), hash_combine_xor_u32(2u, lane), hash_combine_xor_u32(3u, lane)) & vec3u(3u));
-    let b = vec3i(vec3u(hash_combine_xor_u32(4u, lane), hash_combine_xor_u32(5u, lane), hash_combine_xor_u32(6u, lane)) & vec3u(3u));
+    let a = vec3i(vec3u(hash_combine_xor(1u, lane), hash_combine_xor(2u, lane), hash_combine_xor(3u, lane)) & vec3u(3u));
+    let b = vec3i(vec3u(hash_combine_xor(4u, lane), hash_combine_xor(5u, lane), hash_combine_xor(6u, lane)) & vec3u(3u));
     let order = cmp_lexicographic_vec3i(a, b);
     var expected = sign(a.z - b.z);
     if (a.y != b.y) {

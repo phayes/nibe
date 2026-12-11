@@ -1,15 +1,11 @@
 // Generated from src/shaders/geom/triangle.test.wesl.j2. Do not edit.
-import nibe_gpu::geom::triangle::triangle_centroid_vec2f;
+import nibe_gpu::geom::triangle::triangle_centroid_2d;
 import nibe_gpu::math::float::comparison::approx_eq_abs_vec2f;
 
-import nibe_gpu::geom::triangle::triangle_centroid_vec3f;
+import nibe_gpu::geom::triangle::triangle_centroid_3d;
 import nibe_gpu::math::float::comparison::approx_eq_abs_vec3f;
 
-import nibe_gpu::geom::triangle::{
-    triangle_area_vec3f,
-    triangle_area_vector_vec3f,
-    triangle_normal_vec3f
-};
+import nibe_gpu::geom::triangle::{triangle_area_3d, triangle_area_vector, triangle_normal};
 import nibe_gpu::math::float::comparison::approx_eq_rel_f32;
 
 // Unit normals lie in [-1, 1]. Their error is at most 2 ULP from `inverseSqrt`
@@ -61,13 +57,13 @@ fn test_triangle_centroid_mean_vec2f() -> bool {
     let a = vec2f(3.0, 6.0);
     let b = vec2f(6.0, -3.0);
     let c = vec2f(-3.0, 9.0);
-    return approx_eq_abs_vec2f(triangle_centroid_vec2f(a, b, c), vec2f(2.0, 4.0), centroid_tol);
+    return approx_eq_abs_vec2f(triangle_centroid_2d(a, b, c), vec2f(2.0, 4.0), centroid_tol);
 }
 
 @expects(true)
 fn test_triangle_centroid_coincident_vec2f() -> bool {
     let p = vec2f(-7.5, 0.25);
-    return approx_eq_abs_vec2f(triangle_centroid_vec2f(p, p, p), p, centroid_tol);
+    return approx_eq_abs_vec2f(triangle_centroid_2d(p, p, p), p, centroid_tol);
 }
 
 @expects(true)
@@ -76,7 +72,7 @@ fn test_triangle_centroid_no_overflow_vec2f() -> bool {
     // to infinity: 3 * 2^127 exceeds the `f32` maximum. The tolerance is about
     // 2^110, a few ULP of 2^127.
     let p = vec2f(1.7014118346046923e38, -1.7014118346046923e38);
-    let centroid = triangle_centroid_vec2f(p, p, p);
+    let centroid = triangle_centroid_2d(p, p, p);
     return approx_eq_abs_vec2f(centroid, p, 1.0e33);
 }
 
@@ -86,17 +82,13 @@ fn test_triangle_centroid_mean_vec3f() -> bool {
     let a = vec3f(3.0, 6.0, -9.0);
     let b = vec3f(6.0, -3.0, 12.0);
     let c = vec3f(-3.0, 9.0, 27.0);
-    return approx_eq_abs_vec3f(
-            triangle_centroid_vec3f(a, b, c),
-            vec3f(2.0, 4.0, 10.0),
-            centroid_tol,
-        );
+    return approx_eq_abs_vec3f(triangle_centroid_3d(a, b, c), vec3f(2.0, 4.0, 10.0), centroid_tol);
 }
 
 @expects(true)
 fn test_triangle_centroid_coincident_vec3f() -> bool {
     let p = vec3f(-7.5, 0.25, 96.0);
-    return approx_eq_abs_vec3f(triangle_centroid_vec3f(p, p, p), p, centroid_tol);
+    return approx_eq_abs_vec3f(triangle_centroid_3d(p, p, p), p, centroid_tol);
 }
 
 @expects(true)
@@ -105,7 +97,7 @@ fn test_triangle_centroid_no_overflow_vec3f() -> bool {
     // to infinity: 3 * 2^127 exceeds the `f32` maximum. The tolerance is about
     // 2^110, a few ULP of 2^127.
     let p = vec3f(1.7014118346046923e38, -1.7014118346046923e38, 1.7014118346046923e38);
-    let centroid = triangle_centroid_vec3f(p, p, p);
+    let centroid = triangle_centroid_3d(p, p, p);
     return approx_eq_abs_vec3f(centroid, p, 1.0e33);
 }
 
@@ -113,37 +105,37 @@ fn test_triangle_centroid_no_overflow_vec3f() -> bool {
 
 @expects(vec3f(0.0, 0.0, 12.0))
 fn test_triangle_area_vector_right_vec3f() -> vec3f {
-    return triangle_area_vector_vec3f(right_a, right_b, right_c);
+    return triangle_area_vector(right_a, right_b, right_c);
 }
 
 @expects(vec3f(26.0, -39.0, 78.0))
 fn test_triangle_area_vector_tilted_vec3f() -> vec3f {
-    return triangle_area_vector_vec3f(tilted_a, tilted_b, tilted_c);
+    return triangle_area_vector(tilted_a, tilted_b, tilted_c);
 }
 
 @expects(vec3f(0.0, 0.0, -12.0))
 fn test_triangle_area_vector_clockwise_vec3f() -> vec3f {
     // Swapping two corners reverses the orientation.
-    return triangle_area_vector_vec3f(right_a, right_c, right_b);
+    return triangle_area_vector(right_a, right_c, right_b);
 }
 
 @expects(vec3f(26.0, -39.0, 78.0))
 fn test_triangle_area_vector_rotated_corners_vec3f() -> vec3f {
     // Starting from another corner keeps the orientation.
-    return triangle_area_vector_vec3f(tilted_b, tilted_c, tilted_a);
+    return triangle_area_vector(tilted_b, tilted_c, tilted_a);
 }
 
 @expects(vec3f(0.0, 0.0, 13835058055282163712.0))
 fn test_triangle_area_vector_large_vec3f() -> vec3f {
-    return triangle_area_vector_vec3f(big_a, big_b, big_c);
+    return triangle_area_vector(big_a, big_b, big_c);
 }
 
 @expects(vec3<bool>(true))
 fn test_triangle_area_vector_degenerate_vec3f() -> vec3<bool> {
     return vec3(
-            all(triangle_area_vector_vec3f(line_a, line_b, line_c) == vec3f(0.0)),
-            all(triangle_area_vector_vec3f(right_a, right_a, right_c) == vec3f(0.0)),
-            all(triangle_area_vector_vec3f(right_b, right_b, right_b) == vec3f(0.0)),
+            all(triangle_area_vector(line_a, line_b, line_c) == vec3f(0.0)),
+            all(triangle_area_vector(right_a, right_a, right_c) == vec3f(0.0)),
+            all(triangle_area_vector(right_b, right_b, right_b) == vec3f(0.0)),
         );
 }
 
@@ -153,12 +145,12 @@ fn test_triangle_area_vector_degenerate_vec3f() -> vec3<bool> {
 fn test_triangle_normal_right_vec3f() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec3f(
-                triangle_normal_vec3f(right_a, right_b, right_c),
+                triangle_normal(right_a, right_b, right_c),
                 vec3f(0.0, 0.0, 1.0),
                 unit_tol,
             ),
             approx_eq_abs_vec3f(
-                triangle_normal_vec3f(right_a, right_c, right_b),
+                triangle_normal(right_a, right_c, right_b),
                 vec3f(0.0, 0.0, -1.0),
                 unit_tol,
             ),
@@ -170,23 +162,15 @@ fn test_triangle_normal_tilted_vec3f() -> vec2<bool> {
     // (2, -3, 6) / 7, and its negation for the swapped corners.
     let unit = vec3f(0.2857142857142857, -0.42857142857142855, 0.8571428571428571);
     return vec2(
-            approx_eq_abs_vec3f(
-                triangle_normal_vec3f(tilted_a, tilted_b, tilted_c),
-                unit,
-                unit_tol,
-            ),
-            approx_eq_abs_vec3f(
-                triangle_normal_vec3f(tilted_a, tilted_c, tilted_b),
-                -unit,
-                unit_tol,
-            ),
+            approx_eq_abs_vec3f(triangle_normal(tilted_a, tilted_b, tilted_c), unit, unit_tol),
+            approx_eq_abs_vec3f(triangle_normal(tilted_a, tilted_c, tilted_b), -unit, unit_tol),
         );
 }
 
 @expects(true)
 fn test_triangle_normal_large_vec3f() -> bool {
     return approx_eq_abs_vec3f(
-            triangle_normal_vec3f(big_a, big_b, big_c),
+            triangle_normal(big_a, big_b, big_c),
             vec3f(0.0, 0.0, 1.0),
             unit_tol,
         );
@@ -204,21 +188,17 @@ fn test_triangle_normal_tiny_vec3f() -> vec2<bool> {
     let at_cutoff = vec3f(0.0, 1.4901161193847656e-8, 0.0);
     let below_cutoff = vec3f(0.0, 1.4901159417490817e-8, 0.0);
     return vec2(
-            approx_eq_abs_vec3f(
-                triangle_normal_vec3f(o, x, at_cutoff),
-                vec3f(0.0, 0.0, 1.0),
-                unit_tol,
-            ),
-            all(triangle_normal_vec3f(o, x, below_cutoff) == vec3f(0.0)),
+            approx_eq_abs_vec3f(triangle_normal(o, x, at_cutoff), vec3f(0.0, 0.0, 1.0), unit_tol),
+            all(triangle_normal(o, x, below_cutoff) == vec3f(0.0)),
         );
 }
 
 @expects(vec3<bool>(true))
 fn test_triangle_normal_degenerate_vec3f() -> vec3<bool> {
     return vec3(
-            all(triangle_normal_vec3f(line_a, line_b, line_c) == vec3f(0.0)),
-            all(triangle_normal_vec3f(right_a, right_a, right_c) == vec3f(0.0)),
-            all(triangle_normal_vec3f(right_b, right_b, right_b) == vec3f(0.0)),
+            all(triangle_normal(line_a, line_b, line_c) == vec3f(0.0)),
+            all(triangle_normal(right_a, right_a, right_c) == vec3f(0.0)),
+            all(triangle_normal(right_b, right_b, right_b) == vec3f(0.0)),
         );
 }
 
@@ -228,22 +208,22 @@ fn test_triangle_normal_degenerate_vec3f() -> vec3<bool> {
 fn test_triangle_area_right_vec3f() -> vec3<bool> {
     // Never negative, whatever the corner order.
     return vec3(
-            approx_eq_rel_f32(triangle_area_vec3f(right_a, right_b, right_c), 6.0, area_tol),
-            approx_eq_rel_f32(triangle_area_vec3f(right_a, right_c, right_b), 6.0, area_tol),
-            approx_eq_rel_f32(triangle_area_vec3f(right_c, right_b, right_a), 6.0, area_tol),
+            approx_eq_rel_f32(triangle_area_3d(right_a, right_b, right_c), 6.0, area_tol),
+            approx_eq_rel_f32(triangle_area_3d(right_a, right_c, right_b), 6.0, area_tol),
+            approx_eq_rel_f32(triangle_area_3d(right_c, right_b, right_a), 6.0, area_tol),
         );
 }
 
 @expects(true)
 fn test_triangle_area_tilted_vec3f() -> bool {
-    return approx_eq_rel_f32(triangle_area_vec3f(tilted_a, tilted_b, tilted_c), 45.5, area_tol);
+    return approx_eq_rel_f32(triangle_area_3d(tilted_a, tilted_b, tilted_c), 45.5, area_tol);
 }
 
 @expects(true)
 fn test_triangle_area_large_vec3f() -> bool {
     // 6 * 2^60.
     return approx_eq_rel_f32(
-            triangle_area_vec3f(big_a, big_b, big_c),
+            triangle_area_3d(big_a, big_b, big_c),
             6917529027641081856.0,
             area_tol,
         );
@@ -256,14 +236,14 @@ fn test_triangle_area_tiny_vec3f() -> bool {
     let o = vec3f(0.0);
     let x = vec3f(2.9802322387695312e-8, 0.0, 0.0);
     let y = vec3f(0.0, 2.9802322387695312e-8, 0.0);
-    return approx_eq_rel_f32(triangle_area_vec3f(o, x, y), 4.440892098500626e-16, area_tol);
+    return approx_eq_rel_f32(triangle_area_3d(o, x, y), 4.440892098500626e-16, area_tol);
 }
 
 @expects(vec3f(0.0))
 fn test_triangle_area_degenerate_vec3f() -> vec3f {
     return vec3f(
-            triangle_area_vec3f(line_a, line_b, line_c),
-            triangle_area_vec3f(right_a, right_a, right_c),
-            triangle_area_vec3f(right_b, right_b, right_b),
+            triangle_area_3d(line_a, line_b, line_c),
+            triangle_area_3d(right_a, right_a, right_c),
+            triangle_area_3d(right_b, right_b, right_b),
         );
 }

@@ -16,15 +16,15 @@ with [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) from
 [`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode).
 
 Brightness here means relative luminance, as
-[`luminance`](colour.md#colour-luminance--fn-family-luminance) from
+[`luminance`](colour.md#colour-luminance--fn-luminance) from
 `colour::luminance` measures it. Results are not clamped: they can exceed
 `1`. Apply `saturate` or your own limit when you need one.
 
-<div id="colour-adjust--fn-family-band_lighting"></div>
+<div id="colour-adjust--fn-band_lighting"></div>
 
 ### band_lighting
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L141" title="View the first implementation of band_lighting on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L129" title="View the first implementation of band_lighting on GitHub">Source</a></p>
 
 Returns `base` scaled by the light level of `lit`, rounded to the nearest
 multiple of `1 / steps`, for flat toon shading.
@@ -38,7 +38,7 @@ and so on above `1`. It rounds to the nearest band. A
 level halfway between two bands rounds up, though one within rounding
 error of a halfway point may round either way.
 
-Requires [`luminance(base)`](colour.md#colour-luminance--fn-family-luminance) to be
+Requires [`luminance(base)`](colour.md#colour-luminance--fn-luminance) to be
 positive, nonnegative components in `lit`, and a positive `steps`. `steps`
 need not be a whole number. The light level times `steps`, and the result,
 must be within the finite `f32` range. A bright `lit` on a very dark
@@ -48,28 +48,28 @@ Apart from the choice of level, each component of the result whose
 magnitude is at least $`2^{-126}`$ (a normal `f32`) has a relative error of at
 most `1e-6`.
 
-<div class="nibe-variants" data-family="band_lighting" data-axes="type">
+<div class="nibe-variants" data-family="band_lighting" data-axes="">
 
-<div class="nibe-variant" id="colour-adjust--fn-band_lighting_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_lighting_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::adjust::band_lighting">
 
-#### `nibe_gpu::colour::adjust::band_lighting_vec3f`
+#### `nibe_gpu::colour::adjust::band_lighting`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L141" title="View band_lighting_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L129" title="View band_lighting on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn band_lighting_vec3f(lit: vec3f, base: vec3f, steps: f32) -> vec3f
+public fn band_lighting(lit: vec3f, base: vec3f, steps: f32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-adjust--fn-family-band_luminance"></div>
+<div id="colour-adjust--fn-band_luminance"></div>
 
 ### band_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L106" title="View the first implementation of band_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L97" title="View the first implementation of band_luminance on GitHub">Source</a></p>
 
 Returns `rgb` scaled so that its luminance is rounded to the nearest
 multiple of `1 / steps`, keeping its hue and saturation.
@@ -88,28 +88,28 @@ need not be a whole number.
 Apart from the choice of level, each component of the result has a
 relative error of at most `2e-6`.
 
-<div class="nibe-variants" data-family="band_luminance" data-axes="type">
+<div class="nibe-variants" data-family="band_luminance" data-axes="">
 
-<div class="nibe-variant" id="colour-adjust--fn-band_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_luminance_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::adjust::band_luminance">
 
-#### `nibe_gpu::colour::adjust::band_luminance_vec3f`
+#### `nibe_gpu::colour::adjust::band_luminance`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L106" title="View band_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L97" title="View band_luminance on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f
+public fn band_luminance(rgb: vec3f, steps: f32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-adjust--fn-family-retint"></div>
+<div id="colour-adjust--fn-retint"></div>
 
 ### retint
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L52" title="View the first implementation of retint on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L49" title="View the first implementation of retint on GitHub">Source</a></p>
 
 Returns `rgb` recoloured so that an image whose average colour is
 `average` gets the average colour `new_average` instead.
@@ -134,28 +134,28 @@ Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 those of the reverse of the example above, may lose precision or become
 zero.
 
-<div class="nibe-variants" data-family="retint" data-axes="type">
+<div class="nibe-variants" data-family="retint" data-axes="">
 
-<div class="nibe-variant" id="colour-adjust--fn-retint_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::retint_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::adjust::retint">
 
-#### `nibe_gpu::colour::adjust::retint_vec3f`
+#### `nibe_gpu::colour::adjust::retint`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L52" title="View retint_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L49" title="View retint on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f
+public fn retint(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-adjust--fn-family-tint_preserve_luminance"></div>
+<div id="colour-adjust--fn-tint_preserve_luminance"></div>
 
 ### tint_preserve_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L80" title="View the first implementation of tint_preserve_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L74" title="View the first implementation of tint_preserve_luminance on GitHub">Source</a></p>
 
 Returns `rgb` tinted toward the colour of `tint` by `amount`, with its
 luminance unchanged.
@@ -171,7 +171,7 @@ to luminance can grow far above `1`. Blue has the smallest weight: fully
 tinting a mid-grey of luminance `0.5` toward pure blue gives a blue
 component of about `6.9`.
 
-Requires [`luminance(tint)`](colour.md#colour-luminance--fn-family-luminance) to be
+Requires [`luminance(tint)`](colour.md#colour-luminance--fn-luminance) to be
 positive, and a result within the finite `f32` range. `rgb` may be black,
 which returns black.
 
@@ -179,17 +179,17 @@ For colours with nonnegative components and `amount` in [0, 1], each
 component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 `f32`) has a relative error of at most `2e-6`.
 
-<div class="nibe-variants" data-family="tint_preserve_luminance" data-axes="type">
+<div class="nibe-variants" data-family="tint_preserve_luminance" data-axes="">
 
-<div class="nibe-variant" id="colour-adjust--fn-tint_preserve_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::adjust::tint_preserve_luminance">
 
-#### `nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f`
+#### `nibe_gpu::colour::adjust::tint_preserve_luminance`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L80" title="View tint_preserve_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L74" title="View tint_preserve_luminance on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn tint_preserve_luminance_vec3f(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f
+public fn tint_preserve_luminance(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f
 ```
 
 </div>
@@ -237,14 +237,14 @@ fn desaturate_half(rgb: vec3f) -> vec3f {
 ```
 
 To change only the hue of an RGB colour, use [`rotate_hue`](colour.md#colour-hsl_hsv--fn-family-rotate_hue), which needs no
-round trip. To blend hues, use [`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue), or [`mix_hsl`](colour.md#colour-hsl_hsv--fn-family-mix_hsl) and [`mix_hsv`](colour.md#colour-hsl_hsv--fn-family-mix_hsv)
+round trip. To blend hues, use [`mix_hue`](colour.md#colour-hsl_hsv--fn-mix_hue), or [`mix_hsl`](colour.md#colour-hsl_hsv--fn-mix_hsl) and [`mix_hsv`](colour.md#colour-hsl_hsv--fn-mix_hsv)
 for whole colours: these go the shorter way around the colour wheel.
 
 <div id="colour-hsl_hsv--fn-family-hsl_to_rgb"></div>
 
 ### hsl_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L148" title="View the first implementation of hsl_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L145" title="View the first implementation of hsl_to_rgb on GitHub">Source</a></p>
 
 Returns the RGB colour of `hsl`, a hue, saturation, and lightness.
 
@@ -269,7 +269,7 @@ turns and gives red.
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L148" title="View hsl_to_rgb_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L145" title="View hsl_to_rgb_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -282,7 +282,7 @@ public fn hsl_to_rgb_vec3f(hsl: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L292" title="View hsl_to_rgb_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L289" title="View hsl_to_rgb_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -302,7 +302,7 @@ The red, green, and blue of the result are not premultiplied by alpha.
 
 ### hsv_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L197" title="View the first implementation of hsv_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L194" title="View the first implementation of hsv_to_rgb on GitHub">Source</a></p>
 
 Returns the RGB colour of `hsv`, a hue, saturation, and value.
 
@@ -325,7 +325,7 @@ number of turns and gives red.
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L197" title="View hsv_to_rgb_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L194" title="View hsv_to_rgb_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -338,7 +338,7 @@ public fn hsv_to_rgb_vec3f(hsv: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L343" title="View hsv_to_rgb_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L340" title="View hsv_to_rgb_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -354,11 +354,11 @@ The red, green, and blue of the result are not premultiplied by alpha.
 
 </div>
 
-<div id="colour-hsl_hsv--fn-family-hue_to_rgb"></div>
+<div id="colour-hsl_hsv--fn-hue_to_rgb"></div>
 
 ### hue_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L64" title="View the first implementation of hue_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L61" title="View the first implementation of hue_to_rgb on GitHub">Source</a></p>
 
 Returns the pure colour of `hue`: the fully saturated RGB colour of that
 hue, with its largest component `1` and its smallest `0`.
@@ -374,34 +374,34 @@ of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$, so keep hues small
 when you need smooth changes. From a magnitude of $`2^{23}`$, every hue is
 a whole number of turns and gives red.
 
-<div class="nibe-variants" data-family="hue_to_rgb" data-axes="type">
+<div class="nibe-variants" data-family="hue_to_rgb" data-axes="">
 
-<div class="nibe-variant" id="colour-hsl_hsv--fn-hue_to_rgb_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hue_to_rgb_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::hsl_hsv::hue_to_rgb">
 
-#### `nibe_gpu::colour::hsl_hsv::hue_to_rgb_vec3f`
+#### `nibe_gpu::colour::hsl_hsv::hue_to_rgb`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L64" title="View hue_to_rgb_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L61" title="View hue_to_rgb on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn hue_to_rgb_vec3f(hue: f32) -> vec3f
+public fn hue_to_rgb(hue: f32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-hsl_hsv--fn-family-mix_hsl"></div>
+<div id="colour-hsl_hsv--fn-mix_hsl"></div>
 
 ### mix_hsl
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L466" title="View the first implementation of mix_hsl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L453" title="View the first implementation of mix_hsl on GitHub">Source</a></p>
 
 Returns the HSL colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
 
 Saturation and lightness blend linearly, like `mix`. Hue blends as
-[`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue) does, and is in [0, 1).
+[`mix_hue`](colour.md#colour-hsl_hsv--fn-mix_hue) does, and is in [0, 1).
 
 Components that show nowhere in a colour's RGB value take their value
 from the other colour, so they don't pull the blend toward an arbitrary
@@ -420,33 +420,33 @@ of `a` or `b` reaches `0` or its lightness reaches `0` or `1`.
 For `t` in [0, 1], the hue has the accuracy of `mix_hue`, and saturation
 and lightness that of the WGSL `mix` builtin.
 
-<div class="nibe-variants" data-family="mix_hsl" data-axes="type">
+<div class="nibe-variants" data-family="mix_hsl" data-axes="">
 
-<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hsl_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsl_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsl">
 
-#### `nibe_gpu::colour::hsl_hsv::mix_hsl_vec3f`
+#### `nibe_gpu::colour::hsl_hsv::mix_hsl`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L466" title="View mix_hsl_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L453" title="View mix_hsl on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn mix_hsl_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f
+public fn mix_hsl(a: vec3f, b: vec3f, t: f32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-hsl_hsv--fn-family-mix_hsv"></div>
+<div id="colour-hsl_hsv--fn-mix_hsv"></div>
 
 ### mix_hsv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L497" title="View the first implementation of mix_hsv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L481" title="View the first implementation of mix_hsv on GitHub">Source</a></p>
 
 Returns the HSV colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
 
-Saturation and value blend linearly, like `mix`. Hue blends as [`mix_hue`](colour.md#colour-hsl_hsv--fn-family-mix_hue)
+Saturation and value blend linearly, like `mix`. Hue blends as [`mix_hue`](colour.md#colour-hsl_hsv--fn-mix_hue)
 does, and is in [0, 1).
 
 Components that show nowhere in a colour's RGB value take their value
@@ -466,28 +466,28 @@ or value of `a` or `b` reaches `0`.
 For `t` in [0, 1], the hue has the accuracy of `mix_hue`, and saturation
 and value that of the WGSL `mix` builtin.
 
-<div class="nibe-variants" data-family="mix_hsv" data-axes="type">
+<div class="nibe-variants" data-family="mix_hsv" data-axes="">
 
-<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hsv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsv_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsv">
 
-#### `nibe_gpu::colour::hsl_hsv::mix_hsv_vec3f`
+#### `nibe_gpu::colour::hsl_hsv::mix_hsv`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L497" title="View mix_hsv_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L481" title="View mix_hsv on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn mix_hsv_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f
+public fn mix_hsv(a: vec3f, b: vec3f, t: f32) -> vec3f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-hsl_hsv--fn-family-mix_hue"></div>
+<div id="colour-hsl_hsv--fn-mix_hue"></div>
 
 ### mix_hue
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L401" title="View the first implementation of mix_hue on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L395" title="View the first implementation of mix_hue on GitHub">Source</a></p>
 
 Returns the hue a fraction `t` of the way from hue `a` to hue `b`, going
 the shorter way around the colour wheel.
@@ -507,17 +507,17 @@ the hues as passed, measured around the wheel: a hue just below `1` may
 come back as `0`. Hues of large magnitude hold fewer bits of their
 fraction of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$.
 
-<div class="nibe-variants" data-family="mix_hue" data-axes="type">
+<div class="nibe-variants" data-family="mix_hue" data-axes="">
 
-<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hue_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hue_f32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hue">
 
-#### `nibe_gpu::colour::hsl_hsv::mix_hue_f32`
+#### `nibe_gpu::colour::hsl_hsv::mix_hue`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L401" title="View mix_hue_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L395" title="View mix_hue on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn mix_hue_f32(a: f32, b: f32, t: f32) -> f32
+public fn mix_hue(a: f32, b: f32, t: f32) -> f32
 ```
 
 </div>
@@ -528,7 +528,7 @@ public fn mix_hue_f32(a: f32, b: f32, t: f32) -> f32
 
 ### rgb_to_hsl
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L114" title="View the first implementation of rgb_to_hsl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L111" title="View the first implementation of rgb_to_hsl on GitHub">Source</a></p>
 
 Returns the HSL colour of `rgb` as hue, saturation, and lightness.
 
@@ -555,7 +555,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L114" title="View rgb_to_hsl_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L111" title="View rgb_to_hsl_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -568,7 +568,7 @@ public fn rgb_to_hsl_vec3f(rgb: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L264" title="View rgb_to_hsl_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L261" title="View rgb_to_hsl_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -589,7 +589,7 @@ premultiplied colour has the wrong saturation and lightness.
 
 ### rgb_to_hsv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L173" title="View the first implementation of rgb_to_hsv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L170" title="View the first implementation of rgb_to_hsv on GitHub">Source</a></p>
 
 Returns the HSV colour of `rgb` as hue, saturation, and value.
 
@@ -610,7 +610,7 @@ come back as `0`.
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L173" title="View rgb_to_hsv_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L170" title="View rgb_to_hsv_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -623,7 +623,7 @@ public fn rgb_to_hsv_vec3f(rgb: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L317" title="View rgb_to_hsv_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L314" title="View rgb_to_hsv_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -644,7 +644,7 @@ premultiplied colour has the wrong value.
 
 ### rotate_hue
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L226" title="View the first implementation of rotate_hue on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L223" title="View the first implementation of rotate_hue on GitHub">Source</a></p>
 
 Returns `rgb` with its hue turned by `turns` around the colour wheel,
 keeping its largest and smallest components.
@@ -674,7 +674,7 @@ need smooth changes.
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L226" title="View rotate_hue_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L223" title="View rotate_hue_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -687,7 +687,7 @@ public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L377" title="View rotate_hue_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L374" title="View rotate_hue_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -711,11 +711,11 @@ a nonnegative alpha scales the result by the same amount, up to rounding.
 Measure how bright a linear-light RGB colour is, accounting for the eye's
 different sensitivity to red, green, and blue.
 
-<div id="colour-luminance--fn-family-luminance"></div>
+<div id="colour-luminance--fn-luminance"></div>
 
 ### luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L22" title="View the first implementation of luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L19" title="View the first implementation of luminance on GitHub">Source</a></p>
 
 Returns the relative luminance of `rgb`, a linear-light Rec. 709 or sRGB colour.
 
@@ -732,17 +732,17 @@ If `rgb` is sRGB-encoded, first convert it to linear light with
 `colour::transfer`. Applying these weights directly to encoded values
 gives luma, a brightness measure based on encoded colour components.
 
-<div class="nibe-variants" data-family="luminance" data-axes="type">
+<div class="nibe-variants" data-family="luminance" data-axes="">
 
-<div class="nibe-variant" id="colour-luminance--fn-luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::luminance::luminance_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::luminance::luminance">
 
-#### `nibe_gpu::colour::luminance::luminance_vec3f`
+#### `nibe_gpu::colour::luminance::luminance`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L22" title="View luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L19" title="View luminance on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn luminance_vec3f(rgb: vec3f) -> f32
+public fn luminance(rgb: vec3f) -> f32
 ```
 
 </div>
@@ -755,11 +755,11 @@ public fn luminance_vec3f(rgb: vec3f) -> f32
 
 Generate smoothly cycling RGB colours from a position or time value.
 
-<div id="colour-palette--fn-family-cosine_palette"></div>
+<div id="colour-palette--fn-cosine_palette"></div>
 
 ### cosine_palette
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L43" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L40" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
 
 Returns an RGB colour at position `t` in Inigo Quilez's cosine palette,
 which smoothly varies each colour channel using:
@@ -796,17 +796,17 @@ only whole cycles, so the result is `a + b` within the error bound above.
 Keep the phase small for smooth changes: for example, pass `fract(t)`
 when each component of `c` is a whole number.
 
-<div class="nibe-variants" data-family="cosine_palette" data-axes="type">
+<div class="nibe-variants" data-family="cosine_palette" data-axes="">
 
-<div class="nibe-variant" id="colour-palette--fn-cosine_palette_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::palette::cosine_palette_vec3f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::palette::cosine_palette">
 
-#### `nibe_gpu::colour::palette::cosine_palette_vec3f`
+#### `nibe_gpu::colour::palette::cosine_palette`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L43" title="View cosine_palette_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L40" title="View cosine_palette on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn cosine_palette_vec3f(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3f
+public fn cosine_palette(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3f
 ```
 
 </div>
@@ -1249,7 +1249,7 @@ The colour is multiplied by
 ```
 
 where $`L`$ is its relative luminance, as
-[`luminance`](colour.md#colour-luminance--fn-family-luminance) from
+[`luminance`](colour.md#colour-luminance--fn-luminance) from
 `colour::luminance` measures it. A colour whose luminance is `white` gets
 luminance `1`; a grey of `white` maps to `1` in every component. The
 result is not clamped: brighter colours, and saturated colours below
@@ -1306,7 +1306,7 @@ Returns `value` scaled so that its luminance is tone mapped with the
 Reinhard operator, keeping its hue and saturation.
 
 The colour is divided by $`1 + L`$, where $`L`$ is its relative luminance,
-as [`luminance`](colour.md#colour-luminance--fn-family-luminance) from
+as [`luminance`](colour.md#colour-luminance--fn-luminance) from
 `colour::luminance` measures it. The luminance of the result is
 $`L / (1 + L)`$. A grey maps like [`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard); a
 saturated colour can keep components above `1`. A pure blue of `10` gives
@@ -1373,18 +1373,18 @@ The `vec4f` variants do this for you: they convert red, green, and blue and
 return alpha unchanged.
 
 To store a colour in a single `u32`, such as an element of a storage buffer,
-use [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f). It encodes red, green, and blue as sRGB,
+use [`pack_srgb_rgba8`](colour.md#colour-transfer--fn-pack_srgb_rgba8). It encodes red, green, and blue as sRGB,
 keeps alpha linear, and packs each channel as an 8-bit code in the byte
-order of `rgba8unorm`. [`unpack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_rgba8_vec4f) returns the
+order of `rgba8unorm`. [`unpack_srgb_rgba8`](colour.md#colour-transfer--fn-unpack_srgb_rgba8) returns the
 linear-light colour. For `bgra8unorm`, a common surface format, use
-[`pack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_bgra8_vec4f) and [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f), which store
+[`pack_srgb_bgra8`](colour.md#colour-transfer--fn-pack_srgb_bgra8) and [`unpack_srgb_bgra8`](colour.md#colour-transfer--fn-unpack_srgb_bgra8), which store
 blue in the low byte and red in the third.
 
 The packed functions are for colours stored as words in a buffer, such as
 data moved with `copyBufferToTexture` or `copyTextureToBuffer`. Texture
 access already uses red-first order: `textureLoad` and `textureStore` on a
 `bgra8unorm` texture return and take red first. So unpacking a texture load
-with [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f) swaps red and blue. To encode a texture
+with [`unpack_srgb_bgra8`](colour.md#colour-transfer--fn-unpack_srgb_bgra8) swaps red and blue. To encode a texture
 value, use [`srgb_encode_vec4f`](colour.md#colour-transfer--fn-srgb_encode_vec4f), or an `-srgb` view as described above.
 
 This example halves a pixel's light intensity and preserves its alpha.
@@ -1405,11 +1405,11 @@ fn darken(pixel: vec2u) {
 }
 ```
 
-<div id="colour-transfer--fn-family-pack_srgb_bgra8"></div>
+<div id="colour-transfer--fn-pack_srgb_bgra8"></div>
 
 ### pack_srgb_bgra8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L322" title="View the first implementation of pack_srgb_bgra8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L313" title="View the first implementation of pack_srgb_bgra8 on GitHub">Source</a></p>
 
 Returns the linear-light `value` as an sRGB-encoded BGRA8 word, with alpha
 stored linearly.
@@ -1417,8 +1417,8 @@ stored linearly.
 Blue occupies bits 0 to 7, green bits 8 to 15, red bits 16 to 23, and alpha
 bits 24 to 31. This is the byte order of a `bgra8unorm` texel, so the word
 can be copied to or from such a texture. `value` is still given in the
-usual red, green, blue, alpha order. Use [`unpack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_bgra8_vec4f) to
-convert the word back, and [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f) for `rgba8unorm`.
+usual red, green, blue, alpha order. Use [`unpack_srgb_bgra8`](colour.md#colour-transfer--fn-unpack_srgb_bgra8) to
+convert the word back, and [`pack_srgb_rgba8`](colour.md#colour-transfer--fn-pack_srgb_rgba8) for `rgba8unorm`.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
 give code `0` and values above `1` give code `255`. Packing restricts
@@ -1431,37 +1431,37 @@ encoding within `0.003` of a code from halfway between two codes may round
 either way. Alpha is stored as the code nearest to 255 times its clamped
 value.
 
-Packing the result of `unpack_srgb_bgra8_vec4f` returns the original word.
+Packing the result of `unpack_srgb_bgra8` returns the original word.
 
-<div class="nibe-variants" data-family="pack_srgb_bgra8" data-axes="type">
+<div class="nibe-variants" data-family="pack_srgb_bgra8" data-axes="">
 
-<div class="nibe-variant" id="colour-transfer--fn-pack_srgb_bgra8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_bgra8">
 
-#### `nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f`
+#### `nibe_gpu::colour::transfer::pack_srgb_bgra8`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L322" title="View pack_srgb_bgra8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L313" title="View pack_srgb_bgra8 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_srgb_bgra8_vec4f(value: vec4f) -> u32
+public fn pack_srgb_bgra8(value: vec4f) -> u32
 ```
 
 </div>
 
 </div>
 
-<div id="colour-transfer--fn-family-pack_srgb_rgba8"></div>
+<div id="colour-transfer--fn-pack_srgb_rgba8"></div>
 
 ### pack_srgb_rgba8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L277" title="View the first implementation of pack_srgb_rgba8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L274" title="View the first implementation of pack_srgb_rgba8 on GitHub">Source</a></p>
 
 Returns the linear-light `value` as an sRGB-encoded RGBA8 word, with alpha
 stored linearly.
 
 Red occupies bits 0 to 7, green bits 8 to 15, blue bits 16 to 23, and alpha
 bits 24 to 31. This is the byte order of an `rgba8unorm` texel, so the word
-can be copied to or from such a texture. Use [`unpack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-unpack_srgb_rgba8_vec4f) to
+can be copied to or from such a texture. Use [`unpack_srgb_rgba8`](colour.md#colour-transfer--fn-unpack_srgb_rgba8) to
 convert it back.
 
 Every channel is clamped to [0, 1] before it is stored: negative values
@@ -1475,19 +1475,19 @@ encoding within `0.003` of a code from halfway between two codes may round
 either way. Alpha is stored as the code nearest to 255 times its clamped
 value.
 
-Packing the result of `unpack_srgb_rgba8_vec4f` returns the original word.
+Packing the result of `unpack_srgb_rgba8` returns the original word.
 
-<div class="nibe-variants" data-family="pack_srgb_rgba8" data-axes="type">
+<div class="nibe-variants" data-family="pack_srgb_rgba8" data-axes="">
 
-<div class="nibe-variant" id="colour-transfer--fn-pack_srgb_rgba8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_rgba8">
 
-#### `nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f`
+#### `nibe_gpu::colour::transfer::pack_srgb_rgba8`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L277" title="View pack_srgb_rgba8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L274" title="View pack_srgb_rgba8 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn pack_srgb_rgba8_vec4f(value: vec4f) -> u32
+public fn pack_srgb_rgba8(value: vec4f) -> u32
 ```
 
 </div>
@@ -1645,16 +1645,16 @@ to red, green, and blue.
 
 </div>
 
-<div id="colour-transfer--fn-family-unpack_srgb_bgra8"></div>
+<div id="colour-transfer--fn-unpack_srgb_bgra8"></div>
 
 ### unpack_srgb_bgra8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L340" title="View the first implementation of unpack_srgb_bgra8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L328" title="View the first implementation of unpack_srgb_bgra8 on GitHub">Source</a></p>
 
 Returns the linear-light colour stored in the sRGB-encoded BGRA8 word
 `packed`, with alpha stored linearly.
 
-Reads the layout that [`pack_srgb_bgra8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_bgra8_vec4f) writes: blue in bits 0 to 7,
+Reads the layout that [`pack_srgb_bgra8`](colour.md#colour-transfer--fn-pack_srgb_bgra8) writes: blue in bits 0 to 7,
 green in bits 8 to 15, red in bits 16 to 23, and alpha in bits 24 to 31.
 The result is in the usual red, green, blue, alpha order.
 
@@ -1662,50 +1662,50 @@ Each 8-bit code is divided by 255. Red, green, and blue are then decoded
 as [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) does, within its error bounds; alpha is returned as it
 is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
-<div class="nibe-variants" data-family="unpack_srgb_bgra8" data-axes="type">
+<div class="nibe-variants" data-family="unpack_srgb_bgra8" data-axes="">
 
-<div class="nibe-variant" id="colour-transfer--fn-unpack_srgb_bgra8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_bgra8">
 
-#### `nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f`
+#### `nibe_gpu::colour::transfer::unpack_srgb_bgra8`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L340" title="View unpack_srgb_bgra8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L328" title="View unpack_srgb_bgra8 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_srgb_bgra8_vec4f(packed: u32) -> vec4f
+public fn unpack_srgb_bgra8(packed: u32) -> vec4f
 ```
 
 </div>
 
 </div>
 
-<div id="colour-transfer--fn-family-unpack_srgb_rgba8"></div>
+<div id="colour-transfer--fn-unpack_srgb_rgba8"></div>
 
 ### unpack_srgb_rgba8
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L294" title="View the first implementation of unpack_srgb_rgba8 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L288" title="View the first implementation of unpack_srgb_rgba8 on GitHub">Source</a></p>
 
 Returns the linear-light colour stored in the sRGB-encoded RGBA8 word
 `packed`, with alpha stored linearly.
 
-Reads the layout that [`pack_srgb_rgba8_vec4f`](colour.md#colour-transfer--fn-pack_srgb_rgba8_vec4f) writes: red in bits 0 to 7,
+Reads the layout that [`pack_srgb_rgba8`](colour.md#colour-transfer--fn-pack_srgb_rgba8) writes: red in bits 0 to 7,
 green in bits 8 to 15, blue in bits 16 to 23, and alpha in bits 24 to 31.
 
 Each 8-bit code is divided by 255. Red, green, and blue are then decoded
 as [`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) does, within its error bounds; alpha is returned as it
 is. Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
-<div class="nibe-variants" data-family="unpack_srgb_rgba8" data-axes="type">
+<div class="nibe-variants" data-family="unpack_srgb_rgba8" data-axes="">
 
-<div class="nibe-variant" id="colour-transfer--fn-unpack_srgb_rgba8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_rgba8">
 
-#### `nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f`
+#### `nibe_gpu::colour::transfer::unpack_srgb_rgba8`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L294" title="View unpack_srgb_rgba8_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L288" title="View unpack_srgb_rgba8 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn unpack_srgb_rgba8_vec4f(packed: u32) -> vec4f
+public fn unpack_srgb_rgba8(packed: u32) -> vec4f
 ```
 
 </div>

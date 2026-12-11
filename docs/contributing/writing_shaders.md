@@ -48,13 +48,45 @@ public fn square_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
 ```
 
 This produces `square_f32`, `square_vec2f`, `square_vec3f`, and `square_vec4f`.
-Use `@must_use` on pure functions to catch discarded results. Write the
+See [naming versions](#name-versions) for when to use a type suffix, a
+dimension suffix, or none. Use `@must_use` on pure functions to catch discarded results. Write the
 [caller's contract](contracts.md) above the function and explain implementation
 details in ordinary `//` comments.
 
 For workgroup operations, use the shared [workgroup configuration](../workgroup.md).
 Follow [writing collectives](collectives.md) when using the shared scratch
 memory of `workgroup::scratch`.
+
+### Name versions
+
+A suffix exists to tell the versions of one family apart. Choose it by what
+differs between them:
+
+- **Type.** When the same operation applies to different value types, end each
+  name in the type record's `name`: `square_f32`, `square_vec3f`,
+  `pack_unorm_vec4f`. Component-wise maths, colours and packed values belong
+  here. When a shape fixes the dimension and only the number type differs, the
+  scalar type is enough: `circles_overlap_f32` and `circles_overlap_i32`.
+- **Dimension.** When the versions are the same operation in different spatial
+  dimensions, put `_1d`, `_2d`, `_3d` or `_4d` in each name as a whole
+  underscore-separated part, usually at the end: `sdf_box_2d`,
+  `simplex_noise_3d`, `value_noise_1d`, `morton_code_3d_64`. Use the record's
+  `dim` for this. Name
+  the dimension of the space, not the width of a vector that happens to carry
+  the data: `sdf_smooth_union_grad_2d` takes a 2D distance and gradient packed
+  into a `vec3f`.
+- **Both.** When the versions differ by dimension and by number type, put the
+  dimension first, then the scalar type: `Box_2d_f32`, `box_union_3d_i32`.
+  Use the record's `dim` and `scalar`. Name only what differs within the
+  family: `box_centre_2d` exists for float boxes alone, so it carries no type.
+- **None.** A function or struct with no other version takes no type or
+  dimension suffix and no `variant()` tag: `sdf_circle`, `Plane`, `luminance`.
+  Keep a suffix that is part of the meaning, such as `rotate_2d`, or that
+  avoids a WGSL builtin, such as `cross_2d`.
+
+`nibe check` rejects a tagged version that is the only one in its family, a
+tagged version whose name lacks its type or dimension, and a family tagged
+with a dimension or type that all its versions share.
 
 ## Follow the geometry conventions
 
@@ -108,6 +140,8 @@ matches fail rendering. Use `named_types.vec3u` to select a single record.
 ### Read type properties
 
 - `name` and `wgsl`: the suffix and WESL type spelling.
+- `dim`: the dimension suffix for the component count: `1d` for a scalar and
+  `2d`, `3d` or `4d` for vectors.
 - `kind`, `signed`, `lanes`, and `bits`: numeric category, signedness, component
   count, and bits per component. `bits` is not the type's memory size.
 - `scalar`: the component type's name.
@@ -161,10 +195,23 @@ function or struct's doc comment, as in the square example above.
 
 - The helper accepts numeric records, matrix records, or registered type names.
   Use it to emit validated `@family` and `@variant` tags.
-- Each family/type pair must be unique. Struct and function families cannot
-  share a name within a module.
+- When the versions differ by spatial dimension rather than by type, pass
+  `dim` instead of `type`, as in `{{ variant("grid_cell", dim=t.dim) }}`, and
+  put `_1d` to `_4d` in the names. `dim` takes `"1d"`, `"2d"`, `"3d"` or `"4d"`.
+  The reference then labels the versions by dimension. State the dimension
+  yourself when it differs from the vector's component count, such as a 2D
+  distance and gradient packed into a `vec3f`.
+- When the versions differ by both, pass both, as in
+  `{{ variant("Box", dim=t.dim, type=t.scalar) }}`. The reference labels each
+  version with both values, such as `2d f32`.
+- A family uses the same choice of `type`, `dim`, or both for all its versions.
+- No two versions of a family may carry the same tag: the same type, the same
+  dimension, or the same dimension and type together. Struct and function
+  families cannot share a name within a module.
 - Configure workgroup sizes through pipeline overrides.
-- Public functions without tags appear as standalone families.
+- Public functions without tags appear as standalone families. Leave a
+  function or struct untagged when it is the only version: a family needs at
+  least two.
 
 Use blank `///` lines between paragraphs. Identical paragraphs across variants
 appear once in the family overview. Keep shared wording identical and put

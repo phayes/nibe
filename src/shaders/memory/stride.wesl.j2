@@ -46,7 +46,7 @@ import nibe_gpu::math::integer::arith::{unsigned_abs_vec2i, unsigned_abs_vec3i};
 /// may exceed the `u32` range. A zero in any other component makes the stride
 /// of every later axis zero.
 ///
-{{ variant("strides", type=t) }}
+{{ variant("strides", dim=t.dim) }}
 @must_use
 public fn strides_{{ t.lanes }}d(dims: {{ t.wgsl }}) -> {{ t.wgsl }} {
     {% if t.lanes == 2 %}
@@ -72,7 +72,7 @@ public fn strides_{{ t.lanes }}d(dims: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
-{{ variant("wrap_index", type=t) }}
+{{ variant("wrap_index", dim=t.dim) }}
 @must_use
 public fn wrap_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // For nonnegative components of `coord`, the unsigned remainder gives
@@ -99,7 +99,7 @@ public fn wrap_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> 
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range.
 ///
-{{ variant("clamp_index", type=t) }}
+{{ variant("clamp_index", dim=t.dim) }}
 @must_use
 public fn clamp_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     let nonnegative = bitcast<{{ u.wgsl }}>(max(coord, {{ t.zero }}));
@@ -131,7 +131,7 @@ public fn clamp_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) ->
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
-{{ variant("mirror_index", type=t) }}
+{{ variant("mirror_index", dim=t.dim) }}
 @must_use
 public fn mirror_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
@@ -171,7 +171,7 @@ public fn mirror_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range. Each returned component is in the range from zero to `dims - 1`.
 ///
-{{ variant("reflect_index", type=t) }}
+{{ variant("reflect_index", dim=t.dim) }}
 @must_use
 public fn reflect_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // Indices `-k` and `k` land on the same element, so fold negative
@@ -212,7 +212,7 @@ public fn reflect_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) 
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range.
 ///
-{{ variant("mirror_clamp_index", type=t) }}
+{{ variant("mirror_clamp_index", dim=t.dim) }}
 @must_use
 public fn mirror_clamp_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // Indices `-1 - k` and `k` land on the same texel, so fold negative
@@ -255,7 +255,7 @@ public const border_index_outside: u32 = 0xffffffffu;
 /// `coord` and every positive `u32` value in `dims`, including sizes above the
 /// `i32` range.
 ///
-{{ variant("border_index", type=t) }}
+{{ variant("border_index", dim=t.dim) }}
 @must_use
 public fn border_index_{{ t.lanes }}d(coord: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ u.wgsl }} {
     // Negative components need their own test: reinterpreted as unsigned they

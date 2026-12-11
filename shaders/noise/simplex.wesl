@@ -11,13 +11,13 @@
 //! Different seeds give unrelated noise, and the noise doesn't repeat.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::simplex::simplex_noise_vec3f;
+//! import nibe_gpu::noise::simplex::simplex_noise_3d;
 //!
 //! // Returns a wind gust strength from about 0 to 1 at `position`, in metres,
 //! // and time `t`, in seconds: gusts about 20 metres across that change over
 //! // about 5 seconds.
 //! fn gust(position: vec2f, t: f32, seed: u32) -> f32 {
-//!     return 0.5 + 0.5 * simplex_noise_vec3f(vec3f(position / 20.0, t / 5.0), seed);
+//!     return 0.5 + 0.5 * simplex_noise_3d(vec3f(position / 20.0, t / 5.0), seed);
 //! }
 //! ```
 //!
@@ -60,7 +60,7 @@
 //   `nibe_gpu::noise::gradient`. The noise therefore takes a seed
 //   and doesn't repeat every 289 cells. In 4D the gradient is one of the 32
 //   directions `(0, +-1, +-1, +-1)` and their permutations, scaled to unit
-//   length, number `k = hash_cell_vec4i(cell, seed).x & 31`: bits 3 and 4 of `k`
+//   length, number `k = hash_cell_4d(cell, seed).x & 31`: bits 3 and 4 of `k`
 //   pick the zero axis (x, y, z, then w), and bits 0 to 2 negate the remaining
 //   components in order.
 // - 4D ties: each pair of components `i < j` of the offset is compared with
@@ -91,17 +91,17 @@
 // components up to 2^21 in 2D and 3D, or 2^20 in 4D, those are whole numbers
 // below 2^24, exact in `f32`, and the cells and the `+1` corners fit in `i32`.
 
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i, hash_cell_vec4i};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d, hash_cell_4d};
 import nibe_gpu::math::consts::frac_1_sqrt_2;
 
 // Lattice gradients, shared by `nibe_gpu::noise::gradient` and
 // `nibe_gpu::noise::simplex`:
 // - 2D: one of 16 unit directions at multiples of 22.5 degrees, number
-//   `hash_cell_vec2i(cell, seed).x >> 28`, counting anticlockwise from +x.
+//   `hash_cell_2d(cell, seed).x >> 28`, counting anticlockwise from +x.
 //   This is procgena's terrain table and index.
 // - 3D: one of the 12 cube edge directions `(+-1, +-1, 0)`, `(+-1, 0, +-1)`
 //   and `(0, +-1, +-1)`, scaled to unit length, number
-//   `k = hash_cell_vec3i(cell, seed).x % 12`. Bits 2 and 3 of `k` pick the
+//   `k = hash_cell_3d(cell, seed).x % 12`. Bits 2 and 3 of `k` pick the
 //   zero axis (z, then y, then x), bit 0 the sign of the first non-zero
 //   component and bit 1 the sign of the second. Because 2^32 isn't a multiple
 //   of 12, the first four directions are more likely by about 3e-9: practically
@@ -122,7 +122,7 @@ fn cos_sixteenth(k: u32) -> f32 {
 
 // The unit gradient at 2D lattice point `cell`.
 fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
-    let k = hash_cell_vec2i(cell, seed).x >> 28u;
+    let k = hash_cell_2d(cell, seed).x >> 28u;
     // `sin(a) = cos(a - 90 degrees)`, four sixteenths of a turn back.
     return vec2f(cos_sixteenth(k), cos_sixteenth((k + 12u) & 15u));
 }
@@ -131,7 +131,7 @@ fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
 fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
     // A constant divisor: not affected by the `u32` remainder defect on Apple
     // Silicon, which needs a divisor known only at run time.
-    let k = hash_cell_vec3i(cell, seed).x % 12u;
+    let k = hash_cell_3d(cell, seed).x % 12u;
     let first = select(frac_1_sqrt_2, -frac_1_sqrt_2, (k & 1u) != 0u);
     let second = select(frac_1_sqrt_2, -frac_1_sqrt_2, (k & 2u) != 0u);
     let zero_axis = k >> 2u;
@@ -144,7 +144,7 @@ fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
 
 // The unit gradient at 4D lattice point `cell`.
 fn lattice_gradient_vec4f(cell: vec4i, seed: u32) -> vec4f {
-    let k = hash_cell_vec4i(cell, seed).x & 31u;
+    let k = hash_cell_4d(cell, seed).x & 31u;
     let a = select(0.57735026, -0.57735026, (k & 1u) != 0u);
     let b = select(0.57735026, -0.57735026, (k & 2u) != 0u);
     let c = select(0.57735026, -0.57735026, (k & 4u) != 0u);
@@ -239,8 +239,8 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise
-/// @variant type=vec2f
-@must_use public fn simplex_noise_vec2f(position: vec2f, seed: u32) -> f32 {
+/// @variant dim=2d
+@must_use public fn simplex_noise_2d(position: vec2f, seed: u32) -> f32 {
     return simplex_vec2f(position, seed).x;
 }
 
@@ -255,8 +255,8 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise_grad
-/// @variant type=vec2f
-@must_use public fn simplex_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
+/// @variant dim=2d
+@must_use public fn simplex_noise_grad_2d(position: vec2f, seed: u32) -> vec3f {
     return simplex_vec2f(position, seed);
 }
 
@@ -271,8 +271,8 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise
-/// @variant type=vec3f
-@must_use public fn simplex_noise_vec3f(position: vec3f, seed: u32) -> f32 {
+/// @variant dim=3d
+@must_use public fn simplex_noise_3d(position: vec3f, seed: u32) -> f32 {
     return simplex_vec3f(position, seed).x;
 }
 
@@ -287,16 +287,14 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise_grad
-/// @variant type=vec3f
-@must_use public fn simplex_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
+/// @variant dim=3d
+@must_use public fn simplex_noise_grad_3d(position: vec3f, seed: u32) -> vec4f {
     return simplex_vec3f(position, seed);
 }
 
 /// 4D simplex noise at one position: its value and gradient.
-/// @family SimplexGrad
-/// @variant type=vec4f
-public struct SimplexGrad_vec4f {
-    /// The noise value, as [`simplex_noise_vec4f`] gives, up to rounding.
+public struct SimplexGrad {
+    /// The noise value, as [`simplex_noise_4d`] gives, up to rounding.
     value: f32,
 
     /// The rate of change of `value` per unit of the position, along each axis.
@@ -305,15 +303,15 @@ public struct SimplexGrad_vec4f {
 
 // One corner's contribution and its gradient, unscaled: `d` is the position
 // minus the corner, and `g` the corner's unit gradient.
-fn corner_vec4f(d: vec4f, g: vec4f) -> SimplexGrad_vec4f {
+fn corner_vec4f(d: vec4f, g: vec4f) -> SimplexGrad {
     let t = max(0.5 - dot(d, d), 0.0);
     let t2 = t * t;
     let gd = dot(g, d);
-    return SimplexGrad_vec4f(t2 * t2 * gd, t2 * t2 * g - 8.0 * t2 * t * gd * d);
+    return SimplexGrad(t2 * t2 * gd, t2 * t2 * g - 8.0 * t2 * t * gd * d);
 }
 
 // 4D simplex noise and its gradient.
-fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
+fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad {
     const F = 0.30901699437494745; // (sqrt(5) - 1) / 4
     const G = 0.1381966011250105; // (5 - sqrt(5)) / 20
 
@@ -352,7 +350,7 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
     let c2 = corner_vec4f(x2, lattice_gradient_vec4f(cell + vec4i(i2), seed));
     let c3 = corner_vec4f(x3, lattice_gradient_vec4f(cell + vec4i(i3), seed));
     let c4 = corner_vec4f(x4, lattice_gradient_vec4f(cell + vec4i(1, 1, 1, 1), seed));
-    return SimplexGrad_vec4f(
+    return SimplexGrad(
             108.5 * (c0.value + c1.value + c2.value + c3.value + c4.value),
             108.5 * (c0.gradient + c1.gradient + c2.gradient + c3.gradient + c4.gradient),
         );
@@ -369,8 +367,8 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise
-/// @variant type=vec4f
-@must_use public fn simplex_noise_vec4f(position: vec4f, seed: u32) -> f32 {
+/// @variant dim=4d
+@must_use public fn simplex_noise_4d(position: vec4f, seed: u32) -> f32 {
     return simplex_vec4f(position, seed).value;
 }
 
@@ -383,7 +381,7 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
 /// position is already rounded to 2^-7 of a cell.
 ///
 /// @family simplex_noise_grad
-/// @variant type=vec4f
-@must_use public fn simplex_noise_grad_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
+/// @variant dim=4d
+@must_use public fn simplex_noise_grad_4d(position: vec4f, seed: u32) -> SimplexGrad {
     return simplex_vec4f(position, seed);
 }

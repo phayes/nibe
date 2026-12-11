@@ -1,15 +1,15 @@
 # Sorting rows longer than the workgroup
 
 MOPMesh adoption item F. Status: implemented as
-`collectives::sort::sort_segment_u32`, behind the
+`collectives::sort::sort_segment`, behind the
 `unrestricted_pointer_parameters` flag.
 
 ## Decision
 
 - **The existing sort functions couldn't be extended; this is a new
   function.**
-  - `sort_rank_u32`, `sort_rank_bits_u32`, `count_sort_rank_u32`,
-    `count_bucket_rank_u32` and `bucket_rank` take one key per lane and return
+  - `sort_rank`, `sort_rank_bits`, `count_sort_rank`,
+    `count_bucket_rank` and `bucket_rank` take one key per lane and return
     one rank per lane.
   - A single scalar rank can't describe a lane's share of a row longer than
     the workgroup.
@@ -49,7 +49,7 @@ Apple M1 Max, Metal, `sort_bench`.
   dispatch, in milliseconds: the median of 15 single-dispatch samples.
 - **Size.** About 8.2 M keys per dispatch (4.2 M for rows of 64).
 - **Input.** Every dispatch starts from the same shuffled input, restored
-  outside the timing. `sort_segment_u32` leaves `src` reordered, so without
+  outside the timing. `sort_segment` leaves `src` reordered, so without
   this, later dispatches would see presorted runs.
 - **Ratio.** Time relative to MOPMesh's kernel.
 
@@ -58,7 +58,7 @@ from an offsets buffer. The rows are synthetic: distinct IDs in random order,
 with lengths drawn around the face, edge and vertex row sizes above. MOPMesh's
 own build hasn't been measured with the new function.
 
-| Rows | MOPMesh `sort_rows` (64 lanes) | `sort_segment_u32` (64 lanes) | `sort_segment_u32` (128 lanes) |
+| Rows | MOPMesh `sort_rows` (64 lanes) | `sort_segment` (64 lanes) | `sort_segment` (128 lanes) |
 | --- | ---: | ---: | ---: |
 | MOPMesh mix (about 670 mean, 12,300 rows) | 41.0 | 11.4 (0.28x) | 12.0 (0.29x) |
 | 64 | 1.82 | 2.37 (1.30x) | 7.98 (4.39x) |
@@ -72,7 +72,7 @@ own build hasn't been measured with the new function.
 A second run matched within a few percent, except rows of 1024 at 128 lanes:
 12.1 ms (0.25x) against 21.0 ms here. Treat that cell as noisy.
 
-- **On the MOPMesh-like mix**, `sort_segment_u32` at 64 lanes takes 28% of the
+- **On the MOPMesh-like mix**, `sort_segment` at 64 lanes takes 28% of the
   time, about 3.6x faster.
   - At 2.1 M faces and patch size 512, MOPMesh's whole GPU build takes 146 ms
     on the grid (baseline report, patch size table).

@@ -135,7 +135,7 @@
 /// Every component of `spacing` must be positive.
 ///
 /// @family sobel_gradient
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn sobel_gradient_2d(
     row_minus: vec3f,
@@ -174,7 +174,7 @@ public fn sobel_gradient_2d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family scharr_gradient
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn scharr_gradient_2d(
     row_minus: vec3f,
@@ -211,9 +211,6 @@ public fn scharr_gradient_2d(
 /// Divide a threshold for that response by `6 * spacing` to use it here.
 ///
 /// Every component of `spacing` must be positive.
-///
-/// @family prewitt_gradient
-/// @variant type=vec2f
 @must_use
 public fn prewitt_gradient_2d(
     row_minus: vec3f,
@@ -304,7 +301,7 @@ fn separable_gradient_3d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family sobel_gradient
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn sobel_gradient_3d(
     slice_minus: array<vec3f, 3>,
@@ -340,7 +337,7 @@ public fn sobel_gradient_3d(
 /// Every component of `spacing` must be positive.
 ///
 /// @family scharr_gradient
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn scharr_gradient_3d(
     slice_minus: array<vec3f, 3>,

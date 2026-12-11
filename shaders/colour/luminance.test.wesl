@@ -1,6 +1,6 @@
 // Generated from src/shaders/colour/luminance.test.wesl.j2. Do not edit.
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
-import nibe_gpu::colour::luminance::luminance_vec3f;
+import nibe_gpu::colour::luminance::luminance;
 
 // Returns whether `value` is between `low` and `high`, inclusive. It compares
 // order-preserving integer keys from `encode_ordered`, so the comparison itself
@@ -15,9 +15,9 @@ fn within(value: f32, low: f32, high: f32) -> bool {
 fn test_luminance_channel_weights_vec3f() -> vec3f {
     // Pure red, green, and blue each reveal that channel's brightness weight.
     return vec3f(
-            luminance_vec3f(vec3f(1.0, 0.0, 0.0)),
-            luminance_vec3f(vec3f(0.0, 1.0, 0.0)),
-            luminance_vec3f(vec3f(0.0, 0.0, 1.0)),
+            luminance(vec3f(1.0, 0.0, 0.0)),
+            luminance(vec3f(0.0, 1.0, 0.0)),
+            luminance(vec3f(0.0, 0.0, 1.0)),
         );
 }
 
@@ -27,7 +27,7 @@ fn test_luminance_mixed_colours_vec3f() -> vec2<bool> {
     // 0.2126 * 0.5 + 0.7152 * 0.25 + 0.0722 = 0.3573.
     // Both ranges allow a few representable `f32` steps for rounding.
     return vec2(
-            within(luminance_vec3f(vec3f(1.0)), 0.9999996, 1.0000004),
-            within(luminance_vec3f(vec3f(0.5, 0.25, 1.0)), 0.3572998, 0.3573002),
+            within(luminance(vec3f(1.0)), 0.9999996, 1.0000004),
+            within(luminance(vec3f(0.5, 0.25, 1.0)), 0.3572998, 0.3573002),
         );
 }

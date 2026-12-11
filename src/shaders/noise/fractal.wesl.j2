@@ -20,23 +20,23 @@
 //!   them to sum any other noise the same way:
 //!
 //! ```wesl
-//! import nibe_gpu::noise::fractal::{fractal_octave_offset_vec2f, fractal_octave_seed};
-//! import nibe_gpu::noise::split::{Split_vec2f, split_double_vec2f, split_translate_vec2f};
-//! import nibe_gpu::noise::value::value_noise_split_vec2f;
+//! import nibe_gpu::noise::fractal::{fractal_octave_offset_2d, fractal_octave_seed};
+//! import nibe_gpu::noise::split::{Split_2d, split_double_2d, split_translate_2d};
+//! import nibe_gpu::noise::value::value_noise_split_2d;
 //!
 //! // Returns five octaves of value noise at `p`, each half the amplitude of the
 //! // one before, scaled back to the range of a single octave.
-//! fn value_fbm(p: Split_vec2f, seed: u32) -> f32 {
+//! fn value_fbm(p: Split_2d, seed: u32) -> f32 {
 //!     var running = p;
 //!     var sum = 0.0;
 //!     var amplitude = 1.0;
 //!     var total = 0.0;
 //!     for (var i = 0u; i < 5u; i++) {
 //!         if (i > 0u) {
-//!             running = split_double_vec2f(running);
+//!             running = split_double_2d(running);
 //!         }
-//!         let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-//!         sum += amplitude * value_noise_split_vec2f(q, fractal_octave_seed(seed, i));
+//!         let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+//!         sum += amplitude * value_noise_split_2d(q, fractal_octave_seed(seed, i));
 //!         total += amplitude;
 //!         amplitude *= 0.5;
 //!     }
@@ -66,26 +66,26 @@
 // `erosion * |S|^2` below 2^102.
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
-import nibe_gpu::hash::integer::pcg3d_vec3u;
+import nibe_gpu::hash::integer::pcg3d;
 import nibe_gpu::math::consts::sqrt_2;
 import nibe_gpu::noise::gradient::{
-    gradient_noise_grad_vec2f,
-    gradient_noise_grad_vec3f,
-    gradient_noise_split_grad_vec2f,
-    gradient_noise_split_grad_vec3f,
-    gradient_noise_split_hessian_vec2f,
-    gradient_noise_split_vec2f,
-    gradient_noise_split_vec3f,
-    gradient_noise_vec2f,
-    gradient_noise_vec3f,
+    gradient_noise_grad_2d,
+    gradient_noise_grad_3d,
+    gradient_noise_split_grad_2d,
+    gradient_noise_split_grad_3d,
+    gradient_noise_split_hessian,
+    gradient_noise_split_2d,
+    gradient_noise_split_3d,
+    gradient_noise_2d,
+    gradient_noise_3d,
 };
 import nibe_gpu::noise::split::{
-    Split_vec2f,
-    Split_vec3f,
-    split_double_vec2f,
-    split_double_vec3f,
-    split_translate_vec2f,
-    split_translate_vec3f,
+    Split_2d,
+    Split_3d,
+    split_double_2d,
+    split_double_3d,
+    split_translate_2d,
+    split_translate_3d,
 };
 
 // The most octaves a sum takes. With lacunarity 2, the 24th octave's frequency
@@ -115,11 +115,9 @@ const max_octaves = 24u;
 /// Returns the seed for octave `octave` of a fractal sum with seed `seed`.
 ///
 /// Different octaves, and different seeds, give unrelated octave seeds.
-///
-{{ variant("fractal_octave_seed", type=named_types.u32) }}
 @must_use
-public fn fractal_octave_seed_u32(seed: u32, octave: u32) -> u32 {
-    return pcg3d_vec3u(vec3u(seed, octave, 0x7e44a1d5u)).x;
+public fn fractal_octave_seed(seed: u32, octave: u32) -> u32 {
+    return pcg3d(vec3u(seed, octave, 0x7e44a1d5u)).x;
 }
 {% for t in [named_types.vec2f, named_types.vec3f] %}
 
@@ -130,10 +128,10 @@ public fn fractal_octave_seed_u32(seed: u32, octave: u32) -> u32 {
 /// different octaves don't line up.{% if t.lanes == 2 %} The 2D shift is the first two components
 /// of the 3D one.{% endif %}
 ///
-{{ variant("fractal_octave_offset", type=t) }}
+{{ variant("fractal_octave_offset", dim=t.dim) }}
 @must_use
-public fn fractal_octave_offset_{{ t.name }}(seed: u32, octave: u32) -> {{ t.wgsl }} {
-    return hash_to_unit_{{ t.name }}(pcg3d_vec3u(vec3u(seed, octave, 0x000ff5e7u)){% if t.lanes == 2 %}.xy{% endif %});
+public fn fractal_octave_offset_{{ t.dim }}(seed: u32, octave: u32) -> {{ t.wgsl }} {
+    return hash_to_unit_{{ t.name }}(pcg3d(vec3u(seed, octave, 0x000ff5e7u)){% if t.lanes == 2 %}.xy{% endif %});
 }
 {% endfor %}
 
@@ -158,7 +156,7 @@ public fn fractal_octave_offset_{{ t.name }}(seed: u32, octave: u32) -> {{ t.wgs
 
 // The split fBm and its gradient, `(value, {{ d.grad_list }})`. Octave `i`
 // samples gradient noise at `2^i p` shifted by its offset, with its own seed.
-fn fbm_split_sum_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32) -> {{ d.grad }} {
+fn fbm_split_sum_{{ t.name }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32) -> {{ d.grad }} {
     let count = min(octaves, max_octaves);
     if (count == 0u) {
         return {{ d.grad }}(0.0);
@@ -171,11 +169,11 @@ fn fbm_split_sum_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, ga
     for (var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if (i > 0u) {
-            running = split_double_{{ t.name }}(running);
+            running = split_double_{{ t.dim }}(running);
             frequency *= 2.0;
         }
-        let q = split_translate_{{ t.name }}(running, fractal_octave_offset_{{ t.name }}(seed, i));
-        let n = gradient_noise_split_grad_{{ t.name }}(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_{{ t.dim }}(running, fractal_octave_offset_{{ t.dim }}(seed, i));
+        let n = gradient_noise_split_grad_{{ t.dim }}(q, fractal_octave_seed(seed, i));
         sum += amplitude * {{ d.grad }}(n.x, frequency * n.{{ d.slope }});
         total += amplitude;
         amplitude *= gain;
@@ -198,9 +196,9 @@ fn fbm_split_sum_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, ga
 ///
 {{ split_domain() }}
 ///
-{{ variant("fbm_gradient_split", type=t) }}
+{{ variant("fbm_gradient_split", dim=t.dim) }}
 @must_use
-public fn fbm_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32) -> f32 {
+public fn fbm_gradient_split_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32) -> f32 {
     let count = min(octaves, max_octaves);
     if (count == 0u) {
         return 0.0;
@@ -212,10 +210,10 @@ public fn fbm_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octa
     for (var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if (i > 0u) {
-            running = split_double_{{ t.name }}(running);
+            running = split_double_{{ t.dim }}(running);
         }
-        let q = split_translate_{{ t.name }}(running, fractal_octave_offset_{{ t.name }}(seed, i));
-        sum += amplitude * gradient_noise_split_{{ t.name }}(q, fractal_octave_seed_u32(seed, i));
+        let q = split_translate_{{ t.dim }}(running, fractal_octave_offset_{{ t.dim }}(seed, i));
+        sum += amplitude * gradient_noise_split_{{ t.dim }}(q, fractal_octave_seed(seed, i));
         total += amplitude;
         amplitude *= gain;
     }
@@ -232,9 +230,9 @@ public fn fbm_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octa
 ///
 {{ split_domain() }}
 ///
-{{ variant("fbm_gradient_split_grad", type=t) }}
+{{ variant("fbm_gradient_split_grad", dim=t.dim) }}
 @must_use
-public fn fbm_gradient_split_grad_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32) -> {{ d.grad }} {
+public fn fbm_gradient_split_grad_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32) -> {{ d.grad }} {
     return fbm_split_sum_{{ t.name }}(p, seed, octaves, gain);
 }
 {% endfor %}
@@ -280,8 +278,8 @@ fn fbm_sum_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunar
     var amplitude = 1.0;
     var total = 0.0;
     for (var i = 0u; i < count; i++) {
-        let q = m * position + fractal_octave_offset_{{ t.name }}(seed, i);
-        let n = gradient_noise_grad_{{ t.name }}(q, fractal_octave_seed_u32(seed, i));
+        let q = m * position + fractal_octave_offset_{{ t.dim }}(seed, i);
+        let n = gradient_noise_grad_{{ t.dim }}(q, fractal_octave_seed(seed, i));
         sum += amplitude * {{ d.grad }}(n.x, transpose(m) * n.{{ d.slope }});
         total += amplitude;
         amplitude *= gain;
@@ -304,9 +302,9 @@ fn fbm_sum_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunar
 ///
 {{ f32_domain(d) }}
 ///
-{{ variant("fbm_gradient", type=t) }}
+{{ variant("fbm_gradient", dim=t.dim) }}
 @must_use
-public fn fbm_gradient_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: {{ d.mat }}) -> f32 {
+public fn fbm_gradient_{{ t.dim }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: {{ d.mat }}) -> f32 {
     let count = min(octaves, max_octaves);
     if (count == 0u) {
         return 0.0;
@@ -317,7 +315,7 @@ public fn fbm_gradient_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: 
     var amplitude = 1.0;
     var total = 0.0;
     for (var i = 0u; i < count; i++) {
-        sum += amplitude * gradient_noise_{{ t.name }}(m * position + fractal_octave_offset_{{ t.name }}(seed, i), fractal_octave_seed_u32(seed, i));
+        sum += amplitude * gradient_noise_{{ t.dim }}(m * position + fractal_octave_offset_{{ t.dim }}(seed, i), fractal_octave_seed(seed, i));
         total += amplitude;
         amplitude *= gain;
         m = step * m;
@@ -335,9 +333,9 @@ public fn fbm_gradient_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: 
 ///
 {{ f32_domain(d) }}
 ///
-{{ variant("fbm_gradient_grad", type=t) }}
+{{ variant("fbm_gradient_grad", dim=t.dim) }}
 @must_use
-public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: {{ d.mat }}) -> {{ d.grad }} {
+public fn fbm_gradient_grad_{{ t.dim }}(position: {{ t.wgsl }}, seed: u32, octaves: u32, lacunarity: f32, gain: f32, rotation: {{ d.mat }}) -> {{ d.grad }} {
     return fbm_sum_{{ t.name }}(position, seed, octaves, lacunarity, gain, rotation);
 }
 {% endfor %}
@@ -351,19 +349,19 @@ public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octa
 {% macro split_octave(grad, t, d) -%}
         // Double before each octave after the first, so the last isn't doubled.
         if (i > 0u) {
-            running = split_double_{{ t.name }}(running);
+            running = split_double_{{ t.dim }}(running);
 {%- if grad %}
             frequency *= 2.0;
 {%- endif %}
         }
-        let q = split_translate_{{ t.name }}(running, fractal_octave_offset_{{ t.name }}(seed, i));
+        let q = split_translate_{{ t.dim }}(running, fractal_octave_offset_{{ t.dim }}(seed, i));
 {%- if grad %}
         // This octave's noise, and its gradient per cell of `p`.
-        let octave = gradient_noise_split_grad_{{ t.name }}(q, fractal_octave_seed_u32(seed, i));
+        let octave = gradient_noise_split_grad_{{ t.dim }}(q, fractal_octave_seed(seed, i));
         let n = octave.x;
         let dn = frequency * octave.{{ d.slope }};
 {%- else %}
-        let n = gradient_noise_split_{{ t.name }}(q, fractal_octave_seed_u32(seed, i));
+        let n = gradient_noise_split_{{ t.dim }}(q, fractal_octave_seed(seed, i));
 {%- endif %}
 {%- endmacro %}
 {% for t in [named_types.vec2f, named_types.vec3f] %}
@@ -408,9 +406,9 @@ public fn fbm_gradient_grad_{{ t.name }}(position: {{ t.wgsl }}, seed: u32, octa
 ///
 {{ split_domain() }}
 ///
-{{ variant("ridged_gradient_split" ~ suffix, type=t) }}
+{{ variant("ridged_gradient_split" ~ suffix, dim=t.dim) }}
 @must_use
-public fn ridged_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32, feedback: f32) -> {{ ret }} {
+public fn ridged_gradient_split{{ suffix }}_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32, feedback: f32) -> {{ ret }} {
     {% call octave_loop_head() %}{{ ret }}(0.0){% endcall %}
     var running = p;
     var amplitude = 1.0;
@@ -473,9 +471,9 @@ public fn ridged_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name }}, 
 ///
 {{ split_domain() }}
 ///
-{{ variant("turbulence_gradient_split" ~ suffix, type=t) }}
+{{ variant("turbulence_gradient_split" ~ suffix, dim=t.dim) }}
 @must_use
-public fn turbulence_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32) -> {{ ret }} {
+public fn turbulence_gradient_split{{ suffix }}_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32) -> {{ ret }} {
     {% call octave_loop_head() %}{{ ret }}(0.0){% endcall %}
     var running = p;
     var amplitude = 1.0;
@@ -529,10 +527,8 @@ public fn turbulence_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name 
 /// `erosion` is the strength of the damping and must be nonnegative.
 ///
 {{ split_domain() }}
-///
-{{ variant("eroded_gradient_split" ~ suffix, type=named_types.vec2f) }}
 @must_use
-public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, erosion: f32) -> {{ ret }} {
+public fn eroded_gradient_split{{ suffix }}(p: Split_2d, seed: u32, octaves: u32, gain: f32, erosion: f32) -> {{ ret }} {
     {% call octave_loop_head() %}{{ ret }}(0.0){% endcall %}
     var running = p;
     var amplitude = 1.0;
@@ -549,14 +545,14 @@ public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, oct
     for (var i = 0u; i < count; i++) {
         // Double before each octave after the first, so the last isn't doubled.
         if (i > 0u) {
-            running = split_double_vec2f(running);
+            running = split_double_2d(running);
 {%- if grad %}
             frequency *= 2.0;
 {%- endif %}
         }
-        let q = split_translate_vec2f(running, fractal_octave_offset_vec2f(seed, i));
-        let octave_seed = fractal_octave_seed_u32(seed, i);
-        let octave = gradient_noise_split_grad_vec2f(q, octave_seed);
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let octave_seed = fractal_octave_seed(seed, i);
+        let octave = gradient_noise_split_grad_2d(q, octave_seed);
 
         // Damp this octave by the slope of the octaves up to it, measured in
         // each octave's own cells.
@@ -568,7 +564,7 @@ public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, oct
         // The octave's own gradient per cell of `p`, plus the damping's rate
         // of change: `d/dp (1 / D) = -2 erosion (bend * slope) / D^2`.
         // `erosion * inverse_damping` stays finite however large `erosion` is.
-        bend += amplitude * frequency * gradient_noise_split_hessian_vec2f(q, octave_seed);
+        bend += amplitude * frequency * gradient_noise_split_hessian(q, octave_seed);
         let bend_slope = vec2f(bend.x * slope.x + bend.y * slope.y, bend.y * slope.x + bend.z * slope.y);
         let damping_slope = (-2.0 * erosion * inverse_damping) * inverse_damping * bend_slope;
         gradient += amplitude * (frequency * octave.yz * inverse_damping + octave.x * damping_slope);
@@ -633,16 +629,16 @@ public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, oct
 ///
 {{ warp_contract(d) }}
 ///
-{{ variant("warp_gradient_split", type=t) }}
+{{ variant("warp_gradient_split", dim=t.dim) }}
 @must_use
-public fn warp_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32, strength: f32, {{ offsets }}) -> f32 {
-    let warp_x = fbm_gradient_split_{{ t.name }}(split_translate_{{ t.name }}(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_gradient_split_{{ t.name }}(split_translate_{{ t.name }}(p, offset_y), seed, octaves, gain);
+public fn warp_gradient_split_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32, strength: f32, {{ offsets }}) -> f32 {
+    let warp_x = fbm_gradient_split_{{ t.dim }}(split_translate_{{ t.dim }}(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_gradient_split_{{ t.dim }}(split_translate_{{ t.dim }}(p, offset_y), seed, octaves, gain);
 {%- if d.n == 2 %}
-    return fbm_gradient_split_vec2f(split_translate_vec2f(p, strength * vec2f(warp_x, warp_y)), seed, octaves, gain);
+    return fbm_gradient_split_2d(split_translate_2d(p, strength * vec2f(warp_x, warp_y)), seed, octaves, gain);
 {%- else %}
-    let warp_z = fbm_gradient_split_vec3f(split_translate_vec3f(p, offset_z), seed, octaves, gain);
-    return fbm_gradient_split_vec3f(split_translate_vec3f(p, strength * vec3f(warp_x, warp_y, warp_z)), seed, octaves, gain);
+    let warp_z = fbm_gradient_split_3d(split_translate_3d(p, offset_z), seed, octaves, gain);
+    return fbm_gradient_split_3d(split_translate_3d(p, strength * vec3f(warp_x, warp_y, warp_z)), seed, octaves, gain);
 {%- endif %}
 }
 
@@ -655,21 +651,21 @@ public fn warp_gradient_split_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, oct
 ///
 {{ warp_contract(d) }}
 ///
-{{ variant("warp_gradient_split_grad", type=t) }}
+{{ variant("warp_gradient_split_grad", dim=t.dim) }}
 @must_use
-public fn warp_gradient_split_grad_{{ t.name }}(p: Split_{{ t.name }}, seed: u32, octaves: u32, gain: f32, strength: f32, {{ offsets }}) -> {{ d.grad }} {
-    let warp_x = fbm_split_sum_{{ t.name }}(split_translate_{{ t.name }}(p, offset_x), seed, octaves, gain);
-    let warp_y = fbm_split_sum_{{ t.name }}(split_translate_{{ t.name }}(p, offset_y), seed, octaves, gain);
+public fn warp_gradient_split_grad_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32, strength: f32, {{ offsets }}) -> {{ d.grad }} {
+    let warp_x = fbm_split_sum_{{ t.name }}(split_translate_{{ t.dim }}(p, offset_x), seed, octaves, gain);
+    let warp_y = fbm_split_sum_{{ t.name }}(split_translate_{{ t.dim }}(p, offset_y), seed, octaves, gain);
 {%- if d.n == 2 %}
-    let f = fbm_split_sum_vec2f(split_translate_vec2f(p, strength * vec2f(warp_x.x, warp_y.x)), seed, octaves, gain);
+    let f = fbm_split_sum_vec2f(split_translate_2d(p, strength * vec2f(warp_x.x, warp_y.x)), seed, octaves, gain);
 
     // The moved position is `p + strength * (warp_x, warp_y)`, so the gradient
     // by `p` is `f`'s own gradient plus `strength` times each displacement's
     // gradient, weighted by `f`'s rate of change along that displacement.
     return vec3f(f.x, f.yz + strength * (f.y * warp_x.yz + f.z * warp_y.yz));
 {%- else %}
-    let warp_z = fbm_split_sum_vec3f(split_translate_vec3f(p, offset_z), seed, octaves, gain);
-    let f = fbm_split_sum_vec3f(split_translate_vec3f(p, strength * vec3f(warp_x.x, warp_y.x, warp_z.x)), seed, octaves, gain);
+    let warp_z = fbm_split_sum_vec3f(split_translate_3d(p, offset_z), seed, octaves, gain);
+    let f = fbm_split_sum_vec3f(split_translate_3d(p, strength * vec3f(warp_x.x, warp_y.x, warp_z.x)), seed, octaves, gain);
 
     // The moved position is `p + strength * (warp_x, warp_y, warp_z)`, so the
     // gradient by `p` is `f`'s own gradient plus `strength` times each

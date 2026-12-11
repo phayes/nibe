@@ -85,7 +85,7 @@
 //!
 //! ### Probe order and hashes
 //!
-//! A key's search starts at entry `lowbias32_u32(key) & (capacity - 1u)` and
+//! A key's search starts at entry `lowbias32(key) & (capacity - 1u)` and
 //! steps by
 //! [`probe_stride(key)`](nibe_gpu::collections::hash_probe::probe_stride),
 //! wrapping round the table (double hashing; see
@@ -109,7 +109,7 @@ import nibe_gpu::collections::hash_probe::{
     probe_next_stride,
     probe_stride
 };
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext, require_workgroup_config};
 import workgroup::scratch::{ATOMIC_SCRATCH_SIZE, SCRATCH_SIZE};
 
@@ -222,7 +222,7 @@ fn empty_own_keys(
 
 /// Adds `key` to the table `map` unless it is already there, and returns its
 /// slot. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the
 /// starting hash; see
 /// [`hash_map_insert_if_absent_hashed`] to pass your own.
 ///
@@ -246,7 +246,7 @@ public fn hash_map_insert_if_absent(
     map: RawWorkgroupHashMap,
     key: u32,
 ) -> RawWorkgroupHashMapInsert {
-    return hash_map_insert_if_absent_hashed(keys, map, key, lowbias32_u32(key));
+    return hash_map_insert_if_absent_hashed(keys, map, key, lowbias32(key));
 }
 
 /// Adds `key`, whose starting hash is `hash`, to the table `map` unless it is
@@ -294,7 +294,7 @@ public fn hash_map_insert_if_absent_hashed(
 
 /// Adds `key` to the table `map` unless it is already there, and returns its
 /// slot, reusing an erased entry where it can. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the
 /// starting hash; see [`hash_map_insert_exclusive_hashed`] to pass your own.
 ///
 /// You must make sure no other invocation inserts `key` in the same phase.
@@ -313,7 +313,7 @@ public fn hash_map_insert_exclusive(
     map: RawWorkgroupHashMap,
     key: u32,
 ) -> RawWorkgroupHashMapInsert {
-    return hash_map_insert_exclusive_hashed(keys, map, key, lowbias32_u32(key));
+    return hash_map_insert_exclusive_hashed(keys, map, key, lowbias32(key));
 }
 
 /// Adds `key`, whose starting hash is `hash`, to the table `map` unless it is
@@ -381,7 +381,7 @@ public fn hash_map_insert_exclusive_hashed(
 
 /// Returns the slot of `key`'s entry in the table `map`, or
 /// [`hash_map_missing`] if the key isn't there. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as
 /// the starting hash; see [`hash_map_find_hashed`] to pass your own.
 ///
 /// Read the entry's value words with [`hash_map_value_index`], in a phase after
@@ -397,7 +397,7 @@ public fn hash_map_find(
     map: RawWorkgroupHashMap,
     key: u32,
 ) -> u32 {
-    return hash_map_find_hashed(keys, map, key, lowbias32_u32(key));
+    return hash_map_find_hashed(keys, map, key, lowbias32(key));
 }
 
 /// Returns the slot of the entry of `key`, whose starting hash is `hash`, in
@@ -428,7 +428,7 @@ public fn hash_map_find_hashed(
 }
 
 /// Returns true if `key` is in the table `map`. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as
 /// the starting hash; see [`hash_map_contains_hashed`] to pass your own.
 ///
 /// It may share a phase with inserts and erases, but then reports only whether
@@ -444,7 +444,7 @@ public fn hash_map_contains(
     map: RawWorkgroupHashMap,
     key: u32,
 ) -> bool {
-    return hash_map_find_hashed(keys, map, key, lowbias32_u32(key)) != hash_map_missing;
+    return hash_map_find_hashed(keys, map, key, lowbias32(key)) != hash_map_missing;
 }
 
 /// Returns true if `key`, whose starting hash is `hash`, is in the table `map`.
@@ -464,7 +464,7 @@ public fn hash_map_contains_hashed(
 /// Removes `key` from the table `map`, sets each of its entry's value words to
 /// `default_value`, and returns the entry's slot, or [`hash_map_missing`] if
 /// the key isn't there. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the
 /// starting hash; see
 /// [`hash_map_erase_hashed`] to pass your own.
 ///
@@ -485,7 +485,7 @@ public fn hash_map_erase(
     key: u32,
     default_value: u32,
 ) -> u32 {
-    return hash_map_erase_hashed(keys, values, map, key, lowbias32_u32(key), default_value);
+    return hash_map_erase_hashed(keys, values, map, key, lowbias32(key), default_value);
 }
 
 /// Removes `key`, whose starting hash is `hash`, from the table `map`, sets each
@@ -513,7 +513,7 @@ public fn hash_map_erase_hashed(
 
 /// Removes `key` from the table `map`, leaving its value words as they are,
 /// and returns true if this call removed it. Uses
-/// [`lowbias32_u32(key)`](nibe_gpu::hash::integer::lowbias32_u32) as the
+/// [`lowbias32(key)`](nibe_gpu::hash::integer::lowbias32) as the
 /// starting hash; see [`hash_map_erase_key_hashed`] to pass your own.
 ///
 /// Use it for a table with no value words, or one whose values are always
@@ -530,7 +530,7 @@ public fn hash_map_erase_key(
     map: RawWorkgroupHashMap,
     key: u32,
 ) -> bool {
-    return erase_key_slot(keys, map, key, lowbias32_u32(key)) != hash_map_missing;
+    return erase_key_slot(keys, map, key, lowbias32(key)) != hash_map_missing;
 }
 
 /// Removes `key`, whose starting hash is `hash`, from the table `map`, leaving

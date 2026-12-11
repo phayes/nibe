@@ -9,89 +9,89 @@
 // Built with `cc -O2` on macOS (Apple clang, arm64).
 
 import nibe_gpu::hash::integer::{
-    counter_stream_u32,
-    hash_combine_u32,
-    hash_combine_xor_u32,
-    jump_slot_u32,
-    lowbias32_u32,
-    pcg3d_vec3u,
-    pcg4d_vec4u,
-    pcg_u32,
-    rendezvous_score_u32,
-    rendezvous_slot_u32,
-    weighted_rendezvous_score_f32,
+    counter_stream,
+    hash_combine,
+    hash_combine_xor,
+    jump_slot,
+    lowbias32,
+    pcg3d,
+    pcg4d,
+    pcg,
+    rendezvous_score,
+    rendezvous_slot,
+    weighted_rendezvous_score,
 };
 import nibe_gpu::math::float::comparison::approx_eq_abs_f32;
 
 @expects(129708002u)
 fn test_pcg_zero() -> u32 {
-    return pcg_u32(0u);
+    return pcg(0u);
 }
 
 @expects(2831084092u)
 fn test_pcg_one() -> u32 {
-    return pcg_u32(1u);
+    return pcg(1u);
 }
 
 @expects(3861530882u)
 fn test_pcg_max() -> u32 {
-    return pcg_u32(4294967295u);
+    return pcg(4294967295u);
 }
 
 @expects(vec4u(2055130248u, 566699590u, 4099845390u, 1730779506u))
 fn test_pcg_arbitrary() -> vec4u {
-    return vec4u(pcg_u32(2u), pcg_u32(2147483648u), pcg_u32(12345u), pcg_u32(3735928559u));
+    return vec4u(pcg(2u), pcg(2147483648u), pcg(12345u), pcg(3735928559u));
 }
 
 @expects(0u)
 fn test_lowbias32_zero() -> u32 {
-    return lowbias32_u32(0u);
+    return lowbias32(0u);
 }
 
 @expects(1753845952u)
 fn test_lowbias32_one() -> u32 {
-    return lowbias32_u32(1u);
+    return lowbias32(1u);
 }
 
 @expects(1734902346u)
 fn test_lowbias32_max() -> u32 {
-    return lowbias32_u32(4294967295u);
+    return lowbias32(4294967295u);
 }
 
 @expects(vec4u(3507691905u, 3427483940u, 2435775735u, 3861431939u))
 fn test_lowbias32_arbitrary() -> vec4u {
     return vec4u(
-        lowbias32_u32(2u),
-        lowbias32_u32(2147483648u),
-        lowbias32_u32(12345u),
-        lowbias32_u32(3735928559u),
+        lowbias32(2u),
+        lowbias32(2147483648u),
+        lowbias32(12345u),
+        lowbias32(3735928559u),
     );
 }
 
 @expects(817759070u)
 fn test_hash_combine_zero() -> u32 {
-    return hash_combine_u32(0u, 0u);
+    return hash_combine(0u, 0u);
 }
 
 @expects(84801872u)
 fn test_hash_combine_max() -> u32 {
-    return hash_combine_u32(4294967295u, 4294967295u);
+    return hash_combine(4294967295u, 4294967295u);
 }
 
 @expects(3514274634u)
 fn test_hash_combine_arbitrary() -> u32 {
-    return hash_combine_u32(12345u, 3735928559u);
+    return hash_combine(12345u, 3735928559u);
 }
 
 // Swapping `seed` and `value` gives a different hash.
 @expects(vec2u(2112726488u, 3752912895u))
 fn test_hash_combine_order_matters() -> vec2u {
-    return vec2u(hash_combine_u32(1u, 2u), hash_combine_u32(2u, 1u));
+    return vec2u(hash_combine(1u, 2u), hash_combine(2u, 1u));
 }
 
 @expects(4022962128u)
 fn test_hash_combine_fold_three_words() -> u32 {
-    return hash_combine_u32(hash_combine_u32(hash_combine_u32(0u, 1u), 2u), 3u);
+    return hash_combine(hash_combine(hash_combine(0u, 1u), 2u), 3u);
 }
 
 // Inverse of `lowbias32`, copied from the hash-prospector README (`lowbias32_r`).
@@ -113,8 +113,8 @@ fn lowbias32_inverse(value: u32) -> u32 {
 fn test_lowbias32_inverse_round_trip_hashed_inputs(lane: u32) -> bool {
     var ok = true;
     for (var i = 0u; i < 64u; i++) {
-        let input = hash_combine_u32(lane, i);
-        ok &= lowbias32_inverse(lowbias32_u32(input)) == input;
+        let input = hash_combine(lane, i);
+        ok &= lowbias32_inverse(lowbias32(input)) == input;
     }
     return ok;
 }
@@ -127,52 +127,52 @@ fn test_lowbias32_inverse_round_trip_hashed_inputs(lane: u32) -> bool {
 
 @expects(vec3u(2611992518u, 2833812075u, 1058359340u))
 fn test_pcg3d_zero() -> vec3u {
-    return pcg3d_vec3u(vec3u(0u));
+    return pcg3d(vec3u(0u));
 }
 
 @expects(vec3u(2784268096u, 2756918915u, 1364953698u))
 fn test_pcg3d_max() -> vec3u {
-    return pcg3d_vec3u(vec3u(4294967295u));
+    return pcg3d(vec3u(4294967295u));
 }
 
 @expects(vec3u(4204755366u, 1223881804u, 1500469937u))
 fn test_pcg3d_ascending() -> vec3u {
-    return pcg3d_vec3u(vec3u(1u, 2u, 3u));
+    return pcg3d(vec3u(1u, 2u, 3u));
 }
 
 @expects(vec3u(365294266u, 1452460549u, 268391226u))
 fn test_pcg3d_descending() -> vec3u {
-    return pcg3d_vec3u(vec3u(3u, 2u, 1u));
+    return pcg3d(vec3u(3u, 2u, 1u));
 }
 
 @expects(vec3u(3692581436u, 2794899948u, 2382431686u))
 fn test_pcg3d_arbitrary() -> vec3u {
-    return pcg3d_vec3u(vec3u(12345u, 3735928559u, 7u));
+    return pcg3d(vec3u(12345u, 3735928559u, 7u));
 }
 
 @expects(vec4u(251852841u, 760645481u, 850445371u, 3542436074u))
 fn test_pcg4d_zero() -> vec4u {
-    return pcg4d_vec4u(vec4u(0u));
+    return pcg4d(vec4u(0u));
 }
 
 @expects(vec4u(2538526866u, 3222658151u, 2677364576u, 2713428488u))
 fn test_pcg4d_max() -> vec4u {
-    return pcg4d_vec4u(vec4u(4294967295u));
+    return pcg4d(vec4u(4294967295u));
 }
 
 @expects(vec4u(908250390u, 4044648920u, 3775961919u, 45698095u))
 fn test_pcg4d_ascending() -> vec4u {
-    return pcg4d_vec4u(vec4u(1u, 2u, 3u, 4u));
+    return pcg4d(vec4u(1u, 2u, 3u, 4u));
 }
 
 @expects(vec4u(406666136u, 857181002u, 4106825518u, 1604313484u))
 fn test_pcg4d_descending() -> vec4u {
-    return pcg4d_vec4u(vec4u(4u, 3u, 2u, 1u));
+    return pcg4d(vec4u(4u, 3u, 2u, 1u));
 }
 
 @expects(vec4u(1586071831u, 1688341944u, 3186591678u, 2762310472u))
 fn test_pcg4d_arbitrary() -> vec4u {
-    return pcg4d_vec4u(vec4u(12345u, 3735928559u, 7u, 2147483648u));
+    return pcg4d(vec4u(12345u, 3735928559u, 7u, 2147483648u));
 }
 
 // The fixed expected values below come from Python implementations of `pcg`
@@ -186,9 +186,9 @@ fn test_pcg4d_arbitrary() -> vec4u {
 @expects(vec3u(3404785793u, 3094549908u, 1266232571u))
 fn test_hash_combine_xor_arbitrary() -> vec3u {
     return vec3u(
-        hash_combine_xor_u32(12345u, 3735928559u),
-        hash_combine_xor_u32(4294967295u, 4294967295u),
-        hash_combine_xor_u32(hash_combine_xor_u32(hash_combine_xor_u32(0u, 1u), 2u), 3u),
+        hash_combine_xor(12345u, 3735928559u),
+        hash_combine_xor(4294967295u, 4294967295u),
+        hash_combine_xor(hash_combine_xor(hash_combine_xor(0u, 1u), 2u), 3u),
     );
 }
 
@@ -197,22 +197,22 @@ fn test_hash_combine_xor_arbitrary() -> vec3u {
 // argument order and agreement with procgena's `pcg2`.
 @expects(vec3u(817759070u, 2112726488u, 3752912895u))
 fn test_hash_combine_xor_no_shared_bits() -> vec3u {
-    return vec3u(hash_combine_xor_u32(0u, 0u), hash_combine_xor_u32(1u, 2u), hash_combine_xor_u32(2u, 1u));
+    return vec3u(hash_combine_xor(0u, 0u), hash_combine_xor(1u, 2u), hash_combine_xor(2u, 1u));
 }
 
 @expects(vec4u(3148222404u, 2733663051u, 2288609043u, 4094185524u))
 fn test_counter_stream_first_values() -> vec4u {
     return vec4u(
-        counter_stream_u32(0u, 7u, 0x5eedu),
-        counter_stream_u32(1u, 7u, 0x5eedu),
-        counter_stream_u32(2u, 7u, 0x5eedu),
-        counter_stream_u32(3u, 7u, 0x5eedu),
+        counter_stream(0u, 7u, 0x5eedu),
+        counter_stream(1u, 7u, 0x5eedu),
+        counter_stream(2u, 7u, 0x5eedu),
+        counter_stream(3u, 7u, 0x5eedu),
     );
 }
 
 @expects(vec2u(2611992518u, 2784268096u))
 fn test_counter_stream_extremes() -> vec2u {
-    return vec2u(counter_stream_u32(0u, 0u, 0u), counter_stream_u32(4294967295u, 4294967295u, 4294967295u));
+    return vec2u(counter_stream(0u, 0u, 0u), counter_stream(4294967295u, 4294967295u, 4294967295u));
 }
 
 // Starting from `(5, 7, 1)`, change the counter, seed, and stream separately.
@@ -220,16 +220,16 @@ fn test_counter_stream_extremes() -> vec2u {
 @expects(vec4u(669494154u, 1845456764u, 2214895931u, 506545701u))
 fn test_counter_stream_each_argument() -> vec4u {
     return vec4u(
-        counter_stream_u32(5u, 7u, 1u),
-        counter_stream_u32(6u, 7u, 1u),
-        counter_stream_u32(5u, 8u, 1u),
-        counter_stream_u32(5u, 7u, 2u),
+        counter_stream(5u, 7u, 1u),
+        counter_stream(6u, 7u, 1u),
+        counter_stream(5u, 8u, 1u),
+        counter_stream(5u, 7u, 2u),
     );
 }
 
 @expects(vec3u(0u))
 fn test_rendezvous_slot_zero_and_one_slot() -> vec3u {
-    return vec3u(rendezvous_slot_u32(0u, 0u), rendezvous_slot_u32(77u, 0u), rendezvous_slot_u32(77u, 1u));
+    return vec3u(rendezvous_slot(0u, 0u), rendezvous_slot(77u, 0u), rendezvous_slot(77u, 1u));
 }
 
 // Incorrectly using addition in the score would select slots `5`, `0`,
@@ -237,23 +237,23 @@ fn test_rendezvous_slot_zero_and_one_slot() -> vec3u {
 @expects(vec4u(1u, 1u, 11u, 3u))
 fn test_rendezvous_slot_small_counts() -> vec4u {
     return vec4u(
-        rendezvous_slot_u32(1234u, 6u),
-        rendezvous_slot_u32(1234u, 4u),
-        rendezvous_slot_u32(12345u, 16u),
-        rendezvous_slot_u32(3735928559u, 100u),
+        rendezvous_slot(1234u, 6u),
+        rendezvous_slot(1234u, 4u),
+        rendezvous_slot(12345u, 16u),
+        rendezvous_slot(3735928559u, 100u),
     );
 }
 
 @expects(1u)
 fn test_rendezvous_slot_max_key() -> u32 {
-    return rendezvous_slot_u32(4294967295u, 8u);
+    return rendezvous_slot(4294967295u, 8u);
 }
 
 // All slots must be considered, even above `256`. Key `42` selects slot
 // `312` from `1000` slots, but slot `199` from only the first `256` slots.
 @expects(vec3u(312u, 199u, 146u))
 fn test_rendezvous_slot_large_counts() -> vec3u {
-    return vec3u(rendezvous_slot_u32(42u, 1000u), rendezvous_slot_u32(42u, 256u), rendezvous_slot_u32(7u, 300u));
+    return vec3u(rendezvous_slot(42u, 1000u), rendezvous_slot(42u, 256u), rendezvous_slot(7u, 300u));
 }
 
 // Each shader invocation checks `64` keys. Every assignment must be in range
@@ -262,11 +262,11 @@ fn test_rendezvous_slot_large_counts() -> vec3u {
 fn test_rendezvous_slot_shrinking_keeps_remaining_slots(lane: u32) -> bool {
     var ok = true;
     for (var i = 0u; i < 64u; i++) {
-        let key = hash_combine_u32(lane, i);
-        let wide = rendezvous_slot_u32(key, 12u);
+        let key = hash_combine(lane, i);
+        let wide = rendezvous_slot(key, 12u);
         ok &= wide < 12u;
         for (var count = wide + 1u; count < 12u; count++) {
-            ok &= rendezvous_slot_u32(key, count) == wide;
+            ok &= rendezvous_slot(key, count) == wide;
         }
     }
     return ok;
@@ -278,10 +278,10 @@ fn test_rendezvous_slot_shrinking_keeps_remaining_slots(lane: u32) -> bool {
 fn test_rendezvous_slot_growing_moves_only_to_new_slot(lane: u32) -> bool {
     var ok = true;
     for (var i = 0u; i < 64u; i++) {
-        let key = hash_combine_u32(lane, i);
-        var previous = rendezvous_slot_u32(key, 1u);
+        let key = hash_combine(lane, i);
+        var previous = rendezvous_slot(key, 1u);
         for (var count = 2u; count <= 12u; count++) {
-            let current = rendezvous_slot_u32(key, count);
+            let current = rendezvous_slot(key, count);
             ok &= current == previous || current == count - 1u;
             previous = current;
         }
@@ -300,7 +300,7 @@ fn test_rendezvous_slot_growing_moves_fair_share() -> vec4<bool> {
     for (var n = 1u; n <= 8u; n++) {
         var moved = 0u;
         for (var key = 0u; key < 4000u; key++) {
-            if (rendezvous_slot_u32(key, n) != rendezvous_slot_u32(key, n + 1u)) {
+            if (rendezvous_slot(key, n) != rendezvous_slot(key, n + 1u)) {
                 moved++;
             }
         }
@@ -315,7 +315,7 @@ fn test_rendezvous_slot_growing_moves_fair_share() -> vec4<bool> {
 fn spreads_evenly(slot_count: u32) -> bool {
     var counts: array<u32, 64>;
     for (var key = 0u; key < slot_count * 1000u; key++) {
-        counts[rendezvous_slot_u32(key, slot_count)] += 1u;
+        counts[rendezvous_slot(key, slot_count)] += 1u;
     }
     var ok = true;
     for (var i = 0u; i < slot_count; i++) {
@@ -336,10 +336,10 @@ fn test_rendezvous_slot_spreads_evenly() -> vec4<bool> {
 @expects(vec4u(817759070u, 4006823024u, 2599942074u, 4284166787u))
 fn test_rendezvous_score_values() -> vec4u {
     return vec4u(
-        rendezvous_score_u32(0u, 0u),
-        rendezvous_score_u32(1234u, 1u),
-        rendezvous_score_u32(1234u, 5u),
-        rendezvous_score_u32(42u, 312u),
+        rendezvous_score(0u, 0u),
+        rendezvous_score(1234u, 1u),
+        rendezvous_score(1234u, 5u),
+        rendezvous_score(42u, 312u),
     );
 }
 
@@ -353,7 +353,7 @@ fn choose_from_six(key: u32, slots: array<u32, 6>, backwards: bool) -> u32 {
         if (backwards) {
             slot = slots[5u - i];
         }
-        let score = rendezvous_score_u32(key, slot);
+        let score = rendezvous_score(key, slot);
         if (i == 0u || score > best_score) {
             best_slot = slot;
             best_score = score;
@@ -383,7 +383,7 @@ fn test_rendezvous_score_subset_choice() -> vec4u {
 fn test_rendezvous_score_subsets_nest() -> vec3u {
     let subset = array<u32, 6>(5u, 312u, 700u, 1000u, 0u, 999u);
     return vec3u(
-        rendezvous_slot_u32(42u, 1001u),
+        rendezvous_slot(42u, 1001u),
         choose_from_six(42u, subset, false),
         choose_from_six(42u, subset, true),
     );
@@ -413,15 +413,15 @@ fn score_close(actual: f32, expected: f32) -> bool {
 @expects(array<bool, 9>(true, true, true, true, true, true, true, true, true))
 fn test_weighted_rendezvous_score_values() -> array<bool, 9> {
     return array<bool, 9>(
-        score_close(weighted_rendezvous_score_f32(0u, 0u, 1.0), 0.6029066873298621),
-        score_close(weighted_rendezvous_score_f32(1234u, 1u, 0.25), 3.5999568472300565),
-        score_close(weighted_rendezvous_score_f32(42u, 312u, 1000.0), 397163.22389568103),
-        score_close(weighted_rendezvous_score_f32(1207467u, 3u, 3.5), 0.20516155490816093),
-        score_close(weighted_rendezvous_score_f32(2502821u, 3u, 1.0), 0.05526469908573126),
-        score_close(weighted_rendezvous_score_f32(25389519u, 3u, 1.0), 145592111.22881356),
-        score_close(weighted_rendezvous_score_f32(26887824u, 3u, 3.5), 99882958.62209302),
-        score_close(weighted_rendezvous_score_f32(39555728u, 3u, 3.5), 5.049432522686664),
-        score_close(weighted_rendezvous_score_f32(106092132u, 3u, 1.0), 1.44269506754232),
+        score_close(weighted_rendezvous_score(0u, 0u, 1.0), 0.6029066873298621),
+        score_close(weighted_rendezvous_score(1234u, 1u, 0.25), 3.5999568472300565),
+        score_close(weighted_rendezvous_score(42u, 312u, 1000.0), 397163.22389568103),
+        score_close(weighted_rendezvous_score(1207467u, 3u, 3.5), 0.20516155490816093),
+        score_close(weighted_rendezvous_score(2502821u, 3u, 1.0), 0.05526469908573126),
+        score_close(weighted_rendezvous_score(25389519u, 3u, 1.0), 145592111.22881356),
+        score_close(weighted_rendezvous_score(26887824u, 3u, 3.5), 99882958.62209302),
+        score_close(weighted_rendezvous_score(39555728u, 3u, 3.5), 5.049432522686664),
+        score_close(weighted_rendezvous_score(106092132u, 3u, 1.0), 1.44269506754232),
     );
 }
 
@@ -429,9 +429,9 @@ fn test_weighted_rendezvous_score_values() -> array<bool, 9> {
 @expects(vec3f(0.0))
 fn test_weighted_rendezvous_score_zero_weight() -> vec3f {
     return vec3f(
-        weighted_rendezvous_score_f32(0u, 0u, 0.0),
-        weighted_rendezvous_score_f32(25389519u, 3u, 0.0),
-        weighted_rendezvous_score_f32(4294967295u, 4294967295u, 0.0),
+        weighted_rendezvous_score(0u, 0u, 0.0),
+        weighted_rendezvous_score(25389519u, 3u, 0.0),
+        weighted_rendezvous_score(4294967295u, 4294967295u, 0.0),
     );
 }
 
@@ -440,10 +440,10 @@ fn test_weighted_rendezvous_score_zero_weight() -> vec3f {
 // recommends. `count` must be at most `8`.
 fn choose_weighted(key: u32, weights: array<f32, 8>, count: u32) -> u32 {
     var best_slot = 0u;
-    var best_score = weighted_rendezvous_score_f32(key, 0u, weights[0]);
+    var best_score = weighted_rendezvous_score(key, 0u, weights[0]);
     for (var slot = 1u; slot < count; slot++) {
-        let score = weighted_rendezvous_score_f32(key, slot, weights[slot]);
-        let tie_wins = score == best_score && rendezvous_score_u32(key, slot) > rendezvous_score_u32(key, best_slot);
+        let score = weighted_rendezvous_score(key, slot, weights[slot]);
+        let tie_wins = score == best_score && rendezvous_score(key, slot) > rendezvous_score(key, best_slot);
         if (score > best_score || tie_wins) {
             best_slot = slot;
             best_score = score;
@@ -484,7 +484,7 @@ fn test_weighted_rendezvous_score_weight_changes(lane: u32) -> vec3<bool> {
     lowered[2] = 0.125;
     var ok = vec3<bool>(true);
     for (var i = 0u; i < 64u; i++) {
-        let key = hash_combine_u32(lane, i);
+        let key = hash_combine(lane, i);
         let before = choose_weighted(key, base, 8u);
         let after_raise = choose_weighted(key, raised, 8u);
         let after_lower = choose_weighted(key, lowered, 8u);
@@ -497,22 +497,22 @@ fn test_weighted_rendezvous_score_weight_changes(lane: u32) -> vec3<bool> {
 
 @expects(vec4u(0u))
 fn test_jump_slot_zero_and_one_slot() -> vec4u {
-    return vec4u(jump_slot_u32(0u, 0u), jump_slot_u32(77u, 0u), jump_slot_u32(77u, 1u), jump_slot_u32(4294967295u, 1u));
+    return vec4u(jump_slot(0u, 0u), jump_slot(77u, 0u), jump_slot(77u, 1u), jump_slot(4294967295u, 1u));
 }
 
 @expects(array<u32, 10>(0u, 0u, 1u, 5u, 581u, 94u, 256u, 65248u, 18345u, 20874u))
 fn test_jump_slot_values() -> array<u32, 10> {
     return array<u32, 10>(
-        jump_slot_u32(0u, 2u),
-        jump_slot_u32(3u, 2u),
-        jump_slot_u32(2u, 2u),
-        jump_slot_u32(1234u, 6u),
-        jump_slot_u32(1234u, 1000u),
-        jump_slot_u32(3735928559u, 100u),
-        jump_slot_u32(7u, 300u),
-        jump_slot_u32(12345u, 65535u),
-        jump_slot_u32(42u, 65536u),
-        jump_slot_u32(0u, 65536u),
+        jump_slot(0u, 2u),
+        jump_slot(3u, 2u),
+        jump_slot(2u, 2u),
+        jump_slot(1234u, 6u),
+        jump_slot(1234u, 1000u),
+        jump_slot(3735928559u, 100u),
+        jump_slot(7u, 300u),
+        jump_slot(12345u, 65535u),
+        jump_slot(42u, 65536u),
+        jump_slot(0u, 65536u),
     );
 }
 
@@ -523,7 +523,7 @@ fn test_jump_slot_values() -> array<u32, 10> {
 // and `114`.
 @expects(vec4u(0u, 432u, 15u, 114u))
 fn test_jump_slot_branches() -> vec4u {
-    return vec4u(jump_slot_u32(9958u, 1025u), jump_slot_u32(1u, 1025u), jump_slot_u32(54u, 1025u), jump_slot_u32(69u, 1025u));
+    return vec4u(jump_slot(9958u, 1025u), jump_slot(1u, 1025u), jump_slot(54u, 1025u), jump_slot(69u, 1025u));
 }
 
 // Counts above `2^31`, where the top range `[2^31, 2^32)` needs a mask of all
@@ -533,14 +533,14 @@ fn test_jump_slot_branches() -> vec4u {
 @expects(array<u32, 8>(2197766737u, 4188932009u, 1891500894u, 46316769u, 6281999u, 2572508692u, 2071477188u, 3056950591u))
 fn test_jump_slot_large_counts() -> array<u32, 8> {
     return array<u32, 8>(
-        jump_slot_u32(4294967295u, 4294967295u),
-        jump_slot_u32(42u, 4294967295u),
-        jump_slot_u32(0u, 2147483648u),
-        jump_slot_u32(7u, 2147483649u),
-        jump_slot_u32(12345u, 3221225472u),
-        jump_slot_u32(99u, 4294967294u),
-        jump_slot_u32(2u, 2147483649u),
-        jump_slot_u32(2u, 3221225472u),
+        jump_slot(4294967295u, 4294967295u),
+        jump_slot(42u, 4294967295u),
+        jump_slot(0u, 2147483648u),
+        jump_slot(7u, 2147483649u),
+        jump_slot(12345u, 3221225472u),
+        jump_slot(99u, 4294967294u),
+        jump_slot(2u, 2147483649u),
+        jump_slot(2u, 3221225472u),
     );
 }
 
@@ -553,13 +553,13 @@ fn test_jump_slot_growing_moves_only_to_new_slot(lane: u32) -> vec3<bool> {
     let starts = vec3u(1u, 2147483645u, 4294967288u);
     let ends = vec3u(12u, 2147483651u, 4294967295u);
     for (var i = 0u; i < 64u; i++) {
-        let key = hash_combine_u32(lane, i);
+        let key = hash_combine(lane, i);
         for (var part = 0u; part < 3u; part++) {
-            var previous = jump_slot_u32(key, starts[part]);
+            var previous = jump_slot(key, starts[part]);
             ok[part] &= previous < starts[part];
             for (var added = 1u; added <= ends[part] - starts[part]; added++) {
                 let count = starts[part] + added;
-                let current = jump_slot_u32(key, count);
+                let current = jump_slot(key, count);
                 ok[part] &= current == previous || current == count - 1u;
                 previous = current;
             }
@@ -579,7 +579,7 @@ fn test_jump_slot_growing_moves_fair_share() -> vec4<bool> {
     for (var n = 1u; n <= 8u; n++) {
         var moved = 0u;
         for (var key = 0u; key < 4000u; key++) {
-            if (jump_slot_u32(key, n) != jump_slot_u32(key, n + 1u)) {
+            if (jump_slot(key, n) != jump_slot(key, n + 1u)) {
                 moved++;
             }
         }
@@ -595,7 +595,7 @@ fn test_jump_slot_growing_moves_fair_share() -> vec4<bool> {
 fn jump_spreads_evenly(slot_count: u32) -> bool {
     var counts: array<u32, 64>;
     for (var key = 0u; key < slot_count * 1000u; key++) {
-        counts[jump_slot_u32(key, slot_count)] += 1u;
+        counts[jump_slot(key, slot_count)] += 1u;
     }
     var ok = true;
     for (var i = 0u; i < slot_count; i++) {
@@ -616,7 +616,7 @@ fn test_jump_slot_spreads_evenly() -> vec4<bool> {
 fn test_jump_slot_largest_count_spreads_evenly() -> vec4<bool> {
     var counts = vec4u(0u);
     for (var key = 0u; key < 40000u; key++) {
-        counts[jump_slot_u32(key, 4294967295u) / 1073741824u] += 1u;
+        counts[jump_slot(key, 4294967295u) / 1073741824u] += 1u;
     }
     return (counts >= vec4u(9480u)) & (counts <= vec4u(10520u));
 }
@@ -626,8 +626,8 @@ fn test_jump_slot_largest_count_spreads_evenly() -> vec4<bool> {
 fn jump_moved_from(n: u32, key_count: u32) -> array<u32, 8> {
     var counts: array<u32, 8>;
     for (var key = 0u; key < key_count; key++) {
-        let before = jump_slot_u32(key, n);
-        if (jump_slot_u32(key, n + 1u) != before) {
+        let before = jump_slot(key, n);
+        if (jump_slot(key, n + 1u) != before) {
             counts[before] += 1u;
         }
     }

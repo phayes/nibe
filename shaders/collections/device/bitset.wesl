@@ -61,7 +61,7 @@
 //! ```wesl
 //! import nibe_gpu::collections::bitset::bitset_none;
 //! import nibe_gpu::collections::device::bitset::{bitset_claim, bitset_try_clear};
-//! import nibe_gpu::hash::integer::lowbias32_u32;
+//! import nibe_gpu::hash::integer::lowbias32;
 //!
 //! const SLOTS: u32 = 1000u;
 //! @group(0) @binding(0) var<storage, read_write> used: array<atomic<u32>>;
@@ -69,7 +69,7 @@
 //!
 //! @compute @workgroup_size(64)
 //! fn allocate(@builtin(global_invocation_id) id: vec3u) {
-//!     let start = lowbias32_u32(id.x) % SLOTS;
+//!     let start = lowbias32(id.x) % SLOTS;
 //!     slots[id.x] = bitset_claim(&used, 0u, SLOTS, start);
 //! }
 //!

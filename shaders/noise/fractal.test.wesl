@@ -26,33 +26,33 @@ import nibe_gpu::math::float::comparison::{
     approx_eq_abs_vec4f
 };
 import nibe_gpu::noise::fractal::{
-    eroded_gradient_split_grad_vec2f,
-    eroded_gradient_split_vec2f,
-    fbm_gradient_grad_vec2f,
-    fbm_gradient_grad_vec3f,
-    fbm_gradient_split_grad_vec2f,
-    fbm_gradient_split_grad_vec3f,
-    fbm_gradient_split_vec2f,
-    fbm_gradient_split_vec3f,
-    fbm_gradient_vec2f,
-    fbm_gradient_vec3f,
-    fractal_octave_offset_vec2f,
-    fractal_octave_offset_vec3f,
-    fractal_octave_seed_u32,
-    ridged_gradient_split_grad_vec2f,
-    ridged_gradient_split_grad_vec3f,
-    ridged_gradient_split_vec2f,
-    ridged_gradient_split_vec3f,
-    turbulence_gradient_split_grad_vec2f,
-    turbulence_gradient_split_grad_vec3f,
-    turbulence_gradient_split_vec2f,
-    turbulence_gradient_split_vec3f,
-    warp_gradient_split_grad_vec2f,
-    warp_gradient_split_grad_vec3f,
-    warp_gradient_split_vec2f,
-    warp_gradient_split_vec3f
+    eroded_gradient_split,
+    eroded_gradient_split_grad,
+    fbm_gradient_2d,
+    fbm_gradient_3d,
+    fbm_gradient_grad_2d,
+    fbm_gradient_grad_3d,
+    fbm_gradient_split_2d,
+    fbm_gradient_split_3d,
+    fbm_gradient_split_grad_2d,
+    fbm_gradient_split_grad_3d,
+    fractal_octave_offset_2d,
+    fractal_octave_offset_3d,
+    fractal_octave_seed,
+    ridged_gradient_split_2d,
+    ridged_gradient_split_3d,
+    ridged_gradient_split_grad_2d,
+    ridged_gradient_split_grad_3d,
+    turbulence_gradient_split_2d,
+    turbulence_gradient_split_3d,
+    turbulence_gradient_split_grad_2d,
+    turbulence_gradient_split_grad_3d,
+    warp_gradient_split_2d,
+    warp_gradient_split_3d,
+    warp_gradient_split_grad_2d,
+    warp_gradient_split_grad_3d
 };
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d};
 
 // A rotation by atan(3/4), about 36.87 degrees: columns (0.8, 0.6) and
 // (-0.6, 0.8). It isn't symmetric, so using its transpose gives other results.
@@ -66,11 +66,11 @@ fn rotation() -> mat2x2f {
 // Octave seeds and offsets.
 
 @expects(vec3u(583209145u, 524973157u, 1058544723u))
-fn test_fractal_octave_seed_u32() -> vec3u {
+fn test_fractal_octave_seed() -> vec3u {
     return vec3u(
-            fractal_octave_seed_u32(7u, 0u),
-            fractal_octave_seed_u32(7u, 3u),
-            fractal_octave_seed_u32(0xdeadbeefu, 11u),
+            fractal_octave_seed(7u, 0u),
+            fractal_octave_seed(7u, 3u),
+            fractal_octave_seed(0xdeadbeefu, 11u),
         );
 }
 
@@ -80,12 +80,12 @@ fn test_fractal_octave_seed_u32() -> vec3u {
 fn test_fractal_octave_offset() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec2f(
-                fractal_octave_offset_vec2f(7u, 0u),
+                fractal_octave_offset_2d(7u, 0u),
                 vec2f(0.378363609, 0.285508931),
                 0.0000001,
             ),
             approx_eq_abs_vec3f(
-                fractal_octave_offset_vec3f(7u, 3u),
+                fractal_octave_offset_3d(7u, 3u),
                 vec3f(0.396532893, 0.961609185, 0.0181578994),
                 0.0000001,
             ),
@@ -98,21 +98,16 @@ const split_value_tol = 0.000005;
 const split_grad_tol = 0.0002;
 
 @expects(vec3<bool>(true))
-fn test_fbm_gradient_split_vec2f() -> vec3<bool> {
+fn test_fbm_gradient_split_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                fbm_gradient_split_vec2f(
-                    Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875)),
-                    7u,
-                    4u,
-                    0.5,
-                ),
+                fbm_gradient_split_2d(Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875)), 7u, 4u, 0.5),
                 -0.028337452,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                fbm_gradient_split_vec2f(
-                    Split_vec2f(vec2i(-4i, -1i), vec2f(0.75, 0.125)),
+                fbm_gradient_split_2d(
+                    Split_2d(vec2i(-4i, -1i), vec2f(0.75, 0.125)),
                     1234u,
                     6u,
                     0.6,
@@ -122,8 +117,8 @@ fn test_fbm_gradient_split_vec2f() -> vec3<bool> {
             ),
             // The cell limits for 8 octaves, -2^23 and 2^23 - 1.
             approx_eq_abs_f32(
-                fbm_gradient_split_vec2f(
-                    Split_vec2f(vec2i(8388607i, -8388608i), vec2f(0.5, 0.25)),
+                fbm_gradient_split_2d(
+                    Split_2d(vec2i(8388607i, -8388608i), vec2f(0.5, 0.25)),
                     99u,
                     8u,
                     0.5,
@@ -135,11 +130,11 @@ fn test_fbm_gradient_split_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_fbm_gradient_split_grad_vec2f() -> vec3<bool> {
+fn test_fbm_gradient_split_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                fbm_gradient_split_grad_vec2f(
-                    Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875)),
+                fbm_gradient_split_grad_2d(
+                    Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875)),
                     7u,
                     4u,
                     0.5,
@@ -148,8 +143,8 @@ fn test_fbm_gradient_split_grad_vec2f() -> vec3<bool> {
                 split_grad_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_split_grad_vec2f(
-                    Split_vec2f(vec2i(-4i, -1i), vec2f(0.75, 0.125)),
+                fbm_gradient_split_grad_2d(
+                    Split_2d(vec2i(-4i, -1i), vec2f(0.75, 0.125)),
                     1234u,
                     6u,
                     0.6,
@@ -158,8 +153,8 @@ fn test_fbm_gradient_split_grad_vec2f() -> vec3<bool> {
                 split_grad_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_split_grad_vec2f(
-                    Split_vec2f(vec2i(8388607i, -8388608i), vec2f(0.5, 0.25)),
+                fbm_gradient_split_grad_2d(
+                    Split_2d(vec2i(8388607i, -8388608i), vec2f(0.5, 0.25)),
                     99u,
                     8u,
                     0.5,
@@ -173,13 +168,13 @@ fn test_fbm_gradient_split_grad_vec2f() -> vec3<bool> {
 // Zero octaves give zero, and more than 24 count as 24.
 @expects(vec4<bool>(true))
 fn test_fbm_gradient_octave_count_limits() -> vec4<bool> {
-    let p = Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
+    let p = Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
     return vec4(
-            fbm_gradient_split_vec2f(p, 7u, 0u, 0.5) == 0.0,
-            all(fbm_gradient_split_grad_vec2f(p, 7u, 0u, 0.5) == vec3f(0.0)),
-            fbm_gradient_vec2f(vec2f(1.5, 2.5), 7u, 0u, 2.0, 0.5, rotation()) == 0.0,
-            fbm_gradient_split_vec2f(Split_vec2f(vec2i(0i), vec2f(0.25)), 3u, 1000u, 0.9)
-            == fbm_gradient_split_vec2f(Split_vec2f(vec2i(0i), vec2f(0.25)), 3u, 24u, 0.9),
+            fbm_gradient_split_2d(p, 7u, 0u, 0.5) == 0.0,
+            all(fbm_gradient_split_grad_2d(p, 7u, 0u, 0.5) == vec3f(0.0)),
+            fbm_gradient_2d(vec2f(1.5, 2.5), 7u, 0u, 2.0, 0.5, rotation()) == 0.0,
+            fbm_gradient_split_2d(Split_2d(vec2i(0i), vec2f(0.25)), 3u, 1000u, 0.9)
+            == fbm_gradient_split_2d(Split_2d(vec2i(0i), vec2f(0.25)), 3u, 24u, 0.9),
         );
 }
 
@@ -189,15 +184,15 @@ const f32_value_tol = 0.00005;
 const f32_grad_tol = 0.0005;
 
 @expects(vec2<bool>(true))
-fn test_fbm_gradient_vec2f() -> vec2<bool> {
+fn test_fbm_gradient_2d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_f32(
-                fbm_gradient_vec2f(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()),
+                fbm_gradient_2d(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()),
                 -0.101583923,
                 f32_value_tol,
             ),
             approx_eq_abs_f32(
-                fbm_gradient_vec2f(vec2f(-3.25, -0.875), 1234u, 5u, 1.87, 0.55, rotation()),
+                fbm_gradient_2d(vec2f(-3.25, -0.875), 1234u, 5u, 1.87, 0.55, rotation()),
                 -0.176756357,
                 f32_value_tol,
             ),
@@ -206,15 +201,15 @@ fn test_fbm_gradient_vec2f() -> vec2<bool> {
 
 // With the transposed rotation the first point gives (-0.0834, 0.614, -0.871).
 @expects(vec2<bool>(true))
-fn test_fbm_gradient_grad_vec2f() -> vec2<bool> {
+fn test_fbm_gradient_grad_2d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec3f(
-                fbm_gradient_grad_vec2f(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()),
+                fbm_gradient_grad_2d(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()),
                 vec3f(-0.101583923, 0.204753043, -0.0340438946),
                 f32_grad_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_grad_vec2f(vec2f(-3.25, -0.875), 1234u, 5u, 1.87, 0.55, rotation()),
+                fbm_gradient_grad_2d(vec2f(-3.25, -0.875), 1234u, 5u, 1.87, 0.55, rotation()),
                 vec3f(-0.176756357, -0.289430427, 0.328065824),
                 f32_grad_tol,
             ),
@@ -231,13 +226,13 @@ fn test_fbm_gradient_grad_vec2f() -> vec2<bool> {
 const h = 0.00390625;
 const fd_tol = 0.02;
 
-fn split_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
+fn split_central_grad(p: Split_2d, seed: u32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = h;
-        g[k] = fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - fbm_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + -e), seed, 4u, 0.5);
+        g[k] = fbm_gradient_split_2d(Split_2d(p.cell, p.fraction + e), seed, 4u, 0.5)
+            - fbm_gradient_split_2d(Split_2d(p.cell, p.fraction + -e), seed, 4u, 0.5);
     }
     return g / (2.0 * h);
 }
@@ -247,34 +242,34 @@ fn f32_central_grad(p: vec2f, seed: u32) -> vec2f {
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = h;
-        g[k] = fbm_gradient_vec2f(p + e, seed, 4u, 2.03, 0.5, rotation())
-            - fbm_gradient_vec2f(p + -e, seed, 4u, 2.03, 0.5, rotation());
+        g[k] = fbm_gradient_2d(p + e, seed, 4u, 2.03, 0.5, rotation())
+            - fbm_gradient_2d(p + -e, seed, 4u, 2.03, 0.5, rotation());
     }
     return g / (2.0 * h);
 }
 
 @expects(vec4<bool>(true))
 fn test_fbm_gradient_grad_matches_differences() -> vec4<bool> {
-    let a = Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
-    let b = Split_vec2f(vec2i(-4i, -1i), vec2f(0.75, 0.125));
+    let a = Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
+    let b = Split_2d(vec2i(-4i, -1i), vec2f(0.75, 0.125));
     return vec4(
             approx_eq_abs_vec2f(
-                fbm_gradient_split_grad_vec2f(a, 7u, 4u, 0.5).yz,
+                fbm_gradient_split_grad_2d(a, 7u, 4u, 0.5).yz,
                 split_central_grad(a, 7u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                fbm_gradient_split_grad_vec2f(b, 1234u, 4u, 0.5).yz,
+                fbm_gradient_split_grad_2d(b, 1234u, 4u, 0.5).yz,
                 split_central_grad(b, 1234u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                fbm_gradient_grad_vec2f(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()).yz,
+                fbm_gradient_grad_2d(vec2f(3.3125, 5.6875), 7u, 4u, 2.03, 0.5, rotation()).yz,
                 f32_central_grad(vec2f(3.3125, 5.6875), 7u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                fbm_gradient_grad_vec2f(vec2f(-3.25, -0.875), 1234u, 4u, 2.03, 0.5, rotation()).yz,
+                fbm_gradient_grad_2d(vec2f(-3.25, -0.875), 1234u, 4u, 2.03, 0.5, rotation()).yz,
                 f32_central_grad(vec2f(-3.25, -0.875), 1234u),
                 fd_tol,
             ),
@@ -295,37 +290,37 @@ fn test_fbm_gradient_grad_matches_differences() -> vec4<bool> {
 
 // The reference points. At `point_c` and `point_d` every octave's `|n|` is
 // above 0.14, away from the crests where the gradient jumps.
-fn point_a() -> Split_vec2f {
-    return Split_vec2f(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
+fn point_a() -> Split_2d {
+    return Split_2d(vec2i(3i, 5i), vec2f(0.3125, 0.6875));
 }
 
-fn point_b() -> Split_vec2f {
-    return Split_vec2f(vec2i(100i, -7i), vec2f(0.5625, 0.4375));
+fn point_b() -> Split_2d {
+    return Split_2d(vec2i(100i, -7i), vec2f(0.5625, 0.4375));
 }
 
-fn point_c() -> Split_vec2f {
-    return Split_vec2f(vec2i(-4i, -1i), vec2f(0.75, 0.125));
+fn point_c() -> Split_2d {
+    return Split_2d(vec2i(-4i, -1i), vec2f(0.75, 0.125));
 }
 
-fn point_d() -> Split_vec2f {
-    return Split_vec2f(vec2i(-5i, 8i), vec2f(0.1875, 0.5625));
+fn point_d() -> Split_2d {
+    return Split_2d(vec2i(-5i, 8i), vec2f(0.1875, 0.5625));
 }
 
 @expects(vec3<bool>(true))
-fn test_ridged_gradient_split_vec2f() -> vec3<bool> {
+fn test_ridged_gradient_split_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                ridged_gradient_split_vec2f(point_a(), 7u, 4u, 0.5, 0.45),
+                ridged_gradient_split_2d(point_a(), 7u, 4u, 0.5, 0.45),
                 0.480000256,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                ridged_gradient_split_vec2f(point_b(), 21u, 4u, 0.5, 0.45),
+                ridged_gradient_split_2d(point_b(), 21u, 4u, 0.5, 0.45),
                 0.360662346,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                ridged_gradient_split_vec2f(point_c(), 1234u, 4u, 0.5, 0.45),
+                ridged_gradient_split_2d(point_c(), 1234u, 4u, 0.5, 0.45),
                 0.225284681,
                 0.00002,
             ),
@@ -333,20 +328,20 @@ fn test_ridged_gradient_split_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_ridged_gradient_split_grad_vec2f() -> vec3<bool> {
+fn test_ridged_gradient_split_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                ridged_gradient_split_grad_vec2f(point_a(), 7u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_2d(point_a(), 7u, 4u, 0.5, 0.45),
                 vec3f(0.480000256, -0.657749667, 2.0233868),
                 0.001,
             ),
             approx_eq_abs_vec3f(
-                ridged_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_2d(point_c(), 1234u, 4u, 0.5, 0.45),
                 vec3f(0.225284681, -0.285675112, -0.923359744),
                 0.001,
             ),
             approx_eq_abs_vec3f(
-                ridged_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_2d(point_d(), 17u, 4u, 0.5, 0.45),
                 vec3f(0.475008314, 1.66552397, 0.364291661),
                 0.001,
             ),
@@ -354,20 +349,20 @@ fn test_ridged_gradient_split_grad_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_turbulence_gradient_split_vec2f() -> vec3<bool> {
+fn test_turbulence_gradient_split_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec2f(point_a(), 7u, 4u, 0.5),
+                turbulence_gradient_split_2d(point_a(), 7u, 4u, 0.5),
                 0.197725894,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec2f(point_b(), 21u, 4u, 0.5),
+                turbulence_gradient_split_2d(point_b(), 21u, 4u, 0.5),
                 0.258515803,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec2f(point_c(), 1234u, 4u, 0.5),
+                turbulence_gradient_split_2d(point_c(), 1234u, 4u, 0.5),
                 0.341062873,
                 split_value_tol,
             ),
@@ -375,20 +370,20 @@ fn test_turbulence_gradient_split_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_turbulence_gradient_split_grad_vec2f() -> vec3<bool> {
+fn test_turbulence_gradient_split_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                turbulence_gradient_split_grad_vec2f(point_a(), 7u, 4u, 0.5),
+                turbulence_gradient_split_grad_2d(point_a(), 7u, 4u, 0.5),
                 vec3f(0.197725894, 0.421828841, -0.77089022),
                 split_grad_tol,
             ),
             approx_eq_abs_vec3f(
-                turbulence_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5),
+                turbulence_gradient_split_grad_2d(point_c(), 1234u, 4u, 0.5),
                 vec3f(0.341062873, 0.087311378, 0.561694907),
                 split_grad_tol,
             ),
             approx_eq_abs_vec3f(
-                turbulence_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5),
+                turbulence_gradient_split_grad_2d(point_d(), 17u, 4u, 0.5),
                 vec3f(0.192958651, -0.896747406, -0.188788439),
                 split_grad_tol,
             ),
@@ -399,10 +394,10 @@ fn test_turbulence_gradient_split_grad_vec2f() -> vec3<bool> {
 @expects(vec4<bool>(true))
 fn test_ridged_and_turbulence_zero_octaves() -> vec4<bool> {
     return vec4(
-            ridged_gradient_split_vec2f(point_a(), 7u, 0u, 0.5, 0.45) == 0.0,
-            all(ridged_gradient_split_grad_vec2f(point_a(), 7u, 0u, 0.5, 0.45) == vec3f(0.0)),
-            turbulence_gradient_split_vec2f(point_a(), 7u, 0u, 0.5) == 0.0,
-            all(turbulence_gradient_split_grad_vec2f(point_a(), 7u, 0u, 0.5) == vec3f(0.0)),
+            ridged_gradient_split_2d(point_a(), 7u, 0u, 0.5, 0.45) == 0.0,
+            all(ridged_gradient_split_grad_2d(point_a(), 7u, 0u, 0.5, 0.45) == vec3f(0.0)),
+            turbulence_gradient_split_2d(point_a(), 7u, 0u, 0.5) == 0.0,
+            all(turbulence_gradient_split_grad_2d(point_a(), 7u, 0u, 0.5) == vec3f(0.0)),
         );
 }
 
@@ -413,30 +408,24 @@ fn test_ridged_and_turbulence_zero_octaves() -> vec4<bool> {
 // truncation is below `4000 h^2 / 6`, 1.1e-2. Rounding adds at most
 // `2 * 2e-5 / (2h)`, 5.1e-3. Tolerance 2e-2.
 
-fn ridged_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
+fn ridged_central_grad(p: Split_2d, seed: u32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = h;
-        g[k] = ridged_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed, 4u, 0.5, 0.45)
-            - ridged_gradient_split_vec2f(
-                Split_vec2f(p.cell, p.fraction + -e),
-                seed,
-                4u,
-                0.5,
-                0.45,
-            );
+        g[k] = ridged_gradient_split_2d(Split_2d(p.cell, p.fraction + e), seed, 4u, 0.5, 0.45)
+            - ridged_gradient_split_2d(Split_2d(p.cell, p.fraction + -e), seed, 4u, 0.5, 0.45);
     }
     return g / (2.0 * h);
 }
 
-fn turbulence_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
+fn turbulence_central_grad(p: Split_2d, seed: u32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = h;
-        g[k] = turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - turbulence_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + -e), seed, 4u, 0.5);
+        g[k] = turbulence_gradient_split_2d(Split_2d(p.cell, p.fraction + e), seed, 4u, 0.5)
+            - turbulence_gradient_split_2d(Split_2d(p.cell, p.fraction + -e), seed, 4u, 0.5);
     }
     return g / (2.0 * h);
 }
@@ -445,22 +434,22 @@ fn turbulence_central_grad(p: Split_vec2f, seed: u32) -> vec2f {
 fn test_ridged_and_turbulence_grad_match_differences() -> vec4<bool> {
     return vec4(
             approx_eq_abs_vec2f(
-                ridged_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5, 0.45).yz,
+                ridged_gradient_split_grad_2d(point_c(), 1234u, 4u, 0.5, 0.45).yz,
                 ridged_central_grad(point_c(), 1234u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                ridged_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5, 0.45).yz,
+                ridged_gradient_split_grad_2d(point_d(), 17u, 4u, 0.5, 0.45).yz,
                 ridged_central_grad(point_d(), 17u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                turbulence_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5).yz,
+                turbulence_gradient_split_grad_2d(point_c(), 1234u, 4u, 0.5).yz,
                 turbulence_central_grad(point_c(), 1234u),
                 fd_tol,
             ),
             approx_eq_abs_vec2f(
-                turbulence_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5).yz,
+                turbulence_gradient_split_grad_2d(point_d(), 17u, 4u, 0.5).yz,
                 turbulence_central_grad(point_d(), 17u),
                 fd_tol,
             ),
@@ -480,20 +469,20 @@ fn test_ridged_and_turbulence_grad_match_differences() -> vec4<bool> {
 // these gradients by 0.05 to 0.8, so leaving it out fails.
 
 @expects(vec3<bool>(true))
-fn test_eroded_gradient_split_vec2f() -> vec3<bool> {
+fn test_eroded_gradient_split() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                eroded_gradient_split_vec2f(point_a(), 7u, 4u, 0.5, 2.0),
+                eroded_gradient_split(point_a(), 7u, 4u, 0.5, 2.0),
                 -0.0485256127,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                eroded_gradient_split_vec2f(point_c(), 1234u, 4u, 0.5, 0.5),
+                eroded_gradient_split(point_c(), 1234u, 4u, 0.5, 0.5),
                 -0.0800036989,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                eroded_gradient_split_vec2f(point_d(), 17u, 4u, 0.5, 4.0),
+                eroded_gradient_split(point_d(), 17u, 4u, 0.5, 4.0),
                 -0.165511876,
                 0.00002,
             ),
@@ -501,20 +490,20 @@ fn test_eroded_gradient_split_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_eroded_gradient_split_grad_vec2f() -> vec3<bool> {
+fn test_eroded_gradient_split_grad() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                eroded_gradient_split_grad_vec2f(point_a(), 7u, 4u, 0.5, 2.0),
+                eroded_gradient_split_grad(point_a(), 7u, 4u, 0.5, 2.0),
                 vec3f(-0.0485256127, 0.351118055, 0.215908371),
                 0.002,
             ),
             approx_eq_abs_vec3f(
-                eroded_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5, 0.5),
+                eroded_gradient_split_grad(point_c(), 1234u, 4u, 0.5, 0.5),
                 vec3f(-0.0800036989, -0.679615834, -1.16862655),
                 0.002,
             ),
             approx_eq_abs_vec3f(
-                eroded_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5, 4.0),
+                eroded_gradient_split_grad(point_d(), 17u, 4u, 0.5, 4.0),
                 vec3f(-0.165511876, 1.3767836, 0.0889811589),
                 0.002,
             ),
@@ -525,10 +514,10 @@ fn test_eroded_gradient_split_grad_vec2f() -> vec3<bool> {
 @expects(vec3<bool>(true))
 fn test_eroded_gradient_split_limits() -> vec3<bool> {
     let huge = 1.2379400392853803e27; // 2^90, the documented limit
-    let g = eroded_gradient_split_grad_vec2f(point_a(), 7u, 4u, 0.5, huge);
+    let g = eroded_gradient_split_grad(point_a(), 7u, 4u, 0.5, huge);
     return vec3(
-            eroded_gradient_split_vec2f(point_a(), 7u, 0u, 0.5, 2.0) == 0.0,
-            all(eroded_gradient_split_grad_vec2f(point_a(), 7u, 0u, 0.5, 2.0) == vec3f(0.0)),
+            eroded_gradient_split(point_a(), 7u, 0u, 0.5, 2.0) == 0.0,
+            all(eroded_gradient_split_grad(point_a(), 7u, 0u, 0.5, 2.0) == vec3f(0.0)),
             approx_eq_abs_vec3f(g, vec3f(0.0), 0.001),
         );
 }
@@ -539,20 +528,13 @@ fn test_eroded_gradient_split_limits() -> vec3<bool> {
 // 2.0e-2. Tolerance 3e-2; the damping term changes these gradients by 0.12 or
 // more in some component.
 
-fn eroded_central_grad(p: Split_vec2f, seed: u32, erosion: f32) -> vec2f {
+fn eroded_central_grad(p: Split_2d, seed: u32, erosion: f32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = 0.0009765625;
-        g[k] =
-            eroded_gradient_split_vec2f(Split_vec2f(p.cell, p.fraction + e), seed, 4u, 0.5, erosion)
-            - eroded_gradient_split_vec2f(
-                Split_vec2f(p.cell, p.fraction + -e),
-                seed,
-                4u,
-                0.5,
-                erosion,
-            );
+        g[k] = eroded_gradient_split(Split_2d(p.cell, p.fraction + e), seed, 4u, 0.5, erosion)
+            - eroded_gradient_split(Split_2d(p.cell, p.fraction + -e), seed, 4u, 0.5, erosion);
     }
     return g / (2.0 * 0.0009765625);
 }
@@ -561,12 +543,12 @@ fn eroded_central_grad(p: Split_vec2f, seed: u32, erosion: f32) -> vec2f {
 fn test_eroded_gradient_split_grad_matches_differences() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec2f(
-                eroded_gradient_split_grad_vec2f(point_c(), 1234u, 4u, 0.5, 0.5).yz,
+                eroded_gradient_split_grad(point_c(), 1234u, 4u, 0.5, 0.5).yz,
                 eroded_central_grad(point_c(), 1234u, 0.5),
                 0.03,
             ),
             approx_eq_abs_vec2f(
-                eroded_gradient_split_grad_vec2f(point_d(), 17u, 4u, 0.5, 4.0).yz,
+                eroded_gradient_split_grad(point_d(), 17u, 4u, 0.5, 4.0).yz,
                 eroded_central_grad(point_d(), 17u, 4.0),
                 0.03,
             ),
@@ -595,10 +577,10 @@ fn warp_offset_y() -> vec2f {
 }
 
 @expects(vec3<bool>(true))
-fn test_warp_gradient_split_vec2f() -> vec3<bool> {
+fn test_warp_gradient_split_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                warp_gradient_split_vec2f(
+                warp_gradient_split_2d(
                     point_a(),
                     7u,
                     3u,
@@ -611,7 +593,7 @@ fn test_warp_gradient_split_vec2f() -> vec3<bool> {
                 0.0001,
             ),
             approx_eq_abs_f32(
-                warp_gradient_split_vec2f(
+                warp_gradient_split_2d(
                     point_c(),
                     1234u,
                     4u,
@@ -624,8 +606,8 @@ fn test_warp_gradient_split_vec2f() -> vec3<bool> {
                 0.0001,
             ),
             approx_eq_abs_f32(
-                warp_gradient_split_vec2f(
-                    Split_vec2f(vec2i(1000i, -77i), vec2f(0.5, 0.25)),
+                warp_gradient_split_2d(
+                    Split_2d(vec2i(1000i, -77i), vec2f(0.5, 0.25)),
                     99u,
                     2u,
                     0.6,
@@ -640,10 +622,10 @@ fn test_warp_gradient_split_vec2f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_warp_gradient_split_grad_vec2f() -> vec3<bool> {
+fn test_warp_gradient_split_grad_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec3f(
-                warp_gradient_split_grad_vec2f(
+                warp_gradient_split_grad_2d(
                     point_a(),
                     7u,
                     3u,
@@ -656,7 +638,7 @@ fn test_warp_gradient_split_grad_vec2f() -> vec3<bool> {
                 0.02,
             ),
             approx_eq_abs_vec3f(
-                warp_gradient_split_grad_vec2f(
+                warp_gradient_split_grad_2d(
                     point_c(),
                     1234u,
                     4u,
@@ -669,8 +651,8 @@ fn test_warp_gradient_split_grad_vec2f() -> vec3<bool> {
                 0.02,
             ),
             approx_eq_abs_vec3f(
-                warp_gradient_split_grad_vec2f(
-                    Split_vec2f(vec2i(1000i, -77i), vec2f(0.5, 0.25)),
+                warp_gradient_split_grad_2d(
+                    Split_2d(vec2i(1000i, -77i), vec2f(0.5, 0.25)),
                     99u,
                     2u,
                     0.6,
@@ -689,15 +671,7 @@ fn test_warp_gradient_split_grad_vec2f() -> vec3<bool> {
 @expects(true)
 fn test_warp_gradient_split_zero_strength() -> bool {
     return approx_eq_abs_f32(
-            warp_gradient_split_vec2f(
-                point_a(),
-                7u,
-                4u,
-                0.5,
-                0.0,
-                warp_offset_x(),
-                warp_offset_y(),
-            ),
+            warp_gradient_split_2d(point_a(), 7u, 4u, 0.5, 0.0, warp_offset_x(), warp_offset_y()),
             -0.028337452,
             split_value_tol,
         );
@@ -709,21 +683,21 @@ fn test_warp_gradient_split_zero_strength() -> bool {
 // `2 * 2e-5 / (2h)`, 1.0e-2. Tolerance 3e-2; the chain-rule term is 0.16 or
 // more at these points.
 
-fn warp_central_grad(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strength: f32) -> vec2f {
+fn warp_central_grad(p: Split_2d, seed: u32, octaves: u32, gain: f32, strength: f32) -> vec2f {
     var g = vec2f(0.0);
     for(var k = 0u; k < 2u; k++) {
         var e = vec2f(0.0);
         e[k] = 0.001953125;
-        g[k] = warp_gradient_split_vec2f(
-                Split_vec2f(p.cell, p.fraction + e),
+        g[k] = warp_gradient_split_2d(
+                Split_2d(p.cell, p.fraction + e),
                 seed,
                 octaves,
                 gain,
                 strength,
                 warp_offset_x(),
                 warp_offset_y(),
-            ) - warp_gradient_split_vec2f(
-                Split_vec2f(p.cell, p.fraction + -e),
+            ) - warp_gradient_split_2d(
+                Split_2d(p.cell, p.fraction + -e),
                 seed,
                 octaves,
                 gain,
@@ -737,10 +711,10 @@ fn warp_central_grad(p: Split_vec2f, seed: u32, octaves: u32, gain: f32, strengt
 
 @expects(vec2<bool>(true))
 fn test_warp_gradient_split_grad_matches_differences() -> vec2<bool> {
-    let far = Split_vec2f(vec2i(1000i, -77i), vec2f(0.5, 0.25));
+    let far = Split_2d(vec2i(1000i, -77i), vec2f(0.5, 0.25));
     return vec2(
             approx_eq_abs_vec2f(
-                warp_gradient_split_grad_vec2f(
+                warp_gradient_split_grad_2d(
                     point_a(),
                     7u,
                     3u,
@@ -753,7 +727,7 @@ fn test_warp_gradient_split_grad_matches_differences() -> vec2<bool> {
                 0.03,
             ),
             approx_eq_abs_vec2f(
-                warp_gradient_split_grad_vec2f(
+                warp_gradient_split_grad_2d(
                     far,
                     99u,
                     2u,
@@ -782,29 +756,29 @@ fn test_warp_gradient_split_grad_matches_differences() -> vec2<bool> {
 
 // The 3D reference points. At `point_3c` and `point_3d` every octave's `|n|`
 // is above 0.24, away from the crests where the gradient jumps.
-fn point_3a() -> Split_vec3f {
-    return Split_vec3f(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875));
+fn point_3a() -> Split_3d {
+    return Split_3d(vec3i(2i, -3i, 5i), vec3f(0.25, 0.625, 0.875));
 }
 
-fn point_3b() -> Split_vec3f {
-    return Split_vec3f(vec3i(-4i, -1i, 6i), vec3f(0.75, 0.125, 0.4375));
+fn point_3b() -> Split_3d {
+    return Split_3d(vec3i(-4i, -1i, 6i), vec3f(0.75, 0.125, 0.4375));
 }
 
-fn point_3c() -> Split_vec3f {
-    return Split_vec3f(vec3i(-3i, 10i, 8i), vec3f(0.75, 0.875, 0.8125));
+fn point_3c() -> Split_3d {
+    return Split_3d(vec3i(-3i, 10i, 8i), vec3f(0.75, 0.875, 0.8125));
 }
 
-fn point_3d() -> Split_vec3f {
-    return Split_vec3f(vec3i(-11i, 10i, 0i), vec3f(0.25, 0.0625, 0.6875));
+fn point_3d() -> Split_3d {
+    return Split_3d(vec3i(-11i, 10i, 0i), vec3f(0.25, 0.0625, 0.6875));
 }
 
-fn point_3e() -> Split_vec3f {
-    return Split_vec3f(vec3i(100i, -7i, 3i), vec3f(0.5625, 0.4375, 0.3125));
+fn point_3e() -> Split_3d {
+    return Split_3d(vec3i(100i, -7i, 3i), vec3f(0.5625, 0.4375, 0.3125));
 }
 
 // The cell limits for 8 octaves, 2^23 - 1 and -2^23.
-fn point_3far() -> Split_vec3f {
-    return Split_vec3f(vec3i(8388607i, -8388608i, 12345i), vec3f(0.5, 0.25, 0.75));
+fn point_3far() -> Split_3d {
+    return Split_3d(vec3i(8388607i, -8388608i, 12345i), vec3f(0.5, 0.25, 0.75));
 }
 
 // A rotation with rows (2, -1, 2) / 3, (2, 2, -1) / 3 and (-1, 2, 2) / 3,
@@ -821,20 +795,20 @@ fn rotation_3d() -> mat3x3f {
 // 3D split fBm.
 
 @expects(vec3<bool>(true))
-fn test_fbm_gradient_split_vec3f() -> vec3<bool> {
+fn test_fbm_gradient_split_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                fbm_gradient_split_vec3f(point_3a(), 7u, 4u, 0.5),
+                fbm_gradient_split_3d(point_3a(), 7u, 4u, 0.5),
                 0.0573956837,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                fbm_gradient_split_vec3f(point_3b(), 1234u, 6u, 0.6),
+                fbm_gradient_split_3d(point_3b(), 1234u, 6u, 0.6),
                 -0.123520476,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                fbm_gradient_split_vec3f(point_3far(), 99u, 8u, 0.5),
+                fbm_gradient_split_3d(point_3far(), 99u, 8u, 0.5),
                 0.0275646965,
                 split_value_tol,
             ),
@@ -842,20 +816,20 @@ fn test_fbm_gradient_split_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_fbm_gradient_split_grad_vec3f() -> vec3<bool> {
+fn test_fbm_gradient_split_grad_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec4f(
-                fbm_gradient_split_grad_vec3f(point_3a(), 7u, 4u, 0.5),
+                fbm_gradient_split_grad_3d(point_3a(), 7u, 4u, 0.5),
                 vec4f(0.0573956837, -0.280078875, 0.699570674, -0.0970184313),
                 split_grad_tol,
             ),
             approx_eq_abs_vec4f(
-                fbm_gradient_split_grad_vec3f(point_3b(), 1234u, 6u, 0.6),
+                fbm_gradient_split_grad_3d(point_3b(), 1234u, 6u, 0.6),
                 vec4f(-0.123520476, 0.172927221, -0.43509678, -1.00890134),
                 split_grad_tol,
             ),
             approx_eq_abs_vec4f(
-                fbm_gradient_split_grad_vec3f(point_3far(), 99u, 8u, 0.5),
+                fbm_gradient_split_grad_3d(point_3far(), 99u, 8u, 0.5),
                 vec4f(0.0275646965, 0.0520950761, -0.429941717, 0.118317605),
                 split_grad_tol,
             ),
@@ -865,59 +839,44 @@ fn test_fbm_gradient_split_grad_vec3f() -> vec3<bool> {
 // Zero octaves give zero, and more than 24 count as 24.
 @expects(vec4<bool>(true))
 fn test_fbm_gradient_3d_octave_count_limits() -> vec4<bool> {
-    let p = Split_vec3f(vec3i(0i), vec3f(0.25));
+    let p = Split_3d(vec3i(0i), vec3f(0.25));
     return vec4(
-            fbm_gradient_split_vec3f(point_3a(), 7u, 0u, 0.5) == 0.0,
-            all(fbm_gradient_split_grad_vec3f(point_3a(), 7u, 0u, 0.5) == vec4f(0.0)),
+            fbm_gradient_split_3d(point_3a(), 7u, 0u, 0.5) == 0.0,
+            all(fbm_gradient_split_grad_3d(point_3a(), 7u, 0u, 0.5) == vec4f(0.0)),
             all(
-                fbm_gradient_grad_vec3f(vec3f(1.5, 2.5, -0.5), 7u, 0u, 2.0, 0.5, rotation_3d())
+                fbm_gradient_grad_3d(vec3f(1.5, 2.5, -0.5), 7u, 0u, 2.0, 0.5, rotation_3d())
                 == vec4f(0.0),
             ),
-            fbm_gradient_split_vec3f(p, 3u, 1000u, 0.9)
-            == fbm_gradient_split_vec3f(p, 3u, 24u, 0.9),
+            fbm_gradient_split_3d(p, 3u, 1000u, 0.9) == fbm_gradient_split_3d(p, 3u, 24u, 0.9),
         );
 }
 
 // 3D `f32` fBm, with lacunarity 2.03 or 1.87 and the rotation above.
 
 @expects(vec3<bool>(true))
-fn test_fbm_gradient_vec3f() -> vec3<bool> {
+fn test_fbm_gradient_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                fbm_gradient_vec3f(
-                    vec3f(3.3125, 5.6875, -2.4375),
-                    7u,
-                    4u,
-                    2.03,
-                    0.5,
-                    rotation_3d(),
-                ),
+                fbm_gradient_3d(vec3f(3.3125, 5.6875, -2.4375), 7u, 4u, 2.03, 0.5, rotation_3d()),
                 -0.187044248,
                 f32_value_tol,
             ),
             approx_eq_abs_f32(
-                fbm_gradient_vec3f(
-                    vec3f(-3.25, -0.875, 1.625),
-                    1234u,
-                    5u,
-                    1.87,
-                    0.55,
-                    rotation_3d(),
-                ),
+                fbm_gradient_3d(vec3f(-3.25, -0.875, 1.625), 1234u, 5u, 1.87, 0.55, rotation_3d()),
                 -0.117830857,
                 f32_value_tol,
             ),
-            fbm_gradient_vec3f(vec3f(1.5, 2.5, -0.5), 7u, 0u, 2.0, 0.5, rotation_3d()) == 0.0,
+            fbm_gradient_3d(vec3f(1.5, 2.5, -0.5), 7u, 0u, 2.0, 0.5, rotation_3d()) == 0.0,
         );
 }
 
 // With the transposed rotation the first point gives
 // (0.00504, -0.0872, -0.312, -0.626).
 @expects(vec2<bool>(true))
-fn test_fbm_gradient_grad_vec3f() -> vec2<bool> {
+fn test_fbm_gradient_grad_3d() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec4f(
-                fbm_gradient_grad_vec3f(
+                fbm_gradient_grad_3d(
                     vec3f(3.3125, 5.6875, -2.4375),
                     7u,
                     4u,
@@ -929,7 +888,7 @@ fn test_fbm_gradient_grad_vec3f() -> vec2<bool> {
                 f32_grad_tol,
             ),
             approx_eq_abs_vec4f(
-                fbm_gradient_grad_vec3f(
+                fbm_gradient_grad_3d(
                     vec3f(-3.25, -0.875, 1.625),
                     1234u,
                     5u,
@@ -949,13 +908,13 @@ fn test_fbm_gradient_grad_vec3f() -> vec2<bool> {
 // `2400 h^2 / 6`, 6.1e-3; rounding adds at most `2 * 1e-5 / (2h)`, 2.6e-3.
 // Tolerance 2e-2, as in 2D.
 
-fn split_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
+fn split_central_grad_3d(p: Split_3d, seed: u32) -> vec3f {
     var g = vec3f(0.0);
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = h;
-        g[k] = fbm_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - fbm_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + -e), seed, 4u, 0.5);
+        g[k] = fbm_gradient_split_3d(Split_3d(p.cell, p.fraction + e), seed, 4u, 0.5)
+            - fbm_gradient_split_3d(Split_3d(p.cell, p.fraction + -e), seed, 4u, 0.5);
     }
     return g / (2.0 * h);
 }
@@ -965,8 +924,8 @@ fn f32_central_grad_3d(p: vec3f, seed: u32) -> vec3f {
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = h;
-        g[k] = fbm_gradient_vec3f(p + e, seed, 4u, 2.03, 0.5, rotation_3d())
-            - fbm_gradient_vec3f(p + -e, seed, 4u, 2.03, 0.5, rotation_3d());
+        g[k] = fbm_gradient_3d(p + e, seed, 4u, 2.03, 0.5, rotation_3d())
+            - fbm_gradient_3d(p + -e, seed, 4u, 2.03, 0.5, rotation_3d());
     }
     return g / (2.0 * h);
 }
@@ -977,22 +936,22 @@ fn test_fbm_gradient_grad_3d_matches_differences() -> vec4<bool> {
     let b = vec3f(-3.25, -0.875, 1.625);
     return vec4(
             approx_eq_abs_vec3f(
-                fbm_gradient_split_grad_vec3f(point_3a(), 7u, 4u, 0.5).yzw,
+                fbm_gradient_split_grad_3d(point_3a(), 7u, 4u, 0.5).yzw,
                 split_central_grad_3d(point_3a(), 7u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_split_grad_vec3f(point_3b(), 1234u, 4u, 0.5).yzw,
+                fbm_gradient_split_grad_3d(point_3b(), 1234u, 4u, 0.5).yzw,
                 split_central_grad_3d(point_3b(), 1234u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_grad_vec3f(a, 7u, 4u, 2.03, 0.5, rotation_3d()).yzw,
+                fbm_gradient_grad_3d(a, 7u, 4u, 2.03, 0.5, rotation_3d()).yzw,
                 f32_central_grad_3d(a, 7u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                fbm_gradient_grad_vec3f(b, 1234u, 4u, 2.03, 0.5, rotation_3d()).yzw,
+                fbm_gradient_grad_3d(b, 1234u, 4u, 2.03, 0.5, rotation_3d()).yzw,
                 f32_central_grad_3d(b, 1234u),
                 fd_tol,
             ),
@@ -1007,20 +966,20 @@ fn test_fbm_gradient_grad_3d_matches_differences() -> vec4<bool> {
 // turbulence result by more than 0.05.
 
 @expects(vec3<bool>(true))
-fn test_ridged_gradient_split_vec3f() -> vec3<bool> {
+fn test_ridged_gradient_split_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                ridged_gradient_split_vec3f(point_3a(), 7u, 4u, 0.5, 0.45),
+                ridged_gradient_split_3d(point_3a(), 7u, 4u, 0.5, 0.45),
                 0.443992382,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                ridged_gradient_split_vec3f(point_3e(), 21u, 4u, 0.5, 0.45),
+                ridged_gradient_split_3d(point_3e(), 21u, 4u, 0.5, 0.45),
                 0.479404207,
                 0.00002,
             ),
             approx_eq_abs_f32(
-                ridged_gradient_split_vec3f(point_3c(), 6u, 4u, 0.5, 0.45),
+                ridged_gradient_split_3d(point_3c(), 6u, 4u, 0.5, 0.45),
                 0.221616297,
                 0.00002,
             ),
@@ -1028,20 +987,20 @@ fn test_ridged_gradient_split_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_ridged_gradient_split_grad_vec3f() -> vec3<bool> {
+fn test_ridged_gradient_split_grad_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec4f(
-                ridged_gradient_split_grad_vec3f(point_3a(), 7u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_3d(point_3a(), 7u, 4u, 0.5, 0.45),
                 vec4f(0.443992382, 1.02636245, -0.33651018, -0.176046241),
                 0.001,
             ),
             approx_eq_abs_vec4f(
-                ridged_gradient_split_grad_vec3f(point_3c(), 6u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_3d(point_3c(), 6u, 4u, 0.5, 0.45),
                 vec4f(0.221616297, -0.216905843, -0.235887892, -0.377133042),
                 0.001,
             ),
             approx_eq_abs_vec4f(
-                ridged_gradient_split_grad_vec3f(point_3d(), 36u, 4u, 0.5, 0.45),
+                ridged_gradient_split_grad_3d(point_3d(), 36u, 4u, 0.5, 0.45),
                 vec4f(0.340269412, -0.434133524, -1.20265215, 0.00403278204),
                 0.001,
             ),
@@ -1049,20 +1008,20 @@ fn test_ridged_gradient_split_grad_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_turbulence_gradient_split_vec3f() -> vec3<bool> {
+fn test_turbulence_gradient_split_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec3f(point_3a(), 7u, 4u, 0.5),
+                turbulence_gradient_split_3d(point_3a(), 7u, 4u, 0.5),
                 0.206452232,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec3f(point_3e(), 21u, 4u, 0.5),
+                turbulence_gradient_split_3d(point_3e(), 21u, 4u, 0.5),
                 0.192209889,
                 split_value_tol,
             ),
             approx_eq_abs_f32(
-                turbulence_gradient_split_vec3f(point_3c(), 6u, 4u, 0.5),
+                turbulence_gradient_split_3d(point_3c(), 6u, 4u, 0.5),
                 0.341133588,
                 split_value_tol,
             ),
@@ -1070,20 +1029,20 @@ fn test_turbulence_gradient_split_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_turbulence_gradient_split_grad_vec3f() -> vec3<bool> {
+fn test_turbulence_gradient_split_grad_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec4f(
-                turbulence_gradient_split_grad_vec3f(point_3a(), 7u, 4u, 0.5),
+                turbulence_gradient_split_grad_3d(point_3a(), 7u, 4u, 0.5),
                 vec4f(0.206452232, -0.396820293, 0.0964524145, 0.120384742),
                 split_grad_tol,
             ),
             approx_eq_abs_vec4f(
-                turbulence_gradient_split_grad_vec3f(point_3c(), 6u, 4u, 0.5),
+                turbulence_gradient_split_grad_3d(point_3c(), 6u, 4u, 0.5),
                 vec4f(0.341133588, 0.173560371, 0.202939991, 0.279654688),
                 split_grad_tol,
             ),
             approx_eq_abs_vec4f(
-                turbulence_gradient_split_grad_vec3f(point_3d(), 36u, 4u, 0.5),
+                turbulence_gradient_split_grad_3d(point_3d(), 36u, 4u, 0.5),
                 vec4f(0.269472145, 0.398457495, 0.833561259, -0.0646088783),
                 split_grad_tol,
             ),
@@ -1094,10 +1053,10 @@ fn test_turbulence_gradient_split_grad_vec3f() -> vec3<bool> {
 @expects(vec4<bool>(true))
 fn test_ridged_and_turbulence_3d_zero_octaves() -> vec4<bool> {
     return vec4(
-            ridged_gradient_split_vec3f(point_3a(), 7u, 0u, 0.5, 0.45) == 0.0,
-            all(ridged_gradient_split_grad_vec3f(point_3a(), 7u, 0u, 0.5, 0.45) == vec4f(0.0)),
-            turbulence_gradient_split_vec3f(point_3a(), 7u, 0u, 0.5) == 0.0,
-            all(turbulence_gradient_split_grad_vec3f(point_3a(), 7u, 0u, 0.5) == vec4f(0.0)),
+            ridged_gradient_split_3d(point_3a(), 7u, 0u, 0.5, 0.45) == 0.0,
+            all(ridged_gradient_split_grad_3d(point_3a(), 7u, 0u, 0.5, 0.45) == vec4f(0.0)),
+            turbulence_gradient_split_3d(point_3a(), 7u, 0u, 0.5) == 0.0,
+            all(turbulence_gradient_split_grad_3d(point_3a(), 7u, 0u, 0.5) == vec4f(0.0)),
         );
 }
 
@@ -1109,30 +1068,24 @@ fn test_ridged_and_turbulence_3d_zero_octaves() -> vec4<bool> {
 // truncation is below `3600 h^2 / 6`, 9.2e-3. Rounding adds at most
 // `2 * 2e-5 / (2h)`, 5.1e-3. Tolerance 2e-2, as in 2D.
 
-fn ridged_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
+fn ridged_central_grad_3d(p: Split_3d, seed: u32) -> vec3f {
     var g = vec3f(0.0);
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = h;
-        g[k] = ridged_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5, 0.45)
-            - ridged_gradient_split_vec3f(
-                Split_vec3f(p.cell, p.fraction + -e),
-                seed,
-                4u,
-                0.5,
-                0.45,
-            );
+        g[k] = ridged_gradient_split_3d(Split_3d(p.cell, p.fraction + e), seed, 4u, 0.5, 0.45)
+            - ridged_gradient_split_3d(Split_3d(p.cell, p.fraction + -e), seed, 4u, 0.5, 0.45);
     }
     return g / (2.0 * h);
 }
 
-fn turbulence_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
+fn turbulence_central_grad_3d(p: Split_3d, seed: u32) -> vec3f {
     var g = vec3f(0.0);
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = h;
-        g[k] = turbulence_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + e), seed, 4u, 0.5)
-            - turbulence_gradient_split_vec3f(Split_vec3f(p.cell, p.fraction + -e), seed, 4u, 0.5);
+        g[k] = turbulence_gradient_split_3d(Split_3d(p.cell, p.fraction + e), seed, 4u, 0.5)
+            - turbulence_gradient_split_3d(Split_3d(p.cell, p.fraction + -e), seed, 4u, 0.5);
     }
     return g / (2.0 * h);
 }
@@ -1141,22 +1094,22 @@ fn turbulence_central_grad_3d(p: Split_vec3f, seed: u32) -> vec3f {
 fn test_ridged_and_turbulence_3d_grad_match_differences() -> vec4<bool> {
     return vec4(
             approx_eq_abs_vec3f(
-                ridged_gradient_split_grad_vec3f(point_3c(), 6u, 4u, 0.5, 0.45).yzw,
+                ridged_gradient_split_grad_3d(point_3c(), 6u, 4u, 0.5, 0.45).yzw,
                 ridged_central_grad_3d(point_3c(), 6u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                ridged_gradient_split_grad_vec3f(point_3d(), 36u, 4u, 0.5, 0.45).yzw,
+                ridged_gradient_split_grad_3d(point_3d(), 36u, 4u, 0.5, 0.45).yzw,
                 ridged_central_grad_3d(point_3d(), 36u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                turbulence_gradient_split_grad_vec3f(point_3c(), 6u, 4u, 0.5).yzw,
+                turbulence_gradient_split_grad_3d(point_3c(), 6u, 4u, 0.5).yzw,
                 turbulence_central_grad_3d(point_3c(), 6u),
                 fd_tol,
             ),
             approx_eq_abs_vec3f(
-                turbulence_gradient_split_grad_vec3f(point_3d(), 36u, 4u, 0.5).yzw,
+                turbulence_gradient_split_grad_3d(point_3d(), 36u, 4u, 0.5).yzw,
                 turbulence_central_grad_3d(point_3d(), 36u),
                 fd_tol,
             ),
@@ -1181,15 +1134,15 @@ fn warp_offset_3z() -> vec3f {
     return vec3f(8.3, -2.8, -11.4);
 }
 
-fn point_3warp_far() -> Split_vec3f {
-    return Split_vec3f(vec3i(1000i, -77i, 250i), vec3f(0.5, 0.25, 0.625));
+fn point_3warp_far() -> Split_3d {
+    return Split_3d(vec3i(1000i, -77i, 250i), vec3f(0.5, 0.25, 0.625));
 }
 
 @expects(vec3<bool>(true))
-fn test_warp_gradient_split_vec3f() -> vec3<bool> {
+fn test_warp_gradient_split_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                warp_gradient_split_vec3f(
+                warp_gradient_split_3d(
                     point_3a(),
                     7u,
                     3u,
@@ -1203,7 +1156,7 @@ fn test_warp_gradient_split_vec3f() -> vec3<bool> {
                 0.0001,
             ),
             approx_eq_abs_f32(
-                warp_gradient_split_vec3f(
+                warp_gradient_split_3d(
                     point_3b(),
                     1234u,
                     4u,
@@ -1217,7 +1170,7 @@ fn test_warp_gradient_split_vec3f() -> vec3<bool> {
                 0.0001,
             ),
             approx_eq_abs_f32(
-                warp_gradient_split_vec3f(
+                warp_gradient_split_3d(
                     point_3warp_far(),
                     99u,
                     2u,
@@ -1234,10 +1187,10 @@ fn test_warp_gradient_split_vec3f() -> vec3<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_warp_gradient_split_grad_vec3f() -> vec3<bool> {
+fn test_warp_gradient_split_grad_3d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_vec4f(
-                warp_gradient_split_grad_vec3f(
+                warp_gradient_split_grad_3d(
                     point_3a(),
                     7u,
                     3u,
@@ -1251,7 +1204,7 @@ fn test_warp_gradient_split_grad_vec3f() -> vec3<bool> {
                 0.02,
             ),
             approx_eq_abs_vec4f(
-                warp_gradient_split_grad_vec3f(
+                warp_gradient_split_grad_3d(
                     point_3b(),
                     1234u,
                     4u,
@@ -1265,7 +1218,7 @@ fn test_warp_gradient_split_grad_vec3f() -> vec3<bool> {
                 0.02,
             ),
             approx_eq_abs_vec4f(
-                warp_gradient_split_grad_vec3f(
+                warp_gradient_split_grad_3d(
                     point_3warp_far(),
                     99u,
                     2u,
@@ -1286,7 +1239,7 @@ fn test_warp_gradient_split_grad_vec3f() -> vec3<bool> {
 @expects(true)
 fn test_warp_gradient_split_3d_zero_strength() -> bool {
     return approx_eq_abs_f32(
-            warp_gradient_split_vec3f(
+            warp_gradient_split_3d(
                 point_3a(),
                 7u,
                 4u,
@@ -1306,19 +1259,13 @@ fn test_warp_gradient_split_3d_zero_strength() -> bool {
 // so truncation is below `9400 h^2 / 6`, 6.0e-3; rounding adds at most
 // `2 * 2e-5 / (2h)`, 1.0e-2. Tolerance 3e-2, as in 2D.
 
-fn warp_central_grad_3d(
-    p: Split_vec3f,
-    seed: u32,
-    octaves: u32,
-    gain: f32,
-    strength: f32,
-) -> vec3f {
+fn warp_central_grad_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32, strength: f32) -> vec3f {
     var g = vec3f(0.0);
     for(var k = 0u; k < 3u; k++) {
         var e = vec3f(0.0);
         e[k] = 0.001953125;
-        g[k] = warp_gradient_split_vec3f(
-                Split_vec3f(p.cell, p.fraction + e),
+        g[k] = warp_gradient_split_3d(
+                Split_3d(p.cell, p.fraction + e),
                 seed,
                 octaves,
                 gain,
@@ -1326,8 +1273,8 @@ fn warp_central_grad_3d(
                 warp_offset_3x(),
                 warp_offset_3y(),
                 warp_offset_3z(),
-            ) - warp_gradient_split_vec3f(
-                Split_vec3f(p.cell, p.fraction + -e),
+            ) - warp_gradient_split_3d(
+                Split_3d(p.cell, p.fraction + -e),
                 seed,
                 octaves,
                 gain,
@@ -1344,7 +1291,7 @@ fn warp_central_grad_3d(
 fn test_warp_gradient_split_grad_3d_matches_differences() -> vec2<bool> {
     return vec2(
             approx_eq_abs_vec3f(
-                warp_gradient_split_grad_vec3f(
+                warp_gradient_split_grad_3d(
                     point_3a(),
                     7u,
                     3u,
@@ -1358,7 +1305,7 @@ fn test_warp_gradient_split_grad_3d_matches_differences() -> vec2<bool> {
                 0.03,
             ),
             approx_eq_abs_vec3f(
-                warp_gradient_split_grad_vec3f(
+                warp_gradient_split_grad_3d(
                     point_3warp_far(),
                     99u,
                     2u,

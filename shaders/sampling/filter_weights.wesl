@@ -262,8 +262,8 @@ import nibe_gpu::curve::hermite::{catmull_rom_derivative_vec4f, catmull_rom_poin
 /// coordinate between their centres.
 ///
 /// @family FilterTaps
-/// @variant type=f32
-public struct FilterTaps_f32 {
+/// @variant dim=1d
+public struct FilterTaps_1d {
     /// The texel whose centre is at or below the coordinate on each axis.
     /// Linear filtering reads `base` and `base + 1`; cubic filtering reads
     /// `base - 1` to `base + 2`.
@@ -291,19 +291,19 @@ public struct FilterTaps_f32 {
 /// resolves only half a texel.
 ///
 /// @family filter_taps
-/// @variant type=f32
-@must_use public fn filter_taps_1d(texel: f32) -> FilterTaps_f32 {
+/// @variant dim=1d
+@must_use public fn filter_taps_1d(texel: f32) -> FilterTaps_1d {
     let centred = texel - 0.5;
     let base = floor(centred);
-    return FilterTaps_f32(i32(base), centred - base);
+    return FilterTaps_1d(i32(base), centred - base);
 }
 
 /// The texels around a continuous texel coordinate, and the position of the
 /// coordinate between their centres.
 ///
 /// @family FilterTaps
-/// @variant type=vec2f
-public struct FilterTaps_vec2f {
+/// @variant dim=2d
+public struct FilterTaps_2d {
     /// The texel whose centre is at or below the coordinate on each axis.
     /// Linear filtering reads `base` and `base + 1`; cubic filtering reads
     /// `base - 1` to `base + 2`.
@@ -331,19 +331,19 @@ public struct FilterTaps_vec2f {
 /// resolves only half a texel.
 ///
 /// @family filter_taps
-/// @variant type=vec2f
-@must_use public fn filter_taps_2d(texel: vec2f) -> FilterTaps_vec2f {
+/// @variant dim=2d
+@must_use public fn filter_taps_2d(texel: vec2f) -> FilterTaps_2d {
     let centred = texel - 0.5;
     let base = floor(centred);
-    return FilterTaps_vec2f(vec2i(base), centred - base);
+    return FilterTaps_2d(vec2i(base), centred - base);
 }
 
 /// The texels around a continuous texel coordinate, and the position of the
 /// coordinate between their centres.
 ///
 /// @family FilterTaps
-/// @variant type=vec3f
-public struct FilterTaps_vec3f {
+/// @variant dim=3d
+public struct FilterTaps_3d {
     /// The texel whose centre is at or below the coordinate on each axis.
     /// Linear filtering reads `base` and `base + 1`; cubic filtering reads
     /// `base - 1` to `base + 2`.
@@ -371,11 +371,11 @@ public struct FilterTaps_vec3f {
 /// resolves only half a texel.
 ///
 /// @family filter_taps
-/// @variant type=vec3f
-@must_use public fn filter_taps_3d(texel: vec3f) -> FilterTaps_vec3f {
+/// @variant dim=3d
+@must_use public fn filter_taps_3d(texel: vec3f) -> FilterTaps_3d {
     let centred = texel - 0.5;
     let base = floor(centred);
-    return FilterTaps_vec3f(vec3i(base), centred - base);
+    return FilterTaps_3d(vec3i(base), centred - base);
 }
 
 // The cubic B-spline weight of a tap from one to two texel centres from the
@@ -674,8 +674,8 @@ fn mitchell_netravali_outer_slope(x: f32, b: f32, c: f32) -> f32 {
 /// B-spline filter, and how to blend them.
 ///
 /// @family CubicBsplineLinearTaps
-/// @variant type=f32
-public struct CubicBsplineLinearTaps_f32 {
+/// @variant dim=1d
+public struct CubicBsplineLinearTaps_1d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis.
     low: f32,
@@ -708,8 +708,8 @@ public struct CubicBsplineLinearTaps_f32 {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_linear_taps
-/// @variant type=f32
-@must_use public fn cubic_bspline_linear_taps_1d(texel: f32) -> CubicBsplineLinearTaps_f32 {
+/// @variant dim=1d
+@must_use public fn cubic_bspline_linear_taps_1d(texel: f32) -> CubicBsplineLinearTaps_1d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -727,15 +727,15 @@ public struct CubicBsplineLinearTaps_f32 {
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / low_weight;
     let high = base + 1.5 + outer_high / high_weight;
-    return CubicBsplineLinearTaps_f32(low, high, high_weight);
+    return CubicBsplineLinearTaps_1d(low, high, high_weight);
 }
 
 /// The positions of two linear samples on each axis that together give a cubic
 /// B-spline filter, and how to blend them.
 ///
 /// @family CubicBsplineLinearTaps
-/// @variant type=vec2f
-public struct CubicBsplineLinearTaps_vec2f {
+/// @variant dim=2d
+public struct CubicBsplineLinearTaps_2d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis.
     low: vec2f,
@@ -771,8 +771,8 @@ public struct CubicBsplineLinearTaps_vec2f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_linear_taps
-/// @variant type=vec2f
-@must_use public fn cubic_bspline_linear_taps_2d(texel: vec2f) -> CubicBsplineLinearTaps_vec2f {
+/// @variant dim=2d
+@must_use public fn cubic_bspline_linear_taps_2d(texel: vec2f) -> CubicBsplineLinearTaps_2d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -790,15 +790,15 @@ public struct CubicBsplineLinearTaps_vec2f {
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / low_weight;
     let high = base + 1.5 + outer_high / high_weight;
-    return CubicBsplineLinearTaps_vec2f(low, high, high_weight);
+    return CubicBsplineLinearTaps_2d(low, high, high_weight);
 }
 
 /// The positions of two linear samples on each axis that together give a cubic
 /// B-spline filter, and how to blend them.
 ///
 /// @family CubicBsplineLinearTaps
-/// @variant type=vec3f
-public struct CubicBsplineLinearTaps_vec3f {
+/// @variant dim=3d
+public struct CubicBsplineLinearTaps_3d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis.
     low: vec3f,
@@ -834,8 +834,8 @@ public struct CubicBsplineLinearTaps_vec3f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_linear_taps
-/// @variant type=vec3f
-@must_use public fn cubic_bspline_linear_taps_3d(texel: vec3f) -> CubicBsplineLinearTaps_vec3f {
+/// @variant dim=3d
+@must_use public fn cubic_bspline_linear_taps_3d(texel: vec3f) -> CubicBsplineLinearTaps_3d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -853,7 +853,7 @@ public struct CubicBsplineLinearTaps_vec3f {
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / low_weight;
     let high = base + 1.5 + outer_high / high_weight;
-    return CubicBsplineLinearTaps_vec3f(low, high, high_weight);
+    return CubicBsplineLinearTaps_3d(low, high, high_weight);
 }
 
 /// The positions of two linear samples on each axis whose difference gives the
@@ -861,8 +861,8 @@ public struct CubicBsplineLinearTaps_vec3f {
 /// weigh the difference.
 ///
 /// @family CubicBsplineDerivativeLinearTaps
-/// @variant type=f32
-public struct CubicBsplineDerivativeLinearTaps_f32 {
+/// @variant dim=1d
+public struct CubicBsplineDerivativeLinearTaps_1d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
     /// centre of `base`.
@@ -903,11 +903,11 @@ public struct CubicBsplineDerivativeLinearTaps_f32 {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_derivative_linear_taps
-/// @variant type=f32
+/// @variant dim=1d
 @must_use
 public fn cubic_bspline_derivative_linear_taps_1d(
     texel: f32,
-) -> CubicBsplineDerivativeLinearTaps_f32 {
+) -> CubicBsplineDerivativeLinearTaps_1d {
     // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
     // axes and blending B-spline taps on z is equivalent to weighting texels
     // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
@@ -931,7 +931,7 @@ public fn cubic_bspline_derivative_linear_taps_1d(
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / weight;
     let high = base + 1.5 + outer_high / weight;
-    return CubicBsplineDerivativeLinearTaps_f32(low, high, weight);
+    return CubicBsplineDerivativeLinearTaps_1d(low, high, weight);
 }
 
 /// The positions of two linear samples on each axis whose difference gives the
@@ -939,8 +939,8 @@ public fn cubic_bspline_derivative_linear_taps_1d(
 /// weigh the difference.
 ///
 /// @family CubicBsplineDerivativeLinearTaps
-/// @variant type=vec2f
-public struct CubicBsplineDerivativeLinearTaps_vec2f {
+/// @variant dim=2d
+public struct CubicBsplineDerivativeLinearTaps_2d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
     /// centre of `base`.
@@ -1003,11 +1003,11 @@ public struct CubicBsplineDerivativeLinearTaps_vec2f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_derivative_linear_taps
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn cubic_bspline_derivative_linear_taps_2d(
     texel: vec2f,
-) -> CubicBsplineDerivativeLinearTaps_vec2f {
+) -> CubicBsplineDerivativeLinearTaps_2d {
     // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
     // axes and blending B-spline taps on z is equivalent to weighting texels
     // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
@@ -1031,7 +1031,7 @@ public fn cubic_bspline_derivative_linear_taps_2d(
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / weight;
     let high = base + 1.5 + outer_high / weight;
-    return CubicBsplineDerivativeLinearTaps_vec2f(low, high, weight);
+    return CubicBsplineDerivativeLinearTaps_2d(low, high, weight);
 }
 
 /// The positions of two linear samples on each axis whose difference gives the
@@ -1039,8 +1039,8 @@ public fn cubic_bspline_derivative_linear_taps_2d(
 /// weigh the difference.
 ///
 /// @family CubicBsplineDerivativeLinearTaps
-/// @variant type=vec3f
-public struct CubicBsplineDerivativeLinearTaps_vec3f {
+/// @variant dim=3d
+public struct CubicBsplineDerivativeLinearTaps_3d {
     /// The continuous texel coordinate of the sample that blends texels
     /// `base - 1` and `base` on each axis, from the centre of `base - 1` to the
     /// centre of `base`.
@@ -1107,11 +1107,11 @@ public struct CubicBsplineDerivativeLinearTaps_vec3f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family cubic_bspline_derivative_linear_taps
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn cubic_bspline_derivative_linear_taps_3d(
     texel: vec3f,
-) -> CubicBsplineDerivativeLinearTaps_vec3f {
+) -> CubicBsplineDerivativeLinearTaps_3d {
     // In 3D, for a mixed Hessian entry on x and y, differencing these taps on both
     // axes and blending B-spline taps on z is equivalent to weighting texels
     // with cubic_bspline_derivative_weights on x and y and cubic_bspline_weights
@@ -1135,15 +1135,15 @@ public fn cubic_bspline_derivative_linear_taps_3d(
     // with more weight, so that linear filtering blends them in proportion.
     let low = base - 0.5 + inner_low / weight;
     let high = base + 1.5 + outer_high / weight;
-    return CubicBsplineDerivativeLinearTaps_vec3f(low, high, weight);
+    return CubicBsplineDerivativeLinearTaps_3d(low, high, weight);
 }
 
 /// The positions and weights of three linear samples on each axis that
 /// together give a Catmull–Rom filter.
 ///
 /// @family CatmullRomLinearTaps
-/// @variant type=f32
-public struct CatmullRomLinearTaps_f32 {
+/// @variant dim=1d
+public struct CatmullRomLinearTaps_1d {
     /// The continuous texel coordinate of the centre of texel `base - 1` on
     /// each axis.
     low: f32,
@@ -1189,8 +1189,8 @@ public struct CatmullRomLinearTaps_f32 {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family catmull_rom_linear_taps
-/// @variant type=f32
-@must_use public fn catmull_rom_linear_taps_1d(texel: f32) -> CatmullRomLinearTaps_f32 {
+/// @variant dim=1d
+@must_use public fn catmull_rom_linear_taps_1d(texel: f32) -> CatmullRomLinearTaps_1d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -1209,7 +1209,7 @@ public struct CatmullRomLinearTaps_f32 {
     // keep a sample each, at their centres.
     let middle_weight = inner_low + inner_high;
     let middle = base + 0.5 + inner_high / middle_weight;
-    return CatmullRomLinearTaps_f32(
+    return CatmullRomLinearTaps_1d(
             base - 0.5,
             middle,
             base + 2.5,
@@ -1223,8 +1223,8 @@ public struct CatmullRomLinearTaps_f32 {
 /// together give a Catmull–Rom filter.
 ///
 /// @family CatmullRomLinearTaps
-/// @variant type=vec2f
-public struct CatmullRomLinearTaps_vec2f {
+/// @variant dim=2d
+public struct CatmullRomLinearTaps_2d {
     /// The continuous texel coordinate of the centre of texel `base - 1` on
     /// each axis.
     low: vec2f,
@@ -1274,8 +1274,8 @@ public struct CatmullRomLinearTaps_vec2f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family catmull_rom_linear_taps
-/// @variant type=vec2f
-@must_use public fn catmull_rom_linear_taps_2d(texel: vec2f) -> CatmullRomLinearTaps_vec2f {
+/// @variant dim=2d
+@must_use public fn catmull_rom_linear_taps_2d(texel: vec2f) -> CatmullRomLinearTaps_2d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -1295,7 +1295,7 @@ public struct CatmullRomLinearTaps_vec2f {
     // keep a sample each, at their centres.
     let middle_weight = inner_low + inner_high;
     let middle = base + 0.5 + inner_high / middle_weight;
-    return CatmullRomLinearTaps_vec2f(
+    return CatmullRomLinearTaps_2d(
             base - 0.5,
             middle,
             base + 2.5,
@@ -1309,8 +1309,8 @@ public struct CatmullRomLinearTaps_vec2f {
 /// together give a Catmull–Rom filter.
 ///
 /// @family CatmullRomLinearTaps
-/// @variant type=vec3f
-public struct CatmullRomLinearTaps_vec3f {
+/// @variant dim=3d
+public struct CatmullRomLinearTaps_3d {
     /// The continuous texel coordinate of the centre of texel `base - 1` on
     /// each axis.
     low: vec3f,
@@ -1360,8 +1360,8 @@ public struct CatmullRomLinearTaps_vec3f {
 /// range the coordinates lose too many bits for the filter to hold.
 ///
 /// @family catmull_rom_linear_taps
-/// @variant type=vec3f
-@must_use public fn catmull_rom_linear_taps_3d(texel: vec3f) -> CatmullRomLinearTaps_vec3f {
+/// @variant dim=3d
+@must_use public fn catmull_rom_linear_taps_3d(texel: vec3f) -> CatmullRomLinearTaps_3d {
     // The coordinate's position past the centre of `base`, as in `filter_taps`.
     let centred = texel - 0.5;
     let base = floor(centred);
@@ -1382,7 +1382,7 @@ public struct CatmullRomLinearTaps_vec3f {
     // keep a sample each, at their centres.
     let middle_weight = inner_low + inner_high;
     let middle = base + 0.5 + inner_high / middle_weight;
-    return CatmullRomLinearTaps_vec3f(
+    return CatmullRomLinearTaps_3d(
             base - 0.5,
             middle,
             base + 2.5,

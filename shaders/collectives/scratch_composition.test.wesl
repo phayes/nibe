@@ -13,16 +13,16 @@ import workgroup::scratch::{
 import nibe_gpu::collectives::reduce::reduce_sum_vec4u;
 import nibe_gpu::collectives::scan::{
     exclusive_scan_sum_vec4u,
-    inclusive_scan_sum_total_u32,
+    inclusive_scan_sum_total,
     inclusive_scan_sum_u32,
     inclusive_scan_sum_vec4u
 };
 import nibe_gpu::collectives::reduce::reduce_argmin_u32;
 import nibe_gpu::collectives::segmented::{
-    segmented_inclusive_scan_sum_total_u32,
+    segmented_inclusive_scan_sum_total,
     segmented_reduce_sum_u32
 };
-import nibe_gpu::collectives::sort::{count_sort_rank_u32, sort_rank_u32};
+import nibe_gpu::collectives::sort::{count_sort_rank, sort_rank};
 import workgroup::scratch::{ATOMIC_SCRATCH_SIZE, atomic_scratch_max_missing, scratch_max_missing};
 import nibe_gpu::collectives::raw::histogram::{
     RawWorkgroupHistogram,
@@ -134,11 +134,11 @@ fn test_exhausted_collectives_preserve_parent_and_report_independently(
         // Keep the results unused: on exhaustion only the report is meaningful.
         let sum = reduce_sum_u32(1u, ctx);
         let scan = inclusive_scan_sum_u32(1u, ctx);
-        let total = inclusive_scan_sum_total_u32(1u, ctx);
+        let total = inclusive_scan_sum_total(1u, ctx);
         let segment = segmented_reduce_sum_u32(1u, false, ctx);
-        let segment_total = segmented_inclusive_scan_sum_total_u32(1u, false, ctx);
-        let sorted = sort_rank_u32(ctx.index, ctx);
-        let counted = count_sort_rank_u32(ctx.index, true, ctx);
+        let segment_total = segmented_inclusive_scan_sum_total(1u, false, ctx);
+        let sorted = sort_rank(ctx.index, ctx);
+        let counted = count_sort_rank(ctx.index, true, ctx);
         result.x = scratch_max_missing(ctx) == WORKGROUP_SIZE && scratch[parent.first] == 173u;
         // Argmin needs `2 * WORKGROUP_SIZE` words, or `WORKGROUP_SIZE` on its
         // subgroup path above 256 lanes, so check its shortfall on its own.

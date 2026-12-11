@@ -65,7 +65,7 @@
 // - unbounded: 2.5 p + 2.5 (p + 1) + 2 p = 7 p + 2.5, under the padding
 //   2^-20 * (p + 1) = 8 (p + 1).
 
-import nibe_gpu::geom::box::{Box_vec2i, Box_vec2u, Box_vec3i, Box_vec3u};
+import nibe_gpu::geom::box::{Box_2d_i32, Box_2d_u32, Box_3d_i32, Box_3d_u32};
 
 // 2^-19, the bounded cell range's padding per cell of position.
 const bounded_range_allowance = 1.9073486328125e-6;
@@ -112,7 +112,7 @@ fn scaled_position_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u32
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family grid_cell
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn grid_cell_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u32) -> vec2u {
     // Clamp in integers, because rounding just below `high` can give exactly
@@ -154,7 +154,7 @@ public fn grid_cell_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u3
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family grid_cell_range
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn grid_cell_range_2d(
     query_low: vec2f,
@@ -162,7 +162,7 @@ public fn grid_cell_range_2d(
     low: vec2f,
     high: vec2f,
     cells_per_axis: u32,
-) -> Box_vec2u {
+) -> Box_2d_u32 {
     // Widen each scaled edge by its rounding allowance before flooring.
     let edge_low = scaled_position_2d(query_low, low, high, cells_per_axis);
     let edge_high = scaled_position_2d(query_high, low, high, cells_per_axis);
@@ -178,7 +178,7 @@ public fn grid_cell_range_2d(
     let first = min(vec2u(first_position), last_cell);
     let last = min(vec2u(last_position), last_cell);
     let has_extent = high - low > vec2f(0.0);
-    return Box_vec2u(select(vec2u(0u), first, has_extent), select(vec2u(0u), last, has_extent));
+    return Box_2d_u32(select(vec2u(0u), first, has_extent), select(vec2u(0u), last, has_extent));
 }
 
 // Returns `point`, clamped to the box, as a position in cell units from `low`.
@@ -220,7 +220,7 @@ fn scaled_position_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u32
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family grid_cell
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn grid_cell_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u32) -> vec3u {
     // Clamp in integers, because rounding just below `high` can give exactly
@@ -262,7 +262,7 @@ public fn grid_cell_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u3
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family grid_cell_range
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn grid_cell_range_3d(
     query_low: vec3f,
@@ -270,7 +270,7 @@ public fn grid_cell_range_3d(
     low: vec3f,
     high: vec3f,
     cells_per_axis: u32,
-) -> Box_vec3u {
+) -> Box_3d_u32 {
     // Widen each scaled edge by its rounding allowance before flooring.
     let edge_low = scaled_position_3d(query_low, low, high, cells_per_axis);
     let edge_high = scaled_position_3d(query_high, low, high, cells_per_axis);
@@ -286,7 +286,7 @@ public fn grid_cell_range_3d(
     let first = min(vec3u(first_position), last_cell);
     let last = min(vec3u(last_position), last_cell);
     let has_extent = high - low > vec3f(0.0);
-    return Box_vec3u(select(vec3u(0u), first, has_extent), select(vec3u(0u), last, has_extent));
+    return Box_3d_u32(select(vec3u(0u), first, has_extent), select(vec3u(0u), last, has_extent));
 }
 
 /// Returns the cell containing `point` in an unbounded grid of cells of size
@@ -311,7 +311,7 @@ public fn grid_cell_range_3d(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family unbounded_grid_cell
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use public fn unbounded_grid_cell_2d(point: vec2f, cell_size: vec2f) -> vec2i {
     return vec2i(floor(point / cell_size));
 }
@@ -340,19 +340,19 @@ public fn grid_cell_range_3d(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family unbounded_grid_cell_range
-/// @variant type=vec2f
+/// @variant dim=2d
 @must_use
 public fn unbounded_grid_cell_range_2d(
     query_low: vec2f,
     query_high: vec2f,
     cell_size: vec2f,
-) -> Box_vec2i {
+) -> Box_2d_i32 {
     // Widen each scaled edge by its rounding allowance before flooring.
     let edge_low = query_low / cell_size;
     let edge_high = query_high / cell_size;
     let first = floor(edge_low - (abs(edge_low) + 1.0) * unbounded_range_allowance);
     let last = floor(edge_high + (abs(edge_high) + 1.0) * unbounded_range_allowance);
-    return Box_vec2i(vec2i(first), vec2i(last));
+    return Box_2d_i32(vec2i(first), vec2i(last));
 }
 
 /// Returns the cell containing `point` in an unbounded grid of cells of size
@@ -377,7 +377,7 @@ public fn unbounded_grid_cell_range_2d(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family unbounded_grid_cell
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use public fn unbounded_grid_cell_3d(point: vec3f, cell_size: vec3f) -> vec3i {
     return vec3i(floor(point / cell_size));
 }
@@ -406,17 +406,17 @@ public fn unbounded_grid_cell_range_2d(
 /// [known issues](../known_issues.md#fast-math-on-metal).
 ///
 /// @family unbounded_grid_cell_range
-/// @variant type=vec3f
+/// @variant dim=3d
 @must_use
 public fn unbounded_grid_cell_range_3d(
     query_low: vec3f,
     query_high: vec3f,
     cell_size: vec3f,
-) -> Box_vec3i {
+) -> Box_3d_i32 {
     // Widen each scaled edge by its rounding allowance before flooring.
     let edge_low = query_low / cell_size;
     let edge_high = query_high / cell_size;
     let first = floor(edge_low - (abs(edge_low) + 1.0) * unbounded_range_allowance);
     let last = floor(edge_high + (abs(edge_high) + 1.0) * unbounded_range_allowance);
-    return Box_vec3i(vec3i(first), vec3i(last));
+    return Box_3d_i32(vec3i(first), vec3i(last));
 }

@@ -57,7 +57,7 @@ renders the function at the point moved by the displacement it is given:
 ```jinja
 {% from "testing/central_differences.j2" import define_central_gradient %}
 {% call(e) define_central_gradient("central_grad_vec2f", "vec2f", "vec2f", 2, "h", ", seed: u32") -%}
-simplex_noise_vec2f(p + {{ e }}, seed)
+simplex_noise_2d(p + {{ e }}, seed)
 {%- endcall %}
 ```
 

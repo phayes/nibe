@@ -315,10 +315,24 @@
         initializeCopyButtons();
 
         const selectors = [];
-        document.querySelectorAll('.nibe-variants[data-axes="type"]').forEach((family, familyIndex) => {
+        // The ways a family's versions can differ, with the label shown beside the tabs.
+        const axisLabels = new Map([
+            ["type", "Type"],
+            ["dim", "Dimension"],
+            ["dim type", "Dimension and type"],
+        ]);
+        document.querySelectorAll(".nibe-variants[data-axes]").forEach((family, familyIndex) => {
             if (family.classList.contains("nibe-tabs-ready")) return;
+            // A family is labelled along one axis or two, such as "dim type".
+            const axisLabel = axisLabels.get(family.dataset.axes);
+            if (!axisLabel) return;
+            const axes = family.dataset.axes.split(" ");
             const panels = Array.from(family.children).filter(child => child.classList.contains("nibe-variant"));
-            const types = panels.map(panel => panel.dataset.type);
+            // Each tab shows its panel's values on the family's axes, such as `vec3f`, `2d` or `2d f32`.
+            const types = panels.map(panel => {
+                const values = axes.map(axis => panel.dataset[axis]);
+                return values.every(Boolean) ? values.join(" ") : "";
+            });
             // Leave malformed or singleton families readable without controls.
             if (panels.length < 2 || types.some(type => !type) || new Set(types).size !== types.length) return;
 
@@ -326,12 +340,12 @@
             row.className = "nibe-type-controls";
             const label = document.createElement("span");
             label.className = "nibe-type-label";
-            label.textContent = "Type";
+            label.textContent = axisLabel;
             row.append(label);
             const list = document.createElement("div");
             list.className = "nibe-type-tabs";
             list.setAttribute("role", "tablist");
-            list.setAttribute("aria-label", `${family.dataset.family} type`);
+            list.setAttribute("aria-label", `${family.dataset.family} ${axisLabel.toLowerCase()}`);
             row.append(list);
 
             const tabs = panels.map((panel, index) => {

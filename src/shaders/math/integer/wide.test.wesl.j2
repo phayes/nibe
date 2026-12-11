@@ -3,7 +3,7 @@
 // word is `p & 0xFFFFFFFF` and the high word is `(p >> 32) & 0xFFFFFFFF`. Small cases were
 // also checked by hand. Carry and borrow references were computed the same way: for
 // `t = a + b + c` the result is `(t mod 2^32, floor(t / 2^32))`, and for `t = a - b - c` it is
-// `(t mod 2^32, -floor(t / 2^32))`; `add_wide_u32` uses the carry formula with `c = 0`. Tests
+// `(t mod 2^32, -floor(t / 2^32))`; `add_wide` uses the carry formula with `c = 0`. Tests
 // of `U64` and `I64` results return `.words`, because test results cannot be structs. Unsigned
 // inputs were chosen so that, between them, omitting any term of the 16x16-bit decomposition
 // (`p0 >> 16`, `p1 >> 16`, `p2 >> 16`, or a middle carry of `1` or `2`), confusing `p1` with
@@ -13,9 +13,9 @@ import nibe_gpu::math::integer::wide::mul_hi_{{ t.name }};
 {% endfor %}
 import nibe_gpu::math::integer::wide::mul_wide_u32;
 import nibe_gpu::math::integer::wide::mul_wide_i32;
-import nibe_gpu::math::integer::wide::add_carry_u32;
-import nibe_gpu::math::integer::wide::add_wide_u32;
-import nibe_gpu::math::integer::wide::sub_borrow_u32;
+import nibe_gpu::math::integer::wide::add_carry;
+import nibe_gpu::math::integer::wide::add_wide;
+import nibe_gpu::math::integer::wide::sub_borrow;
 
 // `mul_wide_u32`
 
@@ -185,109 +185,109 @@ fn test_mul_hi_mixed_{{ t.name }}() -> {{ t.wgsl }} {
 }
 {% endfor %}
 
-// `add_carry_u32`
+// `add_carry`
 
 @expects(vec2u(0u, 0u))
 fn test_add_carry_zero() -> vec2u {
-    return add_carry_u32(0u, 0u, 0u);
+    return add_carry(0u, 0u, 0u);
 }
 
 @expects(vec2u(3u, 0u))
 fn test_add_carry_no_carry() -> vec2u {
-    return add_carry_u32(1u, 2u, 0u);
+    return add_carry(1u, 2u, 0u);
 }
 
 @expects(vec2u(4u, 0u))
 fn test_add_carry_carry_in_no_wrap() -> vec2u {
-    return add_carry_u32(1u, 2u, 1u);
+    return add_carry(1u, 2u, 1u);
 }
 
 // Carry produced by `a + b` alone.
 @expects(vec2u(0u, 1u))
 fn test_add_carry_from_operands() -> vec2u {
-    return add_carry_u32(0xFFFFFFFFu, 1u, 0u);
+    return add_carry(0xFFFFFFFFu, 1u, 0u);
 }
 
 // Carry produced by `carry_in` alone.
 @expects(vec2u(0u, 1u))
 fn test_add_carry_from_carry_in() -> vec2u {
-    return add_carry_u32(0xFFFFFFFFu, 0u, 1u);
+    return add_carry(0xFFFFFFFFu, 0u, 1u);
 }
 
 // `2 * (2^32 - 1) + 1 = 2^33 - 1`: `a + b` wraps, and adding `carry_in` doesn't wrap again.
 @expects(vec2u(0xFFFFFFFFu, 1u))
 fn test_add_carry_both_operands_and_carry_in() -> vec2u {
-    return add_carry_u32(0xFFFFFFFFu, 0xFFFFFFFFu, 1u);
+    return add_carry(0xFFFFFFFFu, 0xFFFFFFFFu, 1u);
 }
 
 // `3 * (2^32 - 1) = 0x2_FFFFFFFD`: both additions wrap.
 @expects(vec2u(0xFFFFFFFDu, 2u))
 fn test_add_carry_large_carry_in() -> vec2u {
-    return add_carry_u32(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu);
+    return add_carry(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu);
 }
 
 // 64-bit add: `0x1_FFFFFFFF + 0x0_00000001 = 0x2_00000000`.
 @expects(vec2u(0u, 2u))
 fn test_add_carry_two_word_chain() -> vec2u {
-    let low = add_carry_u32(0xFFFFFFFFu, 1u, 0u);
-    let high = add_carry_u32(1u, 0u, low.y);
+    let low = add_carry(0xFFFFFFFFu, 1u, 0u);
+    let high = add_carry(1u, 0u, low.y);
     return vec2u(low.x, high.x);
 }
 
-// `add_wide_u32`
+// `add_wide`
 
 // `1 + 2 = 3` and `2^31 + 2^31 = 2^32`: the high word is the carry out, `0` or `1`.
 @expects(vec4u(3u, 0u, 0u, 1u))
-fn test_add_wide_u32_carry_out() -> vec4u {
-    return vec4u(add_wide_u32(1u, 2u).words, add_wide_u32(0x80000000u, 0x80000000u).words);
+fn test_add_wide_carry_out() -> vec4u {
+    return vec4u(add_wide(1u, 2u).words, add_wide(0x80000000u, 0x80000000u).words);
 }
 
 // `(2^32 - 1) + (2^32 - 1) = 2^33 - 2`, the largest sum.
 @expects(vec2u(0xFFFFFFFEu, 1u))
-fn test_add_wide_u32_max_plus_max() -> vec2u {
-    return add_wide_u32(0xFFFFFFFFu, 0xFFFFFFFFu).words;
+fn test_add_wide_max_plus_max() -> vec2u {
+    return add_wide(0xFFFFFFFFu, 0xFFFFFFFFu).words;
 }
 
-// `sub_borrow_u32`
+// `sub_borrow`
 
 @expects(vec2u(2u, 0u))
 fn test_sub_borrow_no_borrow() -> vec2u {
-    return sub_borrow_u32(5u, 3u, 0u);
+    return sub_borrow(5u, 3u, 0u);
 }
 
 @expects(vec2u(1u, 0u))
 fn test_sub_borrow_borrow_in_no_wrap() -> vec2u {
-    return sub_borrow_u32(5u, 3u, 1u);
+    return sub_borrow(5u, 3u, 1u);
 }
 
 // Borrow needed by `a - b` alone.
 @expects(vec2u(0xFFFFFFFFu, 1u))
 fn test_sub_borrow_from_operands() -> vec2u {
-    return sub_borrow_u32(0u, 1u, 0u);
+    return sub_borrow(0u, 1u, 0u);
 }
 
 // Borrow needed by `borrow_in` alone.
 @expects(vec2u(0xFFFFFFFFu, 1u))
 fn test_sub_borrow_from_borrow_in() -> vec2u {
-    return sub_borrow_u32(5u, 5u, 1u);
+    return sub_borrow(5u, 5u, 1u);
 }
 
 // `0 - (2^32 - 1) - 1 = -2^32`: `a - b` wraps, and subtracting `borrow_in` doesn't wrap again.
 @expects(vec2u(0u, 1u))
 fn test_sub_borrow_both_operands_and_borrow_in() -> vec2u {
-    return sub_borrow_u32(0u, 0xFFFFFFFFu, 1u);
+    return sub_borrow(0u, 0xFFFFFFFFu, 1u);
 }
 
 // `0 - (2^32 - 1) - (2^32 - 1) = -2^33 + 2 = 2 - 2 * 2^32`: both subtractions wrap.
 @expects(vec2u(2u, 2u))
 fn test_sub_borrow_large_borrow_in() -> vec2u {
-    return sub_borrow_u32(0u, 0xFFFFFFFFu, 0xFFFFFFFFu);
+    return sub_borrow(0u, 0xFFFFFFFFu, 0xFFFFFFFFu);
 }
 
 // 64-bit subtract: `0x1_00000000 - 0x0_00000001 = 0x0_FFFFFFFF`.
 @expects(vec2u(0xFFFFFFFFu, 0u))
 fn test_sub_borrow_two_word_chain() -> vec2u {
-    let low = sub_borrow_u32(0u, 1u, 0u);
-    let high = sub_borrow_u32(1u, 0u, low.y);
+    let low = sub_borrow(0u, 1u, 0u);
+    let high = sub_borrow(1u, 0u, low.y);
     return vec2u(low.x, high.x);
 }

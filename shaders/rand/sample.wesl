@@ -6,7 +6,7 @@
 //! [`nibe_gpu::hash::float::hash_to_unit`](nibe_gpu::hash::float::hash_to_unit),
 //! or a low-discrepancy sequence from `nibe_gpu::rand::sequence`. For evenly spread
 //! directions without random inputs, use
-//! [`fibonacci_sphere_vec3f`](nibe_gpu::rand::sequence::fibonacci_sphere_vec3f) in
+//! [`fibonacci_sphere`](nibe_gpu::rand::sequence::fibonacci_sphere) in
 //! `nibe_gpu::rand::sequence`.
 //!
 //! Directions use `+z` as the polar axis, so they drop straight into a frame from
@@ -27,18 +27,18 @@
 //!
 //! ```wesl
 //! import nibe_gpu::hash::float::{hash_to_unit_f32, hash_to_unit_vec2f};
-//! import nibe_gpu::hash::integer::pcg3d_vec3u;
+//! import nibe_gpu::hash::integer::pcg3d;
 //! import nibe_gpu::math::integer::wide::U64;
 //! import nibe_gpu::rand::pcg::{pcg32_from_seed, pcg32_next_f32};
-//! import nibe_gpu::rand::sample::{sphere_direction_vec3f, triangle_point_vec3f};
+//! import nibe_gpu::rand::sample::{sphere_direction, triangle_point_3d};
 //!
 //! fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
 //!     var rng = pcg32_from_seed(U64(vec2u(seed, index)));
 //!     let u = vec2f(pcg32_next_f32(&rng), pcg32_next_f32(&rng));
-//!     let point = triangle_point_vec3f(u, a, b, c);
+//!     let point = triangle_point_3d(u, a, b, c);
 //!
-//!     let bits = pcg3d_vec3u(vec3u(index, seed, 0u));
-//!     let direction = sphere_direction_vec3f(hash_to_unit_vec2f(bits.xy));
+//!     let bits = pcg3d(vec3u(index, seed, 0u));
+//!     let direction = sphere_direction(hash_to_unit_vec2f(bits.xy));
 //!     return point + 0.1 * hash_to_unit_f32(bits.z) * direction;
 //! }
 //! ```
@@ -55,7 +55,7 @@ const below_one: f32 = 0.99999994;
 /// Pass `u` with both components in [0, 1]. The map is Heitz's
 /// [low-distortion map](https://core.ac.uk/download/222881599.pdf), which keeps evenly
 /// spread or stratified inputs, such as
-/// [`r2_vec2f`](nibe_gpu::rand::sequence::r2_vec2f), evenly spread:
+/// [`r2`](nibe_gpu::rand::sequence::r2), evenly spread:
 ///
 /// - When `u.x < u.y`: `wa = u.x / 2` and `wb = u.y - wa`.
 /// - Otherwise: `wb = u.y / 2` and `wa = u.x - wb`.
@@ -73,10 +73,7 @@ const below_one: f32 = 0.99999994;
 /// To get a point, pass the weights to
 /// [`barycentric_interpolate`](nibe_gpu::geom::barycentric::barycentric_interpolate) in
 /// `nibe_gpu::geom::barycentric`, or call [`triangle_point`].
-///
-/// @family triangle_weights
-/// @variant type=vec3f
-@must_use public fn triangle_weights_vec3f(u: vec2f) -> vec3f {
+@must_use public fn triangle_weights(u: vec2f) -> vec3f {
     // Halve the smaller input and subtract it from the larger. Multiplying by
     // 0.5 is exact, where WGSL lets division round.
     var wa: f32;
@@ -95,27 +92,27 @@ const below_one: f32 = 0.99999994;
 /// Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 /// chosen by `u`.
 ///
-/// Uses [`triangle_weights_vec3f(u)`](nibe_gpu::rand::sample::triangle_weights_vec3f)
+/// Uses [`triangle_weights(u)`](nibe_gpu::rand::sample::triangle_weights)
 /// as barycentric weights, with the same range for `u` and the same corners. The
 /// point lies in the triangle up to rounding.
 ///
 /// @family triangle_point
-/// @variant type=vec2f
-@must_use public fn triangle_point_vec2f(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f {
-    return barycentric_interpolate_vec2f(triangle_weights_vec3f(u), a, b, c);
+/// @variant dim=2d
+@must_use public fn triangle_point_2d(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f {
+    return barycentric_interpolate_vec2f(triangle_weights(u), a, b, c);
 }
 
 /// Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 /// chosen by `u`.
 ///
-/// Uses [`triangle_weights_vec3f(u)`](nibe_gpu::rand::sample::triangle_weights_vec3f)
+/// Uses [`triangle_weights(u)`](nibe_gpu::rand::sample::triangle_weights)
 /// as barycentric weights, with the same range for `u` and the same corners. The
 /// point lies in the triangle up to rounding.
 ///
 /// @family triangle_point
-/// @variant type=vec3f
-@must_use public fn triangle_point_vec3f(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
-    return barycentric_interpolate_vec3f(triangle_weights_vec3f(u), a, b, c);
+/// @variant dim=3d
+@must_use public fn triangle_point_3d(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
+    return barycentric_interpolate_vec3f(triangle_weights(u), a, b, c);
 }
 
 /// Returns a point spread evenly over the unit disk, chosen by `u`.
@@ -124,15 +121,12 @@ const below_one: f32 = 0.99999994;
 /// [concentric map](https://doi.org/10.1080/10867651.1997.10487479): it turns
 /// each square ring around `u = (0.5, 0.5)` into a ring of the disk, so evenly
 /// spread or stratified inputs, such as
-/// [`r2_vec2f`](nibe_gpu::rand::sequence::r2_vec2f), stay evenly spread.
+/// [`r2`](nibe_gpu::rand::sequence::r2), stay evenly spread.
 ///
 /// - `u = (0.5, 0.5)` gives the origin.
 /// - The result's length is `max(|2 * u.x - 1|, |2 * u.y - 1|)` up to the
 ///   error WGSL allows in `cos` and `sin`, so it is at most 1.001.
-///
-/// @family disk_point
-/// @variant type=vec2f
-@must_use public fn disk_point_vec2f(u: vec2f) -> vec2f {
+@must_use public fn disk_point(u: vec2f) -> vec2f {
     // Centre the square on the origin. The centre has no angle.
     let p = 2.0 * u - 1.0;
     if all(p == vec2f(0.0)) {
@@ -164,10 +158,7 @@ const below_one: f32 = 0.99999994;
 ///   `+x` toward `+y`. `u.y = 0.5` gives the `+x` side.
 /// - The result's length is within 0.001 of 1, the error WGSL allows in `cos` and
 ///   `sin`.
-///
-/// @family sphere_direction
-/// @variant type=vec3f
-@must_use public fn sphere_direction_vec3f(u: vec2f) -> vec3f {
+@must_use public fn sphere_direction(u: vec2f) -> vec3f {
     // The ring radius is sqrt(1 - z^2) written as 2 * sqrt(u * (1 - u)), which
     // avoids cancellation near the poles.
     let z = 1.0 - 2.0 * u.x;
@@ -190,10 +181,7 @@ const below_one: f32 = 0.99999994;
 ///   the result lands on a slice edge.
 ///
 /// To rotate the whole set, add an offset in turns and take `fract`.
-///
-/// @family stratified
-/// @variant type=f32
-@must_use public fn stratified_f32(index: u32, count: u32, u: f32) -> f32 {
+@must_use public fn stratified(index: u32, count: u32, u: f32) -> f32 {
     return min((f32(index) + u) / f32(count), below_one);
 }
 

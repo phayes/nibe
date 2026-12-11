@@ -252,7 +252,7 @@ Start with value-level functions, following Nibe's composability pattern.
 ```wesl
 import gale_gpu::dynamics::spring::spring_step;
 import gale_gpu::collision::projection::project_blade_sample;
-import nibe_gpu::sdf::primitives::sdf_capsule_vec3f;
+import nibe_gpu::sdf::primitives::sdf_capsule_3d;
 import gale_gpu::fields::wind::wind_velocity;
 
 @compute @workgroup_size(64)

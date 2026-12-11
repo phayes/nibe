@@ -101,9 +101,9 @@ first if `p` can be there.
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="central_curl" data-axes="type">
+<div class="nibe-variants" data-family="central_curl" data-axes="dim">
 
-<div class="nibe-variant" id="diff-stencil--fn-central_curl_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_curl_2d" data-dim="2d" data-qualified-name="nibe_gpu::diff::stencil::central_curl_2d">
 
 #### `nibe_gpu::diff::stencil::central_curl_2d`
 
@@ -122,7 +122,7 @@ right and y up, it is positive where the field turns counter-clockwise.
 
 </div>
 
-<div class="nibe-variant" id="diff-stencil--fn-central_curl_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_curl_3d" data-dim="3d" data-qualified-name="nibe_gpu::diff::stencil::central_curl_3d">
 
 #### `nibe_gpu::diff::stencil::central_curl_3d`
 
@@ -149,9 +149,9 @@ values at the six neighbours:
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="central_divergence" data-axes="type">
+<div class="nibe-variants" data-family="central_divergence" data-axes="dim">
 
-<div class="nibe-variant" id="diff-stencil--fn-central_divergence_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_divergence_2d" data-dim="2d" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_2d">
 
 #### `nibe_gpu::diff::stencil::central_divergence_2d`
 
@@ -170,7 +170,7 @@ Only the x components of `x_minus` and `x_plus`, and the y components of
 
 </div>
 
-<div class="nibe-variant" id="diff-stencil--fn-central_divergence_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_divergence_3d" data-dim="3d" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_3d">
 
 #### `nibe_gpu::diff::stencil::central_divergence_3d`
 
@@ -199,9 +199,9 @@ components of the y and z samples, affect the result.
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="central_gradient" data-axes="type">
+<div class="nibe-variants" data-family="central_gradient" data-axes="dim">
 
-<div class="nibe-variant" id="diff-stencil--fn-central_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_gradient_2d" data-dim="2d" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_2d">
 
 #### `nibe_gpu::diff::stencil::central_gradient_2d`
 
@@ -218,7 +218,7 @@ same along y.
 
 </div>
 
-<div class="nibe-variant" id="diff-stencil--fn-central_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_gradient_3d" data-dim="3d" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_3d">
 
 #### `nibe_gpu::diff::stencil::central_gradient_3d`
 
@@ -248,9 +248,9 @@ Every component of `spacing` must be positive.
 Each axis's term, and their sum, must stay finite. Dividing by `spacing²`
 can overflow when the spacing is tiny and the samples differ greatly.
 
-<div class="nibe-variants" data-family="central_laplacian" data-axes="type">
+<div class="nibe-variants" data-family="central_laplacian" data-axes="dim">
 
-<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_2d" data-dim="2d" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_2d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_2d`
 
@@ -267,7 +267,7 @@ centre and its four neighbours: the sum over both axes of
 
 </div>
 
-<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_3d" data-dim="3d" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_3d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_3d`
 

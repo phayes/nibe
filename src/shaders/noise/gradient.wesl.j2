@@ -19,8 +19,8 @@
 //!   curvature without extra samples.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::gradient::gradient_noise_split_grad_vec2f;
-//! import nibe_gpu::noise::split::split_from_parts_vec2f;
+//! import nibe_gpu::noise::gradient::gradient_noise_split_grad_2d;
+//! import nibe_gpu::noise::split::split_from_parts_2d;
 //!
 //! // Terrain chunks are 256 metres square, and features about 64 metres across,
 //! // so each chunk is 256 / 64 = 4 noise cells across.
@@ -30,8 +30,8 @@
 //! // Returns the height in metres, and its slope, at `local` metres into chunk
 //! // `chunk`. Heights range up to about 30 metres either way.
 //! fn terrain(chunk: vec2i, local: vec2f, seed: u32) -> vec3f {
-//!     let p = split_from_parts_vec2f(chunk * cells_per_chunk, local / feature_metres);
-//!     let sample = gradient_noise_split_grad_vec2f(p, seed);
+//!     let p = split_from_parts_2d(chunk * cells_per_chunk, local / feature_metres);
+//!     let sample = gradient_noise_split_grad_2d(p, seed);
 //!     return vec3f(30.0 * sample.x, 30.0 * sample.yz / feature_metres);
 //! }
 //! ```
@@ -54,7 +54,7 @@
 // at most `sqrt(N) / 2`.
 
 {% from "noise/lattice_gradient.j2" import define_lattice_gradients %}
-import nibe_gpu::hash::vector::{hash_cell_vec2i, hash_cell_vec3i};
+import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d};
 import nibe_gpu::math::consts::frac_1_sqrt_2;
 import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_vec2f,
@@ -64,7 +64,7 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec3f,
 };
 import nibe_gpu::math::integer::division::{rem_euclid_vec2i, rem_euclid_vec3i};
-import nibe_gpu::noise::split::{Split_vec2f, Split_vec3f, split_from_vec2f, split_from_vec3f};
+import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 {{ define_lattice_gradients() }}
 
@@ -147,9 +147,9 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 ///
 {{ split_precondition(2) }}
 ///
-{{ variant("gradient_noise_split", type=named_types.vec2f) }}
+{{ variant("gradient_noise_split", dim="2d") }}
 @must_use
-public fn gradient_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
+public fn gradient_noise_split_2d(p: Split_2d, seed: u32) -> f32 {
     return blend_vec2f(corner_gradients_vec2f(p.cell, seed), p.fraction);
 }
 
@@ -161,9 +161,9 @@ public fn gradient_noise_split_vec2f(p: Split_vec2f, seed: u32) -> f32 {
 ///
 {{ split_precondition(2) }}
 ///
-{{ variant("gradient_noise_split_grad", type=named_types.vec2f) }}
+{{ variant("gradient_noise_split_grad", dim="2d") }}
 @must_use
-public fn gradient_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
+public fn gradient_noise_split_grad_2d(p: Split_2d, seed: u32) -> vec3f {
     return blend_grad_vec2f(corner_gradients_vec2f(p.cell, seed), p.fraction);
 }
 
@@ -173,10 +173,8 @@ public fn gradient_noise_split_grad_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
 /// They are the [Hessian](https://en.wikipedia.org/wiki/Hessian_matrix) of [`gradient_noise_split`], for example for curvature.
 ///
 {{ split_precondition(2) }}
-///
-{{ variant("gradient_noise_split_hessian", type=named_types.vec2f) }}
 @must_use
-public fn gradient_noise_split_hessian_vec2f(p: Split_vec2f, seed: u32) -> vec3f {
+public fn gradient_noise_split_hessian(p: Split_2d, seed: u32) -> vec3f {
     let g = corner_gradients_vec2f(p.cell, seed);
     let r = corner_ramps_vec2f(g, p.fraction);
     let u = fade_quintic_vec2f(p.fraction);
@@ -199,10 +197,10 @@ public fn gradient_noise_split_hessian_vec2f(p: Split_vec2f, seed: u32) -> vec3f
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise", type=named_types.vec2f) }}
+{{ variant("gradient_noise", dim="2d") }}
 @must_use
-public fn gradient_noise_vec2f(position: vec2f, seed: u32) -> f32 {
-    return gradient_noise_split_vec2f(split_from_vec2f(position), seed);
+public fn gradient_noise_2d(position: vec2f, seed: u32) -> f32 {
+    return gradient_noise_split_2d(split_from_2d(position), seed);
 }
 
 /// Returns 2D gradient noise at `position` for `seed`, with its gradient:
@@ -213,10 +211,10 @@ public fn gradient_noise_vec2f(position: vec2f, seed: u32) -> f32 {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise_grad", type=named_types.vec2f) }}
+{{ variant("gradient_noise_grad", dim="2d") }}
 @must_use
-public fn gradient_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
-    return gradient_noise_split_grad_vec2f(split_from_vec2f(position), seed);
+public fn gradient_noise_grad_2d(position: vec2f, seed: u32) -> vec3f {
+    return gradient_noise_split_grad_2d(split_from_2d(position), seed);
 }
 
 /// Returns the second derivatives of 2D gradient noise at `position` for
@@ -226,11 +224,9 @@ public fn gradient_noise_grad_vec2f(position: vec2f, seed: u32) -> vec3f {
 /// [`split_from(position)`](nibe_gpu::noise::split::split_from).
 ///
 {{ position_precondition() }}
-///
-{{ variant("gradient_noise_hessian", type=named_types.vec2f) }}
 @must_use
-public fn gradient_noise_hessian_vec2f(position: vec2f, seed: u32) -> vec3f {
-    return gradient_noise_split_hessian_vec2f(split_from_vec2f(position), seed);
+public fn gradient_noise_hessian(position: vec2f, seed: u32) -> vec3f {
+    return gradient_noise_split_hessian(split_from_2d(position), seed);
 }
 
 // The eight corner ramps and gradients of 3D cell `p.cell` at its fraction,
@@ -366,9 +362,9 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 ///
 {{ split_precondition(3) }}
 ///
-{{ variant("gradient_noise_split", type=named_types.vec3f) }}
+{{ variant("gradient_noise_split", dim="3d") }}
 @must_use
-public fn gradient_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
+public fn gradient_noise_split_3d(p: Split_3d, seed: u32) -> f32 {
     return blend_vec3f(corner_gradients_vec3f(p.cell, seed), p.fraction);
 }
 
@@ -380,9 +376,9 @@ public fn gradient_noise_split_vec3f(p: Split_vec3f, seed: u32) -> f32 {
 ///
 {{ split_precondition(3) }}
 ///
-{{ variant("gradient_noise_split_grad", type=named_types.vec3f) }}
+{{ variant("gradient_noise_split_grad", dim="3d") }}
 @must_use
-public fn gradient_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
+public fn gradient_noise_split_grad_3d(p: Split_3d, seed: u32) -> vec4f {
     return blend_grad_vec3f(corner_gradients_vec3f(p.cell, seed), p.fraction);
 }
 
@@ -393,10 +389,10 @@ public fn gradient_noise_split_grad_vec3f(p: Split_vec3f, seed: u32) -> vec4f {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise", type=named_types.vec3f) }}
+{{ variant("gradient_noise", dim="3d") }}
 @must_use
-public fn gradient_noise_vec3f(position: vec3f, seed: u32) -> f32 {
-    return gradient_noise_split_vec3f(split_from_vec3f(position), seed);
+public fn gradient_noise_3d(position: vec3f, seed: u32) -> f32 {
+    return gradient_noise_split_3d(split_from_3d(position), seed);
 }
 
 /// Returns 3D gradient noise at `position` for `seed`, with its gradient:
@@ -407,10 +403,10 @@ public fn gradient_noise_vec3f(position: vec3f, seed: u32) -> f32 {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise_grad", type=named_types.vec3f) }}
+{{ variant("gradient_noise_grad", dim="3d") }}
 @must_use
-public fn gradient_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
-    return gradient_noise_split_grad_vec3f(split_from_vec3f(position), seed);
+public fn gradient_noise_grad_3d(position: vec3f, seed: u32) -> vec4f {
+    return gradient_noise_split_grad_3d(split_from_3d(position), seed);
 }
 {% for t in [named_types.vec2f, named_types.vec3f] %}
 {% set i = types(kind="integer", signed=true, lanes=t.lanes)[0] %}
@@ -432,9 +428,9 @@ public fn gradient_noise_grad_vec3f(position: vec3f, seed: u32) -> vec4f {
 ///
 {{ periodic_contract() }}
 ///
-{{ variant("gradient_noise_periodic_split", type=t) }}
+{{ variant("gradient_noise_periodic_split", dim=t.dim) }}
 @must_use
-public fn gradient_noise_periodic_split_{{ t.name }}(p: Split_{{ t.name }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
+public fn gradient_noise_periodic_split_{{ t.dim }}(p: Split_{{ t.dim }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
     return blend_{{ t.name }}(corner_gradients_periodic_{{ t.name }}(p.cell, period, seed), p.fraction);
 }
 
@@ -446,9 +442,9 @@ public fn gradient_noise_periodic_split_{{ t.name }}(p: Split_{{ t.name }}, peri
 ///
 {{ periodic_contract() }}
 ///
-{{ variant("gradient_noise_periodic_split_grad", type=t) }}
+{{ variant("gradient_noise_periodic_split_grad", dim=t.dim) }}
 @must_use
-public fn gradient_noise_periodic_split_grad_{{ t.name }}(p: Split_{{ t.name }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
+public fn gradient_noise_periodic_split_grad_{{ t.dim }}(p: Split_{{ t.dim }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
     return blend_grad_{{ t.name }}(corner_gradients_periodic_{{ t.name }}(p.cell, period, seed), p.fraction);
 }
 
@@ -461,10 +457,10 @@ public fn gradient_noise_periodic_split_grad_{{ t.name }}(p: Split_{{ t.name }},
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise_periodic", type=t) }}
+{{ variant("gradient_noise_periodic", dim=t.dim) }}
 @must_use
-public fn gradient_noise_periodic_{{ t.name }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
-    return gradient_noise_periodic_split_{{ t.name }}(split_from_{{ t.name }}(position), period, seed);
+public fn gradient_noise_periodic_{{ t.dim }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> f32 {
+    return gradient_noise_periodic_split_{{ t.dim }}(split_from_{{ t.dim }}(position), period, seed);
 }
 
 /// Returns {{ t.lanes }}D gradient noise at `position` for `seed`, repeating
@@ -476,9 +472,9 @@ public fn gradient_noise_periodic_{{ t.name }}(position: {{ t.wgsl }}, period: {
 ///
 {{ position_precondition() }}
 ///
-{{ variant("gradient_noise_periodic_grad", type=t) }}
+{{ variant("gradient_noise_periodic_grad", dim=t.dim) }}
 @must_use
-public fn gradient_noise_periodic_grad_{{ t.name }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
-    return gradient_noise_periodic_split_grad_{{ t.name }}(split_from_{{ t.name }}(position), period, seed);
+public fn gradient_noise_periodic_grad_{{ t.dim }}(position: {{ t.wgsl }}, period: {{ i.wgsl }}, seed: u32) -> {{ grad_ret }} {
+    return gradient_noise_periodic_split_grad_{{ t.dim }}(split_from_{{ t.dim }}(position), period, seed);
 }
 {% endfor %}

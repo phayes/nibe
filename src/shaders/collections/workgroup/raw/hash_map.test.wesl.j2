@@ -7,7 +7,7 @@ import nibe_gpu::collections::workgroup::raw::hash_map::{
     hash_map_insert_if_absent_hashed, hash_map_missing,
     hash_map_value_index,
 };
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 import nibe_gpu::collectives::reduce::reduce_sum_u32;
 import workgroup::arena::allocation_ok;
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
@@ -303,7 +303,7 @@ fn test_hash_map_exclusive_inserts_and_erases_of_distinct_keys(ctx: WorkgroupCon
         let new_count = reduce_sum_u32(u32(first.status == hash_map_new), ctx);
         workgroupBarrier();
         result.x = new_count == WORKGROUP_SIZE && hash_map_find(&atomic_scratch, map, key) == first.slot
-            && hash_map_contains_hashed(&atomic_scratch, map, key, lowbias32_u32(key));
+            && hash_map_contains_hashed(&atomic_scratch, map, key, lowbias32(key));
         workgroupBarrier();
         let erased = hash_map_erase(&atomic_scratch, &scratch, map, key, 60u);
         let erase_count = reduce_sum_u32(u32(erased == first.slot), ctx);

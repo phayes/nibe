@@ -68,7 +68,7 @@ reflecting at the edges, remap the tap coordinates with
 
 ### binomial7
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L147" title="View the first implementation of binomial7 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View the first implementation of binomial7 on GitHub">Source</a></p>
 
 Returns the 7-tap binomial filter of `samples`, using only the taps
 selected by `valid` and renormalizing their weights to sum to one.
@@ -91,7 +91,7 @@ magnitude, so it can be large relative to a result near zero.
 
 #### `nibe_gpu::filtering::binomial::binomial7_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L147" title="View binomial7_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View binomial7_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -104,7 +104,7 @@ public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L180" title="View binomial7_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L177" title="View binomial7_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -119,7 +119,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L213" title="View binomial7_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L210" title="View binomial7_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -134,7 +134,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L246" title="View binomial7_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L243" title="View binomial7_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -181,11 +181,11 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32
 
 </div>
 
-<div id="filtering-binomial--fn-family-binomial7_sum"></div>
+<div id="filtering-binomial--fn-binomial7_sum"></div>
 
 ### binomial7_sum
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L118" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
 
 Returns the binomial-weighted sum of the samples selected by `valid`,
 without dividing by the weights.
@@ -209,17 +209,17 @@ weight totals. This needs every sample to be at most `1048575` (`2^20 - 1`).
 The same bound lets a caller multiply a one-pass sum by 64 before dividing,
 to keep the scale of a full filter.
 
-<div class="nibe-variants" data-family="binomial7_sum" data-axes="type">
+<div class="nibe-variants" data-family="binomial7_sum" data-axes="">
 
-<div class="nibe-variant" id="filtering-binomial--fn-binomial7_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_sum_u32">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_sum">
 
-#### `nibe_gpu::filtering::binomial::binomial7_sum_u32`
+#### `nibe_gpu::filtering::binomial::binomial7_sum`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L118" title="View binomial7_sum_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View binomial7_sum on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
-public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32
+public fn binomial7_sum(samples: array<u32, 7>, valid: u32) -> u32
 ```
 
 </div>
@@ -236,7 +236,7 @@ Returns the sum of the integer binomial weights, 1, 6, 15, 20, 15, 6 and 1,
 of the taps selected by `valid`.
 
 Bit `k` of `valid` selects tap `k`; bits above 6 are ignored. A full mask
-gives 64. Together with [`binomial7_sum_u32`](filtering.md#filtering-binomial--fn-binomial7_sum_u32), this gives integer callers
+gives 64. Together with [`binomial7_sum`](filtering.md#filtering-binomial--fn-binomial7_sum), this gives integer callers
 the exact numerator and denominator of the renormalized filter.
 
 <div class="nibe-variants" data-family="binomial7_weight_total" data-axes="">
@@ -634,11 +634,11 @@ For a volume, load the three rows at each of `z - 1`, `z` and `z + 1` the
 same way, and pass each group as a slice such as
 `array(row_minus, row_centre, row_plus)` to [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d).
 
-<div id="filtering-edge--fn-family-prewitt_gradient"></div>
+<div id="filtering-edge--fn-prewitt_gradient_2d"></div>
 
-### prewitt_gradient
+### prewitt_gradient_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L217" title="View the first implementation of prewitt_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View the first implementation of prewitt_gradient_2d on GitHub">Source</a></p>
 
 Returns the Prewitt estimate of the gradient of a 2D scalar field at the
 centre of a 3×3 block of samples.
@@ -659,13 +659,13 @@ Divide a threshold for that response by `6 * spacing` to use it here.
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="prewitt_gradient" data-axes="type">
+<div class="nibe-variants" data-family="prewitt_gradient_2d" data-axes="">
 
-<div class="nibe-variant" id="filtering-edge--fn-prewitt_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_gradient_2d">
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::edge::prewitt_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::prewitt_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L217" title="View prewitt_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View prewitt_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -684,9 +684,9 @@ public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="scharr_gradient" data-axes="type">
+<div class="nibe-variants" data-family="scharr_gradient" data-axes="dim">
 
-<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_2d">
+<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_2d`
 
@@ -716,11 +716,11 @@ Divide a threshold for that response by `32 * spacing` to use it here.
 
 </div>
 
-<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_3d">
+<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L344" title="View scharr_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L341" title="View scharr_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -760,9 +760,9 @@ Divide a threshold for that response by `512 * spacing` to use it here.
 
 Every component of `spacing` must be positive.
 
-<div class="nibe-variants" data-family="sobel_gradient" data-axes="type">
+<div class="nibe-variants" data-family="sobel_gradient" data-axes="dim">
 
-<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_2d">
+<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_2d`
 
@@ -792,11 +792,11 @@ Divide a threshold for that response by `8 * spacing` to use it here.
 
 </div>
 
-<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_3d">
+<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L308" title="View sobel_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L305" title="View sobel_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -1,20 +1,20 @@
 // Generated from src/shaders/rand/sequence.test.wesl.j2. Do not edit.
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec3f};
 import nibe_gpu::rand::sequence::{
-    fibonacci_sphere_vec3f,
-    halton_vec2f,
-    halton_vec3f,
-    halton_vec4f,
+    fibonacci_sphere,
+    halton_2d,
+    halton_3d,
+    halton_4d,
     kronecker_f32,
     kronecker_vec2f,
     kronecker_vec3f,
     kronecker_vec4f,
-    r1_f32,
-    r2_vec2f,
-    radical_inverse_base3_f32,
-    radical_inverse_base5_f32,
-    radical_inverse_base7_f32,
-    van_der_corput_f32
+    r1,
+    r2,
+    radical_inverse_base3,
+    radical_inverse_base5,
+    radical_inverse_base7,
+    van_der_corput
 };
 
 // Reference values use Python's exact fractions. For Kronecker sequences, compute
@@ -47,19 +47,14 @@ fn within_vec3f(value: vec3f, low: vec3f, high: vec3f) -> bool {
 
 @expects(vec4f(0.0, 0.5, 0.25, 0.75))
 fn test_van_der_corput_first_four() -> vec4f {
-    return vec4f(
-            van_der_corput_f32(0u),
-            van_der_corput_f32(1u),
-            van_der_corput_f32(2u),
-            van_der_corput_f32(3u),
-        );
+    return vec4f(van_der_corput(0u), van_der_corput(1u), van_der_corput(2u), van_der_corput(3u));
 }
 
 // Reversing binary `110` (input `6`) gives binary `0.011`, or `0.375`.
 // Reversing binary `1011` (input `11`) gives binary `0.1101`, or `0.8125`.
 @expects(vec2f(0.375, 0.8125))
 fn test_van_der_corput_longer_indices() -> vec2f {
-    return vec2f(van_der_corput_f32(6u), van_der_corput_f32(11u));
+    return vec2f(van_der_corput(6u), van_der_corput(11u));
 }
 
 // At 2^24 - 1, all 24 retained digits are set, giving the maximum 1 - 2^-24.
@@ -68,9 +63,9 @@ fn test_van_der_corput_longer_indices() -> vec2f {
 @expects(vec3f(0.999999940395355224609375, 0.0, 0.5))
 fn test_van_der_corput_period() -> vec3f {
     return vec3f(
-            van_der_corput_f32(0x00ffffffu),
-            van_der_corput_f32(0x01000000u),
-            van_der_corput_f32(0x01000001u),
+            van_der_corput(0x00ffffffu),
+            van_der_corput(0x01000000u),
+            van_der_corput(0x01000001u),
         );
 }
 
@@ -80,76 +75,72 @@ fn test_van_der_corput_period() -> vec3f {
 // Reference calculation: 3^20 + 5 repeats index `5`: 7/9.
 @expects(true)
 fn test_radical_inverse_base3_after_period() -> bool {
-    return bits_within(radical_inverse_base3_f32(3486784406u), 0x3f471c6bu, 0x3f471c79u);
+    return bits_within(radical_inverse_base3(3486784406u), 0x3f471c6bu, 0x3f471c79u);
 }
 
 // Reference calculation: `8` is base 3 `22`, giving base 3 `0.22` = 8/9.
 @expects(true)
 fn test_radical_inverse_base3_eight() -> bool {
-    return bits_within(radical_inverse_base3_f32(8u), 0x3f638e32u, 0x3f638e40u);
+    return bits_within(radical_inverse_base3(8u), 0x3f638e32u, 0x3f638e40u);
 }
 
 // Reference calculation: `5` is base 3 `12`, giving base 3 `0.21` = 7/9.
 @expects(true)
 fn test_radical_inverse_base3_five() -> bool {
-    return bits_within(radical_inverse_base3_f32(5u), 0x3f471c6bu, 0x3f471c79u);
+    return bits_within(radical_inverse_base3(5u), 0x3f471c6bu, 0x3f471c79u);
 }
 
 // Reference calculation: 1 - 3^-20, kept below `1.0`.
 @expects(true)
 fn test_radical_inverse_base3_near_one() -> bool {
-    return bits_within(radical_inverse_base3_f32(3486784400u), 0x3f7ffff9u, 0x3f7fffffu);
+    return bits_within(radical_inverse_base3(3486784400u), 0x3f7ffff9u, 0x3f7fffffu);
 }
 
 // Reference calculation: 1/3.
 @expects(true)
 fn test_radical_inverse_base3_one() -> bool {
-    return bits_within(radical_inverse_base3_f32(1u), 0x3eaaaaa4u, 0x3eaaaab2u);
+    return bits_within(radical_inverse_base3(1u), 0x3eaaaaa4u, 0x3eaaaab2u);
 }
 
 // Reference calculation: 1 - 5^-13, kept below `1.0`.
 @expects(true)
 fn test_radical_inverse_base5_near_one() -> bool {
-    return bits_within(radical_inverse_base5_f32(1220703124u), 0x3f7ffff9u, 0x3f7fffffu);
+    return bits_within(radical_inverse_base5(1220703124u), 0x3f7ffff9u, 0x3f7fffffu);
 }
 
 // Reference calculation: 1/5.
 @expects(true)
 fn test_radical_inverse_base5_one() -> bool {
-    return bits_within(radical_inverse_base5_f32(1u), 0x3e4cccc6u, 0x3e4cccd4u);
+    return bits_within(radical_inverse_base5(1u), 0x3e4cccc6u, 0x3e4cccd4u);
 }
 
 // Reference calculation: `7` is base 5 `12`, giving base 5 `0.21` = 11/25.
 @expects(true)
 fn test_radical_inverse_base5_seven() -> bool {
-    return bits_within(radical_inverse_base5_f32(7u), 0x3ee147a7u, 0x3ee147b5u);
+    return bits_within(radical_inverse_base5(7u), 0x3ee147a7u, 0x3ee147b5u);
 }
 
 // Reference calculation: `50` is base 7 `101`, giving base 7 `0.101` = 50/343.
 @expects(true)
 fn test_radical_inverse_base7_fifty() -> bool {
-    return bits_within(radical_inverse_base7_f32(50u), 0x3e154562u, 0x3e154570u);
+    return bits_within(radical_inverse_base7(50u), 0x3e154562u, 0x3e154570u);
 }
 
 // Reference calculation: 1 - 7^-11, kept below `1.0`.
 @expects(true)
 fn test_radical_inverse_base7_near_one() -> bool {
-    return bits_within(radical_inverse_base7_f32(1977326742u), 0x3f7ffff9u, 0x3f7fffffu);
+    return bits_within(radical_inverse_base7(1977326742u), 0x3f7ffff9u, 0x3f7fffffu);
 }
 
 // Reference calculation: 1/7.
 @expects(true)
 fn test_radical_inverse_base7_one() -> bool {
-    return bits_within(radical_inverse_base7_f32(1u), 0x3e12491eu, 0x3e12492cu);
+    return bits_within(radical_inverse_base7(1u), 0x3e12491eu, 0x3e12492cu);
 }
 
 @expects(vec3f(0.0))
 fn test_radical_inverse_zero_index() -> vec3f {
-    return vec3f(
-            radical_inverse_base3_f32(0u),
-            radical_inverse_base5_f32(0u),
-            radical_inverse_base7_f32(0u),
-        );
+    return vec3f(radical_inverse_base3(0u), radical_inverse_base5(0u), radical_inverse_base7(0u));
 }
 
 // Tests for `halton`: at index `1`, each component is `1/base`. At index `3`,
@@ -157,13 +148,13 @@ fn test_radical_inverse_zero_index() -> vec3f {
 
 @expects(vec2<bool>(true))
 fn test_halton_index_one_vec2f() -> vec2<bool> {
-    let p = halton_vec2f(1u);
+    let p = halton_2d(1u);
     return vec2(p.x == 0.5, bits_within(p.y, 0x3eaaaaa4u, 0x3eaaaab2u));
 }
 
 @expects(vec3<bool>(true))
 fn test_halton_index_one_vec3f() -> vec3<bool> {
-    let p = halton_vec3f(1u);
+    let p = halton_3d(1u);
     return vec3(
             p.x == 0.5,
             bits_within(p.y, 0x3eaaaaa4u, 0x3eaaaab2u),
@@ -173,7 +164,7 @@ fn test_halton_index_one_vec3f() -> vec3<bool> {
 
 @expects(vec4<bool>(true))
 fn test_halton_index_three_vec4f() -> vec4<bool> {
-    let p = halton_vec4f(3u);
+    let p = halton_4d(3u);
     return vec4(
             p.x == 0.75,
             bits_within(p.y, 0x3de38e32u, 0x3de38e40u),
@@ -187,7 +178,7 @@ fn test_halton_index_three_vec4f() -> vec4<bool> {
 // The R1 step `0x9e3779b9` wraps to `0x3c6ef372` at index `2`.
 @expects(vec3f(0.618033945560455322265625, 0.236067950725555419921875, 0.854101955890655517578125))
 fn test_r1_first_points() -> vec3f {
-    return vec3f(r1_f32(1u), r1_f32(2u), r1_f32(3u));
+    return vec3f(r1(1u), r1(2u), r1(3u));
 }
 
 @expects(
@@ -199,12 +190,12 @@ fn test_r1_first_points() -> vec3f {
     ),
 )
 fn test_r2_first_points() -> vec4f {
-    return vec4f(r2_vec2f(1u), r2_vec2f(2u));
+    return vec4f(r2(1u), r2(2u));
 }
 
 @expects(vec2f(0.0, 0.0))
 fn test_r2_index_zero() -> vec2f {
-    return r2_vec2f(0u);
+    return r2(0u);
 }
 
 // At index `5`, these steps and offsets produce `0xdb05b058`, `0xfa4fa5f8` and
@@ -250,10 +241,10 @@ fn near_direction(d: vec3f, xy: vec2f, z: f32) -> bool {
 @expects(vec4<bool>(true))
 fn test_fibonacci_sphere_four_directions() -> vec4<bool> {
     return vec4(
-            near_direction(fibonacci_sphere_vec3f(0u, 4u), vec2f(0.661438, 0.0), 0.75),
-            near_direction(fibonacci_sphere_vec3f(1u, 4u), vec2f(-0.713954, 0.654041), 0.25),
-            near_direction(fibonacci_sphere_vec3f(2u, 4u), vec2f(0.084649, -0.964538), -0.25),
-            near_direction(fibonacci_sphere_vec3f(3u, 4u), vec2f(0.402445, 0.524917), -0.75),
+            near_direction(fibonacci_sphere(0u, 4u), vec2f(0.661438, 0.0), 0.75),
+            near_direction(fibonacci_sphere(1u, 4u), vec2f(-0.713954, 0.654041), 0.25),
+            near_direction(fibonacci_sphere(2u, 4u), vec2f(0.084649, -0.964538), -0.25),
+            near_direction(fibonacci_sphere(3u, 4u), vec2f(0.402445, 0.524917), -0.75),
         );
 }
 
@@ -263,8 +254,8 @@ fn test_fibonacci_sphere_four_directions() -> vec4<bool> {
 @expects(vec2<bool>(true))
 fn test_fibonacci_sphere_single_and_largest() -> vec2<bool> {
     return vec2(
-            near_direction(fibonacci_sphere_vec3f(0u, 1u), vec2f(1.0, 0.0), 0.0),
-            near_direction(fibonacci_sphere_vec3f(16777215u, 16777216u), vec2f(0.0, 0.0), -1.0),
+            near_direction(fibonacci_sphere(0u, 1u), vec2f(1.0, 0.0), 0.0),
+            near_direction(fibonacci_sphere(16777215u, 16777216u), vec2f(0.0, 0.0), -1.0),
         );
 }
 
@@ -278,14 +269,14 @@ fn test_fibonacci_sphere_spacing() -> vec3<bool> {
     var heights = true;
     var closest = 4.0;
     for(var i = 0u; i < 64u; i++) {
-        let d = fibonacci_sphere_vec3f(i, 64u);
+        let d = fibonacci_sphere(i, 64u);
         unit = unit && within(length(d), 0.999, 1.001);
         if i > 0u {
-            let above = fibonacci_sphere_vec3f(i - 1u, 64u);
+            let above = fibonacci_sphere(i - 1u, 64u);
             heights = heights && within(above.z - d.z, 0.031249, 0.031251);
         }
         for(var j = 0u; j < i; j++) {
-            closest = min(closest, distance(d, fibonacci_sphere_vec3f(j, 64u)));
+            closest = min(closest, distance(d, fibonacci_sphere(j, 64u)));
         }
     }
     return vec3(unit, heights, within(closest, 0.35, 0.39));

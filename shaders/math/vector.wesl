@@ -8,8 +8,8 @@
 //! reliably. [`angle_between`] returns the angle between two vectors.
 //!
 //! [`project`] and [`reject`] split a vector into its parts along and across
-//! another vector. For `vec2f`, [`perp`] turns a vector a quarter turn
-//! counter-clockwise, and [`cross`] returns the signed area spanned by two
+//! another vector. For `vec2f`, [`perp_2d`] turns a vector a quarter turn
+//! counter-clockwise, and [`cross_2d`] returns the signed area spanned by two
 //! vectors.
 
 import nibe_gpu::math::consts::pi;
@@ -405,10 +405,7 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 /// Counter-clockwise means from the +x axis toward the +y axis. The result has
 /// the same length as `v`. Treating `v` as a complex number, as
 /// `nibe_gpu::math::complex` does, this is multiplication by i.
-///
-/// @family perp
-/// @variant type=vec2f
-@must_use public fn perp_vec2f(v: vec2f) -> vec2f {
+@must_use public fn perp_2d(v: vec2f) -> vec2f {
     return vec2f(-v.y, v.x);
 }
 
@@ -425,9 +422,6 @@ fn angle_from_parts(sine: f32, cosine: f32) -> f32 {
 ///
 /// The error is a few ULP of the larger product. So nearly parallel vectors can
 /// give a result of the wrong sign, and parallel ones a nonzero result.
-///
-/// @family cross
-/// @variant type=vec2f
-@must_use public fn cross_vec2f(a: vec2f, b: vec2f) -> f32 {
+@must_use public fn cross_2d(a: vec2f, b: vec2f) -> f32 {
     return a.x * b.y - a.y * b.x;
 }

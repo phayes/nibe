@@ -1,5 +1,5 @@
 //! Generate a Markdown API reference from library templates and their doc comments.
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -9,7 +9,11 @@ use std::{
 };
 use wesl::syntax::{DeclarationKind, GlobalDeclaration, TranslationUnit, Visibility};
 
-use crate::{LIBRARY_PACKAGE, generate, types::Registry, variant};
+use crate::{
+    LIBRARY_PACKAGE, generate,
+    types::Registry,
+    variant::{self, Variant},
+};
 
 mod links;
 mod numbers;
@@ -28,7 +32,7 @@ pub struct Function {
     pub line: usize,
     signature: String,
     family: String,
-    ty: Option<String>,
+    variant: Option<Variant>,
     /// Whether the function's docs carry an `@unstable` tag.
     pub unstable: bool,
     paragraphs: Vec<String>,
@@ -57,7 +61,7 @@ pub struct Struct {
     pub line: usize,
     declaration: String,
     family: String,
-    ty: Option<String>,
+    variant: Option<Variant>,
     /// Whether the struct's docs carry an `@unstable` tag.
     pub unstable: bool,
     paragraphs: Vec<String>,
@@ -262,7 +266,7 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
         let comments = attached_docs(prefix);
         let Metadata {
             family,
-            ty,
+            variant,
             unstable,
             paragraphs,
         } = metadata(&name, &comments, names)?;
@@ -280,7 +284,7 @@ pub fn parse_module(path: &str, source: &str, names: &[String]) -> Result<Module
             line: line_of(source, start),
             signature,
             family,
-            ty,
+            variant,
             unstable,
             paragraphs,
         });
@@ -319,7 +323,7 @@ fn parse_struct(
     let name = item.ident.to_string();
     let Metadata {
         family,
-        ty,
+        variant,
         unstable,
         paragraphs,
     } = metadata(&name, comments, names)?;
@@ -364,7 +368,7 @@ fn parse_struct(
         line: line_of(source, start),
         declaration,
         family,
-        ty,
+        variant,
         unstable,
         paragraphs,
         fields,
@@ -592,7 +596,7 @@ fn attached_docs(prefix: &str) -> String {
 
 struct Metadata {
     family: String,
-    ty: Option<String>,
+    variant: Option<Variant>,
     unstable: bool,
     paragraphs: Vec<String>,
 }
@@ -600,7 +604,7 @@ struct Metadata {
 fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
     let (unstable, comments) = take_unstable(name, comments)?;
     let mut family = None;
-    let mut ty = None;
+    let mut variant = None;
     let mut prose = Vec::new();
     for line in comments.lines() {
         let trimmed = line.trim();
@@ -616,26 +620,24 @@ fn metadata(name: &str, comments: &str, names: &[String]) -> Result<Metadata> {
             );
             family = Some(value.to_owned());
         } else if trimmed.starts_with("@variant") {
-            ensure!(ty.is_none(), "{name}: duplicate @variant");
+            ensure!(variant.is_none(), "{name}: duplicate @variant");
             let value = trimmed
-                .strip_prefix("@variant type=")
-                .context("expected @variant type=NAME; only the type axis is supported")?;
-            ensure!(
-                names.iter().any(|name| name == value),
-                "{name}: unknown variant type {value:?}"
-            );
-            ty = Some(value.to_owned());
+                .strip_prefix("@variant ")
+                .context("expected @variant followed by type=NAME, dim=Nd, or both")?;
+            let parsed =
+                Variant::parse(value, names).map_err(|message| anyhow!("{name}: {message}"))?;
+            variant = Some(parsed);
         } else {
             prose.push(line);
         }
     }
     ensure!(
-        family.is_some() == ty.is_some(),
+        family.is_some() == variant.is_some(),
         "{name}: @family and @variant must appear together"
     );
     Ok(Metadata {
         family: family.unwrap_or_else(|| name.to_owned()),
-        ty,
+        variant,
         unstable,
         paragraphs: paragraphs(&prose.join("\n")),
     })
@@ -726,7 +728,7 @@ struct Entry {
     line: usize,
     declaration: String,
     family: String,
-    ty: Option<String>,
+    variant: Option<Variant>,
     unstable: bool,
     paragraphs: Vec<String>,
     fields: Vec<Field>,
@@ -740,7 +742,7 @@ impl From<Struct> for Entry {
             line: item.line,
             declaration: item.declaration,
             family: item.family,
-            ty: item.ty,
+            variant: item.variant,
             unstable: item.unstable,
             paragraphs: item.paragraphs,
             fields: item.fields,
@@ -756,7 +758,7 @@ impl From<Function> for Entry {
             line: function.line,
             declaration: function.signature,
             family: function.family,
-            ty: function.ty,
+            variant: function.variant,
             unstable: function.unstable,
             paragraphs: function.paragraphs,
             fields: Vec::new(),
@@ -923,11 +925,23 @@ impl Family {
     }
 }
 
+/// Whether `name` contains `part` as a whole underscore-separated run after
+/// its first character, as `morton_code_3d_64` contains `3d`.
+fn name_has_part(name: &str, part: &str) -> bool {
+    let needle = format!("_{part}");
+    name.match_indices(&needle).any(|(at, _)| {
+        let rest = &name[at + needle.len()..];
+        rest.is_empty() || rest.starts_with('_')
+    })
+}
+
 /// Groups the structs and functions of `module` into families, with each
 /// family's versions in the order of the registered type names `names`.
 ///
-/// Fails when a family names both a struct and a function, mixes typed and
-/// untyped versions, or has two versions of one type.
+/// Fails when a family names both a struct and a function, mixes type,
+/// dimension and untagged versions, or has two versions with one label. Also
+/// fails when a tagged version is its family's only one, or when its name
+/// lacks its type or dimension.
 fn group(module: Module, names: &[String]) -> Result<Documented> {
     let mut families: BTreeMap<(Kind, String), Vec<Entry>> = BTreeMap::new();
     // The kind and first member of each family in this module.
@@ -953,30 +967,35 @@ fn group(module: Module, names: &[String]) -> Result<Documented> {
             entry.name
         );
 
-        // Each version in a family must have a distinct type label.
-        // A member without a type label must be the family's only member.
+        // Each version in a family must have a distinct type or dimension label.
+        // A member without a label must be the family's only member.
         let variants = families
             .entry((entry.kind, entry.family.clone()))
             .or_default();
-        if let Some(duplicate) = variants.iter().find(|v| v.ty == entry.ty) {
+        if let Some(duplicate) = variants.iter().find(|v| v.variant == entry.variant) {
             bail!(
                 "{}: {}s {} and {} are both the {} variant of family {}",
                 module.path,
                 entry.kind,
                 duplicate.name,
                 entry.name,
-                entry.ty.as_deref().unwrap_or("untyped"),
+                entry
+                    .variant
+                    .as_ref()
+                    .map_or("untagged".to_owned(), Variant::label),
                 entry.family
             );
         }
-        if let Some(other) = variants
-            .first()
-            .filter(|v| v.ty.is_some() != entry.ty.is_some())
-        {
+
+        // Every version of a family must be labelled along the same axis.
+        let axis = |entry: &Entry| entry.variant.as_ref().map(Variant::axes);
+        if let Some(other) = variants.first().filter(|v| axis(v) != axis(&entry)) {
             bail!(
-                "{}: family {} mixes typed and untyped variants: {}s {} and {}",
+                "{}: family {} mixes {} and {} variants: {}s {} and {}",
                 module.path,
                 entry.family,
+                axis(other).unwrap_or("untagged"),
+                axis(&entry).unwrap_or("untagged"),
                 entry.kind,
                 other.name,
                 entry.name
@@ -984,12 +1003,70 @@ fn group(module: Module, names: &[String]) -> Result<Documented> {
         }
         variants.push(entry);
     }
+
+    // A name carries its type or dimension only to tell a family's versions apart.
+    for ((kind, family), variants) in &families {
+        // A lone version has nothing to be told apart from.
+        if let [only] = variants.as_slice()
+            && let Some(variant) = &only.variant
+        {
+            let suffix: String = variant
+                .parts()
+                .map(|(_, value)| format!("_{value}"))
+                .collect();
+            bail!(
+                "{}: {kind} {} is the only version of family {family}; remove its \
+                 @family and @variant tags and name it without `{suffix}`",
+                module.path,
+                only.name
+            );
+        }
+
+        // Each tagged axis must separate at least two versions.
+        for (axis, value) in variants[0].variant.iter().flat_map(Variant::parts) {
+            let shared = variants.iter().all(|v| {
+                v.variant
+                    .iter()
+                    .flat_map(Variant::parts)
+                    .any(|part| part == (axis, value))
+            });
+            ensure!(
+                !shared,
+                "{}: every version of family {family} has {axis} {value}; tag only \
+                 what differs between them and name them without `_{value}`",
+                module.path
+            );
+        }
+
+        // Every value a version is tagged with must appear in its name.
+        for entry in variants {
+            let Some(variant) = &entry.variant else {
+                continue;
+            };
+            for (_, value) in variant.parts() {
+                ensure!(
+                    name_has_part(&entry.name, value),
+                    "{}: {kind} {} is the {} version of family {family}, so its name \
+                     must contain `_{value}`",
+                    module.path,
+                    entry.name,
+                    variant.label()
+                );
+            }
+        }
+    }
     let families = families
         .into_iter()
         .map(|((kind, name), mut variants)| {
-            variants.sort_by_key(|v| {
-                v.ty.as_ref()
-                    .and_then(|ty| names.iter().position(|name| name == ty))
+            // Dimensions come in order, then types in the registry order.
+            variants.sort_by_cached_key(|v| {
+                let variant = v.variant.as_ref();
+                (
+                    variant.and_then(Variant::dim).map(str::to_owned),
+                    variant
+                        .and_then(Variant::ty)
+                        .and_then(|ty| names.iter().position(|name| name == ty)),
+                )
             });
             Family {
                 kind,
@@ -1366,7 +1443,7 @@ fn render_section(section: &str, mut modules: Vec<Documented>) -> Result<String>
             for paragraph in &shared {
                 writeln!(output, "{paragraph}\n")?;
             }
-            let axes = if variants[0].ty.is_some() { "type" } else { "" };
+            let axes = variants[0].variant.as_ref().map_or("", Variant::axes);
             writeln!(
                 output,
                 "<div class=\"nibe-variants\" data-family=\"{family}\" data-axes=\"{axes}\">\n"
@@ -1378,8 +1455,8 @@ fn render_section(section: &str, mut modules: Vec<Documented>) -> Result<String>
                     .variant_anchor(&module.path, entry)
                     .map(|id| format!(" id=\"{id}\""))
                     .unwrap_or_default();
-                if let Some(ty) = &entry.ty {
-                    write!(attr, " data-type=\"{ty}\"")?;
+                for (axis, value) in entry.variant.iter().flat_map(Variant::parts) {
+                    write!(attr, " data-{axis}=\"{value}\"")?;
                 }
                 let qualified_name = format!(
                     "{}::{}::{}",

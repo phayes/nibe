@@ -1,7 +1,7 @@
-// One workgroup per row, sorted with `nibe_gpu::collectives::sort::sort_segment_u32`.
+// One workgroup per row, sorted with `nibe_gpu::collectives::sort::sort_segment`.
 public import workgroup::context::WORKGROUP_SIZE;
 import workgroup::context::WorkgroupContext;
-import nibe_gpu::collectives::sort::sort_segment_u32;
+import nibe_gpu::collectives::sort::sort_segment;
 
 @group(0) @binding(0) var<storage, read> offsets: array<u32>;
 @group(0) @binding(1) var<storage, read_write> src: array<u32>;
@@ -16,5 +16,5 @@ fn main(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u) {
         bounds = vec2u(offsets[row], offsets[row + 1u]);
     }
     let range = workgroupUniformLoad(&bounds);
-    sort_segment_u32(&src, range.x, &dst, range.x, range.y - range.x, ctx);
+    sort_segment(&src, range.x, &dst, range.x, range.y - range.x, ctx);
 }

@@ -15,16 +15,16 @@
 //! - Convert back with [`split_to`], which rounds to `f32`.
 //!
 //! ```wesl
-//! import nibe_gpu::noise::split::{Split_vec2f, split_double_vec2f, split_from_parts_vec2f, split_translate_vec2f};
+//! import nibe_gpu::noise::split::{Split_2d, split_double_2d, split_from_parts_2d, split_translate_2d};
 //!
 //! // World chunks are 256 cells square.
 //! const cells_per_chunk = 256i;
 //!
 //! // Returns the position `local` cells into chunk `chunk`, at twice the
 //! // frequency and shifted by half a cell.
-//! fn next_octave(chunk: vec2i, local: vec2f) -> Split_vec2f {
-//!     let p = split_from_parts_vec2f(chunk * cells_per_chunk, local);
-//!     return split_translate_vec2f(split_double_vec2f(p), vec2f(0.5));
+//! fn next_octave(chunk: vec2i, local: vec2f) -> Split_2d {
+//!     let p = split_from_parts_2d(chunk * cells_per_chunk, local);
+//!     return split_translate_2d(split_double_2d(p), vec2f(0.5));
 //! }
 //! ```
 //!
@@ -38,8 +38,8 @@
 
 /// A position split into the integer lattice cell holding it and the fraction
 /// of the way through that cell. The position is `cell + fraction`.
-{{ variant("Split", type=t) }}
-public struct Split_{{ t.name }} {
+{{ variant("Split", dim=t.dim) }}
+public struct Split_{{ t.dim }} {
     /// The lattice cell: the floor of the position.
     cell: {{ i.wgsl }},
 
@@ -60,9 +60,9 @@ public struct Split_{{ t.name }} {
 /// that rounds up to `1`, and the result then moves to the next cell with a
 /// fraction of `0`.
 ///
-{{ variant("split_from_parts", type=t) }}
+{{ variant("split_from_parts", dim=t.dim) }}
 @must_use
-public fn split_from_parts_{{ t.name }}(cell: {{ i.wgsl }}, offset: {{ t.wgsl }}) -> Split_{{ t.name }} {
+public fn split_from_parts_{{ t.dim }}(cell: {{ i.wgsl }}, offset: {{ t.wgsl }}) -> Split_{{ t.dim }} {
     let whole = floor(offset);
     // Rounding, reassociation or flushing can leave `offset - whole` slightly
     // outside [0, 1): just below 0, or exactly 1 for a tiny negative offset.
@@ -70,7 +70,7 @@ public fn split_from_parts_{{ t.name }}(cell: {{ i.wgsl }}, offset: {{ t.wgsl }}
     // that rounding.
     let fraction = max(offset - whole, {{ t.zero }});
     let wrap = fraction >= {{ t.one }};
-    return Split_{{ t.name }}(
+    return Split_{{ t.dim }}(
         cell + {{ i.wgsl }}(whole) + select({{ i.zero }}, {{ i.one }}, wrap),
         select(fraction, {{ t.zero }}, wrap),
     );
@@ -86,10 +86,10 @@ public fn split_from_parts_{{ t.name }}(cell: {{ i.wgsl }}, offset: {{ t.wgsl }}
 /// To keep it, build the coordinate from a cell and a local offset with
 /// `split_from_parts`.
 ///
-{{ variant("split_from", type=t) }}
+{{ variant("split_from", dim=t.dim) }}
 @must_use
-public fn split_from_{{ t.name }}(position: {{ t.wgsl }}) -> Split_{{ t.name }} {
-    return split_from_parts_{{ t.name }}({{ i.zero }}, position);
+public fn split_from_{{ t.dim }}(position: {{ t.wgsl }}) -> Split_{{ t.dim }} {
+    return split_from_parts_{{ t.dim }}({{ i.zero }}, position);
 }
 
 /// Returns `split` as an `f32` position, `cell + fraction`, rounded to `f32`.
@@ -97,9 +97,9 @@ public fn split_from_{{ t.name }}(position: {{ t.wgsl }}) -> Split_{{ t.name }} 
 /// The result loses detail as the cell grows: beyond 2^24 it can't hold the
 /// fraction at all.
 ///
-{{ variant("split_to", type=t) }}
+{{ variant("split_to", dim=t.dim) }}
 @must_use
-public fn split_to_{{ t.name }}(split: Split_{{ t.name }}) -> {{ t.wgsl }} {
+public fn split_to_{{ t.dim }}(split: Split_{{ t.dim }}) -> {{ t.wgsl }} {
     return {{ t.wgsl }}(split.cell) + split.fraction;
 }
 
@@ -114,14 +114,14 @@ public fn split_to_{{ t.name }}(split: Split_{{ t.name }}) -> {{ t.wgsl }} {
 /// stays in the `i32` range. Each doubling halves that range, so `n` doublings
 /// require cells within `-2^(31 - n)` to `2^(31 - n) - 1`.
 ///
-{{ variant("split_double", type=t) }}
+{{ variant("split_double", dim=t.dim) }}
 @must_use
-public fn split_double_{{ t.name }}(split: Split_{{ t.name }}) -> Split_{{ t.name }} {
+public fn split_double_{{ t.dim }}(split: Split_{{ t.dim }}) -> Split_{{ t.dim }} {
     // For a normal fraction below 1, doubling is exact and stays below 2, and
     // subtracting a carry of 1 from a value in [1, 2) is exact.
     let doubled = 2.0 * split.fraction;
     let carry = floor(doubled);
-    return Split_{{ t.name }}(2 * split.cell + {{ i.wgsl }}(carry), doubled - carry);
+    return Split_{{ t.dim }}(2 * split.cell + {{ i.wgsl }}(carry), doubled - carry);
 }
 
 /// Returns `split` moved by `offset`.
@@ -134,12 +134,12 @@ public fn split_double_{{ t.name }}(split: Split_{{ t.name }}) -> Split_{{ t.nam
 /// The result's position is within 2^-21 of `split` plus `offset`, however far
 /// the cell is from the origin.
 ///
-{{ variant("split_translate", type=t) }}
+{{ variant("split_translate", dim=t.dim) }}
 @must_use
-public fn split_translate_{{ t.name }}(split: Split_{{ t.name }}, offset: {{ t.wgsl }}) -> Split_{{ t.name }} {
+public fn split_translate_{{ t.dim }}(split: Split_{{ t.dim }}, offset: {{ t.wgsl }}) -> Split_{{ t.dim }} {
     // Split the offset first, so the sum of the two fractions stays in [0, 2).
-    let moved = split_from_parts_{{ t.name }}(split.cell, offset);
-    return split_from_parts_{{ t.name }}(moved.cell, split.fraction + moved.fraction);
+    let moved = split_from_parts_{{ t.dim }}(split.cell, offset);
+    return split_from_parts_{{ t.dim }}(moved.cell, split.fraction + moved.fraction);
 }
 
 /// Returns the split coordinate of `-(cell + fraction)`.
@@ -152,10 +152,10 @@ public fn split_translate_{{ t.name }}(split: Split_{{ t.name }}, offset: {{ t.w
 ///
 /// Requires every cell component above the `i32` minimum.
 ///
-{{ variant("split_negate", type=t) }}
+{{ variant("split_negate", dim=t.dim) }}
 @must_use
-public fn split_negate_{{ t.name }}(split: Split_{{ t.name }}) -> Split_{{ t.name }} {
+public fn split_negate_{{ t.dim }}(split: Split_{{ t.dim }}) -> Split_{{ t.dim }} {
     // `~cell` is `-cell - 1` with no overflow; a fraction of `1 - 0` then wraps.
-    return split_from_parts_{{ t.name }}(~split.cell, {{ t.one }} - split.fraction);
+    return split_from_parts_{{ t.dim }}(~split.cell, {{ t.one }} - split.fraction);
 }
 {% endfor %}

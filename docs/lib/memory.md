@@ -32,9 +32,9 @@ For arrays with padding or custom spacing, use WGSL's built-in
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/index.wesl#L34" title="View the first implementation of flatten on GitHub">Source</a></p>
 
-<div class="nibe-variants" data-family="flatten" data-axes="type">
+<div class="nibe-variants" data-family="flatten" data-axes="dim">
 
-<div class="nibe-variant" id="memory-index--fn-flatten_2d" data-type="vec2u" data-qualified-name="nibe_gpu::memory::index::flatten_2d">
+<div class="nibe-variant" id="memory-index--fn-flatten_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::index::flatten_2d">
 
 #### `nibe_gpu::memory::index::flatten_2d`
 
@@ -55,7 +55,7 @@ of `dims` to fit in `u32`. The result is then less than that product.
 
 </div>
 
-<div class="nibe-variant" id="memory-index--fn-flatten_3d" data-type="vec3u" data-qualified-name="nibe_gpu::memory::index::flatten_3d">
+<div class="nibe-variant" id="memory-index--fn-flatten_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::index::flatten_3d">
 
 #### `nibe_gpu::memory::index::flatten_3d`
 
@@ -76,7 +76,7 @@ of `dims` to fit in `u32`. The result is then less than that product.
 
 </div>
 
-<div class="nibe-variant" id="memory-index--fn-flatten_4d" data-type="vec4u" data-qualified-name="nibe_gpu::memory::index::flatten_4d">
+<div class="nibe-variant" id="memory-index--fn-flatten_4d" data-dim="4d" data-qualified-name="nibe_gpu::memory::index::flatten_4d">
 
 #### `nibe_gpu::memory::index::flatten_4d`
 
@@ -108,9 +108,9 @@ the other dimensions.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/index.wesl#L62" title="View the first implementation of unflatten on GitHub">Source</a></p>
 
-<div class="nibe-variants" data-family="unflatten" data-axes="type">
+<div class="nibe-variants" data-family="unflatten" data-axes="dim">
 
-<div class="nibe-variant" id="memory-index--fn-unflatten_2d" data-type="vec2u" data-qualified-name="nibe_gpu::memory::index::unflatten_2d">
+<div class="nibe-variant" id="memory-index--fn-unflatten_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::index::unflatten_2d">
 
 #### `nibe_gpu::memory::index::unflatten_2d`
 
@@ -130,7 +130,7 @@ range. The result is then less than `dims` in every component.
 
 </div>
 
-<div class="nibe-variant" id="memory-index--fn-unflatten_3d" data-type="vec3u" data-qualified-name="nibe_gpu::memory::index::unflatten_3d">
+<div class="nibe-variant" id="memory-index--fn-unflatten_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::index::unflatten_3d">
 
 #### `nibe_gpu::memory::index::unflatten_3d`
 
@@ -150,7 +150,7 @@ range. The result is then less than `dims` in every component.
 
 </div>
 
-<div class="nibe-variant" id="memory-index--fn-unflatten_4d" data-type="vec4u" data-qualified-name="nibe_gpu::memory::index::unflatten_4d">
+<div class="nibe-variant" id="memory-index--fn-unflatten_4d" data-dim="4d" data-qualified-name="nibe_gpu::memory::index::unflatten_4d">
 
 #### `nibe_gpu::memory::index::unflatten_4d`
 
@@ -256,9 +256,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range.
 
-<div class="nibe-variants" data-family="border_index" data-axes="type">
+<div class="nibe-variants" data-family="border_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-border_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::border_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-border_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::border_index_2d">
 
 #### `nibe_gpu::memory::stride::border_index_2d`
 
@@ -271,7 +271,7 @@ public fn border_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-border_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::border_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-border_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::border_index_3d">
 
 #### `nibe_gpu::memory::stride::border_index_3d`
 
@@ -300,9 +300,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range.
 
-<div class="nibe-variants" data-family="clamp_index" data-axes="type">
+<div class="nibe-variants" data-family="clamp_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-clamp_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::clamp_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-clamp_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::clamp_index_2d">
 
 #### `nibe_gpu::memory::stride::clamp_index_2d`
 
@@ -315,7 +315,7 @@ public fn clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-clamp_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::clamp_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-clamp_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::clamp_index_3d">
 
 #### `nibe_gpu::memory::stride::clamp_index_3d`
 
@@ -355,9 +355,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range.
 
-<div class="nibe-variants" data-family="mirror_clamp_index" data-axes="type">
+<div class="nibe-variants" data-family="mirror_clamp_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-mirror_clamp_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-mirror_clamp_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_2d">
 
 #### `nibe_gpu::memory::stride::mirror_clamp_index_2d`
 
@@ -370,7 +370,7 @@ public fn mirror_clamp_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-mirror_clamp_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-mirror_clamp_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::mirror_clamp_index_3d">
 
 #### `nibe_gpu::memory::stride::mirror_clamp_index_3d`
 
@@ -412,9 +412,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range. Each returned component is in the range from zero to `dims - 1`.
 
-<div class="nibe-variants" data-family="mirror_index" data-axes="type">
+<div class="nibe-variants" data-family="mirror_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-mirror_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::mirror_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-mirror_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::mirror_index_2d">
 
 #### `nibe_gpu::memory::stride::mirror_index_2d`
 
@@ -427,7 +427,7 @@ public fn mirror_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-mirror_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::mirror_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-mirror_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::mirror_index_3d">
 
 #### `nibe_gpu::memory::stride::mirror_index_3d`
 
@@ -469,9 +469,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range. Each returned component is in the range from zero to `dims - 1`.
 
-<div class="nibe-variants" data-family="reflect_index" data-axes="type">
+<div class="nibe-variants" data-family="reflect_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-reflect_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::reflect_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-reflect_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::reflect_index_2d">
 
 #### `nibe_gpu::memory::stride::reflect_index_2d`
 
@@ -484,7 +484,7 @@ public fn reflect_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-reflect_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::reflect_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-reflect_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::reflect_index_3d">
 
 #### `nibe_gpu::memory::stride::reflect_index_3d`
 
@@ -517,9 +517,9 @@ The last component of `dims` is never used, so the grid's total element count
 may exceed the `u32` range. A zero in any other component makes the stride
 of every later axis zero.
 
-<div class="nibe-variants" data-family="strides" data-axes="type">
+<div class="nibe-variants" data-family="strides" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-strides_2d" data-type="vec2u" data-qualified-name="nibe_gpu::memory::stride::strides_2d">
+<div class="nibe-variant" id="memory-stride--fn-strides_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::strides_2d">
 
 #### `nibe_gpu::memory::stride::strides_2d`
 
@@ -532,7 +532,7 @@ public fn strides_2d(dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-strides_3d" data-type="vec3u" data-qualified-name="nibe_gpu::memory::stride::strides_3d">
+<div class="nibe-variant" id="memory-stride--fn-strides_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::strides_3d">
 
 #### `nibe_gpu::memory::stride::strides_3d`
 
@@ -545,7 +545,7 @@ public fn strides_3d(dims: vec3u) -> vec3u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-strides_4d" data-type="vec4u" data-qualified-name="nibe_gpu::memory::stride::strides_4d">
+<div class="nibe-variant" id="memory-stride--fn-strides_4d" data-dim="4d" data-qualified-name="nibe_gpu::memory::stride::strides_4d">
 
 #### `nibe_gpu::memory::stride::strides_4d`
 
@@ -575,9 +575,9 @@ Every component of `dims` must be positive. Supports every `i32` value in
 `coord` and every positive `u32` value in `dims`, including sizes above the
 `i32` range. Each returned component is in the range from zero to `dims - 1`.
 
-<div class="nibe-variants" data-family="wrap_index" data-axes="type">
+<div class="nibe-variants" data-family="wrap_index" data-axes="dim">
 
-<div class="nibe-variant" id="memory-stride--fn-wrap_index_2d" data-type="vec2i" data-qualified-name="nibe_gpu::memory::stride::wrap_index_2d">
+<div class="nibe-variant" id="memory-stride--fn-wrap_index_2d" data-dim="2d" data-qualified-name="nibe_gpu::memory::stride::wrap_index_2d">
 
 #### `nibe_gpu::memory::stride::wrap_index_2d`
 
@@ -590,7 +590,7 @@ public fn wrap_index_2d(coord: vec2i, dims: vec2u) -> vec2u
 
 </div>
 
-<div class="nibe-variant" id="memory-stride--fn-wrap_index_3d" data-type="vec3i" data-qualified-name="nibe_gpu::memory::stride::wrap_index_3d">
+<div class="nibe-variant" id="memory-stride--fn-wrap_index_3d" data-dim="3d" data-qualified-name="nibe_gpu::memory::stride::wrap_index_3d">
 
 #### `nibe_gpu::memory::stride::wrap_index_3d`
 

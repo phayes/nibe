@@ -81,7 +81,7 @@ Requires `offset + capacity * words_per_entry` to fit in the buffer.
 
 The hash is part of the buffer format: a table built with one hash cannot be
 searched with another, and hosts may build or read tables on the CPU. The
-default is `lowbias32_u32` from `hash::integer`. Nibe ships:
+default is `lowbias32` from `hash::integer`. Nibe ships:
 
 - a Rust implementation of the hash and of probing, for host-side builders
   and readers;

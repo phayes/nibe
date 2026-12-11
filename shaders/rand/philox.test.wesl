@@ -1,6 +1,6 @@
 // Generated from src/shaders/rand/philox.test.wesl.j2. Do not edit.
 import nibe_gpu::hash::float::hash_to_unit_vec4f;
-import nibe_gpu::rand::philox::{philox4x32_10_vec4u, philox4x32_7_vec4u};
+import nibe_gpu::rand::philox::{philox4x32_10, philox4x32_7};
 
 // Sources of the expected values.
 //
@@ -17,11 +17,11 @@ import nibe_gpu::rand::philox::{philox4x32_10_vec4u, philox4x32_7_vec4u};
 
 // Evaluates both generators. Parameters ensure that the rounds run at runtime.
 fn run_10(counter: vec4u, key: vec2u) -> vec4u {
-    return philox4x32_10_vec4u(counter, key);
+    return philox4x32_10(counter, key);
 }
 
 fn run_7(counter: vec4u, key: vec2u) -> vec4u {
-    return philox4x32_7_vec4u(counter, key);
+    return philox4x32_7(counter, key);
 }
 
 @expects(vec4u(0x6627e8d5u, 0xe169c58du, 0xbc57ac4cu, 0x9b00dbd8u))
@@ -65,7 +65,7 @@ fn test_philox4x32_7_vec4u_kat_pi() -> vec4u {
 // `12345`, the bits are `0x8ce75ad1`, `0x6b51f07d`, `0xe3e75ec5` and `0xc48a217f`.
 // Each float is the top 24 bits times 2^-24, exact in `f32`.
 fn pixel_sample(pixel: vec2u, frame: u32, sample: u32, seed: u32) -> vec4f {
-    let bits = philox4x32_10_vec4u(vec4u(pixel, frame, sample), vec2u(seed, 0u));
+    let bits = philox4x32_10(vec4u(pixel, frame, sample), vec2u(seed, 0u));
     return hash_to_unit_vec4f(bits);
 }
 

@@ -1,4 +1,4 @@
-import nibe_gpu::filtering::binomial::{binomial7_sum_u32, binomial7_weight_total};
+import nibe_gpu::filtering::binomial::{binomial7_sum, binomial7_weight_total};
 
 // A value no selected tap holds. If an unselected tap leaked into a sum, the
 // sum would wrap far from every expected value.
@@ -12,7 +12,7 @@ fn test_binomial7_sum_full_weights_u32() -> array<u32, 7> {
     for (var k = 0u; k < 7u; k++) {
         var samples: array<u32, 7>;
         samples[k] = 1u;
-        result[k] = binomial7_sum_u32(samples, 0x7fu);
+        result[k] = binomial7_sum(samples, 0x7fu);
     }
     return result;
 }
@@ -21,7 +21,7 @@ fn test_binomial7_sum_full_weights_u32() -> array<u32, 7> {
 // + 1*7 = 256.
 @expects(256u)
 fn test_binomial7_sum_full_u32() -> u32 {
-    return binomial7_sum_u32(array<u32, 7>(1u, 2u, 3u, 4u, 5u, 6u, 7u), 0x7fu);
+    return binomial7_sum(array<u32, 7>(1u, 2u, 3u, 4u, 5u, 6u, 7u), 0x7fu);
 }
 
 // Unselected taps are skipped at both edges, around a hole, and when only
@@ -29,10 +29,10 @@ fn test_binomial7_sum_full_u32() -> u32 {
 @expects(array<u32, 4>(42u, 42u, 176u, 20u))
 fn test_binomial7_sum_masked_u32() -> array<u32, 4> {
     return array<u32, 4>(
-        binomial7_sum_u32(array<u32, 7>(unused, unused, unused, 1u, 1u, 1u, 1u), 0x78u),
-        binomial7_sum_u32(array<u32, 7>(1u, 1u, 1u, 1u, unused, unused, unused), 0x0fu),
-        binomial7_sum_u32(array<u32, 7>(1u, 2u, 3u, unused, 5u, 6u, 7u), 0x77u),
-        binomial7_sum_u32(array<u32, 7>(unused, unused, unused, 1u, unused, unused, unused), 0xffffff88u),
+        binomial7_sum(array<u32, 7>(unused, unused, unused, 1u, 1u, 1u, 1u), 0x78u),
+        binomial7_sum(array<u32, 7>(1u, 1u, 1u, 1u, unused, unused, unused), 0x0fu),
+        binomial7_sum(array<u32, 7>(1u, 2u, 3u, unused, 5u, 6u, 7u), 0x77u),
+        binomial7_sum(array<u32, 7>(unused, unused, unused, 1u, unused, unused, unused), 0xffffff88u),
     );
 }
 
@@ -44,7 +44,7 @@ fn test_binomial7_sum_largest_u32() -> u32 {
     for (var k = 0u; k < 7u; k++) {
         samples[k] = 67108863u;
     }
-    return binomial7_sum_u32(samples, 0x7fu);
+    return binomial7_sum(samples, 0x7fu);
 }
 
 // Two passes over the corner of a grid, where the first three rows and columns
@@ -62,9 +62,9 @@ fn test_binomial7_sum_two_pass_corner_u32() -> array<u32, 4> {
         for (var x = 0u; x < 7u; x++) {
             row[x] = select(10u * (y - 3u) + (x - 3u), unused, x < 3u || y < 3u);
         }
-        row_sums[y] = select(binomial7_sum_u32(row, valid), unused, y < 3u);
+        row_sums[y] = select(binomial7_sum(row, valid), unused, y < 3u);
     }
-    let sum = binomial7_sum_u32(row_sums, valid);
+    let sum = binomial7_sum(row_sums, valid);
     let total = binomial7_weight_total(valid) * binomial7_weight_total(valid);
     return array<u32, 4>(sum, total, sum / total, (sum + total / 2u) / total);
 }
@@ -77,12 +77,12 @@ fn test_binomial7_sum_two_pass_largest_u32() -> u32 {
     for (var k = 0u; k < 7u; k++) {
         row[k] = 1048575u;
     }
-    let row_sum = binomial7_sum_u32(row, 0x7fu);
+    let row_sum = binomial7_sum(row, 0x7fu);
     var row_sums: array<u32, 7>;
     for (var k = 0u; k < 7u; k++) {
         row_sums[k] = row_sum;
     }
-    return binomial7_sum_u32(row_sums, 0x7fu);
+    return binomial7_sum(row_sums, 0x7fu);
 }
 
 // Every mask from 0 to 127 against a sum of the literal weights of its set

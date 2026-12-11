@@ -113,7 +113,7 @@ const below_one = 0.99999994;
 ///
 /// `dims` is converted to `f32` first, which is exact up to 2^24.
 ///
-{{ variant("uv_to_texel", type=t) }}
+{{ variant("uv_to_texel", dim=t.dim) }}
 @must_use
 public fn uv_to_texel_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ t.wgsl }} {
     return uv * {{ t.wgsl }}(dims);
@@ -125,7 +125,7 @@ public fn uv_to_texel_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ t
 /// Every component of `dims` must be positive. It is converted to `f32` first,
 /// which is exact up to 2^24.
 ///
-{{ variant("texel_to_uv", type=t) }}
+{{ variant("texel_to_uv", dim=t.dim) }}
 @must_use
 public fn texel_to_uv_{{ lanes }}d(texel: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ t.wgsl }} {
     return texel / {{ t.wgsl }}(dims);
@@ -140,7 +140,7 @@ public fn texel_to_uv_{{ lanes }}d(texel: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {
 /// indices below `dims`, with up to 2^20 texels on each axis,
 /// [`nearest_texel_{{ lanes }}d`] maps the result back to `index`.
 ///
-{{ variant("texel_centre_uv", type=t) }}
+{{ variant("texel_centre_uv", dim=t.dim) }}
 @must_use
 public fn texel_centre_uv_{{ lanes }}d(index: {{ u.wgsl }}, dims: {{ u.wgsl }}) -> {{ t.wgsl }} {
     return ({{ t.wgsl }}(index) + 0.5) / {{ t.wgsl }}(dims);
@@ -160,7 +160,7 @@ public fn texel_centre_uv_{{ lanes }}d(index: {{ u.wgsl }}, dims: {{ u.wgsl }}) 
 /// It is rounded to `f32`, so a UV within rounding of the edge between two
 /// texels may give either of them.
 ///
-{{ variant("nearest_texel", type=t) }}
+{{ variant("nearest_texel", dim=t.dim) }}
 @must_use
 public fn nearest_texel_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ s.wgsl }} {
     return {{ s.wgsl }}(floor(uv * {{ t.wgsl }}(dims)));
@@ -183,7 +183,7 @@ public fn nearest_texel_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{
 /// `nibe_gpu::memory::stride` to the integer texel from
 /// `nearest_texel_{{ lanes }}d` instead.
 ///
-{{ variant("repeat_uv", type=t) }}
+{{ variant("repeat_uv", dim=t.dim) }}
 @must_use
 public fn repeat_uv_{{ lanes }}d(uv: {{ t.wgsl }}) -> {{ t.wgsl }} {
     // The subtraction can round up to exactly one for a small negative `uv`;
@@ -210,7 +210,7 @@ public fn repeat_uv_{{ lanes }}d(uv: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// apply `mirror_index` from `nibe_gpu::memory::stride` to the integer texel
 /// from `nearest_texel_{{ lanes }}d` instead.
 ///
-{{ variant("mirror_repeat_uv", type=t) }}
+{{ variant("mirror_repeat_uv", dim=t.dim) }}
 @must_use
 public fn mirror_repeat_uv_{{ lanes }}d(uv: {{ t.wgsl }}) -> {{ t.wgsl }} {
     // Position within one forward-and-back period, from zero to two.
@@ -231,7 +231,7 @@ public fn mirror_repeat_uv_{{ lanes }}d(uv: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// Every component of `dims` must be positive. With up to 2^20 texels on each
 /// axis, [`nearest_texel_{{ lanes }}d`] of the result is inside the texture.
 ///
-{{ variant("clamp_to_edge_uv", type=t) }}
+{{ variant("clamp_to_edge_uv", dim=t.dim) }}
 @must_use
 public fn clamp_to_edge_uv_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) -> {{ t.wgsl }} {
     let half_texel = 0.5 / {{ t.wgsl }}(dims);
@@ -246,7 +246,7 @@ public fn clamp_to_edge_uv_{{ lanes }}d(uv: {{ t.wgsl }}, dims: {{ u.wgsl }}) ->
 /// `32`. Levels past the last level of a full chain, as
 /// [`mip_count_{{ lanes }}d`] counts it, give one texel on every axis.
 ///
-{{ variant("mip_level_dims", type=u) }}
+{{ variant("mip_level_dims", dim=u.dim) }}
 @must_use
 public fn mip_level_dims_{{ lanes }}d(dims: {{ u.wgsl }}, level: u32) -> {{ u.wgsl }} {
     return max(dims >> {{ u.wgsl }}(level), {{ u.one }});
@@ -259,7 +259,7 @@ public fn mip_level_dims_{{ lanes }}d(dims: {{ u.wgsl }}, level: u32) -> {{ u.wg
 /// For example, sizes of `1`, `5` and 2^31 give `1`, `3` and `32` levels.
 /// Every component of `dims` must be positive.
 ///
-{{ variant("mip_count", type=u) }}
+{{ variant("mip_count", dim=u.dim) }}
 @must_use
 public fn mip_count_{{ lanes }}d(dims: {{ u.wgsl }}) -> u32 {
     {% if lanes == 1 %}

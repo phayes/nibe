@@ -44,10 +44,8 @@ fn corner_parts(corner: vec3f, p: vec3f, q: vec3f) -> vec2f {
 /// radians of π + δ or of 2π. This holds when, at each of `c` and
 /// `d`, the product of the two edge lengths is at least 2^-38.
 /// Otherwise underflow can add error.
-///
-{{ variant("delaunay_flip_needed", type=t) }}
 @must_use
-public fn delaunay_flip_needed_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}, d: {{ t.wgsl }}, tan_tolerance: f32) -> bool {
+public fn delaunay_flip_needed(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}, d: {{ t.wgsl }}, tan_tolerance: f32) -> bool {
     // Cosine and sine of each opposite angle, each pair scaled by a positive factor.
     let at_c = corner_parts(c, a, b);
     let at_d = corner_parts(d, a, b);

@@ -48,13 +48,13 @@
 //! `step`s away from the first, which takes fewer bits than storing it in full.
 //!
 //! ```wesl
-//! import nibe_gpu::encoding::pack::{pack_delta_pair_snorm_f32, unpack_delta_pair_snorm_f32};
+//! import nibe_gpu::encoding::pack::{pack_delta_pair_snorm, unpack_delta_pair_snorm};
 //!
 //! fn bend_round_trip(bend: f32, previous_bend: f32) -> vec2f {
 //!     // A bend of 0.25 with an earlier bend of 0.2734375 is stored in 16 bits
 //!     // as 0x3200u. It reads back as about vec2f(0.25012, 0.27356).
-//!     let packed = pack_delta_pair_snorm_f32(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
-//!     return unpack_delta_pair_snorm_f32(packed, 12u, 4u, 1.0 / 128.0);
+//!     let packed = pack_delta_pair_snorm(bend, previous_bend, 12u, 4u, 1.0 / 128.0);
+//!     return unpack_delta_pair_snorm(packed, 12u, 4u, 1.0 / 128.0);
 //! }
 //! ```
 //!
@@ -239,7 +239,7 @@ public fn unpack_magnitude_ordered_vec3f(
 /// - `step` is the size of one step, in the same units as `value`; it must be
 ///   positive.
 /// - Other widths give unspecified results. Pass the same widths and `step` to
-///   [`unpack_delta_pair_unorm_f32`].
+///   [`unpack_delta_pair_unorm`].
 ///
 /// `value` is stored as
 /// [`quantize_unorm`](nibe_gpu::encoding::quantize::quantize_unorm)
@@ -254,11 +254,8 @@ public fn unpack_magnitude_ordered_vec3f(
 /// directly above it as a `delta_bits`-bit two's complement field, and higher
 /// bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 /// 16-bit pairs can share one `u32`.
-///
-/// @family pack_delta_pair_unorm
-/// @variant type=f32
 @must_use
-public fn pack_delta_pair_unorm_f32(
+public fn pack_delta_pair_unorm(
     value: f32,
     previous: f32,
     value_bits: u32,
@@ -281,7 +278,7 @@ public fn pack_delta_pair_unorm_f32(
 }
 
 /// Returns `vec2f(value, previous)` from a word packed by
-/// [`pack_delta_pair_unorm_f32`].
+/// [`pack_delta_pair_unorm`].
 ///
 /// Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 /// arguments give unspecified results. Bits above the two fields are ignored.
@@ -296,11 +293,8 @@ public fn pack_delta_pair_unorm_f32(
 /// directly above it as a `delta_bits`-bit two's complement field, and higher
 /// bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 /// 16-bit pairs can share one `u32`.
-///
-/// @family unpack_delta_pair_unorm
-/// @variant type=f32
 @must_use
-public fn unpack_delta_pair_unorm_f32(
+public fn unpack_delta_pair_unorm(
     packed: u32,
     value_bits: u32,
     delta_bits: u32,
@@ -321,7 +315,7 @@ public fn unpack_delta_pair_unorm_f32(
 /// - `step` is the size of one step, in the same units as `value`; it must be
 ///   positive.
 /// - Other widths give unspecified results. Pass the same widths and `step` to
-///   [`unpack_delta_pair_snorm_f32`].
+///   [`unpack_delta_pair_snorm`].
 ///
 /// `value` is stored as
 /// [`quantize_snorm`](nibe_gpu::encoding::quantize::quantize_snorm)
@@ -336,11 +330,8 @@ public fn unpack_delta_pair_unorm_f32(
 /// directly above it as a `delta_bits`-bit two's complement field, and higher
 /// bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 /// 16-bit pairs can share one `u32`.
-///
-/// @family pack_delta_pair_snorm
-/// @variant type=f32
 @must_use
-public fn pack_delta_pair_snorm_f32(
+public fn pack_delta_pair_snorm(
     value: f32,
     previous: f32,
     value_bits: u32,
@@ -363,7 +354,7 @@ public fn pack_delta_pair_snorm_f32(
 }
 
 /// Returns `vec2f(value, previous)` from a word packed by
-/// [`pack_delta_pair_snorm_f32`].
+/// [`pack_delta_pair_snorm`].
 ///
 /// Pass the same `value_bits`, `delta_bits` and `step` as when packing; other
 /// arguments give unspecified results. Bits above the two fields are ignored.
@@ -378,11 +369,8 @@ public fn pack_delta_pair_snorm_f32(
 /// directly above it as a `delta_bits`-bit two's complement field, and higher
 /// bits are zero. The word fits in the low `value_bits + delta_bits` bits, so two
 /// 16-bit pairs can share one `u32`.
-///
-/// @family unpack_delta_pair_snorm
-/// @variant type=f32
 @must_use
-public fn unpack_delta_pair_snorm_f32(
+public fn unpack_delta_pair_snorm(
     packed: u32,
     value_bits: u32,
     delta_bits: u32,

@@ -38,7 +38,7 @@
 //! ### Wide integer arithmetic
 //!
 //! - [`mul_wide`] returns the full product of two 32-bit or two 64-bit numbers, in a type twice as
-//!   wide. [`add_wide_u32`] returns the full sum of two `u32` values.
+//!   wide. [`add_wide`] returns the full sum of two `u32` values.
 //! - `add`, `sub`, `neg`, and the 64-bit `mul` wrap around, as WGSL's 32-bit operators do.
 //! - `cmp` and `sign` return `-1`, `0`, or `1`.
 //! - [`count_leading_zeros_u64`] counts zeros before the first `1` in a 64-bit number's
@@ -112,14 +112,12 @@ public fn mul_hi_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> {{ t.wgsl }} 
 ///
 /// To add multi-word numbers, call this once per word, least significant first, passing
 /// each call's `carry_out` as the next call's `carry_in`, and `0` for the first word.
-/// Use [`add_wide_u32`] for the full sum of two `u32` values as a [`U64`].
+/// Use [`add_wide`] for the full sum of two `u32` values as a [`U64`].
 ///
 /// `carry_out` is `0` or `1` when `carry_in` is `0` or `1`, and at most `2` for larger
 /// `carry_in` values.
-///
-{{ variant("add_carry", type="u32") }}
 @must_use
-public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u {
+public fn add_carry(a: u32, b: u32, carry_in: u32) -> vec2u {
     // Unsigned addition wrapped exactly when the result is smaller than an operand.
     let partial = a + b;
     let sum = partial + carry_in;
@@ -136,10 +134,8 @@ public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u {
 ///
 /// `borrow_out` is `0` or `1` when `borrow_in` is `0` or `1`, and at most `2` for larger
 /// `borrow_in` values.
-///
-{{ variant("sub_borrow", type="u32") }}
 @must_use
-public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u {
+public fn sub_borrow(a: u32, b: u32, borrow_in: u32) -> vec2u {
     // Unsigned subtraction wrapped exactly when the subtrahend is larger.
     let partial = a - b;
     let difference = partial - borrow_in;
@@ -190,13 +186,13 @@ public struct I192 {
 
 // Adds two 64-bit bit patterns, wrapping modulo 2^64.
 fn add_words_64(a: vec2u, b: vec2u) -> vec2u {
-    let low = add_carry_u32(a.x, b.x, 0u);
+    let low = add_carry(a.x, b.x, 0u);
     return vec2u(low.x, a.y + b.y + low.y);
 }
 
 // Subtracts two 64-bit bit patterns, wrapping modulo 2^64.
 fn sub_words_64(a: vec2u, b: vec2u) -> vec2u {
-    let low = sub_borrow_u32(a.x, b.x, 0u);
+    let low = sub_borrow(a.x, b.x, 0u);
     return vec2u(low.x, a.y - b.y - low.y);
 }
 
@@ -222,31 +218,31 @@ fn mul_wide_words_64(a: vec2u, b: vec2u) -> vec4u {
     let p11 = mul_wide_words_32(a.y, b.y);
 
     // Word 1 sums three terms and can carry up to 2 into word 2.
-    let w1_first = add_carry_u32(p00.y, p01.x, 0u);
-    let w1 = add_carry_u32(w1_first.x, p10.x, 0u);
+    let w1_first = add_carry(p00.y, p01.x, 0u);
+    let w1 = add_carry(w1_first.x, p10.x, 0u);
     let carry1 = w1_first.y + w1.y;
 
     // Word 2 likewise; the product fits in 128 bits, so word 3 takes the last
     // carry without wrapping.
-    let w2_first = add_carry_u32(p01.y, p10.y, carry1);
-    let w2 = add_carry_u32(w2_first.x, p11.x, 0u);
+    let w2_first = add_carry(p01.y, p10.y, carry1);
+    let w2 = add_carry(w2_first.x, p11.x, 0u);
     let carry2 = w2_first.y + w2.y;
     return vec4u(p00.x, w1.x, w2.x, p11.y + carry2);
 }
 
 // Adds two 128-bit bit patterns, wrapping modulo 2^128.
 fn add_words_128(a: vec4u, b: vec4u) -> vec4u {
-    let w0 = add_carry_u32(a.x, b.x, 0u);
-    let w1 = add_carry_u32(a.y, b.y, w0.y);
-    let w2 = add_carry_u32(a.z, b.z, w1.y);
+    let w0 = add_carry(a.x, b.x, 0u);
+    let w1 = add_carry(a.y, b.y, w0.y);
+    let w2 = add_carry(a.z, b.z, w1.y);
     return vec4u(w0.x, w1.x, w2.x, a.w + b.w + w2.y);
 }
 
 // Subtracts two 128-bit bit patterns, wrapping modulo 2^128.
 fn sub_words_128(a: vec4u, b: vec4u) -> vec4u {
-    let w0 = sub_borrow_u32(a.x, b.x, 0u);
-    let w1 = sub_borrow_u32(a.y, b.y, w0.y);
-    let w2 = sub_borrow_u32(a.z, b.z, w1.y);
+    let w0 = sub_borrow(a.x, b.x, 0u);
+    let w1 = sub_borrow(a.y, b.y, w0.y);
+    let w2 = sub_borrow(a.z, b.z, w1.y);
     return vec4u(w0.x, w1.x, w2.x, a.w - b.w - w2.y);
 }
 
@@ -305,8 +301,8 @@ public fn mul_wide_i32(a: i32, b: i32) -> I64 {
 /// Returns the full sum `a + b` as a [`U64`]. The high word is `0` or `1`.
 ///
 @must_use
-public fn add_wide_u32(a: u32, b: u32) -> U64 {
-    return U64(add_carry_u32(a, b, 0u));
+public fn add_wide(a: u32, b: u32) -> U64 {
+    return U64(add_carry(a, b, 0u));
 }
 
 /// Returns `value` as a [`U64`].
@@ -515,11 +511,11 @@ public fn mul_wide_i128_i64(a: I128, b: I64) -> I192 {
 ///
 @must_use
 public fn add_i192(a: I192, b: I192) -> I192 {
-    let w0 = add_carry_u32(a.low.x, b.low.x, 0u);
-    let w1 = add_carry_u32(a.low.y, b.low.y, w0.y);
-    let w2 = add_carry_u32(a.low.z, b.low.z, w1.y);
-    let w3 = add_carry_u32(a.low.w, b.low.w, w2.y);
-    let w4 = add_carry_u32(a.high.x, b.high.x, w3.y);
+    let w0 = add_carry(a.low.x, b.low.x, 0u);
+    let w1 = add_carry(a.low.y, b.low.y, w0.y);
+    let w2 = add_carry(a.low.z, b.low.z, w1.y);
+    let w3 = add_carry(a.low.w, b.low.w, w2.y);
+    let w4 = add_carry(a.high.x, b.high.x, w3.y);
     return I192(vec4u(w0.x, w1.x, w2.x, w3.x), vec2u(w4.x, a.high.y + b.high.y + w4.y));
 }
 

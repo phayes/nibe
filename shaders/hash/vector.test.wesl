@@ -18,11 +18,11 @@
 // Built with `cc -O2` on macOS (Apple clang 21, arm64).
 
 import nibe_gpu::hash::vector::{
-    fmix32_u32,
+    fmix32,
     hash_vec2u,
     hash_vec3u,
     hash_vec4u,
-    pcg2d_vec2u,
+    pcg2d,
     xxhash32_u32,
     xxhash32_vec2u,
     xxhash32_vec3u,
@@ -31,39 +31,39 @@ import nibe_gpu::hash::vector::{
 
 @expects(vec2u(417608103u, 90043601u))
 fn test_pcg2d_zero() -> vec2u {
-    return pcg2d_vec2u(vec2u(0u));
+    return pcg2d(vec2u(0u));
 }
 
 @expects(vec2u(505842200u, 1816539540u))
 fn test_pcg2d_max() -> vec2u {
-    return pcg2d_vec2u(vec2u(4294967295u));
+    return pcg2d(vec2u(4294967295u));
 }
 
 @expects(vec2u(45825804u, 214070181u))
 fn test_pcg2d_ascending() -> vec2u {
-    return pcg2d_vec2u(vec2u(1u, 2u));
+    return pcg2d(vec2u(1u, 2u));
 }
 
 // For this pair, reversing the input gives neither the original output nor
 // its reversal. Check the full result against the reference values.
 @expects(vec2u(1178820836u, 3368011591u))
 fn test_pcg2d_descending() -> vec2u {
-    return pcg2d_vec2u(vec2u(2u, 1u));
+    return pcg2d(vec2u(2u, 1u));
 }
 
 @expects(vec2u(2313183303u, 4026777116u))
 fn test_pcg2d_unit_y() -> vec2u {
-    return pcg2d_vec2u(vec2u(0u, 1u));
+    return pcg2d(vec2u(0u, 1u));
 }
 
 @expects(vec2u(2647388618u, 2239437279u))
 fn test_pcg2d_unit_x() -> vec2u {
-    return pcg2d_vec2u(vec2u(1u, 0u));
+    return pcg2d(vec2u(1u, 0u));
 }
 
 @expects(vec2u(2427970600u, 3389091724u))
 fn test_pcg2d_arbitrary() -> vec2u {
-    return pcg2d_vec2u(vec2u(12345u, 3735928559u));
+    return pcg2d(vec2u(12345u, 3735928559u));
 }
 
 @expects(817759070u)
@@ -141,27 +141,22 @@ fn test_hash_vec4u_arbitrary() -> u32 {
 
 @expects(0u)
 fn test_fmix32_zero() -> u32 {
-    return fmix32_u32(0u);
+    return fmix32(0u);
 }
 
 @expects(1364076727u)
 fn test_fmix32_one() -> u32 {
-    return fmix32_u32(1u);
+    return fmix32(1u);
 }
 
 @expects(2180083513u)
 fn test_fmix32_max() -> u32 {
-    return fmix32_u32(4294967295u);
+    return fmix32(4294967295u);
 }
 
 @expects(vec4u(821347078u, 1832674720u, 1011272156u, 233162409u))
 fn test_fmix32_arbitrary() -> vec4u {
-    return vec4u(
-            fmix32_u32(2u),
-            fmix32_u32(2147483648u),
-            fmix32_u32(12345u),
-            fmix32_u32(3735928559u),
-        );
+    return vec4u(fmix32(2u), fmix32(2147483648u), fmix32(12345u), fmix32(3735928559u));
 }
 
 // Reverses `fmix32` to recover its input. Each multiplication is undone by
@@ -185,7 +180,7 @@ fn test_fmix32_inverse_round_trip(lane: u32) -> bool {
     var ok = true;
     for(var i = 0u; i < 64u; i++) {
         let input = (lane * 64u + i) * 2654435761u + 12345u;
-        ok &= fmix32_inverse(fmix32_u32(input)) == input;
+        ok &= fmix32_inverse(fmix32(input)) == input;
     }
     return ok;
 }

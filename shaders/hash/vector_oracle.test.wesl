@@ -3,7 +3,7 @@
 // implementations, over edge values, every single-bit input and 1024
 // pseudo-random inputs per function:
 // - `xxhash32_*` against `XxHash32` from the `twox-hash` crate, version 2.1.5;
-// - `fmix32_u32` against `murmur3_32` from the `murmur3` crate, version 0.6.1.
+// - `fmix32` against `murmur3_32` from the `murmur3` crate, version 0.6.1.
 // The expected values were computed once with those crates and are fixed here.
 //
 // Nibe's xxHash32 is Jarzynski and Olano's GPU form, which leaves out xxHash32's
@@ -17,7 +17,7 @@
 // mismatched, or `0xffffffff` when all its cases match.
 
 import nibe_gpu::hash::vector::{
-    fmix32_u32,
+    fmix32,
     xxhash32_u32,
     xxhash32_vec2u,
     xxhash32_vec3u,
@@ -11075,9 +11075,9 @@ var<private> fmix32_u32_expected: array<u32, 1060> = array<u32, 1060>(
     );
 
 @expects(4294967295u)
-fn test_fmix32_u32_matches_oracle(lane: u32) -> u32 {
+fn test_fmix32_matches_oracle(lane: u32) -> u32 {
     for(var i = lane; i < 1060u; i += WORKGROUP_SIZE) {
-        if fmix32_u32(fmix32_u32_inputs[i]) != fmix32_u32_expected[i] {
+        if fmix32(fmix32_u32_inputs[i]) != fmix32_u32_expected[i] {
             return i;
         }
     }

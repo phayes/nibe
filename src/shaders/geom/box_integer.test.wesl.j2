@@ -2,9 +2,9 @@
 // containment results, including empty boxes and the ends of each type’s range.
 {% set fns = ["box_empty", "box_from_point", "box_expand", "box_union", "box_is_empty", "box_contains_point", "box_overlaps"] %}
 {% for t in types(kind="integer") if t.lanes in [2, 3] %}
-import nibe_gpu::geom::box::Box_{{ t.name }};
+import nibe_gpu::geom::box::Box_{{ t.dim }}_{{ t.scalar }};
 {% for f in fns %}
-import nibe_gpu::geom::box::{{ f }}_{{ t.name }};
+import nibe_gpu::geom::box::{{ f }}_{{ t.dim }}_{{ t.scalar }};
 {% endfor %}
 {% endfor %}
 {% for t in types(kind="integer") if t.lanes in [2, 3] %}
@@ -13,14 +13,14 @@ import nibe_gpu::geom::box::{{ f }}_{{ t.name }};
 // An empty box contains no points and overlaps no box. Adding a point or
 // another box must produce exactly the bounds of what was added.
 @expects(vec4<bool>(true))
-fn test_box_empty_{{ t.name }}() -> vec4<bool> {
-    let empty = box_empty_{{ t.name }}();
-    let everything = Box_{{ t.name }}({{ literal(t, t.min) }}, {{ literal(t, t.max) }});
-    let grown = box_expand_{{ t.name }}(empty, {{ literal(t, [7, 3, 9][:n]) }});
-    let united = box_union_{{ t.name }}(empty, Box_{{ t.name }}({{ literal(t, 1) }}, {{ literal(t, 5) }}));
+fn test_box_empty_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    let empty = box_empty_{{ t.dim }}_{{ t.scalar }}();
+    let everything = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, t.min) }}, {{ literal(t, t.max) }});
+    let grown = box_expand_{{ t.dim }}_{{ t.scalar }}(empty, {{ literal(t, [7, 3, 9][:n]) }});
+    let united = box_union_{{ t.dim }}_{{ t.scalar }}(empty, Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, 1) }}, {{ literal(t, 5) }}));
     return vec4(
-        box_is_empty_{{ t.name }}(empty) && !box_contains_point_{{ t.name }}(empty, {{ literal(t, 0) }}),
-        !box_overlaps_{{ t.name }}(empty, everything) && !box_overlaps_{{ t.name }}(everything, empty),
+        box_is_empty_{{ t.dim }}_{{ t.scalar }}(empty) && !box_contains_point_{{ t.dim }}_{{ t.scalar }}(empty, {{ literal(t, 0) }}),
+        !box_overlaps_{{ t.dim }}_{{ t.scalar }}(empty, everything) && !box_overlaps_{{ t.dim }}_{{ t.scalar }}(everything, empty),
         all(grown.low == {{ literal(t, [7, 3, 9][:n]) }}) && all(grown.high == {{ literal(t, [7, 3, 9][:n]) }}),
         all(united.low == {{ literal(t, 1) }}) && all(united.high == {{ literal(t, 5) }}),
     );
@@ -29,12 +29,12 @@ fn test_box_empty_{{ t.name }}() -> vec4<bool> {
 // Check the bounds after adding points that extend different axes, and after
 // combining two separated boxes. The union must include both boxes and the gap.
 @expects(vec4<bool>(true))
-fn test_box_expand_and_union_{{ t.name }}() -> vec4<bool> {
-    var box = box_from_point_{{ t.name }}({{ literal(t, [4, 8, 2][:n]) }});
-    box = box_expand_{{ t.name }}(box, {{ literal(t, [9, 1, 2][:n]) }});
-    let united = box_union_{{ t.name }}(
-        Box_{{ t.name }}({{ literal(t, [0, 3, 5][:n]) }}, {{ literal(t, [2, 4, 6][:n]) }}),
-        Box_{{ t.name }}({{ literal(t, [1, 0, 2][:n]) }}, {{ literal(t, [8, 2, 3][:n]) }}),
+fn test_box_expand_and_union_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    var box = box_from_point_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [4, 8, 2][:n]) }});
+    box = box_expand_{{ t.dim }}_{{ t.scalar }}(box, {{ literal(t, [9, 1, 2][:n]) }});
+    let united = box_union_{{ t.dim }}_{{ t.scalar }}(
+        Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [0, 3, 5][:n]) }}, {{ literal(t, [2, 4, 6][:n]) }}),
+        Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [1, 0, 2][:n]) }}, {{ literal(t, [8, 2, 3][:n]) }}),
     );
     return vec4(
         all(box.low == {{ literal(t, [4, 1, 2][:n]) }}),
@@ -48,13 +48,13 @@ fn test_box_expand_and_union_{{ t.name }}() -> vec4<bool> {
 // A box starting at 6 on one axis and ending at 9 is separate. Boundary
 // points are contained; points beyond the boundary are not.
 @expects(vec4<bool>(true, true, false, false))
-fn test_box_overlaps_and_contains_{{ t.name }}() -> vec4<bool> {
-    let a = Box_{{ t.name }}({{ literal(t, 2) }}, {{ literal(t, 5) }});
+fn test_box_overlaps_and_contains_{{ t.dim }}_{{ t.scalar }}() -> vec4<bool> {
+    let a = Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, 2) }}, {{ literal(t, 5) }});
     return vec4(
-        box_overlaps_{{ t.name }}(a, Box_{{ t.name }}({{ literal(t, 5) }}, {{ literal(t, 9) }})),
-        box_contains_point_{{ t.name }}(a, {{ literal(t, [5, 2, 3][:n]) }}),
-        box_overlaps_{{ t.name }}(a, Box_{{ t.name }}({{ literal(t, [6, 2, 2][:n]) }}, {{ literal(t, 9) }})),
-        box_contains_point_{{ t.name }}(a, {{ literal(t, [6, 2, 3][:n]) }}),
+        box_overlaps_{{ t.dim }}_{{ t.scalar }}(a, Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, 5) }}, {{ literal(t, 9) }})),
+        box_contains_point_{{ t.dim }}_{{ t.scalar }}(a, {{ literal(t, [5, 2, 3][:n]) }}),
+        box_overlaps_{{ t.dim }}_{{ t.scalar }}(a, Box_{{ t.dim }}_{{ t.scalar }}({{ literal(t, [6, 2, 2][:n]) }}, {{ literal(t, 9) }})),
+        box_contains_point_{{ t.dim }}_{{ t.scalar }}(a, {{ literal(t, [6, 2, 3][:n]) }}),
     );
 }
 
@@ -62,12 +62,12 @@ fn test_box_overlaps_and_contains_{{ t.name }}() -> vec4<bool> {
 // this point to an empty box must produce a non-empty, single-point box, even
 // though these values also appear in the empty box’s bounds.
 @expects(vec3<bool>(true))
-fn test_box_expand_at_extremes_{{ t.name }}() -> vec3<bool> {
+fn test_box_expand_at_extremes_{{ t.dim }}_{{ t.scalar }}() -> vec3<bool> {
     let corner = {{ t.wgsl }}({% for i in range(n) %}{{ literal(t.scalar, t.max if i % 2 == 0 else t.min) }}{{ ", " if not loop.last }}{% endfor %});
-    let box = box_expand_{{ t.name }}(box_empty_{{ t.name }}(), corner);
+    let box = box_expand_{{ t.dim }}_{{ t.scalar }}(box_empty_{{ t.dim }}_{{ t.scalar }}(), corner);
     return vec3(
-        !box_is_empty_{{ t.name }}(box),
-        box_contains_point_{{ t.name }}(box, corner),
+        !box_is_empty_{{ t.dim }}_{{ t.scalar }}(box),
+        box_contains_point_{{ t.dim }}_{{ t.scalar }}(box, corner),
         all(box.low == corner) && all(box.high == corner),
     );
 }

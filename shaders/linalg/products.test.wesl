@@ -17,7 +17,7 @@ import nibe_gpu::linalg::matrix::outer_product_mat4x3f;
 
 import nibe_gpu::linalg::matrix::outer_product_mat4x4f;
 
-import nibe_gpu::linalg::matrix::cross_matrix_vec3f;
+import nibe_gpu::linalg::matrix::cross_matrix;
 
 // `outer_product`: entry (i, j) is a[i] * b[j], so column j is a scaled by
 // b[j]. Distinct factors in `a` and `b` catch swapped arguments and a
@@ -109,17 +109,17 @@ fn test_outer_product_mat4x4f() -> mat4x4f {
     ),
 )
 fn test_cross_matrix_entries() -> mat3x3f {
-    return cross_matrix_vec3f(vec3f(1.0, 2.0, 3.0));
+    return cross_matrix(vec3f(1.0, 2.0, 3.0));
 }
 
 @expects(vec3f(27.0, 6.0, -13.0))
 fn test_cross_matrix_times_vector() -> vec3f {
     // cross((1, 2, 3), (4, -5, 6)) = (2 * 6 + 3 * 5, 3 * 4 - 1 * 6, -1 * 5 - 2 * 4).
-    return cross_matrix_vec3f(vec3f(1.0, 2.0, 3.0)) * vec3f(4.0, -5.0, 6.0);
+    return cross_matrix(vec3f(1.0, 2.0, 3.0)) * vec3f(4.0, -5.0, 6.0);
 }
 
 @expects(vec3f(-27.0, -6.0, 13.0))
 fn test_cross_matrix_vector_times() -> vec3f {
     // A row vector times the matrix gives cross(w, v), the negation.
-    return vec3f(4.0, -5.0, 6.0) * cross_matrix_vec3f(vec3f(1.0, 2.0, 3.0));
+    return vec3f(4.0, -5.0, 6.0) * cross_matrix(vec3f(1.0, 2.0, 3.0));
 }

@@ -1,5 +1,5 @@
 // Generated from src/shaders/math/integer/order.wesl.j2. Do not edit.
-//! Exact orderings of integer values: [`cmp_ratio_u32`] compares two fractions,
+//! Exact orderings of integer values: [`cmp_ratio`] compares two fractions,
 //! and [`cmp_lexicographic`] compares integer vectors component by component.
 //!
 //! Interpreting return values:
@@ -12,9 +12,9 @@
 //! example a priority that falls back on grid coordinates when it ties:
 //!
 //! ```wesl
-//! import nibe_gpu::math::integer::order::{cmp_lexicographic_vec2i, cmp_ratio_u32};
+//! import nibe_gpu::math::integer::order::{cmp_lexicographic_vec2i, cmp_ratio};
 //!
-//! let order = cmp_ratio_u32(rank_a, weight_a, rank_b, weight_b);
+//! let order = cmp_ratio(rank_a, weight_a, rank_b, weight_b);
 //! let full_order = select(cmp_lexicographic_vec2i(cell_a, cell_b), order, order != 0i);
 //! ```
 
@@ -33,12 +33,12 @@ import nibe_gpu::math::integer::wide::{cmp_u64, mul_wide_u32};
 ///
 /// For example, to give priority to the candidate with the smaller
 /// `rank / weight`, where weight `0` sorts after every nonzero weight, use
-/// `cmp_ratio_u32(rank_a, weight_a, rank_b, weight_b) < 0i`. A larger weight
+/// `cmp_ratio(rank_a, weight_a, rank_b, weight_b) < 0i`. A larger weight
 /// never lowers a candidate’s priority for a fixed rank. With uniformly random
 /// ranks, a candidate with twice another's weight comes first with probability close
 /// to 3/4: priority grows nonlinearly with weight.
 ///
-@must_use public fn cmp_ratio_u32(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32 {
+@must_use public fn cmp_ratio(num_a: u32, den_a: u32, num_b: u32, den_b: u32) -> i32 {
     // Handle zero denominators before cross-multiplying, including 0 / 0.
     let a_infinite = den_a == 0u;
     let b_infinite = den_b == 0u;

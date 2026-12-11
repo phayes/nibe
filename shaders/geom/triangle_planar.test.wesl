@@ -3,67 +3,63 @@
 // cotangent. Expected values are worked out by hand; integer corners keep areas, dot and cross
 // products exact.
 import nibe_gpu::geom::triangle::{
-    triangle_area_vec2f,
-    triangle_corner_angle_vec2f,
-    triangle_corner_cotangent_vec2f,
-    triangle_quality_vec2f,
-    triangle_quality_vec3f,
-    triangle_signed_area_vec2f
+    triangle_area_2d,
+    triangle_corner_angle_2d,
+    triangle_corner_cotangent_2d,
+    triangle_quality_2d,
+    triangle_quality_3d,
+    triangle_signed_area
 };
 import nibe_gpu::math::float::comparison::approx_eq_abs_f32;
 
-// `triangle_signed_area_vec2f`
+// `triangle_signed_area`
 
 // Lanes: a 3-4-5 triangle counter-clockwise and clockwise, the same away from the origin, and
 // collinear corners.
 @expects(vec4f(6.0, -6.0, 6.0, 0.0))
-fn test_triangle_signed_area_vec2f() -> vec4f {
+fn test_triangle_signed_area() -> vec4f {
     return vec4f(
-            triangle_signed_area_vec2f(vec2f(0.0), vec2f(4.0, 0.0), vec2f(0.0, 3.0)),
-            triangle_signed_area_vec2f(vec2f(0.0), vec2f(0.0, 3.0), vec2f(4.0, 0.0)),
-            triangle_signed_area_vec2f(vec2f(10.0, 20.0), vec2f(14.0, 20.0), vec2f(10.0, 23.0)),
-            triangle_signed_area_vec2f(vec2f(1.0), vec2f(2.0, 3.0), vec2f(4.0, 7.0)),
+            triangle_signed_area(vec2f(0.0), vec2f(4.0, 0.0), vec2f(0.0, 3.0)),
+            triangle_signed_area(vec2f(0.0), vec2f(0.0, 3.0), vec2f(4.0, 0.0)),
+            triangle_signed_area(vec2f(10.0, 20.0), vec2f(14.0, 20.0), vec2f(10.0, 23.0)),
+            triangle_signed_area(vec2f(1.0), vec2f(2.0, 3.0), vec2f(4.0, 7.0)),
         );
 }
 
 // Legs of 2^-63 give a normal determinant, 2^-126, but an area of 2^-127, which may be flushed.
 // Accept 2^-127 itself or a zero of either sign, compared as bits.
 @expects(true)
-fn test_triangle_signed_area_vec2f_subnormal() -> bool {
+fn test_triangle_signed_area_subnormal() -> bool {
     let s = 1.0842021724855044e-19;
-    let bits = bitcast<u32>(triangle_signed_area_vec2f(vec2f(0.0), vec2f(s, 0.0), vec2f(0.0, s)));
+    let bits = bitcast<u32>(triangle_signed_area(vec2f(0.0), vec2f(s, 0.0), vec2f(0.0, s)));
     return bits == 0x00400000u || bits == 0u || bits == 0x80000000u;
 }
 
-// `triangle_area_vec2f`
+// `triangle_area_2d`
 
 // The 3-4-5 triangle has area 6 in either corner order and after translation
 // and reordering. Corners on a straight line give area 0.
 @expects(vec4f(6.0, 6.0, 6.0, 0.0))
-fn test_triangle_area_vec2f() -> vec4f {
+fn test_triangle_area_2d() -> vec4f {
     return vec4f(
-            triangle_area_vec2f(vec2f(0.0), vec2f(4.0, 0.0), vec2f(0.0, 3.0)),
-            triangle_area_vec2f(vec2f(0.0), vec2f(0.0, 3.0), vec2f(4.0, 0.0)),
-            triangle_area_vec2f(vec2f(14.0, 20.0), vec2f(10.0, 20.0), vec2f(10.0, 23.0)),
-            triangle_area_vec2f(vec2f(1.0), vec2f(2.0, 3.0), vec2f(4.0, 7.0)),
+            triangle_area_2d(vec2f(0.0), vec2f(4.0, 0.0), vec2f(0.0, 3.0)),
+            triangle_area_2d(vec2f(0.0), vec2f(0.0, 3.0), vec2f(4.0, 0.0)),
+            triangle_area_2d(vec2f(14.0, 20.0), vec2f(10.0, 20.0), vec2f(10.0, 23.0)),
+            triangle_area_2d(vec2f(1.0), vec2f(2.0, 3.0), vec2f(4.0, 7.0)),
         );
 }
 
 // A thin triangle can still have an exact area: base 2^20 times height 2^-10
 // divided by two gives 2^9 = 512, exactly representable in `f32`.
 @expects(512.0)
-fn test_triangle_area_vec2f_thin() -> f32 {
-    return triangle_area_vec2f(
-            vec2f(-524288.0, 5.0),
-            vec2f(524288.0, 5.0),
-            vec2f(3.0, 5.0009765625),
-        );
+fn test_triangle_area_2d_thin() -> f32 {
+    return triangle_area_2d(vec2f(-524288.0, 5.0), vec2f(524288.0, 5.0), vec2f(3.0, 5.0009765625));
 }
 
 // The fan sum gives the area of a non-convex L-shaped polygon: a 4 x 4 square without its
 // 2 x 2 upper-right quarter, area 12. Reversing the corners negates it.
 @expects(vec2f(12.0, -12.0))
-fn test_triangle_signed_area_vec2f_polygon() -> vec2f {
+fn test_triangle_signed_area_polygon() -> vec2f {
     var corners = array<vec2f, 6>(
             vec2f(0.0, 0.0),
             vec2f(4.0, 0.0),
@@ -75,8 +71,8 @@ fn test_triangle_signed_area_vec2f_polygon() -> vec2f {
     var forward = 0.0;
     var backward = 0.0;
     for(var i = 1u; i < 5u; i++) {
-        forward += triangle_signed_area_vec2f(corners[0], corners[i], corners[i + 1u]);
-        backward += triangle_signed_area_vec2f(corners[0], corners[6u - i], corners[5u - i]);
+        forward += triangle_signed_area(corners[0], corners[i], corners[i + 1u]);
+        backward += triangle_signed_area(corners[0], corners[6u - i], corners[5u - i]);
     }
     return vec2f(forward, backward);
 }
@@ -88,20 +84,20 @@ const right_isosceles_quality = 0.8660254037844386;
 
 // Equilateral corners with sqrt(3) rounded to `f32`: about 1, never above it.
 @expects(vec4<bool>(true))
-fn test_triangle_quality_vec2f() -> vec4<bool> {
-    let equilateral = triangle_quality_vec2f(
+fn test_triangle_quality_2d() -> vec4<bool> {
+    let equilateral = triangle_quality_2d(
             vec2f(0.0),
             vec2f(2.0, 0.0),
             vec2f(1.0, 1.7320508075688772),
         );
     return vec4(
             approx_eq_abs_f32(
-                triangle_quality_vec2f(vec2f(0.0), vec2f(2.0, 0.0), vec2f(0.0, 2.0)),
+                triangle_quality_2d(vec2f(0.0), vec2f(2.0, 0.0), vec2f(0.0, 2.0)),
                 right_isosceles_quality,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_quality_vec2f(vec2f(5.0), vec2f(5.0, 7.0), vec2f(7.0, 5.0)),
+                triangle_quality_2d(vec2f(5.0), vec2f(5.0, 7.0), vec2f(7.0, 5.0)),
                 right_isosceles_quality,
                 0.000001,
             ),
@@ -112,11 +108,11 @@ fn test_triangle_quality_vec2f() -> vec4<bool> {
 
 // Lanes: collinear corners, two coincident corners, three coincident corners.
 @expects(vec3f(0.0))
-fn test_triangle_quality_vec2f_degenerate() -> vec3f {
+fn test_triangle_quality_2d_degenerate() -> vec3f {
     return vec3f(
-            triangle_quality_vec2f(vec2f(0.0), vec2f(1.0, 2.0), vec2f(3.0, 6.0)),
-            triangle_quality_vec2f(vec2f(1.0), vec2f(1.0), vec2f(4.0, 2.0)),
-            triangle_quality_vec2f(vec2f(3.0), vec2f(3.0), vec2f(3.0)),
+            triangle_quality_2d(vec2f(0.0), vec2f(1.0, 2.0), vec2f(3.0, 6.0)),
+            triangle_quality_2d(vec2f(1.0), vec2f(1.0), vec2f(4.0, 2.0)),
+            triangle_quality_2d(vec2f(3.0), vec2f(3.0), vec2f(3.0)),
         );
 }
 
@@ -130,12 +126,12 @@ fn test_triangle_quality_underflow() -> vec3<bool> {
     let tiny_3d = 4.656612873077393e-10;
     return vec3(
             approx_eq_abs_f32(
-                triangle_quality_vec2f(vec2f(0.0), vec2f(1.0), vec2f(2.0, 2.125)),
+                triangle_quality_2d(vec2f(0.0), vec2f(1.0), vec2f(2.0, 2.125)),
                 0.033878744402325224,
                 0.000001,
             ),
-            triangle_quality_vec2f(vec2f(0.0), vec2f(tiny_2d), vec2f(2.0, 2.125) * tiny_2d) == 0.0,
-            triangle_quality_vec3f(
+            triangle_quality_2d(vec2f(0.0), vec2f(tiny_2d), vec2f(2.0, 2.125) * tiny_2d) == 0.0,
+            triangle_quality_3d(
                 vec3f(0.0),
                 vec3f(tiny_3d, tiny_3d, 0.0),
                 vec3f(2.0, 2.125, 0.0) * tiny_3d,
@@ -146,7 +142,7 @@ fn test_triangle_quality_underflow() -> vec3<bool> {
 // A tilted right isosceles triangle with legs `(2, 2, 1)` and `(2, -1, -2)`, both of length 3, then
 // the same scaled by 2^20 and by 2^-20.
 @expects(vec3<bool>(true))
-fn test_triangle_quality_vec3f() -> vec3<bool> {
+fn test_triangle_quality_3d() -> vec3<bool> {
     let a = vec3f(1.0, 2.0, 3.0);
     let ab = vec3f(2.0, 2.0, 1.0);
     let ac = vec3f(2.0, -1.0, -2.0);
@@ -154,17 +150,17 @@ fn test_triangle_quality_vec3f() -> vec3<bool> {
     let small = 9.5367431640625e-7;
     return vec3(
             approx_eq_abs_f32(
-                triangle_quality_vec3f(a, a + ab, a + ac),
+                triangle_quality_3d(a, a + ab, a + ac),
                 right_isosceles_quality,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_quality_vec3f(a * big, (a + ab) * big, (a + ac) * big),
+                triangle_quality_3d(a * big, (a + ab) * big, (a + ac) * big),
                 right_isosceles_quality,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_quality_vec3f(a * small, (a + ab) * small, (a + ac) * small),
+                triangle_quality_3d(a * small, (a + ab) * small, (a + ac) * small),
                 right_isosceles_quality,
                 0.000001,
             ),
@@ -172,10 +168,10 @@ fn test_triangle_quality_vec3f() -> vec3<bool> {
 }
 
 @expects(vec2f(0.0))
-fn test_triangle_quality_vec3f_degenerate() -> vec2f {
+fn test_triangle_quality_3d_degenerate() -> vec2f {
     return vec2f(
-            triangle_quality_vec3f(vec3f(0.0), vec3f(1.0, 2.0, 3.0), vec3f(2.0, 4.0, 6.0)),
-            triangle_quality_vec3f(vec3f(3.0), vec3f(3.0), vec3f(3.0)),
+            triangle_quality_3d(vec3f(0.0), vec3f(1.0, 2.0, 3.0), vec3f(2.0, 4.0, 6.0)),
+            triangle_quality_3d(vec3f(3.0), vec3f(3.0), vec3f(3.0)),
         );
 }
 
@@ -188,20 +184,20 @@ const right_c = vec2f(1.0, 6.0);
 // Tolerances follow `angle_between`'s bound, as in `triangle_corner.test.wesl.j2`: 5 * 2^-24 at
 // pi/2, 2^-12 plus a few ULP for angles between 0.5 and pi/4 from an axis.
 @expects(vec3<bool>(true))
-fn test_triangle_corner_angle_vec2f() -> vec3<bool> {
+fn test_triangle_corner_angle_2d() -> vec3<bool> {
     return vec3(
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(right_a, right_b, right_c),
+                triangle_corner_angle_2d(right_a, right_b, right_c),
                 1.5707963267948966,
                 0.0000003,
             ),
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(right_b, right_c, right_a),
+                triangle_corner_angle_2d(right_b, right_c, right_a),
                 0.9272952180016123,
                 0.00025,
             ),
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(right_c, right_a, right_b),
+                triangle_corner_angle_2d(right_c, right_a, right_b),
                 0.6435011087932844,
                 0.00025,
             ),
@@ -211,42 +207,42 @@ fn test_triangle_corner_angle_vec2f() -> vec3<bool> {
 // Edges (1, 0) and (1, 2^-12), then (1, 0) and (-1, 2^-10): angles atan(2^-12) and
 // pi - atan(2^-10), with the near-axis tolerances of `triangle_corner.test.wesl.j2`.
 @expects(vec3<bool>(true))
-fn test_triangle_corner_angle_vec2f_needle() -> vec3<bool> {
+fn test_triangle_corner_angle_2d_needle() -> vec3<bool> {
     let corner = vec2f(5.0, -3.0);
     let p = vec2f(6.0, -3.0);
     return vec3(
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(corner, p, vec2f(6.0, -2.999755859375)),
+                triangle_corner_angle_2d(corner, p, vec2f(6.0, -2.999755859375)),
                 0.00024414062014936177,
                 0.0000002,
             ),
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(corner, p, vec2f(4.0, -2.9990234375)),
+                triangle_corner_angle_2d(corner, p, vec2f(4.0, -2.9990234375)),
                 3.1406160914002337,
                 0.0000005,
             ),
-            triangle_corner_angle_vec2f(corner, corner, p) == 0.0,
+            triangle_corner_angle_2d(corner, corner, p) == 0.0,
         );
 }
 
 // Cotangents: 0 at the right angle, 9 / 12 at `right_b` and 16 / 12 at `right_c`; then -2 / 2 for
 // an obtuse corner. Each division may be a reciprocal multiply, so allow 2^-20.
 @expects(vec4<bool>(true))
-fn test_triangle_corner_cotangent_vec2f() -> vec4<bool> {
+fn test_triangle_corner_cotangent_2d() -> vec4<bool> {
     return vec4(
-            triangle_corner_cotangent_vec2f(right_a, right_b, right_c) == 0.0,
+            triangle_corner_cotangent_2d(right_a, right_b, right_c) == 0.0,
             approx_eq_abs_f32(
-                triangle_corner_cotangent_vec2f(right_b, right_c, right_a),
+                triangle_corner_cotangent_2d(right_b, right_c, right_a),
                 0.75,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_corner_cotangent_vec2f(right_c, right_a, right_b),
+                triangle_corner_cotangent_2d(right_c, right_a, right_b),
                 1.3333333333333333,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_corner_cotangent_vec2f(vec2f(0.0), vec2f(2.0, 0.0), vec2f(-1.0, 1.0)),
+                triangle_corner_cotangent_2d(vec2f(0.0), vec2f(2.0, 0.0), vec2f(-1.0, 1.0)),
                 -1.0,
                 0.000001,
             ),
@@ -265,7 +261,7 @@ fn test_triangle_corner_vec2f_scale() -> vec4<bool> {
     let diagonal = vec2f(2.842170943040401e-14);
     return vec4(
             approx_eq_abs_f32(
-                triangle_corner_cotangent_vec2f(
+                triangle_corner_cotangent_2d(
                     vec2f(3.0 * big, 0.0),
                     vec2f(0.0),
                     vec2f(0.0, 4.0 * big),
@@ -274,21 +270,17 @@ fn test_triangle_corner_vec2f_scale() -> vec4<bool> {
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(
-                    vec2f(3.0 * big, 0.0),
-                    vec2f(0.0),
-                    vec2f(0.0, 4.0 * big),
-                ),
+                triangle_corner_angle_2d(vec2f(3.0 * big, 0.0), vec2f(0.0), vec2f(0.0, 4.0 * big)),
                 0.9272952180016123,
                 0.00025,
             ),
             approx_eq_abs_f32(
-                triangle_corner_cotangent_vec2f(vec2f(0.0), small, diagonal),
+                triangle_corner_cotangent_2d(vec2f(0.0), small, diagonal),
                 1.0,
                 0.000001,
             ),
             approx_eq_abs_f32(
-                triangle_corner_angle_vec2f(vec2f(0.0), small, diagonal),
+                triangle_corner_angle_2d(vec2f(0.0), small, diagonal),
                 0.7853981633974483,
                 0.00025,
             ),
@@ -300,8 +292,8 @@ fn test_triangle_corner_vec2f_scale() -> vec4<bool> {
 // 2^-12, the error bound is a few multiples of 2^-24 / sin²(θ), about 1,
 // plus 2.5 ULP of 4096. Allow an absolute error of 4.
 @expects(true)
-fn test_triangle_corner_cotangent_vec2f_needle() -> bool {
-    let cotangent = triangle_corner_cotangent_vec2f(
+fn test_triangle_corner_cotangent_2d_needle() -> bool {
+    let cotangent = triangle_corner_cotangent_2d(
             vec2f(5.0, -3.0),
             vec2f(6.0, -3.0),
             vec2f(6.0, -2.999755859375),
@@ -312,11 +304,11 @@ fn test_triangle_corner_cotangent_vec2f_needle() -> bool {
 // Degenerate corners give 0: collinear on the same side, collinear on opposite sides, and
 // coincident.
 @expects(vec3f(0.0))
-fn test_triangle_corner_cotangent_vec2f_degenerate() -> vec3f {
+fn test_triangle_corner_cotangent_2d_degenerate() -> vec3f {
     let corner = vec2f(1.0, 1.0);
     return vec3f(
-            triangle_corner_cotangent_vec2f(corner, vec2f(2.0, 3.0), vec2f(3.0, 5.0)),
-            triangle_corner_cotangent_vec2f(corner, vec2f(2.0, 3.0), vec2f(0.0, -1.0)),
-            triangle_corner_cotangent_vec2f(corner, corner, vec2f(3.0, 5.0)),
+            triangle_corner_cotangent_2d(corner, vec2f(2.0, 3.0), vec2f(3.0, 5.0)),
+            triangle_corner_cotangent_2d(corner, vec2f(2.0, 3.0), vec2f(0.0, -1.0)),
+            triangle_corner_cotangent_2d(corner, corner, vec2f(3.0, 5.0)),
         );
 }

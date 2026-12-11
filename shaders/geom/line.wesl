@@ -10,23 +10,21 @@
 //! smallest normal `f32`, define no line: roughly, points closer than
 //! 2^-63. Every function applies this rule before anything else.
 
-import nibe_gpu::math::vector::cross_vec2f;
+import nibe_gpu::math::vector::cross_2d;
 
 // The smallest normal `f32`, 2^-126. Squared lengths and cross products below
 // it count as zero.
 const min_normal = 1.1754943508222875e-38;
 
 /// Intersection flags and line parameters returned by
-/// [`line_intersection_vec2f`].
+/// [`line_intersection`].
 ///
 /// When `crosses` is true, reconstruct the intersection as
 /// `p0 + t * (p1 - p0)` or `q0 + u * (q1 - q0)`. These parameters can lie
 /// outside `[0, 1]` because the lines extend beyond their defining points.
 /// When `coincident` is true, the lines overlap everywhere and there is no
 /// unique intersection point.
-/// @family LineIntersection
-/// @variant type=vec2f
-public struct LineIntersection_vec2f {
+public struct LineIntersection {
     /// Whether the lines cross at exactly one point.
     crosses: bool,
 
@@ -43,7 +41,7 @@ public struct LineIntersection_vec2f {
     u: f32,
 }
 
-/// Returns where the line through `p0` and `p1` meets the line through `q0`
+/// Returns where the 2D line through `p0` and `p1` meets the line through `q0`
 /// and `q1`.
 ///
 /// - **Crossing**: `crosses` is `true`, and the crossing point is
@@ -61,22 +59,14 @@ public struct LineIntersection_vec2f {
 /// that bound, rounding decides. Parallel lines count as coincident only when
 /// the computed cross product of `q0 - p0` with the first direction is exactly
 /// zero. Use
-/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// [`orient2d_grid`](nibe_gpu::geom::predicates::orient2d_grid) from
 /// `nibe_gpu::geom::predicates` for exact decisions on grid coordinates.
 ///
 /// Requires parameters within the finite `f32` range, which nearly parallel
 /// lines can exceed.
-///
-/// @family line_intersection
-/// @variant type=vec2f
 @must_use
-public fn line_intersection_vec2f(
-    p0: vec2f,
-    p1: vec2f,
-    q0: vec2f,
-    q1: vec2f,
-) -> LineIntersection_vec2f {
-    let none = LineIntersection_vec2f(false, false, 0.0, 0.0);
+public fn line_intersection(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> LineIntersection {
+    let none = LineIntersection(false, false, 0.0, 0.0);
     let r = p1 - p0;
     let s = q1 - q0;
     let w = q0 - p0;
@@ -87,21 +77,21 @@ public fn line_intersection_vec2f(
     }
 
     // Lines that cross: solve `p0 + t * r = q0 + u * s`.
-    let denominator = cross_vec2f(r, s);
+    let denominator = cross_2d(r, s);
     if abs(denominator) >= min_normal {
-        return LineIntersection_vec2f(
+        return LineIntersection(
                 true,
                 false,
-                cross_vec2f(w, s) / denominator,
-                cross_vec2f(w, r) / denominator,
+                cross_2d(w, s) / denominator,
+                cross_2d(w, r) / denominator,
             );
     }
 
     // Parallel lines are the same line when `q0` lies on the first.
-    return LineIntersection_vec2f(false, cross_vec2f(w, r) == 0.0, 0.0, 0.0);
+    return LineIntersection(false, cross_2d(w, r) == 0.0, 0.0, 0.0);
 }
 
-/// Returns the signed distance from `p` to the line through `a` and `b`:
+/// Returns the signed distance from `p` to the 2D line through `a` and `b`:
 /// positive when `p` lies to the left, looking from `a` toward `b`, negative to
 /// the right, and zero on the line.
 ///
@@ -109,12 +99,9 @@ public fn line_intersection_vec2f(
 /// distance from `p` to `a`, which is never negative.
 ///
 /// For points very close to the line, rounding can give the wrong sign; use
-/// [`orient2d_grid_i32`](nibe_gpu::geom::predicates::orient2d_grid_i32) from
+/// [`orient2d_grid`](nibe_gpu::geom::predicates::orient2d_grid) from
 /// `nibe_gpu::geom::predicates` when the side must be exact.
-///
-/// @family line_signed_distance
-/// @variant type=vec2f
-@must_use public fn line_signed_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+@must_use public fn line_signed_distance(p: vec2f, a: vec2f, b: vec2f) -> f32 {
     let ab = b - a;
     let ap = p - a;
 
@@ -123,7 +110,7 @@ public fn line_intersection_vec2f(
     if length_squared < min_normal {
         return length(ap);
     }
-    return cross_vec2f(ab, ap) / sqrt(length_squared);
+    return cross_2d(ab, ap) / sqrt(length_squared);
 }
 
 /// Returns the distance from `p` to the line through `a` and `b`, which is
@@ -137,8 +124,8 @@ public fn line_intersection_vec2f(
 /// result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that bound.
 ///
 /// @family line_distance
-/// @variant type=vec2f
-@must_use public fn line_distance_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+/// @variant dim=2d
+@must_use public fn line_distance_2d(p: vec2f, a: vec2f, b: vec2f) -> f32 {
     let ab = b - a;
     let ap = p - a;
 
@@ -165,8 +152,8 @@ public fn line_intersection_vec2f(
 /// result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that bound.
 ///
 /// @family line_distance
-/// @variant type=vec3f
-@must_use public fn line_distance_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32 {
+/// @variant dim=3d
+@must_use public fn line_distance_3d(p: vec3f, a: vec3f, b: vec3f) -> f32 {
     let ab = b - a;
     let ap = p - a;
 

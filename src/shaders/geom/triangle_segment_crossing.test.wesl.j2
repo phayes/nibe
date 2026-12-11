@@ -2,7 +2,7 @@
 // edges, corners and endpoints, coplanar segments, degenerate inputs, order
 // independence, shared boundaries, and coordinates spanning 2^31 - 1.
 // Results are `1` for a crossing, `0` for a touch and `-1` for apart.
-import nibe_gpu::geom::triangle::triangle_segment_crossing_grid_i32;
+import nibe_gpu::geom::triangle::triangle_segment_crossing_grid;
 
 // Base triangle in the plane z = 0, counter-clockwise seen from +z. A point
 // `(x, y, 0)` lies inside it when x > 0, y > 0 and x + y < 8.
@@ -12,7 +12,7 @@ const tri_c = vec3i(0i, 8i, 0i);
 
 // Classifies a segment against the base triangle.
 fn base(p0: vec3i, p1: vec3i) -> i32 {
-    return triangle_segment_crossing_grid_i32(tri_a, tri_b, tri_c, p0, p1);
+    return triangle_segment_crossing_grid(tri_a, tri_b, tri_c, p0, p1);
 }
 
 // Cyclically permutes coordinates: `k = 0` keeps them, `k = 1` maps
@@ -31,7 +31,7 @@ fn rotated(v: vec3i, k: u32) -> vec3i {
 // Classifies a segment against the base triangle with all five points
 // rotated by `k`.
 fn base_rotated(p0: vec3i, p1: vec3i, k: u32) -> i32 {
-    return triangle_segment_crossing_grid_i32(rotated(tri_a, k), rotated(tri_b, k), rotated(tri_c, k), rotated(p0, k), rotated(p1, k));
+    return triangle_segment_crossing_grid(rotated(tri_a, k), rotated(tri_b, k), rotated(tri_c, k), rotated(p0, k), rotated(p1, k));
 }
 
 // Crossings and misses through the plane.
@@ -120,10 +120,10 @@ fn test_triangle_segment_crossing_tilted_plane() -> vec4i {
     let b = vec3i(16i, 4i, 8i);
     let c = vec3i(4i, 12i, 20i);
     return vec4i(
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(5i, 4i, 7i), vec3i(15i, 12i, 21i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(15i, 12i, 21i), vec3i(10i, 8i, 14i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(15i, 12i, 21i), vec3i(20i, 16i, 28i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(5i, -6i, 7i), vec3i(5i, 14i, 7i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(5i, 4i, 7i), vec3i(15i, 12i, 21i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(15i, 12i, 21i), vec3i(10i, 8i, 14i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(15i, 12i, 21i), vec3i(20i, 16i, 28i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(5i, -6i, 7i), vec3i(5i, 14i, 7i)),
     );
 }
 
@@ -132,7 +132,7 @@ fn test_triangle_segment_crossing_tilted_plane() -> vec4i {
 // the exact test must report the contact as a touch.
 @expects(0i)
 fn test_triangle_segment_crossing_coplanar_rounding_case() -> i32 {
-    return triangle_segment_crossing_grid_i32(
+    return triangle_segment_crossing_grid(
         vec3i(-10i, 13i, 0i),
         vec3i(-2i, 3i, -4i),
         vec3i(4i, -5i, 4i),
@@ -165,9 +165,9 @@ fn test_triangle_segment_crossing_degenerate_triangles() -> vec3i {
     let b = vec3i(4i, 0i, 0i);
     let c = vec3i(8i, 0i, 0i);
     return vec3i(
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(4i, 0i, -1i), vec3i(4i, 0i, 1i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(-1i, 0i, 0i), vec3i(9i, 0i, 0i)),
-        triangle_segment_crossing_grid_i32(b, b, b, vec3i(4i, 0i, -1i), vec3i(4i, 0i, 1i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(4i, 0i, -1i), vec3i(4i, 0i, 1i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(-1i, 0i, 0i), vec3i(9i, 0i, 0i)),
+        triangle_segment_crossing_grid(b, b, b, vec3i(4i, 0i, -1i), vec3i(4i, 0i, 1i)),
     );
 }
 
@@ -218,14 +218,14 @@ fn test_triangle_segment_crossing_order_independent() -> array<i32, 7> {
     );
     var results: array<i32, 7>;
     for (var s = 0u; s < 6u; s++) {
-        let reference = triangle_segment_crossing_grid_i32(a, b, c, p0[s], p1[s]);
+        let reference = triangle_segment_crossing_grid(a, b, c, p0[s], p1[s]);
         results[s + 1u] = reference;
         for (var order = 0u; order < 6u; order++) {
             let corners = ordered(a, b, c, order);
-            if (triangle_segment_crossing_grid_i32(corners[0], corners[1], corners[2], p0[s], p1[s]) != reference) {
+            if (triangle_segment_crossing_grid(corners[0], corners[1], corners[2], p0[s], p1[s]) != reference) {
                 results[0]++;
             }
-            if (triangle_segment_crossing_grid_i32(corners[0], corners[1], corners[2], p1[s], p0[s]) != reference) {
+            if (triangle_segment_crossing_grid(corners[0], corners[1], corners[2], p1[s], p0[s]) != reference) {
                 results[0]++;
             }
         }
@@ -249,10 +249,10 @@ fn test_triangle_segment_crossing_shared_edge() -> vec4i {
     let inside0 = vec3i(6i, 2i, -1i);
     let inside1 = vec3i(6i, 2i, 1i);
     return vec4i(
-        triangle_segment_crossing_grid_i32(a, b, c, on_edge0, on_edge1),
-        triangle_segment_crossing_grid_i32(a, c, d, on_edge0, on_edge1),
-        triangle_segment_crossing_grid_i32(a, b, c, inside0, inside1),
-        triangle_segment_crossing_grid_i32(a, c, d, inside0, inside1),
+        triangle_segment_crossing_grid(a, b, c, on_edge0, on_edge1),
+        triangle_segment_crossing_grid(a, c, d, on_edge0, on_edge1),
+        triangle_segment_crossing_grid(a, b, c, inside0, inside1),
+        triangle_segment_crossing_grid(a, c, d, inside0, inside1),
     );
 }
 
@@ -268,10 +268,10 @@ fn test_triangle_segment_crossing_shared_corner() -> vec4i {
     let p0 = vec3i(3i, 5i, -2i);
     let p1 = vec3i(5i, 3i, 2i);
     return vec4i(
-        triangle_segment_crossing_grid_i32(a, b, m, p0, p1),
-        triangle_segment_crossing_grid_i32(b, c, m, p0, p1),
-        triangle_segment_crossing_grid_i32(c, d, m, p0, p1),
-        triangle_segment_crossing_grid_i32(d, a, m, p0, p1),
+        triangle_segment_crossing_grid(a, b, m, p0, p1),
+        triangle_segment_crossing_grid(b, c, m, p0, p1),
+        triangle_segment_crossing_grid(c, d, m, p0, p1),
+        triangle_segment_crossing_grid(d, a, m, p0, p1),
     );
 }
 
@@ -289,10 +289,10 @@ fn test_triangle_segment_crossing_shared_edge_contacts() -> vec4i {
     let along0 = vec3i(-2i, -2i, 0i);
     let along1 = vec3i(10i, 10i, 0i);
     return vec4i(
-        triangle_segment_crossing_grid_i32(a, b, c, end0, end1),
-        triangle_segment_crossing_grid_i32(a, c, d, end0, end1),
-        triangle_segment_crossing_grid_i32(a, b, c, along0, along1),
-        triangle_segment_crossing_grid_i32(a, c, d, along0, along1),
+        triangle_segment_crossing_grid(a, b, c, end0, end1),
+        triangle_segment_crossing_grid(a, c, d, end0, end1),
+        triangle_segment_crossing_grid(a, b, c, along0, along1),
+        triangle_segment_crossing_grid(a, c, d, along0, along1),
     );
 }
 
@@ -316,7 +316,7 @@ fn test_triangle_segment_crossing_tilted_fan() -> array<i32, 6> {
     let p1 = m + vec3i(1i, 2i, 5i);
     var results: array<i32, 6>;
     for (var i = 0u; i < 6u; i++) {
-        results[i] = triangle_segment_crossing_grid_i32(m, ring[i], ring[(i + 1u) % 6u], p0, p1);
+        results[i] = triangle_segment_crossing_grid(m, ring[i], ring[(i + 1u) % 6u], p0, p1);
     }
     return results;
 }
@@ -333,10 +333,10 @@ fn test_triangle_segment_crossing_closed_surface() -> vec4i {
     let p0 = vec3i(1i, 1i, 1i);
     let p1 = vec3i(10i, 10i, 10i);
     return vec4i(
-        triangle_segment_crossing_grid_i32(x, y, z, p0, p1),
-        triangle_segment_crossing_grid_i32(o, y, x, p0, p1),
-        triangle_segment_crossing_grid_i32(o, x, z, p0, p1),
-        triangle_segment_crossing_grid_i32(o, z, y, p0, p1),
+        triangle_segment_crossing_grid(x, y, z, p0, p1),
+        triangle_segment_crossing_grid(o, y, x, p0, p1),
+        triangle_segment_crossing_grid(o, x, z, p0, p1),
+        triangle_segment_crossing_grid(o, z, y, p0, p1),
     );
 }
 
@@ -355,10 +355,10 @@ fn test_triangle_segment_crossing_full_span() -> array<i32, 5> {
     let b = vec3i(n, 1i, 0i);
     let c = vec3i(0i, n, 0i);
     return array<i32, 5>(
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(n - 1i, 1i, -1i), vec3i(n - 1i, 1i, 1i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(n - 1i, 0i, -1i), vec3i(n - 1i, 0i, 1i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(n, 1i, -1i), vec3i(n, 1i, 1i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(n - 1i, 0i, 0i), vec3i(n - 1i, 1i, 0i)),
-        triangle_segment_crossing_grid_i32(a, b, c, vec3i(n - 1i, 0i, 0i), vec3i(n, 0i, 0i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(n - 1i, 1i, -1i), vec3i(n - 1i, 1i, 1i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(n - 1i, 0i, -1i), vec3i(n - 1i, 0i, 1i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(n, 1i, -1i), vec3i(n, 1i, 1i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(n - 1i, 0i, 0i), vec3i(n - 1i, 1i, 0i)),
+        triangle_segment_crossing_grid(a, b, c, vec3i(n - 1i, 0i, 0i), vec3i(n, 0i, 0i)),
     );
 }

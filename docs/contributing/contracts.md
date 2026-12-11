@@ -157,14 +157,14 @@ import nibe_gpu::collections::hash_probe::{
     probe_first,
     probe_next,
 };
-import nibe_gpu::hash::integer::lowbias32_u32;
+import nibe_gpu::hash::integer::lowbias32;
 
 @group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
 
 // Adds `key` to a table of `capacity` one-word entries starting at `offset`.
 // Returns false if the key was present or the table is full.
 fn insert(offset: u32, capacity: u32, key: u32) -> bool {
-    var slot = probe_first(lowbias32_u32(key), capacity);
+    var slot = probe_first(lowbias32(key), capacity);
     var probes = 0u;
     while (probes < capacity) {
         let at = probe_entry_offset(offset, slot, 1u);

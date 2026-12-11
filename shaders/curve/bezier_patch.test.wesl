@@ -99,10 +99,7 @@ import nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_
 
 import nibe_gpu::math::float::comparison::approx_eq_abs_vec4f;
 
-import nibe_gpu::curve::bezier_patch::{
-    bicubic_bezier_patch_normal_vec3f,
-    bilinear_patch_normal_vec3f
-};
+import nibe_gpu::curve::bezier_patch::{bicubic_bezier_patch_normal, bilinear_patch_normal};
 
 // The 1D control values below are small integers and `uv` components are
 // multiples of 0.25, so every step is a dyadic rational. Expected values were
@@ -1787,7 +1784,7 @@ const saddle_normal = vec3f(-0.6666666666666666, -0.3333333333333333, 0.66666666
 const height_field_normal = vec3f(-0.17448669032108782, 0.1631071235610169, 0.9710563635260541);
 
 @expects(vec4<bool>(true))
-fn test_bilinear_patch_normal_vec3f() -> vec4<bool> {
+fn test_bilinear_patch_normal() -> vec4<bool> {
     // A flat patch on the ground, u along +x and v along -z, faces +y.
     let ground = BilinearPatch_vec3f(
             vec3f(0.0),
@@ -1798,22 +1795,22 @@ fn test_bilinear_patch_normal_vec3f() -> vec4<bool> {
     // With u and v swapped, the saddle's partials are (2, 0, 1) and (0, 2, 2).
     return vec4(
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(ground, vec2f(0.25, 0.5)),
+                bilinear_patch_normal(ground, vec2f(0.25, 0.5)),
                 vec3f(0.0, 1.0, 0.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.25, 0.5)),
+                bilinear_patch_normal(saddle(1.0), vec2f(0.25, 0.5)),
                 saddle_normal,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.5, 0.25)),
+                bilinear_patch_normal(saddle(1.0), vec2f(0.5, 0.25)),
                 vec3f(-1.0, -2.0, 2.0) / 3.0,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(saddle(1.0), vec2f(0.0, 0.0)),
+                bilinear_patch_normal(saddle(1.0), vec2f(0.0, 0.0)),
                 vec3f(0.0, 0.0, 1.0),
                 tol,
             ),
@@ -1821,7 +1818,7 @@ fn test_bilinear_patch_normal_vec3f() -> vec4<bool> {
 }
 
 @expects(vec4<bool>(true))
-fn test_bicubic_bezier_patch_normal_vec3f() -> vec4<bool> {
+fn test_bicubic_bezier_patch_normal() -> vec4<bool> {
     // Flat in the xz plane: the height field with u along +x and v along -z.
     let ground = BicubicBezierPatch_vec3f(
             CubicBezier_vec3f(
@@ -1854,22 +1851,22 @@ fn test_bicubic_bezier_patch_normal_vec3f() -> vec4<bool> {
     let swapped = normalize(vec3f(-3.0 * 0.94921875, -3.0 * 1.1015625, 9.0));
     return vec4(
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(ground, vec2f(0.25, 0.5)),
+                bicubic_bezier_patch_normal(ground, vec2f(0.25, 0.5)),
                 vec3f(0.0, 1.0, 0.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.25, 0.5)),
+                bicubic_bezier_patch_normal(height_field(), vec2f(0.25, 0.5)),
                 height_field_normal,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.5, 0.25)),
+                bicubic_bezier_patch_normal(height_field(), vec2f(0.5, 0.25)),
                 swapped,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(height_field(), vec2f(0.0, 0.0)),
+                bicubic_bezier_patch_normal(height_field(), vec2f(0.0, 0.0)),
                 normalize(vec3f(-12.0, 3.0, 3.0)),
                 tol,
             ),
@@ -1884,22 +1881,22 @@ fn test_patch_normal_scale_vec3f() -> vec4<bool> {
     let huge = 1099511627776.0;
     return vec4(
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(saddle(tiny), vec2f(0.25, 0.5)),
+                bilinear_patch_normal(saddle(tiny), vec2f(0.25, 0.5)),
                 saddle_normal,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(saddle(huge), vec2f(0.25, 0.5)),
+                bilinear_patch_normal(saddle(huge), vec2f(0.25, 0.5)),
                 saddle_normal,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(scaled_height_field(tiny), vec2f(0.25, 0.5)),
+                bicubic_bezier_patch_normal(scaled_height_field(tiny), vec2f(0.25, 0.5)),
                 height_field_normal,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(scaled_height_field(huge), vec2f(0.25, 0.5)),
+                bicubic_bezier_patch_normal(scaled_height_field(huge), vec2f(0.25, 0.5)),
                 height_field_normal,
                 tol,
             ),
@@ -1927,13 +1924,13 @@ fn test_bilinear_patch_normal_collapsed_edge_vec3f() -> vec4<bool> {
     return vec4(
             all(bilinear_patch_derivative_u_vec3f(wedge, vec2f(0.25, 0.0)) == vec3f(0.0)),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(wedge, vec2f(0.25, 0.0)),
+                bilinear_patch_normal(wedge, vec2f(0.25, 0.0)),
                 vec3f(-0.7071067811865476, 0.0, 0.7071067811865476),
                 tol,
             ),
             all(bilinear_patch_derivative_u_vec3f(cap, vec2f(0.25, 1.0)) == vec3f(0.0)),
             approx_eq_abs_vec3f(
-                bilinear_patch_normal_vec3f(cap, vec2f(0.25, 1.0)),
+                bilinear_patch_normal(cap, vec2f(0.25, 1.0)),
                 vec3f(0.0, 0.0, 1.0),
                 tol,
             ),
@@ -1978,22 +1975,22 @@ fn test_bicubic_bezier_patch_normal_pole_v_vec3f() -> vec4<bool> {
     return vec4(
             all(bicubic_bezier_patch_derivative_u_vec3f(at_start, vec2f(0.5, 0.0)) == vec3f(0.0))
             && approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.0)),
+                bicubic_bezier_patch_normal(at_start, vec2f(0.0, 0.0)),
                 cone_normal_0,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.5, 0.0)),
+                bicubic_bezier_patch_normal(at_start, vec2f(0.5, 0.0)),
                 cone_normal_half,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_end, vec2f(0.0, 1.0)),
+                bicubic_bezier_patch_normal(at_end, vec2f(0.0, 1.0)),
                 -cone_normal_0,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_end, vec2f(0.5, 1.0)),
+                bicubic_bezier_patch_normal(at_end, vec2f(0.5, 1.0)),
                 -cone_normal_half,
                 tol,
             ),
@@ -2019,22 +2016,22 @@ fn test_bicubic_bezier_patch_normal_pole_u_vec3f() -> vec4<bool> {
     return vec4(
             all(bicubic_bezier_patch_derivative_v_vec3f(at_start, vec2f(0.0, 0.5)) == vec3f(0.0))
             && approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.0)),
+                bicubic_bezier_patch_normal(at_start, vec2f(0.0, 0.0)),
                 -cone_normal_0,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_start, vec2f(0.0, 0.5)),
+                bicubic_bezier_patch_normal(at_start, vec2f(0.0, 0.5)),
                 -cone_normal_half,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_end, vec2f(1.0, 0.0)),
+                bicubic_bezier_patch_normal(at_end, vec2f(1.0, 0.0)),
                 cone_normal_0,
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(at_end, vec2f(1.0, 0.5)),
+                bicubic_bezier_patch_normal(at_end, vec2f(1.0, 0.5)),
                 cone_normal_half,
                 tol,
             ),
@@ -2061,17 +2058,17 @@ fn test_bicubic_bezier_patch_normal_fold_vec3f() -> vec3<bool> {
     let fold = BicubicBezierPatch_vec3f(rows[0], rows[1], rows[2], rows[3]);
     return vec3(
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.25, 0.5)),
+                bicubic_bezier_patch_normal(fold, vec2f(0.25, 0.5)),
                 vec3f(0.0, 0.0, 1.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.3125, 0.5)),
+                bicubic_bezier_patch_normal(fold, vec2f(0.3125, 0.5)),
                 vec3f(0.0, 0.0, -1.0),
                 tol,
             ),
             approx_eq_abs_vec3f(
-                bicubic_bezier_patch_normal_vec3f(fold, vec2f(0.5, 0.5)),
+                bicubic_bezier_patch_normal(fold, vec2f(0.5, 0.5)),
                 vec3f(0.0, 0.0, 1.0),
                 tol,
             ),
@@ -2105,9 +2102,9 @@ fn test_patch_normal_degenerate_vec3f() -> vec4<bool> {
             CubicBezier_vec3f(13.0 * d, 10.0 * d, 12.0 * d, 17.0 * d),
         );
     return vec4(
-            all(bilinear_patch_normal_vec3f(point, vec2f(0.25, 0.5)) == vec3f(0.0)),
-            all(bilinear_patch_normal_vec3f(line, vec2f(0.25, 0.5)) == vec3f(0.0)),
-            all(bicubic_bezier_patch_normal_vec3f(point_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
-            all(bicubic_bezier_patch_normal_vec3f(line_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
+            all(bilinear_patch_normal(point, vec2f(0.25, 0.5)) == vec3f(0.0)),
+            all(bilinear_patch_normal(line, vec2f(0.25, 0.5)) == vec3f(0.0)),
+            all(bicubic_bezier_patch_normal(point_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
+            all(bicubic_bezier_patch_normal(line_bicubic, vec2f(0.25, 0.5)) == vec3f(0.0)),
         );
 }

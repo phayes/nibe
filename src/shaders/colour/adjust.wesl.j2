@@ -12,7 +12,7 @@
 //! `colour::luminance` measures it. Results are not clamped: they can exceed
 //! `1`. Apply `saturate` or your own limit when you need one.
 
-import nibe_gpu::colour::luminance::luminance_vec3f;
+import nibe_gpu::colour::luminance::luminance;
 import nibe_gpu::math::float::rounding::round_half_away_f32;
 
 // `band_luminance` divides by at least this luminance, so black gives `0`. A
@@ -45,10 +45,8 @@ const min_luminance_divisor = 1e-30;
 /// `f32`) has a relative error of at most `4e-7`. Smaller results, such as
 /// those of the reverse of the example above, may lose precision or become
 /// zero.
-///
-{{ variant("retint", type=named_types.vec3f) }}
 @must_use
-public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f {
+public fn retint(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f {
     return rgb * (new_average / average);
 }
 
@@ -73,13 +71,11 @@ public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f 
 /// For colours with nonnegative components and `amount` in [0, 1], each
 /// component of the result whose magnitude is at least 2^-126 (a normal
 /// `f32`) has a relative error of at most `2e-6`.
-///
-{{ variant("tint_preserve_luminance", type=named_types.vec3f) }}
 @must_use
-public fn tint_preserve_luminance_vec3f(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f {
+public fn tint_preserve_luminance(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f {
     // Scale `tint` to the luminance of `rgb`, then mix. Luminance is linear in
     // the colour, so mixing two colours of equal luminance keeps it.
-    let matched = tint * (luminance_vec3f(rgb) / luminance_vec3f(tint));
+    let matched = tint * (luminance(rgb) / luminance(tint));
     return mix(rgb, matched, amount);
 }
 
@@ -99,13 +95,11 @@ public fn tint_preserve_luminance_vec3f(rgb: vec3f, tint: vec3f, amount: f32) ->
 ///
 /// Apart from the choice of level, each component of the result has a
 /// relative error of at most `2e-6`.
-///
-{{ variant("band_luminance", type=named_types.vec3f) }}
 @must_use
-public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f {
+public fn band_luminance(rgb: vec3f, steps: f32) -> vec3f {
     // Round the luminance to a whole number of steps. Luminance is
     // nonnegative, so rounding halves away from zero rounds them up.
-    let level = luminance_vec3f(rgb);
+    let level = luminance(rgb);
     let banded = round_half_away_f32(level * steps) / steps;
 
     // Scale the colour to the banded luminance. Black has luminance `0` and
@@ -134,10 +128,8 @@ public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f {
 /// Apart from the choice of level, each component of the result whose
 /// magnitude is at least 2^-126 (a normal `f32`) has a relative error of at
 /// most `1e-6`.
-///
-{{ variant("band_lighting", type=named_types.vec3f) }}
 @must_use
-public fn band_lighting_vec3f(lit: vec3f, base: vec3f, steps: f32) -> vec3f {
-    let level = luminance_vec3f(lit) / luminance_vec3f(base);
+public fn band_lighting(lit: vec3f, base: vec3f, steps: f32) -> vec3f {
+    let level = luminance(lit) / luminance(base);
     return base * (round_half_away_f32(level * steps) / steps);
 }

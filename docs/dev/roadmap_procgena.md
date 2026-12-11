@@ -51,14 +51,14 @@ these:
 
 | procgena | Nibe |
 | --- | --- |
-| `core/.../hash.rs:15` `pcg`, `pcg3d` (and the shader copies in stone, clump, plant, mushroom, deadwood) | `hash::integer::pcg_u32`, `pcg3d_vec3u` |
+| `core/.../hash.rs:15` `pcg`, `pcg3d` (and the shader copies in stone, clump, plant, mushroom, deadwood) | `hash::integer::pcg`, `pcg3d` |
 | `hash.rs:53` `unit_float` (top 24 bits times 2^-24) | `hash::float::hash_to_unit_f32` |
-| `hash.rs:58` `pcg3d_unit` | `hash_to_unit_vec3f(pcg3d_vec3u(v))` |
+| `hash.rs:58` `pcg3d_unit` | `hash_to_unit_vec3f(pcg3d(v))` |
 
 These don't match yet:
 
 - **`pcg2(a, b) = pcg(a ^ pcg(b))`** (`core/.../hash.rs`, plant
-  `common.wesl:255`). Nibe's `hash_combine_u32` uses addition, so it
+  `common.wesl:255`). Nibe's `hash_combine` uses addition, so it
   isn't a replacement.
 - **Counter stream:** `Rng::next_u32` is `pcg3d(counter, seed, 0x5eed).x`
   (`core/.../rng.rs:20`, clump `hash.wesl:35`). It isn't Nibe's PCG32 stream.
@@ -93,7 +93,7 @@ GPU1) starts with derivative-aware gradient noise.
 | --- | --- | --- |
 | Gradient noise 2D with gradient and Hessian | `terrain/.../noise.rs:55` `gradient_noise`, `noise_hessian` (CPU only) | Takes a split coordinate (`vec2i` cell plus `vec2f` fraction), so detail doesn't degrade far from the origin. Never converts the cell to `f32`. Quintic fade with derivatives. Gradient chosen from a 16-entry table by hash. Also an `f32`-position version for small domains. |
 | Fractal sums: fBm, ridged, derivative-damped ("eroded"), with gradients | `noise.rs:214` `fbm`, `fbm_gradient`, `ridged`; stone `shaders/noise.wesl:40` `fbm`; deadwood and mushroom variants | WGSL has no function pointers, so ship per-octave step helpers, or one fBm per base noise. Split-coordinate fBm uses lacunarity 2 so octave scaling stays exact; decorrelate octaves with per-octave seeds and fractional offsets. The `f32` fBm takes lacunarity, gain and a `mat2x2f` rotation as parameters. |
-| Value noise 2D and 3D | stone `noise.wesl:22` `value_noise` (CPU mirror `stone/.../noise.rs:31`); deadwood `deadwood_fragment.wesl:98` `noise2` | Built on `pcg3d_vec3u` and `hash_to_unit`. Cubic or quintic fade. Stone's version squares its output and has three channels; that part stays local. |
+| Value noise 2D and 3D | stone `noise.wesl:22` `value_noise` (CPU mirror `stone/.../noise.rs:31`); deadwood `deadwood_fragment.wesl:98` `noise2` | Built on `pcg3d` and `hash_to_unit`. Cubic or quintic fade. Stone's version squares its output and has three channels; that part stays local. |
 | Simplex 3D (and 2D) | tree `shaders/wind.wesl:128` `simplex3` (Rust reference `tree/.../tests/wind.rs:181`) | Decided: keep Gustavson's simplex geometry from webgl-noise (full MIT notice, pinned upstream commit), but hash the corner cells with `hash_cell` plus a `seed`. This adds a seed, removes the 289-cell period, and matches the other noise. Squared kernel radius 0.5 in 2D and 3D: procgena's copy uses 0.6, which jumps across simplex faces. Output scale derived for the chosen gradients. 3D gradients are the 12 cube edges by `hash % 12`, shared with gradient noise. `f32` positions first; a split-coordinate version is deferred. Not bit-compatible with webgl-noise or procgena. |
 | Cellular F1/F2 3D | mushroom `mushroom_fragment.wesl:117` `voronoi`; clump `field.wesl:120` `lump_height` (sphere caps over 27 cells) | State when a 3×3×3 search is exact: it depends on jitter amplitude. |
 | Triplanar noise blend | stone `noise.wesl:58` | Weights come from area 6. Compose them; don't duplicate. |
@@ -107,7 +107,7 @@ incircle test.
 
 | Function | Source or need | Notes |
 | --- | --- | --- |
-| `orient2d`, `incircle` | Terrain plan (CPU only so far) | Exact versions on integer grid coordinates, `orient2d_grid_i32` and `incircle_grid_i32`, returning −1, 0 or +1. They use signed 64-bit and 128-bit words; see [Enablers](#enablers-and-close-relatives). Fast `f32` estimates come separately and never claim certainty, because WGSL allows reassociation and flush-to-zero, which break the published error bounds. Cocircular tie-breaking stays with the caller. |
+| `orient2d`, `incircle` | Terrain plan (CPU only so far) | Exact versions on integer grid coordinates, `orient2d_grid` and `incircle_grid`, returning −1, 0 or +1. They use signed 64-bit and 128-bit words; see [Enablers](#enablers-and-close-relatives). Fast `f32` estimates come separately and never claim certainty, because WGSL allows reassociation and flush-to-zero, which break the published error bounds. Cocircular tie-breaking stays with the caller. |
 | Barycentric coordinates 2D and 3D; point in triangle | Terrain query service; clump `bvh.wesl:679` | State the degenerate-triangle result. |
 | Point–segment closest point and distance 2D and 3D | clump `collapse.wesl:70` `near_segment` | Clamped projection. |
 | Segment–segment intersection 2D | Terrain plan (feature constraints, clipping) | Report the parameter along each segment, and state how touching and collinear segments are handled. |
@@ -225,7 +225,7 @@ Enablers, all must:
   derivative is needed for the Hessian.
 - `smootherstep(edge0, edge1, x)`. Already on Nibe's phase 1 list.
 - A hash of signed cells (`vec2i`, `vec3i`, plus a seed), built on
-  `pcg3d_vec3u`, and hash-to-signed-unit `[-1, 1)` next to `hash_to_unit`.
+  `pcg3d`, and hash-to-signed-unit `[-1, 1)` next to `hash_to_unit`.
 - Gradient selection: a hash to one of 16 directions in 2D, or the 12 cube
   edges in 3D. Kept private to `noise`.
 
@@ -342,13 +342,13 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 - **Area 5 is mostly done.**
   - Sampling rows are in `rand::sample` and `rand::sequence`: Fibonacci sphere directions, uniform triangle sampling, jittered stratified values and categorical choice, plus disk and sphere sampling.
   - `hash::integer` has the XOR hash combine, the counter stream, and rendezvous scores and slot choice.
-  - `geom::circle` and `geom::sphere` have exact integer circle and sphere overlap and coverage, plus `f32` versions. Rank-ratio ordering is `math::integer::order::cmp_ratio_u32` with ties broken by `cmp_lexicographic` from the same module.
+  - `geom::circle` and `geom::sphere` have exact integer circle and sphere overlap and coverage, plus `f32` versions. Rank-ratio ordering is `math::integer::order::cmp_ratio` with ties broken by `cmp_lexicographic` from the same module.
   - `collections::search` is the binary-search enabler.
   - Still open: the power-of-two affine permutation and toroidal shift, byte bilinear and normalized byte multiply (`math::fixed`, skipped for now), and lattice jitter and cell ownership.
 - **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels; its coverage pattern (`coverage > threshold`) is the crossfade row. Still open: normal-map decode and blends, and distance-band LOD.
 - **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
-- **Later candidates done:** `smoothstep_or_step` in `math::smoothing`, `weighted_rendezvous_score_f32` and `jump_slot_u32` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot_u32` is JumpBackHash, exact for every `u32` slot count.
-- **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*_f32`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
+- **Later candidates done:** `smoothstep_or_step` in `math::smoothing`, `weighted_rendezvous_score` and `jump_slot` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot` is JumpBackHash, exact for every `u32` slot count.
+- **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
 
 ### Deviations from this plan
@@ -371,7 +371,7 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 - **Placement (area 5):**
   - Integer circle and sphere overlap and coverage are exact for every `i32` and `u32` input, so there are no coordinate bounds to state. Three-way versions report touching exactly.
   - Rank-ratio comparison calls procgena's `local` a weight. A weight of `0` is an infinite ratio, which comes last.
-  - `rendezvous_slot_u32` matches procgena's `choose_slot` but accepts counts above 256. procgena keeps its 256 limit in its own validation. `rendezvous_score_u32` is the building block for subsets and top-`k` stands.
+  - `rendezvous_slot` matches procgena's `choose_slot` but accepts counts above 256. procgena keeps its 256 limit in its own validation. `rendezvous_score` is the building block for subsets and top-`k` stands.
   - The binary search takes a fixed number of probes for each range length, one more than the minimum when the length isn't a power of two.
 - **Triplanar (area 6):**
   - Images are mirrored from the negative end of each axis in a right-handed space, and +y is up. Z-up callers rotate positions and normals first.
@@ -380,8 +380,8 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - `triplanar_weights` requires a unit normal. procgena's noise blend accepts any length, so it needs to normalize first.
 - **Polygon signed area:** there is no separate function. The docs say to sum `triangle_signed_area` over a fan of triangles, which is the shoelace sum.
 - **`transforms::projection`:** the standard-depth perspective constructors require far/near ≤ 2^16, which rules out settings like near 0.1 m with far 10 km. Reversed-Z, or infinite reversed-Z, is the documented choice for larger ratios.
-- **Names:** the 2D vector helpers are `perp_vec2f` and `cross_vec2f`. The matrix module is `nibe_gpu::linalg::matrix`.
-- **`incircle_grid_i32`:** keeps the full 2^31 − 1 span, backed by a written proof that `|det| ≤ L^4 < 2^124`.
+- **Names:** the 2D vector helpers are `perp_2d` and `cross_2d`. The matrix module is `nibe_gpu::linalg::matrix`.
+- **`incircle_grid`:** keeps the full 2^31 − 1 span, backed by a written proof that `|det| ≤ L^4 < 2^124`.
 - **Segment and circumcircle:**
   - They use the direct formulas with bounded domains, after a rescaling attempt was dropped.
   - Rescaling broke cases the direct formulas handle, and WGSL may reorder the arithmetic and undo it anyway.
@@ -395,13 +395,13 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 
 Done:
 
-- `geom::barycentric`, `geom::segment`, `geom::line`, `geom::circumcircle` and `geom::triangle` use `math::vector::cross_vec2f`.
+- `geom::barycentric`, `geom::segment`, `geom::line`, `geom::circumcircle` and `geom::triangle` use `math::vector::cross_2d`.
 - `noise` (lattice gradients, ridged noise) and `geom::triangle` (quality) use `math::consts` `frac_1_sqrt_2`, `sqrt_2` and `sqrt_3`.
 
 Left as they are, and why:
 
 - **2^-126 cutoffs.** Each module keeps a private constant named for its role, as older modules already do (`min_divisor`, `min_angle_part`). A shared home for `f32` limits is an open decision; `identity.j2`'s place is already on the TODO list.
-- **`geom::predicates` estimates.** They still write the 2D cross product out. They state no component bound, and `cross_vec2f` has one.
+- **`geom::predicates` estimates.** They still write the 2D cross product out. They state no component bound, and `cross_2d` has one.
 - **Repeated domain-text macros.** These are between `noise::gradient` and `noise::value`, and between `geom::line` and `geom::segment`. They stay inline, like the fast-math paragraphs, by the user's earlier choice.
 - **Two expansions.** Gradient noise's written-out bilinear blend and the cubic Bézier derivative would change rounding or input ranges if replaced by the public functions.
 - **`math::complex`'s `sqrt_half`.** Another session reviewed and landed that module.

@@ -18,27 +18,27 @@
 //!
 //! ```wesl
 //! import nibe_gpu::math::vector::normalize_or_zero_vec3f;
-//! import nibe_gpu::sdf::gradient::{sdf_smooth_subtraction_grad_vec4f, sdf_sphere_grad_vec3f};
+//! import nibe_gpu::sdf::gradient::{sdf_smooth_subtraction_grad_3d, sdf_sphere_grad};
 //!
 //! // Returns the distance in `x` and the unit surface normal in `yzw`.
 //! fn dented_ball(point: vec3f) -> vec4f {
-//!     let ball = sdf_sphere_grad_vec3f(point, 1.0);
-//!     let cutter = sdf_sphere_grad_vec3f(point - vec3f(1.0, 0.0, 0.0), 0.5);
-//!     let shape = sdf_smooth_subtraction_grad_vec4f(ball, cutter, 0.2);
+//!     let ball = sdf_sphere_grad(point, 1.0);
+//!     let cutter = sdf_sphere_grad(point - vec3f(1.0, 0.0, 0.0), 0.5);
+//!     let shape = sdf_smooth_subtraction_grad_3d(ball, cutter, 0.2);
 //!     return vec4f(shape.x, normalize_or_zero_vec3f(shape.yzw));
 //! }
 //! ```
 
 import nibe_gpu::math::vector::{normalize_or_vec2f, normalize_or_vec3f, normalize_or_zero_vec2f, normalize_or_zero_vec3f};
 import nibe_gpu::sdf::operators::{
-    sdf_smooth_intersection_blend_f32,
-    sdf_smooth_intersection_f32,
-    sdf_smooth_subtraction_blend_f32,
-    sdf_smooth_subtraction_f32,
-    sdf_smooth_union_blend_f32,
-    sdf_smooth_union_f32,
+    sdf_smooth_intersection_blend,
+    sdf_smooth_intersection,
+    sdf_smooth_subtraction_blend,
+    sdf_smooth_subtraction,
+    sdf_smooth_union_blend,
+    sdf_smooth_union,
 };
-import nibe_gpu::sdf::primitives::{sdf_circle_vec2f, sdf_rounded_box_vec2f, sdf_rounded_box_vec3f, sdf_sphere_vec3f};
+import nibe_gpu::sdf::primitives::{sdf_circle, sdf_rounded_box_2d, sdf_rounded_box_3d, sdf_sphere};
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
 {% set shape = "circle" if t.lanes == 2 else "sphere" %}
 {% set packed = "vec3f" if t.lanes == 2 else "vec4f" %}
@@ -57,11 +57,9 @@ import nibe_gpu::sdf::primitives::{sdf_circle_vec2f, sdf_rounded_box_vec2f, sdf_
 /// zero. This also happens for points closer to the centre than about
 /// 4.4e-16, the threshold of
 /// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
-///
-{{ variant("sdf_" ~ shape ~ "_grad", type=t) }}
 @must_use
-public fn sdf_{{ shape }}_grad_{{ t.name }}(point: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
-    return {{ packed }}(sdf_{{ shape }}_{{ t.name }}(point, radius), normalize_or_zero_{{ t.name }}(point));
+public fn sdf_{{ shape }}_grad(point: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
+    return {{ packed }}(sdf_{{ shape }}(point, radius), normalize_or_zero_{{ t.name }}(point));
 }
 
 /// Returns the signed distance from `point` to a box with rounded {% if t.lanes == 2 %}corners{% else %}edges and corners{% endif %},
@@ -91,9 +89,9 @@ public fn sdf_{{ shape }}_grad_{{ t.name }}(point: {{ t.wgsl }}, radius: f32) ->
 /// the normal of the nearest face instead, as it does inside. With zero radius, this happens within about 4.4e-16
 /// of the surface.
 ///
-{{ variant("sdf_rounded_box_grad", type=t) }}
+{{ variant("sdf_rounded_box_grad", dim=t.dim) }}
 @must_use
-public fn sdf_rounded_box_grad_{{ t.name }}(point: {{ t.wgsl }}, half_extents: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
+public fn sdf_rounded_box_grad_{{ t.dim }}(point: {{ t.wgsl }}, half_extents: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
     // Measure against the box the rounding shrinks to: its gaps say how far
     // `point` extends past each face, mirrored into the positive quadrant.
     let side = select({{ t.wgsl }}(-1.0), {{ t.wgsl }}(1.0), point >= {{ t.zero }});
@@ -112,7 +110,7 @@ public fn sdf_rounded_box_grad_{{ t.name }}(point: {{ t.wgsl }}, half_extents: {
     // Outside the shrunken box, point away from its nearest point; when no
     // gap is positive, the vector is zero and the face normal is used.
     let normal = normalize_or_{{ t.name }}(side * max(gap, {{ t.zero }}), face);
-    return {{ packed }}(sdf_rounded_box_{{ t.name }}(point, half_extents, radius), normal);
+    return {{ packed }}(sdf_rounded_box_{{ t.dim }}(point, half_extents, radius), normal);
 }
 {% endfor %}
 {% macro operator_inputs(dim, g) -%}
@@ -138,10 +136,11 @@ public fn sdf_rounded_box_grad_{{ t.name }}(point: {{ t.wgsl }}, half_extents: {
 {% for t in types(kind="float") if t.lanes in [3, 4] %}
 {% set g = "yz" if t.lanes == 3 else "yzw" %}
 {% set dim = "2D" if t.lanes == 3 else "3D" %}
+{% set d = (t.lanes - 1) ~ "d" %}
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
 /// its gradient. The distance is the same as
-/// [`sdf_smooth_union_f32`](nibe_gpu::sdf::operators::sdf_smooth_union_f32)
+/// [`sdf_smooth_union`](nibe_gpu::sdf::operators::sdf_smooth_union)
 /// gives for `a.x` and `b.x`.
 ///
 {{ operator_inputs(dim, g) }}
@@ -149,20 +148,20 @@ public fn sdf_rounded_box_grad_{{ t.name }}(point: {{ t.wgsl }}, half_extents: {
 /// Outside the blend, where the distances differ by at least `width`, the
 /// result is the input with the smaller distance.
 ///
-{{ operator_gradient(g, "sdf_smooth_union_blend_f32", "b." ~ g) }}
+{{ operator_gradient(g, "sdf_smooth_union_blend", "b." ~ g) }}
 ///
-{{ variant("sdf_smooth_union_grad", type=t) }}
+{{ variant("sdf_smooth_union_grad", dim=d) }}
 @must_use
-public fn sdf_smooth_union_grad_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
+public fn sdf_smooth_union_grad_{{ d }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_union_blend_f32(a.x, b.x, width);
-    return {{ t.wgsl }}(sdf_smooth_union_f32(a.x, b.x, width), mix(a.{{ g }}, b.{{ g }}, weight));
+    let weight = sdf_smooth_union_blend(a.x, b.x, width);
+    return {{ t.wgsl }}(sdf_smooth_union(a.x, b.x, width), mix(a.{{ g }}, b.{{ g }}, weight));
 }
 
 /// Returns a distance bound for the region shared by two shapes, with a
 /// smooth blend along their join, and its gradient. The distance is the
 /// same as
-/// [`sdf_smooth_intersection_f32`](nibe_gpu::sdf::operators::sdf_smooth_intersection_f32)
+/// [`sdf_smooth_intersection`](nibe_gpu::sdf::operators::sdf_smooth_intersection)
 /// gives for `a.x` and `b.x`.
 ///
 {{ operator_inputs(dim, g) }}
@@ -170,20 +169,20 @@ public fn sdf_smooth_union_grad_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, w
 /// Outside the blend, where the distances differ by at least `width`, the
 /// result is the input with the larger distance.
 ///
-{{ operator_gradient(g, "sdf_smooth_intersection_blend_f32", "b." ~ g) }}
+{{ operator_gradient(g, "sdf_smooth_intersection_blend", "b." ~ g) }}
 ///
-{{ variant("sdf_smooth_intersection_grad", type=t) }}
+{{ variant("sdf_smooth_intersection_grad", dim=d) }}
 @must_use
-public fn sdf_smooth_intersection_grad_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
+public fn sdf_smooth_intersection_grad_{{ d }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
     // The blend factor is the weight of `b` in the gradient.
-    let weight = sdf_smooth_intersection_blend_f32(a.x, b.x, width);
-    return {{ t.wgsl }}(sdf_smooth_intersection_f32(a.x, b.x, width), mix(a.{{ g }}, b.{{ g }}, weight));
+    let weight = sdf_smooth_intersection_blend(a.x, b.x, width);
+    return {{ t.wgsl }}(sdf_smooth_intersection(a.x, b.x, width), mix(a.{{ g }}, b.{{ g }}, weight));
 }
 
 /// Returns a distance bound for a shape with another shape cut out of it,
 /// with a smooth blend along the cut, and its gradient. `a` is the shape to
 /// keep and `b` the shape to remove. The distance is the same as
-/// [`sdf_smooth_subtraction_f32`](nibe_gpu::sdf::operators::sdf_smooth_subtraction_f32)
+/// [`sdf_smooth_subtraction`](nibe_gpu::sdf::operators::sdf_smooth_subtraction)
 /// gives for `a.x` and `b.x`.
 ///
 {{ operator_inputs(dim, g) }}
@@ -192,13 +191,13 @@ public fn sdf_smooth_intersection_grad_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgs
 /// result is `a` when `a.x` is larger, and `b` with its distance and
 /// gradient negated when `-b.x` is larger.
 ///
-{{ operator_gradient(g, "sdf_smooth_subtraction_blend_f32", "-b." ~ g) }}
+{{ operator_gradient(g, "sdf_smooth_subtraction_blend", "-b." ~ g) }}
 ///
-{{ variant("sdf_smooth_subtraction_grad", type=t) }}
+{{ variant("sdf_smooth_subtraction_grad", dim=d) }}
 @must_use
-public fn sdf_smooth_subtraction_grad_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
+public fn sdf_smooth_subtraction_grad_{{ d }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, width: f32) -> {{ t.wgsl }} {
     // The blend factor is the weight of the cut, whose gradient is `-b`'s.
-    let weight = sdf_smooth_subtraction_blend_f32(a.x, b.x, width);
-    return {{ t.wgsl }}(sdf_smooth_subtraction_f32(a.x, b.x, width), mix(a.{{ g }}, -b.{{ g }}, weight));
+    let weight = sdf_smooth_subtraction_blend(a.x, b.x, width);
+    return {{ t.wgsl }}(sdf_smooth_subtraction(a.x, b.x, width), mix(a.{{ g }}, -b.{{ g }}, weight));
 }
 {% endfor %}

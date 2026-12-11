@@ -29,12 +29,12 @@
 //!
 //! Choose a generator by cost and quality:
 //!
-//! - [`philox4x32_10_vec4u`] uses the standard ten rounds.
-//! - [`philox4x32_7_vec4u`] runs seven rounds, for less work and no safety margin. See
+//! - [`philox4x32_10`] uses the standard ten rounds.
+//! - [`philox4x32_7`] runs seven rounds, for less work and no safety margin. See
 //!   its documentation before choosing it.
 //! - For a cheaper hash of up to four words, use
-//!   [`pcg4d_vec4u`](nibe_gpu::hash::integer::pcg4d_vec4u) or
-//!   [`counter_stream_u32`](nibe_gpu::hash::integer::counter_stream_u32)
+//!   [`pcg4d`](nibe_gpu::hash::integer::pcg4d) or
+//!   [`counter_stream`](nibe_gpu::hash::integer::counter_stream)
 //!   from `nibe_gpu::hash::integer`.
 //! - To draw values one after another from stored state, use
 //!   [`Pcg32`](nibe_gpu::rand::pcg::Pcg32) from `nibe_gpu::rand::pcg`.
@@ -49,10 +49,10 @@
 //!
 //! ```wesl
 //! import nibe_gpu::hash::float::hash_to_unit_vec4f;
-//! import nibe_gpu::rand::philox::philox4x32_10_vec4u;
+//! import nibe_gpu::rand::philox::philox4x32_10;
 //!
 //! fn pixel_sample(pixel: vec2u, frame: u32, sample: u32, seed: u32) -> vec4f {
-//!     let bits = philox4x32_10_vec4u(vec4u(pixel, frame, sample), vec2u(seed, 0u));
+//!     let bits = philox4x32_10(vec4u(pixel, frame, sample), vec2u(seed, 0u));
 //!     return hash_to_unit_vec4f(bits);
 //! }
 //! ```
@@ -113,15 +113,15 @@ fn philox4x32_rounds(counter: vec4u, key: vec2u, rounds: u32) -> vec4u {
 /// `philox4x32_10` counter, key and output. For example, a zero counter and key give
 /// `vec4u(0x6627e8d5u, 0xe169c58du, 0xbc57ac4cu, 0x9b00dbd8u)`.
 ///
-@must_use public fn philox4x32_10_vec4u(counter: vec4u, key: vec2u) -> vec4u {
+@must_use public fn philox4x32_10(counter: vec4u, key: vec2u) -> vec4u {
     return philox4x32_rounds(counter, key, 10u);
 }
 
 /// Returns four random `u32` values for `counter` under `key`, using seven-round
 /// Philox4x32, which costs less than the standard ten rounds.
 ///
-/// Takes the same `counter` and `key` as [`philox4x32_10_vec4u`] but gives different
-/// results. Prefer `philox4x32_10_vec4u` unless the saving matters:
+/// Takes the same `counter` and `key` as [`philox4x32_10`] but gives different
+/// results. Prefer `philox4x32_10` unless the saving matters:
 ///
 /// - Seven is the fewest rounds that Salmon et al. verified to pass the TestU01
 ///   SmallCrush, Crush and BigCrush statistical tests, so it leaves no safety margin.
@@ -133,6 +133,6 @@ fn philox4x32_rounds(counter: vec4u, key: vec2u, rounds: u32) -> vec4u {
 /// Random123's order: `counter.x`, `key.x` and `result.x` are the first words of its
 /// `philox4x32_7` counter, key and output.
 ///
-@must_use public fn philox4x32_7_vec4u(counter: vec4u, key: vec2u) -> vec4u {
+@must_use public fn philox4x32_7(counter: vec4u, key: vec2u) -> vec4u {
     return philox4x32_rounds(counter, key, 7u);
 }

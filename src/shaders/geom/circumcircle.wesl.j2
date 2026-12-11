@@ -12,7 +12,7 @@
 //! This includes coincident corners. Every function applies this rule before
 //! anything else. Near that area, rounding decides which way a triangle counts.
 
-import nibe_gpu::math::vector::cross_vec2f;
+import nibe_gpu::math::vector::cross_2d;
 
 // 2^-63. A computed doubled area below it counts as zero.
 const min_doubled_area = 1.0842021724855044e-19;
@@ -34,7 +34,7 @@ const min_doubled_area = 1.0842021724855044e-19;
 // and `ac`.
 fn doubled_area_{{ t.name }}(ab: {{ t.wgsl }}, ac: {{ t.wgsl }}) -> f32 {
     {% if t.lanes == 2 %}
-    return abs(cross_vec2f(ab, ac));
+    return abs(cross_2d(ab, ac));
     {% else %}
     return length(cross(ab, ac));
     {% endif %}
@@ -65,9 +65,9 @@ fn fallback_offset_{{ t.name }}(ab: {{ t.wgsl }}, ac: {{ t.wgsl }}) -> {{ t.wgsl
 /// within the finite `f32` range; a nearly degenerate triangle puts it far
 /// away.
 ///
-{{ variant("circumcentre", type=t) }}
+{{ variant("circumcentre", dim=t.dim) }}
 @must_use
-public fn circumcentre_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
+public fn circumcentre_{{ t.dim }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {
     let ab = b - a;
     let ac = c - a;
 
@@ -81,7 +81,7 @@ public fn circumcentre_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wg
     let ac_squared = dot(ac, ac);
     {% if t.lanes == 2 %}
     let numerator = vec2f(ac.y * ab_squared - ab.y * ac_squared, ab.x * ac_squared - ac.x * ab_squared);
-    return a + numerator / (2.0 * cross_vec2f(ab, ac));
+    return a + numerator / (2.0 * cross_2d(ab, ac));
     {% else %}
     let normal = cross(ab, ac);
     let numerator = ac_squared * cross(normal, ab) + ab_squared * cross(ac, normal);
@@ -98,9 +98,9 @@ public fn circumcentre_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wg
 /// within the finite `f32` range; a nearly degenerate triangle makes it very
 /// large.
 ///
-{{ variant("circumradius", type=t) }}
+{{ variant("circumradius", dim=t.dim) }}
 @must_use
-public fn circumradius_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> f32 {
+public fn circumradius_{{ t.dim }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> f32 {
     let ab = b - a;
     let ac = c - a;
     let bc = c - b;
