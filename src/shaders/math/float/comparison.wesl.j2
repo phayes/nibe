@@ -23,13 +23,10 @@ import nibe_gpu::bits::float::classify::is_finite_bits_{{ t.name }};
 /// Requires {{ tolerances }}.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
-/// holds the bits of a NaN or an infinity never matches, on backends that
-/// compile with fast math too.
+/// are NaN or infinity never match.
 ///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled. The comparison may report a match for values that would differ if
-/// rounded separately: the compiler can combine an argument's expression with
-/// the comparison's arithmetic. See
+/// Known issue: With fast math enabled (default on Metal through wgpu), 
+/// The comparison may report a match differently when values are close to the tolerance. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 {%- endmacro %}
 {% set combined_tolerances = "a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive" %}
