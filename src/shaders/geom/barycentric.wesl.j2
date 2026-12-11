@@ -123,8 +123,6 @@ public fn point_in_triangle_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> boo
 /// Works on each component separately.
 {%- endif %}
 ///
-/// Requires results and intermediate products within the finite `f32` range.
-///
 {{ variant("barycentric_interpolate", type=t) }}
 @must_use
 public fn barycentric_interpolate_{{ t.name }}(weights: vec3f, a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {

@@ -100,8 +100,6 @@ fn mean_correction_f32(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -179,8 +177,6 @@ public fn reduce_online_stats_f32(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -244,8 +240,6 @@ public fn reduce_online_stats_fast_f32(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -329,8 +323,6 @@ public fn reduce_online_covariance_f32(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -490,8 +482,6 @@ fn mean_correction_vec2f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -571,8 +561,6 @@ public fn reduce_online_stats_vec2f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -638,8 +626,6 @@ public fn reduce_online_stats_fast_vec2f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -725,8 +711,6 @@ public fn reduce_online_covariance_vec2f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -893,8 +877,6 @@ fn mean_correction_vec3f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -974,8 +956,6 @@ public fn reduce_online_stats_vec3f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1041,8 +1021,6 @@ public fn reduce_online_stats_fast_vec3f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1128,8 +1106,6 @@ public fn reduce_online_covariance_vec3f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1296,8 +1272,6 @@ fn mean_correction_vec4f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1377,8 +1351,6 @@ public fn reduce_online_stats_vec4f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1444,8 +1416,6 @@ public fn reduce_online_stats_fast_vec4f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.
@@ -1531,8 +1501,6 @@ public fn reduce_online_covariance_vec4f(
 ///
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 /// - A total `count` of at most `4294967295`. A larger total wraps and corrupts the result.

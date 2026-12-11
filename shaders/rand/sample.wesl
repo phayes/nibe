@@ -93,10 +93,6 @@ const below_one: f32 = 0.99999994;
 /// Uses `triangle_weights_vec3f(u)` as barycentric weights, with the same range
 /// for `u` and the same corners. The point lies in the triangle up to rounding.
 ///
-/// Requires corners within the domain of `barycentric_interpolate` in
-/// `nibe_gpu::geom::barycentric`: the weighted corners and their sum must stay within
-/// the finite `f32` range.
-///
 /// @family triangle_point
 /// @variant type=vec2f
 @must_use public fn triangle_point_vec2f(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f {
@@ -108,10 +104,6 @@ const below_one: f32 = 0.99999994;
 ///
 /// Uses `triangle_weights_vec3f(u)` as barycentric weights, with the same range
 /// for `u` and the same corners. The point lies in the triangle up to rounding.
-///
-/// Requires corners within the domain of `barycentric_interpolate` in
-/// `nibe_gpu::geom::barycentric`: the weighted corners and their sum must stay within
-/// the finite `f32` range.
 ///
 /// @family triangle_point
 /// @variant type=vec3f

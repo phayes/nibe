@@ -203,7 +203,7 @@ public fn cellular_noise_split_vec3f(p: Split_vec3f, seed: u32, jitter: f32) -> 
 /// The same as `cellular_noise_split` at `split_from(position)`, with the same
 /// limits on `jitter`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum
+/// Requires `position` with every component above the `i32` minimum
 /// plus one and below the `i32` maximum. Detail fades far from the origin, as
 /// `f32` spacing grows: at 2^16 the position is already rounded to 2^-7 of a
 /// cell. Use the split version there.

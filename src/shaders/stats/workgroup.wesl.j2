@@ -124,8 +124,6 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 {% macro stats_requirements() -%}
 /// Requires:
 ///
-/// - Each lane's `count * mean`, and the sum of any subset of them, within the
-///   finite `f32` range.
 /// - Each lane's `m2 + count * (mean - result.mean)^2`, and the sum of any subset
 ///   of them, within the finite `f32` range.
 {{ count_limits() }}
@@ -135,8 +133,6 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 {% macro covariance_requirements() -%}
 /// Requires:
 ///
-/// - Each lane's `count * mean_x`, and the sum of any subset of them, within the
-///   finite `f32` range. The same for `count * mean_y`.
 /// - Each lane's `comoment + count * (mean_x - result.mean_x) * (mean_y - result.mean_y)`,
 ///   and the sum of any subset of them, within the finite `f32` range.
 {{ count_limits() }}

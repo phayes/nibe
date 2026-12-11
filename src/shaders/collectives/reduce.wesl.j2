@@ -307,7 +307,9 @@ fn {{ name }}({%- for slot in slots %}{{ slot.input }}: {{ slot.t.wgsl }}, {% en
 {% endif -%}
 {% if t.kind == "float" and op in ["sum", "product"] -%}
 ///
-/// Requires finite intermediate {{ "sums" if op == "sum" else "products" }}.
+{% if op == "product" -%}
+/// Requires finite intermediate products.
+{% endif -%}
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 {% elif t.kind != "float" and op in ["sum", "product"] -%}
@@ -775,7 +777,6 @@ public struct SumCount_{{ t.name }} {
 /// several values passes their sum and their number.
 {% if t.kind == "float" -%}
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///

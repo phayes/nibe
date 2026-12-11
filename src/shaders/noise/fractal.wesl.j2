@@ -250,7 +250,7 @@ public fn fbm_gradient_split_grad_{{ t.name }}(p: Split_{{ t.name }}, seed: u32,
 /// - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
-/// - finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+/// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
 ///   every octave's position is within `gradient_noise`'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -518,7 +518,7 @@ public fn turbulence_gradient_split{{ suffix }}_{{ t.name }}(p: Split_{{ t.name 
 ///
 {%- endif %}
 {{ sum_contract_counts() }}
-/// `erosion` is the strength of the damping, from `0` to 2^90.
+/// `erosion` is the strength of the damping and must be nonnegative.
 ///
 {{ split_domain() }}
 ///
@@ -601,15 +601,13 @@ public fn eroded_gradient_split{{ suffix }}_vec2f(p: Split_vec2f, seed: u32, oct
 ///
 /// Requires, where `n` is the number of octaves summed:
 {%- if d.n == 2 %}
-/// - finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-///   2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
 ///   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
 ///   domain.
 {%- else %}
-/// - finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
-///   `|strength|` at most 2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
 ///   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every

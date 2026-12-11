@@ -29,7 +29,7 @@ import nibe_gpu::bits::float::classify::is_finite_bits_{{ t.name }};
 /// The comparison may report a match differently when values are close to the tolerance. See
 /// [known issues](../known_issues.md#fast-math-on-metal).
 {%- endmacro %}
-{% set combined_tolerances = "a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive" %}
+{% set combined_tolerances = "a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive" %}
 {% for t in types(kind="float") %}
 {% set abs_bound = "abs_tol" if t.lanes == 1 else t.wgsl ~ "(abs_tol)" %}
 {% set result = "Returns `true` when `a` and `b` match." if t.lanes == 1 else "Returns a mask that is `true` in each component where `a` and `b` match." %}
@@ -112,7 +112,7 @@ public fn approx_eq_{{ m.name }}(a: {{ m.wgsl }}, b: {{ m.wgsl }}, abs_tol: f32,
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-{{ contract("a finite nonnegative `tol`") }}
+{{ contract("a nonnegative `tol`") }}
 ///
 {{ variant("approx_eq_abs", type=t) }}
 @must_use
@@ -126,8 +126,8 @@ public fn approx_eq_abs_{{ t.name }}(a: {{ t.wgsl }}, b: {{ t.wgsl }}, tol: f32)
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 {{ contract("a `tol` from `0` to `1` inclusive") }}
 ///

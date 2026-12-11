@@ -22,11 +22,10 @@
 // as zero.
 const min_normal = 1.1754943508222875e-38;
 
-{% macro multiple_domain(min_step) -%}
-/// Requires a positive `step` from {{ min_step }} to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+{% macro multiple_domain() -%}
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 {%- endmacro %}
@@ -153,7 +152,7 @@ public fn round_half_away_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// Rounds each component using the matching component of `step`.
 {%- endif %}
 ///
-{{ multiple_domain("2^-126") }}
+{{ multiple_domain() }}
 ///
 /// If the multiples of `step` on either side of `value` can both be stored
 /// exactly in `f32`, returns exactly the greatest multiple at or below
@@ -180,7 +179,7 @@ public fn floor_to_multiple_{{ t.name }}(value: {{ t.wgsl }}, step: {{ t.wgsl }}
 /// Rounds each component using the matching component of `step`.
 {%- endif %}
 ///
-{{ multiple_domain("2^-126") }}
+{{ multiple_domain() }}
 ///
 /// If the multiples of `step` on either side of `value` can both be stored
 /// exactly in `f32`, returns exactly the least multiple at or above `value`.
@@ -207,7 +206,7 @@ public fn ceil_to_multiple_{{ t.name }}(value: {{ t.wgsl }}, step: {{ t.wgsl }})
 /// Rounds each component using the matching component of `step`.
 {%- endif %}
 ///
-{{ multiple_domain("2^-102") }}
+{{ multiple_domain() }}
 ///
 /// If the multiples of `step` on either side of `value` can both be stored
 /// exactly in `f32`, returns exactly the nearer multiple. Exact halfway values

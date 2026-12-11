@@ -5,21 +5,12 @@
 //! `numerator / denominator`. Both use your chosen fallback when the divisor's
 //! magnitude is below 2^-126 (about 1.18e-38, the smallest normal `f32`).
 //! This includes zero of either sign and all subnormals. A magnitude of exactly
-//! 2^-126 uses division. The supplied `fallback` must be finite and is returned
-//! unchanged when used.
+//! 2^-126 uses division. The supplied `fallback` is returned unchanged when used.
 //!
 //! These functions support `f32` scalars and vectors. Vectors operate component
 //! by component, using the matching divisor and fallback components.
 //!
-//! When division is used, reciprocals have magnitude at most 2^126 (about
-//! 8.5e37), so they cannot overflow. For `div_or`, you must
-//! keep the quotient within the finite `f32` range (up to about 3.4e38 in
-//! magnitude). Quotient overflow is not checked and does not trigger the
-//! fallback: for example, `1e30 / 1e-30` overflows despite its accepted divisor.
-//!
-//! WGSL division allows an error of up to 2.5 ULP (units in the last place)
-//! for divisor magnitudes in [2^-126, 2^126]. Above 2^126, WGSL provides no
-//! accuracy bound; reciprocals are subnormal and may become zero.
+//! WGSL division allows an error of up to 2.5 ULP (units in the last place).
 
 // Smallest divisor magnitude accepted for division: 2^-126, the smallest
 // normal `f32`. Smaller magnitudes use the fallback instead.

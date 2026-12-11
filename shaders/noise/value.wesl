@@ -168,7 +168,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// The result is from `-1` to below `1`, up to rounding, and equals the lattice
 /// value at each lattice point. It has continuous first and second derivatives.
 ///
-/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// Requires `position` above the `i32` minimum and below the `i32`
 /// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 /// the position is already rounded to 2^-7 of a cell.
 ///
@@ -186,7 +186,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 /// derivative is the rate of change per cell, and is zero at lattice points.
 /// For noise sampled at `position * k`, multiply the derivative by `k`.
 ///
-/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// Requires `position` above the `i32` minimum and below the `i32`
 /// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 /// the position is already rounded to 2^-7 of a cell.
 ///
@@ -231,7 +231,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// The same as `value_noise_split` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -247,7 +247,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// The same as `value_noise_split_grad` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -292,7 +292,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// The same as `value_noise_split` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -308,7 +308,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// The same as `value_noise_split_grad` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -333,7 +333,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// Requires `period` to be at least `1`.
 ///
-/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// Requires `position` above the `i32` minimum and below the `i32`
 /// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 /// the position is already rounded to 2^-7 of a cell.
 ///
@@ -353,7 +353,7 @@ fn coefficients_periodic_f32(position: f32, period: i32, seed: u32) -> vec3f {
 ///
 /// Requires `period` to be at least `1`.
 ///
-/// Requires finite `position` above the `i32` minimum and below the `i32`
+/// Requires `position` above the `i32` minimum and below the `i32`
 /// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 /// the position is already rounded to 2^-7 of a cell.
 ///
@@ -427,7 +427,7 @@ public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, s
 /// The same as `value_noise_periodic_split` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -444,7 +444,7 @@ public fn value_noise_periodic_split_grad_vec2f(p: Split_vec2f, period: vec2i, s
 /// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -519,7 +519,7 @@ public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, s
 /// The same as `value_noise_periodic_split` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -536,7 +536,7 @@ public fn value_noise_periodic_split_grad_vec3f(p: Split_vec3f, period: vec3i, s
 /// The same as `value_noise_periodic_split_grad` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.

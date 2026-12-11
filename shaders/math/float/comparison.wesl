@@ -29,7 +29,7 @@ import nibe_gpu::bits::float::classify::is_finite_bits_vec4f;
 ///
 /// Returns `true` when `a` and `b` match.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -52,7 +52,7 @@ import nibe_gpu::bits::float::classify::is_finite_bits_vec4f;
 ///
 /// Returns a mask that is `true` in each component where `a` and `b` match.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -76,7 +76,7 @@ public fn approx_eq_each_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -
 ///
 /// Returns a mask that is `true` in each component where `a` and `b` match.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -100,7 +100,7 @@ public fn approx_eq_each_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -
 ///
 /// Returns a mask that is `true` in each component where `a` and `b` match.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -125,7 +125,7 @@ public fn approx_eq_each_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -150,7 +150,7 @@ public fn approx_eq_each_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -175,7 +175,7 @@ public fn approx_eq_each_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -200,7 +200,7 @@ public fn approx_eq_each_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -226,7 +226,7 @@ public fn approx_eq_each_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -252,7 +252,7 @@ public fn approx_eq_each_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -278,7 +278,7 @@ public fn approx_eq_each_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -305,7 +305,7 @@ public fn approx_eq_each_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -332,7 +332,7 @@ public fn approx_eq_each_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: 
 /// Returns a numeric mask, since WGSL has no boolean matrices: `1.0` in each
 /// element where `a` and `b` match and `0.0` elsewhere.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -359,7 +359,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -380,7 +380,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -401,7 +401,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -422,7 +422,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -443,7 +443,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -465,7 +465,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -487,7 +487,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -509,7 +509,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -532,7 +532,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -555,7 +555,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -578,7 +578,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -602,7 +602,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -626,7 +626,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `rel_tol` alone accepts only exact equality at zero and very little near it;
 /// give `abs_tol` a small positive value when values can be close to zero.
 ///
-/// Requires a finite nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
+/// Requires a nonnegative `abs_tol` and a `rel_tol` from `0` to `1` inclusive.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -648,7 +648,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -667,7 +667,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -686,7 +686,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -705,7 +705,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -724,7 +724,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -743,7 +743,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -762,7 +762,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -781,7 +781,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -800,7 +800,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -819,7 +819,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -838,7 +838,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -857,7 +857,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -876,7 +876,7 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 ///
 /// Equivalent to `approx_eq` with `abs_tol = tol` and `rel_tol = 0`.
 ///
-/// Requires a finite nonnegative `tol`.
+/// Requires a nonnegative `tol`.
 ///
 /// Positive and negative zero compare equal. A component where `a` or `b`
 /// are NaN or infinity never match.
@@ -895,8 +895,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -917,8 +917,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -939,8 +939,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -961,8 +961,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -983,8 +983,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1005,8 +1005,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1027,8 +1027,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1049,8 +1049,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1071,8 +1071,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1093,8 +1093,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1115,8 +1115,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1137,8 +1137,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///
@@ -1159,8 +1159,8 @@ public fn approx_eq_each_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: 
 /// `|a - b| <= tol * max(|a|, |b|)`.
 ///
 /// Equivalent to `approx_eq` with `abs_tol = 0` and `rel_tol = tol`. At zero this
-/// accepts only exact equality, and the bound may flush to zero for values near
-/// zero; use `approx_eq` with a positive `abs_tol` when values can be close to zero.
+/// accepts only exact equality; use `approx_eq` with a positive `abs_tol` when
+/// values can be close to zero.
 ///
 /// Requires a `tol` from `0` to `1` inclusive.
 ///

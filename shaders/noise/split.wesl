@@ -51,7 +51,7 @@ public struct Split_vec2f {
 /// sign: its whole part moves to the cell and the rest becomes the fraction.
 ///
 /// Requires, in every component:
-/// - finite `offset` whose floor is itself in the `i32` range;
+/// - `offset` whose floor is itself in the `i32` range;
 /// - `cell + floor(offset)` from the `i32` minimum to one below the `i32`
 ///   maximum, so a carry of one more cell still fits.
 ///
@@ -78,7 +78,7 @@ public struct Split_vec2f {
 
 /// Returns `position` as a split coordinate.
 ///
-/// Requires finite `position` whose floor is in the `i32` range and below the
+/// Requires `position` whose floor is in the `i32` range and below the
 /// `i32` maximum in every component. The position `cell + fraction` is within
 /// 2^-23 of `position`, as `split_from_parts` describes.
 ///
@@ -127,7 +127,7 @@ public struct Split_vec2f {
 /// Returns `split` moved by `offset`.
 ///
 /// Requires, in every component:
-/// - finite `offset` whose floor is itself in the `i32` range;
+/// - `offset` whose floor is itself in the `i32` range;
 /// - `split.cell + floor(offset)` from the `i32` minimum to one below the
 ///   `i32` maximum, so a carry of one more cell still fits.
 ///
@@ -175,7 +175,7 @@ public struct Split_vec3f {
 /// sign: its whole part moves to the cell and the rest becomes the fraction.
 ///
 /// Requires, in every component:
-/// - finite `offset` whose floor is itself in the `i32` range;
+/// - `offset` whose floor is itself in the `i32` range;
 /// - `cell + floor(offset)` from the `i32` minimum to one below the `i32`
 ///   maximum, so a carry of one more cell still fits.
 ///
@@ -202,7 +202,7 @@ public struct Split_vec3f {
 
 /// Returns `position` as a split coordinate.
 ///
-/// Requires finite `position` whose floor is in the `i32` range and below the
+/// Requires `position` whose floor is in the `i32` range and below the
 /// `i32` maximum in every component. The position `cell + fraction` is within
 /// 2^-23 of `position`, as `split_from_parts` describes.
 ///
@@ -251,7 +251,7 @@ public struct Split_vec3f {
 /// Returns `split` moved by `offset`.
 ///
 /// Requires, in every component:
-/// - finite `offset` whose floor is itself in the `i32` range;
+/// - `offset` whose floor is itself in the `i32` range;
 /// - `split.cell + floor(offset)` from the `i32` minimum to one below the
 ///   `i32` maximum, so a carry of one more cell still fits.
 ///

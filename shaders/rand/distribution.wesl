@@ -30,10 +30,7 @@ import nibe_gpu::math::float::stable::{
 
 /// Returns a value chosen by `bits`, spread evenly from `low` to `high`.
 ///
-/// Requires, per component:
-///
-/// - `low <= high`.
-/// - `low`, `high` and `high - low` are finite.
+/// Requires `low <= high` in each component.
 ///
 /// Results:
 ///
@@ -62,10 +59,7 @@ import nibe_gpu::math::float::stable::{
 ///
 /// Samples each component using the matching components of `bits`, `low`, and `high`.
 ///
-/// Requires, per component:
-///
-/// - `low <= high`.
-/// - `low`, `high` and `high - low` are finite.
+/// Requires `low <= high` in each component.
 ///
 /// Results:
 ///
@@ -94,10 +88,7 @@ import nibe_gpu::math::float::stable::{
 ///
 /// Samples each component using the matching components of `bits`, `low`, and `high`.
 ///
-/// Requires, per component:
-///
-/// - `low <= high`.
-/// - `low`, `high` and `high - low` are finite.
+/// Requires `low <= high` in each component.
 ///
 /// Results:
 ///
@@ -126,10 +117,7 @@ import nibe_gpu::math::float::stable::{
 ///
 /// Samples each component using the matching components of `bits`, `low`, and `high`.
 ///
-/// Requires, per component:
-///
-/// - `low <= high`.
-/// - `low`, `high` and `high - low` are finite.
+/// Requires `low <= high` in each component.
 ///
 /// Results:
 ///
@@ -208,8 +196,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// Returns an exponentially distributed value chosen by `bits`: the waiting time
 /// until an event that happens at `rate` events per unit of time.
 ///
-/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-/// finite `f32`.
+/// Requires a positive `rate` in each component.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
 /// distribution by this mean, calling it the scale.
@@ -241,10 +228,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -271,10 +255,7 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// within distance `x`. The probability that it travels farther, the
 /// transmittance, is `exp(-rate * x)`.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -312,7 +293,6 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 ///
 /// Results:
@@ -374,7 +354,6 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`. The density is zero outside that range, but
 ///   this function does not return zero there.
@@ -416,7 +395,6 @@ fn unit_exponential_f32(bits: u32) -> f32 {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`.
 ///
@@ -473,8 +451,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 ///
 /// Samples each component using the matching components of `bits` and `rate`.
 ///
-/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-/// finite `f32`.
+/// Requires a positive `rate` in each component.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
 /// distribution by this mean, calling it the scale.
@@ -508,10 +485,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -540,10 +514,7 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// within distance `x`. The probability that it travels farther, the
 /// transmittance, is `exp(-rate * x)`.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -584,7 +555,6 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 ///
 /// Results:
@@ -649,7 +619,6 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`. The density is zero outside that range, but
 ///   this function does not return zero there.
@@ -694,7 +663,6 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`.
 ///
@@ -751,8 +719,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 ///
 /// Samples each component using the matching components of `bits` and `rate`.
 ///
-/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-/// finite `f32`.
+/// Requires a positive `rate` in each component.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
 /// distribution by this mean, calling it the scale.
@@ -786,10 +753,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -818,10 +782,7 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// within distance `x`. The probability that it travels farther, the
 /// transmittance, is `exp(-rate * x)`.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -862,7 +823,6 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 ///
 /// Results:
@@ -927,7 +887,6 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`. The density is zero outside that range, but
 ///   this function does not return zero there.
@@ -972,7 +931,6 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`.
 ///
@@ -1029,8 +987,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 ///
 /// Samples each component using the matching components of `bits` and `rate`.
 ///
-/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-/// finite `f32`.
+/// Requires a positive `rate` in each component.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
 /// distribution by this mean, calling it the scale.
@@ -1064,10 +1021,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -1096,10 +1050,7 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// within distance `x`. The probability that it travels farther, the
 /// transmittance, is `exp(-rate * x)`.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -1140,7 +1091,6 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 ///
 /// Results:
@@ -1205,7 +1155,6 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`. The density is zero outside that range, but
 ///   this function does not return zero there.
@@ -1250,7 +1199,6 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`.
 ///

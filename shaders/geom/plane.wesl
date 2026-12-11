@@ -207,9 +207,6 @@ public fn plane_transform_vec3f(
 /// in `nibe_gpu::geom::frustum` also has local planes, but normalized in local
 /// units, so under non-uniform scale its values differ from this function's.
 ///
-/// Requires entries of `linear` and components of `plane.normal`,
-/// `plane.offset` and `translation` no larger than $`2^{62}`$, about 4.6e18,
-/// in magnitude, so that products of two of them and their sums stay finite.
 /// Each result component has a rounding error of a few ULP (steps between
 /// representable values) of the sum of the magnitudes of its terms.
 ///

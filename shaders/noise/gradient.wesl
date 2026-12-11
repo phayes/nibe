@@ -236,7 +236,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 ///
 /// The same as `gradient_noise_split` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -252,7 +252,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 ///
 /// The same as `gradient_noise_split_grad` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -268,7 +268,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 ///
 /// The same as `gradient_noise_split_hessian` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -445,7 +445,7 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 ///
 /// The same as `gradient_noise_split` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -461,7 +461,7 @@ fn blend_grad_vec3f(corners: Corners3, f: vec3f) -> vec4f {
 ///
 /// The same as `gradient_noise_split_grad` at `split_from(position)`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -523,7 +523,7 @@ public fn gradient_noise_periodic_split_grad_vec2f(
 /// The same as `gradient_noise_periodic_split` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -541,7 +541,7 @@ public fn gradient_noise_periodic_vec2f(position: vec2f, period: vec2i, seed: u3
 /// The same as `gradient_noise_periodic_split_grad` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -604,7 +604,7 @@ public fn gradient_noise_periodic_split_grad_vec3f(
 /// The same as `gradient_noise_periodic_split` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.
@@ -622,7 +622,7 @@ public fn gradient_noise_periodic_vec3f(position: vec3f, period: vec3i, seed: u3
 /// The same as `gradient_noise_periodic_split_grad` at `split_from(position)`.
 /// Requires every `period` component to be at least `1`.
 ///
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.

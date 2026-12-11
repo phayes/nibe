@@ -133,7 +133,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// far corner{% if lanes == 3 %}s{% endif %} can be addressed.
 {%- endmacro %}
 {% macro position_precondition() -%}
-/// Requires finite `position` with every component above the `i32` minimum and
+/// Requires `position` with every component above the `i32` minimum and
 /// below the `i32` maximum. Detail fades far from the origin, as `f32` spacing
 /// grows: at 2^16 the position is already rounded to 2^-7 of a cell. Use the
 /// split version there.

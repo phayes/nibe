@@ -234,7 +234,7 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// derivatives. It is `0` at the origin, and close to `0` at the other lattice
 /// points, up to the rounding of the position.
 ///
-/// Requires finite `position` with every component at most 2^21 in magnitude.
+/// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///
@@ -250,7 +250,7 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// The value is the same as `simplex_noise` gives, up to rounding. The gradient
 /// is the rate of change per unit of `position`, along each axis.
 ///
-/// Requires finite `position` with every component at most 2^21 in magnitude.
+/// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///
@@ -266,7 +266,7 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// derivatives. It is `0` at the origin, and close to `0` at the other lattice
 /// points, up to the rounding of the position.
 ///
-/// Requires finite `position` with every component at most 2^21 in magnitude.
+/// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///
@@ -282,7 +282,7 @@ fn simplex_vec3f(position: vec3f, seed: u32) -> vec4f {
 /// The value is the same as `simplex_noise` gives, up to rounding. The gradient
 /// is the rate of change per unit of `position`, along each axis.
 ///
-/// Requires finite `position` with every component at most 2^21 in magnitude.
+/// Requires `position` with every component at most 2^21 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///
@@ -364,7 +364,7 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
 /// derivatives. It is `0` at the origin, and close to `0` at the other lattice
 /// points, up to the rounding of the position.
 ///
-/// Requires finite `position` with every component at most 2^20 in magnitude.
+/// Requires `position` with every component at most 2^20 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///
@@ -378,7 +378,7 @@ fn simplex_vec4f(position: vec4f, seed: u32) -> SimplexGrad_vec4f {
 ///
 /// The value is the same as `simplex_noise` gives, up to rounding.
 ///
-/// Requires finite `position` with every component at most 2^20 in magnitude.
+/// Requires `position` with every component at most 2^20 in magnitude.
 /// Detail fades far from the origin, as `f32` spacing grows: at 2^16 the
 /// position is already rounded to 2^-7 of a cell.
 ///

@@ -37,10 +37,7 @@ import nibe_gpu::math::float::stable::{
 /// Samples each component using the matching components of `bits`, `low`, and `high`.
 {%- endif %}
 ///
-/// Requires, per component:
-///
-/// - `low <= high`.
-/// - `low`, `high` and `high - low` are finite.
+/// Requires `low <= high` in each component.
 ///
 /// Results:
 ///
@@ -125,8 +122,7 @@ fn unit_exponential_{{ t.name }}(bits: {{ u.wgsl }}) -> {{ t.wgsl }} {
 /// Samples each component using the matching components of `bits` and `rate`.
 {%- endif %}
 ///
-/// Requires `rate` from 2^-122 to 2^92, which keeps every result a normal,
-/// finite `f32`.
+/// Requires a positive `rate` in each component.
 ///
 /// The mean of the distribution is `1 / rate`. Some libraries describe the
 /// distribution by this mean, calling it the scale.
@@ -162,10 +158,7 @@ public fn exponential_{{ t.name }}(bits: {{ u.wgsl }}, rate: {{ t.wgsl }}) -> {{
 /// `rate`. In a participating medium, `rate` is the extinction coefficient and
 /// `x` a distance along the ray.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -196,10 +189,7 @@ public fn exponential_pdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgsl }}) -> {
 /// within distance `x`. The probability that it travels farther, the
 /// transmittance, is `exp(-rate * x)`.
 ///
-/// Requires, per component:
-///
-/// - `x >= 0` and `rate > 0`.
-/// - `x` and `rate` at most 2^60, so that `rate * x` stays finite.
+/// Requires `x >= 0` and `rate > 0` in each component.
 ///
 /// Results:
 ///
@@ -242,7 +232,6 @@ public fn exponential_cdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgsl }}) -> {
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 ///
 /// Results:
@@ -309,7 +298,6 @@ public fn truncated_exponential_{{ t.name }}(bits: {{ u.wgsl }}, rate: {{ t.wgsl
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`. The density is zero outside that range, but
 ///   this function does not return zero there.
@@ -356,7 +344,6 @@ public fn truncated_exponential_pdf_{{ t.name }}(x: {{ t.wgsl }}, rate: {{ t.wgs
 /// Requires, per component:
 ///
 /// - `rate > 0` and `limit > 0`.
-/// - `rate` and `limit` at most 2^60, so that `rate * limit` stays finite.
 /// - `rate * limit` at least 2^-60.
 /// - `x` from `0` to `limit`.
 ///

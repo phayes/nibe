@@ -104,8 +104,7 @@ public fn quat_conjugate(q: vec4f) -> vec4f {
 ///
 /// For a unit `q`, `quat_conjugate` gives the same rotation more cheaply.
 ///
-/// Requires a squared length `dot(q, q)` from 2^-126 to 2^126, about 1.2e-38
-/// to 8.5e37. The result is within a few ULP of the exact inverse.
+/// Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 @must_use
 public fn quat_inverse(q: vec4f) -> vec4f {
     return quat_conjugate(q) / dot(q, q);

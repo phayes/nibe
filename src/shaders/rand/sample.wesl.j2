@@ -93,10 +93,6 @@ public fn triangle_weights_vec3f(u: vec2f) -> vec3f {
 /// Uses `triangle_weights_vec3f(u)` as barycentric weights, with the same range
 /// for `u` and the same corners. The point lies in the triangle up to rounding.
 ///
-/// Requires corners within the domain of `barycentric_interpolate` in
-/// `nibe_gpu::geom::barycentric`: the weighted corners and their sum must stay within
-/// the finite `f32` range.
-///
 {{ variant("triangle_point", type=t) }}
 @must_use
 public fn triangle_point_{{ t.name }}(u: vec2f, a: {{ t.wgsl }}, b: {{ t.wgsl }}, c: {{ t.wgsl }}) -> {{ t.wgsl }} {

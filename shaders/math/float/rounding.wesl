@@ -140,10 +140,9 @@ const min_normal = 1.1754943508222875e-38;
 
 /// Rounds `value` down to a multiple of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -201,10 +200,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -262,10 +260,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -323,10 +320,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -382,10 +378,9 @@ const min_normal = 1.1754943508222875e-38;
 
 /// Rounds `value` up to a multiple of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -447,10 +442,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -512,10 +506,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -577,10 +570,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-126 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -640,10 +632,9 @@ const min_normal = 1.1754943508222875e-38;
 
 /// Rounds `value` to the nearest multiple of `step`.
 ///
-/// Requires a positive `step` from 2^-102 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -712,10 +703,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-102 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -784,10 +774,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-102 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///
@@ -856,10 +845,9 @@ const min_normal = 1.1754943508222875e-38;
 ///
 /// Rounds each component using the matching component of `step`.
 ///
-/// Requires a positive `step` from 2^-102 to 2^126 inclusive, in each
-/// component. The distance from zero, `|value|`, must be at most 2^21
-/// (`2097152`) times `step`. Results beyond 2^21 steps from zero are
-/// unspecified.
+/// Requires a positive `step` in each component. The distance from zero,
+/// `|value|`, must be at most 2^21 (`2097152`) times `step`. Results beyond
+/// 2^21 steps from zero are unspecified.
 ///
 /// A `value` with magnitude below 2^-126 (a subnormal value) is treated as zero.
 ///

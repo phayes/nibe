@@ -53,7 +53,6 @@ var<workgroup> subgroup_wide_result: array<vec4<u32>, 2>;
 /// - pass the entry point's `WorkgroupContext` unchanged as `ctx`;
 /// - pass `0.0` from lanes with no data to contribute; they must still call.
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///
@@ -477,7 +476,6 @@ fn reduce_sum_u32_scratch(value: u32, ctx: WorkgroupContext, region: Allocation)
 ///
 /// Combines each component separately.
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///
@@ -1070,7 +1068,6 @@ fn reduce_sum_vec2u_scratch(value: vec2u, ctx: WorkgroupContext, region: Allocat
 ///
 /// Combines each component separately.
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///
@@ -1693,7 +1690,6 @@ fn reduce_sum_vec3u_scratch(value: vec3u, ctx: WorkgroupContext, region: Allocat
 ///
 /// Combines each component separately.
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///
@@ -12031,7 +12027,6 @@ public struct SumCount_u32 {
 /// A lane with one value passes `1u` as `count`. A lane that has already added
 /// several values passes their sum and their number.
 ///
-/// Requires finite intermediate sums.
 /// Floating-point results are order-dependent and may lose precision;
 /// no fixed error bound is promised.
 ///

@@ -10,12 +10,6 @@
 //! - `sigmoid` computes the [logistic function](https://en.wikipedia.org/wiki/Logistic_function) `1 / (1 + exp(-x))`, and
 //!   `sigmoid_derivative` its slope, without overflowing `exp` for inputs of
 //!   any size.
-//!
-//! Vector variants process each component separately.
-//!
-//! The error bounds account for the rounding allowed by WGSL's `f32` rules and
-//! hold when the implementation evaluates operations in the order written in the
-//! source.
 
 // `hypot` scales large inputs down and small inputs up before squaring them.
 // These thresholds and scale factors are exact powers of two in `f32`:
@@ -51,8 +45,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Scaling the inputs avoids overflow and loss of accuracy from squaring very
 /// large or very small values directly. Input signs do not affect the result.
 ///
-/// Requires finite inputs whose true result is at most 3.4e38, slightly below
-/// the largest `f32` value.
+/// Supports inputs beyond the default magnitude range, provided the true
+/// result is at most 3.4e38, slightly below the largest `f32` value.
 ///
 /// When each input is zero or a normal `f32`, the relative error is at most
 /// 2^-20 (about one part in a million) when the implementation evaluates the
@@ -114,8 +108,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Scaling the inputs avoids overflow and loss of accuracy from squaring very
 /// large or very small values directly. Input signs do not affect the result.
 ///
-/// Requires finite inputs whose true result is at most 3.4e38, slightly below
-/// the largest `f32` value.
+/// Supports inputs beyond the default magnitude range, provided the true
+/// result is at most 3.4e38, slightly below the largest `f32` value.
 ///
 /// When each input is zero or a normal `f32`, the relative error is at most
 /// 2^-20 (about one part in a million) when the implementation evaluates the
@@ -181,8 +175,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Scaling the inputs avoids overflow and loss of accuracy from squaring very
 /// large or very small values directly. Input signs do not affect the result.
 ///
-/// Requires finite inputs whose true result is at most 3.4e38, slightly below
-/// the largest `f32` value.
+/// Supports inputs beyond the default magnitude range, provided the true
+/// result is at most 3.4e38, slightly below the largest `f32` value.
 ///
 /// When each input is zero or a normal `f32`, the relative error is at most
 /// 2^-20 (about one part in a million) when the implementation evaluates the
@@ -248,8 +242,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Scaling the inputs avoids overflow and loss of accuracy from squaring very
 /// large or very small values directly. Input signs do not affect the result.
 ///
-/// Requires finite inputs whose true result is at most 3.4e38, slightly below
-/// the largest `f32` value.
+/// Supports inputs beyond the default magnitude range, provided the true
+/// result is at most 3.4e38, slightly below the largest `f32` value.
 ///
 /// When each input is zero or a normal `f32`, the relative error is at most
 /// 2^-20 (about one part in a million) when the implementation evaluates the

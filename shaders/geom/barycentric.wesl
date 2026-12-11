@@ -119,8 +119,6 @@ fn edge_areas(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec3f {
 /// `weights = (wa, wb, wc)` of a quantity that takes the values `a`, `b` and
 /// `c` at the triangle's corners.
 ///
-/// Requires results and intermediate products within the finite `f32` range.
-///
 /// @family barycentric_interpolate
 /// @variant type=f32
 @must_use public fn barycentric_interpolate_f32(weights: vec3f, a: f32, b: f32, c: f32) -> f32 {
@@ -132,8 +130,6 @@ fn edge_areas(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec3f {
 /// `c` at the triangle's corners.
 ///
 /// Works on each component separately.
-///
-/// Requires results and intermediate products within the finite `f32` range.
 ///
 /// @family barycentric_interpolate
 /// @variant type=vec2f
@@ -148,8 +144,6 @@ public fn barycentric_interpolate_vec2f(weights: vec3f, a: vec2f, b: vec2f, c: v
 ///
 /// Works on each component separately.
 ///
-/// Requires results and intermediate products within the finite `f32` range.
-///
 /// @family barycentric_interpolate
 /// @variant type=vec3f
 @must_use
@@ -162,8 +156,6 @@ public fn barycentric_interpolate_vec3f(weights: vec3f, a: vec3f, b: vec3f, c: v
 /// `c` at the triangle's corners.
 ///
 /// Works on each component separately.
-///
-/// Requires results and intermediate products within the finite `f32` range.
 ///
 /// @family barycentric_interpolate
 /// @variant type=vec4f

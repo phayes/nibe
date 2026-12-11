@@ -56,19 +56,8 @@ import nibe_gpu::math::complex::complex_arg;
 /// with z = 0 and a negative x has an azimuth of π or -π: a zero z may be
 /// treated as either sign.
 ///
-/// Requires components no larger than 2^63, about 9.2e18, in magnitude.
-///
 /// The radius is within a few ULP of the exact value. The polar angle stays
 /// accurate near the poles.
-///
-/// Very small coordinates lose accuracy, because squares below 2^-126 may be
-/// flushed to zero:
-///
-/// - When x and z are both below 2^-63, about 1.1e-19, in magnitude, the
-///   polar angle may be 0 or π, by the sign of y, as on the y axis. It is 0
-///   when y is also below 2^-126.
-/// - When all three components are below 2^-63 in magnitude, the radius may
-///   be 0 or inaccurate.
 ///
 /// The error of each angle is at most 4096 ULP of the angle's distance to the
 /// nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples
@@ -117,12 +106,7 @@ import nibe_gpu::math::complex::complex_arg;
 /// with z = 0 and a negative x has an azimuth of π or -π: a zero z may be
 /// treated as either sign.
 ///
-/// Requires x and z no larger than 2^63, about 9.2e18, in magnitude.
-///
 /// The radius is within a few ULP of the exact value, and the height is exact.
-/// When x and z are both below 2^-63, about 1.1e-19, in magnitude, the radius
-/// may be 0 or inaccurate, because squares below 2^-126 may be flushed to
-/// zero.
 ///
 /// The error of each angle is at most 4096 ULP of the angle's distance to the
 /// nearest multiple of π/2, the bound WGSL gives `atan`, plus a few multiples

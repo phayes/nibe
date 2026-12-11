@@ -383,7 +383,7 @@ fn fbm_sum_vec2f(
 /// - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
-/// - finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+/// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
 ///   every octave's position is within `gradient_noise`'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -446,7 +446,7 @@ public fn fbm_gradient_vec2f(
 /// - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
-/// - finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+/// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
 ///   every octave's position is within `gradient_noise`'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -529,7 +529,7 @@ fn fbm_sum_vec3f(
 /// - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
-/// - finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+/// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
 ///   every octave's position is within `gradient_noise`'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -597,7 +597,7 @@ public fn fbm_gradient_vec3f(
 /// - `rotation` to be a rotation matrix (orthonormal), so it doesn't stretch
 ///   the noise;
 /// - `lacunarity^(n - 1)` at most 2^30;
-/// - finite `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
+/// - `position` with `|position| * lacunarity^(n - 1)` below 2^30, so
 ///   every octave's position is within `gradient_noise`'s domain.
 ///
 /// Detail fades far from the origin, as `f32` spacing grows: an octave
@@ -1122,7 +1122,7 @@ public fn turbulence_gradient_split_grad_vec3f(
 /// count as 24. `gain` is the amplitude of each octave relative to the one
 /// before, from `0` to `1`. It sets the Hurst exponent `H` by
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
-/// `erosion` is the strength of the damping, from `0` to 2^90.
+/// `erosion` is the strength of the damping and must be nonnegative.
 ///
 /// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 /// where `n` is the number of octaves summed, so every octave's cells stay in
@@ -1187,7 +1187,7 @@ public fn eroded_gradient_split_vec2f(
 /// count as 24. `gain` is the amplitude of each octave relative to the one
 /// before, from `0` to `1`. It sets the Hurst exponent `H` by
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
-/// `erosion` is the strength of the damping, from `0` to 2^90.
+/// `erosion` is the strength of the damping and must be nonnegative.
 ///
 /// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
 /// where `n` is the number of octaves summed, so every octave's cells stay in
@@ -1269,8 +1269,7 @@ public fn eroded_gradient_split_grad_vec2f(
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 ///
 /// Requires, where `n` is the number of octaves summed:
-/// - finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-///   2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
 ///   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1320,8 +1319,7 @@ public fn warp_gradient_split_vec2f(
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 ///
 /// Requires, where `n` is the number of octaves summed:
-/// - finite `offset_x`, `offset_y` and `strength`, with `|strength|` at most
-///   2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, and by up to `|strength| + 1`, still from `-2^(31 - n)`
 ///   to `2^(31 - n) - 1`, so every sample is within `fbm_gradient_split`'s
@@ -1373,8 +1371,7 @@ public fn warp_gradient_split_grad_vec2f(
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 ///
 /// Requires, where `n` is the number of octaves summed:
-/// - finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
-///   `|strength|` at most 2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
 ///   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
@@ -1426,8 +1423,7 @@ public fn warp_gradient_split_vec3f(
 /// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
 ///
 /// Requires, where `n` is the number of octaves summed:
-/// - finite `offset_x`, `offset_y`, `offset_z` and `strength`, with
-///   `|strength|` at most 2^20;
+/// - `|strength|` at most 2^20;
 /// - every `p.cell` component, moved by up to `|offset_x| + 1`, by up to
 ///   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
 ///   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every

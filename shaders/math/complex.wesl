@@ -8,11 +8,8 @@
 //! multiplies every column by one complex number, and `complex_dot` is the
 //! [Hermitian inner product](https://en.wikipedia.org/wiki/Sesquilinear_form) of two such matrices.
 //!
-//! Plain arithmetic already covers addition, subtraction, negation and scaling
-//! by a real number, for `vec2f` and for matrices. Beware that `a * b` on two
-//! `vec2f` values multiplies component by component, and on two matrices is a
-//! real matrix product; use `complex_mul` for complex products. `dot(z, z)` is
-//! |z|².
+//!  Beware that `a * b` on two `vec2f` values multiplies component by component, and on two matrices is a
+//! real matrix product; use `complex_mul` for complex products. `dot(z, z)` is |z|².
 //!
 //! Angles are in [radians](https://en.wikipedia.org/wiki/Radian). `complex_arg` returns an angle from -π to π, and
 //! `complex_log`, `complex_sqrt` and `complex_pow` return [principal values](https://en.wikipedia.org/wiki/Principal_value), with
@@ -552,7 +549,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 }
 
 /// Returns the argument of `z`, its angle from the positive real axis, in
-/// radians from -π to π. Returns 0 for zero.
+/// radians from -π to π.
 ///
 /// A negative real `z` returns π or -π: an imaginary part of zero may be
 /// treated as either sign.
@@ -560,11 +557,6 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// The error is at most 4096 ULP of the angle between `z` and the nearest axis
 /// (at most π/4), which is the bound WGSL gives `atan`, plus a few multiples of
 /// 2^-24 radians. That is at most about 2.5e-4 radians.
-///
-/// Known issue: on Metal through wgpu, shaders are compiled with fast math
-/// enabled. The compiler may fuse or reorder the arithmetic, so the documented
-/// accuracy is not guaranteed. See
-/// [known issues](../known_issues.md#fast-math-on-metal).
 @must_use public fn complex_arg(z: vec2f) -> f32 {
     // Reduce to `atan` of a ratio in [0, 1]. WGSL bounds the accuracy of `atan`
     // for every input.
