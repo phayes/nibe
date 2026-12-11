@@ -34,7 +34,6 @@
 //! ```
 
 import nibe_gpu::math::consts::{frac_1_sqrt_2, pi};
-import nibe_gpu::math::float::sign::copysign_f32;
 import nibe_gpu::math::float::stable::{hypot_f32, hypot_vec2f, hypot_vec3f, hypot_vec4f, log1p_f32};
 import nibe_gpu::math::integer::division::div_floor_u32;
 
@@ -677,9 +676,8 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// Returns the principal square root of `z`, the root whose real part is not
 /// negative. Returns zero for zero.
 ///
-/// On the negative real axis the result is ±i·sqrt(|z.x|): an imaginary part
-/// of zero may be treated as either sign, which picks the side of the branch
-/// cut.
+/// On the negative real axis the result is +i·sqrt(|z.x|), for either sign of
+/// a zero imaginary part.
 ///
 /// Each component of the result is within a relative error of about 2^-19 of
 /// the magnitude of the result.
@@ -696,8 +694,8 @@ const max_divisor = 85070591730234615865843651857942052864.0;
     let other = abs(z.y) / (2.0 * max(t, min_normal));
 
     // The imaginary part takes the sign of `z.y`.
-    let right_half = vec2f(t, copysign_f32(other, z.y));
-    let left_half = vec2f(other, copysign_f32(t, z.y));
+    let right_half = vec2f(t, select(other, -other, z.y < 0.0));
+    let left_half = vec2f(other, select(t, -t, z.y < 0.0));
     let root = select(right_half, left_half, z.x < 0.0);
     return select(root, vec2f(0.0), t == 0.0);
 }
