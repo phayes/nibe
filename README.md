@@ -46,6 +46,14 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
  - [niffer](https://github.com/phayes/niffer) - WESL GPU testing framework
  - [workgroup](https://github.com/phayes/workgroup) - Small foundational WESL package that helps downstream shader libraries and applications coordinate shared workgroup configuration and memory
 
+## AI Use
+
+Nibe makes heavy use of agentic-coding, but aims to avoid the pitfalls of "vibe-coding". We're still in the process of discovering the right balance between agent-led implementation, human-led architectural design, rigorous code review, and good software engineering practices. Regardless of the methods, the end-goal remains an extremely well-engineered, well-tested, robust, pleasent-to-use WESL package with good APIs and solid documentation. We expect to make mistakes and revise our approach here as part of this discovery process - please bear with us in this learning process.
+
+A 1.0 version will not be released until we are totally satisfied with the quality of this project.
+
+Contributors should be open and honest about any AI use, and work with us constructively on finding the right balance on AI / human coding workflows.
+
 ## Library Structure
 
 | Domain | Description | Status | Review |
@@ -138,12 +146,3 @@ Nibe is under active development, with the following broad priorities (see the [
 1. **Expand foundational functionality.** Complete library development for simple functions. Parallelism will only include workgroup and subgroup parallelism.
 2. **Better Memory Management.** Allow users to bring their own buffers (BYOB). Functions that take buffer pointers already exist; they need a compiler with WGSL's [`unrestricted_pointer_parameters`](https://github.com/gfx-rs/wgpu/issues/5158), which released Naga does not support yet.
 3. **Introduce kernel-level parallelism.** Extend Nibe beyond individual workgroups to device-wide algorithms and coordinated execution across compute dispatches.
-
-## AI Usage Policy
-AI use is allowed for the following:
-
- - Code exploration and understanding
- - Generating tests
- - Creating normal code / function blocks as long as the code is then reviewed by a human.
-
-**AI Usage / Status Disclosure:** Currently nibe library code is only about 40% human reviewed and vetted at this point. Much more attention has been put on API surfaces, common types, and interactions between components than the underlying function body code. We are working through a review backlock to bring the project up to it's own AI policy standard. 
