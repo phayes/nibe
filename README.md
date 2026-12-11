@@ -59,7 +59,6 @@ Contributors should be open and honest about any AI use, and work with us constr
 | Domain | Description | Status |
 | --- | --- | :---: |
 | Animation | Easing, spring dynamics, spline interpolation, and skinning. |  |
-| Atomic | Atomic operations, compare-and-exchange utilities, and synchronization patterns. |  |
 | [Bits](https://phayes.github.io/nibe/lib/bits.html) | Bit fields, masks, packing, powers of two and alignment, 32- and 64-bit interleaving, float classification and comparison, ordered float encoding, and ULP stepping. | ✅ |
 | [Collections](https://phayes.github.io/nibe/lib/collections.html) | Workgroup and device bitsets, hash maps, and ID counters; hash sets, queues, and sparse arrays; CSR structures; hash-table probing; and binary search over sorted keys. | 🚧 |
 | [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans and reductions, votes, broadcasts, k-ary search, range allocation and compaction, histograms, and sorting. | ✅ |

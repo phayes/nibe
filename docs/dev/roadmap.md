@@ -262,8 +262,8 @@ C. **Policy for caller-owned storage.** MOPMesh's buffer helpers (the hash map
    math, the value transform inside a compare-and-exchange loop) work with any
    compiler; the caller declares its own buffer and does the loads, stores and
    atomics. Functions that take a storage pointer and do the loads, stores and
-   atomics themselves (for example a complete hash-map insert or float atomic
-   add) are built on those helpers and sit beside them with no flag or gate.
+   atomics themselves (for example a complete hash-map insert) are built on
+   those helpers and sit beside them with no flag or gate.
    They need WGSL's `unrestricted_pointer_parameters`; a compiler without it,
    such as released Naga, rejects a shader that calls one. See E.
 
@@ -288,7 +288,7 @@ D. **Convention for device-wide algorithms.** Radix sort and multi-block scan
    MOPMesh needs this for its device tier (partitioning large meshes), after
    its workgroup tier.
 
-E. **Storage-pointer collections and atomics** (need
+E. **Storage-pointer collections** (need
    `unrestricted_pointer_parameters`; built on the value-level helpers of C).
    From MOPMesh's `patch_map.wesl` and its growth phase.
 
@@ -330,8 +330,6 @@ E. **Storage-pointer collections and atomics** (need
    - [ ] Bitset follow-ups: claiming several bits of one word with one
      `atomicOr`, a claim batched across a subgroup, deferred release for hot
      words, and summary levels for large, nearly full bitsets.
-   - [ ] The `atomic` module's compare-and-exchange loop and float atomics
-     (Phase 2 below).
 
 F. **Sorting rows longer than the workgroup.** Done: `sort_segment_u32` in
    `collectives::sort` sorts a segment of a storage buffer of any length
@@ -478,13 +476,6 @@ mesh-specific and stay in MOPMesh.
 
     Remaining:
 
-    - atomic — Compare-and-exchange utilities, atomic floating-point operations
-      implemented through integer atomics, and synchronization contracts.
-      Planned with MOPMesh adoption E. The compare-and-exchange loops written
-      so far live with their users: `collections::device::hash_map`, and
-      `collections::device::id_counter` for MOPMesh's ID allocation. Float atomics stay deferred: `centroid_bounds` uses plain
-      `atomicMin` and `atomicMax` on `encode_ordered` bits, and vertex normals
-      are gathered without atomics.
     - Device-wide radix sort (MOPMesh `radix_sort.wesl`) needs MOPMesh
       adoption D. It spans several dispatches, so it is not a workgroup
       collective; choose its module when it is designed.
@@ -746,9 +737,6 @@ mesh-specific and stay in MOPMesh.
     **collectives —** Workgroup reductions, scans, votes, broadcasts,
     histograms, compaction and sorting, including `exclusive_scan`,
     `reduce_min` and `reduce_max`.
-
-    **atomic —** Atomic utilities, compare-and-exchange patterns and ordered
-    float encodings.
 
     **collections —** Bitsets, hash maps, queues, sparse arrays and CSR
     structures.
