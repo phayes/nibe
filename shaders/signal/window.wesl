@@ -123,7 +123,7 @@ const flat_top_u4 = (128.0 * 6947368.0) / 1000000000.0;
 
 // The Lanczos window is `sinc(x) = sin(πx) / (πx)` with `x = 2p - 1`. It is
 // evaluated as `(1 - x²) P(x²)`, which is exactly zero at the ends. `P` has
-// the coefficients `b_n`, the partial sums of the Taylor series of `sinc`,
+// the coefficients `b_n`, the partial sums of the Maclaurin series of `sinc`,
 // whose terms are `(-1)^j π^(2j) / (2j + 1)!`. Truncating after `b_7`
 // changes the result by less than 1e-9.
 const pi_squared = pi * pi;
@@ -492,7 +492,8 @@ const lanczos_b7 = lanczos_b6
     let x = 2.0 * q - 1.0;
     let x2 = x * x;
 
-    // `P(x²)` by Horner's rule.
+    // Evaluate the degree-7 `P(x²)` from the factored `sinc` Maclaurin
+    // series using Horner's method in `x2`.
     var p = f32(lanczos_b7);
     p = lanczos_b6 + x2 * p;
     p = lanczos_b5 + x2 * p;
@@ -876,7 +877,8 @@ const lanczos_b7 = lanczos_b6
     let x = 2.0 * q - 1.0;
     let x2 = x * x;
 
-    // `P(x²)` by Horner's rule.
+    // Evaluate the degree-7 `P(x²)` from the factored `sinc` Maclaurin
+    // series using Horner's method in `x2`.
     var p = vec2f(lanczos_b7);
     p = lanczos_b6 + x2 * p;
     p = lanczos_b5 + x2 * p;
@@ -1260,7 +1262,8 @@ const lanczos_b7 = lanczos_b6
     let x = 2.0 * q - 1.0;
     let x2 = x * x;
 
-    // `P(x²)` by Horner's rule.
+    // Evaluate the degree-7 `P(x²)` from the factored `sinc` Maclaurin
+    // series using Horner's method in `x2`.
     var p = vec3f(lanczos_b7);
     p = lanczos_b6 + x2 * p;
     p = lanczos_b5 + x2 * p;
@@ -1644,7 +1647,8 @@ const lanczos_b7 = lanczos_b6
     let x = 2.0 * q - 1.0;
     let x2 = x * x;
 
-    // `P(x²)` by Horner's rule.
+    // Evaluate the degree-7 `P(x²)` from the factored `sinc` Maclaurin
+    // series using Horner's method in `x2`.
     var p = vec4f(lanczos_b7);
     p = lanczos_b6 + x2 * p;
     p = lanczos_b5 + x2 * p;

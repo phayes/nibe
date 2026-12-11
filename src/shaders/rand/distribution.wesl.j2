@@ -104,6 +104,8 @@ fn unit_exponential_{{ t.name }}(bits: {{ u.wgsl }}) -> {{ t.wgsl }} {
     let p = ({{ t.wgsl }}(bits) + 0.5) * 2.3283064365386963e-10;
     let s = p / (2.0 - p);
     let s2 = s * s;
+    // Degree-13 Maclaurin approximation of `atanh(s)`:
+    // `s + s^3 / 3 + ... + s^13 / 13`, with the tail in Horner form in `s2`.
     let tail = 1.0 / 3.0 + s2 * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
     let series = 2.0 * s * (1.0 + s2 * tail);
 

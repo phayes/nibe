@@ -322,7 +322,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// @family log1p
 /// @variant type=f32
 @must_use public fn log1p_f32(x: f32) -> f32 {
-    // Near zero, approximate the logarithm with a sum of powers of `s`.
+    // Use `log(1 + near) = 2 * atanh(s)` with `s = near / (2 + near)`.
     // Clamp this calculation's input to keep it finite even for components
     // whose final result comes from the direct formula.
     let near = clamp(x, f32(-0.5), f32(1.25));
@@ -330,7 +330,9 @@ const sigmoid_exp_cap: f32 = 87.0;
     let s = near / denominator;
     let z = s * s;
 
-    // `tail` collects the higher powers that refine the approximation.
+    // Degree-15 Maclaurin approximation of `2 * atanh(s)`:
+    // `2 * s + 2 * s^3 / 3 + ... + 2 * s^15 / 15`.
+    // Evaluate the tail by Horner's method in `z = s * s`.
     let tail_poly = 2.0 / 3.0
         + z
         * (2.0 / 5.0
@@ -381,7 +383,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// @family log1p
 /// @variant type=vec2f
 @must_use public fn log1p_vec2f(x: vec2f) -> vec2f {
-    // Near zero, approximate the logarithm with a sum of powers of `s`.
+    // Use `log(1 + near) = 2 * atanh(s)` with `s = near / (2 + near)`.
     // Clamp this calculation's input to keep it finite even for components
     // whose final result comes from the direct formula.
     let near = clamp(x, vec2f(-0.5), vec2f(1.25));
@@ -389,7 +391,9 @@ const sigmoid_exp_cap: f32 = 87.0;
     let s = near / denominator;
     let z = s * s;
 
-    // `tail` collects the higher powers that refine the approximation.
+    // Degree-15 Maclaurin approximation of `2 * atanh(s)`:
+    // `2 * s + 2 * s^3 / 3 + ... + 2 * s^15 / 15`.
+    // Evaluate the tail by Horner's method in `z = s * s`.
     let tail_poly = 2.0 / 3.0
         + z
         * (2.0 / 5.0
@@ -440,7 +444,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// @family log1p
 /// @variant type=vec3f
 @must_use public fn log1p_vec3f(x: vec3f) -> vec3f {
-    // Near zero, approximate the logarithm with a sum of powers of `s`.
+    // Use `log(1 + near) = 2 * atanh(s)` with `s = near / (2 + near)`.
     // Clamp this calculation's input to keep it finite even for components
     // whose final result comes from the direct formula.
     let near = clamp(x, vec3f(-0.5), vec3f(1.25));
@@ -448,7 +452,9 @@ const sigmoid_exp_cap: f32 = 87.0;
     let s = near / denominator;
     let z = s * s;
 
-    // `tail` collects the higher powers that refine the approximation.
+    // Degree-15 Maclaurin approximation of `2 * atanh(s)`:
+    // `2 * s + 2 * s^3 / 3 + ... + 2 * s^15 / 15`.
+    // Evaluate the tail by Horner's method in `z = s * s`.
     let tail_poly = 2.0 / 3.0
         + z
         * (2.0 / 5.0
@@ -499,7 +505,7 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// @family log1p
 /// @variant type=vec4f
 @must_use public fn log1p_vec4f(x: vec4f) -> vec4f {
-    // Near zero, approximate the logarithm with a sum of powers of `s`.
+    // Use `log(1 + near) = 2 * atanh(s)` with `s = near / (2 + near)`.
     // Clamp this calculation's input to keep it finite even for components
     // whose final result comes from the direct formula.
     let near = clamp(x, vec4f(-0.5), vec4f(1.25));
@@ -507,7 +513,9 @@ const sigmoid_exp_cap: f32 = 87.0;
     let s = near / denominator;
     let z = s * s;
 
-    // `tail` collects the higher powers that refine the approximation.
+    // Degree-15 Maclaurin approximation of `2 * atanh(s)`:
+    // `2 * s + 2 * s^3 / 3 + ... + 2 * s^15 / 15`.
+    // Evaluate the tail by Horner's method in `z = s * s`.
     let tail_poly = 2.0 / 3.0
         + z
         * (2.0 / 5.0
@@ -540,7 +548,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
 ///
-/// Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+/// Requires `x <= 41` to keep `exp(x)` within the
+/// [supported numerical range](../known_issues.md#floating-point-behavior).
 ///
 /// For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 /// 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -563,8 +572,10 @@ const sigmoid_exp_cap: f32 = 87.0;
     // whose final result comes from the direct formula.
     let near = clamp(x, f32(-0.5), f32(0.5));
 
-    // Add the higher-power terms as a correction to `near`, preserving
-    // accuracy when the correction is much smaller than the input.
+    // Degree-9 Maclaurin approximation of `expm1`, with the x²-and-higher
+    // terms factored out and evaluated using Horner's method.
+    // Add them as a correction to `near`, preserving accuracy when the
+    // correction is much smaller than the input.
     let tail_poly = 1.0 / 2.0
         + near
         * (1.0 / 6.0
@@ -596,7 +607,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
 ///
-/// Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+/// Requires `x <= 41` to keep `exp(x)` within the
+/// [supported numerical range](../known_issues.md#floating-point-behavior).
 ///
 /// For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 /// 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -619,8 +631,10 @@ const sigmoid_exp_cap: f32 = 87.0;
     // whose final result comes from the direct formula.
     let near = clamp(x, vec2f(-0.5), vec2f(0.5));
 
-    // Add the higher-power terms as a correction to `near`, preserving
-    // accuracy when the correction is much smaller than the input.
+    // Degree-9 Maclaurin approximation of `expm1`, with the x²-and-higher
+    // terms factored out and evaluated using Horner's method.
+    // Add them as a correction to `near`, preserving accuracy when the
+    // correction is much smaller than the input.
     let tail_poly = 1.0 / 2.0
         + near
         * (1.0 / 6.0
@@ -652,7 +666,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
 ///
-/// Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+/// Requires `x <= 41` to keep `exp(x)` within the
+/// [supported numerical range](../known_issues.md#floating-point-behavior).
 ///
 /// For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 /// 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -675,8 +690,10 @@ const sigmoid_exp_cap: f32 = 87.0;
     // whose final result comes from the direct formula.
     let near = clamp(x, vec3f(-0.5), vec3f(0.5));
 
-    // Add the higher-power terms as a correction to `near`, preserving
-    // accuracy when the correction is much smaller than the input.
+    // Degree-9 Maclaurin approximation of `expm1`, with the x²-and-higher
+    // terms factored out and evaluated using Horner's method.
+    // Add them as a correction to `near`, preserving accuracy when the
+    // correction is much smaller than the input.
     let tail_poly = 1.0 / 2.0
         + near
         * (1.0 / 6.0
@@ -708,7 +725,8 @@ const sigmoid_exp_cap: f32 = 87.0;
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
 ///
-/// Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+/// Requires `x <= 41` to keep `exp(x)` within the
+/// [supported numerical range](../known_issues.md#floating-point-behavior).
 ///
 /// For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 /// 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -731,8 +749,10 @@ const sigmoid_exp_cap: f32 = 87.0;
     // whose final result comes from the direct formula.
     let near = clamp(x, vec4f(-0.5), vec4f(0.5));
 
-    // Add the higher-power terms as a correction to `near`, preserving
-    // accuracy when the correction is much smaller than the input.
+    // Degree-9 Maclaurin approximation of `expm1`, with the x²-and-higher
+    // terms factored out and evaluated using Horner's method.
+    // Add them as a correction to `near`, preserving accuracy when the
+    // correction is much smaller than the input.
     let tail_poly = 1.0 / 2.0
         + near
         * (1.0 / 6.0

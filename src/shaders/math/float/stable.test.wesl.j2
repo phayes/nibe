@@ -156,6 +156,8 @@ fn test_log1p_zero_f32() -> f32 {
 // Scalar `expm1` cases with `|x| > 0.5`, using the same fields as above.
 // The accepted range allows the documented absolute error:
 // `3 + 2 * |x|` ULP of `exp(x)` plus one ULP of the result.
+// The largest-supported case uses the greatest `f32` at most 41.5888; its
+// entire accepted result range stays below 2^60.
 {% set expm1_direct_cases = {
     "outside_upper_switch": ["f32_from_bits(0x3f000001u)", "0x3f261292u", "0x3f2612a3u", "0.648721369"],
     "outside_lower_switch": ["f32_from_bits(0xbf000001u)", "0xbec974c9u", "0xbec974dau", "-0.393469376"],
@@ -165,8 +167,8 @@ fn test_log1p_zero_f32() -> f32 {
     "negative_one": ["-1.0", "0xbf21d2a4u", "0xbf21d2aau", "-0.632120559"],
     "three": ["3.0", "0x4198af24u", "0x4198af37u", "19.0855369"],
     "negative_ten": ["-10.0", "0xbf7ffd06u", "0xbf7ffd07u", "-0.9999546"],
-    "eighty": ["80.0", "0x792abb2au", "0x792abc71u", "5.54062238e34"],
-    "largest_supported": ["88.0", "0x7ef88203u", "0x7ef8836au", "1.65163625e38"],
+    "forty": ["40.0", "0x5c511016u", "0x5c5110bdu", "2.35385266837e+17"],
+    "largest_supported": ["f32_from_bits(0x42265aeeu)", "0x5d7ffd8bu", "0x5d7ffe39u", "1.15288425357e+18"],
 } %}
 {% for cases in [expm1_series_cases, expm1_direct_cases] %}
 {% for name, c in cases | items %}

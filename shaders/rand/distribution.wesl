@@ -180,6 +180,8 @@ fn unit_exponential_f32(bits: u32) -> f32 {
     let p = (f32(bits) + 0.5) * 2.3283064365386963e-10;
     let s = p / (2.0 - p);
     let s2 = s * s;
+    // Degree-13 Maclaurin approximation of `atanh(s)`:
+    // `s + s^3 / 3 + ... + s^13 / 13`, with the tail in Horner form in `s2`.
     let tail = 1.0 / 3.0
         + s2
         * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
@@ -433,6 +435,8 @@ fn unit_exponential_vec2f(bits: vec2u) -> vec2f {
     let p = (vec2f(bits) + 0.5) * 2.3283064365386963e-10;
     let s = p / (2.0 - p);
     let s2 = s * s;
+    // Degree-13 Maclaurin approximation of `atanh(s)`:
+    // `s + s^3 / 3 + ... + s^13 / 13`, with the tail in Horner form in `s2`.
     let tail = 1.0 / 3.0
         + s2
         * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
@@ -701,6 +705,8 @@ fn unit_exponential_vec3f(bits: vec3u) -> vec3f {
     let p = (vec3f(bits) + 0.5) * 2.3283064365386963e-10;
     let s = p / (2.0 - p);
     let s2 = s * s;
+    // Degree-13 Maclaurin approximation of `atanh(s)`:
+    // `s + s^3 / 3 + ... + s^13 / 13`, with the tail in Horner form in `s2`.
     let tail = 1.0 / 3.0
         + s2
         * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));
@@ -969,6 +975,8 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
     let p = (vec4f(bits) + 0.5) * 2.3283064365386963e-10;
     let s = p / (2.0 - p);
     let s2 = s * s;
+    // Degree-13 Maclaurin approximation of `atanh(s)`:
+    // `s + s^3 / 3 + ... + s^13 / 13`, with the tail in Horner form in `s2`.
     let tail = 1.0 / 3.0
         + s2
         * (1.0 / 5.0 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0 + s2 * (1.0 / 11.0 + s2 * (1.0 / 13.0)))));

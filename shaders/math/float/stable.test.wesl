@@ -381,6 +381,8 @@ fn test_log1p_zero_f32() -> f32 {
 // Scalar `expm1` cases with `|x| > 0.5`, using the same fields as above.
 // The accepted range allows the documented absolute error:
 // `3 + 2 * |x|` ULP of `exp(x)` plus one ULP of the result.
+// The largest-supported case uses the greatest `f32` at most 41.5888; its
+// entire accepted result range stays below 2^60.
 
 // True value: 4.76837329e-7.
 @expects(true)
@@ -508,16 +510,16 @@ fn test_expm1_below_lower_switch_f32() -> bool {
     return bits_within(expm1_f32(-0.75), 0xbf0712fau, 0xbf0712ffu);
 }
 
-// True value: 5.54062238e34.
+// True value: 2.35385266837e+17.
 @expects(true)
-fn test_expm1_eighty_f32() -> bool {
-    return bits_within(expm1_f32(80.0), 0x792abb2au, 0x792abc71u);
+fn test_expm1_forty_f32() -> bool {
+    return bits_within(expm1_f32(40.0), 0x5c511016u, 0x5c5110bdu);
 }
 
-// True value: 1.65163625e38.
+// True value: 1.15288425357e+18.
 @expects(true)
 fn test_expm1_largest_supported_f32() -> bool {
-    return bits_within(expm1_f32(88.0), 0x7ef88203u, 0x7ef8836au);
+    return bits_within(expm1_f32(f32_from_bits(0x42265aeeu)), 0x5d7ffd8bu, 0x5d7ffe39u);
 }
 
 // True value: -0.632120559.

@@ -19,7 +19,7 @@ samples drawn here.
 
 ### exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L220" title="View the first implementation of exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L222" title="View the first implementation of exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`: the waiting time
 until an event that happens at `rate` events per unit of time.
@@ -49,7 +49,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L220" title="View exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L222" title="View exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -62,7 +62,7 @@ public fn exponential_f32(bits: u32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L475" title="View exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L479" title="View exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -77,7 +77,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L743" title="View exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L749" title="View exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -92,7 +92,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1011" title="View exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1019" title="View exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -107,7 +107,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 ### exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L277" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L279" title="View the first implementation of exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function of the exponential
 distribution at `x`: the probability that a value drawn with `exponential`
@@ -140,7 +140,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L277" title="View exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L279" title="View exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -153,7 +153,7 @@ public fn exponential_cdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L536" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L540" title="View exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -168,7 +168,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L804" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L810" title="View exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -183,7 +183,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1072" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1080" title="View exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -198,7 +198,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 ### exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L246" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L248" title="View the first implementation of exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density of the exponential distribution at `x`,
 which is $`\mathit{rate} \cdot e^{-\mathit{rate} \cdot x}`$.
@@ -226,7 +226,7 @@ Results:
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L246" title="View exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L248" title="View exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -239,7 +239,7 @@ public fn exponential_pdf_f32(x: f32, rate: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L503" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L507" title="View exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -254,7 +254,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L771" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L777" title="View exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -269,7 +269,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1039" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1047" title="View exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -318,7 +318,7 @@ public fn normal_pair_vec2f(bits: vec2u) -> vec2f
 
 ### truncated_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L323" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L325" title="View the first implementation of truncated_exponential on GitHub">Source</a></p>
 
 Returns an exponentially distributed value chosen by `bits`, limited to
 the range from `0` to `limit`: the waiting time until an event that happens
@@ -366,7 +366,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L323" title="View truncated_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L325" title="View truncated_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -379,7 +379,7 @@ public fn truncated_exponential_f32(bits: u32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L585" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L589" title="View truncated_exponential_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -395,7 +395,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L853" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L859" title="View truncated_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -411,7 +411,7 @@ and `limit`.
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1121" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1129" title="View truncated_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -427,7 +427,7 @@ and `limit`.
 
 ### truncated_exponential_cdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L418" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L420" title="View the first implementation of truncated_exponential_cdf on GitHub">Source</a></p>
 
 Returns the cumulative distribution function at `x` of the values
 `truncated_exponential` returns for the same `rate` and `limit`: the
@@ -464,7 +464,7 @@ their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L418" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L420" title="View truncated_exponential_cdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -477,7 +477,7 @@ public fn truncated_exponential_cdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L686" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L690" title="View truncated_exponential_cdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -493,7 +493,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L954" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L960" title="View truncated_exponential_cdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -509,7 +509,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1222" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1230" title="View truncated_exponential_cdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -525,7 +525,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 ### truncated_exponential_pdf
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L382" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L384" title="View the first implementation of truncated_exponential_pdf on GitHub">Source</a></p>
 
 Returns the probability density at `x` of the values `truncated_exponential`
 returns for the same `rate` and `limit`, which is
@@ -563,7 +563,7 @@ of their digits. See
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L382" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L384" title="View truncated_exponential_pdf_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -576,7 +576,7 @@ public fn truncated_exponential_pdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L647" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L651" title="View truncated_exponential_pdf_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -592,7 +592,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L915" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L921" title="View truncated_exponential_pdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -608,7 +608,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1183" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1191" title="View truncated_exponential_pdf_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

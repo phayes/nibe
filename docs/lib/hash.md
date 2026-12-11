@@ -344,7 +344,7 @@ public fn hash_combine_xor_u32(seed: u32, value: u32) -> u32
 
 ### jump_slot
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L402" title="View the first implementation of jump_slot on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L404" title="View the first implementation of jump_slot on GitHub">Source</a></p>
 
 Returns the slot chosen for `key` from `0` through `slot_count - 1`, using
 a jump consistent hash. A `slot_count` of `0` or `1` returns `0`. Every
@@ -382,7 +382,7 @@ values returns the same slots.
 
 #### `nibe_gpu::hash::integer::jump_slot_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L402" title="View jump_slot_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L404" title="View jump_slot_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -583,7 +583,7 @@ public fn rendezvous_slot_u32(key: u32, slot_count: u32) -> u32
 
 ### weighted_rendezvous_score
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L366" title="View the first implementation of weighted_rendezvous_score on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L368" title="View the first implementation of weighted_rendezvous_score on GitHub">Source</a></p>
 
 Returns a repeatable score for assigning `key` to `slot` when slots have
 different weights. Score each slot and choose the one with the highest
@@ -626,7 +626,7 @@ example, comparing these scores and breaking ties as above. Use
 
 #### `nibe_gpu::hash::integer::weighted_rendezvous_score_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L366" title="View weighted_rendezvous_score_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L368" title="View weighted_rendezvous_score_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

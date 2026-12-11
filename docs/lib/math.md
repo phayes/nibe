@@ -2318,14 +2318,15 @@ Accurate alternatives to common floating-point formulas.
 
 ### expm1
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L560" title="View the first implementation of expm1 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L569" title="View the first implementation of expm1 on GitHub">Source</a></p>
 
 Returns `exp(x) - 1`.
 
 Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 `1` can leave a result dominated by rounding error.
 
-Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+Requires `x <= 41` to keep `exp(x)` within the
+[supported numerical range](../known_issues.md#floating-point-behavior).
 
 For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -2346,7 +2347,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::stable::expm1_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L560" title="View expm1_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L569" title="View expm1_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2359,7 +2360,7 @@ public fn expm1_f32(x: f32) -> f32
 
 #### `nibe_gpu::math::float::stable::expm1_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L616" title="View expm1_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L628" title="View expm1_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2374,7 +2375,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::expm1_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L672" title="View expm1_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L687" title="View expm1_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2389,7 +2390,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::expm1_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L728" title="View expm1_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L746" title="View expm1_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2536,7 +2537,7 @@ public fn log1p_f32(x: f32) -> f32
 
 #### `nibe_gpu::math::float::stable::log1p_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L383" title="View log1p_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L385" title="View log1p_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2551,7 +2552,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::log1p_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L442" title="View log1p_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L446" title="View log1p_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2566,7 +2567,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::log1p_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L501" title="View log1p_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L507" title="View log1p_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2581,7 +2582,7 @@ Works on each component separately.
 
 ### sigmoid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L778" title="View the first implementation of sigmoid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L798" title="View the first implementation of sigmoid on GitHub">Source</a></p>
 
 Returns the logistic sigmoid `1 / (1 + exp(-x))`, which rises smoothly
 from `0` toward `1` and passes through `0.5` at zero.
@@ -2605,7 +2606,7 @@ evaluates the operations in the order written in the source:
 
 #### `nibe_gpu::math::float::stable::sigmoid_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L778" title="View sigmoid_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L798" title="View sigmoid_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2618,7 +2619,7 @@ public fn sigmoid_f32(x: f32) -> f32
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L810" title="View sigmoid_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L830" title="View sigmoid_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2633,7 +2634,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L842" title="View sigmoid_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L862" title="View sigmoid_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2648,7 +2649,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L874" title="View sigmoid_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L894" title="View sigmoid_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2663,7 +2664,7 @@ Works on each component separately.
 
 ### sigmoid_derivative
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L905" title="View the first implementation of sigmoid_derivative on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L925" title="View the first implementation of sigmoid_derivative on GitHub">Source</a></p>
 
 Returns the slope of `sigmoid` at `x`, equal to
 `sigmoid(x) * (1 - sigmoid(x))`. It peaks at `0.25` when `x` is zero and
@@ -2688,7 +2689,7 @@ evaluates the operations in the order written in the source:
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L905" title="View sigmoid_derivative_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L925" title="View sigmoid_derivative_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2701,7 +2702,7 @@ public fn sigmoid_derivative_f32(x: f32) -> f32
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L935" title="View sigmoid_derivative_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L955" title="View sigmoid_derivative_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2716,7 +2717,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L965" title="View sigmoid_derivative_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L985" title="View sigmoid_derivative_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2731,7 +2732,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L995" title="View sigmoid_derivative_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L1015" title="View sigmoid_derivative_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -126,7 +126,7 @@ public fn hypot_{{ t.name }}(x: {{ t.wgsl }}, y: {{ t.wgsl }}) -> {{ t.wgsl }} {
 {{ variant("log1p", type=t) }}
 @must_use
 public fn log1p_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    // Near zero, approximate the logarithm with a sum of powers of `s`.
+    // Use `log(1 + near) = 2 * atanh(s)` with `s = near / (2 + near)`.
     // Clamp this calculation's input to keep it finite even for components
     // whose final result comes from the direct formula.
     let near = clamp(x, {{ t.wgsl }}(-0.5), {{ t.wgsl }}(1.25));
@@ -134,7 +134,9 @@ public fn log1p_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
     let s = near / denominator;
     let z = s * s;
 
-    // `tail` collects the higher powers that refine the approximation.
+    // Degree-15 Maclaurin approximation of `2 * atanh(s)`:
+    // `2 * s + 2 * s^3 / 3 + ... + 2 * s^15 / 15`.
+    // Evaluate the tail by Horner's method in `z = s * s`.
     let tail_poly = 2.0 / 3.0 + z * (2.0 / 5.0 + z * (2.0 / 7.0 + z * (2.0 / 9.0 + z * (2.0 / 11.0 + z * (2.0 / 13.0 + z * (2.0 / 15.0))))));
     let tail = z * tail_poly;
 
@@ -168,7 +170,8 @@ public fn log1p_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// Preserves accuracy near zero, where `exp(x)` is close to `1` and subtracting
 /// `1` can leave a result dominated by rounding error.
 ///
-/// Requires `x <= 88` to keep `exp(x)` within the finite `f32` range.
+/// Requires `x <= 41` to keep `exp(x)` within the
+/// [supported numerical range](../known_issues.md#floating-point-behavior).
 ///
 /// For normal `x` with `|x| <= 0.5`, the relative error is at most 2^-20, about
 /// 8 ULP (steps between nearby representable values). For `|x| > 0.5`, the result
@@ -191,8 +194,10 @@ public fn expm1_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
     // whose final result comes from the direct formula.
     let near = clamp(x, {{ t.wgsl }}(-0.5), {{ t.wgsl }}(0.5));
 
-    // Add the higher-power terms as a correction to `near`, preserving
-    // accuracy when the correction is much smaller than the input.
+    // Degree-9 Maclaurin approximation of `expm1`, with the x²-and-higher
+    // terms factored out and evaluated using Horner's method.
+    // Add them as a correction to `near`, preserving accuracy when the
+    // correction is much smaller than the input.
     let tail_poly = 1.0 / 2.0 + near * (1.0 / 6.0 + near * (1.0 / 24.0 + near * (1.0 / 120.0 + near * (1.0 / 720.0 + near * (1.0 / 5040.0 + near * (1.0 / 40320.0 + near * (1.0 / 362880.0)))))));
     let square = near * near;
     let tail = square * tail_poly;
