@@ -95,9 +95,19 @@ fn options() -> Options {
 }
 
 /// Returns the symbol path in `label` when it is a single code span holding
-/// one, such as `` `div_ceil` ``.
+/// one, such as `` `div_ceil` `` or ``` `` div_ceil `` ```.
 fn code_path(label: &str) -> Option<&str> {
-    let path = label.strip_prefix('`')?.strip_suffix('`')?;
+    // The span opens and closes with the same run of backticks.
+    let fence = &label[..label.len() - label.trim_start_matches('`').len()];
+    let content = label.strip_prefix(fence)?.strip_suffix(fence)?;
+    if fence.is_empty() {
+        return None;
+    }
+    // Markdown drops one space from each end when both ends have one.
+    let path = content
+        .strip_prefix(' ')
+        .and_then(|rest| rest.strip_suffix(' '))
+        .unwrap_or(content);
     is_symbol_path(path).then_some(path)
 }
 
@@ -153,6 +163,16 @@ mod tests {
                     ```wgsl\n[`in_fence`]\n```\n\n    [`indented`]\n\n\
                     [`defined`]: https://example.com\n";
         assert_eq!(found(text), []);
+    }
+
+    #[test]
+    fn code_spans_may_use_longer_fences_and_padding() {
+        assert_eq!(code_path("``a``"), Some("a"));
+        assert_eq!(code_path("` a `"), Some("a"));
+        assert_eq!(code_path("``a`"), None);
+        assert_eq!(code_path("`a``"), None);
+        assert_eq!(code_path("` a`"), None);
+        assert_eq!(code_path("a"), None);
     }
 
     #[test]

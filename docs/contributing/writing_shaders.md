@@ -196,6 +196,8 @@ and field comments:
   overrides, type aliases, and families. A family name links to the
   family's introduction; a declaration name such as `div_euclid_i32` links to
   that version. A family with one declaration of the same name is one target.
+  So are constants, overrides or aliases that share a name, such as `@if` and
+  `@else` versions; links go to the first one.
 - A plain code span stays formatting. Links to URLs and files, reference-style
   links with a definition, bracketed prose such as `[0, t)`, and anything
   inside code blocks are left as written.

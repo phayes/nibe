@@ -1170,3 +1170,77 @@ fn every_broken_link_is_reported() {
     );
     assert!(stderr.contains("cannot resolve `one`") && stderr.contains("cannot resolve `two`"));
 }
+
+#[test]
+fn indented_code_in_comments_is_not_a_link() {
+    let repo = fixture("/// Example:\n///\n///     let x = [`missing`];\npublic fn f() {}");
+    success(run(repo.path(), "doc"));
+    assert!(page(&repo, "math.md").contains("Example:\n\n    let x = [`missing`];\n"));
+}
+
+#[test]
+fn code_spans_with_longer_fences_or_padding_are_links() {
+    let repo = fixture("/// See [``f``] and [`` f ``].\npublic fn f() {}");
+    success(run(repo.path(), "doc"));
+    assert!(page(&repo, "math.md").contains(
+        "See [``f``](math.md#math-example--fn-f) and [`` f ``](math.md#math-example--fn-f)."
+    ));
+}
+
+#[test]
+fn links_in_constant_override_and_alias_docs_resolve() {
+    let repo = fixture(
+        "/// Sized by [`size`].\npublic const LIMIT = 1u;\n\
+         /// At most [`LIMIT`].\npublic override size: u32 = 1u;\n\
+         /// Holds [`size`] words.\npublic alias Words = array<u32, size>;\n",
+    );
+    success(run(repo.path(), "generate"));
+    success(run(repo.path(), "check"));
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    for expected in [
+        "Sized by [`size`](math.md#math-example--override-size).",
+        "At most [`LIMIT`](math.md#math-example--const-limit).",
+        "Holds [`size`](math.md#math-example--override-size) words.",
+        "<div id=\"math-example--override-size\"></div>\n\n#### `size`\n",
+    ] {
+        assert!(math.contains(expected), "missing {expected:?} in {math}");
+    }
+}
+
+#[test]
+fn each_broken_link_reports_its_own_line() {
+    let repo = fixture("/// See [`missing`].\n/// Again [`missing`].\npublic fn f() {}");
+    let result = run(repo.path(), "doc");
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("shaders/math/example.wesl:2: link"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("shaders/math/example.wesl:3: link"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn conditional_items_with_one_name_share_one_anchor() {
+    let repo = fixture(
+        "/// With subgroups.\n@if(subgroups)\npublic const LIMIT = 1u;\n\
+         /// Without subgroups.\n@else\npublic const LIMIT = 2u;\n\
+         /// At most [`LIMIT`].\npublic fn f() {}\n",
+    );
+    success(run(repo.path(), "generate"));
+    success(run(repo.path(), "check"));
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    // Both definitions are listed; the anchor is on the first.
+    assert_eq!(math.matches("id=\"math-example--const-limit\"").count(), 1);
+    let anchor = math
+        .find("<div id=\"math-example--const-limit\"></div>")
+        .unwrap();
+    assert!(anchor < math.find("With subgroups.").unwrap());
+    assert!(math.find("With subgroups.").unwrap() < math.find("Without subgroups.").unwrap());
+    assert!(math.contains("At most [`LIMIT`](math.md#math-example--const-limit)."));
+}

@@ -527,11 +527,12 @@ fn slug(text: &str) -> String {
     slug.trim_end_matches('-').to_owned()
 }
 
-/// Splits `text` at empty lines, trims whitespace around each paragraph, and
-/// omits empty paragraphs.
+/// Splits `text` at empty lines and omits empty paragraphs. Trims blank lines
+/// and trailing whitespace, but keeps the indentation of a paragraph's first
+/// line, which can make it an indented code block.
 fn paragraphs(text: &str) -> Vec<String> {
     text.split("\n\n")
-        .map(str::trim)
+        .map(|paragraph| paragraph.trim_start_matches('\n').trim_end())
         .filter(|paragraph| !paragraph.is_empty())
         .map(str::to_owned)
         .collect()
@@ -781,11 +782,18 @@ fn render_items(
         LIBRARY_PACKAGE,
         path.replace('/', "::")
     )?;
+    // Items that share a name, such as `@if` and `@else` versions of a
+    // constant, are listed separately but have one anchor, on the first.
+    let mut anchored = BTreeSet::new();
     for item in items {
+        let block = if anchored.insert(&item.name) {
+            format!("{}\n", anchor_block(&anchor(path, kind, &item.name)))
+        } else {
+            String::new()
+        };
         writeln!(
             output,
-            "{}\n#### `{}`{}\n\n```wgsl\n{}\n```\n",
-            anchor_block(&anchor(path, kind, &item.name)),
+            "{block}#### `{}`{}\n\n```wgsl\n{}\n```\n",
             item.name,
             unstable_marker(item.unstable),
             item.declaration
@@ -1044,7 +1052,10 @@ impl Index {
                     (TargetKind::Override, &module.overrides),
                     (TargetKind::Alias, &module.aliases),
                 ] {
-                    for item in items {
+                    // Items that share a name, such as `@if` and `@else`
+                    // versions of a constant, are one target at the first.
+                    let mut seen = BTreeSet::new();
+                    for item in items.iter().filter(|item| seen.insert(&item.name)) {
                         targets.push((kind, &item.name, anchor(path, kind, &item.name)));
                     }
                 }
@@ -1228,9 +1239,11 @@ impl Resolver<'_> {
         span: Range<usize>,
         message: &str,
     ) {
+        let first = text[span.clone()].lines().next().unwrap_or_default();
+        // Count the same text earlier in the comment, to find this occurrence's line.
+        let earlier = text[..span.start].matches(first).count();
         let link = &text[span];
-        let first = link.lines().next().unwrap_or_default();
-        let location = comment_line(self.source, line, first)
+        let location = comment_line(self.source, line, first, earlier)
             .or(line)
             .map(|line| format!(":{line}"))
             .unwrap_or_default();
@@ -1241,27 +1254,37 @@ impl Resolver<'_> {
     }
 }
 
-/// Returns the 1-based line in `source` of the doc comment line containing
-/// `needle`: among the `///` comments attached to the declaration starting on
-/// line `line`, or among the module's `//!` comments when `line` is `None`.
-/// Returns `None` when no such comment line contains it.
-fn comment_line(source: &str, line: Option<usize>, needle: &str) -> Option<usize> {
+/// Returns the 1-based line in `source` of the doc comment line holding
+/// occurrence number `earlier` (counting from 0) of `needle`: among the `///`
+/// comments attached to the declaration starting on line `line`, or among the
+/// module's `//!` comments when `line` is `None`. Returns `None` when the
+/// comments hold fewer occurrences.
+fn comment_line(source: &str, line: Option<usize>, needle: &str, earlier: usize) -> Option<usize> {
     let lines: Vec<_> = source.lines().collect();
-    let Some(line) = line else {
-        return lines
-            .iter()
-            .position(|l| l.trim_start().starts_with("//!") && l.contains(needle))
-            .map(|index| index + 1);
+    // Collect the numbers of the comment lines, in source order.
+    let comment: Vec<usize> = match line {
+        None => (0..lines.len())
+            .filter(|&index| lines[index].trim_start().starts_with("//!"))
+            .collect(),
+        Some(line) => {
+            // Walk up from the declaration through its comment, as
+            // `attached_docs` reads it.
+            let mut indices: Vec<_> = (0..line - 1)
+                .rev()
+                .skip_while(|&index| lines[index].trim().is_empty())
+                .take_while(|&index| lines[index].trim_start().starts_with("///"))
+                .collect();
+            indices.reverse();
+            indices
+        }
     };
-    // Walk up from the declaration through its comment, as `attached_docs` reads it.
-    lines[..line - 1]
-        .iter()
-        .enumerate()
-        .rev()
-        .skip_while(|(_, l)| l.trim().is_empty())
-        .take_while(|(_, l)| l.trim_start().starts_with("///"))
-        .find(|(_, l)| l.contains(needle))
-        .map(|(index, _)| index + 1)
+
+    // Find the line where the occurrences seen so far pass `earlier`.
+    let mut seen = 0;
+    comment.into_iter().find_map(|index| {
+        seen += lines[index].matches(needle).count();
+        (seen > earlier).then_some(index + 1)
+    })
 }
 
 // Renders the page of `section` from its `modules`, whose links are resolved.

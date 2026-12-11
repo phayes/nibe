@@ -246,6 +246,9 @@
         // A link to the fragment already in the address bar fires no
         // hashchange, so reveal its target on click as well.
         document.addEventListener("click", event => {
+            // Leave clicks that open the link elsewhere, such as in a new tab, alone.
+            if (event.defaultPrevented || event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             const link = event.target.closest?.("a[href*='#']");
             if (!link || link.hash !== window.location.hash) return;
             if (link.origin !== window.location.origin || link.pathname !== window.location.pathname) return;
